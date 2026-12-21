@@ -1,7 +1,7 @@
 ---
 id: skill-22-what-doesn-t-transfer-honestly-a19c25489f
 purpose: 22 what doesn t transfer honestly
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: ["skill-21-what-transfers-well-f20e862ea2"]
 links: []
 ---

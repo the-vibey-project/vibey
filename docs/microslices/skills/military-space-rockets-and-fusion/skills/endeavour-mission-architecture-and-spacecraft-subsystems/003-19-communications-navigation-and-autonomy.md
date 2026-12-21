@@ -1,7 +1,7 @@
 ---
 id: skill-19-communications-navigation-and-autonomy-bf7f34e526
 purpose: 19 communications navigation and autonomy
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-mission-architecture-and-spacecraft-subsystems/SKILL.md
 requires: ["skill-18-spacecraft-power-and-thermal-control-c22f9581f6"]
 links: ["skill-20-attitude-control-in-space-propulsion-and-entry-descent-and-landing-39aad0ce65"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-28-the-income-approach-and-investment-math-46f0b9bfaf
 purpose: 28 the income approach and investment math
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
+source: plugins/home-valuation/skills/homeval-diligence-risk-and-investment/SKILL.md
 requires: ["skill-27-climate-insurance-and-location-risk-as-valuation-inputs-2ea8f8eeeb"]
 links: ["skill-29-specialty-valuation-situations-aba40ce7cd"]
 ---

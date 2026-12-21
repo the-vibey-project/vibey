@@ -1,7 +1,7 @@
 ---
 id: skill-offerings-and-prices-published-dates-mostly-unpublished-prices-f329661c8d
 purpose: offerings and prices published dates mostly unpublished prices
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-business-money-rules-ramsey-s-baby-steps-logic-ported-to-a-company-e96dc228fd"]
 links: ["skill-what-the-evidence-says-about-the-no-debt-rule-1b6eb5854a"]
 ---

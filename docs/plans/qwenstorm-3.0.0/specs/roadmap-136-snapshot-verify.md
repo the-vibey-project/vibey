@@ -3,12 +3,12 @@ feat(gh): `forge-snapshot --verify DIR` checks every seal, link and manifest hea
 
 ## Why
 Issue #136 (rewrite: `issue-audit/updates/136.md`, "Proposed child issues" 1; slice S2 of the
-roadmap in `src/vibey_tools/gh/docs/forge-snapshot.md:324-325`) asks for a verify walk. A
+roadmap in `docs/gh/forge-snapshot.md:324-325`) asks for a verify walk. A
 snapshot is sealed so that a removed, reordered or edited line is detectable, but nothing
 in the tool detects it:
 
 - The store checks a chain only as a side effect of appending, and refuses by raising on the
-  first bad line (`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:429-496`, `_load`/`_parse`).
+  first bad line (`src/vibey/infrastructure/gh/forge_snapshot.py:429-496`, `_load`/`_parse`).
   It never compares a chain's head with the manifest's (`manifest()` at `:360-374` reads
   only `schema`, `forge` and `repository`).
 - The docs promise the walk as "the next slice" (`docs/forge-snapshot.md:230-231`), and the
@@ -17,7 +17,7 @@ in the tool detects it:
   `_forge_snapshot` (`cli.py:573-634`) always builds a reader and asks the forge.
 
 Ratified law: 7.c, the ledger holds what happened and "stays append-only"
-(`src/vibey_tools/gh/docs/doctrines.md:82-91`); 10.f, a claim is "tied to observable ...
+(`docs/governance/doctrines.md:82-91`); 10.f, a claim is "tied to observable ...
 evidence" and a check that did not complete is unknown, never success (`doctrines.md:419`);
 9.b, the method is declared on the interface beside the class (`doctrines.md:349`). The walk
 reads bytes on disk only: no forge, no network, and no host-specific code, so the suite runs
@@ -202,16 +202,16 @@ unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
    - Verify never resolves a repository and never runs `gh`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/interfaces/forge_snapshot_interface.py` (behaviour 1).
-- `src/vibey_tools/gh/vibey_gh/interfaces/__init__.py` (behaviour 2; two one-line inserts).
-- `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` (behaviour 3).
-- `src/vibey_tools/gh/vibey_gh/cli.py` (behaviour 4).
-- `src/vibey_tools/gh/test/test_forge_snapshot.py`: add `ChainVerdict` and
+- `src/vibey/infrastructure/gh/interfaces/forge_snapshot_interface.py` (behaviour 1).
+- `src/vibey/infrastructure/gh/interfaces/__init__.py` (behaviour 2; two one-line inserts).
+- `src/vibey/infrastructure/gh/forge_snapshot.py` (behaviour 3).
+- `src/vibey/cli/gh/cli.py` (behaviour 4).
+- `tests/infrastructure/gh/test_forge_snapshot.py`: add `ChainVerdict` and
   `ChainVerdictInterface` to the `from vibey_gh.interfaces.forge_snapshot_interface import (`
   block (`:47-53`), then append the tests below at the end of the file. Change no existing test.
 - Every file keeps its first-line provenance header. All five files are long: use `edit_file`,
   never `write_file`. Then run `python -m black vibey_gh test` and `isort vibey_gh test` from
-  `src/vibey_tools/gh` to format.
+  `src/vibey/infrastructure/gh` to format.
 
 ## Acceptance criteria
 - [ ] `ForgeSnapshot.verify(DIR)` on a freshly captured snapshot returns one verdict per class,
@@ -223,12 +223,12 @@ unchanged on Arch Linux and macOS (8.h, `doctrines.md:326-333`).
 - [ ] `vibey-gh forge-snapshot --verify DIR` exits 0 on an intact snapshot and 1 on a broken one,
       prints one line per file, and makes no `gh` call.
 - [ ] `--out` and `--verify` are one or the other (argparse exits 2 for both or neither).
-- [ ] `cd src/vibey_tools/gh && python -m pytest -q` passes with the 100% line and branch floor
+- [ ] `cd src/vibey/infrastructure/gh && python -m pytest -q` passes with the 100% line and branch floor
       (`pyproject.toml:64-70`).
 
 ## Tests to write first (TDD)
 No test leaves the machine or patches an import: every test drives the reader through the file's `World` and the `fake_gh` fixture, a scripted `gh` executable behind the `GhTransport` injected into `GithubForgeReader` (`test/conftest.py:87-156`). No `mock.patch`, no `monkeypatch.setattr`, no `MagicMock`.
-Append to `src/vibey_tools/gh/test/test_forge_snapshot.py` (the `fake_gh`, `snap`, `World`,
+Append to `tests/infrastructure/gh/test_forge_snapshot.py` (the `fake_gh`, `snap`, `World`,
 `snapshot`, `NAMES` fixtures and helpers already in the file; `json`, `pytest`, `digest`,
 `canonical_bytes`, `JsonlSnapshotStore`, `SnapshotStoreError`, `MANIFEST_NAME`, `main` are
 already imported). Add this helper once, above the tests:
@@ -294,7 +294,7 @@ def by_file(verdicts: tuple[ChainVerdict, ...]) -> dict[str, ChainVerdict]:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh, black, isort, yaml" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_snapshot.py test/test_forge_adapters.py
 python -m pytest -q          # the whole suite; pyproject.toml:64-70 fails it under 100% line+branch

@@ -1,7 +1,7 @@
 ---
 id: skill-10-creating-a-linux-distribution-989269e9ff
 purpose: 10 creating a linux distribution
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-9-shared-linux-testing-b7f5917393"]
 links: ["skill-11-macos-architecture-5d8323ef3a"]
 ---

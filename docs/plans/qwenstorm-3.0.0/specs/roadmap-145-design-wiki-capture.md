@@ -8,20 +8,20 @@ capture. A mirror clone of `<repo>.wiki.git` into the snapshot directory, and wh
 `has_wiki` (default `False`, `config.py:1047`; this repository's `[repository_profile]` does
 not override it) changes." The gap, verified at integration `4317cff6`:
 - The wiki is excluded: `("wiki", "The wiki is a git repository of its own.")`
-  (`src/vibey_tools/gh/vibey_gh/forge_snapshot.py:159`; docs row
-  `src/vibey_tools/gh/docs/forge-snapshot.md:301`, "kept by cloning it"). The same reasoning
+  (`src/vibey/infrastructure/gh/forge_snapshot.py:159`; docs row
+  `docs/gh/forge-snapshot.md:301`, "kept by cloning it"). The same reasoning
   already covers git objects: "`git clone --mirror` is their lossless snapshot"
   (`forge_snapshot.py:158`, `docs/forge-snapshot.md:300`).
-- `has_wiki: bool = False` (`src/vibey_tools/gh/vibey_gh/config.py:1047`), loaded with the same
+- `has_wiki: bool = False` (`src/vibey/infrastructure/gh/config.py:1047`), loaded with the same
   default (`config.py:1877`); the root `.vibey-gh.toml` `[repository_profile]` (`:116-122`)
   does not set it, and vibey-gh's own sets `has_wiki = false`
-  (`src/vibey_tools/gh/.vibey-gh.toml:113`). The profile is reconciled into the forge
+  (`docs/gh/vibey-gh.self.toml:113`). The profile is reconciled into the forge
   (`vibey_gh/install.py:325-339`), so changing the default would switch wikis on in every
   adopter's repository.
 - vibey-gh has no git seam yet; `fakes-tenant-gh-1` adds `GitRunnerInterface` and
   `ScriptedGitRunner` (`STORM/specs/fakes-tenant-gh-1.md`).
 
-Ratified law: 7.c, what the ledger does not hold is a gap (`src/vibey_tools/gh/docs/doctrines.md:82-91`);
+Ratified law: 7.c, what the ledger does not hold is a gap (`docs/governance/doctrines.md:82-91`);
 8.b, documentation defaults to BookStack and the codebase's own docs, "never to a hosted or
 paid wiki" (`doctrines.md:143-146`); 8.h, anything on the host works on Arch Linux and macOS
 (`doctrines.md:326-333`); 10.f, a wiki that could not be fetched is "could not look"
@@ -36,14 +36,14 @@ This lane runs after `roadmap-136-snapshot-verify` and `roadmap-136-capture-repo
 Before writing, read every file:line below in the integration clone (your working directory)
 and cite only lines you read; where a line has moved, cite where the text is now. Find
 `def verify`, `def _verify_file`, the `repository-metadata` entry of `CLASSES` and `_redacted`
-in `src/vibey_tools/gh/vibey_gh/forge_snapshot.py` with
-`grep -n "def verify\|def _verify_file\|repository-metadata\|def _redacted" src/vibey_tools/gh/vibey_gh/forge_snapshot.py`
+in `src/vibey/infrastructure/gh/forge_snapshot.py` with
+`grep -n "def verify\|def _verify_file\|repository-metadata\|def _redacted" src/vibey/infrastructure/gh/forge_snapshot.py`
 and cite the lines it prints. Also read: `forge_snapshot.py:158-159`;
-`src/vibey_tools/gh/vibey_gh/interfaces/forge_snapshot_interface.py` (`ChainVerdict`,
-`SnapshotStoreInterface`); `src/vibey_tools/gh/docs/forge-snapshot.md:201-203`, `:240-255`
-(the manifest), `:300-301`; `src/vibey_tools/gh/vibey_gh/config.py:1034-1047`, `:1877`;
-`.vibey-gh.toml:116-122`; `src/vibey_tools/gh/.vibey-gh.toml:107-114`;
-`src/vibey_tools/gh/vibey_gh/install.py:325-339`; `src/vibey_tools/gh/pyproject.toml:30`; the
+`src/vibey/infrastructure/gh/interfaces/forge_snapshot_interface.py` (`ChainVerdict`,
+`SnapshotStoreInterface`); `docs/gh/forge-snapshot.md:201-203`, `:240-255`
+(the manifest), `:300-301`; `src/vibey/infrastructure/gh/config.py:1034-1047`, `:1877`;
+`.vibey-gh.toml:116-122`; `docs/gh/vibey-gh.self.toml:107-114`;
+`src/vibey/infrastructure/gh/install.py:325-339`; `pyproject.toml:30`; the
 doctrine lines above; `STORM/issue-audit/updates/145.md`
 and `…/136.md`; `…/specs/fakes-tenant-gh-1.md`.
 

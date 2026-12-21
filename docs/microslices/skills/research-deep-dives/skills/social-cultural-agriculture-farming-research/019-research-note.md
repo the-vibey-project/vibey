@@ -1,7 +1,7 @@
 ---
 id: skill-research-note-12f9df93dc
 purpose: research note
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-17-common-myths-37f03606e9"]
 links: []
 ---

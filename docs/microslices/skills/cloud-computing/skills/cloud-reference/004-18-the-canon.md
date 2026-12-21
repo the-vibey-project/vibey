@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-20375dd3b9
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-reference/SKILL.md
+source: plugins/cloud-computing/skills/cloud-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-1ee5929748"]
 links: ["skill-19-quick-reference-5a6fcfd895"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-sources-bb16879755
 purpose: 29 sources
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: ["skill-28-concepts-and-figures-aa17384069"]
 links: ["skill-30-quick-reference-a30a71a995"]
 ---

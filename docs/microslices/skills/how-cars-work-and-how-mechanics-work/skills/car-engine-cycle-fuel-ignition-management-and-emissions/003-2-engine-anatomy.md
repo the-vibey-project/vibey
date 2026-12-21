@@ -1,7 +1,7 @@
 ---
 id: skill-2-engine-anatomy-07db1fa9d4
 purpose: 2 engine anatomy
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-1-the-four-stroke-cycle-0ef09c6c8a"]
 links: ["skill-3-the-air-path-480cb94fee"]
 ---

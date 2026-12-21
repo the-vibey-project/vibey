@@ -1,7 +1,7 @@
 ---
 id: skill-33-books-and-resources-2d89a3116f
 purpose: 33 books and resources
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
 requires: ["skill-32-numbers-8fae6db136"]
 links: ["skill-34-quick-reference-c954abca9c"]
 ---

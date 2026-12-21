@@ -1,7 +1,7 @@
 ---
 id: skill-13-anti-patterns-5ac6b1afb4
 purpose: 13 anti patterns
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-reference/SKILL.md
+source: plugins/power-engineering/skills/power-reference/SKILL.md
 requires: []
 links: ["skill-14-numbers-ff99caf5fd"]
 ---

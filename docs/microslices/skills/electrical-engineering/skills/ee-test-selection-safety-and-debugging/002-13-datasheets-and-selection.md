@@ -1,7 +1,7 @@
 ---
 id: skill-13-datasheets-and-selection-1877b5a1af
 purpose: 13 datasheets and selection
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
+source: plugins/electrical-engineering/skills/ee-test-selection-safety-and-debugging/SKILL.md
 requires: ["skill-12-test-equipment-984b6f376a"]
 links: ["skill-14-safety-41d60f128d"]
 ---

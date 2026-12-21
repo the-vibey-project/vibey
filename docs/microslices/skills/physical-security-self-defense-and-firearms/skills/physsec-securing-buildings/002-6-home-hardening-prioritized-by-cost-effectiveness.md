@@ -1,7 +1,7 @@
 ---
 id: skill-6-home-hardening-prioritized-by-cost-effectiveness-14e4a31162
 purpose: 6 home hardening prioritized by cost effectiveness
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
 requires: ["skill-5-homes-what-burglars-say-and-what-that-implies-d96501dd8e"]
 links: ["skill-7-organizations-and-commercial-buildings-4c9b2e23f9"]
 ---

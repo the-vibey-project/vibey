@@ -1,7 +1,7 @@
 ---
 id: skill-10-macos-architecture-f5c0d0844a
 purpose: 10 macos architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-9-testing-and-debugging-b5348bd2c8"]
 links: ["skill-11-macos-boot-launch-storage-and-security-b2733bc5f1"]
 ---

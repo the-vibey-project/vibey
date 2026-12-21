@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-e2aabf5eca
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
 requires: ["skill-27-misconceptions-d8bb2bb6a5"]
 links: ["skill-29-books-and-resources-6b64258d1f"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-overview-38ed7d2b8e
 purpose: overview
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-b99b188764"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-operator-perspective-there-is-no-signal-server-to-run-now-what-d6df0fdf73
 purpose: 4 operator perspective there is no signal server to run now what
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: ["skill-3-the-legal-political-posture-verified-highlights-c8e61a34ef"]
 links: ["skill-5-developer-perspective-bb73117d03"]
 ---

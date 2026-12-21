@@ -1,7 +1,7 @@
 ---
 id: skill-16-how-business-investment-differs-9d625ad9f6
 purpose: 16 how business investment differs
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: []
 links: ["skill-17-capital-budgeting-11977fd243"]
 ---

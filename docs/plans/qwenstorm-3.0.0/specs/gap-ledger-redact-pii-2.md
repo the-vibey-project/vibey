@@ -2,7 +2,7 @@
 feat(ledger): redaction covers people's private details, not only credentials
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) requires that "secrets,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) requires that "secrets,
 credentials and people's private details are redacted where they would appear". The redactor
 that every ledger write, every log line and the public export pass through matches credential
 key names and vendor token shapes only:

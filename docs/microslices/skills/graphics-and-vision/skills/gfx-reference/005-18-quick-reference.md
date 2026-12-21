@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-52d10697c1
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-reference/SKILL.md
 requires: ["skill-17-books-9b10c11645"]
 links: ["skill-19-method-e1e425b94c"]
 ---

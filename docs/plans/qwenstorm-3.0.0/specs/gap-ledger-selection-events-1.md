@@ -2,7 +2,7 @@
 feat(ledger): every engine selection is an EngineSelected event naming its candidates, weights and winner
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks the ledger for every
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks the ledger for every
 "decision" and "capacity signal". Choosing an engine for a BUILD job is the decision the rotation
 stack exists for (ADR-0005, ADR-0038), yet today it leaves only an OpenTelemetry counter
 (`src/vibey/application/engine_selection.py:244-246`) and a `selected_count` increment:

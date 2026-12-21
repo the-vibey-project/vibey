@@ -1,7 +1,7 @@
 ---
 id: skill-4-insurance-and-risk-management-c2a80e8884
 purpose: 4 insurance and risk management
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-3-farm-buildings-and-construction-9676d8bf17"]
 links: ["skill-5-farm-finance-and-business-design-f6903852f3"]
 ---

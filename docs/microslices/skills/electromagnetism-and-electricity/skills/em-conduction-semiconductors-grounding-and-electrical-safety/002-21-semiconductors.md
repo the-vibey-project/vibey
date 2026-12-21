@@ -1,7 +1,7 @@
 ---
 id: skill-21-semiconductors-08daa405cd
 purpose: 21 semiconductors
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-conduction-semiconductors-grounding-and-electrical-safety/SKILL.md
 requires: ["skill-20-conduction-and-band-theory-3997406b31"]
 links: ["skill-22-superconductivity-d5869f012c"]
 ---

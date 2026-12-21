@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-da76e4c966
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-22-how-to-read-an-archaeology-headline-checklist-62007ce294"]
 links: []
 ---

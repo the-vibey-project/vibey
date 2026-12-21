@@ -1,7 +1,7 @@
 ---
 id: skill-12-metadata-identifiers-and-rights-1ea076bf16
 purpose: 12 metadata identifiers and rights
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
+source: plugins/media-engineering/skills/media-captions-podcasts-rights-and-qc/SKILL.md
 requires: ["skill-11-podcast-infrastructure-edc2953ab9"]
 links: ["skill-13-ai-generation-and-the-licensing-fight-8d9fcbfad2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-section-5-structural-architecture-of-elite-briefs-dfa26aac29
 purpose: section 5 structural architecture of elite briefs
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-4-elena-kagan-and-paul-clement-2aa392d4e6"]
 links: ["skill-section-6-judicial-cognition-research-e072ea9c28"]
 ---

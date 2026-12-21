@@ -1,7 +1,7 @@
 ---
 id: skill-iac-bicep-vs-terraform-ad7efc1807
 purpose: iac bicep vs terraform
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-cost-optimization-35c90c4630"]
 links: ["skill-identity-zero-trust-85a9a15185"]
 ---

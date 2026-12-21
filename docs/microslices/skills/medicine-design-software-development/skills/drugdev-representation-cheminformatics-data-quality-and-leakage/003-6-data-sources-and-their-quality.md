@@ -1,7 +1,7 @@
 ---
 id: skill-6-data-sources-and-their-quality-3f8edd33f7
 purpose: 6 data sources and their quality
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-representation-cheminformatics-data-quality-and-leakage/SKILL.md
 requires: ["skill-5-cheminformatics-toolkits-8954017c08"]
 links: ["skill-7-splitting-and-leakage-1b945f38cd"]
 ---

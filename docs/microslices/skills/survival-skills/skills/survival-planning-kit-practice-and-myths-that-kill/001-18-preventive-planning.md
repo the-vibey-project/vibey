@@ -1,7 +1,7 @@
 ---
 id: skill-18-preventive-planning-23cfa3c78b
 purpose: 18 preventive planning
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
+source: plugins/survival-skills/skills/survival-planning-kit-practice-and-myths-that-kill/SKILL.md
 requires: []
 links: ["skill-19-kit-that-earns-its-weight-502d0befbb"]
 ---

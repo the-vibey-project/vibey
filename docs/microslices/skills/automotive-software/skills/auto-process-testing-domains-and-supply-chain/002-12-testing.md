@@ -1,7 +1,7 @@
 ---
 id: skill-12-testing-cde13d451c
 purpose: 12 testing
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
+source: plugins/automotive-software/skills/auto-process-testing-domains-and-supply-chain/SKILL.md
 requires: ["skill-11-process-and-toolchain-01fdb9fa6f"]
 links: ["skill-13-the-domains-2952fddafb"]
 ---

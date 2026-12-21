@@ -1,7 +1,7 @@
 ---
 id: skill-2-qubits-and-measurement-f5d23f044b
 purpose: 2 qubits and measurement
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
 requires: ["skill-1-two-completely-different-things-27c17c31ca"]
 links: ["skill-3-the-no-cloning-theorem-3e15946e77"]
 ---

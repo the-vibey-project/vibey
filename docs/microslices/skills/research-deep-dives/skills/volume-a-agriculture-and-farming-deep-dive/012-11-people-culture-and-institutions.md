@@ -1,7 +1,7 @@
 ---
 id: skill-11-people-culture-and-institutions-2c4efa04e2
 purpose: 11 people culture and institutions
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-10-finance-insurance-business-and-markets-cd7db53ec6"]
 links: ["skill-12-evaluation-framework-199938db33"]
 ---

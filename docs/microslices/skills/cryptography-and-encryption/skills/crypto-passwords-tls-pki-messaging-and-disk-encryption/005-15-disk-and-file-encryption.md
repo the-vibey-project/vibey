@@ -1,7 +1,7 @@
 ---
 id: skill-15-disk-and-file-encryption-5245f9a76a
 purpose: 15 disk and file encryption
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
 requires: ["skill-14-end-to-end-encrypted-messaging-1f39b77ae2"]
 links: ["skill-16-other-protocols-751ae80783"]
 ---

@@ -4,7 +4,7 @@ feat(domain): the loop's ledger vocabulary — LoopRouted, PaidFallbackDeclared,
 ADR-0046 lane L50 (slug `loops-ledger-kinds`).
 
 ## Why
-- **The law.** 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) makes the ledger record as much
+- **The law.** 7.c (`docs/governance/doctrines.md:82-91`) makes the ledger record as much
   as possible, append-only. 8.a (`:99-112`) requires a paid fallback to be "declared loudly to a
   human". 8.g (`:316-324`) says every loop, lane, queue, surface, test run and model records
   latency, throughput, depth and outcome, and optimizes from that evidence. Non-negotiable 2

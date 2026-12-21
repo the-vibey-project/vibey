@@ -1,7 +1,7 @@
 ---
 id: skill-10-a-practical-planning-template-0a8274134c
 purpose: 10 a practical planning template
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-9-ethics-of-integration-0f0d588931"]
 links: ["skill-11-research-architecture-82cb22aa6e"]
 ---

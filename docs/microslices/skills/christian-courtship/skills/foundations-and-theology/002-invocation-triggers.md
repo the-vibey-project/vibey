@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-b99b188764
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: ["skill-overview-38ed7d2b8e"]
 links: ["skill-input-schema-339acb465b"]
 ---

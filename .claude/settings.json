@@ -38,7 +38,7 @@
       "Bash(gh api *)",
       "Bash(gh repo view *)",
       "Bash(psql *)",
-      "Edit(/src/vibey_tools/gh/docs/doctrines.md)"
+      "Edit(/docs/governance/doctrines.md)"
     ]
   },
   "env": {

@@ -1,7 +1,7 @@
 ---
 id: skill-mitigation-options-for-azure-authentication-38f22c0d8d
 purpose: mitigation options for azure authentication
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-the-critical-azure-oidc-gap-e299adaabb"]
 links: ["skill-pipeline-model-and-core-mechanics-efd6c170fc"]
 ---

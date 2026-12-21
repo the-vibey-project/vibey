@@ -1,7 +1,7 @@
 ---
 id: skill-2-distributive-and-integrative-7e3612b4da
 purpose: 2 distributive and integrative
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-framings-batna-zopa-interests-and-preparation/SKILL.md
 requires: ["skill-1-two-framings-bbe82cd8d3"]
 links: ["skill-3-batna-reservation-value-and-zopa-d951553f94"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-5bcd608217
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/space-exploration/skills/space-reference/SKILL.md
+source: plugins/space-exploration/skills/space-reference/SKILL.md
 requires: ["skill-18-books-c1214f0b39"]
 links: ["skill-20-method-ffa7c6e034"]
 ---

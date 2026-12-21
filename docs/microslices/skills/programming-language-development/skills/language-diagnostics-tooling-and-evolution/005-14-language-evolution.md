@@ -1,7 +1,7 @@
 ---
 id: skill-14-language-evolution-5be9d4fc30
 purpose: 14 language evolution
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
+source: plugins/programming-language-development/skills/language-diagnostics-tooling-and-evolution/SKILL.md
 requires: ["skill-13-standard-library-and-ecosystem-7936c14b56"]
 links: []
 ---

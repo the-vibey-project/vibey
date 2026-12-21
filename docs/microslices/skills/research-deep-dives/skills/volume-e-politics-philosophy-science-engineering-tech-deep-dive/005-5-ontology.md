@@ -1,7 +1,7 @@
 ---
 id: skill-5-ontology-10059c7688
 purpose: 5 ontology
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-4-philosophy-and-argument-52fc279532"]
 links: ["skill-6-axiology-ethics-and-value-6288d4739d"]
 ---

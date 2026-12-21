@@ -1,7 +1,7 @@
 ---
 id: skill-4-kernel-programming-b1694a8ab6
 purpose: 4 kernel programming
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-3-linux-languages-and-programming-68a24d3393"]
 links: ["skill-5-linux-filesystems-devices-security-and-containers-c89caa2e52"]
 ---

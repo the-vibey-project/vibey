@@ -1,7 +1,7 @@
 ---
 id: skill-fine-tuning-for-cost-distillation-pattern-649f1c9380
 purpose: fine tuning for cost distillation pattern
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-tool-calling-cost-optimization-ac01b79fcd"]
 links: ["skill-embeddings-cost-optimization-476dec2c3e"]
 ---

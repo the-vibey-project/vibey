@@ -1,7 +1,7 @@
 ---
 id: skill-bdd-with-pytest-bdd-df49ce9f51
 purpose: bdd with pytest bdd
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-tdd-red-green-refactor-72bf781e1e"]
 links: ["skill-contract-testing-with-pact-886c18bf74"]
 ---

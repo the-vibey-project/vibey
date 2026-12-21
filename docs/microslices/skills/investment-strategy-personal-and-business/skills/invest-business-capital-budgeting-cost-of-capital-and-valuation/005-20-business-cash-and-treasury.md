@@ -1,7 +1,7 @@
 ---
 id: skill-20-business-cash-and-treasury-c08379e534
 purpose: 20 business cash and treasury
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: ["skill-19-capital-structure-9b61f97dc4"]
 links: ["skill-21-valuation-7b1fae6629"]
 ---

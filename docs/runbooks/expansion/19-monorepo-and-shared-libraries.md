@@ -24,15 +24,15 @@ repository holding ten packages:
 | Package | Path | Version | What it is |
 |---|---|---|---|
 | `vibey` | `src/vibey` | 0.6.0 | the conductor |
-| `claudeloop` | `src/vibey_runners/claude` | 0.8.0 | session runner |
-| `codexloop` | `src/vibey_runners/codex` | 0.4.0 | session runner |
+| `claudeloop` | `src/vibey/domain/claudeloop` | 0.8.0 | session runner |
+| `codexloop` | `src/vibey/domain/codexloop` | 0.4.0 | session runner |
 | `cursorloop` | `src/vibey_runners/cursor` | 0.7.0 | session runner — since retired by ADR-0078 and deleted |
 | `agyloop` | `src/vibey_runners/agy` | 0.5.0 | session runner — since retired by ADR-0078 and deleted |
-| `qwenloop` | `src/vibey_runners/qwen` | 0.2.0 | local-model session runner (ADR-0015) |
-| `vibey-runners-common` | `src/vibey_runners/common` | 0.1.0 | shared runner application interfaces and use cases |
-| `vibey-gh` | `src/vibey_tools/gh` | 1.73.0 | provenance, versioning, merge train, release automation |
-| `vibey-skills` | `src/vibey_tools/skills` | 2.27.0 | Agent Skills marketplace and context-packet engine |
-| `vibey-bootstrap` | `src/vibey_tools/bootstrap` | 4.2.3 | Azure cross-cutting layer: App Config, Key Vault, App Insights |
+| `qwenloop` | `src/vibey/domain/qwenloop` | 0.2.0 | local-model session runner (ADR-0015) |
+| `vibey-runners-common` | `src/vibey/capabilities/runners` | 0.1.0 | shared runner application interfaces and use cases |
+| `vibey-gh` | `src/vibey/infrastructure/gh` | 1.73.0 | provenance, versioning, merge train, release automation |
+| `vibey-skills` | `src/vibey/infrastructure/skills` | 2.27.0 | Agent Skills marketplace and context-packet engine |
+| `vibey-bootstrap` | `src/vibey/infrastructure/bootstrap` | 4.2.3 | Azure cross-cutting layer: App Config, Key Vault, App Insights |
 
 Two findings changed the shape of this work, and both came from looking
 rather than assuming:
@@ -75,7 +75,7 @@ agent-surface router files existed in near-identical form in every repo.
 The monorepo made most of the CI half moot — only root workflows run, and
 release-please is retired (ADR-0028). The subtrees' inert `.github/`
 trees, `.githooks/` and `.vibey-gh.toml` files were removed under #189
-(every tenant but `src/vibey_tools/gh`, which is vibey-gh itself); their
+(every tenant but `src/vibey/infrastructure/gh`, which is vibey-gh itself); their
 own docs scaffolding remains.
 
 ## The vibey-bootstrap scope question — decide this first
@@ -120,7 +120,7 @@ What landed is a merged monorepo (runners imported 2026-09-10, tools
 - The five runners and three tools were imported as subtrees **with
   history preserved** — `src/vibey_runners/{claude,codex,cursor,agy,qwen}`
   and `src/vibey_tools/{gh,skills,bootstrap}` — and `vibey-runners-common`
-  was added at `src/vibey_runners/common` (2026-09-10). There is no `.gitmodules`.
+  was added at `src/vibey/capabilities/runners` (2026-09-10). There is no `.gitmodules`.
 - The root `pyproject.toml` registers them as a uv workspace
   (`[tool.uv.workspace] members = ["src/vibey_runners/*", "src/vibey_tools/*"]`),
   and `tool.uv.sources` resolves `vibey-gh` and `vibey-skills` from the tree

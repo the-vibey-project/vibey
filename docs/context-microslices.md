@@ -51,7 +51,7 @@ Checked on 2026-11-24 in this repository at develop `d91a3791e`, on macOS.
 1. Slice one Markdown file into a scratch folder.
 
    ```bash
-   python3 src/vibey_tools/skills/tools/slice_markdown.py docs/style-guide.md ./scratch/ms --level 2
+   python3 scripts/skills/slice_markdown.py docs/style-guide.md ./scratch/ms --level 2
    ```
 
    You should see `wrote 10 microslices`. The folder holds `001-the-four-promises.md` through
@@ -117,7 +117,7 @@ The vibey documentation applies the same idea to its own pages; see
 
 ## The converter, `slice_markdown.py`
 
-The offline converter, `src/vibey_tools/skills/tools/slice_markdown.py`, reads a Markdown file and
+The offline converter, `scripts/skills/slice_markdown.py`, reads a Markdown file and
 leaves it unchanged. It splits at the headings of one level (`--level 1`, `2` or `3`; default 2),
 ignoring headings inside fenced code, and writes:
 
@@ -135,8 +135,8 @@ For the authoritative skills tree, the batch form slices every `*/skills/*/SKILL
 top-level `manifest.json` with each skill's source, output and slice count:
 
 ```bash
-python3 src/vibey_tools/skills/tools/slice_markdown.py \
-  --all-root src/vibey_tools/skills/plugins \
+python3 scripts/skills/slice_markdown.py \
+  --all-root plugins \
   --all-output docs/microslices/skills --level 2
 ```
 
@@ -148,7 +148,7 @@ It prints `wrote N skill manifests` (826 on 2026-11-24).
 by URL or search; this page is the way in. The converter **never deletes**: a rerun overwrites the
 files it writes and leaves every other file where it is. So a removed plugin, or a skill that lost
 a section, leaves stale slices behind. A fresh build compared with the committed tree on
-2026-11-24 found three plugin folders that no longer exist in `src/vibey_tools/skills/plugins`
+2026-11-24 found three plugin folders that no longer exist in `plugins`
 (`actual-food-production-farm-to-food-research`,
 `agricultural-machinery-robotics-technology-research`, `social-cultural-agriculture-farming`) and
 two orphan slices under `content-engineering-pipeline/skills/pipeline-book-production/` (`005` and
@@ -159,15 +159,15 @@ with relative paths (an absolute output path is written into every `index.json`)
 
 ```bash
 rm -rf docs/microslices/skills
-python3 src/vibey_tools/skills/tools/slice_markdown.py \
-  --all-root src/vibey_tools/skills/plugins \
+python3 scripts/skills/slice_markdown.py \
+  --all-root plugins \
   --all-output docs/microslices/skills --level 2
 ```
 
 ## The context engine, `vibey-skills`
 
 The context engine is the preferred implementation for bounded retrieval
-(`src/vibey_tools/skills/src/vibey_skills/context_engine.py`). It does not read
+(`src/vibey/infrastructure/skills/context_engine.py`). It does not read
 `docs/microslices/`: it indexes the sections of every packaged `SKILL.md` directly, offline and
 deterministically, in a SQLite full-text index.
 
@@ -201,7 +201,7 @@ included chunk and every omitted chunk with its reason, so nothing is cut withou
   decision and its open questions.
 - [The documentation style guide](style-guide.md), for how vibey's own pages are kept small and
   linked.
-- [The vibey-skills README](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/skills/README.md),
+- [The vibey-skills README](https://github.com/the-vibey-project/vibey/blob/develop/docs/skills/README.md),
   for installing and browsing the skills the engine indexes.
 
 ## Say it in one line

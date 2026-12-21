@@ -1,7 +1,7 @@
 ---
 id: skill-25-quick-reference-762432b464
 purpose: 25 quick reference
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: ["skill-24-books-21e4cdfe78"]
 links: ["skill-26-method-2ea6355ed0"]
 ---

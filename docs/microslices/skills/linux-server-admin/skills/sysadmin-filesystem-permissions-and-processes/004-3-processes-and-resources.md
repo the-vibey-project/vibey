@@ -1,7 +1,7 @@
 ---
 id: skill-3-processes-and-resources-69096eaf8e
 purpose: 3 processes and resources
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
 requires: ["skill-2-users-permissions-capabilities-4d0880b5e5"]
 links: []
 ---

@@ -22,7 +22,7 @@ operator's ruling (`gap-ops-canon-rulings` item 7). The proposal below is only a
 
 ## Required behaviour
 1. `vibey_gh/config.py`: the rulesets configuration dataclass (find it:
-   `grep -n "class Rulesets" src/vibey_tools/gh/vibey_gh/config.py`) gains
+   `grep -n "class Rulesets" src/vibey/infrastructure/gh/config.py`) gains
    `forgejo: ForgejoRulesProfile = ForgejoRulesProfile()`, a new frozen dataclass:
    - `map: tuple[str, ...] = ()`: rules to translate. Only `require_last_push_approval` and
      `require_code_owner_review` may be mapped; any other name raises
@@ -47,9 +47,9 @@ operator's ruling (`gap-ops-canon-rulings` item 7). The proposal below is only a
    - waive `bypass_actors`: "Forgejo push/merge whitelists are managed as a follow-up".
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/config.py` (edit_file only).
+- `src/vibey/infrastructure/gh/config.py` (edit_file only).
 - `.vibey-gh.toml` (root).
-- Tests: append to `src/vibey_tools/gh/test/test_config.py`.
+- Tests: append to `tests/infrastructure/gh/test_config.py`.
 
 ## Acceptance criteria
 - [ ] With no table, `ForgejoRulesProfile()` has empty `map` and `waive`, so every rule is refused as today.
@@ -58,14 +58,14 @@ operator's ruling (`gap-ops-canon-rulings` item 7). The proposal below is only a
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_config.py`:
+Append to `tests/infrastructure/gh/test_config.py`:
 - `test_forgejo_profile_defaults_refuse_everything`
 - `test_forgejo_profile_validation` (parametrized)
 - `test_repository_declares_its_forgejo_profile`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

@@ -1,7 +1,7 @@
 ---
 id: skill-11-synthesis-strategy-f334dc554b
 purpose: 11 synthesis strategy
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: ["skill-10-characterization-9c93ea3358"]
 links: ["skill-12-green-chemistry-a3c4cc45b0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-pipeline-model-and-core-mechanics-efd6c170fc
 purpose: pipeline model and core mechanics
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-mitigation-options-for-azure-authentication-38f22c0d8d"]
 links: ["skill-azure-pipes-reference-dfda999f50"]
 ---

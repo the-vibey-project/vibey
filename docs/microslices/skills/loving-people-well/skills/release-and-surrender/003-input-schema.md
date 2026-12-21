@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-b64facb9c6
 purpose: input schema
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/release-and-surrender/SKILL.md
+source: plugins/loving-people-well/skills/release-and-surrender/SKILL.md
 requires: ["skill-invocation-triggers-5ebaa2000e"]
 links: ["skill-governing-principles-32f3383f6e"]
 ---

@@ -4,7 +4,7 @@ feat(domain): the residency schedule that bounds how long a waiting model can st
 ADR-0046 lane L02b (slug `loops-residency-schedule`).
 
 ## Why
-- **The law.** Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:196-234`) keeps one model
+- **The law.** Sub-doctrine 8.c (`docs/governance/doctrines.md:196-234`) keeps one model
   resident per machine, with waiting that is "ordered, visible and safe". 8.g (`:316-324`) says
   residency is chosen "from live evidence, never from assumption". The evidence here is each
   seat's queue depth and its oldest wait, which the caller measures and passes in.

@@ -1,7 +1,7 @@
 ---
 id: skill-staged-setup-recommendations-67e62b022d
 purpose: staged setup recommendations
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-anti-patterns-e78c541806"]
 links: []
 ---

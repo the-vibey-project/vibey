@@ -2,7 +2,7 @@
 feat(ledger): vibey ledger search --all-projects searches everything a deployment holds, human output first
 
 ## Why
-Sub-doctrine 7.a (`src/vibey_tools/gh/docs/doctrines.md:72-78`): anyone can search "the full
+Sub-doctrine 7.a (`docs/governance/doctrines.md:72-78`): anyone can search "the full
 public ledger where a deployment holds it", and the explorer is "optimized for human consumption
 first and machine consumption after". `vibey ledger search` is "an operator's search over one
 project's ledger" (`src/vibey/cli/ledger_search.py:4-5`) and resolves exactly one project

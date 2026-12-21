@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-ebd1d1f608
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
+source: plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
 requires: ["skill-governing-principles-167e721ef5"]
 links: ["skill-failure-modes-d025135989"]
 ---

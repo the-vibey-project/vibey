@@ -1,7 +1,7 @@
 ---
 id: skill-13-for-managers-and-colleagues-4e4550b175
 purpose: 13 for managers and colleagues
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-12-weekly-burnout-self-check-two-minutes-d5dadd86ec"]
 links: ["skill-14-limits-and-caveats-23200c6704"]
 ---

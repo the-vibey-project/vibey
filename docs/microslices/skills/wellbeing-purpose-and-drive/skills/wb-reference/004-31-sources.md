@@ -1,7 +1,7 @@
 ---
 id: skill-31-sources-98d25849fb
 purpose: 31 sources
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
 requires: ["skill-30-numbers-375c2b9736"]
 links: ["skill-32-quick-reference-c9385299a2"]
 ---

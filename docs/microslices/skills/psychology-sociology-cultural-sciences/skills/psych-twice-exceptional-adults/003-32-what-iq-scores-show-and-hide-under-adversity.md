@@ -1,7 +1,7 @@
 ---
 id: skill-32-what-iq-scores-show-and-hide-under-adversity-0b7d3d36c4
 purpose: 32 what iq scores show and hide under adversity
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-31-defining-giftedness-competing-definitions-and-why-it-matters-2795624ef3"]
 links: ["skill-33-the-neuroscience-of-high-ability-what-it-shows-and-how-far-it-reaches-c2425cb7f4"]
 ---

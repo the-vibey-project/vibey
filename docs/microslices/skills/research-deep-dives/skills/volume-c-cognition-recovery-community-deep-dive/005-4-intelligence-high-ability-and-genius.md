@@ -1,7 +1,7 @@
 ---
 id: skill-4-intelligence-high-ability-and-genius-ac8ef39652
 purpose: 4 intelligence high ability and genius
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-3-systems-thinking-d0d0c809cf"]
 links: ["skill-5-autism-cf9076af68"]
 ---

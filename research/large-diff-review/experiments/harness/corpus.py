@@ -4,7 +4,7 @@ Research code, not shipping code: it lives under research/ and is never imported
 package. Every case is rebuilt from git objects named in the manifest, so the corpus can be
 reconstructed byte for byte from a full clone (see corpus/MANIFEST.md).
 
-Run:  PYTHONPATH=src/vibey_tools/gh python3 research/large-diff-review/experiments/harness/corpus.py <command>
+Run:  PYTHONPATH=src/vibey/infrastructure/gh python3 research/large-diff-review/experiments/harness/corpus.py <command>
 """
 
 from __future__ import annotations

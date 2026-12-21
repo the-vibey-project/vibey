@@ -1,7 +1,7 @@
 ---
 id: skill-7-salt-water-and-brining-f89f4506ca
 purpose: 7 salt water and brining
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-6-fats-and-emulsions-776c283865"]
 links: ["skill-8-acid-and-ph-bcb6e3fd86"]
 ---

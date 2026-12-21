@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-6bc8a12809
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
 requires: ["skill-18-resources-2205de41e0"]
 links: ["skill-20-sources-and-method-4148cbbc09"]
 ---

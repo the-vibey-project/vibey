@@ -1,7 +1,7 @@
 ---
 id: skill-12-flexibility-and-mobility-f3bef859b6
 purpose: 12 flexibility and mobility
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-training-principles-strength-endurance-and-recovery/SKILL.md
 requires: ["skill-11-power-and-speed-e6c2df9f37"]
 links: ["skill-13-recovery-and-sleep-10415ae0f0"]
 ---

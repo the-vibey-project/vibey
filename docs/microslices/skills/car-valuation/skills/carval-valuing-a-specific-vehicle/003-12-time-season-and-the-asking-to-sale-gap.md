@@ -1,7 +1,7 @@
 ---
 id: skill-12-time-season-and-the-asking-to-sale-gap-0a97015647
 purpose: 12 time season and the asking to sale gap
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
+source: plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
 requires: ["skill-11-the-adjustment-grid-3f81a46a6c"]
 links: ["skill-13-statistical-hedonic-cross-check-08977b682c"]
 ---

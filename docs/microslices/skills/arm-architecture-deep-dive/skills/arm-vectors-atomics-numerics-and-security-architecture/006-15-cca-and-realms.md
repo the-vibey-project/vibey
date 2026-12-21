@@ -1,7 +1,7 @@
 ---
 id: skill-15-cca-and-realms-ad1d3faa2e
 purpose: 15 cca and realms
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: ["skill-14-pointer-authentication-bti-and-mte-06b0de8b99"]
 links: []
 ---

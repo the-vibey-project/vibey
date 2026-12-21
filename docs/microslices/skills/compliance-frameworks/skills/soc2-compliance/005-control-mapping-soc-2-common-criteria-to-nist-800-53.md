@@ -1,7 +1,7 @@
 ---
 id: skill-control-mapping-soc-2-common-criteria-to-nist-800-53-e6057854b7
 purpose: control mapping soc 2 common criteria to nist 800 53
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-minimum-policy-set-for-soc-2-type-2-267c32bf38"]
 links: ["skill-evidence-collection-for-auditors-71296011ca"]
 ---

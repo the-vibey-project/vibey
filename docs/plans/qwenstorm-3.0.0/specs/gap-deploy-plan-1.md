@@ -9,7 +9,7 @@ Status: NOT EVALUATED"), gap C5 (`issue-audit/gaps.md:232-241`). ADR-0013's safe
 user input". The domain can already judge a change set (`evaluate_iac_plan`,
 `src/vibey/domain/deployment.py:229-255`, over `NormalizedResourceChange`, `:210-217`), but
 `CloudClientPort` (`src/vibey/application/interfaces/azure.py:44-68`) has no verb that produces
-one, so nothing can be evaluated. Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:168-172`
+one, so nothing can be evaluated. Sub-doctrine 8.b (`docs/governance/doctrines.md:168-172`
 at `d3b4a388`) says every cloud speaks one vibey-owned protocol: the preview is that protocol's
 fifth verb.
 

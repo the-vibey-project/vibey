@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-security-model-77b0564f7a
 purpose: 8 the security model
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-security-and-privacy/SKILL.md
+source: plugins/web-browser-development/skills/browser-security-and-privacy/SKILL.md
 requires: []
 links: ["skill-9-privacy-and-anti-tracking-5d20a30fa6"]
 ---

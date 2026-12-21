@@ -1,7 +1,7 @@
 ---
 id: skill-2-containers-and-muxing-aaa8195aa2
 purpose: 2 containers and muxing
-source: src/vibey_tools/skills/plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
+source: plugins/media-engineering/skills/media-fundamentals-containers-and-codecs/SKILL.md
 requires: ["skill-1-fundamentals-ae976f3025"]
 links: ["skill-3-codecs-dfc03fecbc"]
 ---

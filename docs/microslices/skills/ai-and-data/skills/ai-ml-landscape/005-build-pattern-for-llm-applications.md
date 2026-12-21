@@ -1,7 +1,7 @@
 ---
 id: skill-build-pattern-for-llm-applications-0189a87f68
 purpose: build pattern for llm applications
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-model-selection-strategy-staged-66b37a7e34"]
 links: ["skill-reasoning-models-test-time-compute-68e64b76c1"]
 ---

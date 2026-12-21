@@ -17,31 +17,31 @@ root_init = "keep"  # src/vibey/__init__.py stays: it is the one package's own r
 
 [[package]]
 import_name = "claudeloop"
-root = "src/vibey_runners/claude/src/claudeloop"
+root = "src/vibey/domain/claudeloop/claudeloop"
 context = "claudeloop"
 kind = "layered"
 
 [[package]]
 import_name = "codexloop"
-root = "src/vibey_runners/codex/src/codexloop"
+root = "src/vibey/domain/codexloop/codexloop"
 context = "codexloop"
 kind = "layered"
 
 [[package]]
 import_name = "qwenloop"
-root = "src/vibey_runners/qwen/src/qwenloop"
+root = "src/vibey/domain/qwenloop/qwenloop"
 context = "qwenloop"
 kind = "layered"
 
 [[package]]
 import_name = "vibey_runners.common"
-root = "src/vibey_runners/common/src/vibey_runners/common"
+root = "src/vibey/capabilities/runners/src/vibey/capabilities/runners"
 context = "runners"
 kind = "layered"
 
 [[package]]
 import_name = "vibey_gh"
-root = "src/vibey_tools/gh/vibey_gh"
+root = "src/vibey/infrastructure/gh"
 context = "gh"
 kind = "flat"
 default_layer = "infrastructure"
@@ -49,14 +49,14 @@ layer_overrides = { "cli.py" = "cli", "__main__.py" = "cli" }
 
 [[package]]
 import_name = "vibey_bootstrap"
-root = "src/vibey_tools/bootstrap/vibey_bootstrap"
+root = "src/vibey/infrastructure/bootstrap"
 context = "bootstrap"
 kind = "flat"
 default_layer = "infrastructure"
 
 [[package]]
 import_name = "vibey_skills"
-root = "src/vibey_tools/skills/src/vibey_skills"
+root = "src/vibey/infrastructure/skills"
 context = "skills"
 kind = "flat"
 default_layer = "infrastructure"
@@ -83,40 +83,390 @@ skip_names = ["uv.lock", "CHANGELOG.md"]
 # its tests land in gets a generated shim that re-exports its fixtures, so a tenant's autouse
 # fixtures stay scoped to that tenant's tests.
 [[tests]]
-root = "src/vibey_runners/claude/tests"
+root = "tests/claudeloop"
 context = "claudeloop"
 kind = "layered"
 
 [[tests]]
-root = "src/vibey_runners/codex/tests"
+root = "tests/codexloop"
 context = "codexloop"
 kind = "layered"
 
 [[tests]]
-root = "src/vibey_runners/common/tests"
+root = "tests/capabilities/runners"
 context = "runners"
 kind = "layered"
 
 [[tests]]
-root = "src/vibey_runners/qwen/tests"
+root = "tests/qwenloop"
 context = "qwenloop"
 kind = "flat"
 default_layer = "infrastructure"
 
 [[tests]]
-root = "src/vibey_tools/gh/test"
+root = "tests/infrastructure/gh"
 context = "gh"
 kind = "flat"
 default_layer = "infrastructure"
 
 [[tests]]
-root = "src/vibey_tools/bootstrap/test"
+root = "tests/infrastructure/bootstrap"
 context = "bootstrap"
 kind = "flat"
 default_layer = "infrastructure"
 
 [[tests]]
-root = "src/vibey_tools/skills/tests"
+root = "tests/infrastructure/skills"
 context = "skills"
 kind = "flat"
 default_layer = "infrastructure"
+
+# ---------------------------------------------------------------------------------------------
+# Everything that is not code leaves `src/` (ADR-0119): docs, plugins, scripts, examples, meta
+# files and agent dot-directories go to the repository root, once. `scripts/restructure_root.py`
+# applies this table with `git mv` and rewrites the path references. First match wins, so the
+# specific rows come before the directory rows. `delete` names files that duplicate a root file
+# (a tenant's rendered copy, its own licence, its generated agent guidance): removed, not moved.
+# ---------------------------------------------------------------------------------------------
+[root]
+# Prefixes whose text is history and is never rewritten (ADR-0115: ADRs and changelogs are records).
+history = ["CHANGELOG.md", "changelog.d/", "docs/history/", "uv.lock", "docs/explorer/data/"]
+text_suffixes = [".py", ".toml", ".md", ".mdc", ".yml", ".yaml", ".json", ".txt", ".ts", ".mmd", ".cfg", ".ini", ".sh", ".in", ".tmpl", ".html", ".plist", ".css", ".js", ".cff"]
+
+[[root.move]]
+from = "docs/governance/doctrines.md"
+to = "docs/governance/doctrines.md"
+[[root.move]]
+from = "docs/governance/constitution.md"
+to = "docs/governance/constitution.md"
+[[root.move]]
+from = "docs/governance/bill-of-rights.md"
+to = "docs/governance/bill-of-rights.md"
+[[root.move]]
+from = "docs/governance/commandments.md"
+to = "docs/governance/commandments.md"
+[[root.move]]
+from = "docs/governance/governance.md"
+to = "docs/governance/governance.md"
+[[root.move]]
+from = "docs/governance/government.md"
+to = "docs/governance/government.md"
+[[root.move]]
+from = "docs/governance/sd-01-counterparties-trust-verification.md"
+to = "docs/governance/sd-01-counterparties-trust-verification.md"
+[[root.move]]
+from = "docs/governance/corpus-index.json"
+to = "docs/governance/corpus-index.json"
+[[root.move]]
+from = "docs/architecture/decisions/gh"
+to = "docs/architecture/decisions/gh"
+[[root.move]]
+from = "docs/architecture/decisions/claudeloop"
+to = "docs/architecture/decisions/claudeloop"
+[[root.move]]
+from = "docs/architecture/decisions/codexloop"
+to = "docs/architecture/decisions/codexloop"
+[[root.move]]
+from = "docs/architecture/decisions/qwenloop"
+to = "docs/architecture/decisions/qwenloop"
+[[root.move]]
+from = "packaging/gh-web"
+to = "packaging/gh-web"
+[[root.move]]
+from = "scripts/bootstrap/gen_pages.py"
+to = "scripts/bootstrap/gen_pages.py"
+[[root.move]]
+from = "scripts/skills/gen_reference.py"
+to = "scripts/skills/gen_reference.py"
+[[root.move]]
+from = "scripts/skills/hooks.py"
+to = "scripts/skills/hooks.py"
+[[root.move]]
+from = "docs/javascripts"
+to = "docs/javascripts"
+[[root.move]]
+from = "docs/stylesheets"
+to = "docs/stylesheets"
+[[root.move]]
+from = "packaging/marketplace.packaged.json"
+to = "packaging/marketplace.packaged.json"
+[[root.move]]
+from = "plugins"
+to = "plugins"
+[[root.move]]
+from = "plugins"
+to = "plugins"
+[[root.move]]
+from = "docs/gh"
+to = "docs/gh"
+[[root.move]]
+from = "docs/claudeloop"
+to = "docs/claudeloop"
+[[root.move]]
+from = "docs/codexloop"
+to = "docs/codexloop"
+[[root.move]]
+from = "docs/qwenloop"
+to = "docs/qwenloop"
+[[root.move]]
+from = "docs/bootstrap"
+to = "docs/bootstrap"
+[[root.move]]
+from = "docs/skills"
+to = "docs/skills"
+[[root.move]]
+from = "examples/bootstrap"
+to = "examples/bootstrap"
+[[root.move]]
+from = "scripts/claudeloop"
+to = "scripts/claudeloop"
+[[root.move]]
+from = "scripts/claudeloop/legacy"
+to = "scripts/claudeloop/legacy"
+[[root.move]]
+from = "scripts/qwenloop"
+to = "scripts/qwenloop"
+[[root.move]]
+from = "scripts/codexloop"
+to = "scripts/codexloop"
+[[root.move]]
+from = "scripts/skills"
+to = "scripts/skills"
+[[root.move]]
+from = "changelog.d"
+to = "changelog.d"
+[[root.move]]
+from = "docs/history/gh-changelog.md"
+to = "docs/history/gh-changelog.md"
+[[root.move]]
+from = "docs/history/claudeloop-changelog.md"
+to = "docs/history/claudeloop-changelog.md"
+[[root.move]]
+from = "docs/history/codexloop-changelog.md"
+to = "docs/history/codexloop-changelog.md"
+[[root.move]]
+from = "docs/history/bootstrap-changelog.md"
+to = "docs/history/bootstrap-changelog.md"
+[[root.move]]
+from = "docs/history/skills-changelog.md"
+to = "docs/history/skills-changelog.md"
+[[root.move]]
+from = "docs/bootstrap/migrating/to-v4.md"
+to = "docs/bootstrap/migrating/to-v4.md"
+[[root.move]]
+from = "docs/bootstrap/migrating/to-v3.md"
+to = "docs/bootstrap/migrating/to-v3.md"
+[[root.move]]
+from = "docs/bootstrap/migrating/from-v1.md"
+to = "docs/bootstrap/migrating/from-v1.md"
+[[root.move]]
+from = "docs/gh/automation.md"
+to = "docs/gh/automation.md"
+[[root.move]]
+from = "docs/gh/githooks.md"
+to = "docs/gh/githooks.md"
+[[root.move]]
+from = "docs/gh/vibey-gh.self.toml"
+to = "docs/gh/vibey-gh.self.toml"
+[[root.move]]
+from = ".vscode"
+to = ".vscode"
+[[root.move]]
+from = "docs/gh/notice.md"
+to = "docs/gh/notice.md"
+[[root.move]]
+from = "docs/skills/notice.md"
+to = "docs/skills/notice.md"
+[[root.move]]
+from = "docs/bootstrap/notice.md"
+to = "docs/bootstrap/notice.md"
+[[root.move]]
+from = "docs/claudeloop/README.md"
+to = "docs/claudeloop/README.md"
+[[root.move]]
+from = "docs/codexloop/README.md"
+to = "docs/codexloop/README.md"
+[[root.move]]
+from = "docs/qwenloop/README.md"
+to = "docs/qwenloop/README.md"
+[[root.move]]
+from = "docs/runners/README.md"
+to = "docs/runners/README.md"
+[[root.move]]
+from = "docs/gh/README.md"
+to = "docs/gh/README.md"
+[[root.move]]
+from = "docs/bootstrap/README.md"
+to = "docs/bootstrap/README.md"
+[[root.move]]
+from = "docs/skills/README.md"
+to = "docs/skills/README.md"
+[[root.move]]
+from = ".agents/skills"
+to = ".agents/skills"
+[[root.move]]
+from = ".agent/rules"
+to = ".agent/rules"
+[[root.move]]
+from = ".claude/skills"
+to = ".claude/skills"
+[[root.move]]
+from = ".cursor/rules"
+to = ".cursor/rules"
+[[root.move]]
+from = ".agents/skills"
+to = ".agents/skills"
+[[root.move]]
+from = ".agent/rules"
+to = ".agent/rules"
+[[root.move]]
+from = ".claude/skills"
+to = ".claude/skills"
+[[root.move]]
+from = ".cursor/rules"
+to = ".cursor/rules"
+[[root.move]]
+from = ".agents/skills"
+to = ".agents/skills"
+[[root.move]]
+from = ".agent/rules"
+to = ".agent/rules"
+[[root.move]]
+from = ".claude/skills"
+to = ".claude/skills"
+[[root.move]]
+from = ".cursor/rules"
+to = ".cursor/rules"
+[[root.move]]
+from = "docs/codexloop/properdocs.tenant.yml"
+to = "docs/codexloop/properdocs.tenant.yml"
+[[root.move]]
+from = "docs/skills/mkdocs.tenant.yml"
+to = "docs/skills/mkdocs.tenant.yml"
+[[root.move]]
+from = ".agents/skills"
+to = ".agents/skills"
+[[root.move]]
+from = ".agent/rules"
+to = ".agent/rules"
+[[root.move]]
+from = ".claude/skills"
+to = ".claude/skills"
+[[root.move]]
+from = ".cursor/rules"
+to = ".cursor/rules"
+[[root.move]]
+from = ".cursor/rules"
+to = ".cursor/rules"
+[[root.move]]
+from = "packaging/bootstrap/pip.ini"
+to = "packaging/bootstrap/pip.ini"
+[[root.move]]
+from = "packaging/bootstrap/MANIFEST.in"
+to = "packaging/bootstrap/MANIFEST.in"
+[[root.move]]
+from = "packaging/claudeloop/requirements.txt"
+to = "packaging/claudeloop/requirements.txt"
+
+# Duplicates of a root file, or generated from the root's own source: removed.
+[root.delete]
+prefixes = [
+  ".github/",
+  ".githooks/",
+  "src/vibey/domain/claudeloop/.claude/settings.json",
+  "src/vibey/domain/claudeloop/.pre-commit-config.yaml",
+  "src/vibey/domain/codexloop/.pre-commit-config.yaml",
+  # Per-tenant routers and READMEs for the agent trees: the root's generated guidance is the one.
+  ".agent/rules/project.md",
+  ".agents/skills/README.md",
+  "src/vibey/infrastructure/gh/.claude/",
+  ".cursor/rules/project.mdc",
+  ".agent/rules/project.md",
+  ".agents/skills/README.md",
+  ".claude/skills/README.md",
+  "src/vibey/infrastructure/skills/.claude/settings.json",
+  ".cursor/rules/",
+  ".cursor/rules/claude.mdc",
+  # The tenant's own marketplace manifests: the root `.claude-plugin/marketplace.json` governs (ADR-0034).
+  "src/vibey/infrastructure/gh/.claude-plugin/",
+  "src/vibey/infrastructure/skills/.claude-plugin/",
+  # A namespace-package marker for a package that no longer exists.
+  "src/vibey/capabilities/runners/src/vibey_runners/__init__.py",
+]
+# Matched by basename under each tenant root.
+basenames = ["CLAUDE.md", "AGENTS.md", "GEMINI.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", ".gitignore", ".gitattributes", ".editorconfig", "LICENSE"]
+roots = ["src/vibey/domain/claudeloop", "src/vibey/domain/codexloop", "src/vibey/domain/qwenloop", "src/vibey/capabilities/runners", "src/vibey/infrastructure/gh", "src/vibey/infrastructure/bootstrap", "src/vibey/infrastructure/skills"]
+
+# Directory-level references that a file-by-file table cannot resolve (`src/vibey/infrastructure/gh` means the
+# whole tenant). Ordered, specific first; each row is `pattern` -> `repl` (a regular expression, applied
+# to the non-history text). What these leave behind is a reference to a directory that has no single
+# successor, and is a hand edit.
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/gh/(cli|__main__)\.py'
+repl = 'src/vibey/cli/gh/\1.py'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/gh\b'
+repl = 'src/vibey/infrastructure/gh'
+[[root.rewrite]]
+pattern = 'tests/infrastructure/gh\b'
+repl = 'tests/infrastructure/gh'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/gh/(pyproject\.toml|\.github|\.githooks)'
+repl = '\1'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/gh\b'
+repl = 'src/vibey/infrastructure/gh'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/bootstrap\b'
+repl = 'src/vibey/infrastructure/bootstrap'
+[[root.rewrite]]
+pattern = 'tests/infrastructure/bootstrap\b'
+repl = 'tests/infrastructure/bootstrap'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/bootstrap/pyproject\.toml'
+repl = 'pyproject.toml'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/bootstrap\b'
+repl = 'src/vibey/infrastructure/bootstrap'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/skills\b'
+repl = 'src/vibey/infrastructure/skills'
+[[root.rewrite]]
+pattern = 'tests/infrastructure/skills?\b'
+repl = 'tests/infrastructure/skills'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/skills/pyproject\.toml'
+repl = 'pyproject.toml'
+[[root.rewrite]]
+pattern = 'src/vibey/infrastructure/skills\b'
+repl = 'src/vibey/infrastructure/skills'
+[[root.rewrite]]
+pattern = 'src/vibey_runners/(claude|codex|qwen)/src/(?:claudeloop|codexloop|qwenloop)/(domain|application|infrastructure|cli|tui)\b'
+repl = 'src/vibey/\2/@\1'
+[[root.rewrite]]
+pattern = 'src/vibey/capabilities/runners/src/vibey/capabilities/runners/(capabilities|jsonrpc|mcp|infrastructure)\b'
+repl = 'src/vibey/\1/runners'
+[[root.rewrite]]
+pattern = 'src/vibey_runners/(claude|codex|qwen|common)/pyproject\.toml'
+repl = 'pyproject.toml'
+[[root.rewrite]]
+pattern = 'src/vibey_runners/(claude|codex|qwen)/tests?\b'
+repl = 'tests/@\1'
+[[root.rewrite]]
+pattern = 'tests/capabilities/runners?\b'
+repl = 'tests/capabilities/runners'
+[[root.rewrite]]
+pattern = 'src/vibey_runners/(claude|codex|qwen)/src\b'
+repl = 'src/vibey/domain/@\1'
+[[root.rewrite]]
+pattern = 'src/vibey/capabilities/runners\b'
+repl = 'src/vibey/capabilities/runners'
+[[root.rewrite]]
+pattern = 'src/vibey_runners/(claude|codex|qwen)\b'
+repl = 'src/vibey/domain/@\1'
+
+# `@claude` etc. in a replacement above stands for the context folder name.
+[root.context]
+claude = "claudeloop"
+codex = "codexloop"
+qwen = "qwenloop"

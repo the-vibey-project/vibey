@@ -1,7 +1,7 @@
 ---
 id: skill-1-filesystem-and-files-ef1b0786c7
 purpose: 1 filesystem and files
-source: src/vibey_tools/skills/plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
+source: plugins/linux-server-admin/skills/sysadmin-filesystem-permissions-and-processes/SKILL.md
 requires: ["skill-0-routing-b40ef2d208"]
 links: ["skill-2-users-permissions-capabilities-4d0880b5e5"]
 ---

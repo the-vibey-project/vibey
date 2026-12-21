@@ -2,7 +2,7 @@
 feat(cli): every local-model client the CLI builds ledgers its turns to the project it serves
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`). `gap-ledger-provider-turns-1`
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`). `gap-ledger-provider-turns-1`
 gave `OllamaChatClient` a turn seam and `gap-ledger-provider-turns-2` a recorder over the ledger,
 `LedgerModelTurnRecorder`. Neither records anything until the composition passes one in, and the
 CLI is where the sovereign clients are built:

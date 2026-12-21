@@ -4,8 +4,8 @@
 feat(gh): the forge adapter lists open change requests by base, head pair and label
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`,
-`src/vibey_tools/gh/vibey_gh/config.py:288`), and every forge call must go through
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`,
+`src/vibey/infrastructure/gh/config.py:288`), and every forge call must go through
 `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Three modules list open pull requests
 through raw `gh`, each with its own argv: `vibey_gh/merge_train.py:319-330`
 (`pr list --base <integration> --state open --json number --jq sort_by(.number)`),
@@ -17,7 +17,7 @@ number --jq '.[0].number // ""'`) and `vibey_gh/pr_automation.py:584-595`
 parts 1, 2 and 4 of the wave can move off `gh`.
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`).
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`).
 
 1. `vibey_gh/interfaces/forge_adapter_interface.py` declares, in a new block headed
    `    # --- Change-request listings ---` placed directly above the line `    # --- Mutations ---`,
@@ -329,7 +329,7 @@ attribute, never `mock.patch`, `MagicMock` or `AsyncMock`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_change_request_lists.py test/test_forge_adapters.py test/test_platform.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

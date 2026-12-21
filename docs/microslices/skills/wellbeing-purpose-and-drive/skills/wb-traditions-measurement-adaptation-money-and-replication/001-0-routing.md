@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-24ee582b65
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-traditions-measurement-adaptation-money-and-replication/SKILL.md
 requires: []
 links: ["skill-2-two-traditions-9af6f0da25"]
 ---

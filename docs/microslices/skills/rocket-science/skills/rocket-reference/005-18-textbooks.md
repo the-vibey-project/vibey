@@ -1,7 +1,7 @@
 ---
 id: skill-18-textbooks-479e7680a1
 purpose: 18 textbooks
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: ["skill-17-what-s-actually-open-e73b77b898"]
 links: ["skill-19-quick-reference-9fea30388f"]
 ---

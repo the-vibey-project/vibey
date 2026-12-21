@@ -1,7 +1,7 @@
 ---
 id: skill-adopt-the-new-architecture-now-the-legacy-bridge-is-end-of-life-6bbddb0c0d
 purpose: adopt the new architecture now the legacy bridge is end of life
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: []
 links: ["skill-project-structure-state-management-180c0db662"]
 ---

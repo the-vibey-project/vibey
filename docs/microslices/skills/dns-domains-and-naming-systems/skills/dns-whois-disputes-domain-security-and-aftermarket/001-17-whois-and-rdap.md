@@ -1,7 +1,7 @@
 ---
 id: skill-17-whois-and-rdap-4d7d98f2ee
 purpose: 17 whois and rdap
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-whois-disputes-domain-security-and-aftermarket/SKILL.md
 requires: []
 links: ["skill-18-disputes-5a469f33dc"]
 ---

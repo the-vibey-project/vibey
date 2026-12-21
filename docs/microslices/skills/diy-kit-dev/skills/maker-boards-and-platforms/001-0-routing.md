@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-de627438fa
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
 requires: []
 links: ["skill-1-choosing-a-board-a7236d8886"]
 ---

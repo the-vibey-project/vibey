@@ -1,7 +1,7 @@
 ---
 id: skill-security-sprint-cadence-7190370048
 purpose: security sprint cadence
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-security-champions-model-6f05dcaa73"]
 links: ["skill-psychological-safety-project-aristotle-8a70bceba3"]
 ---

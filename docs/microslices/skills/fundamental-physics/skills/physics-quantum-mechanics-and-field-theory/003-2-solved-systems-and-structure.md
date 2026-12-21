@@ -1,7 +1,7 @@
 ---
 id: skill-2-solved-systems-and-structure-1c9821f41d
 purpose: 2 solved systems and structure
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
+source: plugins/fundamental-physics/skills/physics-quantum-mechanics-and-field-theory/SKILL.md
 requires: ["skill-1-quantum-mechanics-formalism-224b6e7506"]
 links: ["skill-3-quantum-field-theory-dbc5ffc09a"]
 ---

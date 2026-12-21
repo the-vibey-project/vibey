@@ -112,7 +112,7 @@ def test_only_vibey_gh_is_installed_from_the_checkout() -> None:
         for s in _steps()
         if s.get("id") != "defaults" and "pip install" in s.get("run", "")
     ]
-    assert installs == ["pip install -e src/vibey_tools/gh"]
+    assert installs == ["pip install -e src/vibey/infrastructure/gh"]
 
 
 def test_the_matrix_defaults_are_literals_written_by_the_first_step() -> None:

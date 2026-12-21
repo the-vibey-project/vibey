@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-e331f6994d
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-reference/SKILL.md
 requires: ["skill-27-what-s-live-checked-august-2026-e97e84af7a"]
 links: ["skill-29-numbers-9b4d8fead1"]
 ---

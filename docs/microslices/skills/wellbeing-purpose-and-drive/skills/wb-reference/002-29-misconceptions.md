@@ -1,7 +1,7 @@
 ---
 id: skill-29-misconceptions-e6272acb37
 purpose: 29 misconceptions
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
 requires: ["skill-28-what-s-live-checked-august-2026-57d118c7b0"]
 links: ["skill-30-numbers-375c2b9736"]
 ---

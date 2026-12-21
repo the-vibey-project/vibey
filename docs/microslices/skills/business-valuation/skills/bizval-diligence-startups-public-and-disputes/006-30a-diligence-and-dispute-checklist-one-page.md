@@ -1,7 +1,7 @@
 ---
 id: skill-30a-diligence-and-dispute-checklist-one-page-1bc1390edf
 purpose: 30a diligence and dispute checklist one page
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
+source: plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
 requires: ["skill-30-valuation-in-disputes-and-legal-contexts-7129b93764"]
 links: []
 ---

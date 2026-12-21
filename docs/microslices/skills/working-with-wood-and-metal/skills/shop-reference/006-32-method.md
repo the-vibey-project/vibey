@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-7c9d78f785
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
 requires: ["skill-31-quick-reference-9eb7df8c0d"]
 links: []
 ---

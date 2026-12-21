@@ -1,7 +1,7 @@
 ---
 id: skill-21-community-organizing-4cfc2e00e0
 purpose: 21 community organizing
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
+source: plugins/family-and-community-building/skills/family-social-capital-community-and-program-evaluation/SKILL.md
 requires: ["skill-20-congregations-and-voluntary-associations-3eb2837251"]
 links: ["skill-22-collective-efficacy-a16f112112"]
 ---

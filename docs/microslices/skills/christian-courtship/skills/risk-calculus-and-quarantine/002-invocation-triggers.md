@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-d2c9f86ca1
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-overview-2e295391df"]
 links: ["skill-input-schema-1a86c2a14f"]
 ---

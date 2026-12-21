@@ -1,7 +1,7 @@
 ---
 id: skill-campbell-s-17-stages-the-psychological-grammar-46420eb22e
 purpose: campbell s 17 stages the psychological grammar
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-the-foundational-distinction-c67bae627f"]
 links: ["skill-the-jungian-substrate-why-it-works-21e04858fc"]
 ---

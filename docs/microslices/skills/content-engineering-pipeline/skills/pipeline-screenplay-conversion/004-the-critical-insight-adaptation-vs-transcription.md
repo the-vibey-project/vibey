@@ -1,7 +1,7 @@
 ---
 id: skill-the-critical-insight-adaptation-vs-transcription-0d841490af
 purpose: the critical insight adaptation vs transcription
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-the-three-documents-feeding-phase-8-392e8f84a6"]
 links: ["skill-before-you-design-a-single-scene-92e97eceb8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-19-low-power-design-63b45be52d
 purpose: 19 low power design
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
 requires: ["skill-18-certification-a38cdd0ab5"]
 links: ["skill-20-provisioning-and-onboarding-3d234737af"]
 ---

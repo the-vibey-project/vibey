@@ -1,7 +1,7 @@
 ---
 id: skill-14-detection-and-measurement-4e7cd28f47
 purpose: 14 detection and measurement
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
 requires: ["skill-13-why-fusion-is-hard-to-engineer-9d2c103dff"]
 links: []
 ---

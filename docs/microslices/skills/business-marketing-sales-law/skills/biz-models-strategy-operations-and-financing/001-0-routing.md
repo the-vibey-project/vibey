@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-fd4ca63885
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-models-strategy-operations-and-financing/SKILL.md
 requires: []
 links: ["skill-1-business-models-and-unit-economics-cf95bf215a"]
 ---

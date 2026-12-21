@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-farm-as-an-engineered-production-system-377cd42789
 purpose: 1 the farm as an engineered production system
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-research-brief-c57da9488e"]
 links: ["skill-2-site-planning-and-civil-engineering-7c92cd8606"]
 ---

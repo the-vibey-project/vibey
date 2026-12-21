@@ -1,7 +1,7 @@
 ---
 id: skill-3-combustion-chamber-cb88c806e3
 purpose: 3 combustion chamber
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
+source: plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
 requires: ["skill-2-nozzle-thermodynamics-2d5121858c"]
 links: []
 ---

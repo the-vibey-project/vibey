@@ -1,7 +1,7 @@
 ---
 id: skill-7-digital-logic-and-interfacing-655dbae1c7
 purpose: 7 digital logic and interfacing
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
+source: plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
 requires: ["skill-6-op-amps-7dec5504cb"]
 links: ["skill-8-power-fbfe972514"]
 ---

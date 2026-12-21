@@ -5,7 +5,7 @@ ADR-0046 lane L08a (slug `loops-config-engine-names`).
 
 ## Why
 Sub-doctrine 8.b makes **`sovereignloop`** the always-on engine and 8.c says it is "what
-`qwenloop` becomes" (`src/vibey_tools/gh/docs/doctrines.md:128-131`, `:196-199`). Draft
+`qwenloop` becomes" (`docs/governance/doctrines.md:128-131`, `:196-199`). Draft
 ADR-0046 §7 and its *Migration* table (`specs/ADR-two-loops.md`, the rows for
 `[engines] enabled/weights`, `[phases.*].engines` and `--engines qwenloop`) rename the id and
 keep the old spelling working through 3.x, "normalized with a deprecation warning". Lane

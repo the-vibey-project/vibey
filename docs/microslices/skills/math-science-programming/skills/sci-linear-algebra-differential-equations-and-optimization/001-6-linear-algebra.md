@@ -1,7 +1,7 @@
 ---
 id: skill-6-linear-algebra-a33ab9478a
 purpose: 6 linear algebra
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
+source: plugins/math-science-programming/skills/sci-linear-algebra-differential-equations-and-optimization/SKILL.md
 requires: []
 links: ["skill-7-differential-equations-and-simulation-8466f9074a"]
 ---

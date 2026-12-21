@@ -1,7 +1,7 @@
 ---
 id: skill-9-diesel-specifics-b81fbd7840
 purpose: 9 diesel specifics
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-engine-cycle-fuel-ignition-management-and-emissions/SKILL.md
 requires: ["skill-8-emissions-aftertreatment-d53589ef6c"]
 links: []
 ---

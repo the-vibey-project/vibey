@@ -614,7 +614,7 @@ class GroundingRule(GroundingRuleInterface):
     REWRITES_THE_RUN = re.compile(
         r"(^|\s)(-o|--override-ini)(\s|=)"
         r"|(^|\s)-p\s*(?!no:)\S"
-        r"|(^|\s)(-c|--config-file)(\s|=)(?!src/vibey_tools/gh/pyproject\.toml(\s|$))"
+        r"|(^|\s)(-c|--config-file)(\s|=)(?!src/vibey/infrastructure/gh/pyproject\.toml(\s|$))"
         r"|(^|\s)--rootdir"
     )
 

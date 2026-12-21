@@ -1,7 +1,7 @@
 ---
 id: skill-4-philosophy-and-argument-52fc279532
 purpose: 4 philosophy and argument
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-3-cultural-studies-46fe4395cd"]
 links: ["skill-5-ontology-10059c7688"]
 ---

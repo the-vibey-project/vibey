@@ -15,7 +15,7 @@ description: What `vibey ledger export` publishes from a project's ledger, what 
 reads exactly what this page describes, and shows what was left out beside what was kept.
 
 This page is for the operator deciding whether to publish a project's ledger. The rule it
-serves is [sub-doctrine 7.a, the searchable ledger](https://github.com/the-vibey-project/vibey/blob/main/src/vibey_tools/gh/docs/doctrines.md):
+serves is [sub-doctrine 7.a, the searchable ledger](https://github.com/the-vibey-project/vibey/blob/main/docs/governance/doctrines.md):
 anyone, no matter who, can search the ledger, the full ledger where a deployment holds it, or the
 shard a repository holds. The commands are in the [CLI reference](../reference/cli.md#vibey-ledger).
 

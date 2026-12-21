@@ -1,7 +1,7 @@
 ---
 id: skill-13-force-structure-5266be8997
 purpose: 13 force structure
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
 requires: []
 links: ["skill-14-logistics-906bf26ba2"]
 ---

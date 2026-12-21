@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-b4fbba4db4
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-quarantine-and-revocation-circuit-breakers-e1848fd885"]
 links: ["skill-failure-modes-02d18c11fa"]
 ---

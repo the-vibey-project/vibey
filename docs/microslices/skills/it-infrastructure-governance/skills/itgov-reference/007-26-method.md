@@ -1,7 +1,7 @@
 ---
 id: skill-26-method-2ea6355ed0
 purpose: 26 method
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: ["skill-25-quick-reference-762432b464"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-loads-and-load-rating-b32bc8790b
 purpose: 10 loads and load rating
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-bridges-types-loads-failure-modes-and-inspection/SKILL.md
 requires: ["skill-9-bridge-types-and-structural-logic-e21793d2fd"]
 links: ["skill-11-materials-and-details-7bf34ebec3"]
 ---

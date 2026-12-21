@@ -1,7 +1,7 @@
 ---
 id: skill-phase-7-novel-draft-3cbedc270a
 purpose: phase 7 novel draft
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: ["skill-phase-6-novel-architecture-e86e8e2bcd"]
 links: ["skill-the-standard-of-chartres-3a1da5f220"]
 ---

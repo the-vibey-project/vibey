@@ -1,7 +1,7 @@
 ---
 id: skill-13-generator-types-and-ac-vs-dc-generation-f459a291ca
 purpose: 13 generator types and ac vs dc generation
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md
 requires: ["skill-12-generator-theory-fa328f21c3"]
 links: ["skill-14-house-power-systems-f636946bf6"]
 ---

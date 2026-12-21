@@ -1,7 +1,7 @@
 ---
 id: skill-constructing-research-questions-298d5c8bbe
 purpose: constructing research questions
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-research-design-f95dc9b9f0"]
 links: ["skill-literature-reviews-systematic-vs-narrative-89d9bc07bf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-trusted-execution-cpu-confidential-vms-and-enclaves-5ff5798053
 purpose: 3 trusted execution cpu confidential vms and enclaves
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-2-threat-model-parties-assets-and-the-trust-you-cannot-remove-41c68db807"]
 links: ["skill-4-gpu-confidential-computing-and-the-cpu-gpu-path-40ad89339f"]
 ---

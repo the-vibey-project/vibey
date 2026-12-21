@@ -1,7 +1,7 @@
 ---
 id: skill-2-decision-heuristics-54ba0e9f84
 purpose: 2 decision heuristics
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
+source: plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
 requires: ["skill-1-side-by-side-all-dated-claims-are-as-of-16-sep-2026-6c29ae4f33"]
 links: ["skill-3-the-four-engineering-patterns-that-transfer-everywhere-78ed7c0d95"]
 ---

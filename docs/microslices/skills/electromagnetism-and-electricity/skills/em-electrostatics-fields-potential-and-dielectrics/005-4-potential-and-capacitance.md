@@ -1,7 +1,7 @@
 ---
 id: skill-4-potential-and-capacitance-25eba2e3bc
 purpose: 4 potential and capacitance
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-electrostatics-fields-potential-and-dielectrics/SKILL.md
 requires: ["skill-3-fields-and-gauss-s-law-6ac440696e"]
 links: ["skill-5-dielectrics-b1dc019d8f"]
 ---

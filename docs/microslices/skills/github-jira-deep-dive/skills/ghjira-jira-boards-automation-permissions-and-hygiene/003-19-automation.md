@@ -1,7 +1,7 @@
 ---
 id: skill-19-automation-09e62e97a3
 purpose: 19 automation
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-boards-automation-permissions-and-hygiene/SKILL.md
 requires: ["skill-18-reports-a698f7b73c"]
 links: ["skill-20-permissions-413e85f726"]
 ---

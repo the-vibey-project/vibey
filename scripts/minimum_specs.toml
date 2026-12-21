@@ -96,7 +96,7 @@ command_timeout_s = 300
 engine_pyproject = "pyproject.toml"
 # vibey's own limits the throughput thresholds are held against, read from the code.
 conductor_source = "src/vibey/infrastructure/engines/ollama_chat.py"
-runner_config_source = "src/vibey_runners/qwen/src/qwenloop/domain/config.py"
+runner_config_source = "src/vibey/domain/qwenloop/config.py"
 
 [minimum_specs.assumptions]
 # Assumptions, not measurements. Each derived figure that uses one names it as an input.

@@ -1,7 +1,7 @@
 ---
 id: skill-23-injury-and-load-management-b271d2191b
 purpose: 23 injury and load management
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-live-evidence-injury-and-testing/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-live-evidence-injury-and-testing/SKILL.md
 requires: ["skill-22-what-s-live-verified-august-2026-9d547b2723"]
 links: ["skill-24-testing-4a9c8cddf0"]
 ---

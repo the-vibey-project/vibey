@@ -1,7 +1,7 @@
 ---
 id: skill-apim-ai-gateway-reference-architecture-691f919943
 purpose: apim ai gateway reference architecture
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-model-routing-cascades-d39b8daf17"]
 links: ["skill-semantic-caching-16745e0396"]
 ---

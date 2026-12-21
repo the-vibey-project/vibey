@@ -80,9 +80,9 @@ vibey-gh install      # renders the hooks and the managed workflows
 vibey-gh check --ci
 ```
 
-The [adoption checklist](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/README.md#adoption-checklist)
+The [adoption checklist](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md#adoption-checklist)
 lists what it needs. Your `CI` and `Release` workflows stay yours, under exactly those names, and
-[the bootstrap merge](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/adoption.md#the-one-thing-no-code-can-remove-the-bootstrap-merge)
+[the bootstrap merge](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/adoption.md#the-one-thing-no-code-can-remove-the-bootstrap-merge)
 is the one step no code can do.
 
 **5. Declare the rules.** Put required checks, approvals and code-owner review in
@@ -95,7 +95,7 @@ direct merges through `vibey-gh merge-train` on `develop`, with the bypass list
 
 **6. Let the merge train merge.** `vibey-gh merge-train` merges only a pull request that is
 current, free of conflicts and requested changes, and green on its exact head
-([the merge train](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/README.md#the-merge-train)).
+([the merge train](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md#the-merge-train)).
 An author outside `[merge_train] trusted_authors`, Dependabot included, waits for a person
 ([ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md)).
 
@@ -113,9 +113,9 @@ good ones.
 | Claim | Where it is proved |
 |---|---|
 | A review waits for a recorded answer and never blocks a worker | [ADR-0009](../../architecture/decisions/0009-human-gates-are-parked-jobs.md) |
-| Evidence for one commit never authorizes another | [Exact-head evaluation](../../paper.md#exact-head-evaluation-and-the-release-calculus); [vibey-gh's theory](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/theory.md#the-exact-head-invariant) |
+| Evidence for one commit never authorizes another | [Exact-head evaluation](../../paper.md#exact-head-evaluation-and-the-release-calculus); [vibey-gh's theory](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/theory.md#the-exact-head-invariant) |
 | vibey opens a draft pull request only when `[publish]` says so | [`[publish]`](../../reference/configuration.md#publish); [`publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/publish.py) |
-| Strangers' pull requests are never merged unattended | [ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md); [`merge_train.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/vibey_gh/merge_train.py) |
+| Strangers' pull requests are never merged unattended | [ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md); [`merge_train.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/merge_train.py) |
 | Branch rules are declared in the repository | [ADR-0036](../../architecture/decisions/0036-the-merge-queue-is-declared-not-clicked.md) |
 | vibey's own layers merge only at 100% branch coverage | [ADR-0023](../../architecture/decisions/0023-four-layers-four-floors.md) |
 
@@ -146,7 +146,7 @@ good ones.
 ## Where next
 
 - [Publishing a finished project](../publishing.md): what vibey pushes, and the interview.
-- [vibey-gh's README](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/README.md#what-happens-after-a-push):
+- [vibey-gh's README](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/README.md#what-happens-after-a-push):
   what happens after every push.
 
 ## Say it in one line

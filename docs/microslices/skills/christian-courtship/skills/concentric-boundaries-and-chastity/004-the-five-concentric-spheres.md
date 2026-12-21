@@ -1,7 +1,7 @@
 ---
 id: skill-the-five-concentric-spheres-1151c566de
 purpose: the five concentric spheres
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: ["skill-input-schema-01071265a6"]
 links: ["skill-the-paramount-invariant-absolute-premarital-chastity-9fe03cda88"]
 ---

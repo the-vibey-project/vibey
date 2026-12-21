@@ -1,7 +1,7 @@
 ---
 id: skill-13-building-envelope-c075bacae1
 purpose: 13 building envelope
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
 requires: ["skill-12-controls-49003061bf"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-17-power-distribution-cfeaf2dd41
 purpose: 17 power distribution
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-facility-power-cooling-and-efficiency/SKILL.md
 requires: ["skill-16-facility-basics-ed669b8217"]
 links: ["skill-18-cooling-at-scale-6755de6260"]
 ---

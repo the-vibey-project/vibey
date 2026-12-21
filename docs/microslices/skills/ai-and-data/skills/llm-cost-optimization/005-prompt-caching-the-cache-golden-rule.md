@@ -1,7 +1,7 @@
 ---
 id: skill-prompt-caching-the-cache-golden-rule-a106b67d1b
 purpose: prompt caching the cache golden rule
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
+source: plugins/ai-and-data/skills/llm-cost-optimization/SKILL.md
 requires: ["skill-ptu-spillover-ga-august-2025-4b13d2dd89"]
 links: ["skill-context-window-engineering-d9607b02e3"]
 ---

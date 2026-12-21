@@ -1,7 +1,7 @@
 ---
 id: skill-11-operational-ethics-c7d2a3b4d3
 purpose: 11 operational ethics
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
+source: plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
 requires: []
 links: ["skill-12-scraping-for-ai-and-rag-235af83a87"]
 ---

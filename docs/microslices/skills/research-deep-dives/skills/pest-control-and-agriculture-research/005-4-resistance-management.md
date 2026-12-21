@@ -1,7 +1,7 @@
 ---
 id: skill-4-resistance-management-70ef63f559
 purpose: 4 resistance management
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-3-control-methods-22ecb6f9b2"]
 links: ["skill-5-agriculture-specific-systems-9eceb17de1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-3425a6a385
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-4eac353a50"]
 ---

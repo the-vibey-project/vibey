@@ -1,7 +1,7 @@
 ---
 id: skill-18-numbers-23244225f4
 purpose: 18 numbers
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-reference/SKILL.md
+source: plugins/weather-science/skills/weather-reference/SKILL.md
 requires: ["skill-17-misconceptions-91ced597c8"]
 links: ["skill-19-books-329d58ab1a"]
 ---

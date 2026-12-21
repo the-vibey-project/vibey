@@ -1,7 +1,7 @@
 ---
 id: skill-3-stating-your-own-preferences-50b6cf1002
 purpose: 3 stating your own preferences
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-2-how-to-use-the-library-c900e6cd79"]
 links: ["skill-4-asking-others-about-their-preferences-710ca9af0d"]
 ---

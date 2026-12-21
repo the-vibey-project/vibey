@@ -1,7 +1,7 @@
 ---
 id: skill-14-difficult-conversations-b0f616bdd1
 purpose: 14 difficult conversations
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
 requires: ["skill-13-rapport-and-trust-f702acc27a"]
 links: ["skill-15-negotiation-4d64d6b020"]
 ---

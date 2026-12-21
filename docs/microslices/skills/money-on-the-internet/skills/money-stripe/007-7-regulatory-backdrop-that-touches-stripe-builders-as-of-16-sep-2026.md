@@ -1,7 +1,7 @@
 ---
 id: skill-7-regulatory-backdrop-that-touches-stripe-builders-as-of-16-sep-2026-979e952651
 purpose: 7 regulatory backdrop that touches stripe builders as of 16 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-6-the-stablecoin-stack-bridge-privy-tempo-versioned-fast-moving-45b1497ada"]
 links: ["skill-sources-as-of-16-sep-2026-bb8116af29"]
 ---

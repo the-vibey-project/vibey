@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f5fd29e1f5
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
+source: plugins/social-media-engineering/skills/social-platform-apis-and-open-protocols/SKILL.md
 requires: []
 links: ["skill-1-platform-apis-eb32247b43"]
 ---

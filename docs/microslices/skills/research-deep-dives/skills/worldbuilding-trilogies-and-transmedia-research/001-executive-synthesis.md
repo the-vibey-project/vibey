@@ -1,7 +1,7 @@
 ---
 id: skill-executive-synthesis-413e665e68
 purpose: executive synthesis
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: []
 links: ["skill-1-what-a-world-is-made-of-d0b3ade9ef"]
 ---

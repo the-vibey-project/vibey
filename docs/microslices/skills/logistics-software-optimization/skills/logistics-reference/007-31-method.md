@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-730408f990
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: ["skill-30-quick-reference-f7c9c240cd"]
 links: []
 ---

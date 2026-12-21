@@ -2,7 +2,7 @@
 feat(domain): which Arch Ollama package fits the machine's GPU, with a declared override
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) makes Arch Linux the default sovereign OS,
+8.h (`docs/governance/doctrines.md:326-333`) makes Arch Linux the default sovereign OS,
 and 8.d makes GPT-OSS 20B the default model. On Arch, the plain `ollama` package runs on the
 CPU. Arch ships GPU builds, `ollama-cuda` (NVIDIA) and `ollama-rocm` (AMD), and `ollama-vulkan`
 where the repository carries it. The installer's catalogue pins `ollama` alone

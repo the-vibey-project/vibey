@@ -154,14 +154,14 @@ full = '''
 - **A governing rule is a ratified sub-doctrine, or it is not a rule.** Anything
   that can be spelled out explicitly as a sub-doctrine in the governance corpus
   must be — filed under one of the sealed Twelve in
-  `src/vibey_tools/gh/docs/doctrines.md`, and ratified by the operator's merge per
+  `docs/governance/doctrines.md`, and ratified by the operator's merge per
   Article II.3, under the authority Article I.1 places above every other. No
   exceptions. The test: it binds future decisions, it survives a rewrite, and it
   is about conduct rather than mechanism. An ADR records the decision; the canon
   records the law. Both get written. ADR-0020.'''
 brief = '''
 - A governing rule is a ratified sub-doctrine, or it is not a rule. File it
-  under one of the sealed Twelve in `src/vibey_tools/gh/docs/doctrines.md`,
+  under one of the sealed Twelve in `docs/governance/doctrines.md`,
   ratified by the operator's merge (Constitution Article II.3, under Article I.1).
   An ADR records the decision; the canon records the law. ADR-0020.'''
 
@@ -494,10 +494,10 @@ uv workspace (`[tool.uv.workspace] members = ["src/vibey_runners/*",
 
 - `src/vibey_runners/{claude,codex,qwen}` — claudeloop, codexloop,
   gptossloop and qwenloop (one package, two engines — ADR-0064);
-  `src/vibey_runners/common` — vibey-runners-common.
-- `src/vibey_tools/gh` — vibey-gh (provenance, merge train, promotion, release,
-  and the governance canon under `docs/`); `src/vibey_tools/skills` —
-  vibey-skills; `src/vibey_tools/bootstrap` — vibey-bootstrap.
+  `src/vibey/capabilities/runners` — vibey-runners-common.
+- `src/vibey/infrastructure/gh` — vibey-gh (provenance, merge train, promotion, release,
+  and the governance canon under `docs/`); `src/vibey/infrastructure/skills` —
+  vibey-skills; `src/vibey/infrastructure/bootstrap` — vibey-bootstrap.
 
 Each tenant keeps its own `pyproject.toml`, version, Python floor (3.12+ for
 every library; CI's `tools` matrix runs each on 3.12, 3.13 and 3.14), test
@@ -749,17 +749,17 @@ uv run pip-audit --skip-editable
 
 # CI job `tools`: each tool's own suite, plain pip, on Python 3.12, 3.13 and 3.14
 # (rows: the plan job's `tools_matrix`, from .github/ci-matrices.toml)
-(cd src/vibey_tools/gh && pip install -e ../../vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q)
-(cd src/vibey_tools/skills && pip install -e ".[dev]" && python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests)
-(cd src/vibey_tools/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
-(cd src/vibey_runners/common && pip install -e ".[dev]" && mypy --strict src/vibey_runners/common && lint-imports && python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-fail-under=100)
+(cd src/vibey/infrastructure/gh && pip install -e ../../vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q)
+(cd src/vibey/infrastructure/skills && pip install -e ".[dev]" && python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests)
+(cd src/vibey/infrastructure/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
+(cd src/vibey/capabilities/runners && pip install -e ".[dev]" && mypy --strict src/vibey/capabilities/runners && lint-imports && python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-fail-under=100)
 # ...and on each tenant's floor row, its own static gates (the row's `static` key), e.g.
-(cd src/vibey_runners/claude && pip install -e ../common && pip install -e ".[dev]" && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop)
+(cd src/vibey/domain/claudeloop && pip install -e ../common && pip install -e ".[dev]" && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop)
 # (3.12 rows also: skills `mypy --strict --explicit-package-bases src`; bootstrap `.[test,all,dev]`,
 # `mypy vibey_bootstrap/` and `bandit -r vibey_bootstrap/ -ll -q`)
 
 # CI job `tools-lint`: vibey-gh's own linters
-(cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
+(cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
 ```
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
@@ -828,17 +828,17 @@ uv run pip-audit --skip-editable
 
 # CI job `tools`: each tool's own suite, plain pip, on Python 3.12, 3.13 and 3.14
 # (rows: the plan job's `tools_matrix`, from .github/ci-matrices.toml)
-(cd src/vibey_tools/gh && pip install -e ../../vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q)
-(cd src/vibey_tools/skills && pip install -e ".[dev]" && python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests)
-(cd src/vibey_tools/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
-(cd src/vibey_runners/common && pip install -e ".[dev]" && mypy --strict src/vibey_runners/common && lint-imports && python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-fail-under=100)
+(cd src/vibey/infrastructure/gh && pip install -e ../../vibey_runners/common && pip install -e ".[dev]" && python -m pytest -q)
+(cd src/vibey/infrastructure/skills && pip install -e ".[dev]" && python3 tools/sync_catalogue_surfaces.py --check && python3 tools/validate_manifests.py && python3 tools/check_links.py && PYTHONPATH=src python3 -m unittest discover -s tests)
+(cd src/vibey/infrastructure/bootstrap && pip install -e ../gh && pip install -e ".[test,all]" && pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
+(cd src/vibey/capabilities/runners && pip install -e ".[dev]" && mypy --strict src/vibey/capabilities/runners && lint-imports && python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.infrastructure --cov=vibey_runners.common.capabilities --cov=vibey_runners.common.jsonrpc --cov=vibey_runners.common.mcp --cov-branch --cov-fail-under=100)
 # ...and on each tenant's floor row, its own static gates (the row's `static` key), e.g.
-(cd src/vibey_runners/claude && pip install -e ../common && pip install -e ".[dev]" && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop)
+(cd src/vibey/domain/claudeloop && pip install -e ../common && pip install -e ".[dev]" && mypy --strict src/claudeloop && lint-imports && bandit -q -r src/claudeloop)
 # (3.12 rows also: skills `mypy --strict --explicit-package-bases src`; bootstrap `.[test,all,dev]`,
 # `mypy vibey_bootstrap/` and `bandit -r vibey_bootstrap/ -ll -q`)
 
 # CI job `tools-lint`: vibey-gh's own linters
-(cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
+(cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)
 ```
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
@@ -872,7 +872,7 @@ full = '''
 | Comprehensive architecture diagram (layers, phases, data flow, security boundary, release channels) | `docs/project.mmd` |
 | The formal model: ledger invariant, queue semantics, gate soundness | The research paper — source `docs/paper.md`; published at https://the-vibey-project.github.io/vibey/main/paper/ and https://the-vibey-project.github.io/vibey/main/paper.pdf |
 | The whole documentation, offline, in reading order | The book — https://the-vibey-project.github.io/vibey/main/book.pdf · https://the-vibey-project.github.io/vibey/main/book.epub · https://the-vibey-project.github.io/vibey/main/book-print.html (built from `properdocs.yml` nav on every release) |
-| The governing law: the Twelve Doctrines, sub-doctrines, the Constitution | `src/vibey_tools/gh/docs/doctrines.md`, `constitution.md` (index: `src/vibey_tools/gh/corpus-index.json`) |
+| The governing law: the Twelve Doctrines, sub-doctrines, the Constitution | `docs/governance/doctrines.md`, `constitution.md` (index: `docs/governance/corpus-index.json`) |
 | Picking the project up cold: self-contained prompts to resume, keep green, release, triage, research, hand over or rebuild it (sub-doctrine 10.l) | `docs/continuation/` |
 | Every CLI command, subcommand, flag, default | `docs/reference/cli.md` |
 | Full `vibey.toml` schema | `docs/reference/configuration.md` |
@@ -900,7 +900,7 @@ brief = '''
 | Comprehensive architecture diagram | `docs/project.mmd` |
 | Formal model (research paper) | `docs/paper.md` — https://the-vibey-project.github.io/vibey/main/paper/ · https://the-vibey-project.github.io/vibey/main/paper.pdf |
 | Documentation as a book | https://the-vibey-project.github.io/vibey/main/book.pdf · https://the-vibey-project.github.io/vibey/main/book.epub · https://the-vibey-project.github.io/vibey/main/book-print.html |
-| Governing law (doctrines, constitution) | `src/vibey_tools/gh/docs/doctrines.md`, `constitution.md` (index: `src/vibey_tools/gh/corpus-index.json`) |
+| Governing law (doctrines, constitution) | `docs/governance/doctrines.md`, `constitution.md` (index: `docs/governance/corpus-index.json`) |
 | Picking the project up cold (sub-doctrine 10.l) | `docs/continuation/` |
 | CLI reference | `docs/reference/cli.md` |
 | `vibey.toml` schema reference | `docs/reference/configuration.md` |

@@ -1,7 +1,7 @@
 ---
 id: skill-llm-inference-optimization-467ffd72e7
 purpose: llm inference optimization
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-llm-training-post-training-9c06115b4d"]
 links: ["skill-evaluation-benchmark-skepticism-4c1574b63b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-emotion-6f6d3fb4af
 purpose: 8 emotion
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-perception-memory-learning-cognition-and-emotion/SKILL.md
 requires: ["skill-7-cognition-reasoning-and-bias-386cc059df"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-9-business-value-of-chatbots-2010309458
 purpose: part 9 business value of chatbots
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-8-the-three-ingredients-behind-high-performance-0a359831bc"]
 links: ["skill-part-10-the-human-automation-boundary-0b663b69be"]
 ---

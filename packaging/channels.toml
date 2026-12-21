@@ -11,7 +11,7 @@
 schema = 1
 repository = "the-vibey-project/vibey"
 governance_url = "https://the-vibey-project.github.io/vibey/main/governance/constitution/"
-governance_path = "src/vibey_tools/gh/docs/constitution.md"
+governance_path = "docs/governance/constitution.md"
 release_tag = "vibey-v{version}"
 release_url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}"
 committer_name = "vibey[bot]"

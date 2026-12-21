@@ -1,7 +1,7 @@
 ---
 id: skill-18-adhesives-and-fasteners-0bd06c1cb6
 purpose: 18 adhesives and fasteners
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
 requires: ["skill-17-joinery-74d094a99b"]
 links: ["skill-19-wood-finishing-6ab6825c2b"]
 ---

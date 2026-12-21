@@ -299,14 +299,13 @@ include = [
 packages = ["src/vibey"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"src/vibey_tools/skills/plugins" = "vibey/infrastructure/skills/marketplace/plugins"
-"src/vibey_tools/gh/plugins" = "vibey/infrastructure/skills/marketplace/plugins"
-"src/vibey_tools/skills/packaged/marketplace.json" = "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
-"src/vibey_tools/gh/docs/stylesheets/vibey.css" = "vibey/infrastructure/gh/templates/release/vibey.css"
-"src/vibey_tools/gh/docs/javascripts/channel.js" = "vibey/infrastructure/gh/templates/release/channel.js"
-"src/vibey_tools/gh/docs/javascripts/math.js" = "vibey/infrastructure/gh/templates/release/math.js"
-"src/vibey_tools/gh/docs/javascripts/analytics.js" = "vibey/infrastructure/gh/templates/release/analytics.js"
-"src/vibey_tools/gh/docs/javascripts/consent.js" = "vibey/infrastructure/gh/templates/release/consent.js"
+"plugins" = "vibey/infrastructure/skills/marketplace/plugins"
+"packaging/marketplace.packaged.json" = "vibey/infrastructure/skills/marketplace/.claude-plugin/marketplace.json"
+"docs/stylesheets/vibey.css" = "vibey/infrastructure/gh/templates/release/vibey.css"
+"docs/javascripts/channel.js" = "vibey/infrastructure/gh/templates/release/channel.js"
+"docs/javascripts/math.js" = "vibey/infrastructure/gh/templates/release/math.js"
+"docs/javascripts/analytics.js" = "vibey/infrastructure/gh/templates/release/analytics.js"
+"docs/javascripts/consent.js" = "vibey/infrastructure/gh/templates/release/consent.js"
 
 [tool.hatch.metadata]
 allow-direct-references = true
@@ -381,7 +380,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 # names is rewritten (ADR-0115); the nested `with` blocks and the `importorskip`-before-import
 # idiom are the whole of it.
 "tests/infrastructure/bootstrap/**" = ["E402", "SIM117", "SIM105"]
-"src/vibey_tools/bootstrap/examples/**" = ["B015", "B904", "F401"]
+"examples/bootstrap/**" = ["B015", "B904", "F401"]
 
 # Trees checked with `mypy --strict --explicit-package-bases` besides `src/vibey` (which the
 # `[tool.mypy]` table below names). The `lint` job and the every-Python-file census both read

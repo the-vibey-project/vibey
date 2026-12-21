@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-cards-65d850090c
 purpose: 18 quick reference cards
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-7b577945d8"]
 links: ["skill-19-sources-and-method-7160b9248c"]
 ---

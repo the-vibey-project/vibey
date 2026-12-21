@@ -6,18 +6,18 @@ The QwenStorm restores, after every attempt, any tracked file that a whole-file 
 gutted: 40 lines or more at `HEAD`, and more than half of them lost
 (`STORM/qwenlane.py:37-60`, `restore_destroyed_files`; used at `:121-130`). The rule lives in a
 script beside a scratch checkout, runs `git` inline, and its two thresholds are literals. The
-in-tree storm (`qwenloop run --storm`, `src/vibey_runners/qwen/src/qwenloop/cli/app.py:373-474`)
+in-tree storm (`qwenloop run --storm`, `src/vibey/cli/qwenloop/app.py:373-474`)
 has no such guard at all.
 
 This lane brings the rule into the runner as a declared, tested class (9.b,
-`src/vibey_tools/gh/docs/doctrines.md:349`) whose thresholds are configuration keys with their
+`docs/governance/doctrines.md:349`) whose thresholds are configuration keys with their
 defaults stated (12.c, `doctrines.md:455`). A lane's claim of completion is never evidence by
 itself (9.c, `doctrines.md:351`); an attempt whose change was a gutted file did not converge.
 Wiring it into `_run_storm` is the next lane (`gap-storm-3-gutted-file-wiring`). This is a
 child of `gap-spike-storm-command` that is exact without the spike's decisions.
 
 ## Required behaviour
-1. `QwenConfig` (`src/vibey_runners/qwen/src/qwenloop/domain/config.py:20-34`) gains two
+1. `QwenConfig` (`src/vibey/domain/qwenloop/config.py:20-34`) gains two
    fields after `endpoint_timeout_seconds`, each with a comment:
    - `storm_gutted_min_lines: int = 40` -- a tracked file shorter than this at `HEAD` is never
      judged gutted;
@@ -29,7 +29,7 @@ child of `gap-spike-storm-command` that is exact without the spike's decisions.
    with `ValueError("storm_gutted_loss_fraction must be between 0 and 1")`. They are
    config-file keys, like every other key without an entry in
    `SettingsLoader.ENVIRONMENT_KEYS` (`infrastructure/settings.py:33`).
-2. New `src/vibey_runners/qwen/src/qwenloop/infrastructure/gutted_files.py` (provenance line 1,
+2. New `src/vibey/infrastructure/qwenloop/gutted_files.py` (provenance line 1,
    copied from `infrastructure/settings.py:1`) holds:
    - `class SubprocessGitWorktree` implementing `GitWorktreeInterface`, every call an argv list
      with `cwd=worktree`, `capture_output=True`, `text=True` (`# nosec B603 B607`, with the
@@ -49,7 +49,7 @@ child of `gap-spike-storm-command` that is exact without the spike's decisions.
        `deleted - added > int(before * loss_fraction)`, it restores the file and adds the path.
        It returns the restored paths in `--numstat` order. With the defaults this is exactly
        `qwenlane.py:56` (`before >= 40 and int(deleted) - int(added) > before // 2`).
-3. New `src/vibey_runners/qwen/src/qwenloop/infrastructure/interfaces/gutted_files_interface.py`
+3. New `src/vibey/infrastructure/qwenloop/interfaces/gutted_files_interface.py`
    (provenance line 1) declares `GitWorktreeInterface` and `GuttedFileGuardInterface`
    (`restore_gutted`), docstrings only. Export both from
    `infrastructure/interfaces/__init__.py` if that module re-exports its siblings.
@@ -59,12 +59,12 @@ child of `gap-spike-storm-command` that is exact without the spike's decisions.
    `GuttedFileGuardInterface` as a class contract there.
 
 ## Where to change
-- `src/vibey_runners/qwen/src/qwenloop/domain/config.py` (edit_file).
+- `src/vibey/domain/qwenloop/config.py` (edit_file).
 - New `src/qwenloop/infrastructure/gutted_files.py` and
-  `src/qwenloop/infrastructure/interfaces/gutted_files_interface.py` (under `src/vibey_runners/qwen/`).
-- `src/vibey_runners/qwen/tests/fakes.py`, `tests/test_port_parity.py` (append / edit_file).
-- New `src/vibey_runners/qwen/tests/test_gutted_files.py`.
-- If `src/vibey_runners/qwen` does not exist because `loops-rename` has already renamed the
+  `src/qwenloop/infrastructure/interfaces/gutted_files_interface.py` (under `src/vibey/domain/qwenloop/`).
+- `tests/qwenloop/fakes.py`, `tests/test_port_parity.py` (append / edit_file).
+- New `tests/qwenloop/test_gutted_files.py`.
+- If `src/vibey/domain/qwenloop` does not exist because `loops-rename` has already renamed the
   tenant, stop and report it.
 
 ## Acceptance criteria
@@ -75,7 +75,7 @@ child of `gap-spike-storm-command` that is exact without the spike's decisions.
       bandit pass.
 
 ## Tests to write first (TDD)
-`src/vibey_runners/qwen/tests/test_gutted_files.py`:
+`tests/qwenloop/test_gutted_files.py`:
 - `test_a_long_file_that_lost_most_of_its_lines_is_restored` -- `("a.py", 3, 30)` with 40 lines at HEAD: restored.
 - `test_the_boundaries_match_the_storm_rule` -- 39 lines at HEAD never restored; with 40 lines, a net loss of 20 is kept and 21 is restored.
 - `test_a_new_file_and_a_binary_row_are_left_alone` -- a path absent at HEAD (0 lines) and a numstat `-` row.
@@ -85,9 +85,9 @@ child of `gap-spike-storm-command` that is exact without the spike's decisions.
 - `test_guard_and_worktree_satisfy_their_interfaces`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && pip install -e ".[dev]"
-    cd src/vibey_runners/qwen && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
-    cd src/vibey_runners/qwen && python -m pytest -q
+    cd src/vibey/domain/qwenloop && pip install -e ".[dev]"
+    cd src/vibey/domain/qwenloop && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

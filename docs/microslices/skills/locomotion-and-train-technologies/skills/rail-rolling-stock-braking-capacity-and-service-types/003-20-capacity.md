@@ -1,7 +1,7 @@
 ---
 id: skill-20-capacity-7305d575ac
 purpose: 20 capacity
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: ["skill-19-braking-21dc848b7a"]
 links: ["skill-21-freight-ae1cc2aa35"]
 ---

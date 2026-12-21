@@ -1,7 +1,7 @@
 ---
 id: skill-36-free-and-digital-tools-c14a01fb76
 purpose: 36 free and digital tools
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-reference/SKILL.md
 requires: ["skill-35-learning-paths-1172257b6d"]
 links: ["skill-37-glossary-72272baabd"]
 ---

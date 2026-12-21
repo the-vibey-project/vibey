@@ -1,7 +1,7 @@
 ---
 id: skill-8-power-in-cmos-7175d37001
 purpose: 8 power in cmos
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-7-other-logic-families-2091a99b66"]
 links: []
 ---

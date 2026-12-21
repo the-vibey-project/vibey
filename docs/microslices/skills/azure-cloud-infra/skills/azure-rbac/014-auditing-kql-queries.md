@@ -1,7 +1,7 @@
 ---
 id: skill-auditing-kql-queries-b03929eed4
 purpose: auditing kql queries
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-best-practices-f274b432f9"]
 links: []
 ---

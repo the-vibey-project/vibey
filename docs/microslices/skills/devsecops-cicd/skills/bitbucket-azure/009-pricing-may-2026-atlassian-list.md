@@ -1,7 +1,7 @@
 ---
 id: skill-pricing-may-2026-atlassian-list-c3a16ac651
 purpose: pricing may 2026 atlassian list
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-runners-hosted-vs-self-hosted-e79a3588ad"]
 links: ["skill-comparison-bitbucket-vs-github-actions-vs-azure-devops-f249455729"]
 ---

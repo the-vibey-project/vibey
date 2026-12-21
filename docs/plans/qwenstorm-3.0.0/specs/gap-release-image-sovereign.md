@@ -3,7 +3,7 @@ ci(release): the tested image digest is mirrored to the sovereign forge's regist
 
 ## Why
 `issue-audit/gaps.md` G1 (lines 386-393) requires the runnable image "pushed to ghcr.io on every
-release, and to the sovereign forge's registry". Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120`)
+release, and to the sovereign forge's registry". Sub-doctrine 8.b (`docs/governance/doctrines.md:120`)
 makes Forgejo the sovereign forge default, and Forgejo carries an OCI registry. Whether this
 project runs its own Forgejo host is still open (`specs/gap-ops-canon-rulings.md` item 8).
 So this lane adds the machinery, declared and off. It declares a disabled channel with an

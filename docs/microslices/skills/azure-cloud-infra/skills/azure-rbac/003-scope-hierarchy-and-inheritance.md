@@ -1,7 +1,7 @@
 ---
 id: skill-scope-hierarchy-and-inheritance-fbbd4ac8ec
 purpose: scope hierarchy and inheritance
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-control-plane-vs-data-plane-the-1-production-incident-source-858cc7ef54"]
 links: ["skill-built-in-role-catalog-key-roles-1b7de826d2"]
 ---

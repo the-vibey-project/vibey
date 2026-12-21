@@ -115,12 +115,14 @@ def test_budget_failure_names_the_nested_tree() -> None:
     synthetic = {
         "pyproject.toml": 2_000,
         "src/vibey/cli/main.py": 1 * MIB,
-        "src/vibey_tools/gh/assets/blob.bin": 20 * MIB,
-        "src/vibey_tools/skills/plugins/x.md": 2 * MIB,
+        "src/vibey/infrastructure/gh/assets/blob.bin": 20 * MIB,
+        "plugins/x.md": 2 * MIB,
     }
     message = _budget_message(synthetic, 30 * MIB)
-    assert "src/vibey_tools/gh 20.0 MiB" in message
-    assert message.index("src/vibey_tools/gh") < message.index("src/vibey_tools/skills")
+    assert "src/vibey/infrastructure/gh 20.0 MiB" in message
+    assert message.index("src/vibey/infrastructure/gh") < message.index(
+        "src/vibey/infrastructure/skills"
+    )
     assert "src 2" not in message  # never the bare `src` bucket
 
 

@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-christological-precedent-john-2-23-25-88e9be9b25
 purpose: 3 the christological precedent john 2 23 25
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
+source: plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
 requires: ["skill-2-anthropological-baseline-universal-fallenness-76957f3446"]
 links: ["skill-4-epistemic-method-triangulation-and-verification-5fd1923fbd"]
 ---

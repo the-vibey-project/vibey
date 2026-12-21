@@ -1,7 +1,7 @@
 ---
 id: skill-dbt-project-structure-7397ed7111
 purpose: dbt project structure
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-scd2-implementation-e91c9192e2"]
 links: ["skill-orchestration-tool-selection-33376f13a6"]
 ---

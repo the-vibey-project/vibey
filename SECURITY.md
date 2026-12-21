@@ -104,7 +104,7 @@ agent and its services) and ADR-0102 (local-first search), all under
   etc.) frames untrusted input through it. This includes the skills-context
   packet: `infrastructure/skills_context.py`'s `VibeySkillsContextCompiler`
   retrieves markdown from the separately versioned `vibey-skills`
-  marketplace (a workspace member at `src/vibey_tools/skills`, invoked as a
+  marketplace (a workspace member at `src/vibey/infrastructure/skills`, invoked as a
   subprocess), whose skill files are themselves third-party content, and `build_implement_handler.py` appends it
   verbatim to the BUILD prompt whenever a project's `skills_context.mode` is
   `inject` — with no `PromptShield` framing. **Do not rely on the controls

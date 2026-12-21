@@ -1,7 +1,7 @@
 ---
 id: skill-10-production-pipeline-bdf9ff3414
 purpose: 10 production pipeline
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-9-transmedia-16bb9b825e"]
 links: ["skill-11-rights-labor-and-business-34e259fb06"]
 ---

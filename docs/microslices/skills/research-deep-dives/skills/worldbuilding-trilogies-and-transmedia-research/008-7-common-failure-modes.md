@@ -1,7 +1,7 @@
 ---
 id: skill-7-common-failure-modes-3704d74223
 purpose: 7 common failure modes
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-6-production-and-collaboration-8b0e444119"]
 links: ["skill-8-a-disciplined-creation-workflow-04a4f4e50f"]
 ---

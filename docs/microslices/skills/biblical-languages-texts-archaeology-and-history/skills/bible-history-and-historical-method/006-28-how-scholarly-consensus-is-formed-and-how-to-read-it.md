@@ -1,7 +1,7 @@
 ---
 id: skill-28-how-scholarly-consensus-is-formed-and-how-to-read-it-c9f3da1820
 purpose: 28 how scholarly consensus is formed and how to read it
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
 requires: ["skill-27-history-applied-to-the-bible-the-historical-critical-toolkit-41c58e99c5"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-88d6f7e005"]
 ---

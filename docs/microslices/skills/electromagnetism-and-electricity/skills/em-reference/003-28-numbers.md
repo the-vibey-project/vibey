@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-96e1bc833d
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
 requires: ["skill-27-misconceptions-cec75af1c4"]
 links: ["skill-29-books-98429f3645"]
 ---

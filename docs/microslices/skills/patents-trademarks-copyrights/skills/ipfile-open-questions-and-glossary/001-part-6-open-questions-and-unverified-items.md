@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-open-questions-and-unverified-items-80ef02d860
 purpose: part 6 open questions and unverified items
-source: src/vibey_tools/skills/plugins/patents-trademarks-copyrights/skills/ipfile-open-questions-and-glossary/SKILL.md
+source: plugins/patents-trademarks-copyrights/skills/ipfile-open-questions-and-glossary/SKILL.md
 requires: []
 links: ["skill-glossary-2c5797ac56"]
 ---

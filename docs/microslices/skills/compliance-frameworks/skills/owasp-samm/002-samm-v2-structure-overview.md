@@ -1,7 +1,7 @@
 ---
 id: skill-samm-v2-structure-overview-2b58c0b11c
 purpose: samm v2 structure overview
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-what-this-skill-does-3d8c33b745"]
 links: ["skill-business-function-1-governance-1ec3586e42"]
 ---

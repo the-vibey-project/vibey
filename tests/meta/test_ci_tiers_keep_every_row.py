@@ -643,7 +643,7 @@ def test_the_union_of_two_areas_runs_the_union_of_their_jobs(pair: tuple[str, st
 
 
 def test_a_gh_tenant_change_selects_the_tools_jobs() -> None:
-    outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/advisories.py"])
+    outputs = _outputs_for(["src/vibey/infrastructure/gh/advisories.py"])
     assert outputs["full"] == "false"
     assert {"tools", "tools-lint"} <= _would_run(outputs)
 
@@ -704,7 +704,7 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
 
 
 def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
-    outputs = _outputs_for(["src/vibey_runners/qwen/src/qwenloop/x.py"])
+    outputs = _outputs_for(["src/vibey/domain/qwenloop/qwenloop/x.py"])
     assert outputs["full"] == "false"
     ran = _would_run(outputs)
     assert {"tools", "tools-lint", "image", "cluster-smoke", "chart"} <= ran
@@ -715,7 +715,7 @@ def test_a_tools_only_diff_runs_the_tools_jobs_and_not_the_rest() -> None:
 
 
 def test_a_gh_only_diff_adds_the_client_jobs_that_install_vibey_gh() -> None:
-    outputs = _outputs_for(["src/vibey_tools/gh/vibey_gh/x.py"])
+    outputs = _outputs_for(["src/vibey/infrastructure/gh/x.py"])
     ran = _would_run(outputs)
     assert {"tools", "tools-lint"} <= ran
     # vibey-bootstrap installs vibey-gh from the tree, so a vibey-gh change selects both.

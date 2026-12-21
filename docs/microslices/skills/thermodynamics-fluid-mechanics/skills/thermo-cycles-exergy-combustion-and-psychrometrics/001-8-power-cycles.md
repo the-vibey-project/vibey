@@ -1,7 +1,7 @@
 ---
 id: skill-8-power-cycles-f575324fd6
 purpose: 8 power cycles
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-cycles-exergy-combustion-and-psychrometrics/SKILL.md
 requires: []
 links: ["skill-9-refrigeration-and-heat-pumps-2c4a00abe5"]
 ---

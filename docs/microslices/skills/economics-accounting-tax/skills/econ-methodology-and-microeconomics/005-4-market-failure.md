@@ -1,7 +1,7 @@
 ---
 id: skill-4-market-failure-e9be1b69d2
 purpose: 4 market failure
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-methodology-and-microeconomics/SKILL.md
 requires: ["skill-3-firms-and-market-structure-895c15fa68"]
 links: []
 ---

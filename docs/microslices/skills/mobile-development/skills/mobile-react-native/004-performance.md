@@ -1,7 +1,7 @@
 ---
 id: skill-performance-d958701aa0
 purpose: performance
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-navigation-0682fa5546"]
 links: ["skill-testing-edea250b0b"]
 ---

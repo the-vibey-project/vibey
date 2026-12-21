@@ -1,7 +1,7 @@
 ---
 id: skill-13-joke-mechanics-d7e9836f56
 purpose: 13 joke mechanics
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-12-how-comedy-works-9532836204"]
 links: ["skill-14-comedic-structure-9483ba2805"]
 ---

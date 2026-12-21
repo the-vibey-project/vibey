@@ -1,7 +1,7 @@
 ---
 id: skill-content-engineering-pipeline-phases-6-and-7-62ebf60632
 purpose: content engineering pipeline phases 6 and 7
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-novel-conversion/SKILL.md
 requires: []
 links: ["skill-your-governing-postulates-13259e927b"]
 ---

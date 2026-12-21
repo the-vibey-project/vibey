@@ -1,7 +1,7 @@
 ---
 id: skill-4-population-and-quantitative-genetics-d958f149fe
 purpose: 4 population and quantitative genetics
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-population-genetics-and-genome-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-population-genetics-and-genome-engineering/SKILL.md
 requires: []
 links: ["skill-5-genome-engineering-f4a608d778"]
 ---

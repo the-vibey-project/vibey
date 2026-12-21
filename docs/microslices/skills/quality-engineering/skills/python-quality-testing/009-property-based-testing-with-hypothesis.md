@@ -1,7 +1,7 @@
 ---
 id: skill-property-based-testing-with-hypothesis-34767fbc51
 purpose: property based testing with hypothesis
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-contract-testing-with-pact-886c18bf74"]
 links: ["skill-mutation-testing-1ec2aedb26"]
 ---

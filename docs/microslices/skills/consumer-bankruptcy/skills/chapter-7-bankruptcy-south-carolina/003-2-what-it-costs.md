@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-it-costs-b85a54621f
 purpose: 2 what it costs
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-1-do-i-qualify-the-means-test-7f073615fc"]
 links: ["skill-3-how-bankruptcy-attorneys-get-paid-542a1d0597"]
 ---

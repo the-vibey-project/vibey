@@ -1,7 +1,7 @@
 ---
 id: skill-8-technology-and-data-fde96fa681
 purpose: 8 technology and data
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-7-worker-food-and-public-safety-bf8e423444"]
 links: ["skill-9-economics-and-decision-quality-5003b1de4d"]
 ---

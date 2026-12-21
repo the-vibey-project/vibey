@@ -1,7 +1,7 @@
 ---
 id: skill-11-questioning-and-checking-understanding-a7112f5b62
 purpose: 11 questioning and checking understanding
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: ["skill-10-explaining-and-modelling-2ff04d6c12"]
 links: ["skill-12-feedback-b32f83481c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-7-tdd-the-only-acceptable-workflow-6b511246bb
 purpose: part 7 tdd the only acceptable workflow
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-6-onion-architecture-strict-layer-rules-d550544859"]
 links: ["skill-part-8-middleware-pipeline-order-net-8-never-deviate-4c83a526e5"]
 ---

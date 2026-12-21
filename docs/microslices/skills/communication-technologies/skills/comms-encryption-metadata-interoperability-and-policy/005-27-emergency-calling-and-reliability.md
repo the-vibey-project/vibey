@@ -1,7 +1,7 @@
 ---
 id: skill-27-emergency-calling-and-reliability-1ce1cb25b1
 purpose: 27 emergency calling and reliability
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
+source: plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
 requires: ["skill-26-the-encryption-policy-debate-8e1bc72fc6"]
 links: []
 ---

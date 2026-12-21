@@ -1,7 +1,7 @@
 ---
 id: skill-2-whatsapp-the-default-e2ee-of-the-planet-now-partially-pried-open-3a3336804e
 purpose: 2 whatsapp the default e2ee of the planet now partially pried open
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-1-mls-rfc-9420-and-wire-the-standards-track-finally-ships-e64265a4dd"]
 links: ["skill-3-apple-imessage-the-post-quantum-pacesetter-3c0dc9effc"]
 ---

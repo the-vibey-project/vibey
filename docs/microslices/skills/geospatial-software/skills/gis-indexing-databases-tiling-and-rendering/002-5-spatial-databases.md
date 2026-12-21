@@ -1,7 +1,7 @@
 ---
 id: skill-5-spatial-databases-36767c2936
 purpose: 5 spatial databases
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
+source: plugins/geospatial-software/skills/gis-indexing-databases-tiling-and-rendering/SKILL.md
 requires: ["skill-4-spatial-indexing-1504c38831"]
 links: ["skill-6-tiling-bfc76d418b"]
 ---

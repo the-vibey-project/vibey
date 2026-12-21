@@ -1,7 +1,7 @@
 ---
 id: skill-wsjf-weighted-shortest-job-first-7d77493bd3
 purpose: wsjf weighted shortest job first
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-ruthless-scope-reduction-e1adb5cc3e"]
 links: ["skill-little-s-law-and-wip-limits-4810acb33c"]
 ---

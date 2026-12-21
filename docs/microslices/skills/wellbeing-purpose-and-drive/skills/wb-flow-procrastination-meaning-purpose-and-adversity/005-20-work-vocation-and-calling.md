@@ -1,7 +1,7 @@
 ---
 id: skill-20-work-vocation-and-calling-c565486dc4
 purpose: 20 work vocation and calling
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-flow-procrastination-meaning-purpose-and-adversity/SKILL.md
 requires: ["skill-19-sources-of-meaning-4d006934ed"]
 links: ["skill-21-adversity-and-growth-9c59b0cdb3"]
 ---

@@ -31,7 +31,7 @@ You are continuing work on vibey, a queue-based conductor for autonomous softwar
 the only truth. Your working directory is a clone of it.
 
 1. Read the law before acting. Read CLAUDE.md in full: its non-negotiables bind you. Then
-   skim src/vibey_tools/gh/docs/doctrines.md for Doctrines 8, 10 and 12 — the sovereign
+   skim docs/governance/doctrines.md for Doctrines 8, 10 and 12 — the sovereign
    path is preferred (8.a), status is evidence-bounded (10.f), and unattended authority is
    bounded by a gate, never by judgement (12.d).
 2. Establish where things stand, from evidence only:

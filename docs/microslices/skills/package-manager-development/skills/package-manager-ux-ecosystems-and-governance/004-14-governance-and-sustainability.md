@@ -1,7 +1,7 @@
 ---
 id: skill-14-governance-and-sustainability-43da3d92f3
 purpose: 14 governance and sustainability
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
 requires: ["skill-13-the-ecosystem-comparison-de9fe14b30"]
 links: []
 ---

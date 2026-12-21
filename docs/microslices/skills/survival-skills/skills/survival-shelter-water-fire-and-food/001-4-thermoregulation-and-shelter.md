@@ -1,7 +1,7 @@
 ---
 id: skill-4-thermoregulation-and-shelter-8850483816
 purpose: 4 thermoregulation and shelter
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
+source: plugins/survival-skills/skills/survival-shelter-water-fire-and-food/SKILL.md
 requires: []
 links: ["skill-5-water-defc602a4e"]
 ---

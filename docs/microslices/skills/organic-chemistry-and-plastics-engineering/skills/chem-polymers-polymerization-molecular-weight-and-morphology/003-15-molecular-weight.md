@@ -1,7 +1,7 @@
 ---
 id: skill-15-molecular-weight-4748ca14b6
 purpose: 15 molecular weight
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-polymers-polymerization-molecular-weight-and-morphology/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-polymers-polymerization-molecular-weight-and-morphology/SKILL.md
 requires: ["skill-14-polymerization-d88caf3c63"]
 links: ["skill-16-tg-melting-and-morphology-3642a2cbb8"]
 ---

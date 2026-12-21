@@ -25,19 +25,19 @@ MIN_REASON = 20
 
 # A path may carry a `#a>b>c` suffix: the key path into a JSON file (`>` separates keys).
 EXTRA_FILES = (
-    "src/vibey_runners/claude/pyproject.toml",
-    "src/vibey_runners/claude/src/claudeloop/__init__.py",
-    "src/vibey_runners/codex/pyproject.toml",
-    "src/vibey_runners/codex/src/codexloop/__init__.py",
-    "src/vibey_runners/common/pyproject.toml",
-    "src/vibey_runners/qwen/pyproject.toml",
-    "src/vibey_runners/qwen/src/qwenloop/__init__.py",
-    "src/vibey_tools/bootstrap/pyproject.toml",
-    "src/vibey_tools/bootstrap/vibey_bootstrap/__init__.py",
-    "src/vibey_tools/gh/pyproject.toml",
-    "src/vibey_tools/gh/vibey_gh/__init__.py",
-    "src/vibey_tools/skills/src/vibey_skills/__init__.py",
-    "src/vibey_tools/skills/.claude-plugin/marketplace.json#metadata>version",
+    "pyproject.toml",
+    "src/vibey/domain/claudeloop/claudeloop/__init__.py",
+    "pyproject.toml",
+    "src/vibey/domain/codexloop/codexloop/__init__.py",
+    "pyproject.toml",
+    "pyproject.toml",
+    "src/vibey/domain/qwenloop/qwenloop/__init__.py",
+    "pyproject.toml",
+    "src/vibey/infrastructure/bootstrap/__init__.py",
+    "pyproject.toml",
+    "src/vibey/infrastructure/gh/__init__.py",
+    "src/vibey/infrastructure/skills/__init__.py",
+    "src/vibey/infrastructure/skills/.claude-plugin/marketplace.json#metadata>version",
 )
 
 # path -> why it is allowed above the cap. Empty: nothing is.
@@ -131,27 +131,27 @@ def test_max_major_lifted_means_no_check() -> None:
     ("manifest", "constant"),
     [
         (
-            "src/vibey_tools/gh/pyproject.toml",
-            "src/vibey_tools/gh/vibey_gh/__init__.py",
+            "pyproject.toml",
+            "src/vibey/infrastructure/gh/__init__.py",
         ),
         (
-            "src/vibey_tools/bootstrap/pyproject.toml",
-            "src/vibey_tools/bootstrap/vibey_bootstrap/__init__.py",
+            "pyproject.toml",
+            "src/vibey/infrastructure/bootstrap/__init__.py",
         ),
         # The runners assert this themselves in their own suites (codexloop's
         # tests/test_packaging.py), but those run only in the tenant CI jobs, after a merge;
         # a stale constant reached develop that way once (the 0.3.0 move missed codexloop's).
         (
-            "src/vibey_runners/claude/pyproject.toml",
-            "src/vibey_runners/claude/src/claudeloop/__init__.py",
+            "pyproject.toml",
+            "src/vibey/domain/claudeloop/claudeloop/__init__.py",
         ),
         (
-            "src/vibey_runners/codex/pyproject.toml",
-            "src/vibey_runners/codex/src/codexloop/__init__.py",
+            "pyproject.toml",
+            "src/vibey/domain/codexloop/codexloop/__init__.py",
         ),
         (
-            "src/vibey_runners/qwen/pyproject.toml",
-            "src/vibey_runners/qwen/src/qwenloop/__init__.py",
+            "pyproject.toml",
+            "src/vibey/domain/qwenloop/qwenloop/__init__.py",
         ),
         ("pyproject.toml", "src/vibey/__init__.py"),
     ],

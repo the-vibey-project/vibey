@@ -1,7 +1,7 @@
 ---
 id: skill-5-registry-design-6ed5b794de
 purpose: 5 registry design
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-registries-and-installation/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-registries-and-installation/SKILL.md
 requires: []
 links: ["skill-6-cache-layout-and-linking-564535a92a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-1-a-shared-systems-vocabulary-5e1769a912
 purpose: 1 a shared systems vocabulary
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-purpose-81916827ab"]
 links: ["skill-2-stocks-flows-and-maintenance-9ace20d84e"]
 ---

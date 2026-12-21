@@ -1,7 +1,7 @@
 ---
 id: skill-4-antennas-4e4803bb11
 purpose: 4 antennas
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
 requires: ["skill-3-modulation-and-multiple-access-9520c61ee5"]
 links: ["skill-5-spectrum-and-regulation-338e6c9948"]
 ---

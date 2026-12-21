@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-cc1520aff4
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-two-different-things-qubits-no-cloning-and-entanglement/SKILL.md
 requires: []
 links: ["skill-1-two-completely-different-things-27c17c31ca"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-intention-and-the-author-00d9a7788d
 purpose: 20 intention and the author
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
 requires: ["skill-19-critical-lenses-853d3716b4"]
 links: ["skill-21-how-to-actually-look-e8863990df"]
 ---

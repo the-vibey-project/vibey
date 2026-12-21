@@ -49,30 +49,30 @@ class CheckoutTestCase(unittest.TestCase):
 
 class SelfLinkTests(CheckoutTestCase):
     def test_a_develop_link_to_a_real_monorepo_path_passes(self) -> None:
-        self.readme(f"[gh]({SELF}/tree/develop/src/vibey_tools/gh/)\n")
+        self.readme(f"[gh]({SELF}/tree/develop/src/vibey/infrastructure/gh/)\n")
         self.assertEqual(self.problems(), [])
 
     def test_the_path_is_resolved_against_the_repository_root_not_the_tenant(self) -> None:
-        # `src/vibey_tools/gh/README.md` exists at the root; under the tenant it does not.
-        self.readme(f"[gh]({SELF}/blob/main/src/vibey_tools/gh/README.md)\n")
+        # `docs/gh/README.md` exists at the root; under the tenant it does not.
+        self.readme(f"[gh]({SELF}/blob/main/docs/gh/README.md)\n")
         self.assertEqual(self.problems(), [])
 
     def test_a_missing_path_is_reported_on_either_branch(self) -> None:
         for ref in ("develop", "main"):
             with self.subTest(ref=ref):
-                self.readme(f"[x]({SELF}/blob/{ref}/src/vibey_tools/skills/NOPE.md)\n")
+                self.readme(f"[x]({SELF}/blob/{ref}/src/vibey/infrastructure/skills/NOPE.md)\n")
                 (found,) = self.problems()
                 self.assertIn("does not exist in the repository", found)
 
     def test_a_ref_that_is_not_a_long_lived_branch_is_reported_not_skipped(self) -> None:
-        self.readme(f"[x]({SELF}/tree/feature-x/src/vibey_tools/gh/)\n")
+        self.readme(f"[x]({SELF}/tree/feature-x/src/vibey/infrastructure/gh/)\n")
         (found,) = self.problems()
         self.assertIn("`feature-x`, which is not a long-lived branch", found)
 
     def test_blob_and_tree_must_match_file_and_directory(self) -> None:
         self.readme(
-            f"[d]({SELF}/blob/develop/src/vibey_tools/gh)\n"
-            f"[f]({SELF}/tree/develop/src/vibey_tools/gh/README.md)\n"
+            f"[d]({SELF}/blob/develop/src/vibey/infrastructure/gh)\n"
+            f"[f]({SELF}/tree/develop/docs/gh/README.md)\n"
         )
         found = self.problems()
         self.assertEqual(len(found), 2)
@@ -82,7 +82,7 @@ class SelfLinkTests(CheckoutTestCase):
     def test_a_relative_root_doc_link_is_told_the_monorepo_path(self) -> None:
         self.readme("[c](CONTRIBUTING.md)\n")
         (found,) = self.problems()
-        self.assertIn(f"{SELF}/blob/develop/src/vibey_tools/skills/CONTRIBUTING.md", found)
+        self.assertIn(f"{SELF}/blob/develop/src/vibey/infrastructure/skills/CONTRIBUTING.md", found)
 
 
 class BranchTests(CheckoutTestCase):
@@ -94,7 +94,7 @@ class BranchTests(CheckoutTestCase):
             encoding="utf-8",
         )
         self.assertEqual(LinkChecker.read_branch_refs(self.root), ("trunk", "stable"))
-        self.readme(f"[gh]({SELF}/tree/trunk/src/vibey_tools/gh/)\n")
+        self.readme(f"[gh]({SELF}/tree/trunk/src/vibey/infrastructure/gh/)\n")
         self.assertEqual(self.problems(), [])
 
     def test_without_the_file_it_means_what_vibey_gh_means(self) -> None:

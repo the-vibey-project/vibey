@@ -1,7 +1,7 @@
 ---
 id: skill-12-drivers-and-system-extensions-650eeda3a2
 purpose: 12 drivers and system extensions
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-11-macos-boot-launch-storage-and-security-b2733bc5f1"]
 links: ["skill-13-macos-development-and-testing-8d752fb87a"]
 ---

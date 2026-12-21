@@ -1,7 +1,7 @@
 ---
 id: skill-7-spectral-analysis-and-time-frequency-abeb180311
 purpose: 7 spectral analysis and time frequency
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
+source: plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
 requires: ["skill-6-adaptive-filtering-and-estimation-ba3770d0cf"]
 links: []
 ---

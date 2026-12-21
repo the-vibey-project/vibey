@@ -41,13 +41,13 @@ pytestmark = pytest.mark.skipif(
 PR = {"event": "pull_request", "base_ref": "develop"}
 PATHS = (ROOT, AREAS_TOML, MATRICES_TOML)
 TOOLS_DIRS = {
-    "vibey-gh": "src/vibey_tools/gh",
-    "vibey-skills": "src/vibey_tools/skills",
-    "vibey-bootstrap": "src/vibey_tools/bootstrap",
-    "vibey-runners-common": "src/vibey_runners/common",
-    "claudeloop": "src/vibey_runners/claude",
-    "codexloop": "src/vibey_runners/codex",
-    "qwenloop": "src/vibey_runners/qwen",
+    "vibey-gh": "src/vibey/infrastructure/gh",
+    "vibey-skills": "src/vibey/infrastructure/skills",
+    "vibey-bootstrap": "src/vibey/infrastructure/bootstrap",
+    "vibey-runners-common": "src/vibey/capabilities/runners",
+    "claudeloop": "src/vibey/domain/claudeloop",
+    "codexloop": "src/vibey/domain/codexloop",
+    "qwenloop": "src/vibey/domain/qwenloop",
 }
 
 
@@ -129,7 +129,7 @@ def test_python_source_yields_python() -> None:
 
 
 def test_a_tenant_path_yields_tools_and_selects_its_row_and_its_dependants() -> None:
-    decision = classify("src/vibey_tools/gh/vibey_gh/x.py")
+    decision = classify("src/vibey/infrastructure/gh/x.py")
     assert decision.areas == {"tools"}
     assert not decision.full
     assert sorted(packages(decision)) == ["vibey-bootstrap", "vibey-gh"]
@@ -139,7 +139,7 @@ def test_a_tenant_path_yields_tools_and_selects_its_row_and_its_dependants() -> 
 
 # A package's row plus every row that (transitively) installs it, derived from `install`.
 CLOSURES = {
-    "src/vibey_runners/common/x.py": {
+    "src/vibey/capabilities/runners/x.py": {
         "vibey-runners-common",
         "vibey-gh",
         "claudeloop",
@@ -147,12 +147,12 @@ CLOSURES = {
         "qwenloop",
         "vibey-bootstrap",
     },
-    "src/vibey_tools/gh/vibey_gh/x.py": {"vibey-gh", "vibey-bootstrap"},
-    "src/vibey_tools/bootstrap/x.py": {"vibey-bootstrap"},
-    "src/vibey_tools/skills/x.py": {"vibey-skills"},
-    "src/vibey_runners/qwen/x.py": {"qwenloop"},
-    "src/vibey_runners/claude/x.py": {"claudeloop"},
-    "src/vibey_runners/codex/x.py": {"codexloop"},
+    "src/vibey/infrastructure/gh/x.py": {"vibey-gh", "vibey-bootstrap"},
+    "src/vibey/infrastructure/bootstrap/x.py": {"vibey-bootstrap"},
+    "src/vibey/infrastructure/skills/x.py": {"vibey-skills"},
+    "src/vibey/domain/qwenloop/x.py": {"qwenloop"},
+    "src/vibey/domain/claudeloop/x.py": {"claudeloop"},
+    "src/vibey/domain/codexloop/x.py": {"codexloop"},
 }
 
 
@@ -220,7 +220,7 @@ def test_two_tenants_that_install_each_other_do_not_loop() -> None:
 
 
 def test_two_packages_select_the_union_of_their_closures() -> None:
-    decision = classify("src/vibey_tools/gh/a.py", "src/vibey_runners/qwen/b.py")
+    decision = classify("src/vibey/infrastructure/gh/a.py", "src/vibey/domain/qwenloop/b.py")
     assert sorted(packages(decision)) == ["qwenloop", "vibey-bootstrap", "vibey-gh"]
 
 
@@ -238,7 +238,7 @@ def test_a_python_only_pr_selects_no_tenant_row() -> None:
 
 
 def test_python_plus_a_tenant_selects_only_the_tenants_closure() -> None:
-    decision = classify("src/vibey/x.py", "src/vibey_tools/skills/a.py")
+    decision = classify("src/vibey/x.py", "src/vibey/infrastructure/skills/a.py")
     assert packages(decision) == ["vibey-skills"]
 
 
@@ -612,7 +612,7 @@ def test_outputs_are_the_plans_lines_in_order() -> None:
     assert json.loads(outputs["postgres_matrix"]) == {
         "include": [{"postgres": 14}, {"postgres": 18}]
     }
-    both = real().outputs(classify("src/vibey/x.py", "src/vibey_tools/gh/a.py"))
+    both = real().outputs(classify("src/vibey/x.py", "src/vibey/infrastructure/gh/a.py"))
     assert len(json.loads(both["tools_matrix"])["include"]) == 2
 
 
@@ -1284,9 +1284,9 @@ def test_select_on_alone_can_trigger_a_job_and_the_real_maps_load() -> None:
 # never be able to choose its own tier: each is on the always-full list. (Running the classifier
 # from the base revision instead is the open follow-up.)
 CLASSIFIER_FILES = (
-    "src/vibey_tools/gh/vibey_gh/ci_areas.py",
-    "src/vibey_tools/gh/vibey_gh/interfaces/ci_areas_interface.py",
-    "src/vibey_tools/gh/test/test_ci_areas.py",
+    "src/vibey/infrastructure/gh/ci_areas.py",
+    "src/vibey/infrastructure/gh/interfaces/ci_areas_interface.py",
+    "tests/infrastructure/gh/test_ci_areas.py",
     ".github/ci-areas.toml",
     ".github/ci-matrices.toml",
     "tests/meta/ci_matrix_snapshot.json",
@@ -1301,7 +1301,7 @@ def test_a_change_to_the_classifier_or_its_maps_runs_the_full_tier(path: str) ->
 
 
 def test_a_gh_tenant_source_change_selects_the_jobs_that_install_it() -> None:
-    decision = classify("src/vibey_tools/gh/vibey_gh/advisories.py")
+    decision = classify("src/vibey/infrastructure/gh/advisories.py")
     assert "tools" in decision.areas
 
 

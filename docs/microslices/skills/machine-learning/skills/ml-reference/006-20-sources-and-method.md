@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-f33a0dcc89
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-reference/SKILL.md
+source: plugins/machine-learning/skills/ml-reference/SKILL.md
 requires: ["skill-19-quick-reference-aef714759f"]
 links: []
 ---

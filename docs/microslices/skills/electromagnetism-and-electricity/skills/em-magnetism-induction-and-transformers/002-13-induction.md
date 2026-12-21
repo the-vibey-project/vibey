@@ -1,7 +1,7 @@
 ---
 id: skill-13-induction-d8e977bf9e
 purpose: 13 induction
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
 requires: ["skill-12-magnetic-fields-f71ccdc046"]
 links: ["skill-14-inductance-and-transformers-7af67a689d"]
 ---

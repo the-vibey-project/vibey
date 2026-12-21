@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-5c8e984480
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-reference/SKILL.md
 requires: ["skill-25-what-s-live-verified-august-2026-e3a288b81e"]
 links: ["skill-27-numbers-facdcb484a"]
 ---

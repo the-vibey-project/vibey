@@ -1,6 +1,6 @@
 # 0048 — A job that consumes an accumulating record reads every datum in the gap, and proves its span
 
-**Status:** proposed · **Date:** 2026-09-23 · **Cites:** sub-doctrines 10.f, 10.g which this record implements, 12.b, 12.e · **Related:** ADR-0039, ADR-0040, ADR-0047 · **Evidence:** the QwenStorm run of 2026-09-22–23 and the paper's own frozen extraction at `src/vibey_tools/gh/docs/qwenloop-storm-2026-09-20.json`
+**Status:** proposed · **Date:** 2026-09-23 · **Cites:** sub-doctrines 10.f, 10.g which this record implements, 12.b, 12.e · **Related:** ADR-0039, ADR-0040, ADR-0047 · **Evidence:** the QwenStorm run of 2026-09-22–23 and the paper's own frozen extraction at `docs/gh/qwenloop-storm-2026-09-20.json`
 
 **Owes:** nothing new as conduct — 10.g is the conduct and is ratified separately (ADR-0020:
 the record argues, the canon states). It owes the advertised ADR count in `CLAUDE.md`,

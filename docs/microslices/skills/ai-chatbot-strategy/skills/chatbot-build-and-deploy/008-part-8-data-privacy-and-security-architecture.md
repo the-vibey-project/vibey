@@ -1,7 +1,7 @@
 ---
 id: skill-part-8-data-privacy-and-security-architecture-632bc63def
 purpose: part 8 data privacy and security architecture
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-7-the-three-layer-guardrail-framework-7e9be6e42f"]
 links: ["skill-part-9-the-five-category-accuracy-evaluation-framework-1374ec35bb"]
 ---

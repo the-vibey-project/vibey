@@ -1,7 +1,7 @@
 ---
 id: skill-21-the-donor-pyramid-and-major-gifts-838c5f1b81
 purpose: 21 the donor pyramid and major gifts
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: ["skill-20-the-non-profit-revenue-model-3360a71e6e"]
 links: ["skill-22-grants-b02105fcd8"]
 ---

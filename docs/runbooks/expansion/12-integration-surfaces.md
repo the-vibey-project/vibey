@@ -9,7 +9,7 @@
 > migrations or canon under any scope; and there is **no** localhost-no-auth mode -- the
 > host presents an owner-only token, because loopback is not an identity. Work item 2's
 > stream arrives with the hub's live change (a WebSocket resuming after a ledger `seq`).
-> `vibey-gh` (in-tree at `src/vibey_tools/gh`) still ships the five-surface projection
+> `vibey-gh` (in-tree at `src/vibey/infrastructure/gh`) still ships the five-surface projection
 > (`vibey_gh/surfaces.py`, with its parity test) as the in-family reference; the signed
 > outbound `WebhookPublisher` (`infrastructure/notify/webhook.py`) is unchanged. Not
 > started (not re-checked since 2026-09-25): the inbound webhook router, SDKs, runner MCPs.
@@ -71,7 +71,7 @@ conductor rather than building a second projection (ADR-0017).
 
 - Claude Code skill, Cursor rules, Codex/Antigravity trees already exist
   in-repo for *developing* vibey, and `vibey-gh` ships Claude Code plugins
-  (`src/vibey_tools/gh/plugins/`); this workstream adds **operator-facing**
+  (`plugins/`); this workstream adds **operator-facing**
   skills for *using* vibey (conduct/answer/monitor) across: Claude Code
   plugin (marketplace layout), OpenClaw AgentSkill (11), and a ChatGPT/
   Gemini-compatible action manifest derived from the OpenAPI schema.

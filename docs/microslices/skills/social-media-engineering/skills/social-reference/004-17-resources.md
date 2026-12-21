@@ -1,7 +1,7 @@
 ---
 id: skill-17-resources-34b0c167a8
 purpose: 17 resources
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-reference/SKILL.md
+source: plugins/social-media-engineering/skills/social-reference/SKILL.md
 requires: ["skill-16-currency-snapshot-verified-august-2026-c0438f0423"]
 links: ["skill-18-quick-reference-21cc860d43"]
 ---

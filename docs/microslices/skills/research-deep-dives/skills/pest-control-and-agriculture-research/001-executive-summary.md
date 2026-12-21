@@ -1,7 +1,7 @@
 ---
 id: skill-executive-summary-6221dfcf01
 purpose: executive summary
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: []
 links: ["skill-1-what-counts-as-a-pest-e3846be1db"]
 ---

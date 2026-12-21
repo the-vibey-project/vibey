@@ -1,7 +1,7 @@
 ---
 id: skill-batch-vs-streaming-decision-575c4e0f62
 purpose: batch vs streaming decision
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-data-quality-at-scale-pydantic-vs-pandera-b3273d4bd2"]
 links: ["skill-sql-cte-best-practices-f41e989296"]
 ---

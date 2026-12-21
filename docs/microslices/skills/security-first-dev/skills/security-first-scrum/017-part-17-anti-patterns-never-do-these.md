@@ -1,7 +1,7 @@
 ---
 id: skill-part-17-anti-patterns-never-do-these-3768dcb030
 purpose: part 17 anti patterns never do these
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/security-first-scrum/SKILL.md
+source: plugins/security-first-dev/skills/security-first-scrum/SKILL.md
 requires: ["skill-part-16-definition-of-done-d3955a0697"]
 links: ["skill-part-18-structured-logging-standards-6f25a47833"]
 ---

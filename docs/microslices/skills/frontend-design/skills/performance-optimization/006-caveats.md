@@ -1,7 +1,7 @@
 ---
 id: skill-caveats-bf18f292bf
 purpose: caveats
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: ["skill-staged-recommendations-027f25a117"]
 links: []
 ---

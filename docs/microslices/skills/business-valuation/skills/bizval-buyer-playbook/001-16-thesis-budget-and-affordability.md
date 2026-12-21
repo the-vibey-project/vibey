@@ -1,7 +1,7 @@
 ---
 id: skill-16-thesis-budget-and-affordability-f3306bca05
 purpose: 16 thesis budget and affordability
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
 requires: []
 links: ["skill-17-sourcing-and-screening-db9c2cc561"]
 ---

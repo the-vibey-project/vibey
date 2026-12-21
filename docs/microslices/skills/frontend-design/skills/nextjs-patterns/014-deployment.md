@@ -1,7 +1,7 @@
 ---
 id: skill-deployment-d1209b2eda
 purpose: deployment
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-security-b1e2d1e835"]
 links: ["skill-anti-patterns-e78c541806"]
 ---

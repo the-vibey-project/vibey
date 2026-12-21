@@ -1,7 +1,7 @@
 ---
 id: skill-business-function-1-governance-1ec3586e42
 purpose: business function 1 governance
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-samm-v2-structure-overview-2b58c0b11c"]
 links: ["skill-business-function-2-design-cf53d1a630"]
 ---

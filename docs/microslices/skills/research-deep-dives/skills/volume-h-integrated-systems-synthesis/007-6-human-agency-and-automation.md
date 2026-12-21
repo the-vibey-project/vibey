@@ -1,7 +1,7 @@
 ---
 id: skill-6-human-agency-and-automation-6d037386d2
 purpose: 6 human agency and automation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-5-resilience-and-risk-f05e6b8c69"]
 links: ["skill-7-communication-and-double-empathy-across-systems-34b3c5ee54"]
 ---

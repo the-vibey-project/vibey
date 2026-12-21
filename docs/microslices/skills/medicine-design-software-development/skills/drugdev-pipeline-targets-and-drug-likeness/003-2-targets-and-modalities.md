@@ -1,7 +1,7 @@
 ---
 id: skill-2-targets-and-modalities-3dbb671865
 purpose: 2 targets and modalities
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-pipeline-targets-and-drug-likeness/SKILL.md
 requires: ["skill-1-the-pipeline-and-where-software-helps-9cd9a67cac"]
 links: ["skill-3-what-makes-a-molecule-a-drug-b0c816b08e"]
 ---

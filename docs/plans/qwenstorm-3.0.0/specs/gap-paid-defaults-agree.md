@@ -2,7 +2,7 @@
 test(meta): vibey's paid-defaults catalogue and vibey-gh's paid forge default can never disagree
 
 ## Why
-Sub-doctrine 8.b's paid defaults (`src/vibey_tools/gh/docs/doctrines.md:188-194` at `d3b4a388`)
+Sub-doctrine 8.b's paid defaults (`docs/governance/doctrines.md:188-194` at `d3b4a388`)
 name GitHub as the default paid forge. That one fact now lives in two places, deliberately:
 - vibey's pure catalogue, `vibey.domain.paid_defaults.PAID_DEFAULTS` (lane `gap-paid-defaults`),
   whose FORGE entry's `adapter` is `"github"` and whose declaration word is `PAID_DECLARATION = "paid"`;
@@ -48,7 +48,7 @@ copy moves alone.
     uv run ruff check . && uv run ruff format --check .
     uv run mypy --strict src/vibey
     uv run pytest -q -p no:cacheprovider tests/meta
-    cd src/vibey_tools/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m pytest -q
 
 ## Out of scope
 - Changing either copy (`gap-paid-defaults`, `gap-gh-platform-paid`).

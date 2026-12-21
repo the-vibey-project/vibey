@@ -1,7 +1,7 @@
 ---
 id: skill-6-developing-on-monero-02ab03f199
 purpose: 6 developing on monero
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-5-using-monero-in-2026-access-is-the-hard-part-a1ba946370"]
 links: ["skill-7-assessment-contested-by-nature-613787c9a3"]
 ---

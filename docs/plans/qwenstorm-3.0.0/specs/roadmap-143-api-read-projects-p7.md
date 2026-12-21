@@ -10,7 +10,7 @@ command that composes them. It reads `[api]` from `./vibey.toml` the way `vibey 
 local-engine settings from the working directory (`src/vibey/cli/main.py:256-265`), refuses to start
 without a token (fail closed: an API without its token is never served), and hands the app to the
 serving seam taken from `CliComposition`, so tests never open a socket (sub-doctrine 9.b,
-`src/vibey_tools/gh/docs/doctrines.md:349`). Loopback only is the coordinator's single-operator
+`docs/governance/doctrines.md:349`). Loopback only is the coordinator's single-operator
 ruling; #143's open question 1 stays open.
 Lands after `roadmap-143-api-read-projects-p3`, `-p4`, `-p5`, `-p6`, `fakes-cli-composition` and
 `fakes-cli-operational-1`.

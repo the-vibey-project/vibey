@@ -1,7 +1,7 @@
 ---
 id: skill-6-language-for-the-ear-59110fa86e
 purpose: 6 language for the ear
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
 requires: []
 links: ["skill-7-delivery-492c3e4d45"]
 ---

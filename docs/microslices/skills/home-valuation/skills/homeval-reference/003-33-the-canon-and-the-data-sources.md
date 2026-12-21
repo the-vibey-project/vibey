@@ -1,7 +1,7 @@
 ---
 id: skill-33-the-canon-and-the-data-sources-76171af397
 purpose: 33 the canon and the data sources
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-reference/SKILL.md
+source: plugins/home-valuation/skills/homeval-reference/SKILL.md
 requires: ["skill-32-what-moved-verified-october-6-2026-2478128f2a"]
 links: ["skill-34-quick-reference-cc5b6d3cd9"]
 ---

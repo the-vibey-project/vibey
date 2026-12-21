@@ -1,7 +1,7 @@
 ---
 id: skill-9-structure-and-longitudinal-strength-3df504917d
 purpose: 9 structure and longitudinal strength
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-structure-materials-machinery-systems-and-types/SKILL.md
 requires: []
 links: ["skill-10-materials-and-corrosion-9375a905bd"]
 ---

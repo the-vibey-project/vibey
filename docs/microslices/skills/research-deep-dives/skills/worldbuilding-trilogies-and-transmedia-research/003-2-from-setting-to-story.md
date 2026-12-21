@@ -1,7 +1,7 @@
 ---
 id: skill-2-from-setting-to-story-c09d594aeb
 purpose: 2 from setting to story
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-1-what-a-world-is-made-of-d0b3ade9ef"]
 links: ["skill-3-writing-a-trilogy-ac657ddf3b"]
 ---

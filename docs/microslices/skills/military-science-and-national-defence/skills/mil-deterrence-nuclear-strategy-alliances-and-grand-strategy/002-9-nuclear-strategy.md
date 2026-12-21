@@ -1,7 +1,7 @@
 ---
 id: skill-9-nuclear-strategy-75c312903e
 purpose: 9 nuclear strategy
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
 requires: ["skill-8-deterrence-1580d7b5ab"]
 links: ["skill-10-escalation-37650995a0"]
 ---

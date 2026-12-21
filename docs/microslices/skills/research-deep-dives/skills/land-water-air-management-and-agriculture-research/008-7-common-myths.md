@@ -1,7 +1,7 @@
 ---
 id: skill-7-common-myths-c8c3c0ae6c
 purpose: 7 common myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-6-economics-and-decision-making-6270cf1dca"]
 links: ["skill-8-practical-whole-farm-workflow-286914223d"]
 ---

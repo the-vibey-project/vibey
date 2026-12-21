@@ -1,7 +1,7 @@
 ---
 id: skill-29-what-s-live-verified-august-2026-94a1109cb8
 purpose: 29 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-reference/SKILL.md
 requires: []
 links: ["skill-30-misconceptions-4ce6a6161e"]
 ---

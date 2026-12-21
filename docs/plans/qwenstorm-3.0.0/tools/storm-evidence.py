@@ -43,7 +43,7 @@ it was so the next run covers the same ground.
 
 WHAT IT WILL NOT TOUCH
 ----------------------
-`src/vibey_tools/gh/docs/qwenloop-storm-2026-09-20.json`, the frozen extraction the paper
+`docs/gh/qwenloop-storm-2026-09-20.json`, the frozen extraction the paper
 cites *as of* a cutoff. A file that silently becomes a different measurement under the same
 name destroys the reproducibility the citation exists to provide (ADR-0048). New evidence is
 a new record; the frozen one stays frozen. In the paper this writes only between its own

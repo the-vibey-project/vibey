@@ -1223,7 +1223,7 @@ class RunnersConfig:
 
 
 DEFAULT_APPROVAL_FORBIDDEN: tuple[str, ...] = (
-    "src/vibey_tools/gh/docs/**",
+    "docs/gh/**",
     ".vibey-gh.toml",
     ".claude/settings.json",
     ".github/**",
@@ -3982,7 +3982,7 @@ def find_root(start: Path | None = None) -> Path:
     """The project root: the nearest directory that declares one, else where `.git` lives.
 
     A repository used to be a project, so `.git` was the only marker needed. A monorepo
-    breaks that: `src/vibey_tools/gh` is a project -- its own distribution, its own version
+    breaks that: `src/vibey/infrastructure/gh` is a project -- its own distribution, its own version
     line, its own fingerprint globs -- inside a repository whose root belongs to something
     else. Walking straight past it to `.git` loaded the WRONG configuration, silently, and
     every path in it then resolved against the wrong tree.

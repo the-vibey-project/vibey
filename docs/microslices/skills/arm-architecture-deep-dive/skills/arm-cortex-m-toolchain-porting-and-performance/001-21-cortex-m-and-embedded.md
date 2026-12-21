@@ -1,7 +1,7 @@
 ---
 id: skill-21-cortex-m-and-embedded-9715330020
 purpose: 21 cortex m and embedded
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
 requires: []
 links: ["skill-22-toolchain-and-abi-8e84e15fb5"]
 ---

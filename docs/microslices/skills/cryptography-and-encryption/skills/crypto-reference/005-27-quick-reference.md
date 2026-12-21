@@ -1,7 +1,7 @@
 ---
 id: skill-27-quick-reference-ea0f9e658f
 purpose: 27 quick reference
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: ["skill-26-books-and-references-6f1311003e"]
 links: ["skill-28-method-a5817d7bf5"]
 ---

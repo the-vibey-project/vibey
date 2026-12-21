@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-f09b0dbc77
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: ["skill-30-books-and-resources-0d4b737530"]
 links: ["skill-32-method-b77b9aacd4"]
 ---

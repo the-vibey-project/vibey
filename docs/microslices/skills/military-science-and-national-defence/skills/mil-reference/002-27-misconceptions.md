@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-56711de1df
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-dee39c5892"]
 links: ["skill-28-concepts-and-figures-aa17384069"]
 ---

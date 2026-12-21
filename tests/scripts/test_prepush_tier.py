@@ -245,16 +245,16 @@ def test_a_tenant_only_push_runs_that_tenants_own_suite_not_the_root_coverage_ga
     that, and only for the tenants it touched."""
     plan = tier(tmp_path, Scripted()).steps(
         "origin/develop",
-        selection(["src/vibey_tools/gh/vibey_gh/pr_automation.py", "src/vibey_tools/gh/README.md"]),
+        selection(["src/vibey/infrastructure/gh/pr_automation.py", "docs/gh/README.md"]),
     )
     assert names(plan) == [
         "import-linter onion contract",
         "mypy --strict on the other declared trees",
-        "tenant src/vibey_tools/gh: its own suite and coverage floor",
+        "tenant src/vibey/infrastructure/gh: its own suite and coverage floor",
     ]
     argv = plan[-1][1]
     assert argv[argv.index("pytest") - 2 : argv.index("pytest") + 1] == ["python", "-m", "pytest"]
-    assert argv[argv.index("--directory") + 1] == "src/vibey_tools/gh"
+    assert argv[argv.index("--directory") + 1] == "src/vibey/infrastructure/gh"
     assert not any("cover-changed" in " ".join(a) for _, a in plan)
 
 
@@ -263,25 +263,25 @@ def test_each_touched_tenant_runs_once_in_a_stable_order(tmp_path: Path) -> None
         "origin/develop",
         selection(
             [
-                "src/vibey_tools/skills/a.md",
-                "src/vibey_runners/claude/src/claudeloop/x.py",
-                "src/vibey_tools/skills/b.md",
+                "src/vibey/infrastructure/skills/a.md",
+                "src/vibey/domain/claudeloop/claudeloop/x.py",
+                "src/vibey/infrastructure/skills/b.md",
             ]
         ),
     )
     tenants = [n for n in names(plan) if n.startswith("tenant ")]
     assert tenants == [
-        "tenant src/vibey_runners/claude: its own suite and coverage floor",
-        "tenant src/vibey_tools/skills: its own suite and coverage floor",
+        "tenant src/vibey/domain/claudeloop: its own suite and coverage floor",
+        "tenant src/vibey/infrastructure/skills: its own suite and coverage floor",
     ]
 
 
 def test_a_push_touching_a_tenant_and_the_root_runs_both(tmp_path: Path) -> None:
     plan = tier(tmp_path, Scripted()).steps(
         "origin/develop",
-        selection(["src/vibey_tools/gh/vibey_gh/cli.py", "src/vibey/domain/x.py"]),
+        selection(["src/vibey/cli/gh/cli.py", "src/vibey/domain/x.py"]),
     )
-    assert "tenant src/vibey_tools/gh: its own suite and coverage floor" in names(plan)
+    assert "tenant src/vibey/infrastructure/gh: its own suite and coverage floor" in names(plan)
     assert "affected tests and changed-line coverage" in names(plan)
 
 

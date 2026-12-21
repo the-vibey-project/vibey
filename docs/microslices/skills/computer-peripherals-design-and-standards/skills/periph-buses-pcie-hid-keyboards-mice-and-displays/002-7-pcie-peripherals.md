@@ -1,7 +1,7 @@
 ---
 id: skill-7-pcie-peripherals-e901df6cf3
 purpose: 7 pcie peripherals
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-buses-pcie-hid-keyboards-mice-and-displays/SKILL.md
 requires: ["skill-6-embedded-buses-3ba69f5d10"]
 links: ["skill-8-hid-fa00d40792"]
 ---

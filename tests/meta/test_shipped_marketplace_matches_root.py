@@ -2,7 +2,7 @@
 """The manifest the wheel ships lists exactly the root marketplace's plugins (SP-LOOPS Phase 3c,
 Task 0; operator ruling OR-4).
 
-`src/vibey_tools/skills/packaged/marketplace.json` is rendered by `vibey-gh marketplace` from the
+`packaging/marketplace.packaged.json` is rendered by `vibey-gh marketplace` from the
 same members as the root manifest, with every source flattened to `./plugins/<folder>` because
 the wheel lays both members' plugin trees side by side. These checks run on the checkout, with no
 build: the slow wheel test (test_wheel_ships_default_marketplace.py) checks the built artifact.

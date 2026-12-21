@@ -1,7 +1,7 @@
 ---
 id: skill-23-fusion-physics-the-candidate-reactions-and-the-lawson-criterion-57f66b235a
 purpose: 23 fusion physics the candidate reactions and the lawson criterion
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-fusion-physics-confinement-and-engineering/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-fusion-physics-confinement-and-engineering/SKILL.md
 requires: ["skill-the-framing-for-part-iv-62ba12965d"]
 links: ["skill-24-magnetic-and-inertial-confinement-2657877a5e"]
 ---

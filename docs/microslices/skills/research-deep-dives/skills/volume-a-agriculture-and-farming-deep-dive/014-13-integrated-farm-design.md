@@ -1,7 +1,7 @@
 ---
 id: skill-13-integrated-farm-design-72bd92326f
 purpose: 13 integrated farm design
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-12-evaluation-framework-199938db33"]
 links: ["skill-14-major-recurring-errors-9906ea784c"]
 ---

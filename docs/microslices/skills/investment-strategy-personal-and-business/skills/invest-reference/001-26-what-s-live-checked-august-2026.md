@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-99ce17fedc
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-b72eb96b05"]
 ---

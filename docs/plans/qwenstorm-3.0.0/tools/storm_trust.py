@@ -202,7 +202,7 @@ class ReviewedGrant:
             target.write_text(self._git("show", f"{ref}:{name}"), encoding="utf-8")
         # The repository's own vibey-gh, stdlib-only as it is (ADR-0017): the parser that
         # ships beside the configuration it parses, as qwenlane reads qwenloop from the tree.
-        source = self.repo / "src/vibey_tools/gh"
+        source = self.repo / "src/vibey/infrastructure/gh"
         if source.is_dir() and str(source) not in sys.path:
             sys.path.insert(0, str(source))
         from vibey_gh.config import load_config

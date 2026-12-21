@@ -1,7 +1,7 @@
 ---
 id: skill-cilium-the-production-kubernetes-networking-standard-e4f4f44786
 purpose: cilium the production kubernetes networking standard
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-ebpf-the-kernel-programmable-network-primitive-58e3bd207f"]
 links: ["skill-aks-networking-the-complete-decision-guide-2067eddce0"]
 ---

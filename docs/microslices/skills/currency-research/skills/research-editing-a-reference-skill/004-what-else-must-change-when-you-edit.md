@@ -1,7 +1,7 @@
 ---
 id: skill-what-else-must-change-when-you-edit-a5ea2fb306
 purpose: what else must change when you edit
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
+source: plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
 requires: ["skill-byte-discipline-325139ec26"]
 links: ["skill-before-opening-the-pull-request-d1efbe0a47"]
 ---

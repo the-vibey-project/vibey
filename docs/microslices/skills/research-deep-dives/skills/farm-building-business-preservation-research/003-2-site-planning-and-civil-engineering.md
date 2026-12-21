@@ -1,7 +1,7 @@
 ---
 id: skill-2-site-planning-and-civil-engineering-7c92cd8606
 purpose: 2 site planning and civil engineering
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-1-the-farm-as-an-engineered-production-system-377cd42789"]
 links: ["skill-3-farm-buildings-and-construction-9676d8bf17"]
 ---

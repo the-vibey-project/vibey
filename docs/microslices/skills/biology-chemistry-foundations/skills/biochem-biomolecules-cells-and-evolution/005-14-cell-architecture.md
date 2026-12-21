@@ -1,7 +1,7 @@
 ---
 id: skill-14-cell-architecture-6a88ecb50e
 purpose: 14 cell architecture
-source: src/vibey_tools/skills/plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
+source: plugins/biology-chemistry-foundations/skills/biochem-biomolecules-cells-and-evolution/SKILL.md
 requires: ["skill-13-membranes-and-transport-d6b5b11dd5"]
 links: ["skill-15-cell-cycle-and-signalling-574678ff11"]
 ---

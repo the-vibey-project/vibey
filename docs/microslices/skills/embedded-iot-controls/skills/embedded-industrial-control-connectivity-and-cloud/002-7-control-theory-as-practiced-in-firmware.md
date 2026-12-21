@@ -1,7 +1,7 @@
 ---
 id: skill-7-control-theory-as-practiced-in-firmware-cc2f185320
 purpose: 7 control theory as practiced in firmware
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-industrial-control-connectivity-and-cloud/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-industrial-control-connectivity-and-cloud/SKILL.md
 requires: ["skill-6-industrial-control-and-ot-946a86375a"]
 links: ["skill-8-connectivity-3055df089c"]
 ---

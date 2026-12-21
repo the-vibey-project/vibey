@@ -1,7 +1,7 @@
 ---
 id: skill-1-versions-and-constraints-0e6cc9b259
 purpose: 1 versions and constraints
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-versioning-and-resolution/SKILL.md
 requires: ["skill-0-routing-f93631263d"]
 links: ["skill-2-the-manifest-273a55ce0c"]
 ---

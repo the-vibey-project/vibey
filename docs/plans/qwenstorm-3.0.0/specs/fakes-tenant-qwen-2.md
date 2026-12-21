@@ -2,7 +2,7 @@
 test(qwenloop): the CLI takes its servers, runner and GitHub reader from a composition in the typer context, and test_cli.py patches nothing
 
 ## Why
-`src/vibey_runners/qwen/tests/test_cli.py` (961 lines) makes 74 patch calls. It replaces names
+`tests/qwenloop/test_cli.py` (961 lines) makes 74 patch calls. It replaces names
 imported into `qwenloop.cli.app`:
 - `LlamaCppServer` ×13 and `VllmServer` ×4 (built at `app.py:233-236`, `:666`, `:699-700`);
 - `AutonomousRunner` ×6 (`:299`);
@@ -50,14 +50,14 @@ declared seam. It is the same design as vibey's `CliComposition` (`fakes-job-wak
    `FakeOllamaProbe(available=False)` (already in `tests/fakes.py` since #388), and every test
    that invokes the CLI passes it in `QwenloopComposition(ollama_probe=...)`; a test with no
    composition gets the production default, so each `CliRunner().invoke` in `test_cli.py` passes
-   one. `grep -n "monkeypatch.setattr" src/vibey_runners/qwen/tests/conftest.py` prints nothing.
+   one. `grep -n "monkeypatch.setattr" tests/qwenloop/conftest.py` prints nothing.
 
 ## Where to change
-- New `src/vibey_runners/qwen/src/qwenloop/cli/composition.py` and its interface; `src/qwenloop/cli/app.py` (the listed sites).
-- `src/vibey_runners/qwen/tests/fakes.py`, `tests/test_port_parity.py`, `tests/patching_baseline.json`, `tests/test_cli.py`.
+- New `src/vibey/cli/qwenloop/composition.py` and its interface; `src/qwenloop/cli/app.py` (the listed sites).
+- `tests/qwenloop/fakes.py`, `tests/test_port_parity.py`, `tests/patching_baseline.json`, `tests/test_cli.py`.
 
 ## Acceptance criteria
-- [ ] `grep -cE "monkeypatch.setattr|patch\(" src/vibey_runners/qwen/tests/test_cli.py` prints `0`.
+- [ ] `grep -cE "monkeypatch.setattr|patch\(" tests/qwenloop/test_cli.py` prints `0`.
 - [ ] The qwenloop baseline has no entry left, or only entries with a written reason.
 - [ ] qwenloop's suite passes at its 100% floor, and `mypy --strict` passes.
 
@@ -66,8 +66,8 @@ declared seam. It is the same design as vibey's `CliComposition` (`fakes-job-wak
 - Then convert the existing tests one command at a time.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_runners/qwen && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/domain/qwenloop && python -m mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

@@ -4,7 +4,7 @@
 feat(gh): the forge adapter lists open change-request branches and whether each comes from a fork
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`)
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`)
 and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`).
 Reconcile lists the open pull requests' branches with raw `gh`
 (`vibey_gh/reconcile.py:263-288`, argv at `:264-275`:
@@ -16,7 +16,7 @@ from a real forge, and a verb with its first caller; this lane adds both so part
 can move off `gh`.
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`).
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`).
 
 1. `ChangeRequest` (`vibey_gh/forge.py:65-80`) gains `cross_repository: bool = False` as its
    **last** field, directly after `state: str = ""` (line 80). Every existing construction keeps
@@ -260,7 +260,7 @@ attribute, never `mock.patch`, `MagicMock` or `AsyncMock`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_change_request_branches.py test/test_forge_facts.py test/test_platform.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

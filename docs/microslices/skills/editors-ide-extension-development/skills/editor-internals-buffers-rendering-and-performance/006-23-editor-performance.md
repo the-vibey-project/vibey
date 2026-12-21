@@ -1,7 +1,7 @@
 ---
 id: skill-23-editor-performance-4200f50b38
 purpose: 23 editor performance
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: ["skill-22-terminal-ui-programming-722196a390"]
 links: []
 ---

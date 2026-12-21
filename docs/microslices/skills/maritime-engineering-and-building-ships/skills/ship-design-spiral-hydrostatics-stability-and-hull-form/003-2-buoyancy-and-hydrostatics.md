@@ -1,7 +1,7 @@
 ---
 id: skill-2-buoyancy-and-hydrostatics-8e7d75234a
 purpose: 2 buoyancy and hydrostatics
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
 requires: ["skill-1-the-design-spiral-f100f616f8"]
 links: ["skill-3-stability-8073d7f5ca"]
 ---

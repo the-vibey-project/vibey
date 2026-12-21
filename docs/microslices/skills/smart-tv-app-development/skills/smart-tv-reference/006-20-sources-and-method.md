@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-b161936671
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
 requires: ["skill-19-quick-reference-4a63153f92"]
 links: []
 ---

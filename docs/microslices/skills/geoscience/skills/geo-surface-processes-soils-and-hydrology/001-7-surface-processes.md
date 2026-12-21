@@ -1,7 +1,7 @@
 ---
 id: skill-7-surface-processes-6922eb7433
 purpose: 7 surface processes
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
+source: plugins/geoscience/skills/geo-surface-processes-soils-and-hydrology/SKILL.md
 requires: []
 links: ["skill-8-soils-1d02cf6d86"]
 ---

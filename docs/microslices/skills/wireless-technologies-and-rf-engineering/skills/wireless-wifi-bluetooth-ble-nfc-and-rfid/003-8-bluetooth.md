@@ -1,7 +1,7 @@
 ---
 id: skill-8-bluetooth-6c026af017
 purpose: 8 bluetooth
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
 requires: ["skill-7-wi-fi-in-practice-888c8e8ed9"]
 links: ["skill-9-ble-programming-c4a14d643e"]
 ---

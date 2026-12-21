@@ -1,7 +1,7 @@
 ---
 id: skill-4-linux-desktop-architecture-ece1614b4a
 purpose: 4 linux desktop architecture
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
 requires: []
 links: ["skill-5-linux-ui-toolkits-28f8c97fc2"]
 ---

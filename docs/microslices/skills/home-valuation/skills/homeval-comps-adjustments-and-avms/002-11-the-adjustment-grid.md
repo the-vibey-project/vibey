@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-adjustment-grid-32fe32ede4
 purpose: 11 the adjustment grid
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: ["skill-10-selecting-comparable-sales-3f9beb7273"]
 links: ["skill-12-market-conditions-time-adjustment-974917e649"]
 ---

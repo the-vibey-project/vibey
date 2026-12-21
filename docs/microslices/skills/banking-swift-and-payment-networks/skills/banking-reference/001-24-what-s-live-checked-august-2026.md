@@ -1,7 +1,7 @@
 ---
 id: skill-24-what-s-live-checked-august-2026-b926deb6ee
 purpose: 24 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
 requires: []
 links: ["skill-25-misconceptions-bdb71ebae5"]
 ---

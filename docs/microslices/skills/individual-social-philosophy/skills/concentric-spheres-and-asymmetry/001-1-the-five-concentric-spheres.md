@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-five-concentric-spheres-cf1b2e8c9f
 purpose: 1 the five concentric spheres
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/concentric-spheres-and-asymmetry/SKILL.md
+source: plugins/individual-social-philosophy/skills/concentric-spheres-and-asymmetry/SKILL.md
 requires: []
 links: ["skill-2-the-mathematical-asymmetry-of-trust-dd7717d504"]
 ---

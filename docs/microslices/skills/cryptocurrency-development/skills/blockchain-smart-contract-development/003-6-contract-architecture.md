@@ -1,7 +1,7 @@
 ---
 id: skill-6-contract-architecture-6e0a379add
 purpose: 6 contract architecture
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
 requires: ["skill-5-solidity-and-the-contract-languages-3b618ce5a9"]
 links: ["skill-7-standards-c0759fdcf2"]
 ---

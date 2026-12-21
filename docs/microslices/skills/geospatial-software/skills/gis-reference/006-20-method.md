@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-2c703cdce7
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/geospatial-software/skills/gis-reference/SKILL.md
+source: plugins/geospatial-software/skills/gis-reference/SKILL.md
 requires: ["skill-19-quick-reference-8a8f7dff43"]
 links: []
 ---

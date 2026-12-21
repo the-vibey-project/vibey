@@ -1,7 +1,7 @@
 ---
 id: skill-21-lie-groups-and-algebras-c151760c46
 purpose: 21 lie groups and algebras
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-geometry-manifolds-tensors-and-lie-groups/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-geometry-manifolds-tensors-and-lie-groups/SKILL.md
 requires: ["skill-20-riemannian-geometry-1189c0a0d8"]
 links: []
 ---

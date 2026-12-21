@@ -1,7 +1,7 @@
 ---
 id: skill-research-note-e76820d37c
 purpose: research note
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-12-common-myths-41d8b33e32"]
 links: []
 ---

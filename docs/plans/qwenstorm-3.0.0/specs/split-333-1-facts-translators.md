@@ -5,7 +5,7 @@ feat(gh): Forgejo and GitLab change-request facts translate into the merge train
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge
-(`src/vibey_tools/gh/docs/doctrines.md:138`), and vibey-gh's own default is
+(`docs/governance/doctrines.md:138`), and vibey-gh's own default is
 `[platform] kind = "forgejo"` (`vibey_gh/config.py:288`). The merge train decides on a change
 request's full state with `merge_train.judge(pr, cfg)` (`vibey_gh/merge_train.py:124-234`), and
 PR automation does the same with `pr_automation.evaluate`. Both read a dict whose keys are
@@ -159,9 +159,9 @@ converting the decision functions to neutral records is a later follow-up, not t
 6. No adapter, protocol or consumer changes in this lane.
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. Line anchors are those of the storm integration branch at `4317cff6`,
+`cd src/vibey/infrastructure/gh`. Line anchors are those of the storm integration branch at `4317cff6`,
 except `vibey_gh/forge.py`, which the forge foundation lanes already changed (read it again before
 editing).
 
@@ -193,7 +193,7 @@ interface beside it:
       approved Forgejo fixture and a GitLab fixture
       (`test_the_facts_feed_the_unchanged_merge_judge`). This proves the schema feeds the
       unchanged judge.
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`. Formatters and type checks are clean (the check block below).
 
 ## Tests to write first (TDD)
@@ -367,7 +367,7 @@ Keep every fixture line at or under 100 columns (write long dicts one key per li
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_facts.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

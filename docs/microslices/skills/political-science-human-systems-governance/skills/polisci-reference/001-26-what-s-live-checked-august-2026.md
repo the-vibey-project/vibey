@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-63bdda150c
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-bea1b52073"]
 ---

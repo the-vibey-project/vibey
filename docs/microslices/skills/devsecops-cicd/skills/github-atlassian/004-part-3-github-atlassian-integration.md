@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-github-atlassian-integration-efa2182f68
 purpose: part 3 github atlassian integration
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: ["skill-part-2-atlassian-cc9b251323"]
 links: ["skill-part-4-cross-cutting-concerns-a623125fdd"]
 ---

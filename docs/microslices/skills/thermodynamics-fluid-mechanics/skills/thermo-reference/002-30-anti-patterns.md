@@ -1,7 +1,7 @@
 ---
 id: skill-30-anti-patterns-dd7d5f06db
 purpose: 30 anti patterns
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: ["skill-29-what-s-live-verified-august-2026-6ee4e49644"]
 links: ["skill-31-misconceptions-27ee3c0006"]
 ---

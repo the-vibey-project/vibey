@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-d2d869c60a
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-24-what-s-live-checked-august-2026-f21b7b38d0"]
 links: ["skill-26-numbers-01afc4696e"]
 ---

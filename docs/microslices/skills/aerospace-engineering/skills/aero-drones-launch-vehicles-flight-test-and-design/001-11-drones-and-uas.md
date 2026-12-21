@@ -1,7 +1,7 @@
 ---
 id: skill-11-drones-and-uas-da120ed3aa
 purpose: 11 drones and uas
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-drones-launch-vehicles-flight-test-and-design/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-drones-launch-vehicles-flight-test-and-design/SKILL.md
 requires: []
 links: ["skill-12-launch-vehicles-8f651432d9"]
 ---

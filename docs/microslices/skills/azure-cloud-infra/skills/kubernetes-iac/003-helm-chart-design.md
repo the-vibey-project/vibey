@@ -1,7 +1,7 @@
 ---
 id: skill-helm-chart-design-c98e31b83c
 purpose: helm chart design
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-gitops-the-operational-model-b0bab2a443"]
 links: ["skill-kustomize-overlays-and-patches-5480ec6daa"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-access-review-and-certification-c69c54d683
 purpose: 10 access review and certification
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
 requires: ["skill-9-identity-lifecycle-joiner-mover-leaver-c255d736fb"]
 links: ["skill-11-segregation-of-duties-1d9ac53f33"]
 ---

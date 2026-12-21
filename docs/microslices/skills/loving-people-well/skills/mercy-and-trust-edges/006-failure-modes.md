@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-d025135989
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
+source: plugins/loving-people-well/skills/mercy-and-trust-edges/SKILL.md
 requires: ["skill-operational-checklist-ebd1d1f608"]
 links: []
 ---

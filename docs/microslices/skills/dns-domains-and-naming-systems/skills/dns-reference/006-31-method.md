@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-0b8f48c9e6
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-reference/SKILL.md
 requires: ["skill-30-quick-reference-e1b33825df"]
 links: []
 ---

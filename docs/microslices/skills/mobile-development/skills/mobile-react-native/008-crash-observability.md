@@ -1,7 +1,7 @@
 ---
 id: skill-crash-observability-7be21867b0
 purpose: crash observability
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-azure-integration-auth-d34b7603cd"]
 links: ["skill-re-platform-off-app-center-retired-march-31-2025-9a1ae5aec4"]
 ---

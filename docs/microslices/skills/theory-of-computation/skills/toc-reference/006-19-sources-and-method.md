@@ -1,7 +1,7 @@
 ---
 id: skill-19-sources-and-method-ed1b6e5dd9
 purpose: 19 sources and method
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: ["skill-18-quick-reference-793df50c98"]
 links: []
 ---

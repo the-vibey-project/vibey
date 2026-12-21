@@ -1,7 +1,7 @@
 ---
 id: skill-10-non-dilutive-and-debt-56b93b4041
 purpose: 10 non dilutive and debt
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-diligence-valuation-and-exits/SKILL.md
 requires: []
 links: ["skill-11-diligence-66caac28f6"]
 ---

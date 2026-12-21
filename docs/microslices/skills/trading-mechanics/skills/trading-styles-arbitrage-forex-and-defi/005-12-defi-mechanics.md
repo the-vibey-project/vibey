@@ -1,7 +1,7 @@
 ---
 id: skill-12-defi-mechanics-7c1a4d91af
 purpose: 12 defi mechanics
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
+source: plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
 requires: ["skill-11-forex-acf0791b23"]
 links: []
 ---

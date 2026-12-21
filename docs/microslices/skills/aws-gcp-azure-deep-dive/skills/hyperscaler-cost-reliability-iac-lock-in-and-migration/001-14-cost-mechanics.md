@@ -1,7 +1,7 @@
 ---
 id: skill-14-cost-mechanics-a7cbc3e929
 purpose: 14 cost mechanics
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-cost-reliability-iac-lock-in-and-migration/SKILL.md
 requires: []
 links: ["skill-15-reliability-regions-and-slas-c10ecd7848"]
 ---

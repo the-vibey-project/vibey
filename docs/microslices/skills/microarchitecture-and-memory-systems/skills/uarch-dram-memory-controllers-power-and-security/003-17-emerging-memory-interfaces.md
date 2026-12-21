@@ -1,7 +1,7 @@
 ---
 id: skill-17-emerging-memory-interfaces-a711ebe857
 purpose: 17 emerging memory interfaces
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-dram-memory-controllers-power-and-security/SKILL.md
 requires: ["skill-16-memory-controllers-f61118b65c"]
 links: ["skill-18-power-and-clocking-48545d57bd"]
 ---

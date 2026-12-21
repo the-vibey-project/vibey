@@ -1,7 +1,7 @@
 ---
 id: skill-15-resistance-programming-variables-800de599c0
 purpose: 15 resistance programming variables
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
 requires: ["skill-14-periodization-0c8de6728c"]
 links: ["skill-16-what-actually-matters-ordered-dbd618fbca"]
 ---

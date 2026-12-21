@@ -1,7 +1,7 @@
 ---
 id: skill-5-gpu-architecture-and-apis-1a0f2e48ff
 purpose: 5 gpu architecture and apis
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-gpu-real-time-techniques-and-colour/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-gpu-real-time-techniques-and-colour/SKILL.md
 requires: []
 links: ["skill-6-real-time-techniques-597f5adbcd"]
 ---

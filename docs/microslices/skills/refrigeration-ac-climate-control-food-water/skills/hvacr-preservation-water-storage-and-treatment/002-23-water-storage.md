@@ -1,7 +1,7 @@
 ---
 id: skill-23-water-storage-301218a5c6
 purpose: 23 water storage
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-preservation-water-storage-and-treatment/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-preservation-water-storage-and-treatment/SKILL.md
 requires: ["skill-22-preservation-without-refrigeration-16eff8ac59"]
 links: ["skill-24-water-treatment-0978afa6e3"]
 ---

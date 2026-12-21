@@ -1,7 +1,7 @@
 ---
 id: skill-33-canon-and-data-sources-b0db6b0c4c
 purpose: 33 canon and data sources
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-reference/SKILL.md
+source: plugins/car-valuation/skills/carval-reference/SKILL.md
 requires: ["skill-32-what-moved-verified-october-6-2026-469b08c94a"]
 links: ["skill-34-quick-reference-31c8ef42d5"]
 ---

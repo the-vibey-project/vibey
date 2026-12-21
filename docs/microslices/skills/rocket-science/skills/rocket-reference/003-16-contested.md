@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-9052fca215
 purpose: 16 contested
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: ["skill-15-misconceptions-f1cb99daf1"]
 links: ["skill-17-what-s-actually-open-e73b77b898"]
 ---

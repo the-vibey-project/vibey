@@ -1,7 +1,7 @@
 ---
 id: skill-6-what-must-be-disclosed-or-could-be-exposed-85d22e45f8
 purpose: 6 what must be disclosed or could be exposed
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-5-surrendering-a-house-or-car-4abbad3ea8"]
 links: ["skill-7-property-the-filer-keeps-south-carolina-exemptions-c3c56952f3"]
 ---

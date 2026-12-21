@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-899e554734
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
 requires: []
 links: ["skill-1-nuclear-structure-1ac8c2ebd7"]
 ---

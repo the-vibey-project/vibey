@@ -1,7 +1,7 @@
 ---
 id: skill-29-books-and-sources-e95724d972
 purpose: 29 books and sources
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
 requires: ["skill-28-numbers-and-named-results-da03794bd2"]
 links: ["skill-30-quick-reference-22718ea1bb"]
 ---

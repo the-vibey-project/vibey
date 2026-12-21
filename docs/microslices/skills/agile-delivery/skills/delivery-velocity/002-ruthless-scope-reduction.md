@@ -1,7 +1,7 @@
 ---
 id: skill-ruthless-scope-reduction-e1adb5cc3e
 purpose: ruthless scope reduction
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-core-thesis-fix-time-vary-scope-e6e77d10f1"]
 links: ["skill-wsjf-weighted-shortest-job-first-7d77493bd3"]
 ---

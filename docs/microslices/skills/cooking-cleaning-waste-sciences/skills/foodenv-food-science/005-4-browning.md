@@ -1,7 +1,7 @@
 ---
 id: skill-4-browning-bfded1d496
 purpose: 4 browning
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-3-proteins-and-meat-b99d60ff62"]
 links: ["skill-5-starch-gluten-and-gels-5064f4fe13"]
 ---

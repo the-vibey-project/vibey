@@ -1,7 +1,7 @@
 ---
 id: skill-17-search-and-shortlist-82beeff8cf
 purpose: 17 search and shortlist
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
+source: plugins/car-valuation/skills/carval-buyer-playbook/SKILL.md
 requires: ["skill-16-define-the-decision-budget-financing-and-total-cost-b85404b265"]
 links: ["skill-18-value-the-target-and-build-the-offer-4c3b78076f"]
 ---

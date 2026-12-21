@@ -1,7 +1,7 @@
 ---
 id: skill-step-1-is-still-1-000-and-the-page-defends-that-figure-openly-40a9675844
 purpose: step 1 is still 1 000 and the page defends that figure openly
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-the-seven-steps-as-currently-published-are-a-fixed-sequence-with-few-exceptions-2ec2150b4e"]
 links: ["skill-step-2-the-snowball-is-smallest-to-largest-and-tax-debt-jumps-the-line-0b115979cb"]
 ---

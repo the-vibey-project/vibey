@@ -1,7 +1,7 @@
 ---
 id: skill-backend-data-tier-d767de03b8
 purpose: backend data tier
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
+source: plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
 requires: ["skill-intune-mdm-mam-3fa4205cc1"]
 links: ["skill-ci-cd-after-app-center-retired-march-31-2025-49e257290b"]
 ---

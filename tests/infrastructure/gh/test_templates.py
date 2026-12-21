@@ -1585,7 +1585,7 @@ _STANDALONE_REPAIR = (
     "vibey_gh/automation_bootstrap.py",
     "test/test_templates.py",
 )
-_MONOREPO_SOURCE = "src/vibey_tools/gh"
+_MONOREPO_SOURCE = "src/vibey/infrastructure/gh"
 _MONOREPO_REPAIR = (
     ".github/workflows/automation-bootstrap.yml",
     f"{_MONOREPO_SOURCE}/.github/workflows/automation-bootstrap.yml",

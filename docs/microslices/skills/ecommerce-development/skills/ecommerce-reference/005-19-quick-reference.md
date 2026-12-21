@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-47a309d270
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
 requires: ["skill-18-the-canon-829f69bb7e"]
 links: ["skill-20-sources-and-method-d80cf0ca69"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-how-ai-prose-fails-peer-reviewed-evidence-50f1140960
 purpose: how ai prose fails peer reviewed evidence
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-punctuation-as-craft-d23e0baa6c"]
 links: ["skill-overriding-ai-prose-defaults-e0871599e3"]
 ---

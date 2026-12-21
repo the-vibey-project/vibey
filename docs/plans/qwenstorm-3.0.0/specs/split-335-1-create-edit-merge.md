@@ -4,8 +4,8 @@
 feat(gh)!: the forge adapter creates, edits and merges change requests
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`,
-`src/vibey_tools/gh/vibey_gh/config.py:288`), and every forge call must go through
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`,
+`src/vibey/infrastructure/gh/config.py:288`), and every forge call must go through
 `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). The merge train and promotion create, edit
 and merge pull requests with raw `gh`: `vibey_gh/promote.py:103-127` and
 `vibey_gh/pr_automation.py:712-733` (`pr create`), `vibey_gh/promote.py:331-354` (`pr edit`, with a
@@ -22,7 +22,7 @@ arrives with its first caller). The `!` is because two `ForgeAdapterInterface` s
 neither has a caller outside the adapters and their tests.
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`).
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`).
 
 Conventions:
 - Every verb answers `(value, problem)` and never raises. `problem` is `""` exactly when the forge
@@ -577,7 +577,7 @@ attribute, never `mock.patch`, `MagicMock` or `AsyncMock`.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_change_request_writes.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

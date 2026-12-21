@@ -368,11 +368,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.source == "lanes":
-        src = args.qwenloop_src or storm / "integration/src/vibey_runners/qwen/src"
+        src = args.qwenloop_src or storm / "integration/src/vibey/domain/qwenloop"
         pool = QwenloopTurnPool(src)
         lines: Iterable[dict[str, Any]] = pool.build(pool.runs(args.lanes))
     else:
-        src = args.qwenloop_src or args.repo / "src/vibey_runners/qwen/src"
+        src = args.qwenloop_src or args.repo / "src/vibey/domain/qwenloop"
         specs = sorted((args.repo / "docs/plans/qwenstorm-3.0.0/specs").glob("*.md"))
         random.Random(args.seed).shuffle(specs)
         lines = SpecTurnPool(src, args.repo, seed=args.seed).build(specs[: args.runs])

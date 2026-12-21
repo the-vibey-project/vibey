@@ -1,7 +1,7 @@
 ---
 id: skill-6-what-current-actually-is-f4b4c281ba
 purpose: 6 what current actually is
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: []
 links: ["skill-7-resistance-and-ohm-s-law-938bbb280c"]
 ---

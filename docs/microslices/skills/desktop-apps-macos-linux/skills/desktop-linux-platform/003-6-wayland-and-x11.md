@@ -1,7 +1,7 @@
 ---
 id: skill-6-wayland-and-x11-9c7ace5e9b
 purpose: 6 wayland and x11
-source: src/vibey_tools/skills/plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
+source: plugins/desktop-apps-macos-linux/skills/desktop-linux-platform/SKILL.md
 requires: ["skill-5-linux-ui-toolkits-28f8c97fc2"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-12-the-software-ecosystem-in-2026-cd28e53516
 purpose: 12 the software ecosystem in 2026
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-ecosystem-alternatives-and-governance/SKILL.md
 requires: []
 links: ["skill-14-tor-vs-the-alternatives-i2p-mixnets-vpns-9309c7745e"]
 ---

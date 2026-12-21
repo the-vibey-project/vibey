@@ -1,7 +1,7 @@
 ---
 id: skill-5-pest-disease-and-weed-management-426ab7caab
 purpose: 5 pest disease and weed management
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-4-livestock-and-aquaculture-8e41ebdede"]
 links: ["skill-6-water-land-air-and-weather-ef9226ebcc"]
 ---

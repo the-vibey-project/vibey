@@ -1,7 +1,7 @@
 ---
 id: skill-25-firmware-security-de5b152236
 purpose: 25 firmware security
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
 requires: ["skill-24-embedded-firmware-practice-8933cbe46f"]
 links: []
 ---

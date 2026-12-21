@@ -1,7 +1,7 @@
 ---
 id: skill-6-pull-requests-and-review-18849318f4
 purpose: 6 pull requests and review
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-5-repos-organizations-permissions-761f48cfaf"]
 links: ["skill-7-rulesets-and-branch-protection-2993182716"]
 ---

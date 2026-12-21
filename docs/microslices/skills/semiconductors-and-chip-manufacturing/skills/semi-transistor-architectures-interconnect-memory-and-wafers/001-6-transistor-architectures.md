@@ -1,7 +1,7 @@
 ---
 id: skill-6-transistor-architectures-a07aa81560
 purpose: 6 transistor architectures
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-transistor-architectures-interconnect-memory-and-wafers/SKILL.md
 requires: []
 links: ["skill-7-interconnect-4968b8a435"]
 ---

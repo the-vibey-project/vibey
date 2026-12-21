@@ -1,7 +1,7 @@
 ---
 id: skill-7-hiring-disclosure-and-interview-accommodations-us-aa8dbb07c0
 purpose: 7 hiring disclosure and interview accommodations us
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-accommodation-and-disclosure/SKILL.md
 requires: ["skill-6-formal-letters-and-follow-ups-us-oriented-templates-0479421519"]
 links: ["skill-8-for-managers-and-hr-receiving-a-request-ac4ff696e2"]
 ---

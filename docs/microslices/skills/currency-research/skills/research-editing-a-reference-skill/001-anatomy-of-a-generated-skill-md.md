@@ -1,7 +1,7 @@
 ---
 id: skill-anatomy-of-a-generated-skill-md-d79fb44212
 purpose: anatomy of a generated skill md
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
+source: plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
 requires: []
 links: ["skill-the-cross-reference-rule-a7168b3a36"]
 ---

@@ -308,4 +308,4 @@ status), [ADR-0046](../architecture/decisions/0046-unattended-authority-is-bound
 [ADR-0047](../architecture/decisions/0047-the-toil-is-automated.md) (the toil is automated),
 [ADR-0049](../architecture/decisions/0049-the-delegated-approver.md) (the delegated
 approver), and sub-doctrines 10.f, 12.d, 12.e and 12.f in
-[the Twelve Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md).
+[the Twelve Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md).

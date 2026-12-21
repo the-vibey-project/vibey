@@ -1,7 +1,7 @@
 ---
 id: skill-12-game-feel-988ec6f0e7
 purpose: 12 game feel
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
+source: plugins/video-game-development/skills/game-performance-feel-and-shipping/SKILL.md
 requires: ["skill-11-performance-bc6ed17f80"]
 links: ["skill-13-build-test-and-ship-f2064e5dfd"]
 ---

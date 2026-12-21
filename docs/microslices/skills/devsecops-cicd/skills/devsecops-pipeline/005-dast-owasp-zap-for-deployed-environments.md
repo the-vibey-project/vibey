@@ -1,7 +1,7 @@
 ---
 id: skill-dast-owasp-zap-for-deployed-environments-367c40e4c3
 purpose: dast owasp zap for deployed environments
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-quality-gates-and-exception-process-bf37182081"]
 links: ["skill-secrets-management-no-hardcoded-credentials-121c3aa354"]
 ---

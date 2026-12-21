@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-the-knowledge-first-principle-4c577155e8
 purpose: quick reference the knowledge first principle
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-key-research-citations-f0447d1805"]
 links: []
 ---

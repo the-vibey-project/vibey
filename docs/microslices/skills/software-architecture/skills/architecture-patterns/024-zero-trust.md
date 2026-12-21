@@ -1,7 +1,7 @@
 ---
 id: skill-zero-trust-f3cb1ecbee
 purpose: zero trust
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-azure-mapping-994a1e3674"]
 links: ["skill-iam-oauth-2-0-flows-3d72903975"]
 ---

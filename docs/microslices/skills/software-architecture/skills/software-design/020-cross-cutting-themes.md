@@ -1,7 +1,7 @@
 ---
 id: skill-cross-cutting-themes-53baf2e4b3
 purpose: cross cutting themes
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-benchmarks-that-should-change-your-approach-4b199a0b89"]
 links: ["skill-staged-recommendations-4d477ee724"]
 ---

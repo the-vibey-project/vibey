@@ -1,7 +1,7 @@
 ---
 id: skill-19-sources-and-method-adb0500e48
 purpose: 19 sources and method
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-reference/SKILL.md
 requires: ["skill-18-quick-reference-e41f8c5e7b"]
 links: []
 ---

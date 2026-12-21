@@ -1,7 +1,7 @@
 ---
 id: skill-7-resistance-and-ohm-s-law-938bbb280c
 purpose: 7 resistance and ohm s law
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: ["skill-6-what-current-actually-is-f4b4c281ba"]
 links: ["skill-8-where-the-energy-actually-flows-52b7b66e5c"]
 ---

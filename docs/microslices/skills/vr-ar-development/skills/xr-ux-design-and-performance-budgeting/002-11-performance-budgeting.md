@@ -1,7 +1,7 @@
 ---
 id: skill-11-performance-budgeting-02f5cdf40e
 purpose: 11 performance budgeting
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-ux-design-and-performance-budgeting/SKILL.md
+source: plugins/vr-ar-development/skills/xr-ux-design-and-performance-budgeting/SKILL.md
 requires: ["skill-10-ux-design-for-3d-fa04a29e0e"]
 links: []
 ---

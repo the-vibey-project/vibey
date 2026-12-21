@@ -1,7 +1,7 @@
 ---
 id: skill-9-constitutional-design-51d082470a
 purpose: 9 constitutional design
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-constitutional-design-electoral-systems-and-institutions/SKILL.md
 requires: []
 links: ["skill-10-electoral-systems-in-practice-f5bcb5e554"]
 ---

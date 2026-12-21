@@ -1,7 +1,7 @@
 ---
 id: skill-10-fusion-physics-9faa027cb1
 purpose: 10 fusion physics
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fusion-confinement-and-detection/SKILL.md
 requires: []
 links: ["skill-11-magnetic-confinement-8391164954"]
 ---

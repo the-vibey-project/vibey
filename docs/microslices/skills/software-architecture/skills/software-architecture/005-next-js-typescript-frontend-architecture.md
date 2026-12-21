@@ -1,7 +1,7 @@
 ---
 id: skill-next-js-typescript-frontend-architecture-2a271c4136
 purpose: next js typescript frontend architecture
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-python-backend-architecture-7c85633100"]
 links: ["skill-azure-cloud-architecture-6770e0d67a"]
 ---

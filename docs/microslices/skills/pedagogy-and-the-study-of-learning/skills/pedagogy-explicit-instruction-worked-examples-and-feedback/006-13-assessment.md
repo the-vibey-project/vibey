@@ -1,7 +1,7 @@
 ---
 id: skill-13-assessment-703a8c9c65
 purpose: 13 assessment
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: ["skill-12-feedback-b32f83481c"]
 links: []
 ---

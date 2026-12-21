@@ -1,7 +1,7 @@
 ---
 id: skill-15-generative-models-52158818bf
 purpose: 15 generative models
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
 requires: ["skill-14-admet-prediction-ac76d820b0"]
 links: ["skill-16-active-learning-and-the-dmta-loop-fe0fe4522c"]
 ---

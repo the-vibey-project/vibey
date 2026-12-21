@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-machine-model-43bdcbc0f5
 purpose: 1 the machine model
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
+source: plugins/assembly-programming/skills/assembly-fundamentals-and-isas/SKILL.md
 requires: ["skill-0-routing-6231e1d3de"]
 links: ["skill-2-x86-64-06d11e576f"]
 ---

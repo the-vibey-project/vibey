@@ -230,7 +230,7 @@ class PaperPalette(EmitterInterface):
     is generated *into* the package. Also written as a plain `.tex` for any other TeX user.
     """
 
-    PY = Path("src/vibey_tools/gh/vibey_gh/paper_palette.py")
+    PY = Path("src/vibey/infrastructure/gh/paper_palette.py")
     TEX = Path("design/dist/tex/vibey-colours.tex")
 
     def __init__(self, tokens: TokenSetInterface) -> None:

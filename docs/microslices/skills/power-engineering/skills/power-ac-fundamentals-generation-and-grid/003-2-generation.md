@@ -1,7 +1,7 @@
 ---
 id: skill-2-generation-368d484124
 purpose: 2 generation
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
+source: plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
 requires: ["skill-1-ac-power-fundamentals-de6d548b4f"]
 links: ["skill-3-transmission-and-distribution-c5981012e8"]
 ---

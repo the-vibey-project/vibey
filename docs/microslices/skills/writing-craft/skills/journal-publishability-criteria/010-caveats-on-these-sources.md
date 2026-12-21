@@ -1,7 +1,7 @@
 ---
 id: skill-caveats-on-these-sources-16ea421198
 purpose: caveats on these sources
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-pre-submission-checklist-5172b05934"]
 links: ["skill-sources-cea2570306"]
 ---

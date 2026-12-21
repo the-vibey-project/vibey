@@ -13,7 +13,7 @@ into the family's `events.jsonl` and exit codes.
 
 The rules are carried from `specs/opencodeloop-parity-p1.md` (behaviours 1, 3–10): wrap the
 prompt with the family's `with_done_marker_instruction`
-(`src/vibey_runners/common/src/vibey_runners/common/application/usecases/completion.py:28`,
+(`src/vibey/capabilities/runners/src/vibey/capabilities/runners/application/usecases/completion.py:28`,
 integration `d3b4a388`; sub-doctrine 10.e: use it, do not copy it); read the completion claim
 from the **last** assistant text only; turn cap on `turn.starting`; a watchdog for wall time,
 stall and wind-down with the first trip winning; the terminal rule with capacity first.

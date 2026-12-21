@@ -1,7 +1,7 @@
 ---
 id: skill-13-cardiovascular-abdc215348
 purpose: 13 cardiovascular
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-drug-classes-cardiovascular-anti-infective-and-analgesia/SKILL.md
 requires: []
 links: ["skill-14-anti-infectives-315f95d3af"]
 ---

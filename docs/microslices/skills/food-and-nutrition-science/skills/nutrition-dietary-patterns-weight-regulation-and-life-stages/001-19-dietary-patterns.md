@@ -1,7 +1,7 @@
 ---
 id: skill-19-dietary-patterns-954752fd66
 purpose: 19 dietary patterns
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-dietary-patterns-weight-regulation-and-life-stages/SKILL.md
 requires: []
 links: ["skill-20-popular-diets-assessed-331befc8b8"]
 ---

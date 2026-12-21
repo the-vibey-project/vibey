@@ -1,7 +1,7 @@
 ---
 id: skill-9-security-products-1dad34cbc8
 purpose: 9 security products
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-8-github-actions-0124609904"]
 links: ["skill-10-issues-and-projects-502e136fab"]
 ---

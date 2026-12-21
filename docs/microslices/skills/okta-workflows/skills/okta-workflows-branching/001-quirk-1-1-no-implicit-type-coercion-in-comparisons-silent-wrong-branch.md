@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-1-1-no-implicit-type-coercion-in-comparisons-silent-wrong-branch-26b3d9f317
 purpose: quirk 1 1 no implicit type coercion in comparisons silent wrong branch
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-branching/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-branching/SKILL.md
 requires: []
 links: ["skill-quirk-1-2-nesting-depth-don-t-exceed-3-nested-if-elseif-399c76476f"]
 ---

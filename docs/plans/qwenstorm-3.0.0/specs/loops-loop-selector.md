@@ -10,7 +10,7 @@ Draft ADR-0046 §2 (`specs/ADR-two-loops.md:118-127`) puts the outer rotation la
 choice is declared with "every sovereign adapter in the pool and why that adapter could not
 take the job", the reasons including "unroutable (§4)"; and "there is no affinity across
 loops … 8.a outranks ADR-0005's affinity factor, which now applies only inside a loop".
-Sub-doctrine 8.a (`src/vibey_tools/gh/docs/doctrines.md:99-112`) is the rule.
+Sub-doctrine 8.a (`docs/governance/doctrines.md:99-112`) is the rule.
 
 At integration `d3b4a388` the outer layer exists only as policy inside one call:
 `select(preferred_tier(candidates))` (`src/vibey/application/engine_selector.py:212`, with

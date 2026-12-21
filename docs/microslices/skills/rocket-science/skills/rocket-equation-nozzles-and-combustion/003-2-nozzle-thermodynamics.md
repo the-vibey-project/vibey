@@ -1,7 +1,7 @@
 ---
 id: skill-2-nozzle-thermodynamics-2d5121858c
 purpose: 2 nozzle thermodynamics
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
+source: plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
 requires: ["skill-1-the-rocket-equation-f7a680a92e"]
 links: ["skill-3-combustion-chamber-cb88c806e3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-21-pharmaceutical-cold-chain-862ac5c010
 purpose: 21 pharmaceutical cold chain
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-cold-chain-temperature-limits-and-validation/SKILL.md
 requires: ["skill-20-monitoring-and-validation-17c16f31ce"]
 links: []
 ---

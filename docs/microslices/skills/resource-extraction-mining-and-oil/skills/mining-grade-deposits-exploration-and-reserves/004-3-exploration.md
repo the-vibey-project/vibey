@@ -1,7 +1,7 @@
 ---
 id: skill-3-exploration-19b4b5568d
 purpose: 3 exploration
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-grade-deposits-exploration-and-reserves/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-grade-deposits-exploration-and-reserves/SKILL.md
 requires: ["skill-2-how-deposits-form-d69e450a8a"]
 links: ["skill-4-resources-versus-reserves-d28fc6fa3e"]
 ---

@@ -2,7 +2,7 @@
 test(meta): a meta test fails when a loop, surface, sampler, sink, harness or delivery command goes unmeasured
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): "Nothing runs unmeasured; a
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): "Nothing runs unmeasured; a
 component that cannot report its measurements is incomplete." The `gap-measure-*` lanes wire a
 measurement into each kind of component one at a time. Nothing stops the next surface, sampler
 or engine call site from arriving unwired, and 9.c (`:351`) says a claim of completion is not
@@ -45,7 +45,7 @@ the function and what is missing, and says "8.g: nothing runs unmeasured".
    `MeasurementTicker(` call and an `asyncio.create_task(` whose argument is a `.run(` call.
 7. **The harness is measured.** `TestHarnessComposition.instance` in `src/vibey/bootstrap.py`
    returns a `MeasuringHarnessInstance(` call.
-8. **The delivery commands are measured.** In `src/vibey_tools/gh/vibey_gh/cli.py`, `main`
+8. **The delivery commands are measured.** In `src/vibey/cli/gh/cli.py`, `main`
    branches on `MEASURED_COMMANDS` before `args.func(args)`, and
    `vibey_gh.command_meter.MEASURED_COMMANDS` contains `merge-train`, `local-review`,
    `pr-automation` and `promote`.

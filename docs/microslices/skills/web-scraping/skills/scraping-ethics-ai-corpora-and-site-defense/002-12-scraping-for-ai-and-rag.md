@@ -1,7 +1,7 @@
 ---
 id: skill-12-scraping-for-ai-and-rag-235af83a87
 purpose: 12 scraping for ai and rag
-source: src/vibey_tools/skills/plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
+source: plugins/web-scraping/skills/scraping-ethics-ai-corpora-and-site-defense/SKILL.md
 requires: ["skill-11-operational-ethics-c7d2a3b4d3"]
 links: ["skill-13-if-you-run-a-site-1039b90528"]
 ---

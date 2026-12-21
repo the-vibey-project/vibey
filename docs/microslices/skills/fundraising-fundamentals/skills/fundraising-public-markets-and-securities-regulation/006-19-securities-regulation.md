@@ -1,7 +1,7 @@
 ---
 id: skill-19-securities-regulation-7a82d80c43
 purpose: 19 securities regulation
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: ["skill-18-public-debt-fffbe89f4d"]
 links: []
 ---

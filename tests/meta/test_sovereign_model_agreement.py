@@ -6,9 +6,7 @@ from pathlib import Path
 
 from vibey.domain.engine.sovereign_model import DEFAULT_SOVEREIGN_TAG
 
-RUNNER_CONFIG = (
-    Path(__file__).resolve().parents[2] / "src/vibey_runners/qwen/src/qwenloop/domain/config.py"
-)
+RUNNER_CONFIG = Path(__file__).resolve().parents[2] / "src/vibey/domain/qwenloop/config.py"
 
 
 def test_the_runners_default_model_is_the_catalogues_default() -> None:

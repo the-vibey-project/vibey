@@ -1,7 +1,7 @@
 ---
 id: skill-spiffe-spire-cryptographic-workload-identity-5df13ab509
 purpose: spiffe spire cryptographic workload identity
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-aks-networking-the-complete-decision-guide-2067eddce0"]
 links: ["skill-zero-trust-networking-in-production-dbd7f416f3"]
 ---

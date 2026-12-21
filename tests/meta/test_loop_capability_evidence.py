@@ -48,7 +48,7 @@ def test_every_true_claim_has_a_matching_runner_fact(descriptor: EngineDescripto
 
 
 def test_a_capability_without_runner_code_is_not_claimed() -> None:
-    """codexloop mounts no MCP server: nothing under `src/vibey_runners/codex/` passes one to
+    """codexloop mounts no MCP server: nothing under `src/vibey/domain/codexloop/` passes one to
     Codex, so there is no fact, and the descriptor says unknown rather than yes."""
     assert not _facts(EngineId.CODEXLOOP.value, "mcp")
     assert BY_ENGINE_ID[EngineId.CODEXLOOP].affordances.mcp is None

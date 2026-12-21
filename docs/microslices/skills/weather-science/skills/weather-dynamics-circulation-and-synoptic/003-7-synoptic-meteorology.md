@@ -1,7 +1,7 @@
 ---
 id: skill-7-synoptic-meteorology-7d5cf1c6ae
 purpose: 7 synoptic meteorology
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
+source: plugins/weather-science/skills/weather-dynamics-circulation-and-synoptic/SKILL.md
 requires: ["skill-6-general-circulation-fd2200e57a"]
 links: []
 ---

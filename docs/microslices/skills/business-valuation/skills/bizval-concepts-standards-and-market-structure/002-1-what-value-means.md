@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-value-means-bc08bb9566
 purpose: 1 what value means
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
+source: plugins/business-valuation/skills/bizval-concepts-standards-and-market-structure/SKILL.md
 requires: ["skill-0-how-to-use-this-reference-router-44e56199b8"]
 links: ["skill-2-the-approaches-f10907c803"]
 ---

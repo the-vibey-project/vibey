@@ -1,7 +1,7 @@
 ---
 id: skill-23-what-s-live-checked-august-2026-a719c82920
 purpose: 23 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-reference/SKILL.md
 requires: []
 links: ["skill-24-misconceptions-317781149b"]
 ---

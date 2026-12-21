@@ -1,7 +1,7 @@
 ---
 id: skill-17-frontier-what-actually-moved-8562bdd5bb
 purpose: 17 frontier what actually moved
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
 requires: ["skill-16-numbers-d1ee44b023"]
 links: ["skill-18-books-379ce7d46a"]
 ---

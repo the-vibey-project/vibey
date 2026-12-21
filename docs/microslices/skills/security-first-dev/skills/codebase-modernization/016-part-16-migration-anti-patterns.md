@@ -1,7 +1,7 @@
 ---
 id: skill-part-16-migration-anti-patterns-e6f9b3125a
 purpose: part 16 migration anti patterns
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-15-things-to-never-do-during-modernization-b52ca5a2a6"]
 links: []
 ---

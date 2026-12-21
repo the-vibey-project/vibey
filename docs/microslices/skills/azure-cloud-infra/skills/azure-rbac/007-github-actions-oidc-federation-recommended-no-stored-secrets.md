@@ -1,7 +1,7 @@
 ---
 id: skill-github-actions-oidc-federation-recommended-no-stored-secrets-f82faa6f29
 purpose: github actions oidc federation recommended no stored secrets
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-managed-identity-patterns-zero-credential-architecture-dea0a5c6f9"]
 links: ["skill-iac-bicep-patterns-for-role-assignments-c10e66a27f"]
 ---

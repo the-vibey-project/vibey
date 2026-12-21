@@ -1,7 +1,7 @@
 ---
 id: skill-9-fractals-and-dimension-bbfc8d6ec4
 purpose: 9 fractals and dimension
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
+source: plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
 requires: []
 links: ["skill-10-poincar-sections-and-symbolic-dynamics-0e3fe813d5"]
 ---

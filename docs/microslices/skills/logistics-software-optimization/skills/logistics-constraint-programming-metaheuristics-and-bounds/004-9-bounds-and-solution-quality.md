@@ -1,7 +1,7 @@
 ---
 id: skill-9-bounds-and-solution-quality-ebcd3c5c49
 purpose: 9 bounds and solution quality
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-constraint-programming-metaheuristics-and-bounds/SKILL.md
 requires: ["skill-8-local-search-and-large-neighbourhood-search-a02e0a3637"]
 links: []
 ---

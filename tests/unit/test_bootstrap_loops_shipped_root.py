@@ -86,8 +86,8 @@ def test_the_image_copies_both_manifests_and_asserts_the_lookup() -> None:
     dockerfile = (REPO / "deploy" / "docker" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY .claude-plugin/marketplace.json ./.claude-plugin/" in dockerfile
     assert (
-        "COPY src/vibey_tools/skills/.claude-plugin/marketplace.json "
-        "./src/vibey_tools/skills/.claude-plugin/" in dockerfile
+        "COPY src/vibey/infrastructure/skills/.claude-plugin/marketplace.json "
+        "./src/vibey/infrastructure/skills/.claude-plugin/" in dockerfile
     )
     assert "COPY --from=build /app/.claude-plugin /app/.claude-plugin" in dockerfile
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

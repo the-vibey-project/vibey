@@ -1,7 +1,7 @@
 ---
 id: skill-2-protocol-mechanics-that-matter-5a07c6ec5c
 purpose: 2 protocol mechanics that matter
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-1-what-it-is-93e2a2ccad"]
 links: ["skill-3-using-bitcoin-well-aae06dc179"]
 ---

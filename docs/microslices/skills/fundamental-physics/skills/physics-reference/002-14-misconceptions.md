@@ -1,7 +1,7 @@
 ---
 id: skill-14-misconceptions-5ff0f252a2
 purpose: 14 misconceptions
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-13-numbers-e63b62ddce"]
 links: ["skill-15-contested-interpretation-0bf6eb8ec9"]
 ---

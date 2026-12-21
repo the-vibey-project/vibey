@@ -1,7 +1,7 @@
 ---
 id: skill-classic-structure-for-the-corporate-white-paper-problem-solution-format-04b4a6047c
 purpose: classic structure for the corporate white paper problem solution format
-source: src/vibey_tools/skills/plugins/writing-craft/skills/white-paper-writing/SKILL.md
+source: plugins/writing-craft/skills/white-paper-writing/SKILL.md
 requires: ["skill-audience-types-and-how-to-adapt-57903469e0"]
 links: ["skill-academic-white-paper-structure-working-paper-technical-report-3b402eda96"]
 ---

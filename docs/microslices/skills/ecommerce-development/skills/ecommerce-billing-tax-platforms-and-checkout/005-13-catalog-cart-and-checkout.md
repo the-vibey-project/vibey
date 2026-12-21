@@ -1,7 +1,7 @@
 ---
 id: skill-13-catalog-cart-and-checkout-a8752b82f8
 purpose: 13 catalog cart and checkout
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-billing-tax-platforms-and-checkout/SKILL.md
 requires: ["skill-12-the-platform-layer-ad4c530a06"]
 links: ["skill-14-agentic-commerce-893ac8a9b0"]
 ---

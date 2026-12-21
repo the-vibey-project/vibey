@@ -1,7 +1,7 @@
 ---
 id: skill-no-dedicated-python-sdk-36924bd4aa
 purpose: no dedicated python sdk
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-iga-governance-api/SKILL.md
+source: plugins/okta-api-reference/skills/okta-iga-governance-api/SKILL.md
 requires: ["skill-availability-caveats-f3f88ab983"]
 links: ["skill-alternatives-to-a-python-sdk-b095bb780d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-who-produces-value-opinions-and-what-each-is-good-for-1f3d1552cc
 purpose: 3 who produces value opinions and what each is good for
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/home-valuation/skills/homeval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-2-the-three-approaches-and-a-fourth-lens-f75eb98547"]
 links: ["skill-4-market-structure-and-the-rules-of-the-game-us-oct-2026-c47043821f"]
 ---

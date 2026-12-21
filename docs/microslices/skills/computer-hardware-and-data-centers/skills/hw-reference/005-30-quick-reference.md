@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-7334165f39
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
 requires: ["skill-29-sources-caeee3115c"]
 links: ["skill-31-method-1d177372ef"]
 ---

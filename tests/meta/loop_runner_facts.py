@@ -22,7 +22,7 @@ class RunnerFact:
     needle: str
 
 
-_CLAUDE = "src/vibey_runners/claude/src/claudeloop"
+_CLAUDE = "src/vibey/domain/claudeloop/claudeloop"
 _CLAUDE_RUN = f"{_CLAUDE}/cli/commands/run.py"
 _CLAUDE_PROMPT = f"{_CLAUDE}/cli/commands/prompt.py"
 _CLAUDE_RESOURCES = f"{_CLAUDE}/infrastructure/resources/adapter.py"
@@ -30,15 +30,15 @@ _CLAUDE_RESOURCES = f"{_CLAUDE}/infrastructure/resources/adapter.py"
 # transports its servers are given.
 _CLAUDE_OVERLAY = f"{_CLAUDE}/infrastructure/agent/capability_overlay.py"
 _CLAUDE_MCP = f"{_CLAUDE}/domain/mcp_config.py"
-_CODEX_ARGV = "src/vibey_runners/codex/src/codexloop/infrastructure/agent/argv.py"
-_CODEX_PROMPT = "src/vibey_runners/codex/src/codexloop/cli/commands/prompt.py"
-_LOCAL_TOOLS = "src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py"
-_LOCAL_RUNNER = "src/vibey_runners/qwen/src/qwenloop/application/runner.py"
+_CODEX_ARGV = "src/vibey/infrastructure/codexloop/agent/argv.py"
+_CODEX_PROMPT = "src/vibey/cli/codexloop/commands/prompt.py"
+_LOCAL_TOOLS = "src/vibey/infrastructure/qwenloop/tools.py"
+_LOCAL_RUNNER = "src/vibey/application/qwenloop/runner.py"
 # SP-LOOPS Phase 5: the flag the local runner takes its snapshot by, and the MCP client in common
 # its servers are reached through -- the HTTP transport's session and the scrubbed launcher argv
 # a stdio server is started with.
-_LOCAL_APP = "src/vibey_runners/qwen/src/qwenloop/cli/app.py"
-_COMMON_MCP = "src/vibey_runners/common/src/vibey_runners/common/mcp"
+_LOCAL_APP = "src/vibey/cli/qwenloop/app.py"
+_COMMON_MCP = "src/vibey/mcp/runners"
 _COMMON_HTTP = f"{_COMMON_MCP}/http_transport.py"
 _COMMON_TRANSPORTS = f"{_COMMON_MCP}/mcp_transport_factory.py"
 # `plugins: skills-context` is vibey's own code, not a runner's: the BUILD handler appends the

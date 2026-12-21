@@ -1,7 +1,7 @@
 ---
 id: skill-28-sources-fa77be9993
 purpose: 28 sources
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-reference/SKILL.md
 requires: ["skill-27-numbers-ed94d2cd18"]
 links: ["skill-29-quick-reference-1d33d4b6a2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-ce782b808c
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-reference/SKILL.md
+source: plugins/quantum-computing/skills/quantum-reference/SKILL.md
 requires: ["skill-15-myths-and-anti-patterns-4afb01dfd9"]
 links: ["skill-17-currency-snapshot-verified-august-2026-e0ebc6b3b2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-range-rate-power-triangle-171fbe90d9
 purpose: 4 the range rate power triangle
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-intuitions-spectrum-link-budget-and-tradeoffs/SKILL.md
 requires: ["skill-3-the-link-budget-0834845d0c"]
 links: []
 ---

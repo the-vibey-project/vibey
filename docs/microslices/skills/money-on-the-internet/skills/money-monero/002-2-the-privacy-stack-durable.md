@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-privacy-stack-durable-356e0ce8a9
 purpose: 2 the privacy stack durable
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-1-what-it-is-and-the-honest-trade-421a7d6e77"]
 links: ["skill-3-fcmp-the-upgrade-that-matters-and-its-real-status-versioned-verify-before-relying-478518c59d"]
 ---

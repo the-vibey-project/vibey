@@ -105,7 +105,7 @@ surfaced five rulings. The operator approved the recommended option for each:
 
 This record does not change the canon. Under Article II.3 the operator ratifies a sub-doctrine
 by merge, and nothing here is self-ratified. The draft below is what the operator's merge of a
-later change to `src/vibey_tools/gh/docs/doctrines.md` would carry, replacing the
+later change to `docs/governance/doctrines.md` would carry, replacing the
 **Configuration** bullet of 8.b:
 
 > - **Configuration** defaults to **self-hosted Infisical**, the **cache** to

@@ -1,7 +1,7 @@
 ---
 id: skill-mcp-model-context-protocol-c7a2214409
 purpose: mcp model context protocol
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-agent-frameworks-c7f465a44d"]
 links: ["skill-multi-agent-systems-b0ac2ceacf"]
 ---

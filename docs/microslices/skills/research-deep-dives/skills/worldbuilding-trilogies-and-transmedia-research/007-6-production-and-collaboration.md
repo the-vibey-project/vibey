@@ -1,7 +1,7 @@
 ---
 id: skill-6-production-and-collaboration-8b0e444119
 purpose: 6 production and collaboration
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-5-transmedia-and-franchise-design-55c7c868a0"]
 links: ["skill-7-common-failure-modes-3704d74223"]
 ---

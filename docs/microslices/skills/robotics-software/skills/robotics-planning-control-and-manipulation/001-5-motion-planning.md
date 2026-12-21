@@ -1,7 +1,7 @@
 ---
 id: skill-5-motion-planning-9a936cfa40
 purpose: 5 motion planning
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-planning-control-and-manipulation/SKILL.md
+source: plugins/robotics-software/skills/robotics-planning-control-and-manipulation/SKILL.md
 requires: []
 links: ["skill-6-control-c97f2c17a7"]
 ---

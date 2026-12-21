@@ -1,7 +1,7 @@
 ---
 id: skill-governing-principles-b883af49bb
 purpose: governing principles
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: ["skill-input-schema-ed5c57a36a"]
 links: ["skill-operational-checklist-1139ba172a"]
 ---

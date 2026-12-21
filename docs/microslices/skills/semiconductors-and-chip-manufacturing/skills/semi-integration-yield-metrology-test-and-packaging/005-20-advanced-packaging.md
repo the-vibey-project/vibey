@@ -1,7 +1,7 @@
 ---
 id: skill-20-advanced-packaging-43fc30df1f
 purpose: 20 advanced packaging
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-integration-yield-metrology-test-and-packaging/SKILL.md
 requires: ["skill-19-test-f91287a331"]
 links: []
 ---

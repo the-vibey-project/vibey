@@ -1,7 +1,7 @@
 ---
 id: skill-ai-assisted-ci-cd-5e66af1cce
 purpose: ai assisted ci cd
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-database-migrations-in-ci-d37ba1492b"]
 links: ["skill-platform-engineering-and-internal-developer-platforms-c5e6326e9d"]
 ---

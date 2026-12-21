@@ -1,7 +1,7 @@
 ---
 id: skill-23-porting-from-x86-2324db594c
 purpose: 23 porting from x86
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-cortex-m-toolchain-porting-and-performance/SKILL.md
 requires: ["skill-22-toolchain-and-abi-8e84e15fb5"]
 links: ["skill-24-performance-analysis-on-arm-edf75b7381"]
 ---

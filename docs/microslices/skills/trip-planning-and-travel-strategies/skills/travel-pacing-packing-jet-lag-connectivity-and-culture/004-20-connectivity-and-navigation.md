@@ -1,7 +1,7 @@
 ---
 id: skill-20-connectivity-and-navigation-a4674b7231
 purpose: 20 connectivity and navigation
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-pacing-packing-jet-lag-connectivity-and-culture/SKILL.md
 requires: ["skill-19-jet-lag-f5fd37ad8a"]
 links: ["skill-21-language-and-culture-eb76437a64"]
 ---

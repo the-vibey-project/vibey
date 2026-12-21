@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-levels-of-war-82b17f68fb
 purpose: 5 the levels of war
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-levels-of-war-principles-and-decision-cycles/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-levels-of-war-principles-and-decision-cycles/SKILL.md
 requires: []
 links: ["skill-6-principles-and-their-limits-4bbc930997"]
 ---

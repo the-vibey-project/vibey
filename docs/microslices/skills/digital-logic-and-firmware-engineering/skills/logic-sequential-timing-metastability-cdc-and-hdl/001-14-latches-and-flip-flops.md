@@ -1,7 +1,7 @@
 ---
 id: skill-14-latches-and-flip-flops-cf61d674e2
 purpose: 14 latches and flip flops
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-sequential-timing-metastability-cdc-and-hdl/SKILL.md
 requires: []
 links: ["skill-15-timing-and-metastability-ebeef6451d"]
 ---

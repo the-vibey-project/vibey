@@ -1,7 +1,7 @@
 ---
 id: skill-9-nanomedicine-86159b4446
 purpose: 9 nanomedicine
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
+source: plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
 requires: ["skill-8-dna-nanotechnology-fd933de860"]
 links: []
 ---

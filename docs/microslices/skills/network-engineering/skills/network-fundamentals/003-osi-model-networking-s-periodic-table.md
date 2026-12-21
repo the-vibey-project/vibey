@@ -1,7 +1,7 @@
 ---
 id: skill-osi-model-networking-s-periodic-table-5da2fd4257
 purpose: osi model networking s periodic table
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-packets-the-unit-of-network-communication-1c3bd97085"]
 links: ["skill-layer-1-2-physical-media-ethernet-mac-addresses-switches-arp-vlans-6927395337"]
 ---

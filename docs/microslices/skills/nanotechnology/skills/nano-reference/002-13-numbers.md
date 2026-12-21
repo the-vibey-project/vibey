@@ -1,7 +1,7 @@
 ---
 id: skill-13-numbers-87fd847990
 purpose: 13 numbers
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-reference/SKILL.md
+source: plugins/nanotechnology/skills/nano-reference/SKILL.md
 requires: ["skill-12-misconceptions-fbee3744a9"]
 links: ["skill-14-what-actually-moved-ed57ad3e71"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-e74fa1fbd9
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: ["skill-overview-f3ced47e1d"]
 links: ["skill-input-schema-ed5c57a36a"]
 ---

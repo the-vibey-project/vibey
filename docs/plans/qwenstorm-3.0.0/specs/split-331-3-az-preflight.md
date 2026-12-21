@@ -8,7 +8,7 @@ feat(azure): the az adapter declares its provider and preflight
 `subprocess.run(["az", "account", "show", "-o", "none"], ...)` inside the CLI
 (`src/vibey/cli/main.py:1488-1490`), before the project is even resolved, and its tests can only
 reach it by patching `vibey.cli.main.subprocess.run` (`tests/cli/test_operational_commands.py:1991-2025`).
-Sub-doctrine 9.b (`src/vibey_tools/gh/docs/doctrines.md:349`) says substitution happens at the
+Sub-doctrine 9.b (`docs/governance/doctrines.md:349`) says substitution happens at the
 declared seam, never by patching an import. `AzCliClientAdapter`
 (`src/vibey/infrastructure/azure/az_cli.py:47-165`) already runs every command through an injected
 `CommandExecutor` (`az_cli.py:48-55`), so the preflight belongs there, declared as data beside the

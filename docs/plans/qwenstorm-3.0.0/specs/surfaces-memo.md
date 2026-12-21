@@ -39,16 +39,16 @@ It also reports hits, misses and evictions, so the cache lane's measurements (su
    and `__len__`; `vibey_bootstrap/memo/interfaces/__init__.py` exports it.
 3. **`vibey_bootstrap/memo/__init__.py`** exports `BoundedTtlMemo`, `MemoStats` and the
    interface.
-4. **Packaging.** `src/vibey_tools/bootstrap/pyproject.toml` `[tool.setuptools] packages`
+4. **Packaging.** `pyproject.toml` `[tool.setuptools] packages`
    gains `"vibey_bootstrap.memo"` and `"vibey_bootstrap.memo.interfaces"`, directly after
    `"vibey_bootstrap.metrics"`.
 
 ## Where to change
-- New package `src/vibey_tools/bootstrap/vibey_bootstrap/memo/` (`__init__.py`,
+- New package `src/vibey/infrastructure/bootstrap/memo/` (`__init__.py`,
   `bounded_ttl.py`, `interfaces/__init__.py`, `interfaces/bounded_ttl_interface.py`).
-- `src/vibey_tools/bootstrap/pyproject.toml` (two `packages` lines).
-- New `src/vibey_tools/bootstrap/test/memo/__init__.py` (provenance line only) and
-  `src/vibey_tools/bootstrap/test/memo/test_bounded_ttl.py`.
+- `pyproject.toml` (two `packages` lines).
+- New `tests/infrastructure/bootstrap/memo/__init__.py` (provenance line only) and
+  `tests/infrastructure/bootstrap/memo/test_bounded_ttl.py`.
 
 ## Acceptance criteria
 - [ ] With `max_entries=2`, putting `a`, `b`, reading `a`, then putting `c` evicts `b`; `stats()` shows one eviction.
@@ -71,9 +71,9 @@ It also reports hits, misses and evictions, so the cache lane's measurements (su
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/memo test/test_packaging.py)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/memo test/test_packaging.py)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
 
 ## Out of scope
 - `identity.TokenCache` (unchanged). The cache lane that uses the memo (`surfaces-cache-handler`).
@@ -89,7 +89,7 @@ It also reports hits, misses and evictions, so the cache lane's measurements (su
   - Read `STORM/EDITING-RULES.md` first.
   - Line 1 of every new file is the provenance comment, copied byte-for-byte from a sibling.
   - No `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`: the clock is injected.
-  - If `src/vibey_tools/bootstrap/test/fakes/registry.py` exists, register
+  - If `tests/infrastructure/bootstrap/fakes/registry.py` exists, register
     `BoundedTtlMemoInterface → functools.partial(BoundedTtlMemo, 16)` (the production class is
     already in memory).
 

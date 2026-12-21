@@ -1,7 +1,7 @@
 ---
 id: skill-staged-implementation-roadmap-19c96234f0
 purpose: staged implementation roadmap
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-observability-for-security-90d8f12867"]
 links: ["skill-the-first-rule-517515289e"]
 ---

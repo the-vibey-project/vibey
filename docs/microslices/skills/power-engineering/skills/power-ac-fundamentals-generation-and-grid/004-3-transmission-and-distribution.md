@@ -1,7 +1,7 @@
 ---
 id: skill-3-transmission-and-distribution-c5981012e8
 purpose: 3 transmission and distribution
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
+source: plugins/power-engineering/skills/power-ac-fundamentals-generation-and-grid/SKILL.md
 requires: ["skill-2-generation-368d484124"]
 links: []
 ---

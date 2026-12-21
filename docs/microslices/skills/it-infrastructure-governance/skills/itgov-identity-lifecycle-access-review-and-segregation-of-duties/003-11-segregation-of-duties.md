@@ -1,7 +1,7 @@
 ---
 id: skill-11-segregation-of-duties-1d9ac53f33
 purpose: 11 segregation of duties
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
 requires: ["skill-10-access-review-and-certification-c69c54d683"]
 links: []
 ---

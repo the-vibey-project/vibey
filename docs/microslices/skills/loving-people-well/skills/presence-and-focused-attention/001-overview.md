@@ -1,7 +1,7 @@
 ---
 id: skill-overview-4d2069f863
 purpose: overview
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-b60cb45b16"]
 ---

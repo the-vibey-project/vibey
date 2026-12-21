@@ -1,7 +1,7 @@
 ---
 id: skill-core-framework-9977ce2216
 purpose: core framework
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: []
 links: ["skill-right-sizing-the-method-6d309c5ac8"]
 ---

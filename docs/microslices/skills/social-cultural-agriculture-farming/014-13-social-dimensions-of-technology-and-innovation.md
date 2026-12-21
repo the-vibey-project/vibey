@@ -1,7 +1,7 @@
 ---
 id: skill-13-social-dimensions-of-technology-and-innovation-45610c3cfb
 purpose: 13 social dimensions of technology and innovation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-12-markets-institutions-and-value-chains-ab95ba90a7"]
 links: ["skill-14-conflict-cooperation-and-environmental-justice-728996cc28"]
 ---

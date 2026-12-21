@@ -1,7 +1,7 @@
 ---
 id: skill-25-ai-infrastructure-specifics-0427de2955
 purpose: 25 ai infrastructure specifics
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
 requires: ["skill-24-operations-f04e2206d7"]
 links: []
 ---

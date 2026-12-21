@@ -1,7 +1,7 @@
 ---
 id: skill-20-consumer-protection-and-marketing-law-df7d02739d
 purpose: 20 consumer protection and marketing law
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: ["skill-19-privacy-and-data-9a911aac3d"]
 links: ["skill-21-disputes-ccd2ccca70"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-convolution-and-correlation-17d24a81fa
 purpose: 4 convolution and correlation
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
+source: plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
 requires: []
 links: ["skill-5-multirate-098a663cdc"]
 ---

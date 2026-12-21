@@ -1,7 +1,7 @@
 ---
 id: skill-5-semiconductors-aeef74b472
 purpose: 5 semiconductors
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
+source: plugins/electrical-engineering/skills/ee-semiconductors-op-amps-logic-and-power/SKILL.md
 requires: []
 links: ["skill-6-op-amps-7dec5504cb"]
 ---

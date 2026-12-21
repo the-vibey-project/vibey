@@ -1,7 +1,7 @@
 ---
 id: skill-academic-writing-standards-97d8cf2247
 purpose: academic writing standards
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-ethics-and-irb-add163b44f"]
 links: ["skill-avoiding-plagiarism-the-patchwriting-trap-ae882a6899"]
 ---

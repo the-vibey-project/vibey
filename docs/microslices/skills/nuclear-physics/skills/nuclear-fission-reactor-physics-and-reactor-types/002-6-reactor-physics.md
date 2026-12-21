@@ -1,7 +1,7 @@
 ---
 id: skill-6-reactor-physics-526157a5af
 purpose: 6 reactor physics
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-fission-reactor-physics-and-reactor-types/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-fission-reactor-physics-and-reactor-types/SKILL.md
 requires: ["skill-5-fission-physics-89ff8cf537"]
 links: ["skill-7-reactor-types-70582a2380"]
 ---

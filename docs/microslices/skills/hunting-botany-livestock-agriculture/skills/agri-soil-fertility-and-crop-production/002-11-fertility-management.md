@@ -1,7 +1,7 @@
 ---
 id: skill-11-fertility-management-e379a2d28b
 purpose: 11 fertility management
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-10-soil-9452a4942e"]
 links: ["skill-12-crop-production-1fa94163ef"]
 ---

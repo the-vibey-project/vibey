@@ -2,7 +2,7 @@
 feat(cli): vibey test run puts a run on the harness and waits for its answer
 
 ## Why
-Sub-doctrine 8.e (ratified, `src/vibey_tools/gh/docs/doctrines.md:274-276`): "a commit hook, a
+Sub-doctrine 8.e (ratified, `docs/governance/doctrines.md:274-276`): "a commit hook, a
 storm lane, a reviewer and the command line all put their run on the queue and wait for its
 result". Draft ADR-0045 §10 and §11 give that a command. It prints the answer with a first line
 that says what happened (executed, reused, flaky, parked, saturated, still running) and exits with

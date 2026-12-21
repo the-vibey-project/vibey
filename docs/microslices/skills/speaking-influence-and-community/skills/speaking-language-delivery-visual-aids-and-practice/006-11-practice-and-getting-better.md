@@ -1,7 +1,7 @@
 ---
 id: skill-11-practice-and-getting-better-ddfcd92e96
 purpose: 11 practice and getting better
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-language-delivery-visual-aids-and-practice/SKILL.md
 requires: ["skill-10-formats-5c33263fa3"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-comminution-cd7b426cfb
 purpose: 8 comminution
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-surface-underground-drilling-blasting-and-comminution/SKILL.md
 requires: ["skill-7-drilling-and-blasting-ba580a7db0"]
 links: []
 ---

@@ -7,7 +7,7 @@ no PostgreSQL tier store**", and "Proposed child issues" 2). The compressed tier
 in-memory home (`src/vibey/infrastructure/ledger/tier_store.py:14-40`). A PostgreSQL home needs
 a table first: one row per *sealed segment*, a verified copy of a contiguous run of one
 project's events, keyed by project and seq range, holding the segment's codec, its digest and
-its bytes. Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`: "The ledger stays
+its bytes. Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`: "The ledger stays
 append-only") makes the new table append-only exactly as `event` is: the two `DO INSTEAD
 NOTHING` rules of `migrations/0013_ledger_partitioning.sql:63-66`, plus the ORM seam's loud
 guard (`orm-ledger-guard`: `AppendOnlyGuard`, today guarding only `{"event"}`). Migrations stay

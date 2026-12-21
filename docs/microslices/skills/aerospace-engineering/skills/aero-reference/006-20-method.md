@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-4f6f58d9ef
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-reference/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-reference/SKILL.md
 requires: ["skill-19-quick-reference-72f285262f"]
 links: []
 ---

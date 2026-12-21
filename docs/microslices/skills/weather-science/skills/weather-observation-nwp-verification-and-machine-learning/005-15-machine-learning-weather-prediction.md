@@ -1,7 +1,7 @@
 ---
 id: skill-15-machine-learning-weather-prediction-24aae19645
 purpose: 15 machine learning weather prediction
-source: src/vibey_tools/skills/plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
+source: plugins/weather-science/skills/weather-observation-nwp-verification-and-machine-learning/SKILL.md
 requires: ["skill-14-predictability-and-chaos-5e7e4101f4"]
 links: ["skill-16-weather-vs-climate-81a3aa3d66"]
 ---

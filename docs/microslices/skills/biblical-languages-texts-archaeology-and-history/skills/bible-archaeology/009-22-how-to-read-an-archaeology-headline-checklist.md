@@ -1,7 +1,7 @@
 ---
 id: skill-22-how-to-read-an-archaeology-headline-checklist-62007ce294
 purpose: 22 how to read an archaeology headline checklist
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-21-what-s-new-in-2026-a-snapshot-as-of-2026-134b38ca15"]
 links: ["skill-where-to-go-next-pack-navigation-not-source-text-da76e4c966"]
 ---

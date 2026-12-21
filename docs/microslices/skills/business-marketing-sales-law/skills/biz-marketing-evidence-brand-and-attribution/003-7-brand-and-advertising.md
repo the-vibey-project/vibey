@@ -1,7 +1,7 @@
 ---
 id: skill-7-brand-and-advertising-3866cef073
 purpose: 7 brand and advertising
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-marketing-evidence-brand-and-attribution/SKILL.md
 requires: ["skill-6-what-the-evidence-actually-shows-200d4b4f4f"]
 links: ["skill-8-measurement-and-attribution-ef43132267"]
 ---

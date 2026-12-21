@@ -1,7 +1,7 @@
 ---
 id: skill-11-biases-c2f9536fef
 purpose: 11 biases
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-biases-emotion-fairness-and-trust/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-biases-emotion-fairness-and-trust/SKILL.md
 requires: []
 links: ["skill-12-emotion-c7b49a6e1c"]
 ---

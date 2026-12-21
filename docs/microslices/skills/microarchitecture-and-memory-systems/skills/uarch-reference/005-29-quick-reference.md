@@ -1,7 +1,7 @@
 ---
 id: skill-29-quick-reference-48de8decfa
 purpose: 29 quick reference
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-reference/SKILL.md
 requires: ["skill-28-books-39bfe10959"]
 links: ["skill-30-method-1cd4af0ec9"]
 ---

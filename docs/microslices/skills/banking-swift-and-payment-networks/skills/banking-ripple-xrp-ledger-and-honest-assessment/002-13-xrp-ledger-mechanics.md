@@ -1,7 +1,7 @@
 ---
 id: skill-13-xrp-ledger-mechanics-ecbc89d9a0
 purpose: 13 xrp ledger mechanics
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
 requires: ["skill-12-ripple-versus-xrp-versus-the-xrp-ledger-f556d9e3cd"]
 links: ["skill-14-ripple-s-products-66f3b14029"]
 ---

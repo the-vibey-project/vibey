@@ -1,7 +1,7 @@
 ---
 id: skill-scope-2d3e18b68f
 purpose: scope
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: []
 links: ["skill-1-boot-and-initialization-6e057344a9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-business-money-rules-ramsey-s-baby-steps-logic-ported-to-a-company-e96dc228fd
 purpose: business money rules ramsey s baby steps logic ported to a company
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-two-live-frameworks-five-stages-and-six-drivers-42315e6a46"]
 links: ["skill-offerings-and-prices-published-dates-mostly-unpublished-prices-f329661c8d"]
 ---

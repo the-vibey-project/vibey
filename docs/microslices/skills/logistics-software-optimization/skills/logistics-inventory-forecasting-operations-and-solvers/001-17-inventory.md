@@ -1,7 +1,7 @@
 ---
 id: skill-17-inventory-d3f15f7bcc
 purpose: 17 inventory
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
 requires: []
 links: ["skill-18-forecasting-b865482847"]
 ---

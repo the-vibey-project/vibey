@@ -1,7 +1,7 @@
 ---
 id: skill-19-sources-and-method-32ce3c3d80
 purpose: 19 sources and method
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-reference/SKILL.md
+source: plugins/social-media-engineering/skills/social-reference/SKILL.md
 requires: ["skill-18-quick-reference-21cc860d43"]
 links: []
 ---

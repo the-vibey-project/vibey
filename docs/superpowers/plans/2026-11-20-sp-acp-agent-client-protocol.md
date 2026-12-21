@@ -217,7 +217,7 @@ Modify:
 - `src/vibey/bootstrap.py`: `build_acp_agent(...)`.
 - `.importlinter`, `pyproject.toml` (dev dependency), `uv.lock`.
 - `docs/reference/cli.md`, `docs/reference/configuration.md`, `docs/reference/hub-api.json`, `docs/reference/hub-api.md`, `docs/agents/instructions.toml` (100 to 101 ADRs), `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (rendered), `README.md`, `docs/index.md`, `properdocs.yml`.
-- The `vibey-chat-driver` skill in `.claude/skills/`, `.agents/skills/`, `.cursor/rules/vibey-chat-driver.mdc`, `.agent/rules/vibey-chat-driver.md`, `src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md`, and `docs/microslices/skills/vibey/skills/vibey-chat-driver/`.
+- The `vibey-chat-driver` skill in `.claude/skills/`, `.agents/skills/`, `.cursor/rules/vibey-chat-driver.mdc`, `.agent/rules/vibey-chat-driver.md`, `plugins/vibey/skills/vibey-chat-driver/SKILL.md`, and `docs/microslices/skills/vibey/skills/vibey-chat-driver/`.
 
 ---
 
@@ -871,7 +871,7 @@ git commit -m "feat(acp): install, load and keep alive the user-level hub and wo
 
 - [ ] **Step 6: Open the separate canon PR (the operator merges it; never this branch)**
 
-Branch `docs/canon-12q-acp-grant` from `origin/develop`. Edit only `src/vibey_tools/gh/docs/doctrines.md` (append after 12.o in doctrine 12, "Humans first") and regenerate the index with `uv run vibey-gh corpus-index` (then `--check`). Proposed text, marked `*(proposed; ratification requires the operator's merge)*`:
+Branch `docs/canon-12q-acp-grant` from `origin/develop`. Edit only `docs/governance/doctrines.md` (append after 12.o in doctrine 12, "Humans first") and regenerate the index with `uv run vibey-gh corpus-index` (then `--check`). Proposed text, marked `*(proposed; ratification requires the operator's merge)*`:
 
 > **12.q, a driven surface acts within a declared grant**: a surface a model drives (MCP, ACP, chat) holds a scoped principal that can never spend, and the hub, not the surface, enforces it. What such a surface keeps running on the person's machine runs as that person, at user level, never system-wide, and only while a grant declared in configuration says so; it says what it started and how to stop it. A step that needs more authority than the person's own is asked of the person through the surface's own prompt, runs without a password typed into the machine on their behalf, or does not run. Silence, a timeout or a dropped connection is never a yes (12.d).
 
@@ -919,7 +919,7 @@ Expected: FAIL (`unknown client 'zed'`).
 - `docs/reference/cli.md`: a `## \`vibey acp\`` section after `vibey mcp` (what it is, `--no-bootstrap`, what bootstrap does, exit behaviour, stdout rule), and `vibey connect` names Zed.
 - `docs/reference/configuration.md`: `## \`[acp]\` { #acp }` with the table from this plan and a TOML example; the `[supervisor]` section notes the `hub` unit and `restart` added by ACP.
 - `docs/guides/acp.md`: connect Zed (by `vibey connect --yes` or by hand), first contact on a fresh machine (what is installed and loaded, how to unload), modes, gates and why spend gates go to the host, cancel, sessions, troubleshooting (`launchctl print gui/$UID/dev.vibey.hub`, `systemctl --user status dev.vibey.hub`, logs under `[supervisor] log_dir`). Add it to `properdocs.yml` nav under guides.
-- The `vibey-chat-driver` skill: a section "Driving vibey over ACP (Zed and other ACP clients)" with the same security boundary. Edit `.claude/skills/vibey-chat-driver/SKILL.md`, copy to `.agents/skills/vibey-chat-driver/SKILL.md` and `src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md`, mirror into `.cursor/rules/vibey-chat-driver.mdc` and `.agent/rules/vibey-chat-driver.md` (keep their front matter and mirror note), then regenerate slices with `python3 src/vibey_tools/skills/tools/slice_markdown.py --all-root src/vibey_tools/skills/plugins --all-output docs/microslices/skills --level 2` and review the diff.
+- The `vibey-chat-driver` skill: a section "Driving vibey over ACP (Zed and other ACP clients)" with the same security boundary. Edit `.claude/skills/vibey-chat-driver/SKILL.md`, copy to `.agents/skills/vibey-chat-driver/SKILL.md` and `plugins/vibey/skills/vibey-chat-driver/SKILL.md`, mirror into `.cursor/rules/vibey-chat-driver.mdc` and `.agent/rules/vibey-chat-driver.md` (keep their front matter and mirror note), then regenerate slices with `python3 scripts/skills/slice_markdown.py --all-root plugins --all-output docs/microslices/skills --level 2` and review the diff.
 - `changelog.d/acp-agent.feature.md`: one paragraph: `vibey acp`, Zed registration, self-installing user-level services, ADR-0101.
 
 - [ ] **Step 4: Run tests and the documentation checks**
@@ -930,7 +930,7 @@ Expected: PASS; the strict build (the `docs` CI job's own command) reports no wa
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/vibey/domain/host_clients.py src/vibey/infrastructure/mcp/host_installer.py src/vibey/cli/connect.py tests docs .claude/skills/vibey-chat-driver .agents/skills/vibey-chat-driver .cursor/rules/vibey-chat-driver.mdc .agent/rules/vibey-chat-driver.md src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver changelog.d/acp-agent.feature.md properdocs.yml
+git add src/vibey/domain/host_clients.py src/vibey/infrastructure/mcp/host_installer.py src/vibey/cli/connect.py tests docs .claude/skills/vibey-chat-driver .agents/skills/vibey-chat-driver .cursor/rules/vibey-chat-driver.mdc .agent/rules/vibey-chat-driver.md plugins/vibey/skills/vibey-chat-driver changelog.d/acp-agent.feature.md properdocs.yml
 git commit -m "feat(connect): register vibey acp as a Zed agent server; document ACP"
 ```
 

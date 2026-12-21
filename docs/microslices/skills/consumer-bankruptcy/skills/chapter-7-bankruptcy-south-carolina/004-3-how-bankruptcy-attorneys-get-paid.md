@@ -1,7 +1,7 @@
 ---
 id: skill-3-how-bankruptcy-attorneys-get-paid-542a1d0597
 purpose: 3 how bankruptcy attorneys get paid
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-2-what-it-costs-b85a54621f"]
 links: ["skill-4-timeline-c996b4beba"]
 ---

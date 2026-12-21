@@ -1,7 +1,7 @@
 ---
 id: skill-6-film-adaptation-f1208b0eb3
 purpose: 6 film adaptation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-f-worldbuilding-film-tv-games-deep-dive/SKILL.md
 requires: ["skill-5-trilogy-architecture-42d5c6422f"]
 links: ["skill-7-television-and-streaming-006b8dcbc2"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-contested-questions-e3d9ce0f7a
 purpose: 16 contested questions
-source: src/vibey_tools/skills/plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
+source: plugins/ecommerce-development/skills/ecommerce-reference/SKILL.md
 requires: ["skill-15-anti-patterns-989a3eeeb0"]
 links: ["skill-17-currency-snapshot-verified-august-2026-8d8b8883e3"]
 ---

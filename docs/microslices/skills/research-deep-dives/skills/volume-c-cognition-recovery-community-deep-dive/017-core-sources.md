@@ -1,7 +1,7 @@
 ---
 id: skill-core-sources-71a043be88
 purpose: core sources
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-15-cross-cutting-errors-326d64b514"]
 links: ["skill-limits-b82894c593"]
 ---

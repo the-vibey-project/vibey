@@ -4,18 +4,18 @@ feat(qwenloop): the storm restores gutted files after every attempt, tells the n
 ## Why
 Lane `gap-storm-2-gutted-file-guard` gave the runner a checked `GuttedFileGuard`. The in-tree
 storm still does not call it: `_run_storm` runs each attempt and accepts a `COMPLETED` status
-as convergence (`src/vibey_runners/qwen/src/qwenloop/cli/app.py:443-452`). The QwenStorm
+as convergence (`src/vibey/cli/qwenloop/app.py:443-452`). The QwenStorm
 driver does three things after every attempt that the runner does not
 (`STORM/qwenlane.py:121-149`): it restores gutted files, it tells the next attempt which files
 were restored and how to re-apply its change, and it refuses to count a completion whose only
 change was restored. A verdict or a completion marker is never convergence evidence by itself
-(9.c, `src/vibey_tools/gh/docs/doctrines.md:351`; 10.f, `:419`).
+(9.c, `docs/governance/doctrines.md:351`; 10.f, `:419`).
 
 The guard is reached through the CLI's declared composition (`QwenloopComposition`, lane
 `fakes-tenant-qwen-2`), never by patching (9.b, `doctrines.md:349`).
 
 ## Required behaviour
-1. `QwenloopComposition` (`src/vibey_runners/qwen/src/qwenloop/cli/composition.py`, lane
+1. `QwenloopComposition` (`src/vibey/cli/qwenloop/composition.py`, lane
    `fakes-tenant-qwen-2`) gains the keyword field
    `gutted_guard: Callable[[QwenConfig], GuttedFileGuardInterface]`, default
    `GuttedFileGuard.from_config`, and its interface gains the same attribute.
@@ -46,9 +46,9 @@ The guard is reached through the CLI's declared composition (`QwenloopCompositio
    final tally keep their text.
 
 ## Where to change
-- `src/vibey_runners/qwen/src/qwenloop/cli/composition.py` and its interface (edit_file).
-- `src/vibey_runners/qwen/src/qwenloop/cli/app.py` (edit_file only; 761 lines).
-- `src/vibey_runners/qwen/tests/test_cli.py`: append the tests below; never rewrite it. Build
+- `src/vibey/cli/qwenloop/composition.py` and its interface (edit_file).
+- `src/vibey/cli/qwenloop/app.py` (edit_file only; 761 lines).
+- `tests/qwenloop/test_cli.py`: append the tests below; never rewrite it. Build
   the composition with `gutted_guard=lambda config: GuttedFileGuard(git=ScriptedGitWorktree(...))`
   and the scripted runner and GitHub reader from `tests/fakes.py`, following the storm tests at
   `tests/test_cli.py:349-392` and `:461-509` as `fakes-tenant-qwen-2` left them.
@@ -60,16 +60,16 @@ The guard is reached through the CLI's declared composition (`QwenloopCompositio
 - [ ] The tenant's floor holds; mypy, lint-imports and bandit pass; the ratchet is not raised.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_runners/qwen/tests/test_cli.py`:
+Append to `tests/qwenloop/test_cli.py`:
 - `test_storm_restores_gutted_files_and_tells_the_next_attempt` -- attempt 1 returns `completed` with `a.py` gutted (scripted `("a.py", 1, 45)`, 50 lines at HEAD); the output has `restored\ta.py`, attempt 1 is `claimed-complete-with-restored-files`, and the plan the scripted runner received on attempt 2 contains `## Files restored after the previous attempt` and `a.py`.
 - `test_storm_counts_a_completion_only_when_nothing_was_restored` -- attempt 2 completes with no rows: the item is `completed ... (attempt 2/3)` and the tally is `(1/1 items completed)`.
 - `test_storm_says_when_the_guard_cannot_run` -- a guard whose `restore_gutted` raises `OSError("no git")` gives `guard-unavailable\tno git` and the storm carries on.
 - `test_composition_defaults_the_guard_to_production` -- `QwenloopComposition().gutted_guard(QwenConfig())` is a `GuttedFileGuard`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen && pip install -e ".[dev]"
-    cd src/vibey_runners/qwen && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
-    cd src/vibey_runners/qwen && python -m pytest -q
+    cd src/vibey/domain/qwenloop && pip install -e ".[dev]"
+    cd src/vibey/domain/qwenloop && mypy --strict src/qwenloop && lint-imports && bandit -q -r src/qwenloop
+    cd src/vibey/domain/qwenloop && python -m pytest -q
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope
@@ -83,7 +83,7 @@ Commit as `feat(qwenloop): the storm restores gutted files and never counts a gu
 - **Depends on:** `gap-storm-2-gutted-file-guard`, `fakes-tenant-qwen-2` (the composition and the
   converted `test_cli.py`), `gap-storm-1-editing-rules` (the notice points at those rules).
 - **Standing constraints:** the tenant's own gates on its floor; tenants never import `vibey`;
-  substitution only through `ctx.obj`; if `src/vibey_runners/qwen` has been renamed by
+  substitution only through `ctx.obj`; if `src/vibey/domain/qwenloop` has been renamed by
   `loops-rename`, stop and report.
 
 ## Hard repository rules (always)

@@ -1,7 +1,7 @@
 ---
 id: skill-deep-learning-foundations-22ae3d1ed1
 purpose: deep learning foundations
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-classical-ml-reference-3f394cc82a"]
 links: ["skill-the-transformer-attention-395a2de8eb"]
 ---

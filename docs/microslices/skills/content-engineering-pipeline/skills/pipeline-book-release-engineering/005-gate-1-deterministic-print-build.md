@@ -1,7 +1,7 @@
 ---
 id: skill-gate-1-deterministic-print-build-220664ec11
 purpose: gate 1 deterministic print build
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-gate-0-5-release-readiness-contract-4dbe9671af"]
 links: ["skill-gate-2-covers-from-the-final-interior-c8a8623813"]
 ---

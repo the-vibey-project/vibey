@@ -1,7 +1,7 @@
 ---
 id: skill-13-counterpoint-856990345e
 purpose: 13 counterpoint
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
 requires: ["skill-12-modulation-and-chromaticism-87ea0acc1b"]
 links: ["skill-14-form-3b0a7778ce"]
 ---

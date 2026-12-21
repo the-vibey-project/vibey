@@ -1,7 +1,7 @@
 ---
 id: skill-vector-databases-explained-for-business-d108639c4a
 purpose: vector databases explained for business
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-how-rag-works-the-three-stage-pipeline-719c804a15"]
 links: ["skill-embeddings-explained-for-business-7822da01d8"]
 ---

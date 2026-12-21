@@ -1,7 +1,7 @@
 ---
 id: skill-19-the-landscape-0cc4cb5c6a
 purpose: 19 the landscape
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-inventory-forecasting-operations-and-solvers/SKILL.md
 requires: ["skill-18-forecasting-b865482847"]
 links: ["skill-20-warehouse-operations-0caaec109d"]
 ---

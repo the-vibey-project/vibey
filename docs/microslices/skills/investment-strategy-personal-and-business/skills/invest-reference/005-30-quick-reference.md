@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-bb8abfb73e
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
 requires: ["skill-29-books-725b745b1c"]
 links: ["skill-31-method-63f65ee0b5"]
 ---

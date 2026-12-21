@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-evm-d7618d8d17
 purpose: 4 the evm
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-smart-contract-development/SKILL.md
 requires: []
 links: ["skill-5-solidity-and-the-contract-languages-3b618ce5a9"]
 ---

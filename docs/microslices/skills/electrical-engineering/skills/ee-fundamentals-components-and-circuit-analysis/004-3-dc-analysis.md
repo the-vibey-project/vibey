@@ -1,7 +1,7 @@
 ---
 id: skill-3-dc-analysis-580757f7af
 purpose: 3 dc analysis
-source: src/vibey_tools/skills/plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
+source: plugins/electrical-engineering/skills/ee-fundamentals-components-and-circuit-analysis/SKILL.md
 requires: ["skill-2-real-components-313b1689b7"]
 links: ["skill-4-ac-impedance-filters-09792fcdac"]
 ---

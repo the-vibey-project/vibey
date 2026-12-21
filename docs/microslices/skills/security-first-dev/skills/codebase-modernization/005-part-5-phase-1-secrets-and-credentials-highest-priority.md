@@ -1,7 +1,7 @@
 ---
 id: skill-part-5-phase-1-secrets-and-credentials-highest-priority-ac4986459e
 purpose: part 5 phase 1 secrets and credentials highest priority
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-4-phase-0-codebase-assessment-run-before-touching-anything-8b8d8c01be"]
 links: ["skill-part-6-phase-2-authentication-and-authorization-migration-c1fc0705c7"]
 ---

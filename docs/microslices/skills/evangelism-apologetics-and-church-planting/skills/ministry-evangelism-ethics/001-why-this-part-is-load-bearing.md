@@ -1,7 +1,7 @@
 ---
 id: skill-why-this-part-is-load-bearing-1cc8146923
 purpose: why this part is load bearing
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
 requires: []
 links: ["skill-5-the-ethics-of-evangelistic-influence-55abf6d468"]
 ---

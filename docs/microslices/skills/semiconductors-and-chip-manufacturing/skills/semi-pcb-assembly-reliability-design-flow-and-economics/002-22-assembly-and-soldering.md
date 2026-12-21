@@ -1,7 +1,7 @@
 ---
 id: skill-22-assembly-and-soldering-3f84242c57
 purpose: 22 assembly and soldering
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-pcb-assembly-reliability-design-flow-and-economics/SKILL.md
 requires: ["skill-21-pcb-fabrication-1cdd35302b"]
 links: ["skill-23-reliability-ddf00744e0"]
 ---

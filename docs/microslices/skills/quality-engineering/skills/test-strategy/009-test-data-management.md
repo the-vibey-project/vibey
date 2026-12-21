@@ -1,7 +1,7 @@
 ---
 id: skill-test-data-management-fa76c76ab6
 purpose: test data management
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-anti-patterns-1327788ce4"]
 links: ["skill-performance-testing-strategy-5501763d28"]
 ---

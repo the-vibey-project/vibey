@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-a-payment-actually-is-69adcd480e
 purpose: 1 what a payment actually is
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-payments-banks-reserves-and-settlement/SKILL.md
 requires: ["skill-0-routing-087245539a"]
 links: ["skill-2-what-a-bank-is-88a8678db6"]
 ---

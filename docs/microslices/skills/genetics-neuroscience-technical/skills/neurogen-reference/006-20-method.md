@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-d1906e99be
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-reference/SKILL.md
 requires: ["skill-19-quick-reference-ea52cbac08"]
 links: []
 ---

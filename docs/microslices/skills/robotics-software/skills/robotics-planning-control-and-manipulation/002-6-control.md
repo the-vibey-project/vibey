@@ -1,7 +1,7 @@
 ---
 id: skill-6-control-c97f2c17a7
 purpose: 6 control
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-planning-control-and-manipulation/SKILL.md
+source: plugins/robotics-software/skills/robotics-planning-control-and-manipulation/SKILL.md
 requires: ["skill-5-motion-planning-9a936cfa40"]
 links: ["skill-7-manipulation-59df12bd8e"]
 ---

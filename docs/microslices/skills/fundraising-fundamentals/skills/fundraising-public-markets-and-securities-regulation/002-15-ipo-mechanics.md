@@ -1,7 +1,7 @@
 ---
 id: skill-15-ipo-mechanics-3abcfacd6d
 purpose: 15 ipo mechanics
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-public-markets-and-securities-regulation/SKILL.md
 requires: ["skill-14-why-go-public-e8961f5c72"]
 links: ["skill-16-alternatives-83a19dc3e3"]
 ---

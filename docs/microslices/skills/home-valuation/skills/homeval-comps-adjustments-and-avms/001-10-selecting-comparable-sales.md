@@ -1,7 +1,7 @@
 ---
 id: skill-10-selecting-comparable-sales-3f9beb7273
 purpose: 10 selecting comparable sales
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: []
 links: ["skill-11-the-adjustment-grid-32fe32ede4"]
 ---

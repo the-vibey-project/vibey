@@ -1,7 +1,7 @@
 ---
 id: skill-15-worked-example-sandbox-verified-and-the-recipe-for-any-house-e63c6e4331
 purpose: 15 worked example sandbox verified and the recipe for any house
-source: src/vibey_tools/skills/plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
+source: plugins/home-valuation/skills/homeval-comps-adjustments-and-avms/SKILL.md
 requires: ["skill-14-avms-zestimate-redfin-estimate-and-friends-e9012a6ff4"]
 links: []
 ---

@@ -963,11 +963,11 @@ def record(
 
 # The 2026-10-09 run that emptied the paper: one find, a denied rm, a shell "test" it wrote itself.
 GUTTING_RUN = record(
-    ("find", {"pattern": "src/vibey_tools/gh/docs/paper.md"}, True),
-    ("shell", {"argv": ["rm", "src/vibey_tools/gh/docs/paper.md"]}, False),
+    ("find", {"pattern": "docs/gh/paper.md"}, True),
+    ("shell", {"argv": ["rm", "docs/gh/paper.md"]}, False),
     (
         "write_file",
-        {"allow_shrink": True, "content": "", "path": "src/vibey_tools/gh/docs/paper.md"},
+        {"allow_shrink": True, "content": "", "path": "docs/gh/paper.md"},
         True,
     ),
     ("shell", {"argv": ["chmod", "+x", "tests/meta/test_single_source.sh"]}, True),
@@ -989,10 +989,10 @@ def grounding(touched: list[tuple[str, str]], prompts: tuple[str, ...] = ("backl
 
 
 def test_a_run_that_only_found_a_file_did_not_read_it() -> None:
-    patch = [("M", "src/vibey_tools/gh/docs/paper.md"), ("A", "tests/meta/test_single_source.sh")]
+    patch = [("M", "docs/gh/paper.md"), ("A", "tests/meta/test_single_source.sh")]
     found = grounding(patch).ungrounded(Path("p"), "backlog", GUTTING_RUN)
     assert found == [
-        "src/vibey_tools/gh/docs/paper.md (changed without being read)",
+        "docs/gh/paper.md (changed without being read)",
         "(no passing test command ran)",
     ]
 
@@ -1531,7 +1531,7 @@ def test_the_agent_is_given_a_python_its_shell_can_run_and_told_where() -> None:
     # Tested in the runner image with an empty environment and no Postgres: the root conftest
     # connects to PostgreSQL for ANY session under tests/, so the page says how around it.
     assert "--noconftest" in flat and "cannot run here: say so" in flat
-    assert "-c src/vibey_tools/gh/pyproject.toml --no-cov" in flat
+    assert "-c pyproject.toml --no-cov" in flat
     settings = cp.Settings.load(cp.REPO)
     assert any(
         __import__("re").match(pattern, "./.venv/bin/python -m pytest -q")
@@ -1587,7 +1587,7 @@ def test_options_that_make_a_run_prove_nothing_do_not_count_as_a_run() -> None:
     # What stays fine: turning a plugin OFF, and the tools' own config.
     assert run_verdict(py.replace("-q", "-p no:cacheprovider -q")) == []
     tool_test = [("A", "tests/gh/test_new.py")]
-    own = "pytest -c src/vibey_tools/gh/pyproject.toml --no-cov tests/gh/test_new.py"
+    own = "pytest -c pyproject.toml --no-cov tests/gh/test_new.py"
     assert run_verdict(own, tool_test) == []
 
 
@@ -1598,8 +1598,8 @@ def test_the_paths_a_test_command_names_are_read_after_the_runner() -> None:
         "tests/a/test_x.py",
         "tests/b",
     ]
-    cfg = "pytest -c src/vibey_tools/gh/pyproject.toml --no-cov src/vibey_tools/gh/test/test_x.py"
-    assert targets(cfg) == ["src/vibey_tools/gh/test/test_x.py"]  # a config is not a target
+    cfg = "pytest -c pyproject.toml --no-cov tests/infrastructure/gh/test_x.py"
+    assert targets(cfg) == ["tests/infrastructure/gh/test_x.py"]  # a config is not a target
     assert targets("npm test") == [] and targets("npx vitest run src/a.test.ts") == [
         "src/a.test.ts"
     ]

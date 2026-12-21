@@ -1,7 +1,7 @@
 ---
 id: skill-azure-devops-pipeline-for-python-68aa18180b
 purpose: azure devops pipeline for python
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-azure-cloud-native-testing-2e886e185f"]
 links: ["skill-coverage-targets-and-thresholds-55251a4804"]
 ---

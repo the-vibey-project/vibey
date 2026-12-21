@@ -1,7 +1,7 @@
 ---
 id: skill-scrum-fundamentals-f233a9bb68
 purpose: scrum fundamentals
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/security-first-agile/SKILL.md
+source: plugins/agile-delivery/skills/security-first-agile/SKILL.md
 requires: ["skill-three-laws-precedence-50aba028b9"]
 links: ["skill-security-as-definition-of-done-7e172ba8c3"]
 ---

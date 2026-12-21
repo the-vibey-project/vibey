@@ -1,7 +1,7 @@
 ---
 id: skill-19-power-asymmetry-2fa98bde47
 purpose: 19 power asymmetry
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-hard-tactics-multiparty-culture-power-and-remote/SKILL.md
 requires: ["skill-18-culture-ad085ec49b"]
 links: ["skill-20-written-and-remote-911aa8ff42"]
 ---

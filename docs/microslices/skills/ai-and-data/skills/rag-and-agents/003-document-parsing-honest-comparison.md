@@ -1,7 +1,7 @@
 ---
 id: skill-document-parsing-honest-comparison-b0d0c2ee35
 purpose: document parsing honest comparison
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-rag-fundamentals-6f3492eac5"]
 links: ["skill-chunking-the-highest-roi-lever-ce059dcf62"]
 ---

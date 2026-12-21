@@ -4,7 +4,7 @@ feat(surfaces): each surface lane retunes its read concurrency from measured lat
 ## Why
 `gap-lane-capacity-1` added the pure rule. ADR-0047's lane host (placeholder
 `surfaces-lane-host`, lanes S14–S27, `specs/ADR-surface-lanes.md:343`) consumes the read queue
-with prefetch `read_prefetch` (`:86`, `:154`). 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`)
+with prefetch `read_prefetch` (`:86`, `:154`). 8.g (`docs/governance/doctrines.md:316-324`)
 requires lane capacity from live evidence, published with its evidence.
 
 **Read the landed lane host first.** The names below are ADR-0047's. If the host does not

@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-16cf837f74
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-reference/SKILL.md
 requires: ["skill-26-what-s-live-verified-august-2026-316adf20d2"]
 links: ["skill-28-numbers-a654b665b4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-intune-mdm-mam-3fa4205cc1
 purpose: intune mdm mam
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
+source: plugins/mobile-development/skills/mobile-azure-deployment/SKILL.md
 requires: []
 links: ["skill-backend-data-tier-d767de03b8"]
 ---

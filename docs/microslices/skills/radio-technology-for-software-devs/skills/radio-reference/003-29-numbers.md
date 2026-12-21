@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-60a7429ef0
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-reference/SKILL.md
 requires: ["skill-28-misconceptions-e9944ffe13"]
 links: ["skill-30-books-and-resources-0d4b737530"]
 ---

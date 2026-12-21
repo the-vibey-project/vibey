@@ -2,7 +2,7 @@
 feat(config): a [measure] table declares where measurements go and how often samplers run
 
 ## Why
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md:455`): "everything that can be made
+Sub-doctrine 12.c (`docs/governance/doctrines.md:455`): "everything that can be made
 generic and configurable is made so … A default is configurability with an opinion; a constant
 is not." The measurement lanes (8.g, `:316-324`) need five decisions an adopter must be able to
 change: which ledger holds measurements that belong to no one project, how often the samplers

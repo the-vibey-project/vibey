@@ -1,7 +1,7 @@
 ---
 id: skill-8-privileged-access-942bcc7e44
 purpose: 8 privileged access
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-directory-authn-authz-and-privileged-access/SKILL.md
 requires: ["skill-7-authorization-rbac-and-beyond-2e5c316348"]
 links: []
 ---

@@ -14,7 +14,7 @@ applies that answer. The changelog is written as fragments, one file per change,
 and the release commit folds them in.
 
 Every workflow on the release path installs the tree's own `vibey-gh` from the
-declared `[install] self_source = "src/vibey_tools/gh"`, and falls back to
+declared `[install] self_source = "src/vibey/infrastructure/gh"`, and falls back to
 installing `vibey-engine` from PyPI -- which carries `vibey-gh` (ADR-0037) -- only when
 that path does not hold the package. A change to `vibey-gh` therefore changes the
 release path on the next push.
@@ -209,7 +209,7 @@ To preview what the next promotion will do, run
 `promote-to-main.yml` with `dry_run`.
 
 A ratified change to the doctrine canon is also a release event: Article V.4 of
-the constitution (`src/vibey_tools/gh/docs/constitution.md`) requires every prior
+the constitution (`docs/governance/constitution.md`) requires every prior
 release to be yanked. See the `vibey-architecture` skill.
 
 ## The changelog
@@ -220,7 +220,7 @@ release to be yanked. See the `vibey-architecture` skill.
 it. The changelog is written as fragments instead (`[changelog]` in
 `.vibey-gh.toml`): the PR that lands a user-visible change adds one new file,
 `changelog.d/<slug>.<type>.md` beside the changelog it belongs to
-(`src/vibey_tools/gh/changelog.d/` for vibey-gh's own), holding the entry exactly
+(`changelog.d/` for vibey-gh's own), holding the entry exactly
 as it should read, bullet included:
 
 ```markdown

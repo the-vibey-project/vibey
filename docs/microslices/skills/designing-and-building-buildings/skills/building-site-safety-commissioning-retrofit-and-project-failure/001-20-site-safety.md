@@ -1,7 +1,7 @@
 ---
 id: skill-20-site-safety-2845c13d88
 purpose: 20 site safety
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
 requires: []
 links: ["skill-21-commissioning-and-handover-693df8d090"]
 ---

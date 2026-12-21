@@ -1,7 +1,7 @@
 ---
 id: skill-quarantine-and-revocation-circuit-breakers-e1848fd885
 purpose: quarantine and revocation circuit breakers
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-mathematical-formulations-1e6fa017b2"]
 links: ["skill-operational-checklist-b4fbba4db4"]
 ---

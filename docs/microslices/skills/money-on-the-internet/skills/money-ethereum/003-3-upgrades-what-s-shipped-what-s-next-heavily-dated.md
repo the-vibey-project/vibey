@@ -1,7 +1,7 @@
 ---
 id: skill-3-upgrades-what-s-shipped-what-s-next-heavily-dated-ee59412b9e
 purpose: 3 upgrades what s shipped what s next heavily dated
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
+source: plugins/money-on-the-internet/skills/money-ethereum/SKILL.md
 requires: ["skill-2-proof-of-stake-and-the-two-process-node-durable-5419876112"]
 links: ["skill-4-using-ethereum-cec8448ef7"]
 ---

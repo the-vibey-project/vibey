@@ -1,7 +1,7 @@
 ---
 id: skill-controversies-allegations-and-procedural-rulings-not-findings-5738449684
 purpose: controversies allegations and procedural rulings not findings
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-ramsey-baby-steps/SKILL.md
 requires: ["skill-the-evidence-strong-on-behavior-weak-on-investment-math-6379bc0501"]
 links: ["skill-the-paid-ecosystem-with-prices-as-retrieved-f86ef876c2"]
 ---

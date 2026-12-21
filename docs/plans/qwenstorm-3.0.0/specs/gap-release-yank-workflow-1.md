@@ -2,7 +2,7 @@
 feat(gh): `report-superseded --checklist-out` writes Article V.4's yank checklist as Markdown
 
 ## Why
-Constitution V.4 (`src/vibey_tools/gh/docs/constitution.md:140-148`) says any ratified change to
+Constitution V.4 (`docs/governance/constitution.md:140-148`) says any ratified change to
 the canon "immediately yanks all previous versions … where an index offers no yank API the
 demand falls to the maintainer as their immediate next act". `vibey_gh/yank.py` already works
 out the list, including governance detection (`governance_changed`, `SupersededReport.governance`).
@@ -41,8 +41,8 @@ publish and opens the issue.
    dataclass and an option to an existing command.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/yank.py` and `src/vibey_tools/gh/vibey_gh/cli.py` (edit_file).
-- Tests: append to `src/vibey_tools/gh/test/test_yank.py`. Use `main([...])` with
+- `src/vibey/infrastructure/gh/yank.py` and `src/vibey/cli/gh/cli.py` (edit_file).
+- Tests: append to `tests/infrastructure/gh/test_yank.py`. Use `main([...])` with
   `--checklist-out tmp_path/…`, and substitute the index reader through whatever seam
   `test_yank.py` already uses for `released_versions`. Read the file first; if it patches, keep
   its pattern for this lane and say so in the commit body. The fakes-tenant-gh lanes own converting it.
@@ -55,15 +55,15 @@ publish and opens the issue.
 - [ ] vibey-gh's gates pass.
 
 ## Tests to write first (TDD)
-Append to `src/vibey_tools/gh/test/test_yank.py`:
+Append to `tests/infrastructure/gh/test_yank.py`:
 - `test_checklist_names_article_v4_for_governance`
 - `test_checklist_for_housekeeping`
 - `test_empty_report_writes_no_checklist`
 - `test_cli_writes_the_checklist_file`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-disciplines-and-the-lifecycle-50248c678e
 purpose: 1 the disciplines and the lifecycle
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-disciplines-site-brief-planning-and-design/SKILL.md
 requires: ["skill-0-routing-a1b02158e8"]
 links: ["skill-2-site-and-ground-e12dfe25bd"]
 ---

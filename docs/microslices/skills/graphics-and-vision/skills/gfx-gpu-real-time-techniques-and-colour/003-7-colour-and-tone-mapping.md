@@ -1,7 +1,7 @@
 ---
 id: skill-7-colour-and-tone-mapping-1a2f4c24e8
 purpose: 7 colour and tone mapping
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-gpu-real-time-techniques-and-colour/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-gpu-real-time-techniques-and-colour/SKILL.md
 requires: ["skill-6-real-time-techniques-597f5adbcd"]
 links: []
 ---

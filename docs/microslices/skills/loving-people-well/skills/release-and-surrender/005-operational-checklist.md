@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-ded220eea8
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/release-and-surrender/SKILL.md
+source: plugins/loving-people-well/skills/release-and-surrender/SKILL.md
 requires: ["skill-governing-principles-32f3383f6e"]
 links: ["skill-failure-modes-f720f77f5f"]
 ---

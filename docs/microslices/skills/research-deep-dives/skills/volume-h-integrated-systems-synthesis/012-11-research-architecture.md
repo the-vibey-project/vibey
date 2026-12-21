@@ -1,7 +1,7 @@
 ---
 id: skill-11-research-architecture-82cb22aa6e
 purpose: 11 research architecture
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
+source: plugins/research-deep-dives/skills/volume-h-integrated-systems-synthesis/SKILL.md
 requires: ["skill-10-a-practical-planning-template-0a8274134c"]
 links: ["skill-12-capstone-research-questions-670e1113f4"]
 ---

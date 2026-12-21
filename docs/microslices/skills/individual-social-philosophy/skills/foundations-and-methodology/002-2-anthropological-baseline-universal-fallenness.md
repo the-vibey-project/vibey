@@ -1,7 +1,7 @@
 ---
 id: skill-2-anthropological-baseline-universal-fallenness-76957f3446
 purpose: 2 anthropological baseline universal fallenness
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
+source: plugins/individual-social-philosophy/skills/foundations-and-methodology/SKILL.md
 requires: ["skill-1-scope-micro-sociology-and-macro-governance-c6effafd0d"]
 links: ["skill-3-the-christological-precedent-john-2-23-25-88e9be9b25"]
 ---

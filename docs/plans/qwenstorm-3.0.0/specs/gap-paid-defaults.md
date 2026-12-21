@@ -2,7 +2,7 @@
 feat(domain): one pure catalogue of 8.b's four paid defaults, and the rule that an unnamed paid declaration reaches them
 
 ## Why
-Sub-doctrine 8.b's *Paid defaults* paragraph (`src/vibey_tools/gh/docs/doctrines.md:188-194` at
+Sub-doctrine 8.b's *Paid defaults* paragraph (`docs/governance/doctrines.md:188-194` at
 integration HEAD `d3b4a388`) fixes, "always, no exceptions", which paid counterparty a human
 reaches when they declare one without naming which: **Claude** (paidloop's default model,
 through `claudeloop`), **VS Code** (the default IDE for paid loops, adapter `vscode-paid`,
@@ -13,7 +13,7 @@ sovereign (8.a, `doctrines.md:99-118`).
 Gap C2 (`issue-audit/gaps.md:189-200`) found that nothing in the code carries these four values
 and nothing resolves "declared paid, unnamed" anywhere: `DeployConfig.target` accepts only
 concrete targets (`src/vibey/domain/config.py:137-140`, `:453-459`) and vibey-gh's
-`PlatformConfig.kind` accepts only concrete forges (`src/vibey_tools/gh/vibey_gh/config.py:288-296`).
+`PlatformConfig.kind` accepts only concrete forges (`src/vibey/infrastructure/gh/config.py:288-296`).
 This lane adds the one catalogue every consumer reads, so the four values live in exactly one
 place in vibey (10.e, `doctrines.md:417`) and are declared data, not constants buried in the
 lanes that use them (12.c, `doctrines.md:455`). It is pure domain: no I/O, no clock.

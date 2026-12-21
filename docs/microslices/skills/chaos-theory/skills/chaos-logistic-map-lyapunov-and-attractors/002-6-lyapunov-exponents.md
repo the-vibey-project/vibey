@@ -1,7 +1,7 @@
 ---
 id: skill-6-lyapunov-exponents-adba4fd18f
 purpose: 6 lyapunov exponents
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
+source: plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
 requires: ["skill-5-the-logistic-map-3e6cb4c1a5"]
 links: ["skill-7-strange-attractors-4af5da0741"]
 ---

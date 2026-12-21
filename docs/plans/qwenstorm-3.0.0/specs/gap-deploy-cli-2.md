@@ -10,7 +10,7 @@ yet implemented" (`:1115-1118`), `deploy rollback` prints "deploy rollback is no
 (`gap-deploy-cli-1`, `DeploymentControlRequests`). The CLI's job is to ask that service, print what
 was queued and what the worker will do, and — for `plan` — show the newest evaluation the worker has
 recorded for this request. It never waits on the cloud or on a human (CLAUDE.md), and status is
-evidence-bounded (10.f, `src/vibey_tools/gh/docs/doctrines.md:419` at `d3b4a388`): no evaluation yet
+evidence-bounded (10.f, `docs/governance/doctrines.md:419` at `d3b4a388`): no evaluation yet
 reads PENDING, a client that cannot preview reads UNKNOWN, and the budget line says cost was not
 estimated. Breaking: the three commands' output changes, and a refused request now exits 3.
 

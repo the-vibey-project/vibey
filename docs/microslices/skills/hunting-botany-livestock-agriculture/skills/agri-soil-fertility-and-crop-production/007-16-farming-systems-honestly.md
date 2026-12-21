@@ -1,7 +1,7 @@
 ---
 id: skill-16-farming-systems-honestly-d6ebe78a7f
 purpose: 16 farming systems honestly
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-soil-fertility-and-crop-production/SKILL.md
 requires: ["skill-15-breeding-and-genetics-473c8322af"]
 links: []
 ---

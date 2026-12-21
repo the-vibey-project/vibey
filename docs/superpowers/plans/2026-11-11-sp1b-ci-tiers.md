@@ -88,9 +88,9 @@ full"; four existing meta tests read a literal matrix; an empty `tools` matrix w
 
 **Files:**
 - Create: `.github/ci-areas.toml`, `.github/ci-matrices.toml`
-- Create: `src/vibey_tools/gh/vibey_gh/ci_areas.py`, `src/vibey_tools/gh/vibey_gh/interfaces/ci_areas_interface.py`
-- Modify: `src/vibey_tools/gh/vibey_gh/cli.py` (register both subcommands the way `rulesets` is registered)
-- Test: `src/vibey_tools/gh/test/test_ci_areas.py`
+- Create: `src/vibey/infrastructure/gh/ci_areas.py`, `src/vibey/infrastructure/gh/interfaces/ci_areas_interface.py`
+- Modify: `src/vibey/cli/gh/cli.py` (register both subcommands the way `rulesets` is registered)
+- Test: `tests/infrastructure/gh/test_ci_areas.py`
 
 **Interfaces:**
 - Produces:
@@ -122,14 +122,14 @@ full"; four existing meta tests read a literal matrix; an empty `tools` matrix w
   `tools` PR tier: each of the 7 packages at Python 3.12 on ubuntu (7 rows), filtered to the packages whose
   directory changed; when the `tools` area changed only through a path that no package owns, or the diff is
   `python`-only, the rule is: **a `python`-area-only PR runs all 7 PR-tier rows** (the tenants depend on the
-  root package), a `tools`-area PR runs the rows of the changed packages (a path under `src/vibey_tools/gh`
+  root package), a `tools`-area PR runs the rows of the changed packages (a path under `src/vibey/infrastructure/gh`
   selects `vibey-gh`, and so on; an unowned path under `src/vibey_tools` or `src/vibey_runners` selects all
   7). `postgres-compatibility` PR tier: 14 and 18. `desktop` PR tier: ubuntu only.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_a_docs_only_diff_yields_docs_and_tier_pr` (`["docs/guides/x.md"]`).
   - `test_python_source_yields_python`; `test_a_tenant_path_yields_tools_and_selects_only_its_package_row`
-    (`src/vibey_tools/gh/vibey_gh/x.py` yields the `vibey-gh` row only); `test_a_core_change_yields_vscode_and_app`.
+    (`src/vibey/infrastructure/gh/x.py` yields the `vibey-gh` row only); `test_a_core_change_yields_vscode_and_app`.
   - `test_each_always_full_path_forces_full`, parametrised over every entry of `[full]` and over
     `.github/workflows/ci.yml`, `scripts/x.py`, `.claude/skills/x/SKILL.md`, `package.json`.
   - `test_an_unmapped_file_forces_full_with_a_reason_naming_it`, `test_an_empty_diff_forces_full`.
@@ -141,7 +141,7 @@ full"; four existing meta tests read a literal matrix; an empty `tools` matrix w
   - `test_an_empty_row_set_prints_the_any_output_false_and_no_matrix` (Review Focus 5).
   - `test_the_cli_prints_github_output_lines_and_defaults_to_full_when_git_fails` (fake runner returns
     non-zero: output is the all-full defaults, exit status 0), and `test_the_diff_command_is_three_dot_no_renames_z`.
-- [ ] **Step 2: Run them and confirm they fail** (`cd src/vibey_tools/gh && python -m pytest -q test/test_ci_areas.py`).
+- [ ] **Step 2: Run them and confirm they fail** (`cd src/vibey/infrastructure/gh && python -m pytest -q test/test_ci_areas.py`).
 - [ ] **Step 3: Implement.** Keep the tenant's own gates (read the `vibey-gh` row of `ci.yml`): its static
   gates and coverage floor; every new line is covered.
 - [ ] **Step 4: Run the tenant's suite and static gates as its `ci.yml` row runs them**, ruff on touched files.

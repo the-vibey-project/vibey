@@ -1,7 +1,7 @@
 ---
 id: skill-9-theme-20009ee789
 purpose: 9 theme
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-dialogue-point-of-view-theme-exposition-and-endings/SKILL.md
 requires: ["skill-8-point-of-view-and-narration-ce06830531"]
 links: ["skill-10-exposition-be6e26b823"]
 ---

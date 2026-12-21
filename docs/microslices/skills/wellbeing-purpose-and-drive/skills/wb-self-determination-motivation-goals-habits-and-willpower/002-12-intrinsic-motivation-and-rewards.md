@@ -1,7 +1,7 @@
 ---
 id: skill-12-intrinsic-motivation-and-rewards-bf5ab9aad3
 purpose: 12 intrinsic motivation and rewards
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
 requires: ["skill-11-self-determination-theory-ccfce31a7a"]
 links: ["skill-13-goals-ec87bd181f"]
 ---

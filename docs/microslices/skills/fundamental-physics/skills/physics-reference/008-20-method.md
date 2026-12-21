@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-c7a2a16169
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-reference/SKILL.md
+source: plugins/fundamental-physics/skills/physics-reference/SKILL.md
 requires: ["skill-19-quick-reference-afa00c3f9a"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-dnssec-25e814d0dc
 purpose: 8 dnssec
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
 requires: ["skill-7-attacks-on-dns-fbd7b8c62a"]
 links: ["skill-9-encrypted-dns-936017aa21"]
 ---

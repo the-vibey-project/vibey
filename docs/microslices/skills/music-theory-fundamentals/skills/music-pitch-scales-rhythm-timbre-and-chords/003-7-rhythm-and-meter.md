@@ -1,7 +1,7 @@
 ---
 id: skill-7-rhythm-and-meter-ad6337e660
 purpose: 7 rhythm and meter
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-pitch-scales-rhythm-timbre-and-chords/SKILL.md
 requires: ["skill-6-scales-and-modes-aa027cef12"]
 links: ["skill-8-timbre-07feac625e"]
 ---

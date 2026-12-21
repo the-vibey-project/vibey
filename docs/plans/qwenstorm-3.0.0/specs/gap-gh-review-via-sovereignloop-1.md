@@ -2,7 +2,7 @@
 feat(gh): a review transport that submits the question to sovereignloop through `vibey loop ask`, bounded and labelled
 
 ## Why
-Sub-doctrine 8.c (`src/vibey_tools/gh/docs/doctrines.md:204`) puts every sovereign model call
+Sub-doctrine 8.c (`docs/governance/doctrines.md:204`) puts every sovereign model call
 on the loop's queue; 10.e (`doctrines.md:417`) says the family's own path is used "in CI, and
 in operations". vibey-gh must stay dependency-free (CLAUDE.md; `dependencies = []`) and can
 import neither `vibey` nor `aio-pika`, so it cannot talk to the broker itself. It can run the
@@ -18,7 +18,7 @@ exact now and is tested against a scripted runner. Nothing selects this transpor
 `gap-gh-review-via-sovereignloop-2`.
 
 ## Required behaviour
-1. New `src/vibey_tools/gh/vibey_gh/loop_review_transport.py` (provenance line 1, copied
+1. New `src/vibey/infrastructure/gh/loop_review_transport.py` (provenance line 1, copied
    from `vibey_gh/local_review.py:1`) holds:
    - `DEFAULT_LOOP_COMMAND: tuple[str, ...] = ("vibey", "loop", "ask")`, the declared default
      (12.c; lane `-2` makes it a key).
@@ -49,7 +49,7 @@ exact now and is tested against a scripted runner. Nothing selects this transpor
        `KeyError`; an `answer` that is not a JSON object raises
        `TypeError(f"expected a JSON object, got {type(answer).__name__}")`.
      - It returns `ReviewAnswer(answer, "sovereignloop", f"sovereignloop seat {seat} ({model}), run {run_id}")`.
-2. New `src/vibey_tools/gh/vibey_gh/interfaces/loop_review_transport_interface.py`
+2. New `src/vibey/infrastructure/gh/interfaces/loop_review_transport_interface.py`
    (provenance line 1) declares `LoopAskRunnerInterface` (the `run` above) and
    `LoopReviewTransportInterface(ReviewTransportInterface, Protocol)` with no new members.
 3. `test/fakes.py` gains `class ScriptedLoopAskRunner` (implements `LoopAskRunnerInterface`):
@@ -61,17 +61,17 @@ exact now and is tested against a scripted runner. Nothing selects this transpor
 
 ## Where to change
 - New `vibey_gh/loop_review_transport.py` and
-  `vibey_gh/interfaces/loop_review_transport_interface.py` (under `src/vibey_tools/gh/`).
-- `src/vibey_tools/gh/test/fakes.py`, `test/test_port_parity.py` (append / edit_file).
-- New `src/vibey_tools/gh/test/test_loop_review_transport.py`.
+  `vibey_gh/interfaces/loop_review_transport_interface.py` (under `src/vibey/infrastructure/gh/`).
+- `tests/infrastructure/gh/fakes.py`, `test/test_port_parity.py` (append / edit_file).
+- New `tests/infrastructure/gh/test_loop_review_transport.py`.
 
 ## Acceptance criteria
-- [ ] `grep -rnE "^\s*(import|from) vibey(\s|\.|$)|aio_pika" src/vibey_tools/gh/vibey_gh` prints nothing.
-- [ ] `grep -n "shell=True" src/vibey_tools/gh/vibey_gh/loop_review_transport.py` prints nothing.
+- [ ] `grep -rnE "^\s*(import|from) vibey(\s|\.|$)|aio_pika" src/vibey/infrastructure/gh` prints nothing.
+- [ ] `grep -n "shell=True" src/vibey/infrastructure/gh/loop_review_transport.py` prints nothing.
 - [ ] vibey-gh's suite passes at its floor; black, isort, mypy pass; the ratchet is not raised.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_loop_review_transport.py`:
+`tests/infrastructure/gh/test_loop_review_transport.py`:
 - `test_loop_transport_runs_the_declared_argv` -- the runner saw `["vibey", "loop", "ask", "--model", "gpt-oss:20b", "--system-file", ..., "--user-file", ..., "--schema-file", ..., "--num-ctx", "8192", "--timeout", "600"]` and `timeout == 660`.
 - `test_the_prompt_parts_travel_as_files` -- `seen_files` holds the system text, the user text and `json.dumps(REVIEW_SCHEMA)`.
 - `test_the_answer_names_the_seat` -- stdout `{"answer": {"pass": true}, "loop_id": "sovereignloop", "engine_id": "sovereignloop", "seat": "gpt-oss-20b", "model": "gpt-oss:20b", "run_id": "r1"}` gives `verdict == {"pass": True}`, `route == "sovereignloop"`, `detail == "sovereignloop seat gpt-oss-20b (gpt-oss:20b), run r1"`.
@@ -82,8 +82,8 @@ exact now and is tested against a scripted runner. Nothing selects this transpor
 - `test_transport_satisfies_its_interfaces`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

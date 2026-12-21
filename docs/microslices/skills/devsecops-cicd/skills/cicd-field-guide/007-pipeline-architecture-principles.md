@@ -1,7 +1,7 @@
 ---
 id: skill-pipeline-architecture-principles-0492ed9816
 purpose: pipeline architecture principles
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-gitops-and-progressive-delivery-kubernetes-standard-bbc74c9386"]
 links: ["skill-monorepo-ci-cd-at-scale-15bf54a5c2"]
 ---

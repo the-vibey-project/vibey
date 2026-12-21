@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-48426d6cf8
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-reference/SKILL.md
 requires: ["skill-26-misconceptions-fac101d625"]
 links: ["skill-28-books-6832814b33"]
 ---

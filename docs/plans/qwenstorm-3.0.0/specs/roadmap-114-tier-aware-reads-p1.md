@@ -26,7 +26,7 @@ refuses it (`src/vibey/domain/ledger_record.py:135-140`). So `open` returns rows
 decoded payload once `orm-ledger` has landed). A decode failure is the tier's own error,
 `TierRecordError` (`src/vibey/infrastructure/ledger/tier_manager.py:31-32`). Codecs are pure
 policies, not seams needing a fake (fakes amendment A4, `specs/ADR-test-harness-fakes-amendment.md`).
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) requires the lossless copy;
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) requires the lossless copy;
 9.b (`doctrines.md:349`) the interface beside the class.
 
 ## Required behaviour

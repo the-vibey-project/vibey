@@ -1,7 +1,7 @@
 ---
 id: skill-7-mechanisms-and-kinematics-f0bafc02d5
 purpose: 7 mechanisms and kinematics
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-machine-elements-mechanisms-and-tolerances/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-machine-elements-mechanisms-and-tolerances/SKILL.md
 requires: ["skill-6-machine-elements-a3309a4363"]
 links: ["skill-8-tolerances-and-gd-t-8f6da48d18"]
 ---

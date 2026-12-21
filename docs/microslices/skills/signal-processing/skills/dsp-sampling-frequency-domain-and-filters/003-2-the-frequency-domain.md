@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-frequency-domain-8aebb3502f
 purpose: 2 the frequency domain
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
+source: plugins/signal-processing/skills/dsp-sampling-frequency-domain-and-filters/SKILL.md
 requires: ["skill-1-sampling-and-quantization-cb9dfd8f79"]
 links: ["skill-3-filters-383232bb66"]
 ---

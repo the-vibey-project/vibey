@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-124c73a077
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
 requires: ["skill-25-what-s-live-verified-august-2026-0f070b61ef"]
 links: ["skill-27-books-fca5835763"]
 ---

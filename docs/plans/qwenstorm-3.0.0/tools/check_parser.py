@@ -52,7 +52,7 @@ class CheckParser:
         "grep",
         "git",
     )
-    # "(run in `src/vibey_tools/gh`)" or "(in src/vibey_tools/gh)" -- prose the spec already uses
+    # "(run in `src/vibey/infrastructure/gh`)" or "(in src/vibey/infrastructure/gh)" -- prose the spec already uses
     # in its acceptance criteria, read here and removed before the command is split.
     ANNOTATION = re.compile(r"\(\s*(?:run\s+)?in\s+`?[\w./-]+`?\s*\)")
     # A leading `NAME=value`, the one piece of shell syntax that needs no shell to honour.
@@ -106,7 +106,7 @@ class CheckParser:
         other line becomes a check or lands in the dropped list with its reason, and
         `ready()` holds a lane for any dropped line (10.f: a check that never ran is not a check
         that passed). The silent fourth outcome is what hid 80 subshell lines in 28 specs: lines
-        beginning `(` were skipped with the comments, so `(cd src/vibey_runners/qwen && uv run
+        beginning `(` were skipped with the comments, so `(cd src/vibey/domain/qwenloop && uv run
         python -m pytest -q)` never ran, and harness-T20a and T20c were reported READY on the
         strength of `ruff` alone. A subshell is now a chained line -- its `cd` scoped to itself,
         which is exactly what the parentheses meant -- and a list item is reported, not skipped.
@@ -166,9 +166,9 @@ class CheckParser:
                     segments[-1].append(token)
             # A `cd` ON ITS OWN LINE sets the directory for the block; a `cd` INSIDE a chain sets
             # it for that line alone. Both idioms are in these specs, and CLAUDE.md itself writes
-            # the second as `(cd src/vibey_tools/gh && ...)` -- a subshell, deliberately scoped.
+            # the second as `(cd src/vibey/infrastructure/gh && ...)` -- a subshell, deliberately scoped.
             # Treating a chained `cd` as persistent compounds them, so a spec visiting two tenants
-            # on two lines goes looking for `gh/src/vibey_runners/qwen`; 71 specs lost every check
+            # on two lines goes looking for `gh/src/vibey/domain/qwenloop`; 71 specs lost every check
             # after their first tenant line that way.
             chained = len(segments) > 1 or subshell
             run_from = here
@@ -305,7 +305,7 @@ class CheckParser:
         checks reported "no tests ran" and held the lane, which is a check that runs, reports, and
         means nothing.
 
-        This is the explicit form -- "(run in `src/vibey_tools/gh`)", prose the spec already uses
+        This is the explicit form -- "(run in `src/vibey/infrastructure/gh`)", prose the spec already uses
         in its acceptance criteria. `inside()` reads the other form, the `cd` the block itself
         carries. An annotation on the line is the more specific statement, so it wins.
         """

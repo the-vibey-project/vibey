@@ -1,7 +1,7 @@
 ---
 id: skill-expert-s-diagnostic-questions-8f19f04847
 purpose: expert s diagnostic questions
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-design/SKILL.md
+source: plugins/software-architecture/skills/software-design/SKILL.md
 requires: ["skill-staged-recommendations-4d477ee724"]
 links: ["skill-key-sources-and-authorities-8f45efab91"]
 ---

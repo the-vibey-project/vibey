@@ -1,7 +1,7 @@
 ---
 id: skill-10-infrastructure-systems-5fc62183a1
 purpose: 10 infrastructure systems
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
 requires: ["skill-9-construction-sequencing-dea3bf9a8f"]
 links: []
 ---

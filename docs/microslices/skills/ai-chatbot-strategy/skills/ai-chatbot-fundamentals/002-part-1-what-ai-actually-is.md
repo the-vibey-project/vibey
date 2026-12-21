@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-what-ai-actually-is-93651246a1
 purpose: part 1 what ai actually is
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-core-principle-2dd54967bd"]
 links: ["skill-part-2-the-ai-type-taxonomy-dd42f04795"]
 ---

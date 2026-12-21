@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-7b577945d8
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-reference/SKILL.md
 requires: ["skill-16-case-studies-the-failures-everyone-should-know-7c9cd4dea9"]
 links: ["skill-18-quick-reference-cards-65d850090c"]
 ---

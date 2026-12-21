@@ -1,7 +1,7 @@
 ---
 id: skill-6-neurodivergent-believers-what-the-emerging-theology-says-b0a80e6875
 purpose: 6 neurodivergent believers what the emerging theology says
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-5-spiritual-disciplines-as-means-of-grace-3f6796fd88"]
 links: ["skill-7-what-the-clinical-evidence-shows-bc15f4ab46"]
 ---

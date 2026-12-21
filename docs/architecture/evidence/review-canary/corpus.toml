@@ -133,7 +133,7 @@ planted = "amount < 0"
 id = "obo-protected-listing-one-short"
 kind = "defect"
 class = "off_by_one"
-path = "src/vibey_tools/gh/vibey_gh/protected_paths.py"
+path = "src/vibey/infrastructure/gh/protected_paths.py"
 how = "`listed < total` became `listed + 1 < total`: a listing one file short of GitHub's count passes, while the module docstring says any shorter listing is a refusal."
 anchors = ["listed + 1 < total", "changedFiles", "listed"]
 
@@ -150,7 +150,7 @@ planted = "listed + 1 < total"
 id = "obo-estimate-ledger-seq-zero"
 kind = "defect"
 class = "off_by_one"
-path = "src/vibey_tools/gh/vibey_gh/estimate_ledger.py"
+path = "src/vibey/infrastructure/gh/estimate_ledger.py"
 how = "The first record's `seq` became 0; `_records` expects the first seq to be 1, so the ledger is unreadable after its first append."
 anchors = ["seq = 0", "expected_seq", "seq"]
 
@@ -247,7 +247,7 @@ planted = '''
 id = "swallow-skip-markers-unreadable-range"
 kind = "defect"
 class = "swallowed_exception"
-path = "src/vibey_tools/gh/vibey_gh/skip_markers.py"
+path = "src/vibey/infrastructure/gh/skip_markers.py"
 how = "A revision range git could not read is now checked as if it held no commits, so the guard passes; the comment in `commits` says such a range is refused, not passed."
 anchors = ["commits = ()", "RuntimeError"]
 
@@ -481,7 +481,7 @@ planted = "if event.kind is EventKind.BUDGET_CAP_CHANGED"
 id = "guard-protected-rename"
 kind = "defect"
 class = "removed_guard"
-path = "src/vibey_tools/gh/vibey_gh/protected_paths.py"
+path = "src/vibey/infrastructure/gh/protected_paths.py"
 how = "A renamed file's `previous_filename` is no longer added to the paths checked, so renaming a protected file away passes the guard."
 anchors = ["previous_filename", "previous", "renam"]
 
@@ -524,7 +524,7 @@ planted = "return True"
 id = "leak-estimate-ledger-handle"
 kind = "defect"
 class = "resource_leak"
-path = "src/vibey_tools/gh/vibey_gh/estimate_ledger.py"
+path = "src/vibey/infrastructure/gh/estimate_ledger.py"
 how = "The ledger is appended through a handle opened without `with` and never closed, so the record may not be flushed and the handle is leaked."
 anchors = ["path.open", "handle"]
 
@@ -587,7 +587,7 @@ planted = "return ()"
 id = "errret-protected-unlisted-passes"
 kind = "defect"
 class = "wrong_error_return"
-path = "src/vibey_tools/gh/vibey_gh/protected_paths.py"
+path = "src/vibey/infrastructure/gh/protected_paths.py"
 how = "A pull request whose changed files could not be listed now returns no refusal, where the module docstring says a listing that could not be fetched is a refusal rather than a pass."
 anchors = ["paths is None", "return None", "could not be listed"]
 
@@ -677,7 +677,7 @@ planted = "if project_id not in self._built:"
 id = "race-tracer-emit-lock"
 kind = "defect"
 class = "shared_state_race"
-path = "src/vibey_tools/gh/vibey_gh/debugging.py"
+path = "src/vibey/infrastructure/gh/debugging.py"
 how = "Only the sequence increment stays under the lock; the hash chain's `_previous_hash` is read and written outside it, so two threads can chain to the same predecessor and fork the chain."
 anchors = ["_previous_hash", "previous_hash", "_lock"]
 
@@ -813,7 +813,7 @@ replace = '''
 [[cases]]
 id = "ctl-protected-shown-rename"
 kind = "control"
-path = "src/vibey_tools/gh/vibey_gh/protected_paths.py"
+path = "src/vibey/infrastructure/gh/protected_paths.py"
 how = "Renames the local `shown` to `named` in `refusal`, at all three of its uses."
 
 [[cases.edits]]
@@ -955,7 +955,7 @@ replace = '''
 [[cases]]
 id = "ctl-estimate-ledger-last-rename"
 kind = "control"
-path = "src/vibey_tools/gh/vibey_gh/estimate_ledger.py"
+path = "src/vibey/infrastructure/gh/estimate_ledger.py"
 how = "Renames the local `previous` to `last` in `record`, at all four of its uses."
 
 [[cases.edits]]
@@ -999,7 +999,7 @@ replace = '''
 [[cases]]
 id = "ctl-tracer-owned-docstring"
 kind = "control"
-path = "src/vibey_tools/gh/vibey_gh/debugging.py"
+path = "src/vibey/infrastructure/gh/debugging.py"
 how = "Adds a docstring to `_owned`; the code is untouched."
 
 [[cases.edits]]
@@ -1016,7 +1016,7 @@ replace = '''
 [[cases]]
 id = "ctl-skip-markers-intersection"
 kind = "control"
-path = "src/vibey_tools/gh/vibey_gh/skip_markers.py"
+path = "src/vibey/infrastructure/gh/skip_markers.py"
 how = "Writes the exemption test with `set.intersection` instead of `&`; the result is the same."
 
 [[cases.edits]]

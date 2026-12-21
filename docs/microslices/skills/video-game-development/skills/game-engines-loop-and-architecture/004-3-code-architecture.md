@@ -1,7 +1,7 @@
 ---
 id: skill-3-code-architecture-cb4275d87e
 purpose: 3 code architecture
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
+source: plugins/video-game-development/skills/game-engines-loop-and-architecture/SKILL.md
 requires: ["skill-2-the-game-loop-52f0d8cfc2"]
 links: []
 ---

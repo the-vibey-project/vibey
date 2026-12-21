@@ -9,7 +9,7 @@ The operator decided that 3.0.0 is a breaking release. ADR-0028 and ADR-0037 say
 - #316 (`chore(release): 3.0.0`) is held as a draft;
 - #393 and PR #394 cover version derivation only (`issue-audit/gaps.md` L10, lines 608-617).
 
-Nothing states what 3.0.0 must contain. Under 10.f (`src/vibey_tools/gh/docs/doctrines.md:419`)
+Nothing states what 3.0.0 must contain. Under 10.f (`docs/governance/doctrines.md:419`)
 "a verdict is not completion": this checklist is the evidence list. Its queue dependencies make
 the storm hold it until the lanes it names are integrated, and a human ticks the rest.
 

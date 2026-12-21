@@ -1,7 +1,7 @@
 ---
 id: skill-14-ripple-s-products-66f3b14029
 purpose: 14 ripple s products
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-ripple-xrp-ledger-and-honest-assessment/SKILL.md
 requires: ["skill-13-xrp-ledger-mechanics-ecbc89d9a0"]
 links: ["skill-15-legal-status-2f86d5ae00"]
 ---

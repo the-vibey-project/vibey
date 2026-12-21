@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-1cefc60924
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
 requires: ["skill-28-quick-reference-633c11751a"]
 links: []
 ---

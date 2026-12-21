@@ -1,7 +1,7 @@
 ---
 id: skill-node-pool-design-08e852584a
 purpose: node pool design
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-aks-security-hardening-eccb2957dc"]
 links: ["skill-upgrade-strategy-6b3449855a"]
 ---

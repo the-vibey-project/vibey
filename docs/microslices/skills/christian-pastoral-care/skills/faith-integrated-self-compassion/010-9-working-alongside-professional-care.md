@@ -1,7 +1,7 @@
 ---
 id: skill-9-working-alongside-professional-care-051b90a7ee
 purpose: 9 working alongside professional care
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-8-where-the-evidence-runs-out-b7de0fe741"]
 links: ["skill-10-how-this-goes-wrong-pastoral-failure-modes-37bb9cf2d4"]
 ---

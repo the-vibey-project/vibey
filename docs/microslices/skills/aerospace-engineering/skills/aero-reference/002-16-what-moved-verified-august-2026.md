@@ -1,7 +1,7 @@
 ---
 id: skill-16-what-moved-verified-august-2026-ef39e0a7a4
 purpose: 16 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-reference/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-reference/SKILL.md
 requires: ["skill-15-misconceptions-b7d82ed609"]
 links: ["skill-17-numbers-87f8215675"]
 ---

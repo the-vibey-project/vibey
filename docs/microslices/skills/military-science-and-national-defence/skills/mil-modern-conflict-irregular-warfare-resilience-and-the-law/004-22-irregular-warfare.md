@@ -1,7 +1,7 @@
 ---
 id: skill-22-irregular-warfare-3916cee5b7
 purpose: 22 irregular warfare
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-modern-conflict-irregular-warfare-resilience-and-the-law/SKILL.md
 requires: ["skill-21-information-operations-78e3f1b4a2"]
 links: ["skill-23-total-defence-and-societal-resilience-842176c14a"]
 ---

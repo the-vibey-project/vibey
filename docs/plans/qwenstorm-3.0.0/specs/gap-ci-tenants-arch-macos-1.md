@@ -2,7 +2,7 @@
 ci: every tenant's floor row also runs on macOS
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) binds the whole family, not only
+8.h (`docs/governance/doctrines.md:326-333`) binds the whole family, not only
 `src/vibey`. The `tools` matrix (`.github/workflows/ci.yml:195-690`) runs every tenant on Ubuntu,
 except codexloop, which also has macOS rows for 3.12–3.14 (`:405-440`; `issue-audit/gaps.md` F3).
 A row runs on another OS by naming `os` (`runs-on: ${{ matrix.os || 'ubuntu-latest' }}`,

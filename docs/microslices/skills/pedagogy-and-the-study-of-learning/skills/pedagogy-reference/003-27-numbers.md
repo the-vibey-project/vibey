@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-370620b83c
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
 requires: ["skill-26-misconceptions-d0811fd022"]
 links: ["skill-28-books-and-sources-448b4d2734"]
 ---

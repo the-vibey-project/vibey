@@ -1,7 +1,7 @@
 ---
 id: skill-8-runtime-systems-4d2b38aeb9
 purpose: 8 runtime systems
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-runtimes-interpreters-and-jits/SKILL.md
+source: plugins/programming-language-development/skills/language-runtimes-interpreters-and-jits/SKILL.md
 requires: []
 links: ["skill-9-interpreters-and-jits-e5f546a950"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-livestock-nutrition-de922cadda
 purpose: 18 livestock nutrition
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
 requires: ["skill-17-ruminant-digestion-e9d4cd5215"]
 links: ["skill-19-reproduction-f82616dcf8"]
 ---

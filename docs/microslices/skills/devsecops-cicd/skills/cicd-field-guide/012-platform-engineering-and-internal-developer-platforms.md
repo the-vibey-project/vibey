@@ -1,7 +1,7 @@
 ---
 id: skill-platform-engineering-and-internal-developer-platforms-c5e6326e9d
 purpose: platform engineering and internal developer platforms
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-ai-assisted-ci-cd-5e66af1cce"]
 links: ["skill-iac-in-pipelines-3b733bb3b9"]
 ---

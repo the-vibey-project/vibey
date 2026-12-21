@@ -1,7 +1,7 @@
 ---
 id: skill-control-plane-vs-data-plane-the-1-production-incident-source-858cc7ef54
 purpose: control plane vs data plane the 1 production incident source
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-the-four-pillars-4289b75200"]
 links: ["skill-scope-hierarchy-and-inheritance-fbbd4ac8ec"]
 ---

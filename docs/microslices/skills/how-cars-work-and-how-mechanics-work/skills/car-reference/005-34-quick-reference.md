@@ -1,7 +1,7 @@
 ---
 id: skill-34-quick-reference-c954abca9c
 purpose: 34 quick reference
-source: src/vibey_tools/skills/plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
+source: plugins/how-cars-work-and-how-mechanics-work/skills/car-reference/SKILL.md
 requires: ["skill-33-books-and-resources-2d89a3116f"]
 links: ["skill-35-method-4e411f26a1"]
 ---

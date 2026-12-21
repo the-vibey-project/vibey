@@ -3,7 +3,7 @@ feat(bootstrap): vibey_bootstrap.amqp declares an exclusive lease, with an in-me
 
 ## Why
 Draft ADR-0047 §1 (`specs/ADR-surface-lanes.md`) enforces "one instance per surface per
-deployment" (sub-doctrine 8.f, `src/vibey_tools/gh/docs/doctrines.md`, and 8.c's "a restart,
+deployment" (sub-doctrine 8.f, `docs/governance/doctrines.md`, and 8.c's "a restart,
 never a second copy") with a **broker lease**: the lane first declares an exclusive,
 auto-delete queue `<prefix>.surface.<name>.lock`; RabbitMQ lets only one connection own an
 exclusive queue. `x-single-active-consumer` cannot do this, because it is per queue and a lane
@@ -59,11 +59,11 @@ can land in separate lanes without breaking either (ADR-0047 lane S07, part 2).
 4. No `aio_pika` import in either new module.
 
 ## Where to change
-- New `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/lease_interface.py`,
-  `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory_lease.py`.
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/__init__.py`,
-  `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/__init__.py` (exports only).
-- New `src/vibey_tools/bootstrap/test/amqp/test_memory_lease.py`.
+- New `src/vibey/infrastructure/bootstrap/amqp/interfaces/lease_interface.py`,
+  `src/vibey/infrastructure/bootstrap/amqp/memory_lease.py`.
+- `src/vibey/infrastructure/bootstrap/amqp/interfaces/__init__.py`,
+  `src/vibey/infrastructure/bootstrap/amqp/__init__.py` (exports only).
+- New `tests/infrastructure/bootstrap/amqp/test_memory_lease.py`.
 - No `pyproject.toml` change: both modules are inside packages R04 already lists.
 
 ## Acceptance criteria
@@ -71,7 +71,7 @@ can land in separate lanes without breaking either (ADR-0047 lane S07, part 2).
 - [ ] `simulate_loss()` makes `is_lost()` true and `wait_lost()` return; `release()` does neither.
 - [ ] `close()` frees every name it held.
 - [ ] `isinstance(InMemoryAmqpLeases(), AmqpLeasesInterface)` and the lease satisfies `AmqpLeaseInterface`.
-- [ ] `grep -n aio_pika src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory_lease.py` prints nothing.
+- [ ] `grep -n aio_pika src/vibey/infrastructure/bootstrap/amqp/memory_lease.py` prints nothing.
 - [ ] The tenant keeps its 100% line floor; mypy and bandit pass.
 
 ## Tests to write first (TDD)
@@ -86,9 +86,9 @@ can land in separate lanes without breaking either (ADR-0047 lane S07, part 2).
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
 
 ## Out of scope
@@ -106,7 +106,7 @@ can land in separate lanes without breaking either (ADR-0047 lane S07, part 2).
   - Line 1 of every new file is the provenance comment, copied byte-for-byte from a sibling.
   - No `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`.
   - The default run needs no broker.
-  - If `src/vibey_tools/bootstrap/test/fakes/registry.py` exists, register
+  - If `tests/infrastructure/bootstrap/fakes/registry.py` exists, register
     `AmqpLeasesInterface → InMemoryAmqpLeases` there.
 
 ## Hard repository rules (always)

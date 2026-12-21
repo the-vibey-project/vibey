@@ -1,7 +1,7 @@
 ---
 id: skill-8-practical-whole-farm-workflow-286914223d
 purpose: 8 practical whole farm workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/land-water-air-management-and-agriculture-research/SKILL.md
 requires: ["skill-7-common-myths-c8c3c0ae6c"]
 links: ["skill-bottom-line-21b6cd91a2"]
 ---

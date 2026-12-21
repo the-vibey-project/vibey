@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-e7ca008a97
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: ["skill-overview-ab1f7be35d"]
 links: ["skill-input-schema-6952f9cd32"]
 ---

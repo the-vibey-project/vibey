@@ -1,7 +1,7 @@
 ---
 id: skill-14-ratio-analysis-1b0306ed89
 purpose: 14 ratio analysis
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
 requires: ["skill-13-the-judgement-heavy-areas-95eb0eb54a"]
 links: []
 ---

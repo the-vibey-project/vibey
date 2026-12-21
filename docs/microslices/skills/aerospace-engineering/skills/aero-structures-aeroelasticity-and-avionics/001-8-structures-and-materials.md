@@ -1,7 +1,7 @@
 ---
 id: skill-8-structures-and-materials-771f1c25fe
 purpose: 8 structures and materials
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
 requires: []
 links: ["skill-9-aeroelasticity-2131fc5f83"]
 ---

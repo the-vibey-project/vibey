@@ -1,7 +1,7 @@
 ---
 id: skill-20-quick-reference-120508fb46
 purpose: 20 quick reference
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
 requires: ["skill-19-books-833b1640c7"]
 links: ["skill-21-method-40775a2f20"]
 ---

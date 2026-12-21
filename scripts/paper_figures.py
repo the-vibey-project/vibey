@@ -84,15 +84,15 @@ DEFAULT_REMOTE = "origin"
 # from the source directory alone would credit it with no tests at all.
 PACKAGES: tuple[tuple[str, str, str], ...] = (
     ("vibey", "src/vibey", ""),
-    ("vibey-gh", "src/vibey_tools/gh", "src/vibey_tools/gh"),
-    ("claudeloop", "src/vibey_runners/claude", "src/vibey_runners/claude"),
-    ("vibey-bootstrap", "src/vibey_tools/bootstrap", "src/vibey_tools/bootstrap"),
+    ("vibey-gh", "src/vibey/infrastructure/gh", "src/vibey/infrastructure/gh"),
+    ("claudeloop", "src/vibey/domain/claudeloop", "src/vibey/domain/claudeloop"),
+    ("vibey-bootstrap", "src/vibey/infrastructure/bootstrap", "src/vibey/infrastructure/bootstrap"),
     ("agyloop", "src/vibey_runners/agy", "src/vibey_runners/agy"),
-    ("codexloop", "src/vibey_runners/codex", "src/vibey_runners/codex"),
+    ("codexloop", "src/vibey/domain/codexloop", "src/vibey/domain/codexloop"),
     ("cursorloop", "src/vibey_runners/cursor", "src/vibey_runners/cursor"),
-    ("qwenloop", "src/vibey_runners/qwen", "src/vibey_runners/qwen"),
-    ("vibey-skills", "src/vibey_tools/skills", "src/vibey_tools/skills"),
-    ("runners-common", "src/vibey_runners/common", "src/vibey_runners/common"),
+    ("qwenloop", "src/vibey/domain/qwenloop", "src/vibey/domain/qwenloop"),
+    ("vibey-skills", "src/vibey/infrastructure/skills", "src/vibey/infrastructure/skills"),
+    ("runners-common", "src/vibey/capabilities/runners", "src/vibey/capabilities/runners"),
 )
 LAYERS: tuple[str, ...] = ("domain", "application", "infrastructure", "cli", "tui")
 _MARKER = re.compile(

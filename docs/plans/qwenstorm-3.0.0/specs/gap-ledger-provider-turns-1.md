@@ -2,7 +2,7 @@
 feat(engines): the local-model chat client reports every exchange, with tokens and timings, through a declared turn seam
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) asks for "every … turn … cost,
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) asks for "every … turn … cost,
 measurement" in the ledger, and 8.g (`:316`) for every model's latency and throughput. The
 sovereign DESIGN provider (`QwenloopDesignProvider`,
 `src/vibey/infrastructure/engines/qwenloop_design.py:177-363`), the DECOMPOSE producer

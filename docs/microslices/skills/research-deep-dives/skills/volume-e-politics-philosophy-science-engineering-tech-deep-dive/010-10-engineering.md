@@ -1,7 +1,7 @@
 ---
 id: skill-10-engineering-9120291739
 purpose: 10 engineering
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-9-mathematics-f75ef4ed8d"]
 links: ["skill-11-technology-and-sociotechnical-systems-eff82476fe"]
 ---

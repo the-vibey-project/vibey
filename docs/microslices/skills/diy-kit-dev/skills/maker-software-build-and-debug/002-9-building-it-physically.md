@@ -1,7 +1,7 @@
 ---
 id: skill-9-building-it-physically-ef13a49de0
 purpose: 9 building it physically
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-software-build-and-debug/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-software-build-and-debug/SKILL.md
 requires: ["skill-8-the-software-layer-7bd50055ad"]
 links: ["skill-10-debugging-hardware-a011fcbc60"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-3-the-ml-deep-learning-transformer-hierarchy-768f8ab713
 purpose: part 3 the ml deep learning transformer hierarchy
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-2-the-ai-type-taxonomy-dd42f04795"]
 links: ["skill-part-4-datasets-and-how-ai-learns-e1ca61186b"]
 ---

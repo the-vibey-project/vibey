@@ -1,7 +1,7 @@
 ---
 id: skill-rest-101447aef9
 purpose: rest
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-event-driven-architecture-eda-6a62bd0f75"]
 links: ["skill-grpc-597c16112c"]
 ---

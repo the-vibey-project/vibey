@@ -1,7 +1,7 @@
 ---
 id: skill-7-manoeuvre-attrition-and-decision-cycles-8a51304153
 purpose: 7 manoeuvre attrition and decision cycles
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-levels-of-war-principles-and-decision-cycles/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-levels-of-war-principles-and-decision-cycles/SKILL.md
 requires: ["skill-6-principles-and-their-limits-4bbc930997"]
 links: []
 ---

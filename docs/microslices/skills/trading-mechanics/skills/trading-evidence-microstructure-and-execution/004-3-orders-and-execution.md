@@ -1,7 +1,7 @@
 ---
 id: skill-3-orders-and-execution-5496ed9e8c
 purpose: 3 orders and execution
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-evidence-microstructure-and-execution/SKILL.md
+source: plugins/trading-mechanics/skills/trading-evidence-microstructure-and-execution/SKILL.md
 requires: ["skill-2-market-microstructure-b495fd3d10"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-stakeholder-analysis-1398bb22b6
 purpose: stakeholder analysis
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-right-sizing-the-method-6d309c5ac8"]
 links: ["skill-elicitation-techniques-b12fcc9423"]
 ---

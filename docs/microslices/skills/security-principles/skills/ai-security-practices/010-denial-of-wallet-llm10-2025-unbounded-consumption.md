@@ -1,7 +1,7 @@
 ---
 id: skill-denial-of-wallet-llm10-2025-unbounded-consumption-0370c770f1
 purpose: denial of wallet llm10 2025 unbounded consumption
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-secrets-management-for-ai-services-7902448662"]
 links: ["skill-critical-next-js-react-cves-2025-2026-64d6893eaf"]
 ---

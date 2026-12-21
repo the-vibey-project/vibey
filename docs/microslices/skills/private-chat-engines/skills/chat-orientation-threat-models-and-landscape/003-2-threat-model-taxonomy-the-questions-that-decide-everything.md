@@ -1,7 +1,7 @@
 ---
 id: skill-2-threat-model-taxonomy-the-questions-that-decide-everything-418ce14054
 purpose: 2 threat model taxonomy the questions that decide everything
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
+source: plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
 requires: ["skill-1-the-three-architectural-families-fe4009a21b"]
 links: ["skill-3-comparison-matrix-state-of-play-september-2026-a3e3c8bc93"]
 ---

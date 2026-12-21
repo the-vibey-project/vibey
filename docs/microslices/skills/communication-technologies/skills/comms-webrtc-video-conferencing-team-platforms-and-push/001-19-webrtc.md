@@ -1,7 +1,7 @@
 ---
 id: skill-19-webrtc-b2b3250114
 purpose: 19 webrtc
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
+source: plugins/communication-technologies/skills/comms-webrtc-video-conferencing-team-platforms-and-push/SKILL.md
 requires: []
 links: ["skill-20-video-conferencing-architecture-11aa124103"]
 ---

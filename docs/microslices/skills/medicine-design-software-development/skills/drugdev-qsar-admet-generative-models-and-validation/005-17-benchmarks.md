@@ -1,7 +1,7 @@
 ---
 id: skill-17-benchmarks-91610af8a3
 purpose: 17 benchmarks
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-qsar-admet-generative-models-and-validation/SKILL.md
 requires: ["skill-16-active-learning-and-the-dmta-loop-fe0fe4522c"]
 links: ["skill-18-validation-that-means-something-690a6577ef"]
 ---

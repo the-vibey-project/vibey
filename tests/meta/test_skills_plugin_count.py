@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The root pages' "the N skills plugins" matches vibey-skills' catalogue.
 
-vibey-skills polices its own counts (`src/vibey_tools/skills/tests/test_catalogue_counts.py`),
+vibey-skills polices its own counts (`tests/infrastructure/skills/test_catalogue_counts.py`),
 but the repository's README and docs index say it too, and nothing read them: when #1430
 merged develop, a resolution that kept one side of README.md wholesale put "the 138 skills
 plugins" back over #1433's 141, and nothing noticed. This is the check that says so.

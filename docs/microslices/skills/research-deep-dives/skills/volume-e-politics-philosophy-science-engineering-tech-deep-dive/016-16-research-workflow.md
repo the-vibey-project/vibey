@@ -1,7 +1,7 @@
 ---
 id: skill-16-research-workflow-64070c4cf8
 purpose: 16 research workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-15-common-errors-3cc7c18129"]
 links: ["skill-core-sources-5bb6b30877"]
 ---

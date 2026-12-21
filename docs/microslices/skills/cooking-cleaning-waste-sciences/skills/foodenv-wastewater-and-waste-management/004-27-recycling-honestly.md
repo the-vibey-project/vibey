@@ -1,7 +1,7 @@
 ---
 id: skill-27-recycling-honestly-9b14b55416
 purpose: 27 recycling honestly
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
 requires: ["skill-26-landfills-f0bc969f6a"]
 links: ["skill-28-composting-and-organics-0aac2f94ca"]
 ---

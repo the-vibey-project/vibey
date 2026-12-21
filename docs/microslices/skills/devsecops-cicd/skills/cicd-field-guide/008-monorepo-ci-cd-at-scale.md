@@ -1,7 +1,7 @@
 ---
 id: skill-monorepo-ci-cd-at-scale-15bf54a5c2
 purpose: monorepo ci cd at scale
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-pipeline-architecture-principles-0492ed9816"]
 links: ["skill-testing-in-ci-cd-43013e4028"]
 ---

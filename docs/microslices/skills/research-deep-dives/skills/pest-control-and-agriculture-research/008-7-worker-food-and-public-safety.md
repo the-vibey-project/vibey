@@ -1,7 +1,7 @@
 ---
 id: skill-7-worker-food-and-public-safety-bf8e423444
 purpose: 7 worker food and public safety
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-6-ecology-and-tradeoffs-3a57c5b2a6"]
 links: ["skill-8-technology-and-data-fde96fa681"]
 ---

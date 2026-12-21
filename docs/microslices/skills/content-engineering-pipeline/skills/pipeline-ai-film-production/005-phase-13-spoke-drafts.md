@@ -1,7 +1,7 @@
 ---
 id: skill-phase-13-spoke-drafts-17ed6a9612
 purpose: phase 13 spoke drafts
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: ["skill-phase-12-spoke-architecture-049156b3b8"]
 links: ["skill-your-governing-postulates-b521fef074"]
 ---

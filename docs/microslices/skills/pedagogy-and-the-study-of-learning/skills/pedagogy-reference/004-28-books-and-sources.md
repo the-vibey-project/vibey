@@ -1,7 +1,7 @@
 ---
 id: skill-28-books-and-sources-448b4d2734
 purpose: 28 books and sources
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-reference/SKILL.md
 requires: ["skill-27-numbers-370620b83c"]
 links: ["skill-29-quick-reference-e04fe858c1"]
 ---

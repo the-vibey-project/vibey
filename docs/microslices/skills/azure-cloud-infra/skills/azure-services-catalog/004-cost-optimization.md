@@ -1,7 +1,7 @@
 ---
 id: skill-cost-optimization-35c90c4630
 purpose: cost optimization
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-ai-microsoft-foundry-145aa80e22"]
 links: ["skill-iac-bicep-vs-terraform-ad7efc1807"]
 ---

@@ -144,7 +144,7 @@ vibey never looks up your location over the internet. It keeps the answer for a 
 drops it at once if your time zone changes. If it cannot place your machine at all,
 `vibey doctor` says FAIL and the fixed times apply: Friday 14:00 to Saturday 23:00 local,
 widened. The code is
-[`vibey_gh/sabbath_location.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/vibey_gh/sabbath_location.py).
+[`vibey_gh/sabbath_location.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/sabbath_location.py).
 
 ## Turning it off for one run
 

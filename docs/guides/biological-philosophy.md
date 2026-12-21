@@ -20,7 +20,7 @@ The research paper does not rely on this philosophy and does not argue for it: i
 as a scoreboard, in its Discussion, and points here for the rest. The decision behind this page is
 [ADR-0041](../architecture/decisions/0041-software-organisms-alive-in-the-digital-realm.md), and
 its conduct rule is sub-doctrine 9.d in
-[the governance canon](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md).
+[the governance canon](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md).
 
 ## The lesson
 
@@ -160,7 +160,7 @@ to its last sound state.
 
 The local runner's storm mode asks for this directly: every item's verdict carries a
 `composition` field saying whether the item is an atom, part of a chemical structure or part of an
-organism (`src/vibey_runners/qwen/src/qwenloop/application/storm.py`).
+organism (`src/vibey/application/qwenloop/storm.py`).
 
 ## Biodigitology
 
@@ -175,8 +175,8 @@ that supplies the observations; Biodigitology is the study that interprets them.
 The project's governance canon records Adam Matthew Steinberger as the "World's First
 Biodigitologist": a project-origin designation crediting him with coining the term and beginning
 the study here (sub-doctrine 9.d's terminology note in
-[`doctrines.md`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md),
-and [`constitution.md`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md)).
+[`doctrines.md`](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md),
+and [`constitution.md`](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md)).
 It records authorship and priority within this corpus only. The canon itself says it is not an
 externally adjudicated worldwide priority claim, and no outside body has assessed it.
 

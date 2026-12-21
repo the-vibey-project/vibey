@@ -5,9 +5,9 @@ feat(gh): `vibey-gh doctor` warns by name when origin is a hosted forge but no `
 Issue #138 (rewrite: `issue-audit/updates/138.md`, "Proposed child issues" 2 and Scope 6: "GitHub
 adopters get a clear migration: declare `[platform] kind = "github"`. `vibey-gh check` warns
 loudly when a repository's origin is on a hosted forge but no `[platform]` is declared").
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) made Forgejo the default forge
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) made Forgejo the default forge
 and GitHub/GitLab declared-only, so vibey-gh ADR 0002 flipped the default kind to `forgejo`
-(`src/vibey_tools/gh/vibey_gh/config.py:288`, `kind: str = ForgeKind.FORGEJO.value`). An adopter
+(`src/vibey/infrastructure/gh/config.py:288`, `kind: str = ForgeKind.FORGEJO.value`). An adopter
 on GitHub with no `[platform]` table is now silently driven as a self-hosted Forgejo at
 `forgejo.local`; `specs/forge-adapter.md` appendix item 1 names this rollout break. Nothing
 detects it today: `doctor.diagnose` (`vibey_gh/doctor.py:260-270`) runs five checks, none about
@@ -64,13 +64,13 @@ one; the selector's subprocess path is left alone. The gaps.md §L6 lane adds a 
      ("an adopter on a hosted forge with no `[platform]` is driven as Forgejo").
 
 ## Where to change
-- New: `src/vibey_tools/gh/vibey_gh/git_origin.py`,
-  `src/vibey_tools/gh/vibey_gh/interfaces/git_origin_reader_interface.py` (provenance header from
+- New: `src/vibey/infrastructure/gh/git_origin.py`,
+  `src/vibey/infrastructure/gh/interfaces/git_origin_reader_interface.py` (provenance header from
   `interfaces/text_file_reader_interface.py:1`).
 - Edit: `vibey_gh/config.py` (`PlatformConfig`, loader), `vibey_gh/doctor.py`
   (`_check_platform_declared`, `diagnose`). Use `edit_file`.
-- Tests: append to `src/vibey_tools/gh/test/test_doctor.py` (use its `_repo` helper,
-  `test_doctor.py:19-22`); new `src/vibey_tools/gh/test/test_git_origin.py`.
+- Tests: append to `tests/infrastructure/gh/test_doctor.py` (use its `_repo` helper,
+  `test_doctor.py:19-22`); new `tests/infrastructure/gh/test_git_origin.py`.
 
 ## Acceptance criteria
 - [ ] A repository whose origin is `git@github.com:o/r.git` and whose `.vibey-gh.toml` has no
@@ -83,7 +83,7 @@ one; the selector's subprocess path is left alone. The gaps.md §L6 lane adds a 
 - [ ] vibey-gh's suite passes with its 100% branch floor; black, isort, mypy and ruff are clean.
 
 ## Tests to write first (TDD)
-`src/vibey_tools/gh/test/test_git_origin.py` (uses real `git init` / `git remote add` in
+`tests/infrastructure/gh/test_git_origin.py` (uses real `git init` / `git remote add` in
 `tmp_path` as `test_platform.py:250-277` does, and a dict-backed fake
 `TextFileReaderInterface` for the unreadable cases):
 - `test_the_origin_url_is_read_from_the_git_config_file`
@@ -94,7 +94,7 @@ one; the selector's subprocess path is left alone. The gaps.md §L6 lane adds a 
 - `test_the_host_is_taken_from_url_and_scp_forms` — `https://github.com/o/r.git` → `github.com`,
   `ssh://git@GitLab.com:22/o/r` → `gitlab.com`, `git@bitbucket.org:o/r.git` → `bitbucket.org`,
   `/local/path` → `""`.
-Append to `src/vibey_tools/gh/test/test_doctor.py`:
+Append to `tests/infrastructure/gh/test_doctor.py`:
 - `test_an_undeclared_platform_on_a_hosted_origin_is_named`
 - `test_a_declared_platform_is_not_warned_about`
 - `test_a_self_hosted_or_absent_origin_is_not_warned_about`
@@ -103,9 +103,9 @@ Append to `src/vibey_tools/gh/test/test_doctor.py`:
   → not warned, because the list replaced the default; `PlatformConfig(hosted_origin_hosts=("bad host",))` raises)
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_git_origin.py test/test_doctor.py test/test_platform.py
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_git_origin.py test/test_doctor.py test/test_platform.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

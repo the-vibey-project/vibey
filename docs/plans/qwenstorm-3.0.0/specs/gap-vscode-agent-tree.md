@@ -10,7 +10,7 @@ CLAUDE.md's "Agent-surface maintenance" rule keeps four mirrored trees of the pr
 `vibey-releasing`, `vibey-testing`. ADR-0046 §8 (`specs/ADR-two-loops.md`) adds a VS Code
 adapter to both loops, and an agent driven through VS Code receives none of this guidance and
 no SD-01, which SD-01 §8 requires of "every agent it governs" (7.b,
-`src/vibey_tools/gh/docs/doctrines.md:80`).
+`docs/governance/doctrines.md:80`).
 
 **Decision: this lane is gated, not keyed.** The directory an agent extension reads its rules
 from, and the file format, belong to the extension, and the extension is not chosen until

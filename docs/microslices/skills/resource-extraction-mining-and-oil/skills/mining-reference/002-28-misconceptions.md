@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-f03ed0ae90
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
 requires: ["skill-27-what-s-live-checked-august-2026-beafc02615"]
 links: ["skill-29-numbers-50b477e6d8"]
 ---

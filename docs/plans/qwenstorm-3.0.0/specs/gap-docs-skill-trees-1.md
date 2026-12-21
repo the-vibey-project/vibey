@@ -8,7 +8,7 @@ Postgres**"; `:86-96` says db tests run against real Postgres "never mocked" wit
 opt-in tier; nothing mentions `vibey test`, the harness queue or the fake registry. After
 `fakes-ci-no-services`, the default tier needs no service (`pyproject.toml` `addopts` excludes
 `integration`), and after `harness-T28-route-flip` a root pytest run is a harness request
-(8.e, `src/vibey_tools/gh/docs/doctrines.md:271-292`; ADR-0045 and its amendment).
+(8.e, `docs/governance/doctrines.md:271-292`; ADR-0045 and its amendment).
 
 The skill lives in four trees that must say the same thing (CLAUDE.md, "Agent-surface
 maintenance"): `.claude/skills/vibey-testing/SKILL.md`, `.agents/skills/vibey-testing/SKILL.md`,

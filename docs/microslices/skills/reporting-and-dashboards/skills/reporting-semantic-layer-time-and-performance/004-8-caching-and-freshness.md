@@ -1,7 +1,7 @@
 ---
 id: skill-8-caching-and-freshness-cc07085fc7
 purpose: 8 caching and freshness
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
 requires: ["skill-7-query-performance-ddc69f6aec"]
 links: []
 ---

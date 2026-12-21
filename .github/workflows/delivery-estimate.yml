@@ -44,7 +44,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the repository-owned estimator
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
 
       - name: Refresh the estimate and job summary
         env:
@@ -86,7 +86,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the repository-owned estimator
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
 
       - name: Refresh the integration estimate
         env:
@@ -162,7 +162,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install repository-owned GitHub tooling
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
       - name: Reconcile triage and order
         env:
           GH_TOKEN: ${{ github.token }}

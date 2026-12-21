@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-namespace-c69b07636b
 purpose: 2 the namespace
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
 requires: ["skill-1-what-dns-is-for-e0585e14c4"]
 links: ["skill-3-resolution-31f0d7a086"]
 ---

@@ -7,7 +7,7 @@
 `pyproject.toml` declares `readme = "README.md"`, so PyPI renders that file as the project
 page, on a domain that knows nothing of the repository's tree: a link such as
 `](docs/guides/install.md)` resolves on GitHub and is a 404 on PyPI. The skills tenant
-learned this in its own 1.0.0 (`src/vibey_tools/skills/tools/check_links.py`); this guard runs the
+learned this in its own 1.0.0 (`scripts/skills/check_links.py`); this guard runs the
 same rule against the repository root's README, which nothing else covers. The second rule is
 sub-doctrine 7.b's "one click from anywhere": README.md and docs/index.md each name the
 governing canon, `doctrines.md` and `constitution.md`.

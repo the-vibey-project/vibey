@@ -73,8 +73,10 @@ def test_install_self_source_defaults_to_the_repository_root(tmp_path):
 def test_install_self_source_normalises_a_relative_subtree(tmp_path):
     from vibey.infrastructure.gh.config import load_config
 
-    (tmp_path / ".vibey-gh.toml").write_text('[install]\nself_source = "src/vibey_tools/gh/"\n')
-    assert load_config(tmp_path).self_source == "src/vibey_tools/gh"
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[install]\nself_source = "src/vibey/infrastructure/gh/"\n'
+    )
+    assert load_config(tmp_path).self_source == "src/vibey/infrastructure/gh"
 
 
 def test_install_self_source_rejects_a_non_string(tmp_path):
@@ -88,7 +90,7 @@ def test_install_self_source_rejects_a_non_string(tmp_path):
 def test_a_project_inside_a_repository_loads_its_own_configuration(tmp_path):
     """A monorepo tenant is a project; the repository root belongs to something else.
 
-    `src/vibey_tools/gh` has its own distribution, version line and fingerprint globs
+    `src/vibey/infrastructure/gh` has its own distribution, version line and fingerprint globs
     inside a repository whose root config describes the conductor. Walking past it to
     `.git` loaded the wrong file silently, and every path in it then resolved against the
     wrong tree -- which is how vibey-gh's own documentation-contract test started

@@ -3,9 +3,9 @@
 feat(gh): the forge adapter comments on an issue and edits a comment
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Three places still write comments with raw `gh`: the shared state comment creates one with `[subject, "comment", N, "--repo", R, "--body", B]` (`vibey_gh/github_state.py:95-98`) and edits one through REST when it carries a `databaseId` (`github_state.py:99-110`) or through a GraphQL `updateIssueComment` mutation when it carries only a node ID (`github_state.py:111-132`, mutation text at `:117-120`); conversation answers with `gh issue comment N --repo R --body B` in `cfg.root` (`vibey_gh/conversation.py:414-431`). The REST/GraphQL split must live inside the GitHub adapter so a Forgejo or GitLab repository gets its own edit route. vibey-gh ADR 0001: a verb arrives with its first caller (parts 4 and 5 of the wave) and answers `(value, problem)`.
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`, `vibey_gh/config.py:288`), and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Three places still write comments with raw `gh`: the shared state comment creates one with `[subject, "comment", N, "--repo", R, "--body", B]` (`vibey_gh/github_state.py:95-98`) and edits one through REST when it carries a `databaseId` (`github_state.py:99-110`) or through a GraphQL `updateIssueComment` mutation when it carries only a node ID (`github_state.py:111-132`, mutation text at `:117-120`); conversation answers with `gh issue comment N --repo R --body B` in `cfg.root` (`vibey_gh/conversation.py:414-431`). The REST/GraphQL split must live inside the GitHub adapter so a Forgejo or GitLab repository gets its own edit route. vibey-gh ADR 0001: a verb arrives with its first caller (parts 4 and 5 of the wave) and answers `(value, problem)`.
 
-This is child lane 2 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey_tools/gh/` (package `vibey_gh`) unless it starts with `src/`.
+This is child lane 2 of 4 of part 0e of the forge-adapter wave. Every path below is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`) unless it starts with `src/`.
 
 ## Required behaviour
 1. `vibey_gh/interfaces/forge_adapter_interface.py` gains, at the end of the `# --- Issues ---` block that `split-336-1-issue-reads` added, two declarations with one-line docstrings, and adds `from collections.abc import Mapping` to its imports:
@@ -61,7 +61,7 @@ Substitute only at declared seams. Never `monkeypatch.setattr` a module or class
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_comment_writes.py test/test_forge_issue_reads.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh
@@ -95,7 +95,7 @@ Nothing here is platform-specific: the same commands prove the change on macOS (
 - Forgejo `{R}` is `self._repository()` (`quote(self.repository, safe="/")`); GitLab `{P}` is `self._project()` (`quote(self.repository, safe="")`). A mutation is `self.transport.survey([path, METHOD, json.dumps(payload)], cwd=self.root)`; a 2xx answer with an empty body reads as `({}, "")`.
 - The comment mappings the adapters read (`split-336-1-issue-reads`): Forgejo `{"id": "<digits>", "url", "body", "author", "createdAt"}`, GitLab `{"id": "<digits>", "url", "body", "author", "createdAt", "noteable_type", "noteable_iid"}`, GitHub as `gh` returns it (`databaseId` and/or node `id`).
 
-**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
+**C7 — tests.** 100% line and branch coverage of all of `vibey_gh` (`pyproject.toml:64-71`); focused runs need `--no-cov`; the whole suite runs before committing. No test leaves the machine. Never touch `test/conftest.py`.
 
 **C8 — the formatter trap.** Both `black --line-length 100` + `isort` (profile black, `combine_as_imports`) and the root `ruff format` check the tenant, and they disagree on some wraps. Keep lines at or under 100 columns (95 with nested calls); bind a long expected value to a local before the `assert`; no implicit string concatenation that would fit on one line (the mutation does not fit, which is why it stays two literals); multi-line calls take one argument per line with a trailing comma; no backslash continuations. If the formatters fight, restructure the line. `from forge_doubles import RoutedTransport` sits in the third-party block after `import pytest`.
 

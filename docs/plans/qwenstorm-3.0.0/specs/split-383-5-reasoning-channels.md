@@ -4,12 +4,12 @@
 feat(qwenloop): reasoning channels never reach tool-call or answer parsing
 
 ## Why
-This era's default model, GPT-OSS 20B (8.d, `src/vibey_tools/gh/docs/doctrines.md:259-269`),
+This era's default model, GPT-OSS 20B (8.d, `docs/governance/doctrines.md:259-269`),
 answers on two channels, and the Qwen3.x models the catalogue adds think before they answer.
 Servers return that reasoning in a field of its own — llama.cpp's `reasoning_content`, Ollama's
 OpenAI-compatible `reasoning`, Ollama's native `thinking` — or, for a Qwen3 template without a
 reasoning parser, inline as `<think>…</think>` ahead of the answer. qwenloop's
-`OpenAIServer.chat_stream` (`src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:148-204`)
+`OpenAIServer.chat_stream` (`src/vibey/infrastructure/qwenloop/inference.py:148-204`)
 reads only `message["content"]` and `tool_calls` (`:177-181`): it drops a reasoning field (7.c,
 `doctrines.md:82-91`, wants it in the ledger) and hands an inline `<think>` block straight to
 `_parse_text_tool_calls` (`:581-619`), which scans for any JSON object shaped like a tool call, and
@@ -20,7 +20,7 @@ own DESIGN/DECOMPOSE parsing already reads only `message.content` (#387's record
 loop and keeps the reasoning for the run log.
 
 ## Required behaviour
-All paths are under `src/vibey_runners/qwen/`.
+All paths are under `src/vibey/domain/qwenloop/`.
 
 1. **`ChatChunk`** (`src/qwenloop/domain/model.py:99-107`) gains a last field
    `reasoning: str = ""` with the comment
@@ -218,7 +218,7 @@ Appended to `tests/test_runner.py`:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 python -c "import qwenloop" || python -m pip install -e ".[dev]"
 python -m pytest -q -p no:cacheprovider --no-cov tests/test_reasoning.py tests/test_inference.py tests/test_runner.py
 python -m pytest -q -p no:cacheprovider          # whole suite, 100% branch floor from addopts

@@ -1,7 +1,7 @@
 ---
 id: skill-8-explicit-instruction-vs-discovery-47d1f7c981
 purpose: 8 explicit instruction vs discovery
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-explicit-instruction-worked-examples-and-feedback/SKILL.md
 requires: []
 links: ["skill-9-worked-examples-and-fading-9f6e709819"]
 ---

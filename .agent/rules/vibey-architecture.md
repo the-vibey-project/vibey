@@ -115,13 +115,13 @@ directory in this repository instead.
 
 | Directory | Package | Python floor | Own checks |
 |---|---|---|---|
-| `src/vibey_runners/claude` | `claudeloop` | 3.12 | pytest, ruff, mypy, import-linter |
-| `src/vibey_runners/codex` | `codexloop` | 3.12 | pytest, ruff, mypy, import-linter |
-| `src/vibey_runners/qwen` | `qwenloop` | 3.12 | pytest, ruff, mypy, import-linter |
-| `src/vibey_runners/common` | `vibey-runners-common` | 3.12 | ruff, mypy, import-linter (no test directory yet) |
-| `src/vibey_tools/gh` | `vibey-gh` | 3.12 | pytest (100% branch), black, isort, mypy, bandit |
-| `src/vibey_tools/skills` | `vibey-skills` | 3.12 | manifest/link validators, unittest |
-| `src/vibey_tools/bootstrap` | `vibey-bootstrap` | 3.12 | pytest (100% line), black, isort, mypy, bandit |
+| `src/vibey/domain/claudeloop` | `claudeloop` | 3.12 | pytest, ruff, mypy, import-linter |
+| `src/vibey/domain/codexloop` | `codexloop` | 3.12 | pytest, ruff, mypy, import-linter |
+| `src/vibey/domain/qwenloop` | `qwenloop` | 3.12 | pytest, ruff, mypy, import-linter |
+| `src/vibey/capabilities/runners` | `vibey-runners-common` | 3.12 | ruff, mypy, import-linter (no test directory yet) |
+| `src/vibey/infrastructure/gh` | `vibey-gh` | 3.12 | pytest (100% branch), black, isort, mypy, bandit |
+| `src/vibey/infrastructure/skills` | `vibey-skills` | 3.12 | manifest/link validators, unittest |
+| `src/vibey/infrastructure/bootstrap` | `vibey-bootstrap` | 3.12 | pytest (100% line), black, isort, mypy, bandit |
 
 Rules for working inside a tenant:
 
@@ -177,7 +177,7 @@ trajectory whenever the change participates in it.
 ## A standing rule goes in the canon
 
 This project has law, not just decision records: the constitutional cluster in
-`src/vibey_tools/gh/docs/` — the Constitution, the Twelve Doctrines, the Ten
+`docs/gh/` — the Constitution, the Twelve Doctrines, the Ten
 Commandments, the Bill of Rights, SD-01 — indexed by `vibey-gh corpus-index` so
 drift between published law and its index is one hash comparison.
 
@@ -196,7 +196,7 @@ a rule and belongs in the canon. See ADR-0020 and sub-doctrine 12.b.
 ### Filing a sub-doctrine
 
 1. **Pick the parent.** Find the one of the twelve `## N — title` headings in
-   `src/vibey_tools/gh/docs/doctrines.md` the rule stands under. Use the next free
+   `docs/governance/doctrines.md` the rule stands under. Use the next free
    letter (existing entries: 2.a–2.b, 4.a, 7.a, 8.a, 9.a–9.b, 10.a–10.e, 12.a–12.c).
 2. **Write it in the established form** — one bold run-in paragraph under the parent
    heading:
@@ -212,12 +212,12 @@ a rule and belongs in the canon. See ADR-0020 and sub-doctrine 12.b.
 4. **Regenerate and check the corpus index** from the tenant directory:
 
    ```bash
-   cd src/vibey_tools/gh
+   cd src/vibey/infrastructure/gh
    uv run vibey-gh corpus-index          # rewrites corpus-index.json
    uv run vibey-gh corpus-index --check  # "corpus intact: N chunk(s)"
    ```
 
-   The index lives at `src/vibey_tools/gh/corpus-index.json` (32 chunks on
+   The index lives at `docs/governance/corpus-index.json` (32 chunks on
    2026-09-15); there is no root copy. Commit it with the doctrine change.
 5. **Ratify by human merge.** Article II.3: the doctrines' sub-entries are ratified
    by humans through reviewed pull requests — a machine may draft, a human

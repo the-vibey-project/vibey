@@ -17,7 +17,7 @@ topics = [
   "orchestration", "postgresql", "python",
 ]
 ```
-Sub-doctrine 12.c (`src/vibey_tools/gh/docs/doctrines.md`) says a thing declared once
+Sub-doctrine 12.c (`docs/governance/doctrines.md`) says a thing declared once
 must not be redeclared as a second, independently-drifting copy — so PyPI's `keywords`
 must be that exact list, not a fresh invention that immediately falls out of sync with
 the repository's own topics the moment one changes.

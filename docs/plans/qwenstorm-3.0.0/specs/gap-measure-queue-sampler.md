@@ -2,7 +2,7 @@
 feat(measure): the PostgreSQL job queue reports depth, wait, oldest age and throughput per state
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): every queue records "its
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): every queue records "its
 latency, throughput, queue depth and waiting time". The only queue figure vibey has is
 `PostgresJobRepository.queue_depth(project_id)` (`src/vibey/infrastructure/db/job_repository.py:353-362`):
 per-project counts, read on demand by `vibey status`, never recorded, with no waiting time and no

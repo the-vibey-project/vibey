@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-053ae37fde
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
 requires: []
 links: ["skill-1-what-dns-is-for-e0585e14c4"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-kinetic-vs-thermodynamic-control-6b2c17fb40
 purpose: 9 kinetic vs thermodynamic control
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-mechanisms-reactions-characterization-and-synthesis/SKILL.md
 requires: ["skill-8-aromaticity-ecadd972ac"]
 links: ["skill-10-characterization-9c93ea3358"]
 ---

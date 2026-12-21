@@ -1,7 +1,7 @@
 ---
 id: skill-testing-in-ci-cd-43013e4028
 purpose: testing in ci cd
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
+source: plugins/devsecops-cicd/skills/cicd-field-guide/SKILL.md
 requires: ["skill-monorepo-ci-cd-at-scale-15bf54a5c2"]
 links: ["skill-database-migrations-in-ci-d37ba1492b"]
 ---

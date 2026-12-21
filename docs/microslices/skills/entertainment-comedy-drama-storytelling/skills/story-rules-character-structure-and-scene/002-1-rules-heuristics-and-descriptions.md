@@ -1,7 +1,7 @@
 ---
 id: skill-1-rules-heuristics-and-descriptions-4af31ce038
 purpose: 1 rules heuristics and descriptions
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-rules-character-structure-and-scene/SKILL.md
 requires: ["skill-0-routing-1d9b3ef477"]
 links: ["skill-2-what-a-story-is-d2969c81b6"]
 ---

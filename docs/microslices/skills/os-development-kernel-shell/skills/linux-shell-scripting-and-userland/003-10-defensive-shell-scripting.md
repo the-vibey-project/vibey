@@ -1,7 +1,7 @@
 ---
 id: skill-10-defensive-shell-scripting-de9ddb6b03
 purpose: 10 defensive shell scripting
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-shell-scripting-and-userland/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-shell-scripting-and-userland/SKILL.md
 requires: ["skill-9-choosing-a-shell-1420b58c65"]
 links: ["skill-11-the-userland-80595ea51a"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-6bd597ff38
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: ["skill-governing-principles-f351e977d5"]
 links: ["skill-failure-modes-0c531d6813"]
 ---

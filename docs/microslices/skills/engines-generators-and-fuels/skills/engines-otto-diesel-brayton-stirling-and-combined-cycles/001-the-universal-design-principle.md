@@ -1,7 +1,7 @@
 ---
 id: skill-the-universal-design-principle-923b2c19ec
 purpose: the universal design principle
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
 requires: []
 links: ["skill-7-the-otto-cycle-spark-ignition-petrol-2dbdd53aa8"]
 ---

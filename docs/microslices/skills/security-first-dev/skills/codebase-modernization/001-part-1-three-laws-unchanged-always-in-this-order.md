@@ -1,7 +1,7 @@
 ---
 id: skill-part-1-three-laws-unchanged-always-in-this-order-25a5e3a1fc
 purpose: part 1 three laws unchanged always in this order
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: []
 links: ["skill-part-2-modernization-prime-directive-1f99f5803e"]
 ---

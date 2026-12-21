@@ -1,7 +1,7 @@
 ---
 id: skill-packets-the-unit-of-network-communication-1c3bd97085
 purpose: packets the unit of network communication
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-why-networks-exist-and-the-packet-switching-breakthrough-d1bed3caaa"]
 links: ["skill-osi-model-networking-s-periodic-table-5da2fd4257"]
 ---

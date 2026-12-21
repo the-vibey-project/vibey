@@ -1,7 +1,7 @@
 ---
 id: skill-19-wood-finishing-6ab6825c2b
 purpose: 19 wood finishing
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-woodworking-joinery-finishing-and-upholstery/SKILL.md
 requires: ["skill-18-adhesives-and-fasteners-0bd06c1cb6"]
 links: ["skill-20-upholstery-18a9ef4776"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-cost-tiers-and-budget-framework-b9ebd938e6
 purpose: cost tiers and budget framework
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-business-value/SKILL.md
 requires: ["skill-revenue-generation-vs-cost-reduction-the-framing-that-determines-roi-16046f75bb"]
 links: ["skill-the-four-pillars-of-chatbot-readiness-458e0953a1"]
 ---

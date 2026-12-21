@@ -1,7 +1,7 @@
 ---
 id: skill-30-numbers-375c2b9736
 purpose: 30 numbers
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-reference/SKILL.md
 requires: ["skill-29-misconceptions-e6272acb37"]
 links: ["skill-31-sources-98d25849fb"]
 ---

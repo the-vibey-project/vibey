@@ -6,9 +6,9 @@ Issue #134 (rewrite: `issue-audit/updates/134.md`, Scope 1 *hardware*: "stabilit
 and free-page series), reliability (thermal / CPU headroom, macOS and Arch Linux per 8.h)";
 "Proposed child issues" 4: "Sample paging pressure and thermal/CPU headroom (macOS
 `vm_stat`/`sysctl`, Linux `/proc` + cgroup) ... Tests with recorded samples"). Sub-doctrine 8.h
-(`src/vibey_tools/gh/docs/doctrines.md:326-333`): Arch Linux and macOS, both, proven by tests on
+(`docs/governance/doctrines.md:326-333`): Arch Linux and macOS, both, proven by tests on
 both. 10.e (`doctrines.md:417`): the fit calculus already reads this machine, so its readers are
-reused, never copied — `TextFileReader` (`src/vibey_tools/gh/vibey_gh/fit.py:247-260`), the memory
+reused, never copied — `TextFileReader` (`src/vibey/infrastructure/gh/fit.py:247-260`), the memory
 samplers and their selection (`fit.py:263-310`, `:313-477`, `machine_sampler` at `:480-493`), and
 its command runner (`fit._run`, `:239-244`). 9.b (`doctrines.md:349`): each reading goes through an
 injected reader or runner, so a test hands in recorded text and patches nothing.
@@ -20,7 +20,7 @@ state, and `hardware.stability` / `hardware.reliability` are always "unmeasured"
 the fit journal and turning the series into coordinates are `roadmap-134-hardware-series-p2` and
 `-p3`.
 
-Every path below is relative to `src/vibey_tools/gh/` unless it starts with `src/`.
+Every path below is relative to `src/vibey/infrastructure/gh/` unless it starts with `src/`.
 
 ## Required behaviour
 1. **New module `vibey_gh/pressure.py`** (provenance line 1 from `vibey_gh/fit.py:1`), module
@@ -289,10 +289,10 @@ Append to `test/test_fakes.py`:
 - `test_pressure_sampler_fake_states_readings_in_order_and_repeats_the_last`.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
-    cd src/vibey_tools/gh && python -m pytest -q --no-cov test/test_pressure.py test/test_fit.py test/test_fakes.py test/test_port_parity.py
-    cd src/vibey_tools/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && (python -c "import vibey_gh" || python -m pip install -e ".[dev]")
+    cd src/vibey/infrastructure/gh && python -m pytest -q --no-cov test/test_pressure.py test/test_fit.py test/test_fakes.py test/test_port_parity.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q      # whole suite: --cov-fail-under=100 --cov-branch (pyproject.toml:66-70)
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run lint-imports
     git diff --stat   # exactly the files named under "Where to change"

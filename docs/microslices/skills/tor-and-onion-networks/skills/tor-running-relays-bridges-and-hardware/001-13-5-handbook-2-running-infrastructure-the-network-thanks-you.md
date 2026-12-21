@@ -1,7 +1,7 @@
 ---
 id: skill-13-5-handbook-2-running-infrastructure-the-network-thanks-you-7acb76ec1f
 purpose: 13 5 handbook 2 running infrastructure the network thanks you
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-running-relays-bridges-and-hardware/SKILL.md
 requires: []
 links: ["skill-handbook-3-networking-patterns-048535e438"]
 ---

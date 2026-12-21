@@ -1,7 +1,7 @@
 ---
 id: skill-gate-0-source-and-manuscript-audit-e7687b5dfd
 purpose: gate 0 source and manuscript audit
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-book-release-engineering/SKILL.md
 requires: ["skill-release-graph-45a35465c1"]
 links: ["skill-gate-0-5-release-readiness-contract-4dbe9671af"]
 ---

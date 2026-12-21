@@ -1,7 +1,7 @@
 ---
 id: skill-7-systems-biology-4bf74f83b0
 purpose: 7 systems biology
-source: src/vibey_tools/skills/plugins/biomedical-engineering-technical/skills/biomed-structural-systems-biology-and-pharmacology/SKILL.md
+source: plugins/biomedical-engineering-technical/skills/biomed-structural-systems-biology-and-pharmacology/SKILL.md
 requires: ["skill-6-structural-biology-0fb8c24163"]
 links: ["skill-8-pk-pd-4378cf5f70"]
 ---

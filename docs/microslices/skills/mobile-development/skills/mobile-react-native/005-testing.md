@@ -1,7 +1,7 @@
 ---
 id: skill-testing-edea250b0b
 purpose: testing
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-performance-d958701aa0"]
 links: ["skill-expo-eas-69db33dbb0"]
 ---

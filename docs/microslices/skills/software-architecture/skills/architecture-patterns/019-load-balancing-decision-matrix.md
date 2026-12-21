@@ -1,7 +1,7 @@
 ---
 id: skill-load-balancing-decision-matrix-75537f2ba4
 purpose: load balancing decision matrix
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-azure-api-management-apim-8ef604f319"]
 links: ["skill-catalog-azure-architecture-center-791795e9f3"]
 ---

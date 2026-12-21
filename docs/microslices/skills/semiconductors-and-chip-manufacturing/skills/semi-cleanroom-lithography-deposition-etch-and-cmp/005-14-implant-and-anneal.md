@@ -1,7 +1,7 @@
 ---
 id: skill-14-implant-and-anneal-4bd88edaa1
 purpose: 14 implant and anneal
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-cleanroom-lithography-deposition-etch-and-cmp/SKILL.md
 requires: ["skill-13-etch-aa3dc3432a"]
 links: ["skill-15-cmp-41cba1cf9c"]
 ---

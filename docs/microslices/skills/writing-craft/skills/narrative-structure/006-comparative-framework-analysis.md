@@ -1,7 +1,7 @@
 ---
 id: skill-comparative-framework-analysis-804abd53c3
 purpose: comparative framework analysis
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-blake-snyder-s-save-the-cat-15-beats-00313e6d6d"]
 links: ["skill-storybrand-the-correct-non-fiction-adaptation-7397a88945"]
 ---

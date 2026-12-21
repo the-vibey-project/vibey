@@ -1,7 +1,7 @@
 ---
 id: skill-8-segmentation-never-average-across-segments-3357f327ff
 purpose: 8 segmentation never average across segments
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
+source: plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
 requires: ["skill-7-what-moves-prices-and-how-to-read-the-chain-4a2e62d913"]
 links: ["skill-9-regimes-tactics-and-timing-humility-4adc542735"]
 ---

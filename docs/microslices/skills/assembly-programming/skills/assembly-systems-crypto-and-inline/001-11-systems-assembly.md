@@ -1,7 +1,7 @@
 ---
 id: skill-11-systems-assembly-f80b040c87
 purpose: 11 systems assembly
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
+source: plugins/assembly-programming/skills/assembly-systems-crypto-and-inline/SKILL.md
 requires: []
 links: ["skill-12-cryptographic-and-constant-time-assembly-d972d30722"]
 ---

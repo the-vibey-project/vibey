@@ -102,9 +102,9 @@ unit-testable script rather than a fragile theme override.
 - Create `tests/meta/test_inject_docs_meta.py`. Copy the provenance header from
   `tests/meta/test_adr_counts.py:1`.
 - After you have proven the script works (all checks below pass), add ONE line to
-  `src/vibey_tools/gh/vibey_gh/templates/workflows/release-surfaces.yml`, directly after
+  `src/vibey/infrastructure/gh/templates/workflows/release-surfaces.yml`, directly after
   its `properdocs build --strict` step (find it with
-  `grep -n "properdocs build --strict" src/vibey_tools/gh/vibey_gh/templates/workflows/release-surfaces.yml`):
+  `grep -n "properdocs build --strict" src/vibey/infrastructure/gh/templates/workflows/release-surfaces.yml`):
   a new step running `python3 scripts/inject_docs_meta.py --site-dir <the same site-dir
   that step already builds into>`. **Do not** edit
   `.github/workflows/release-surfaces.yml` directly — it is a file `vibey-gh install`
@@ -119,7 +119,7 @@ unit-testable script rather than a fragile theme override.
 - [ ] Every tag listed in behaviour 1's `inject` block appears in a fixture page after one call.
 - [ ] `homepage_json_ld` output is valid JSON (`json.loads` round-trips it) and contains no `softwareVersion` key.
 - [ ] `python3 scripts/inject_docs_meta.py --help` exits 0 and documents both flags.
-- [ ] `grep -n "inject_docs_meta.py" src/vibey_tools/gh/vibey_gh/templates/workflows/release-surfaces.yml` and the rendered `.github/workflows/release-surfaces.yml` both show the new step, in the same relative position.
+- [ ] `grep -n "inject_docs_meta.py" src/vibey/infrastructure/gh/templates/workflows/release-surfaces.yml` and the rendered `.github/workflows/release-surfaces.yml` both show the new step, in the same relative position.
 - [ ] `uv run pytest -q -p no:cacheprovider tests/meta/test_inject_docs_meta.py` passes.
 
 ## Tests to write first (TDD)

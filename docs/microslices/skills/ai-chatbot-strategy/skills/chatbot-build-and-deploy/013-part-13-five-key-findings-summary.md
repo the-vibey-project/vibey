@@ -1,7 +1,7 @@
 ---
 id: skill-part-13-five-key-findings-summary-85ff1227f7
 purpose: part 13 five key findings summary
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-12-industry-case-studies-and-benchmarks-dced279a5e"]
 links: ["skill-vendor-evaluation-checklist-c06c52532f"]
 ---

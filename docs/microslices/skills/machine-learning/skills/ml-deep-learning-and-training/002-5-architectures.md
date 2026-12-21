@@ -1,7 +1,7 @@
 ---
 id: skill-5-architectures-fddc6c82c9
 purpose: 5 architectures
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
+source: plugins/machine-learning/skills/ml-deep-learning-and-training/SKILL.md
 requires: ["skill-4-deep-learning-fundamentals-f25f61375d"]
 links: ["skill-6-the-ecosystem-60b0974906"]
 ---

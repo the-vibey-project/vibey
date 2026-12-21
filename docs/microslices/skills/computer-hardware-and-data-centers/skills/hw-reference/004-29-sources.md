@@ -1,7 +1,7 @@
 ---
 id: skill-29-sources-caeee3115c
 purpose: 29 sources
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
 requires: ["skill-28-numbers-96247ab6bf"]
 links: ["skill-30-quick-reference-7334165f39"]
 ---

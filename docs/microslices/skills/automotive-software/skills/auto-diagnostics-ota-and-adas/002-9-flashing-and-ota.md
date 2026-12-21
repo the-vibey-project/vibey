@@ -1,7 +1,7 @@
 ---
 id: skill-9-flashing-and-ota-0e162e1b01
 purpose: 9 flashing and ota
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-diagnostics-ota-and-adas/SKILL.md
+source: plugins/automotive-software/skills/auto-diagnostics-ota-and-adas/SKILL.md
 requires: ["skill-8-diagnostics-d0352fede1"]
 links: ["skill-10-adas-and-autonomy-2c60d92366"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-quality-gates-and-exception-process-bf37182081
 purpose: quality gates and exception process
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-semgrep-posttooluse-hook-for-real-time-scanning-f1f93ddada"]
 links: ["skill-dast-owasp-zap-for-deployed-environments-367c40e4c3"]
 ---

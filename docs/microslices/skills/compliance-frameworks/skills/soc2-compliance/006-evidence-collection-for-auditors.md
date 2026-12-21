@@ -1,7 +1,7 @@
 ---
 id: skill-evidence-collection-for-auditors-71296011ca
 purpose: evidence collection for auditors
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-control-mapping-soc-2-common-criteria-to-nist-800-53-e6057854b7"]
 links: ["skill-common-soc-2-gaps-in-saas-cloud-environments-2bf47ffc73"]
 ---

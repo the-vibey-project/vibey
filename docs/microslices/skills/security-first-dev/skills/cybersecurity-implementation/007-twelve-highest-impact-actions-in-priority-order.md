@@ -1,7 +1,7 @@
 ---
 id: skill-twelve-highest-impact-actions-in-priority-order-87444ea524
 purpose: twelve highest impact actions in priority order
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-6-azure-infrastructure-and-devsecops-c998879c2a"]
 links: []
 ---

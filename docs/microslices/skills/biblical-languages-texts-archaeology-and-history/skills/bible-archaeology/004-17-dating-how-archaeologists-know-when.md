@@ -1,7 +1,7 @@
 ---
 id: skill-17-dating-how-archaeologists-know-when-070c84a356
 purpose: 17 dating how archaeologists know when
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-16-the-fieldwork-cycle-858bc7047b"]
 links: ["skill-18-the-science-toolbox-aa4df1a000"]
 ---

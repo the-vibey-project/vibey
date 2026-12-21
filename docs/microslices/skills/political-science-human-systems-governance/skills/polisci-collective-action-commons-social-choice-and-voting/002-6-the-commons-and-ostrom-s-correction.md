@@ -1,7 +1,7 @@
 ---
 id: skill-6-the-commons-and-ostrom-s-correction-1ebe2be328
 purpose: 6 the commons and ostrom s correction
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
 requires: ["skill-5-collective-action-problems-75c9a51e3c"]
 links: ["skill-7-social-choice-71fbd69bf4"]
 ---

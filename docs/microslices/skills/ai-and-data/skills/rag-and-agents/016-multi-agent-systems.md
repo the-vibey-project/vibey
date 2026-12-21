@@ -1,7 +1,7 @@
 ---
 id: skill-multi-agent-systems-b0ac2ceacf
 purpose: multi agent systems
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-mcp-model-context-protocol-c7a2214409"]
 links: ["skill-agentic-system-design-security-a3eeb4b322"]
 ---

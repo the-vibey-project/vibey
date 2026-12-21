@@ -1,7 +1,7 @@
 ---
 id: skill-agile-foundations-ec9f1a0149
 purpose: agile foundations
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-the-empirical-reality-what-the-evidence-actually-supports-f4e1511c18"]
 links: ["skill-scrum-2020-scrum-guide-a69b0172b4"]
 ---

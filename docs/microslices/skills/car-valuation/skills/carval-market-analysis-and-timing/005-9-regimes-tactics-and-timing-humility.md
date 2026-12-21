@@ -1,7 +1,7 @@
 ---
 id: skill-9-regimes-tactics-and-timing-humility-4adc542735
 purpose: 9 regimes tactics and timing humility
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
+source: plugins/car-valuation/skills/carval-market-analysis-and-timing/SKILL.md
 requires: ["skill-8-segmentation-never-average-across-segments-3357f327ff"]
 links: ["skill-9a-market-diagnosis-template-fill-in-one-paragraph-aaed0f8f4f"]
 ---

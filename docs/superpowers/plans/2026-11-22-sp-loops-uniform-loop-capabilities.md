@@ -78,13 +78,13 @@ Phase 1 ends with a PR. Acceptance: no descriptor claims a capability the runner
 
 # Phase 2: the shared library and the conductor commands
 
-Layout: `src/vibey_runners/common/src/vibey_runners/common/capabilities/` with one class per file and `interfaces/` beside; tests in `src/vibey_runners/common/tests/capabilities/`. The vibey side imports from it (the family package is dependency-free, so `domain/` may).
+Layout: `src/vibey/capabilities/runners/` with one class per file and `interfaces/` beside; tests in `tests/capabilities/runners/capabilities/`. The vibey side imports from it (the family package is dependency-free, so `domain/` may).
 
 ### Task 3: Bundle value objects and the trust rule
 
 **Files:**
 - Create: `capabilities/bundle.py`, `capabilities/interfaces/bundle_interface.py`; `src/vibey/application/loops_bundle_settings.py` (reads the person's `[loops]` table)
-- Test: `src/vibey_runners/common/tests/capabilities/test_bundle.py`, `tests/application/test_loops_bundle_settings.py`
+- Test: `tests/capabilities/runners/capabilities/test_bundle.py`, `tests/application/test_loops_bundle_settings.py`
 
 **Interfaces:**
 - Produces (frozen dataclasses): `MarketplaceSpec(name: str, source: str, ref: str | None)`, `PluginSpec(name: str, marketplace: str)`, `McpServerSpec(name: str, trust: Literal["local","remote"], command: tuple[str, ...] | None, url: str | None, env_allow: tuple[str, ...])`, `BundleSpec(marketplaces: tuple[MarketplaceSpec, ...], plugins: tuple[PluginSpec, ...], mcp_servers: tuple[McpServerSpec, ...], skills: tuple[str, ...], disabled: frozenset[str])`.

@@ -1,7 +1,7 @@
 ---
 id: skill-20-due-diligence-closing-and-transition-1ddbfa058a
 purpose: 20 due diligence closing and transition
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-buyer-playbook/SKILL.md
 requires: ["skill-19-financing-a232d93f5d"]
 links: ["skill-20a-buyer-checklists-36fa932be3"]
 ---

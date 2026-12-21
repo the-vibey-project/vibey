@@ -1,7 +1,7 @@
 ---
 id: skill-2-raspberry-pi-d5935d95f7
 purpose: 2 raspberry pi
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-boards-and-platforms/SKILL.md
 requires: ["skill-1-choosing-a-board-a7236d8886"]
 links: ["skill-3-arduino-esp32-and-the-microcontroller-field-e58c043b39"]
 ---

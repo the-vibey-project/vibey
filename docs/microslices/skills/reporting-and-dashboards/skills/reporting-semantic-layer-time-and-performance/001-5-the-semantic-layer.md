@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-semantic-layer-d355433096
 purpose: 5 the semantic layer
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-semantic-layer-time-and-performance/SKILL.md
 requires: []
 links: ["skill-6-time-handling-b541e8aed2"]
 ---

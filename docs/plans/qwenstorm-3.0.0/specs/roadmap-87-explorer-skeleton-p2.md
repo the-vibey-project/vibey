@@ -14,14 +14,14 @@ package list. `roadmap-87-explorer-skeleton-p1` created the tenant; this lane ma
 ## Required behaviour
 1. `pyproject.toml`:
    - `[tool.hatch.build.targets.wheel] packages` (`:200-212`): append
-     `"src/vibey_tools/explorer/vibey_explorer",` after `"src/vibey_tools/skills/src/vibey_skills",`.
+     `"src/vibey_tools/explorer/vibey_explorer",` after `"src/vibey/infrastructure/skills",`.
    - `[tool.hatch.build.targets.wheel.sources]` (`:226-237`): append
      `"src/vibey_tools/explorer/vibey_explorer" = "vibey_explorer"`.
    - The comment at `:215-225` says "eleven prefixes"/"the eleven no longer overlap": make it
      "twelve".
 2. `.vibey-gh.toml` `[version] content_paths` (`:47-65`): add `"src/vibey_tools/explorer/vibey_explorer/",`
-   after `"src/vibey_tools/bootstrap/vibey_bootstrap/",`.
-3. `deploy/docker/Dockerfile`: after `COPY src/vibey_tools/skills/src/vibey_skills/ ./src/vibey_tools/skills/src/vibey_skills/`
+   after `"src/vibey/infrastructure/bootstrap/",`.
+3. `deploy/docker/Dockerfile`: after `COPY src/vibey/infrastructure/skills/ ./src/vibey/infrastructure/skills/`
    (`Dockerfile:147`) add `COPY src/vibey_tools/explorer/vibey_explorer/ ./src/vibey_tools/explorer/vibey_explorer/`,
    and change the comment's "eleven package roots" (`Dockerfile:119`) to "twelve package roots".
 4. `uv lock --check` still passes (no dependency changes; run `uv lock` only if it fails, and report).

@@ -1,7 +1,7 @@
 ---
 id: skill-17-concurrent-training-88c81524c7
 purpose: 17 concurrent training
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
 requires: ["skill-16-what-actually-matters-ordered-dbd618fbca"]
 links: ["skill-18-aging-and-sarcopenia-12124f7d7c"]
 ---

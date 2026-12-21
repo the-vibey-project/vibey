@@ -2,7 +2,7 @@
 feat(ledger): every expired lease the reaper takes back is a JobLeaseExpired event naming who held it
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) names lease expiry and reap
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) names lease expiry and reap
 among the job facts the ledger must hold. The reaper changes rows and returns only a count
 (`src/vibey/infrastructure/db/job_repository.py:311-320`). After `rmq-r09-reap-bound` (#356) it
 also parks a job whose every delivery was abandoned (`_park_exhausted`, a `delivery_exhausted`

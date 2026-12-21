@@ -1,7 +1,7 @@
 ---
 id: skill-19-reproduction-f82616dcf8
 purpose: 19 reproduction
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-livestock-nutrition-health-and-welfare/SKILL.md
 requires: ["skill-18-livestock-nutrition-de922cadda"]
 links: ["skill-20-herd-health-and-biosecurity-cfb846f5f1"]
 ---

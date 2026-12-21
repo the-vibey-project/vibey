@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-0c531d6813
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: ["skill-operational-checklist-6bd597ff38"]
 links: []
 ---

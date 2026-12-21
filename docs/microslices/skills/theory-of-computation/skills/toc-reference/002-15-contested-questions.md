@@ -1,7 +1,7 @@
 ---
 id: skill-15-contested-questions-1ef970f6be
 purpose: 15 contested questions
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-reference/SKILL.md
+source: plugins/theory-of-computation/skills/toc-reference/SKILL.md
 requires: ["skill-14-anti-patterns-9c567e5762"]
 links: ["skill-16-currency-snapshot-verified-august-2026-79175ff51c"]
 ---

@@ -804,7 +804,8 @@ nav span{display:block;font-weight:bold;margin-top:.5em}
 # The namespace every derived book identifier lives in. Fixed for good: changing it would
 # hand every book this package has ever built a new identity on its next build.
 _BOOK_IDENTITY_NAMESPACE = uuid.uuid5(
-    uuid.NAMESPACE_URL, "https://github.com/the-vibey-project/vibey/tree/main/src/vibey_tools/gh"
+    uuid.NAMESPACE_URL,
+    "https://github.com/the-vibey-project/vibey/tree/main/src/vibey/infrastructure/gh",
 )
 
 

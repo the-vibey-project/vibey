@@ -1,7 +1,7 @@
 ---
 id: skill-36-ecopoiesis-and-the-oxygen-problem-4a41de2060
 purpose: 36 ecopoiesis and the oxygen problem
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-ecopoiesis-oxygen-timelines-and-ethics/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-ecopoiesis-oxygen-timelines-and-ethics/SKILL.md
 requires: []
 links: ["skill-37-timelines-and-paraterraforming-9e2756879b"]
 ---

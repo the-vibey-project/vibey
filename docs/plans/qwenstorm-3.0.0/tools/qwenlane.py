@@ -23,7 +23,7 @@ from pathlib import Path
 
 # Dogfood the latest *verified* qwenloop: the integration branch's own source, not the
 # installed release. A lane's edit_file tool (#346) exists only there.
-sys.path.insert(0, str(Path(__file__).parent.parent / "integration/src/vibey_runners/qwen/src"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "integration/src/vibey/domain/qwenloop"))
 
 import storm_paths
 

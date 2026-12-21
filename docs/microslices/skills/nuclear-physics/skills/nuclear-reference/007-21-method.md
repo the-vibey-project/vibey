@@ -1,7 +1,7 @@
 ---
 id: skill-21-method-40775a2f20
 purpose: 21 method
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-reference/SKILL.md
 requires: ["skill-20-quick-reference-120508fb46"]
 links: []
 ---

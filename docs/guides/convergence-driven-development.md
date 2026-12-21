@@ -319,10 +319,10 @@ the loop explicit, `run --storm`:
 - It splits the backlog into one item per bounded run, across the repositories it discovers (or
   those named with `--repo`).
 - It derives repository facts with a fixed, read-only `git ls-files -z` probe
-  (`src/vibey_runners/qwen/src/qwenloop/cli/app.py`).
+  (`src/vibey/cli/qwenloop/app.py`).
 - It requires the seven CDD verdict fields in every item's final verdict: `criteria`, `tests`,
   `repository`, `levels`, `trajectory`, `composition` and `delivery`
-  (`src/vibey_runners/qwen/src/qwenloop/application/storm.py`).
+  (`src/vibey/application/qwenloop/storm.py`).
 - It retries a failed item up to `--max-attempts` times (default 3, at most 10). The next item is
   not started after a failed attempt; the current item either converges or becomes a reported
   blocker.
@@ -336,7 +336,7 @@ instead of letting a fluent final sentence stand in for the missing facts.
 ## Where the rule is written
 
 - Sub-doctrine 9.c (the loop) and 10.f (evidence-bounded status), in
-  [the canon](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md).
+  [the canon](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md).
 - [ADR-0039](../architecture/decisions/0039-convergence-driven-development.md), the decision.
 - [ADR-0040](../architecture/decisions/0040-evidence-bounded-status.md), the evidence rule.
 - [ADR-0041](../architecture/decisions/0041-software-organisms-alive-in-the-digital-realm.md), the

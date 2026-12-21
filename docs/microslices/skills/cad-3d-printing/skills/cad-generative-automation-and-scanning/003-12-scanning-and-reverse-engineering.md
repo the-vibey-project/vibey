@@ -1,7 +1,7 @@
 ---
 id: skill-12-scanning-and-reverse-engineering-f28d9d6700
 purpose: 12 scanning and reverse engineering
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-generative-automation-and-scanning/SKILL.md
 requires: ["skill-11-automation-pipelines-465dce7a9b"]
 links: []
 ---

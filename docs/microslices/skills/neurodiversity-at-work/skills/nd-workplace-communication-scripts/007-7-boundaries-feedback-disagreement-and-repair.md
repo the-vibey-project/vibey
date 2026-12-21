@@ -1,7 +1,7 @@
 ---
 id: skill-7-boundaries-feedback-disagreement-and-repair-52b589ac0c
 purpose: 7 boundaries feedback disagreement and repair
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: ["skill-6-time-focus-and-meetings-2a654f960e"]
 links: ["skill-8-delivery-deadlines-status-change-and-handoffs-bc598a5000"]
 ---

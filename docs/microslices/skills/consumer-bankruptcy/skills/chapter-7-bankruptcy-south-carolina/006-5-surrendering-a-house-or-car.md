@@ -1,7 +1,7 @@
 ---
 id: skill-5-surrendering-a-house-or-car-4abbad3ea8
 purpose: 5 surrendering a house or car
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-4-timeline-c996b4beba"]
 links: ["skill-6-what-must-be-disclosed-or-could-be-exposed-85d22e45f8"]
 ---

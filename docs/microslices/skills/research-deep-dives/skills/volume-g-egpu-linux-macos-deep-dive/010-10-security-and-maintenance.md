@@ -1,7 +1,7 @@
 ---
 id: skill-10-security-and-maintenance-c340490a33
 purpose: 10 security and maintenance
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-9-cost-model-093841fb62"]
 links: ["skill-11-decision-matrix-ff18b33204"]
 ---

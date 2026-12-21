@@ -1,7 +1,7 @@
 ---
 id: skill-core-thesis-fix-time-vary-scope-e6e77d10f1
 purpose: core thesis fix time vary scope
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: []
 links: ["skill-ruthless-scope-reduction-e1adb5cc3e"]
 ---

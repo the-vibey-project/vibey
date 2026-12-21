@@ -1,7 +1,7 @@
 ---
 id: skill-8-voting-systems-a4c95bf651
 purpose: 8 voting systems
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-collective-action-commons-social-choice-and-voting/SKILL.md
 requires: ["skill-7-social-choice-71fbd69bf4"]
 links: []
 ---

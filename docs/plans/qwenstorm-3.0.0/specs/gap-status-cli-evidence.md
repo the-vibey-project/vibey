@@ -2,7 +2,7 @@
 feat(cli): `vibey status` and `vibey watch` name the object, source and cutoff of what they show
 
 ## Why
-10.f (`src/vibey_tools/gh/docs/doctrines.md:419` at integration HEAD `4317cff6`): a claim about
+10.f (`docs/governance/doctrines.md:419` at integration HEAD `4317cff6`): a claim about
 live operation states "evidence whose scope and cutoff are stated". ADR-0040
 (`docs/architecture/decisions/0040-evidence-bounded-status.md:25-30`): a status claim names its
 object, its source, and its scope and cutoff. `vibey status` (`src/vibey/cli/main.py:709-790`)

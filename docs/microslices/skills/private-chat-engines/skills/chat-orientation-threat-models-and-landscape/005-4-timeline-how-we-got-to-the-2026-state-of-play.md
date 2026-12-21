@@ -1,7 +1,7 @@
 ---
 id: skill-4-timeline-how-we-got-to-the-2026-state-of-play-6685bc98f7
 purpose: 4 timeline how we got to the 2026 state of play
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
+source: plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
 requires: ["skill-3-comparison-matrix-state-of-play-september-2026-a3e3c8bc93"]
 links: ["skill-5-the-five-forces-reshaping-private-chat-in-2026-227470dd08"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-16-what-actually-moved-verified-august-2026-65fb148eab
 purpose: 16 what actually moved verified august 2026
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-reference/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-reference/SKILL.md
 requires: ["skill-15-books-and-tools-45008b5f12"]
 links: ["skill-17-quick-reference-03d1680271"]
 ---

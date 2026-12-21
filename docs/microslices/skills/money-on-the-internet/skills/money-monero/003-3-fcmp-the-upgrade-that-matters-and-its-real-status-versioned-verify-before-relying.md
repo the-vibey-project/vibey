@@ -1,7 +1,7 @@
 ---
 id: skill-3-fcmp-the-upgrade-that-matters-and-its-real-status-versioned-verify-before-relying-478518c59d
 purpose: 3 fcmp the upgrade that matters and its real status versioned verify before relying
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-2-the-privacy-stack-durable-356e0ce8a9"]
 links: ["skill-4-the-qubic-affair-aug-2025-what-a-51-attack-actually-looks-like-contested-interpretation-bf03d70fb7"]
 ---

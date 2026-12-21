@@ -1,7 +1,7 @@
 ---
 id: skill-15-negotiation-4d64d6b020
 purpose: 15 negotiation
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
 requires: ["skill-14-difficult-conversations-b0f616bdd1"]
 links: ["skill-16-feedback-c2e9aa4634"]
 ---

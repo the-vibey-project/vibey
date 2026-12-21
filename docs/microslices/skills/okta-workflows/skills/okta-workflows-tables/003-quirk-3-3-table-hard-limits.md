@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-3-3-table-hard-limits-8a775175e3
 purpose: quirk 3 3 table hard limits
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-tables/SKILL.md
 requires: ["skill-quirk-3-2-hard-3-500-row-return-cap-regardless-of-limit-0fddceda8d"]
 links: ["skill-quirk-3-4-where-expression-json-quirk-when-testing-with-variables-35aa4c1134"]
 ---

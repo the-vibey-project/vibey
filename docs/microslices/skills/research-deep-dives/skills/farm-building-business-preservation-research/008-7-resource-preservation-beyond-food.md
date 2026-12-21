@@ -1,7 +1,7 @@
 ---
 id: skill-7-resource-preservation-beyond-food-72bed3ff7e
 purpose: 7 resource preservation beyond food
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
+source: plugins/research-deep-dives/skills/farm-building-business-preservation-research/SKILL.md
 requires: ["skill-6-food-and-resource-preservation-b94da73f4b"]
 links: ["skill-8-integrated-failure-analysis-f6e79329b6"]
 ---

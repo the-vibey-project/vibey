@@ -1,7 +1,7 @@
 ---
 id: skill-14-conflict-cooperation-and-environmental-justice-728996cc28
 purpose: 14 conflict cooperation and environmental justice
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-13-social-dimensions-of-technology-and-innovation-45610c3cfb"]
 links: ["skill-15-how-to-research-agriculture-s-social-world-b1882c4f8f"]
 ---

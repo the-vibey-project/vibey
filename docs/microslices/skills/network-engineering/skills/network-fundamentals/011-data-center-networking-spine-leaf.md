@@ -1,7 +1,7 @@
 ---
 id: skill-data-center-networking-spine-leaf-0f660a8c73
 purpose: data center networking spine leaf
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-vpns-site-to-site-vs-client-5b81299002"]
 links: ["skill-cloud-networking-fundamentals-95561870b7"]
 ---

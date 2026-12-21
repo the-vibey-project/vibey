@@ -1,7 +1,7 @@
 ---
 id: skill-10-time-and-attention-eaab09a707
 purpose: 10 time and attention
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-what-holds-up-relationships-sleep-and-attention/SKILL.md
 requires: ["skill-9-sleep-movement-and-the-physical-substrate-53326d1551"]
 links: []
 ---

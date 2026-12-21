@@ -1,7 +1,7 @@
 ---
 id: skill-what-the-research-says-happens-after-consolidation-48eefaa90f
 purpose: what the research says happens after consolidation
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-student-loans-medical-debt-and-tax-debt-follow-their-own-rules-7ee5bf2c78"]
 links: ["skill-credit-scores-modest-dents-from-consolidation-long-shadows-from-default-d30d54febd"]
 ---

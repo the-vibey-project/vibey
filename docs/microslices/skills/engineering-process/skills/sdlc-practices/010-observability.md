@@ -1,7 +1,7 @@
 ---
 id: skill-observability-c2dfad5042
 purpose: observability
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-release-and-operations-fe87400815"]
 links: ["skill-ai-assisted-development-2024-2026-2680760d69"]
 ---

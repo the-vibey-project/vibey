@@ -1,7 +1,7 @@
 ---
 id: skill-34-quick-reference-31c8ef42d5
 purpose: 34 quick reference
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-reference/SKILL.md
+source: plugins/car-valuation/skills/carval-reference/SKILL.md
 requires: ["skill-33-canon-and-data-sources-b0db6b0c4c"]
 links: ["skill-35-method-7be2b4a69f"]
 ---

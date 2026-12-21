@@ -1,7 +1,7 @@
 ---
 id: skill-3-resolution-31f0d7a086
 purpose: 3 resolution
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-namespace-resolution-records-and-zones/SKILL.md
 requires: ["skill-2-the-namespace-c69b07636b"]
 links: ["skill-4-record-types-e482acf209"]
 ---

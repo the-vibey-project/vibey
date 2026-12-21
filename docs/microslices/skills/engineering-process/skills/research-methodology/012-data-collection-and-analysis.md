@@ -1,7 +1,7 @@
 ---
 id: skill-data-collection-and-analysis-00eff202f2
 purpose: data collection and analysis
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-database-searching-e7e48d444d"]
 links: ["skill-statistical-standards-post-2016-asa-reform-e27769d1df"]
 ---

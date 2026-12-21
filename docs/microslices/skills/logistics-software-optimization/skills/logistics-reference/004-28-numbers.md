@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-f2602bb9ec
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: ["skill-27-misconceptions-5ee43cf33f"]
 links: ["skill-29-books-53af209527"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-input-schema-339acb465b
 purpose: input schema
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: ["skill-invocation-triggers-b99b188764"]
 links: ["skill-theological-principles-044de69842"]
 ---

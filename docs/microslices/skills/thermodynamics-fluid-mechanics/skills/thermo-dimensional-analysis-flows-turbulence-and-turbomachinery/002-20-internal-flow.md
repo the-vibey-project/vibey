@@ -1,7 +1,7 @@
 ---
 id: skill-20-internal-flow-1c776573e2
 purpose: 20 internal flow
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
 requires: ["skill-19-dimensional-analysis-3c3732957e"]
 links: ["skill-21-external-flow-and-drag-ab5dfc5de8"]
 ---

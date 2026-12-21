@@ -1,7 +1,7 @@
 ---
 id: skill-glossary-9c31b0e353
 purpose: glossary
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-reference-open-questions-and-sources/SKILL.md
 requires: ["skill-open-questions-and-unverified-items-bf4c1f5f15"]
 links: ["skill-conclusion-e246659345"]
 ---

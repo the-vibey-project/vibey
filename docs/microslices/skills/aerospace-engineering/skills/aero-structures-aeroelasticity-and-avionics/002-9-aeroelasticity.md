@@ -1,7 +1,7 @@
 ---
 id: skill-9-aeroelasticity-2131fc5f83
 purpose: 9 aeroelasticity
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-structures-aeroelasticity-and-avionics/SKILL.md
 requires: ["skill-8-structures-and-materials-771f1c25fe"]
 links: ["skill-10-flight-controls-and-avionics-67c05081db"]
 ---

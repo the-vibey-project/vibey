@@ -1,7 +1,7 @@
 ---
 id: skill-sources-as-of-16-sep-2026-008bf5bc39
 purpose: sources as of 16 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
+source: plugins/money-on-the-internet/skills/money-bitcoin/SKILL.md
 requires: ["skill-7-governance-what-the-v30-fight-taught-2025-contested-ca7068edee"]
 links: []
 ---

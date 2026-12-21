@@ -1,7 +1,7 @@
 ---
 id: skill-12-sermon-structure-and-the-patterns-that-work-4c97d3ed6b
 purpose: 12 sermon structure and the patterns that work
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
 requires: ["skill-the-framing-for-part-iii-f55ce0567e"]
 links: ["skill-13-expository-preaching-and-the-curse-of-knowledge-f61f0e3d71"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-10-track-structure-52edd86b7d
 purpose: 10 track structure
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-track-structure-welded-rail-switches-and-electrification/SKILL.md
 requires: []
 links: ["skill-11-continuous-welded-rail-and-thermal-stress-f861d5e59a"]
 ---

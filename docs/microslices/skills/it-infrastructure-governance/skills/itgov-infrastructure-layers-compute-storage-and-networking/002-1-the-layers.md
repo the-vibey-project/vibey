@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-layers-06964e8a32
 purpose: 1 the layers
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
 requires: ["skill-0-routing-f940dd52d3"]
 links: ["skill-2-compute-and-virtualization-ebf237b364"]
 ---

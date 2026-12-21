@@ -87,9 +87,9 @@ paths = [
   "research/**",
   "changelog.d/**",
   # --- the classifier itself, and what pins its rows
-  "src/vibey_tools/gh/vibey_gh/ci_areas.py",
-  "src/vibey_tools/gh/vibey_gh/interfaces/ci_areas_interface.py",
-  "src/vibey_tools/gh/test/test_ci_areas.py",
+  "src/vibey/infrastructure/gh/ci_areas.py",
+  "src/vibey/infrastructure/gh/interfaces/ci_areas_interface.py",
+  "tests/infrastructure/gh/test_ci_areas.py",
   "tests/meta/ci_matrix_snapshot.json",
   # --- the agent surfaces: skills, rules and hooks that a test and a gate both read
   ".claude/**",

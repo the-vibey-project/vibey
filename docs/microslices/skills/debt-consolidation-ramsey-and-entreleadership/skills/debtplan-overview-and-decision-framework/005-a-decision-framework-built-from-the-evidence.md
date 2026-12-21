@@ -1,7 +1,7 @@
 ---
 id: skill-a-decision-framework-built-from-the-evidence-d5fbc8cc61
 purpose: a decision framework built from the evidence
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-overview-and-decision-framework/SKILL.md
 requires: ["skill-what-ramsey-s-approach-gets-right-and-where-reduced-income-changes-the-math-baba6703c0"]
 links: ["skill-questions-to-ask-each-professional-4c47a6cbbe"]
 ---

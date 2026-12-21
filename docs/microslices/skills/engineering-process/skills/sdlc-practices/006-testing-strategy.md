@@ -1,7 +1,7 @@
 ---
 id: skill-testing-strategy-9d73af50bf
 purpose: testing strategy
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-version-control-and-branching-eb2eac9257"]
 links: ["skill-ci-cd-and-devops-83df6db94b"]
 ---

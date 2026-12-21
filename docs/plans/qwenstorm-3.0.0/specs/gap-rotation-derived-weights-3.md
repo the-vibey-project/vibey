@@ -2,7 +2,7 @@
 feat(rotation): derive each engine's evidence factor from its measured runs, and ledger every change as `WeightsDerived`
 
 ## Why
-8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`) requires rotation weights to be "chosen from
+8.g (`docs/governance/doctrines.md:316-324`) requires rotation weights to be "chosen from
 live evidence" and each derivation to be published with its evidence. 7.c (`:82-91`) requires it
 written as it happens. The evidence exists after D1:
 - `gap-measure-engine-runs-1` records, per engine run, a `MeasurementRecorded` event with

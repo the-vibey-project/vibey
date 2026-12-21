@@ -1,7 +1,7 @@
 ---
 id: skill-azure-rbac-vs-entra-id-roles-6beed49c87
 purpose: azure rbac vs entra id roles
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-common-mistakes-and-production-incidents-03b560bef1"]
 links: ["skill-best-practices-f274b432f9"]
 ---

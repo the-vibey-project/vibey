@@ -1,7 +1,7 @@
 ---
 id: skill-17-command-and-control-77b699fe69
 purpose: 17 command and control
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
 requires: ["skill-16-intelligence-d9ba3b3a8e"]
 links: ["skill-18-defence-procurement-ab838e67ba"]
 ---

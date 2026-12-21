@@ -1,7 +1,7 @@
 ---
 id: skill-17-iconography-and-iconology-ae4bffa4ba
 purpose: 17 iconography and iconology
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
 requires: []
 links: ["skill-18-semiotics-80aa11fc32"]
 ---

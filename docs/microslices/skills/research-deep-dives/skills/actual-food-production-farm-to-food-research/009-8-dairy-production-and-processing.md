@@ -1,7 +1,7 @@
 ---
 id: skill-8-dairy-production-and-processing-7131b35660
 purpose: 8 dairy production and processing
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-7-fruits-vegetables-roots-and-tubers-c0d252fc64"]
 links: ["skill-9-fermentation-preservation-and-cooking-c023b076e3"]
 ---

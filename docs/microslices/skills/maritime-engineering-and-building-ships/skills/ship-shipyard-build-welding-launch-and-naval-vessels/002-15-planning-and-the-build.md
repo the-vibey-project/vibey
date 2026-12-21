@@ -1,7 +1,7 @@
 ---
 id: skill-15-planning-and-the-build-65490432eb
 purpose: 15 planning and the build
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-shipyard-build-welding-launch-and-naval-vessels/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-shipyard-build-welding-launch-and-naval-vessels/SKILL.md
 requires: ["skill-14-the-shipyard-68decbd821"]
 links: ["skill-16-welding-and-fabrication-3bb8c9bc95"]
 ---

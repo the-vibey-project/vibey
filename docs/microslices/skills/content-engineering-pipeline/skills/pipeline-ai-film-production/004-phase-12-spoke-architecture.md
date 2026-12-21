@@ -1,7 +1,7 @@
 ---
 id: skill-phase-12-spoke-architecture-049156b3b8
 purpose: phase 12 spoke architecture
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-ai-film-production/SKILL.md
 requires: ["skill-phase-11-hub-draft-f32ce24081"]
 links: ["skill-phase-13-spoke-drafts-17ed6a9612"]
 ---

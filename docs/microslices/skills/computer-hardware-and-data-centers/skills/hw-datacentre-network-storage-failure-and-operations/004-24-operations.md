@@ -1,7 +1,7 @@
 ---
 id: skill-24-operations-f04e2206d7
 purpose: 24 operations
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
 requires: ["skill-23-failure-at-scale-9aa5db441a"]
 links: ["skill-25-ai-infrastructure-specifics-0427de2955"]
 ---

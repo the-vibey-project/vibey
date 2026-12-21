@@ -1,7 +1,7 @@
 ---
 id: skill-19-numbers-712e3cd33e
 purpose: 19 numbers
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-reference/SKILL.md
+source: plugins/geoscience/skills/geo-reference/SKILL.md
 requires: ["skill-18-misconceptions-c6b4d1624e"]
 links: ["skill-20-books-4f792c0a66"]
 ---

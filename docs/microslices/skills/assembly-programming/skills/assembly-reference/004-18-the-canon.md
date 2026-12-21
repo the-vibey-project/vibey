@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-92b270feaa
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/assembly-programming/skills/assembly-reference/SKILL.md
+source: plugins/assembly-programming/skills/assembly-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-ae617ba534"]
 links: ["skill-19-quick-reference-216f2446b3"]
 ---

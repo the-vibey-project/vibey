@@ -27,7 +27,7 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 > design *not implemented* instead of deleting it. The main differences from the original
 > plan:
 >
-> - There are **five** engine ids over three runner packages (`src/vibey_runners/claude`,
+> - There are **five** engine ids over three runner packages (`src/vibey/domain/claudeloop`,
 >   `codex`, `qwen`, plus the shared `common`). Two are paid: `claudeloop` and `codexloop`.
 >   Three are local, **preferred first** (ADR-0015, ADR-0038, ADR-0064): `gptossloop` (the
 >   local runner on GPT-OSS 20B, the sovereign failover, opt-in behind its switch),

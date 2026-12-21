@@ -1,7 +1,7 @@
 ---
 id: skill-10-debugging-training-ecd081429a
 purpose: 10 debugging training
-source: src/vibey_tools/skills/plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
+source: plugins/machine-learning/skills/ml-evaluation-serving-mlops-and-safety/SKILL.md
 requires: ["skill-9-evaluation-bfbd2388f7"]
 links: ["skill-11-inference-and-serving-9ddb9438ae"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-assessment-conversation-starters-c4bb40fb83
 purpose: assessment conversation starters
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
+source: plugins/compliance-frameworks/skills/nist-800-171/SKILL.md
 requires: ["skill-quick-reference-all-110-controls-by-family-28f742e013"]
 links: ["skill-evidence-checklist-for-common-controls-4c327531e1"]
 ---

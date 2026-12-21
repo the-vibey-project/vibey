@@ -7,14 +7,14 @@ actually consumes the machine's queue. Otherwise it degrades, announced, to the 
 push never waits on a queue nobody reads. "Does anyone consume this queue?" is a passive
 `queue.declare`, whose `Declare-Ok` carries the consumer count. The family's AMQP client
 (`vibey_bootstrap.amqp`, lane rmq-r04-bootstrap-amqp) does not offer it. Sub-doctrine 10.e
-(`src/vibey_tools/gh/docs/doctrines.md:417`): a capability gap "is closed by teaching ours, not by
+(`docs/governance/doctrines.md:417`): a capability gap "is closed by teaching ours, not by
 replacing it", so the method goes into the family, not into vibey.
 
 This lane teaches the real client; harness-T21 teaches the in-memory client and the interface
 together, so the two never disagree on the interface.
 
 ## Required behaviour
-In `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (lane rmq-r04):
+In `src/vibey/infrastructure/bootstrap/amqp/client.py` (lane rmq-r04):
 1. **`async def consumer_count(self, queue: str) -> int | None`** on `AmqpClient`. It connects
    lazily, as every other method does (rmq-r04: "Any other method called before `connect()` connects lazily"):
    1. open a **temporary** channel on the connection (`await connection.channel()`), never the
@@ -26,9 +26,9 @@ In `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (lane rmq-r04):
       (`contextlib.suppress(Exception)` around `await channel.close()`, with a comment saying why).
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (with `edit_file`).
-- `src/vibey_tools/bootstrap/test/amqp/test_client_unit.py` (append) and
-  `src/vibey_tools/bootstrap/test/amqp/test_client_integration.py` (append one `integration` test:
+- `src/vibey/infrastructure/bootstrap/amqp/client.py` (with `edit_file`).
+- `tests/infrastructure/bootstrap/amqp/test_client_unit.py` (append) and
+  `tests/infrastructure/bootstrap/amqp/test_client_integration.py` (append one `integration` test:
   the opt-in twin of the unit tests, kept in rmq-r04's integration file by that lane's convention).
 
 ## Acceptance criteria
@@ -42,8 +42,8 @@ In `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (lane rmq-r04):
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/amqp -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
 
 ## Out of scope
@@ -54,9 +54,9 @@ Do not push, open a pull request or change remotes. Commit locally with the Titl
 
 ## Lane card
 - **Depends on:** rmq-r04-bootstrap-amqp.
-- **Files touched:** `vibey_bootstrap/amqp/client.py`, `test/amqp/test_client_unit.py`, `test/amqp/test_client_integration.py` (all under `src/vibey_tools/bootstrap/`).
+- **Files touched:** `vibey_bootstrap/amqp/client.py`, `test/amqp/test_client_unit.py`, `test/amqp/test_client_integration.py` (all under `src/vibey/infrastructure/bootstrap/`).
 - **Shares a file with:** rmq-r04's module (it lands first).
-- **Must keep passing unchanged:** every rmq-r04 test; the whole vibey-bootstrap suite, `(cd src/vibey_tools/bootstrap && pytest test/ -m "not integration")`; and the protected root tests.
+- **Must keep passing unchanged:** every rmq-r04 test; the whole vibey-bootstrap suite, `(cd src/vibey/infrastructure/bootstrap && pytest test/ -m "not integration")`; and the protected root tests.
 - **Registry (amendment A4):** nothing new; the in-memory fake gains the method in harness-T21.
 - **Standing constraints (every vibey-bootstrap harness lane):**
   - This lane changes the vibey-bootstrap tenant and runs its own gates (ADR-0022).

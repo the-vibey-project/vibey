@@ -1,7 +1,7 @@
 ---
 id: skill-sources-as-of-16-sep-2026-63fa772ba4
 purpose: sources as of 16 sep 2026
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-paypal/SKILL.md
+source: plugins/money-on-the-internet/skills/money-paypal/SKILL.md
 requires: ["skill-6-paypal-vs-stripe-vs-both-f754404bf4"]
 links: []
 ---

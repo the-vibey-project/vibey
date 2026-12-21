@@ -1,7 +1,7 @@
 ---
 id: skill-3-information-architecture-and-navigation-5ceb0725db
 purpose: 3 information architecture and navigation
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-cognition-heuristics-and-navigation/SKILL.md
 requires: ["skill-2-usability-heuristics-and-mental-models-7c3aeb1de0"]
 links: []
 ---

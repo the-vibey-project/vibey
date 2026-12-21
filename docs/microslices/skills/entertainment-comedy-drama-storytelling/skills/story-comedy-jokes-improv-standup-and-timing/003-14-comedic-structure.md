@@ -1,7 +1,7 @@
 ---
 id: skill-14-comedic-structure-9483ba2805
 purpose: 14 comedic structure
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-comedy-jokes-improv-standup-and-timing/SKILL.md
 requires: ["skill-13-joke-mechanics-d7e9836f56"]
 links: ["skill-15-character-comedy-and-status-ba3c859eb4"]
 ---

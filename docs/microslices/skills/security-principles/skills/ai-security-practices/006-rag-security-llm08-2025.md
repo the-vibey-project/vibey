@@ -1,7 +1,7 @@
 ---
 id: skill-rag-security-llm08-2025-f3c5605bc9
 purpose: rag security llm08 2025
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-guardrail-architectures-ddc15ef222"]
 links: ["skill-agentic-ai-security-llm06-2025-owasp-asi-top-10-5e21a166f3"]
 ---

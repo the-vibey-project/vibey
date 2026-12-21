@@ -1,7 +1,7 @@
 ---
 id: skill-29-numbers-0e3ac01db9
 purpose: 29 numbers
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
 requires: ["skill-28-misconceptions-480f24f425"]
 links: ["skill-30-sources-3253ebce07"]
 ---

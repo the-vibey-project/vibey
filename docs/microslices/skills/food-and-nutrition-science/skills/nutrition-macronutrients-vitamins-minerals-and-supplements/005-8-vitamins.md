@@ -1,7 +1,7 @@
 ---
 id: skill-8-vitamins-80276c9c0a
 purpose: 8 vitamins
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-macronutrients-vitamins-minerals-and-supplements/SKILL.md
 requires: ["skill-7-alcohol-d663cf9584"]
 links: ["skill-9-minerals-45c6a59761"]
 ---

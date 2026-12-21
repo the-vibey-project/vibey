@@ -1,7 +1,7 @@
 ---
 id: skill-16-what-actually-matters-ordered-dbd618fbca
 purpose: 16 what actually matters ordered
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
 requires: ["skill-15-resistance-programming-variables-800de599c0"]
 links: ["skill-17-concurrent-training-88c81524c7"]
 ---

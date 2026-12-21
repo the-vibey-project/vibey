@@ -1,7 +1,7 @@
 ---
 id: skill-quirk-6-1-key-platform-hard-limits-34fc3f7e73
 purpose: quirk 6 1 key platform hard limits
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-execution-limits/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-execution-limits/SKILL.md
 requires: []
 links: ["skill-quirk-6-2-active-flow-count-is-plan-gated-6e40363e1e"]
 ---

@@ -2,16 +2,16 @@
 feat(measure): every BUILD engine run records its latency, turns, tokens, spend and outcome
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): every loop "records its
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): every loop "records its
 latency, throughput … resource use and outcome". Only qwenloop records per-turn timing today
-(#382, `src/vibey_runners/qwen/src/qwenloop/application/runner.py:329-338`), inside its own run
+(#382, `src/vibey/application/qwenloop/runner.py:329-338`), inside its own run
 directory; nothing reaches the ledger as a measurement, and no other engine records anything.
 Every engine run vibey drives goes through one function, `run_and_record`
 (`src/vibey/application/build_engine_run.py:70-159`), called by `build.implement`
 (`build_implement_handler.py:232-239`) and `build.verify` (`build_verify_handler.py:256-263`). It
 already sees every event: turns (`:112-113`), completion (`:114-115`) and capacity rejection
 (`:116-120`). Every runner's `TurnCompleted` payload carries `input_tokens`, `output_tokens`,
-`cost_usd` and `model` (claudeloop: `src/vibey_runners/claude/src/claudeloop/application/runner.py:545-555`;
+`cost_usd` and `model` (claudeloop: `src/vibey/application/claudeloop/runner.py:545-555`;
 qwenloop: `runner.py:329-330`). So one meter there measures every adapter.
 
 "A capacity rejection always outranks a completion claim" (CLAUDE.md): a run that was rejected

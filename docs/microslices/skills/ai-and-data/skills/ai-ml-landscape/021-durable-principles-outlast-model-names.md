@@ -1,7 +1,7 @@
 ---
 id: skill-durable-principles-outlast-model-names-d613d40a98
 purpose: durable principles outlast model names
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-safety-alignment-governance-f1d8565664"]
 links: []
 ---

@@ -2,7 +2,7 @@
   {
     "id": "skill-anatomy-of-a-generated-skill-md-d79fb44212",
     "purpose": "anatomy of a generated skill md",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
+    "source": "plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-editing-a-reference-skill/001-anatomy-of-a-generated-skill-md.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-the-cross-reference-rule-a7168b3a36",
     "purpose": "the cross reference rule",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
+    "source": "plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-editing-a-reference-skill/002-the-cross-reference-rule.md",
     "requires": [
       "skill-anatomy-of-a-generated-skill-md-d79fb44212"
@@ -24,7 +24,7 @@
   {
     "id": "skill-byte-discipline-325139ec26",
     "purpose": "byte discipline",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
+    "source": "plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-editing-a-reference-skill/003-byte-discipline.md",
     "requires": [
       "skill-the-cross-reference-rule-a7168b3a36"
@@ -36,7 +36,7 @@
   {
     "id": "skill-what-else-must-change-when-you-edit-a5ea2fb306",
     "purpose": "what else must change when you edit",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
+    "source": "plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-editing-a-reference-skill/004-what-else-must-change-when-you-edit.md",
     "requires": [
       "skill-byte-discipline-325139ec26"
@@ -48,7 +48,7 @@
   {
     "id": "skill-before-opening-the-pull-request-d1efbe0a47",
     "purpose": "before opening the pull request",
-    "source": "src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
+    "source": "plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md",
     "output": "docs/microslices/skills/currency-research/skills/research-editing-a-reference-skill/005-before-opening-the-pull-request.md",
     "requires": [
       "skill-what-else-must-change-when-you-edit-a5ea2fb306"

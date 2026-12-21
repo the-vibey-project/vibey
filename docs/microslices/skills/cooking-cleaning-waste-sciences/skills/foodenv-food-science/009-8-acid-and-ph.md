@@ -1,7 +1,7 @@
 ---
 id: skill-8-acid-and-ph-bcb6e3fd86
 purpose: 8 acid and ph
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-7-salt-water-and-brining-f89f4506ca"]
 links: ["skill-9-flavour-and-seasoning-fc5dc66bc2"]
 ---

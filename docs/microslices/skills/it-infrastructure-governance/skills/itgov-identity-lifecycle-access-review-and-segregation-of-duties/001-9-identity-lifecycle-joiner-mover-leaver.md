@@ -1,7 +1,7 @@
 ---
 id: skill-9-identity-lifecycle-joiner-mover-leaver-c255d736fb
 purpose: 9 identity lifecycle joiner mover leaver
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-identity-lifecycle-access-review-and-segregation-of-duties/SKILL.md
 requires: []
 links: ["skill-10-access-review-and-certification-c69c54d683"]
 ---

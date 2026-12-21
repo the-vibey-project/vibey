@@ -1,7 +1,7 @@
 ---
 id: skill-byte-discipline-325139ec26
 purpose: byte discipline
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
+source: plugins/currency-research/skills/research-editing-a-reference-skill/SKILL.md
 requires: ["skill-the-cross-reference-rule-a7168b3a36"]
 links: ["skill-what-else-must-change-when-you-edit-a5ea2fb306"]
 ---

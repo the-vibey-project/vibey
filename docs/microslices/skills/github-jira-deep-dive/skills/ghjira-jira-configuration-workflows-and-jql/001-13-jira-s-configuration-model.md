@@ -1,7 +1,7 @@
 ---
 id: skill-13-jira-s-configuration-model-9d14dd9ecc
 purpose: 13 jira s configuration model
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-jira-configuration-workflows-and-jql/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-jira-configuration-workflows-and-jql/SKILL.md
 requires: []
 links: ["skill-14-team-managed-vs-company-managed-d309e6af98"]
 ---

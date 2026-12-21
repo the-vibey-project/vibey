@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-ethics-of-evangelistic-influence-55abf6d468
 purpose: 5 the ethics of evangelistic influence
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-evangelism-ethics/SKILL.md
 requires: ["skill-why-this-part-is-load-bearing-1cc8146923"]
 links: ["skill-what-this-section-is-not-saying-8d4fdb740e"]
 ---

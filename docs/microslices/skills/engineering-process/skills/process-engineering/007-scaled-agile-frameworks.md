@@ -1,7 +1,7 @@
 ---
 id: skill-scaled-agile-frameworks-edbccdb1f5
 purpose: scaled agile frameworks
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-kanban-and-flow-metrics-321305dfed"]
 links: ["skill-traditional-predictive-project-management-604aefe16b"]
 ---

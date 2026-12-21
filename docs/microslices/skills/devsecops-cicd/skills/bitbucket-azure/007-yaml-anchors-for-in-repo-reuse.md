@@ -1,7 +1,7 @@
 ---
 id: skill-yaml-anchors-for-in-repo-reuse-8cab47e16f
 purpose: yaml anchors for in repo reuse
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-deployment-environments-and-variables-d0485c9322"]
 links: ["skill-runners-hosted-vs-self-hosted-e79a3588ad"]
 ---

@@ -5,7 +5,7 @@ feat(config): declare the queue backend, the AMQP endpoint and the engine invoca
 ADR-0044 §1, §13 and §14 (draft at `specs/ADR-rabbitmq-queue.md`) make two things
 selectable: the job-queue backend (`postgres` or `rabbitmq`) and how vibey invokes a
 loop engine (`subprocess` or `service`). Sub-doctrine 12.c
-(`src/vibey_tools/gh/docs/doctrines.md:284`) requires every tunable to be a key.
+(`docs/governance/doctrines.md:284`) requires every tunable to be a key.
 
 Today `[bus]` has only `url`, `username` and `password`
 (`src/vibey/domain/config.py:289-295`, parsed at `:622-626`), which is the

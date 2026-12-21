@@ -1,7 +1,7 @@
 ---
 id: skill-sources-this-file-81812533fc
 purpose: sources this file
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: ["skill-6-verdict-1d0598d182"]
 links: []
 ---

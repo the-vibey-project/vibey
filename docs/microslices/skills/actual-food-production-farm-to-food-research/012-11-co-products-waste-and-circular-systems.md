@@ -1,7 +1,7 @@
 ---
 id: skill-11-co-products-waste-and-circular-systems-dc06670cc9
 purpose: 11 co products waste and circular systems
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-10-packaging-traceability-and-cold-chains-0a6dff16dc"]
 links: ["skill-12-farm-processing-integration-75d89d22e6"]
 ---

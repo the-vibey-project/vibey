@@ -1,7 +1,7 @@
 ---
 id: skill-assessment-methodology-93648ccda6
 purpose: assessment methodology
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-business-function-5-operations-4b93a3d6a8"]
 links: ["skill-samm-score-reference-15-practices-summary-table-0512e58c16"]
 ---

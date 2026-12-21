@@ -1,7 +1,7 @@
 ---
 id: skill-14-cross-contamination-and-allergens-e3043f020e
 purpose: 14 cross contamination and allergens
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-safety-and-food-service/SKILL.md
 requires: ["skill-13-haccp-fbd76251cf"]
 links: ["skill-15-kitchen-organization-12a7565efd"]
 ---

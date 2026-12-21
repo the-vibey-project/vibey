@@ -2,7 +2,7 @@
 feat(visual): sovereign QwenloopVisualProvider runs VISUAL_DESIGN on the local model
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:109-162`) keeps the sovereign
+Sub-doctrine 8.b (`docs/governance/doctrines.md:109-162`) keeps the sovereign
 pair on "always on, never needing declaration, for every phase" (line 117). It also says
 "A sovereign default is never turned off" (line 151), and a declared paid engine "relays
 through the sovereign host rather than replacing it" (line 157). VISUAL_DESIGN breaks all

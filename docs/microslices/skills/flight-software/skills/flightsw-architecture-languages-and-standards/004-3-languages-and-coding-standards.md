@@ -1,7 +1,7 @@
 ---
 id: skill-3-languages-and-coding-standards-cfe8781196
 purpose: 3 languages and coding standards
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
+source: plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
 requires: ["skill-2-architecture-edea7adb23"]
 links: []
 ---

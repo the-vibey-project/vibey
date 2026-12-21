@@ -1,7 +1,7 @@
 ---
 id: skill-8-message-formats-mt-to-iso-20022-2d848dc91f
 purpose: 8 message formats mt to iso 20022
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-correspondent-swift-iso20022-and-governance/SKILL.md
 requires: ["skill-7-what-swift-actually-is-705edb21f4"]
 links: ["skill-9-gpi-and-tracking-6899cfdf15"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-eced949496
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
+source: plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
 requires: ["skill-operational-checklist-9b22fd5f1f"]
 links: []
 ---

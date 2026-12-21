@@ -1,7 +1,7 @@
 ---
 id: skill-21-802-15-4-zigbee-thread-matter-ef24979a81
 purpose: 21 802 15 4 zigbee thread matter
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-protocol-stacks-wifi-ble-lpwan-and-gnss/SKILL.md
 requires: ["skill-20-lpwan-and-cellular-iot-4a54bbb8fa"]
 links: ["skill-22-gnss-2a72609cf0"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-common-soc-2-gaps-in-saas-cloud-environments-2bf47ffc73
 purpose: common soc 2 gaps in saas cloud environments
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
+source: plugins/compliance-frameworks/skills/soc2-compliance/SKILL.md
 requires: ["skill-evidence-collection-for-auditors-71296011ca"]
 links: ["skill-readiness-assessment-checklist-360365b260"]
 ---

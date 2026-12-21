@@ -1,7 +1,7 @@
 ---
 id: skill-14-accessibility-privacy-and-regulation-220d7c8731
 purpose: 14 accessibility privacy and regulation
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-monetization-certification-and-operations/SKILL.md
 requires: ["skill-13-cross-platform-strategy-a802491a86"]
 links: []
 ---

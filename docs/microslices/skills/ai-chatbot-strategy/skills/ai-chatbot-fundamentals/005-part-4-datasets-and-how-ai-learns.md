@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-datasets-and-how-ai-learns-e1ca61186b
 purpose: part 4 datasets and how ai learns
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/ai-chatbot-fundamentals/SKILL.md
 requires: ["skill-part-3-the-ml-deep-learning-transformer-hierarchy-768f8ab713"]
 links: ["skill-part-5-prompt-engineering-4ae62b4295"]
 ---

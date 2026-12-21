@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-distinction-between-forgiveness-and-trust-3efc661c4f
 purpose: 4 the distinction between forgiveness and trust
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
+source: plugins/individual-social-philosophy/skills/operational-playbook/SKILL.md
 requires: ["skill-3-phase-3-the-immediate-revocation-protocol-matthew-18-d2afc2eb63"]
 links: []
 ---

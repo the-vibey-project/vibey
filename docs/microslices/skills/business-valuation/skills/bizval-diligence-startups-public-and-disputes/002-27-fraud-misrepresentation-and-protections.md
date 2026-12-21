@@ -1,7 +1,7 @@
 ---
 id: skill-27-fraud-misrepresentation-and-protections-1d3084acaa
 purpose: 27 fraud misrepresentation and protections
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
+source: plugins/business-valuation/skills/bizval-diligence-startups-public-and-disputes/SKILL.md
 requires: ["skill-26-deep-diligence-tests-and-red-flags-2596a763f0"]
 links: ["skill-28-venture-backed-startups-a92bbae328"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-cqrs-and-event-sourcing-34cdbf3349
 purpose: cqrs and event sourcing
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: ["skill-azure-cloud-architecture-6770e0d67a"]
 links: ["skill-observability-54fe73659e"]
 ---

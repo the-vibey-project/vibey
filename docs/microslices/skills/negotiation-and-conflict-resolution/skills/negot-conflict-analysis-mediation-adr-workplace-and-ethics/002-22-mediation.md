@@ -1,7 +1,7 @@
 ---
 id: skill-22-mediation-360073fabc
 purpose: 22 mediation
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md
 requires: ["skill-21-conflict-analysis-and-escalation-70c084821b"]
 links: ["skill-23-the-dispute-resolution-spectrum-e55313f8b9"]
 ---

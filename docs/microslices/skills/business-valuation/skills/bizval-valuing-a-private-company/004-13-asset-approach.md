@@ -1,7 +1,7 @@
 ---
 id: skill-13-asset-approach-a1ab6ad862
 purpose: 13 asset approach
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
+source: plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
 requires: ["skill-12-income-approach-3a5fbb17f7"]
 links: ["skill-14-discounts-premiums-and-the-bridge-to-equity-7c4d0c979d"]
 ---

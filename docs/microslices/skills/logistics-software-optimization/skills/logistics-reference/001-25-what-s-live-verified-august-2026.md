@@ -1,7 +1,7 @@
 ---
 id: skill-25-what-s-live-verified-august-2026-c2fd83c536
 purpose: 25 what s live verified august 2026
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: []
 links: ["skill-26-anti-patterns-b8c3562f0a"]
 ---

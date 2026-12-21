@@ -1,7 +1,7 @@
 ---
 id: skill-12-listening-67005b0296
 purpose: 12 listening
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-listening-rapport-hard-conversations-and-negotiation/SKILL.md
 requires: []
 links: ["skill-13-rapport-and-trust-f702acc27a"]
 ---

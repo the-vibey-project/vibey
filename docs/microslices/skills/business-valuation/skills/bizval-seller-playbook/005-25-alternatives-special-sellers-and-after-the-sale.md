@@ -1,7 +1,7 @@
 ---
 id: skill-25-alternatives-special-sellers-and-after-the-sale-9d868bc5aa
 purpose: 25 alternatives special sellers and after the sale
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
+source: plugins/business-valuation/skills/bizval-seller-playbook/SKILL.md
 requires: ["skill-24-structure-and-taxes-stylized-not-tax-advice-1223acc49e"]
 links: ["skill-25a-seller-checklists-34e4435971"]
 ---

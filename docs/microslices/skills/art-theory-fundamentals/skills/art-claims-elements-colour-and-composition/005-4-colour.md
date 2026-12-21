@@ -1,7 +1,7 @@
 ---
 id: skill-4-colour-0fb2d958c9
 purpose: 4 colour
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-claims-elements-colour-and-composition/SKILL.md
 requires: ["skill-3-value-3acc588a32"]
 links: ["skill-5-composition-5e306c65d4"]
 ---

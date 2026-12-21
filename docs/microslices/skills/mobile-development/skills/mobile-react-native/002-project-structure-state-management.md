@@ -1,7 +1,7 @@
 ---
 id: skill-project-structure-state-management-180c0db662
 purpose: project structure state management
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-adopt-the-new-architecture-now-the-legacy-bridge-is-end-of-life-6bbddb0c0d"]
 links: ["skill-navigation-0682fa5546"]
 ---

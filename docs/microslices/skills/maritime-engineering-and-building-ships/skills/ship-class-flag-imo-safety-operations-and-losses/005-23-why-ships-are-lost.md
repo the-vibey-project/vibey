@@ -1,7 +1,7 @@
 ---
 id: skill-23-why-ships-are-lost-ce7704446b
 purpose: 23 why ships are lost
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-class-flag-imo-safety-operations-and-losses/SKILL.md
 requires: ["skill-22-operation-drydock-and-end-of-life-36890c4640"]
 links: []
 ---

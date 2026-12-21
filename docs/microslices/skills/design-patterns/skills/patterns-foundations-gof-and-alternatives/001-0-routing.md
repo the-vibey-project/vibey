@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-03eb98c976
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: []
 links: ["skill-1-what-a-pattern-is-443befc37a"]
 ---

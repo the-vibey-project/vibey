@@ -1,7 +1,7 @@
 ---
 id: skill-26-the-special-problems-of-ancient-history-1b9ed10ab8
 purpose: 26 the special problems of ancient history
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-history-and-historical-method/SKILL.md
 requires: ["skill-25-the-historian-s-method-step-by-step-9945b398bc"]
 links: ["skill-27-history-applied-to-the-bible-the-historical-critical-toolkit-41c58e99c5"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-27-radiation-c400c104b0
 purpose: 27 radiation
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-heat-transfer-conduction-convection-radiation-exchangers/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-heat-transfer-conduction-convection-radiation-exchangers/SKILL.md
 requires: ["skill-26-convection-40289a504c"]
 links: ["skill-28-heat-exchangers-and-phase-change-e5bed044e9"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-chaos-engineering-for-networks-7918e2f652
 purpose: chaos engineering for networks
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-modern-stack/SKILL.md
+source: plugins/network-engineering/skills/network-modern-stack/SKILL.md
 requires: ["skill-network-observability-0d261d5e05"]
 links: ["skill-python-network-automation-379d08f99d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-evidence-base-339b8b7252
 purpose: evidence base
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-principles-and-feedback-loops/SKILL.md
+source: plugins/developer-experience/skills/devex-principles-and-feedback-loops/SKILL.md
 requires: ["skill-principles-639aa30050"]
 links: ["skill-codebase-and-feedback-loops-d9fa706dc1"]
 ---

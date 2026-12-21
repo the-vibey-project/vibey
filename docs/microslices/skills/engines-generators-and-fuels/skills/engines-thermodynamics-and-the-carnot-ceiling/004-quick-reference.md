@@ -1,7 +1,7 @@
 ---
 id: skill-quick-reference-cd7759deb7
 purpose: quick reference
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-thermodynamics-and-the-carnot-ceiling/SKILL.md
 requires: ["skill-3-working-fluid-properties-and-phase-behaviour-6b9f4504d6"]
 links: []
 ---

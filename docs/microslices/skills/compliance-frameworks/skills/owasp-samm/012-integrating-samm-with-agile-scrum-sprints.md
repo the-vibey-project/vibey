@@ -1,7 +1,7 @@
 ---
 id: skill-integrating-samm-with-agile-scrum-sprints-078af6bdff
 purpose: integrating samm with agile scrum sprints
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
+source: plugins/compliance-frameworks/skills/owasp-samm/SKILL.md
 requires: ["skill-security-champions-program-g3-level-2-4bfd7b902f"]
 links: ["skill-relationship-to-other-frameworks-08fccdc22b"]
 ---

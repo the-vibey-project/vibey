@@ -1,7 +1,7 @@
 ---
 id: skill-17-testing-and-publishing-d9bc6d2654
 purpose: 17 testing and publishing
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-vscode-extension-development/SKILL.md
 requires: ["skill-16-writing-a-language-server-a9b3bdb62a"]
 links: []
 ---

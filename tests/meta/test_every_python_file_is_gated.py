@@ -208,19 +208,17 @@ def test_the_ceiling_is_exactly_the_number_of_recorded_prefixes() -> None:
 def test_the_census_sees_the_trees_it_is_meant_to() -> None:
     roots = gated_roots()
     assert {"src/vibey", "scripts", "docs/plans/qwenstorm-3.0.0/tools"} <= roots
-    assert "src/vibey_tools/gh/vibey_gh" in roots
-    assert "src/vibey_runners/claude/src/claudeloop" in roots
+    assert "src/vibey/infrastructure/gh" in roots
+    assert "src/vibey/domain/claudeloop/claudeloop" in roots
     files = tracked_python()
     assert "scripts/typescript_artifacts.py" in files
     assert len(files) > 1500
     linted = ruff_files()
     assert "scripts/typescript_artifacts.py" in linted
-    assert "src/vibey_runners/claude/src/claudeloop/__init__.py" in linted, (
+    assert "src/vibey/domain/claudeloop/claudeloop/__init__.py" in linted, (
         "a tenant's own [tool.ruff]"
     )
-    assert not any(f.startswith("src/vibey_runners/claude/legacy/") for f in linted), (
-        "extend-exclude"
-    )
+    assert not any(f.startswith("scripts/claudeloop/legacy/") for f in linted), "extend-exclude"
 
 
 # --------------------------------------------------------------- the census, on synthetic input

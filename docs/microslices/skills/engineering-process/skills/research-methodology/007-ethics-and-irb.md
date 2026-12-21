@@ -1,7 +1,7 @@
 ---
 id: skill-ethics-and-irb-add163b44f
 purpose: ethics and irb
-source: src/vibey_tools/skills/plugins/engineering-process/skills/research-methodology/SKILL.md
+source: plugins/engineering-process/skills/research-methodology/SKILL.md
 requires: ["skill-validity-and-reliability-3f700ce694"]
 links: ["skill-academic-writing-standards-97d8cf2247"]
 ---

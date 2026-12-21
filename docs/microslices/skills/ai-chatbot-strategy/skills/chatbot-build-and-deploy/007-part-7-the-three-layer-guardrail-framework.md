@@ -1,7 +1,7 @@
 ---
 id: skill-part-7-the-three-layer-guardrail-framework-7e9be6e42f
 purpose: part 7 the three layer guardrail framework
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-6-hallucination-causes-mechanisms-and-mitigation-084bdb4174"]
 links: ["skill-part-8-data-privacy-and-security-architecture-632bc63def"]
 ---

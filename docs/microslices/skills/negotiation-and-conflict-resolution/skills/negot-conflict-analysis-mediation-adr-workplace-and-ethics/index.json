@@ -2,7 +2,7 @@
   {
     "id": "skill-21-conflict-analysis-and-escalation-70c084821b",
     "purpose": "21 conflict analysis and escalation",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/001-21-conflict-analysis-and-escalation.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-22-mediation-360073fabc",
     "purpose": "22 mediation",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/002-22-mediation.md",
     "requires": [
       "skill-21-conflict-analysis-and-escalation-70c084821b"
@@ -24,7 +24,7 @@
   {
     "id": "skill-23-the-dispute-resolution-spectrum-e55313f8b9",
     "purpose": "23 the dispute resolution spectrum",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/003-23-the-dispute-resolution-spectrum.md",
     "requires": [
       "skill-22-mediation-360073fabc"
@@ -36,7 +36,7 @@
   {
     "id": "skill-24-facilitation-and-dialogue-f903c8c3c5",
     "purpose": "24 facilitation and dialogue",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/004-24-facilitation-and-dialogue.md",
     "requires": [
       "skill-23-the-dispute-resolution-spectrum-e55313f8b9"
@@ -48,7 +48,7 @@
   {
     "id": "skill-25-workplace-and-interpersonal-conflict-acc3d426f7",
     "purpose": "25 workplace and interpersonal conflict",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/005-25-workplace-and-interpersonal-conflict.md",
     "requires": [
       "skill-24-facilitation-and-dialogue-f903c8c3c5"
@@ -60,7 +60,7 @@
   {
     "id": "skill-26-reconciliation-4e19081d42",
     "purpose": "26 reconciliation",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/006-26-reconciliation.md",
     "requires": [
       "skill-25-workplace-and-interpersonal-conflict-acc3d426f7"
@@ -72,7 +72,7 @@
   {
     "id": "skill-27-ethics-bbcb5b60c7",
     "purpose": "27 ethics",
-    "source": "src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
+    "source": "plugins/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/SKILL.md",
     "output": "docs/microslices/skills/negotiation-and-conflict-resolution/skills/negot-conflict-analysis-mediation-adr-workplace-and-ethics/007-27-ethics.md",
     "requires": [
       "skill-26-reconciliation-4e19081d42"

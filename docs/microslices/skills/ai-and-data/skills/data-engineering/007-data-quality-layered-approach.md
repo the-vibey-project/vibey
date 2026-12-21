@@ -1,7 +1,7 @@
 ---
 id: skill-data-quality-layered-approach-625fecd953
 purpose: data quality layered approach
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-orchestration-tool-selection-33376f13a6"]
 links: ["skill-python-data-stack-328ad25db7"]
 ---

@@ -55,7 +55,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the repository-owned GitHub tooling
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
 
       # The record parses, every line is a valid record, and the page matches it.
       - name: Check the record and the page

@@ -1,7 +1,7 @@
 ---
 id: skill-2-matrices-and-the-four-fundamental-subspaces-7007c1e0b2
 purpose: 2 matrices and the four fundamental subspaces
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
 requires: ["skill-1-vector-spaces-and-linear-maps-9c564fcf1a"]
 links: ["skill-3-determinants-9ef9f4bda0"]
 ---

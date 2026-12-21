@@ -1,7 +1,7 @@
 ---
 id: skill-13-additive-manufacturing-36a35baf34
 purpose: 13 additive manufacturing
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-process-families-machining-additive-and-moulding/SKILL.md
 requires: ["skill-12-joining-f46c479225"]
 links: ["skill-14-injection-moulding-f1de7646f9"]
 ---

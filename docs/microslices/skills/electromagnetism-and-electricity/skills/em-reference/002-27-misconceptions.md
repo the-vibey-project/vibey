@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-cec75af1c4
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-reference/SKILL.md
 requires: ["skill-26-what-s-live-verified-august-2026-1edda19ada"]
 links: ["skill-28-numbers-96e1bc833d"]
 ---

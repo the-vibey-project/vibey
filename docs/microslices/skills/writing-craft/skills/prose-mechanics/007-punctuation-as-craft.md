@@ -1,7 +1,7 @@
 ---
 id: skill-punctuation-as-craft-d23e0baa6c
 purpose: punctuation as craft
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: ["skill-sentence-types-and-their-effects-1a9d204909"]
 links: ["skill-how-ai-prose-fails-peer-reviewed-evidence-50f1140960"]
 ---

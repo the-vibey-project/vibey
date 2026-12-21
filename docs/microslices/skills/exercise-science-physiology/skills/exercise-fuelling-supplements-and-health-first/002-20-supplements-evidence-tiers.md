@@ -1,7 +1,7 @@
 ---
 id: skill-20-supplements-evidence-tiers-aea82e0fb1
 purpose: 20 supplements evidence tiers
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-fuelling-supplements-and-health-first/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-fuelling-supplements-and-health-first/SKILL.md
 requires: ["skill-19-fuelling-1ff1966d1a"]
 links: ["skill-21-under-fuelling-overtraining-and-health-first-framing-5ddcc5caeb"]
 ---

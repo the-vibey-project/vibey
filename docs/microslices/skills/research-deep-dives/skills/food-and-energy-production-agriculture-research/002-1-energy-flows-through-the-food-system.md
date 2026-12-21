@@ -1,7 +1,7 @@
 ---
 id: skill-1-energy-flows-through-the-food-system-e0f13c30ac
 purpose: 1 energy flows through the food system
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-executive-synthesis-073a3b0b94"]
 links: ["skill-2-food-production-and-energy-demand-d1b1dfbb8c"]
 ---

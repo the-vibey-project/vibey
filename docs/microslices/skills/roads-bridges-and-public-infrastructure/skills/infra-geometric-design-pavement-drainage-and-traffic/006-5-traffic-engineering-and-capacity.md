@@ -1,7 +1,7 @@
 ---
 id: skill-5-traffic-engineering-and-capacity-3f0d1a1c3e
 purpose: 5 traffic engineering and capacity
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
 requires: ["skill-4-earthworks-geotechnics-and-drainage-91e11b859a"]
 links: []
 ---

@@ -4,7 +4,7 @@
 feat(gh): the forge adapter waits for a change request's checks
 
 ## Why
-Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`src/vibey_tools/gh/docs/doctrines.md:138`)
+Sub-doctrine 8.b makes self-hosted Forgejo the default forge (`docs/governance/doctrines.md:138`)
 and every forge call must go through `ForgeAdapterInterface` (`docs/doctrines.md:168-176`).
 Promotion blocks on the promotion pull request's checks with raw `gh`
 (`vibey_gh/promote.py:130-133`: `gh pr checks N --watch --interval 30`), which has no Forgejo or
@@ -14,7 +14,7 @@ field and the tests take no wall time. vibey-gh ADR 0001 (`docs/adr/0001-forge-n
 the verb answers `(value, problem)` and arrives with its first caller (part 2, promotion).
 
 ## Required behaviour
-Every path in this spec is relative to `src/vibey_tools/gh/` (package `vibey_gh`).
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (package `vibey_gh`).
 
 1. `vibey_gh/interfaces/forge_adapter_interface.py` declares, in a new block headed
    `    # --- Change-request checks ---` placed directly above the line `    # --- Mutations ---`
@@ -249,7 +249,7 @@ None}` per call; `fake_gh.forget()` clears the records.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_wait_for_checks.py test/test_platform.py test/test_forge_adapters.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

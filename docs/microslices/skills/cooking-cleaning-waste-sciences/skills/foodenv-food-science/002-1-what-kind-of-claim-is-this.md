@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-kind-of-claim-is-this-b164685417
 purpose: 1 what kind of claim is this
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-0-routing-63a33ef583"]
 links: ["skill-2-heat-transfer-7e4213b2dd"]
 ---

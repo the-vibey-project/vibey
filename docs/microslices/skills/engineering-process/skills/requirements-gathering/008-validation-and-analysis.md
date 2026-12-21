@@ -1,7 +1,7 @@
 ---
 id: skill-validation-and-analysis-cc33d7c0fa
 purpose: validation and analysis
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-nfr-specification-e5c6c10682"]
 links: ["skill-documentation-standards-0b0f1bcfe4"]
 ---

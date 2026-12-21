@@ -1,7 +1,7 @@
 ---
 id: skill-23-why-projects-fail-79c8f81e46
 purpose: 23 why projects fail
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
 requires: ["skill-22-existing-buildings-and-retrofit-5930ed3515"]
 links: []
 ---

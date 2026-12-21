@@ -1,7 +1,7 @@
 ---
 id: skill-6-the-stablecoin-stack-bridge-privy-tempo-versioned-fast-moving-45b1497ada
 purpose: 6 the stablecoin stack bridge privy tempo versioned fast moving
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: ["skill-5-money-movement-products-pricing-us-as-of-sept-2026-9a5b731519"]
 links: ["skill-7-regulatory-backdrop-that-touches-stripe-builders-as-of-16-sep-2026-979e952651"]
 ---

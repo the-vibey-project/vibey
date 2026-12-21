@@ -1,7 +1,7 @@
 ---
 id: skill-3-buses-and-networking-a343fc18a6
 purpose: 3 buses and networking
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
+source: plugins/automotive-software/skills/auto-architecture-buses-and-autosar/SKILL.md
 requires: ["skill-2-e-e-architecture-71d8441289"]
 links: ["skill-4-autosar-c351c3177b"]
 ---

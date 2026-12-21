@@ -1,7 +1,7 @@
 ---
 id: skill-7-food-production-and-preservation-050b2e6953
 purpose: 7 food production and preservation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-6-water-land-air-and-weather-ef9226ebcc"]
 links: ["skill-8-energy-and-infrastructure-f0119fe72a"]
 ---

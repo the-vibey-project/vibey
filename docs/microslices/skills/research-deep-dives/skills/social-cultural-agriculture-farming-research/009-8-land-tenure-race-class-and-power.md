@@ -1,7 +1,7 @@
 ---
 id: skill-8-land-tenure-race-class-and-power-8f61dc9dce
 purpose: 8 land tenure race class and power
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-7-cooperation-trust-and-social-capital-df153eaf70"]
 links: ["skill-9-indigenous-and-place-based-knowledge-51e8a749fc"]
 ---

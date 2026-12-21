@@ -1,7 +1,7 @@
 ---
 id: skill-the-framing-for-part-iii-f55ce0567e
 purpose: the framing for part iii
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-preaching/SKILL.md
 requires: []
 links: ["skill-12-sermon-structure-and-the-patterns-that-work-4c97d3ed6b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-7-session-onion-routed-messenger-on-crypto-incentivised-nodes-d47cd8f62d
 purpose: 7 session onion routed messenger on crypto incentivised nodes
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-6-simplex-the-no-identifiers-radical-94387cb375"]
 links: ["skill-8-nostr-the-pub-sub-protocol-that-accidentally-wants-to-be-a-messenger-7361d5f0a2"]
 ---

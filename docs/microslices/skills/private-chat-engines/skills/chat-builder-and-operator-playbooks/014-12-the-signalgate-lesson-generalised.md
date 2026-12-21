@@ -1,7 +1,7 @@
 ---
 id: skill-12-the-signalgate-lesson-generalised-b2e61a8654
 purpose: 12 the signalgate lesson generalised
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
+source: plugins/private-chat-engines/skills/chat-builder-and-operator-playbooks/SKILL.md
 requires: ["skill-11-budget-intuition-from-public-numbers-verified-anchors-c7f6182f5a"]
 links: ["skill-sources-this-file-89cba2beb3"]
 ---

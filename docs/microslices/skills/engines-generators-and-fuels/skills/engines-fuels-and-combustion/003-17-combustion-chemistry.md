@@ -1,7 +1,7 @@
 ---
 id: skill-17-combustion-chemistry-9f8285b0b5
 purpose: 17 combustion chemistry
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-fuels-and-combustion/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-fuels-and-combustion/SKILL.md
 requires: ["skill-16-the-fuel-comparison-table-1e7ce1d531"]
 links: []
 ---

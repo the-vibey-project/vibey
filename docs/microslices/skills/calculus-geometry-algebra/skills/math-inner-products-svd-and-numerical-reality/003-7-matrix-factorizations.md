@@ -1,7 +1,7 @@
 ---
 id: skill-7-matrix-factorizations-2f0e33a861
 purpose: 7 matrix factorizations
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-inner-products-svd-and-numerical-reality/SKILL.md
 requires: ["skill-6-spectral-theorem-and-svd-8d6d3237d0"]
 links: ["skill-8-conditioning-and-numerical-reality-7426d5ead6"]
 ---

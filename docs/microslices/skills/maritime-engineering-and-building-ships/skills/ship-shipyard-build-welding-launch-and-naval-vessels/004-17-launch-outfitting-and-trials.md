@@ -1,7 +1,7 @@
 ---
 id: skill-17-launch-outfitting-and-trials-a54bfb7115
 purpose: 17 launch outfitting and trials
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-shipyard-build-welding-launch-and-naval-vessels/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-shipyard-build-welding-launch-and-naval-vessels/SKILL.md
 requires: ["skill-16-welding-and-fabrication-3bb8c9bc95"]
 links: ["skill-18-naval-and-specialist-vessels-d113ab98c3"]
 ---

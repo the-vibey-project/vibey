@@ -1,7 +1,7 @@
 ---
 id: skill-7-identification-and-a-hard-limit-aa7f203392
 purpose: 7 identification and a hard limit
-source: src/vibey_tools/skills/plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
+source: plugins/hunting-botany-livestock-agriculture/skills/agri-botany-and-plant-science/SKILL.md
 requires: ["skill-6-ecology-and-succession-c601716929"]
 links: ["skill-8-plant-pathology-77ed5a9a2f"]
 ---

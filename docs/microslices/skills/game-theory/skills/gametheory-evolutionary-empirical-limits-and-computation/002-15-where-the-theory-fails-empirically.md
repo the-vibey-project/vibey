@@ -1,7 +1,7 @@
 ---
 id: skill-15-where-the-theory-fails-empirically-3c77d8944e
 purpose: 15 where the theory fails empirically
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-evolutionary-empirical-limits-and-computation/SKILL.md
+source: plugins/game-theory/skills/gametheory-evolutionary-empirical-limits-and-computation/SKILL.md
 requires: ["skill-14-evolutionary-game-theory-c4ecbeea23"]
 links: ["skill-16-computational-game-theory-4a1fdf389d"]
 ---

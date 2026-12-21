@@ -1,7 +1,7 @@
 ---
 id: skill-23-fibre-specific-care-5b4893b6a3
 purpose: 23 fibre specific care
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
 requires: ["skill-22-how-laundering-actually-works-dd21727a30"]
 links: ["skill-24-stain-removal-10b2499129"]
 ---

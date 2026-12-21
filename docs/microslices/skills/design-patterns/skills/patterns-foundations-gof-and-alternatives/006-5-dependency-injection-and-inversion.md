@@ -1,7 +1,7 @@
 ---
 id: skill-5-dependency-injection-and-inversion-71ff27d785
 purpose: 5 dependency injection and inversion
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: ["skill-4-functional-and-data-oriented-alternatives-2d0b55ce92"]
 links: []
 ---

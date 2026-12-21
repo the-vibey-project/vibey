@@ -1,7 +1,7 @@
 ---
 id: skill-12-modulation-and-chromaticism-87ea0acc1b
 purpose: 12 modulation and chromaticism
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
 requires: ["skill-11-cadence-and-phrase-1dead49972"]
 links: ["skill-13-counterpoint-856990345e"]
 ---

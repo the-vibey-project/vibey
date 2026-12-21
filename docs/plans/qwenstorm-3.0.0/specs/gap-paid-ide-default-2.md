@@ -3,7 +3,7 @@ feat(cli): `--engines paid-ide` resolves to `vscode-paid`, and the worker says s
 
 ## Why
 Lane `gap-paid-ide-default-1` resolves the unnamed paid-IDE declaration `paid-ide` in
-`vibey.toml`, per 8.b's paid defaults (`src/vibey_tools/gh/docs/doctrines.md:188-194`). The
+`vibey.toml`, per 8.b's paid defaults (`docs/governance/doctrines.md:188-194`). The
 command line parses engine lists in two other places, each by calling `EngineId(...)` on every
 comma-separated item, so `paid-ide` would be refused there:
 - `vibey worker --engines` (`src/vibey/cli/main.py:1471-1477`);

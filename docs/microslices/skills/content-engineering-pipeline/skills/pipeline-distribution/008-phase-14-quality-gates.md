@@ -1,7 +1,7 @@
 ---
 id: skill-phase-14-quality-gates-61500ef8f7
 purpose: phase 14 quality gates
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-distribution/SKILL.md
 requires: ["skill-section-4-performance-review-and-iteration-ee9b031881"]
 links: ["skill-complete-pipeline-summary-f23c5c74d0"]
 ---

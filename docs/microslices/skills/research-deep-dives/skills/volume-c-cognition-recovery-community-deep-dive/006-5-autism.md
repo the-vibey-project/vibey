@@ -1,7 +1,7 @@
 ---
 id: skill-5-autism-cf9076af68
 purpose: 5 autism
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-c-cognition-recovery-community-deep-dive/SKILL.md
 requires: ["skill-4-intelligence-high-ability-and-genius-ac8ef39652"]
 links: ["skill-6-double-empathy-2fd54cb6f3"]
 ---

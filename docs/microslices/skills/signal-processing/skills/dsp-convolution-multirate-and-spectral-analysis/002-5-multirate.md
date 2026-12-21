@@ -1,7 +1,7 @@
 ---
 id: skill-5-multirate-098a663cdc
 purpose: 5 multirate
-source: src/vibey_tools/skills/plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
+source: plugins/signal-processing/skills/dsp-convolution-multirate-and-spectral-analysis/SKILL.md
 requires: ["skill-4-convolution-and-correlation-17d24a81fa"]
 links: ["skill-6-adaptive-filtering-and-estimation-ba3770d0cf"]
 ---

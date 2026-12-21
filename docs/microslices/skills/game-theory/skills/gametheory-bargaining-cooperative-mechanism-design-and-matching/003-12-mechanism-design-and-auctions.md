@@ -1,7 +1,7 @@
 ---
 id: skill-12-mechanism-design-and-auctions-0de48cdb19
 purpose: 12 mechanism design and auctions
-source: src/vibey_tools/skills/plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
+source: plugins/game-theory/skills/gametheory-bargaining-cooperative-mechanism-design-and-matching/SKILL.md
 requires: ["skill-11-cooperative-game-theory-67e7a68c7b"]
 links: ["skill-13-matching-markets-622179f1f9"]
 ---

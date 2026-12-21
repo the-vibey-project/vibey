@@ -230,7 +230,7 @@ The rewrite states "Everything downstream depends on that answer" (custody).
 
 ## 2. Excluded or constrained by ratified law
 - **#148 PayPal** — excluded by 10.b ("No fiat processors, ever",
-  `src/vibey_tools/gh/docs/doctrines.md:390-393`). Every other #148 child is blocked above.
+  `docs/governance/doctrines.md:390-393`). Every other #148 child is blocked above.
 - **#85 postal outreach** — SD-01 §1 forbids gathering or relaying private details such as home
   addresses. The only lawful form (addresses a person published for that purpose, reached through
   official channels) still waits on #85 Q2.

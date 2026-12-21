@@ -1,7 +1,7 @@
 ---
 id: skill-17-antenna-integration-a72249f8dd
 purpose: 17 antenna integration
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
 requires: []
 links: ["skill-18-certification-a38cdd0ab5"]
 ---

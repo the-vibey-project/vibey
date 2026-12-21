@@ -1,7 +1,7 @@
 ---
 id: skill-what-counts-as-a-finding-e29459d6e8
 purpose: what counts as a finding
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-currency-audit-method/SKILL.md
+source: plugins/currency-research/skills/research-currency-audit-method/SKILL.md
 requires: ["skill-the-three-durability-tiers-ae599ef06b"]
 links: ["skill-the-decision-procedure-9c3879bc89"]
 ---

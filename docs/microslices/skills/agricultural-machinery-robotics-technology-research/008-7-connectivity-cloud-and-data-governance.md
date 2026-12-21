@@ -1,7 +1,7 @@
 ---
 id: skill-7-connectivity-cloud-and-data-governance-497dbaad6b
 purpose: 7 connectivity cloud and data governance
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-6-artificial-intelligence-and-farm-software-fa7de20650"]
 links: ["skill-8-safety-and-human-factors-53e4d62d83"]
 ---

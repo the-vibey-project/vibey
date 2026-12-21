@@ -1,7 +1,7 @@
 ---
 id: skill-identity-zero-trust-85a9a15185
 purpose: identity zero trust
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-services-catalog/SKILL.md
 requires: ["skill-iac-bicep-vs-terraform-ad7efc1807"]
 links: ["skill-service-retirements-act-now-9f7d89fd95"]
 ---

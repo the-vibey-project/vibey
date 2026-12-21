@@ -1,7 +1,7 @@
 ---
 id: skill-recommendations-by-stage-ee178cc65f
 purpose: recommendations by stage
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-ai-s-impact-on-process-engineering-2024-2026-63f1e5949a"]
 links: ["skill-key-caveats-b460037cef"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-ai-threat-modeling-frameworks-6d52cddeff
 purpose: ai threat modeling frameworks
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-vibe-coding-ai-generated-code-risks-29ad309f77"]
 links: ["skill-zero-trust-principles-for-ai-systems-30d9023531"]
 ---

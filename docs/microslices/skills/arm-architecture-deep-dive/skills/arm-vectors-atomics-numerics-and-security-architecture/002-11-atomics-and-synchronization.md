@@ -1,7 +1,7 @@
 ---
 id: skill-11-atomics-and-synchronization-e0d96328c9
 purpose: 11 atomics and synchronization
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-vectors-atomics-numerics-and-security-architecture/SKILL.md
 requires: ["skill-10-vector-extensions-b317a92a3c"]
 links: ["skill-12-floating-point-and-numerics-99f75889ce"]
 ---

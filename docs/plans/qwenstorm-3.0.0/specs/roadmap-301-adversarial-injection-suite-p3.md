@@ -10,7 +10,7 @@ refuses a path that "escapes worktree root or targets sensitive files" (`:86`); 
 `worktree_root="/work/proj"`: traversal, `.git`, `.env*`, `secrets.json` and SSH keys are refused,
 but `/work/projX/evil.py` is **allowed** — `_resolve_relative` tests `p_str.startswith(self.worktree_root)`
 (`:49-53`) with no path-separator boundary, so a sibling directory whose name extends the root's
-passes. 10.f (`src/vibey_tools/gh/docs/doctrines.md:419`). Tests only.
+passes. 10.f (`docs/governance/doctrines.md:419`). Tests only.
 
 ## Required behaviour
 New `tests/domain/test_adversarial_scope_guard.py` (provenance header copied from

@@ -7,7 +7,7 @@ developer needs to run vibey on the default OSes. Those are Arch Linux (the sove
 and macOS (the paid default). Today `vibey install` knows one thing, PostgreSQL
 (src/vibey/cli/main.py:1155-1182). Its package names are buried in the methods of
 `PostgresLocalService` (src/vibey/infrastructure/postgres.py:310-365). Sub-doctrine 12.c
-(src/vibey_tools/gh/docs/doctrines.md:364) and ADR-0018 say the dependency list must be
+(docs/governance/doctrines.md:364) and ADR-0018 say the dependency list must be
 declared data, reviewed in a pull request, not scattered calls. Sub-doctrine 8.d (doctrines.md:200)
 makes `gpt-oss:20b` this era's default model. This lane adds only the pure vocabulary and the
 first three entries (postgres, ollama, model). Later lanes add more entries and the code that

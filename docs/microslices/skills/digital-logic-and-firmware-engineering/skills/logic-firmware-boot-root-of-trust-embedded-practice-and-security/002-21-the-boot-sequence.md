@@ -1,7 +1,7 @@
 ---
 id: skill-21-the-boot-sequence-883be5cb1d
 purpose: 21 the boot sequence
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-firmware-boot-root-of-trust-embedded-practice-and-security/SKILL.md
 requires: ["skill-20-the-firmware-landscape-f947e2419d"]
 links: ["skill-22-root-of-trust-and-verified-boot-1e35a0ada5"]
 ---

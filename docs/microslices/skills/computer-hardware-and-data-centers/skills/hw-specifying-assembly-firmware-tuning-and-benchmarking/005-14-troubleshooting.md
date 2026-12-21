@@ -1,7 +1,7 @@
 ---
 id: skill-14-troubleshooting-ad1ed73cf4
 purpose: 14 troubleshooting
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-specifying-assembly-firmware-tuning-and-benchmarking/SKILL.md
 requires: ["skill-13-tuning-and-overclocking-honestly-24770cb634"]
 links: ["skill-15-benchmarking-89834430a7"]
 ---

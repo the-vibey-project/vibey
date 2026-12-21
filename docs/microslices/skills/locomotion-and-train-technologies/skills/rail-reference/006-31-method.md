@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-3eed1c22d5
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-reference/SKILL.md
 requires: ["skill-30-quick-reference-0a0c780ecc"]
 links: []
 ---

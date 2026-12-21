@@ -1,7 +1,7 @@
 ---
 id: skill-overview-f3ced47e1d
 purpose: overview
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-e74fa1fbd9"]
 ---

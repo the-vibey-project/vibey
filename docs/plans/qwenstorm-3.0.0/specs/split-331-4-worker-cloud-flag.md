@@ -7,7 +7,7 @@ feat(cli)!: `vibey worker --cloud {memory,cli}` runs the declared target's CLI a
 The worker's only cloud switch is `--azure {memory,az}` (`src/vibey/cli/main.py:1451-1459`): it is
 hard-wired to Azure, and it preflights `az` with a raw `subprocess.run` (`main.py:1481-1494`) before
 the project is resolved, so before its `[deploy].target` is even known. Sub-doctrine 8.b
-(`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes self-hosted OpenStack the cloud default, and
+(`docs/governance/doctrines.md:136-137`) makes self-hosted OpenStack the cloud default, and
 ADR-0042 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64`)
 moves "which cloud" into the reviewed `[deploy].target` declaration, so a flag that also named the
 cloud would be a second, unreviewed source of truth. The tests of that switch patch

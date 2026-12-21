@@ -1,7 +1,7 @@
 ---
 id: skill-18-semiotics-80aa11fc32
 purpose: 18 semiotics
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-interpretation-criticism-and-the-art-world/SKILL.md
 requires: ["skill-17-iconography-and-iconology-ae4bffa4ba"]
 links: ["skill-19-critical-lenses-853d3716b4"]
 ---

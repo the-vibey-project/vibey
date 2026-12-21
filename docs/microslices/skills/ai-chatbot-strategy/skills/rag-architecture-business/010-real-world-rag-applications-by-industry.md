@@ -1,7 +1,7 @@
 ---
 id: skill-real-world-rag-applications-by-industry-d861b15219
 purpose: real world rag applications by industry
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-rag-vs-alternatives-93c8f8cf91"]
 links: ["skill-the-competitive-moat-rag-creates-09b19a8fe5"]
 ---

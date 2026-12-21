@@ -1,7 +1,7 @@
 ---
 id: skill-part-6-phase-2-authentication-and-authorization-migration-c1fc0705c7
 purpose: part 6 phase 2 authentication and authorization migration
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-5-phase-1-secrets-and-credentials-highest-priority-ac4986459e"]
 links: ["skill-part-7-phase-3-input-validation-and-query-safety-6353a6aa6c"]
 ---

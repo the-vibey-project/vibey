@@ -1,7 +1,7 @@
 ---
 id: skill-critical-next-js-react-cves-2025-2026-64d6893eaf
 purpose: critical next js react cves 2025 2026
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-denial-of-wallet-llm10-2025-unbounded-consumption-0370c770f1"]
 links: ["skill-python-security-patterns-acfb5f9875"]
 ---

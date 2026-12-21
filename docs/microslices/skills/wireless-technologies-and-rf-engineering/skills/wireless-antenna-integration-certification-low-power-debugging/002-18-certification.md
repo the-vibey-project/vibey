@@ -1,7 +1,7 @@
 ---
 id: skill-18-certification-a38cdd0ab5
 purpose: 18 certification
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-antenna-integration-certification-low-power-debugging/SKILL.md
 requires: ["skill-17-antenna-integration-a72249f8dd"]
 links: ["skill-19-low-power-design-63b45be52d"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-operational-checklist-1139ba172a
 purpose: operational checklist
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: ["skill-governing-principles-b883af49bb"]
 links: ["skill-failure-modes-ccf75d76bf"]
 ---

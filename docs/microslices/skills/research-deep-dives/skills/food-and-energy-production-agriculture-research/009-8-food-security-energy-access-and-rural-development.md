@@ -1,7 +1,7 @@
 ---
 id: skill-8-food-security-energy-access-and-rural-development-7fcd6c3a75
 purpose: 8 food security energy access and rural development
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-7-food-loss-storage-and-energy-b9a4de7707"]
 links: ["skill-9-climate-and-resilience-1a4492935a"]
 ---

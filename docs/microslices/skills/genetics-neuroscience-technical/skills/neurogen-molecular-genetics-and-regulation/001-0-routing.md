@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-a5945ef4d1
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-molecular-genetics-and-regulation/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-molecular-genetics-and-regulation/SKILL.md
 requires: []
 links: ["skill-1-molecular-genetics-4d4ead2b57"]
 ---

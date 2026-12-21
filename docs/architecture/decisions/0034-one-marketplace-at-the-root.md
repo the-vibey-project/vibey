@@ -19,14 +19,14 @@ shorthand; `--sparse` narrows the checkout, it does not move the manifest.
 
 ADR-0021 absorbed `vibey-skills` (127 plugins, 644 skills) and `vibey-gh` (four plugins)
 into this tree as workspace members, and each kept its manifest where its own PyPI package
-expects it: `src/vibey_tools/skills/.claude-plugin/marketplace.json` and
-`src/vibey_tools/gh/.claude-plugin/marketplace.json`. The root had nothing, so the
+expects it: `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json` and
+`src/vibey/infrastructure/gh/.claude-plugin/marketplace.json`. The root had nothing, so the
 shorthand failed with `the-vibey-project/vibey: no readable .claude-plugin/marketplace.json`,
 and the documented workaround (`uvx vibey-skills marketplace`, then adding the printed path)
 reached only the skills half.
 
 Two facts of the consumer shape the answer. Relative plugin sources resolve against the
-marketplace root — the directory holding `.claude-plugin/` — so `./src/vibey_tools/skills/plugins/x`
+marketplace root — the directory holding `.claude-plugin/` — so `./plugins/x`
 is a valid source from the repository root, and `../` is refused. And Claude Code registers
 **one marketplace per name per user**: a root manifest named `vibey-skills` would collide,
 for anyone who had already registered the packaged one, with the manifest PyPI still ships.

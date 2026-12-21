@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-pack-navigation-not-source-text-eb5a09d87b
 purpose: where to go next pack navigation not source text
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-securing-buildings/SKILL.md
 requires: ["skill-8-targeted-violence-and-active-assailants-a48c387564"]
 links: []
 ---

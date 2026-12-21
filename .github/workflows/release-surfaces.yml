@@ -225,7 +225,7 @@ jobs:
             echo "paper figures: no paper to render"
             exit 0
           fi
-          self="src/vibey_tools/gh"
+          self="src/vibey/infrastructure/gh"
           grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
@@ -384,7 +384,7 @@ jobs:
           # first, as the order of authority; then the doctrines, the commandments, the bill
           # of rights, and every standing subdoctrine. A title keeps no colon, because the
           # book's nav reader ends a title at the first one.
-          governance_source = "src/vibey_tools/gh/docs"
+          governance_source = "docs/gh"
           if governance_source:
               source = pathlib.Path(governance_source)
               names = ["constitution.md", "doctrines.md", "commandments.md", "bill-of-rights.md"]
@@ -450,11 +450,11 @@ jobs:
           # integrity-checkable offline. Shipped after the build, which cleans the site
           # directory first. Absent index, nothing ships; the check that enforces its
           # presence lives with the repository, not here.
-          if [ -f "src/vibey_tools/gh/corpus-index.json" ]; then
-            cp "src/vibey_tools/gh/corpus-index.json" channel-site/corpus-index.json
+          if [ -f "docs/governance/corpus-index.json" ]; then
+            cp "docs/governance/corpus-index.json" channel-site/corpus-index.json
             echo "corpus index shipped with the channel site"
           else
-            echo "no corpus index at src/vibey_tools/gh/corpus-index.json — nothing to ship"
+            echo "no corpus index at docs/governance/corpus-index.json — nothing to ship"
           fi
           # The documentation as artifacts on the site itself: the doctrine's end
           # results are a KDP-shaped book and a journal-shaped paper, and a reader
@@ -470,7 +470,7 @@ jobs:
             # pull request's own files: a branch that adds one anywhere gets it installed
             # here, with this job's permissions, and hands the provenance gate a tool of the
             # contributor's choosing. The path is verified below before anything runs.
-            self="src/vibey_tools/gh"
+            self="src/vibey/infrastructure/gh"
             # Verified, not assumed: a misconfigured path must fall back to the published
             # release rather than install whatever happens to sit there. That release is
             # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
@@ -1485,7 +1485,7 @@ jobs:
           set -euo pipefail
           if ! python -c 'import vibey_gh.announce' 2>/dev/null; then
             (
-              self="src/vibey_tools/gh"
+              self="src/vibey/infrastructure/gh"
               grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
               if [ -n "$self" ]; then
                 python -m pip install --quiet -e "$self"

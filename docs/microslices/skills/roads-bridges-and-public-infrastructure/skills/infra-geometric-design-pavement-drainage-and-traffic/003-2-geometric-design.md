@@ -1,7 +1,7 @@
 ---
 id: skill-2-geometric-design-80a65dd43b
 purpose: 2 geometric design
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-geometric-design-pavement-drainage-and-traffic/SKILL.md
 requires: ["skill-1-infrastructure-as-a-system-2ba0653bb1"]
 links: ["skill-3-pavement-30064826cb"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-theological-principles-044de69842
 purpose: theological principles
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
+source: plugins/christian-courtship/skills/foundations-and-theology/SKILL.md
 requires: ["skill-input-schema-339acb465b"]
 links: ["skill-operational-checklist-aa434fbfd9"]
 ---

@@ -9,7 +9,7 @@ import pathlib
 import tomllib
 
 ROOT_PYPROJECT = pathlib.Path("pyproject.toml")
-BOOTSTRAP_PYPROJECT = pathlib.Path("src/vibey_tools/bootstrap/pyproject.toml")
+BOOTSTRAP_PYPROJECT = pathlib.Path("pyproject.toml")
 IMPORTLINTER = pathlib.Path(".importlinter")
 
 

@@ -1,7 +1,7 @@
 ---
 id: skill-the-paramount-invariant-absolute-premarital-chastity-9fe03cda88
 purpose: the paramount invariant absolute premarital chastity
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
+source: plugins/christian-courtship/skills/concentric-boundaries-and-chastity/SKILL.md
 requires: ["skill-the-five-concentric-spheres-1151c566de"]
 links: ["skill-operational-checklist-e8a4b5ce17"]
 ---

@@ -56,7 +56,7 @@ EXEMPT: tuple[tuple[str, str], ...] = (
     ("*.jsonl", "append-only records of what happened (7.c); rewriting them falsifies them"),
     ("*.log", "append-only records of what happened (7.c); rewriting them falsifies them"),
     (
-        "src/vibey_tools/skills/plugins/*",
+        "plugins/*",
         "third-party domain skills describing an OS's own directories, not this project's work",
     ),
     ("uv.lock", "a generated lock file"),
@@ -73,7 +73,7 @@ RULE_TEXTS = (
     # The one source those three are generated from (scripts/agent_instructions.py), so it
     # carries the same sentences.
     "docs/agents/instructions.toml",
-    "src/vibey_tools/gh/docs/doctrines.md",
+    "docs/governance/doctrines.md",
     "docs/plans/qwenstorm-3.0.0/README.md",
     "docs/plans/qwenstorm-3.0.0/STORM-CONTEXT.md",
     "docs/plans/qwenstorm-3.0.0/tools/storm_durability.py",
@@ -142,12 +142,12 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a CI runner's scratch: the runner is destroyed after the job, whose product is published",
     ),
     (
-        "src/vibey_tools/gh/.github/workflows/*.yml",
+        ".github/workflows/*.yml",
         r"/tmp/",
         "a CI runner's scratch, as above (vibey-gh's managed copy)",
     ),
     (
-        "src/vibey_tools/gh/vibey_gh/templates/workflows/*.yml",
+        "src/vibey/infrastructure/gh/templates/workflows/*.yml",
         r"/tmp/",
         "a CI runner's scratch, as above (the template vibey-gh renders)",
     ),
@@ -177,7 +177,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "generated mirrors of authoritative skills; volatile-path examples are source content",
     ),
     (
-        "src/vibey_tools/bootstrap/examples/07_local_settings.py",
+        "examples/bootstrap/07_local_settings.py",
         r"/tmp/nonexistent\.json",
         "a path chosen because it does not exist",
     ),
@@ -222,7 +222,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "PostgreSQL's socket directories, probed read-only; a socket is recreated at start",
     ),
     (
-        "src/vibey_tools/gh/vibey_gh/heartbeat_timer.py",
+        "src/vibey/infrastructure/gh/heartbeat_timer.py",
         r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",$',
         "the directories the heartbeat timer refuses to run from (ADR-0060): named to forbid them",
     ),

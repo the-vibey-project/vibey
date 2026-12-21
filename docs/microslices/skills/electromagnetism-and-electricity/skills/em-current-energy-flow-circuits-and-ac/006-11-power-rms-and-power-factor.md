@@ -1,7 +1,7 @@
 ---
 id: skill-11-power-rms-and-power-factor-30fda20587
 purpose: 11 power rms and power factor
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-current-energy-flow-circuits-and-ac/SKILL.md
 requires: ["skill-10-ac-and-impedance-220fbadecd"]
 links: []
 ---

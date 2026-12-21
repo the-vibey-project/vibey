@@ -183,8 +183,8 @@ drill_only = ["release", "succession", "rebuild"]
 # run and the chat), checked by `continuation_prompts.py guard` on a runner where no agent ran.
 protected = [
   '^\.github/',
-  '^src/vibey_tools/gh/docs/(doctrines|constitution)\.md$',
-  '^src/vibey_tools/gh/corpus-index\.json$',
+  '^docs/gh/(doctrines|constitution)\.md$',
+  '^src/vibey/infrastructure/gh/corpus-index\.json$',
   '^\.vibey-gh\.toml$',
   '^scripts/continuation_prompts\.toml$',
   # `python -m pytest` imports the working directory first: a file that shadows the runner

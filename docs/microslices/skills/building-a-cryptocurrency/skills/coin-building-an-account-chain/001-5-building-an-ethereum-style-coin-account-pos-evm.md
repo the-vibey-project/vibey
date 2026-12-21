@@ -1,7 +1,7 @@
 ---
 id: skill-5-building-an-ethereum-style-coin-account-pos-evm-bb36222dff
 purpose: 5 building an ethereum style coin account pos evm
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-building-an-account-chain/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-building-an-account-chain/SKILL.md
 requires: []
 links: []
 ---

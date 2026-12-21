@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-three-statements-c269b9ce32
 purpose: 11 the three statements
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-accounting-statements-accrual-and-ratios/SKILL.md
 requires: ["skill-10-double-entry-e6ba3051e5"]
 links: ["skill-12-accrual-accounting-and-revenue-recognition-984c242f6d"]
 ---

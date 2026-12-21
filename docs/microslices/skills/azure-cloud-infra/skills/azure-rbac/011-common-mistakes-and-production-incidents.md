@@ -1,7 +1,7 @@
 ---
 id: skill-common-mistakes-and-production-incidents-03b560bef1
 purpose: common mistakes and production incidents
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
+source: plugins/azure-cloud-infra/skills/azure-rbac/SKILL.md
 requires: ["skill-azure-cli-quick-reference-6a9569eb18"]
 links: ["skill-azure-rbac-vs-entra-id-roles-6beed49c87"]
 ---

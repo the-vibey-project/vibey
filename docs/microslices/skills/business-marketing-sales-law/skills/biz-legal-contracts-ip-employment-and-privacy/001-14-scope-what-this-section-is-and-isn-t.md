@@ -1,7 +1,7 @@
 ---
 id: skill-14-scope-what-this-section-is-and-isn-t-e3a1f685a2
 purpose: 14 scope what this section is and isn t
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-legal-contracts-ip-employment-and-privacy/SKILL.md
 requires: []
 links: ["skill-15-how-legal-risk-actually-materializes-e56e374bb6"]
 ---

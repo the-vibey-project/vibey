@@ -1,7 +1,7 @@
 ---
 id: skill-1-vector-spaces-and-linear-maps-9c564fcf1a
 purpose: 1 vector spaces and linear maps
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-linear-algebra-foundations/SKILL.md
 requires: ["skill-0-routing-9cc7389e7e"]
 links: ["skill-2-matrices-and-the-four-fundamental-subspaces-7007c1e0b2"]
 ---

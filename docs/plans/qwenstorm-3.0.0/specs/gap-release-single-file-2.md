@@ -7,7 +7,7 @@ says: "A single-file executable as a release artifact. Unblocks most of what fol
 names "shiv, pex or PyInstaller" (`:103-104`) without choosing. That choice is
 `gap-ops-canon-rulings` item 9. This spec is written for **PyInstaller**, the only one of the
 three that needs no Python on the target. That is what sub-doctrine 2.b asks
-(`src/vibey_tools/gh/docs/doctrines.md:30`: "the language it happens to be written in is an
+(`docs/governance/doctrines.md:30`: "the language it happens to be written in is an
 implementation detail no reader is asked to care about"). **If ruling 9 names shiv or pex,
 stop and report BLOCKED**, so the spec can be rewritten for that tool.
 

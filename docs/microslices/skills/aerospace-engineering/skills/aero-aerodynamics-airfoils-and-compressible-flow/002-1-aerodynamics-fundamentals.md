@@ -1,7 +1,7 @@
 ---
 id: skill-1-aerodynamics-fundamentals-b5af570daf
 purpose: 1 aerodynamics fundamentals
-source: src/vibey_tools/skills/plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
+source: plugins/aerospace-engineering/skills/aero-aerodynamics-airfoils-and-compressible-flow/SKILL.md
 requires: ["skill-0-routing-7c61a555c4"]
 links: ["skill-2-airfoils-and-wings-6c92ffbfd7"]
 ---

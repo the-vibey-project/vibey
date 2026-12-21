@@ -1,7 +1,7 @@
 ---
 id: skill-2-what-cloud-seeding-actually-is-df765b9e9f
 purpose: 2 what cloud seeding actually is
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-1-the-core-distinction-forecast-manage-modify-adapt-3a8d818aa1"]
 links: ["skill-3-weather-risks-that-matter-most-to-farming-97503f1af0"]
 ---

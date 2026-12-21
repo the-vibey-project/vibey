@@ -1,7 +1,7 @@
 ---
 id: skill-azure-databricks-optimization-f4f2302cc8
 purpose: azure databricks optimization
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-lakehouse-table-formats-f30ad0fde3"]
 links: ["skill-schema-evolution-data-contracts-3628ce5b27"]
 ---

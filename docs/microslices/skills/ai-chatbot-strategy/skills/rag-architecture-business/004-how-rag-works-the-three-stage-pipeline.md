@@ -1,7 +1,7 @@
 ---
 id: skill-how-rag-works-the-three-stage-pipeline-719c804a15
 purpose: how rag works the three stage pipeline
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-business-case-hallucination-reduction-49c7479c83"]
 links: ["skill-vector-databases-explained-for-business-d108639c4a"]
 ---

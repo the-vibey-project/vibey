@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-105cf5028d
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
+source: plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
 requires: ["skill-overview-bbf422dafd"]
 links: ["skill-input-schema-85620695fc"]
 ---

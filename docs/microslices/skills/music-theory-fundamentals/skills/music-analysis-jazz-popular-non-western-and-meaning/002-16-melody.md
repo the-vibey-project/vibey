@@ -1,7 +1,7 @@
 ---
 id: skill-16-melody-136e46aa2c
 purpose: 16 melody
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-analysis-jazz-popular-non-western-and-meaning/SKILL.md
 requires: ["skill-15-analytical-methods-14e45235df"]
 links: ["skill-17-jazz-harmony-0bff255c42"]
 ---

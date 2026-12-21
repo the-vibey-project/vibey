@@ -1,7 +1,7 @@
 ---
 id: skill-17-what-s-actually-open-e73b77b898
 purpose: 17 what s actually open
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-reference/SKILL.md
+source: plugins/rocket-science/skills/rocket-reference/SKILL.md
 requires: ["skill-16-contested-9052fca215"]
 links: ["skill-18-textbooks-479e7680a1"]
 ---

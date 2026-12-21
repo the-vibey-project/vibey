@@ -1,7 +1,7 @@
 ---
 id: skill-4-video-playback-9bb7f7d810
 purpose: 4 video playback
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-playback-drm-and-performance/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-playback-drm-and-performance/SKILL.md
 requires: []
 links: ["skill-5-drm-1fdcb204a4"]
 ---

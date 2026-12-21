@@ -1,7 +1,7 @@
 ---
 id: skill-16-audit-and-controls-6862baa41a
 purpose: 16 audit and controls
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
 requires: ["skill-15-gaap-vs-ifrs-93694b1201"]
 links: ["skill-17-tax-fundamentals-and-why-this-section-is-deliberately-general-f4b9d40e63"]
 ---

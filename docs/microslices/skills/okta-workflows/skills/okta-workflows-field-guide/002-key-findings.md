@@ -1,7 +1,7 @@
 ---
 id: skill-key-findings-8d4ee09083
 purpose: key findings
-source: src/vibey_tools/skills/plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
+source: plugins/okta-workflows/skills/okta-workflows-field-guide/SKILL.md
 requires: ["skill-tl-dr-05f51c8a04"]
 links: ["skill-recommendations-c339ad9224"]
 ---

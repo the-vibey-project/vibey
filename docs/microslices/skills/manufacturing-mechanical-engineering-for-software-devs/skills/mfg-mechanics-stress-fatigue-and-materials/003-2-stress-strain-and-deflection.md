@@ -1,7 +1,7 @@
 ---
 id: skill-2-stress-strain-and-deflection-461c8cf06e
 purpose: 2 stress strain and deflection
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-mechanics-stress-fatigue-and-materials/SKILL.md
 requires: ["skill-1-what-mechanical-engineers-actually-do-518a698d4d"]
 links: ["skill-3-failure-theories-and-safety-factors-28590d72c6"]
 ---

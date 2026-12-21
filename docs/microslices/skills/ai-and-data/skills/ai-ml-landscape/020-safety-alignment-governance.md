@@ -1,7 +1,7 @@
 ---
 id: skill-safety-alignment-governance-f1d8565664
 purpose: safety alignment governance
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-advanced-architectures-9d808ee3d6"]
 links: ["skill-durable-principles-outlast-model-names-d613d40a98"]
 ---

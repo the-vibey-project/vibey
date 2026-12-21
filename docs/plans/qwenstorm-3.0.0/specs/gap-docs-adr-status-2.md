@@ -4,7 +4,7 @@ docs(adr): records whose rules the canon ratified say accepted, and a meta-test 
 ## Why
 ADR-0020 and sub-doctrine 12.b: "an ADR records the decision; the canon records the law".
 ADR-0039 to ADR-0044 still say `**Status:** proposed` (line 3 of each), although the canon
-(`src/vibey_tools/gh/docs/doctrines.md`) marks everything they argue as ratified: 9.c (`:351`),
+(`docs/governance/doctrines.md`) marks everything they argue as ratified: 9.c (`:351`),
 10.f (`:419`), 9.d (`:353`), 8.b (`:120`) and 8.c (`:196`) (`issue-audit/gaps.md` M7, lines
 671-682). ADR-0045 to ADR-0049, landed by `gap-docs-adr-land`, say `proposed` too. A reader
 told "proposed" about ratified law is misinformed (7.b, 10.f), and nothing checks it.

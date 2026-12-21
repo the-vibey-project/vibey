@@ -1,7 +1,7 @@
 ---
 id: skill-9-ble-programming-c4a14d643e
 purpose: 9 ble programming
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-wifi-bluetooth-ble-nfc-and-rfid/SKILL.md
 requires: ["skill-8-bluetooth-6c026af017"]
 links: ["skill-10-nfc-and-rfid-15098ee9bb"]
 ---

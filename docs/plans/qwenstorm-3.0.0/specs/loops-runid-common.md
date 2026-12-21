@@ -7,14 +7,14 @@ ADR-0046 lane L19 (slug `loops-runid-common`).
 Draft ADR-0046 §10 (`specs/ADR-two-loops.md:307`) puts "`RunId`, the run-id validator every
 runner copies today" in `vibey_runners.common`, and non-negotiable 5 (`:338`) says "The run-id
 validator moves into `vibey_runners.common`, not into a sixth copy". Sub-doctrine 10.e
-(`src/vibey_tools/gh/docs/doctrines.md:417`) forbids a second implementation of what the family
+(`docs/governance/doctrines.md:417`) forbids a second implementation of what the family
 ships; 9.b (`:349`) wants the class's interface beside it.
 
 At integration `d3b4a388` the validator lives in `src/vibey_runners/opencode/src/opencodeloop/domain/model.py:10-32`
 (pattern `\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z`), mirrored by
 `src/vibey_runners/opencode/src/opencodeloop/domain/interfaces/model_interface.py:15-20`; the
 other runners keep their own copies (`src/vibey_runners/{claude,codex,cursor,agy}/src/*/infrastructure/rundir.py`).
-`vibey_runners.common` (`src/vibey_runners/common/src/vibey_runners/common/`) has only an
+`vibey_runners.common` (`src/vibey/capabilities/runners/src/vibey/capabilities/runners/`) has only an
 `application/` package and ships no tests: its CI rows run only static gates
 (`.github/workflows/ci.yml:317-335`, comment "vibey-runners-common ships no suite"). Lane
 `loops-vscodeloop-scaffold` is the first consumer; moving the existing runners onto it is not this
@@ -31,8 +31,8 @@ lane.
    exports `RunIdInterface`, a `@runtime_checkable` Protocol with a read-only `value: str`
    property (copied from `model_interface.py:15-20`).
 3. The domain package is pure: it imports only the standard library and itself. The package
-   keeps `dependencies = []` (`src/vibey_runners/common/pyproject.toml:14`).
-4. The tenant ships a suite: `src/vibey_runners/common/tests/test_run_id.py`. Its pytest settings
+   keeps `dependencies = []` (`pyproject.toml:14`).
+4. The tenant ships a suite: `tests/capabilities/runners/test_run_id.py`. Its pytest settings
    already exist (`pyproject.toml:49-51`, `testpaths = ["tests"]`).
 5. CI runs it: each of the three `vibey-runners-common` rows (`ci.yml:321-335`) gains
    `test: 'python -m pytest -q'`, so `tests/meta/test_tools_matrix_covers_every_package.py`
@@ -43,10 +43,10 @@ lane.
 ## Where to change
 Read `STORM/EDITING-RULES.md` first. Line 1 of every new
 file is the provenance comment copied byte for byte from line 1 of
-`src/vibey_runners/common/src/vibey_runners/common/__init__.py`. The package directory is
-`src/vibey_runners/common/src/vibey_runners/common/` (call it PKG below); the tenant directory is
-`src/vibey_runners/common/`.
-- New `PKG/domain/__init__.py`, i.e. `src/vibey_runners/common/src/vibey_runners/common/domain/__init__.py`:
+`src/vibey/capabilities/runners/src/vibey/capabilities/runners/__init__.py`. The package directory is
+`src/vibey/capabilities/runners/src/vibey/capabilities/runners/` (call it PKG below); the tenant directory is
+`src/vibey/capabilities/runners/`.
+- New `PKG/domain/__init__.py`, i.e. `src/vibey/capabilities/runners/src/vibey/capabilities/runners/domain/__init__.py`:
   ```python
   """Pure values shared by the session runners (ADR-0046 §10): no I/O, standard library only."""
 
@@ -115,7 +115,7 @@ file is the provenance comment copied byte for byte from line 1 of
       @property
       def value(self) -> str: ...
   ```
-- New `src/vibey_runners/common/tests/test_run_id.py` (in the tenant directory, not PKG; no `__init__.py`: the tenant suites
+- New `tests/capabilities/runners/test_run_id.py` (in the tenant directory, not PKG; no `__init__.py`: the tenant suites
   under `src/vibey_runners/*/tests` have none).
 - `.github/workflows/ci.yml` (over 100 lines): the three rows and the comment. Save this program
   to a scratch file outside the repository (for example `/tmp/l19_ci.py`) and run
@@ -125,7 +125,7 @@ file is the provenance comment copied byte for byte from line 1 of
 
   p = Path(".github/workflows/ci.yml")
   s = p.read_text()
-  row = "            static: 'mypy --strict src/vibey_runners/common && lint-imports'\n"
+  row = "            static: 'mypy --strict src/vibey/capabilities/runners && lint-imports'\n"
   assert s.count(row) == 3, s.count(row)
   s = s.replace(row, row + "            test: 'python -m pytest -q'\n")
   old = (
@@ -147,11 +147,11 @@ file is the provenance comment copied byte for byte from line 1 of
 - [ ] The tenant suite passes and covers `domain/` completely (the coverage command below).
 - [ ] `tests/meta/test_tools_matrix_covers_every_package.py` passes.
 - [ ] `git diff --stat HEAD -- src/vibey_runners/opencode` is empty.
-- [ ] `grep -n "^dependencies = \[\]" src/vibey_runners/common/pyproject.toml` prints one line.
+- [ ] `grep -n "^dependencies = \[\]" pyproject.toml` prints one line.
 - [ ] The tenant's `mypy --strict` and `lint-imports` pass; root `ruff check` and `ruff format --check` pass.
 
 ## Tests to write first (TDD)
-`src/vibey_runners/common/tests/test_run_id.py` (no service):
+`tests/capabilities/runners/test_run_id.py` (no service):
 - `test_parse_accepts_a_plain_id_and_strips_whitespace`: `RunId.parse(" run-1.a_b ") == RunId("run-1.a_b")`.
 - `test_parse_accepts_128_characters_and_refuses_129`: `"a" * 128` parses; `"a" * 129` raises `ValueError`.
 - `test_parse_refuses_what_could_leave_the_runs_directory` (parametrized over `"../.."`,
@@ -168,14 +168,14 @@ file is the provenance comment copied byte for byte from line 1 of
   is in `sys.stdlib_module_names` or is `vibey_runners`.
 
 ## Checks the lane must run (all must pass)
-First run `uv run ruff format src/vibey_runners/common`.
+First run `uv run ruff format src/vibey/capabilities/runners`.
 
     export VIBEY_TEST_DATABASE_URL="${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@localhost:5432/vibey_test}"
     export VIBEY_PG_URL="$VIBEY_TEST_DATABASE_URL"
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_runners/common && uv run python -m pytest -q -p no:cacheprovider)
-    (cd src/vibey_runners/common && uv run python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov-branch --cov-report=term-missing --cov-fail-under=100)
-    (cd src/vibey_runners/common && uv run python -m mypy --strict src/vibey_runners/common && uv run lint-imports)
+    (cd src/vibey/capabilities/runners && uv run python -m pytest -q -p no:cacheprovider)
+    (cd src/vibey/capabilities/runners && uv run python -m pytest -q -p no:cacheprovider --cov=vibey_runners.common.domain --cov-branch --cov-report=term-missing --cov-fail-under=100)
+    (cd src/vibey/capabilities/runners && uv run python -m mypy --strict src/vibey/capabilities/runners && uv run lint-imports)
     uv run pytest -q -p no:cacheprovider tests/meta/test_tools_matrix_covers_every_package.py
     uv run lint-imports
     git diff --stat HEAD -- src/vibey_runners/opencode

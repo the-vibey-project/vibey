@@ -1,7 +1,7 @@
 ---
 id: skill-2-rasterization-330f988324
 purpose: 2 rasterization
-source: src/vibey_tools/skills/plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
+source: plugins/graphics-and-vision/skills/gfx-transforms-rasterization-and-rendering/SKILL.md
 requires: ["skill-1-transforms-and-projective-geometry-13dcf23f1f"]
 links: ["skill-3-shading-and-pbr-9a061209f6"]
 ---

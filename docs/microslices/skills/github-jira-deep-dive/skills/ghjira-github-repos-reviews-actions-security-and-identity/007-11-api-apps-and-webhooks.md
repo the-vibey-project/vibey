@@ -1,7 +1,7 @@
 ---
 id: skill-11-api-apps-and-webhooks-c066003226
 purpose: 11 api apps and webhooks
-source: src/vibey_tools/skills/plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
+source: plugins/github-jira-deep-dive/skills/ghjira-github-repos-reviews-actions-security-and-identity/SKILL.md
 requires: ["skill-10-issues-and-projects-502e136fab"]
 links: ["skill-12-enterprise-identity-7a93c9386e"]
 ---

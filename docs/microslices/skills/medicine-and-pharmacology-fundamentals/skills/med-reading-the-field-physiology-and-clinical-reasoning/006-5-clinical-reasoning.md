@@ -1,7 +1,7 @@
 ---
 id: skill-5-clinical-reasoning-3e6112e928
 purpose: 5 clinical reasoning
-source: src/vibey_tools/skills/plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
+source: plugins/medicine-and-pharmacology-fundamentals/skills/med-reading-the-field-physiology-and-clinical-reasoning/SKILL.md
 requires: ["skill-4-pathophysiology-8519369bc9"]
 links: ["skill-6-diagnostic-testing-19483a9b1b"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-ci-cd-and-devops-83df6db94b
 purpose: ci cd and devops
-source: src/vibey_tools/skills/plugins/engineering-process/skills/sdlc-practices/SKILL.md
+source: plugins/engineering-process/skills/sdlc-practices/SKILL.md
 requires: ["skill-testing-strategy-9d73af50bf"]
 links: ["skill-code-quality-and-tech-debt-54b22f1b74"]
 ---

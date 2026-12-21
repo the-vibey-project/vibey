@@ -1,7 +1,7 @@
 ---
 id: skill-the-decision-framework-1601e239ac
 purpose: the decision framework
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: []
 links: ["skill-rag-fundamentals-6f3492eac5"]
 ---

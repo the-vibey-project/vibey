@@ -1,7 +1,7 @@
 ---
 id: skill-0-what-this-is-and-how-to-read-it-13a8fe1ad6
 purpose: 0 what this is and how to read it
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: []
 links: ["skill-1-the-theology-of-grace-the-tradition-s-case-917a720dc5"]
 ---

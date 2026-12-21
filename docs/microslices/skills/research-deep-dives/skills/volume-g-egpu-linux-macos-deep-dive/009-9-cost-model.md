@@ -1,7 +1,7 @@
 ---
 id: skill-9-cost-model-093841fb62
 purpose: 9 cost model
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-g-egpu-linux-macos-deep-dive/SKILL.md
 requires: ["skill-8-macos-setup-and-test-method-ed9c28a504"]
 links: ["skill-10-security-and-maintenance-c340490a33"]
 ---

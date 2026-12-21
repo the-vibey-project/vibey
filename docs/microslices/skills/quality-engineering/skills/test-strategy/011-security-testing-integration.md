@@ -1,7 +1,7 @@
 ---
 id: skill-security-testing-integration-a3cc83ba37
 purpose: security testing integration
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-performance-testing-strategy-5501763d28"]
 links: ["skill-assessing-test-suite-health-diagnostic-questions-2047556988"]
 ---

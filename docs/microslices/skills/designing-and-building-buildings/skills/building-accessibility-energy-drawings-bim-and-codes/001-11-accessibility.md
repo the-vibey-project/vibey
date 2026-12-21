@@ -1,7 +1,7 @@
 ---
 id: skill-11-accessibility-7dea3074b1
 purpose: 11 accessibility
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
 requires: []
 links: ["skill-12-energy-and-comfort-eb0e263733"]
 ---

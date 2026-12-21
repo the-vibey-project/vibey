@@ -1,7 +1,7 @@
 ---
 id: skill-staged-recommendations-027f25a117
 purpose: staged recommendations
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: ["skill-azure-cloud-performance-ad6961f569"]
 links: ["skill-caveats-bf18f292bf"]
 ---

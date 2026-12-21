@@ -1,7 +1,7 @@
 ---
 id: skill-7-oblivious-http-and-relays-separating-who-you-are-from-what-you-ask-db90ee5e2d
 purpose: 7 oblivious http and relays separating who you are from what you ask
-source: src/vibey_tools/skills/plugins/security-principles/skills/confidential-ai-inference/SKILL.md
+source: plugins/security-principles/skills/confidential-ai-inference/SKILL.md
 requires: ["skill-6-binding-attestation-to-the-channel-and-what-the-client-must-check-9930a43cf7"]
 links: ["skill-8-transparency-logs-reproducible-builds-and-binary-transparency-dadaab3f53"]
 ---

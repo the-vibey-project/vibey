@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-a-cryptocurrency-actually-is-e7c306d4a9
 purpose: 1 what a cryptocurrency actually is
-source: src/vibey_tools/skills/plugins/building-a-cryptocurrency/skills/coin-what-it-is-and-the-three-architectures/SKILL.md
+source: plugins/building-a-cryptocurrency/skills/coin-what-it-is-and-the-three-architectures/SKILL.md
 requires: []
 links: []
 ---

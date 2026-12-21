@@ -5,7 +5,7 @@ feat(chart): loop services route their engines' pytest to the cluster's test har
 Draft ADR-0045 §10 and §12. With the cluster's test-harness Deployment in place (harness-T27a),
 the loop services' engines (rmq-r30) must carry the route, so a model's `uv run pytest` inside a
 loop service is queued to the one cluster instance instead of starting a second run beside it
-(8.e, ratified, `src/vibey_tools/gh/docs/doctrines.md:274-277`). A loop service's runners inherit
+(8.e, ratified, `docs/governance/doctrines.md:274-277`). A loop service's runners inherit
 the service's environment (rmq-r20's launcher), so the variables go on the loop-service containers.
 They appear only when `testHarness.enabled`, so every existing golden stays byte-identical until
 harness-T28 turns it on.

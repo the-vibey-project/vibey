@@ -1,7 +1,7 @@
 ---
 id: skill-23-what-end-to-end-encryption-actually-protects-3fe4b41571
 purpose: 23 what end to end encryption actually protects
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
+source: plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
 requires: []
 links: ["skill-24-metadata-f2fb7a6a60"]
 ---

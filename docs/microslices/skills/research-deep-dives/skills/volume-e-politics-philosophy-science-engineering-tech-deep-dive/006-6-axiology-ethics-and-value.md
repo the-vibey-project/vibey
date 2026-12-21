@@ -1,7 +1,7 @@
 ---
 id: skill-6-axiology-ethics-and-value-6288d4739d
 purpose: 6 axiology ethics and value
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-5-ontology-10059c7688"]
 links: ["skill-7-philosophy-of-mind-bb1d74d3fd"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-15-interlocking-c82835b84d
 purpose: 15 interlocking
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-signalling-interlocking-train-protection-and-safety/SKILL.md
 requires: ["skill-14-block-signalling-41b5431dfe"]
 links: ["skill-16-train-protection-atp-etcs-ptc-cbtc-d9af39c4cc"]
 ---

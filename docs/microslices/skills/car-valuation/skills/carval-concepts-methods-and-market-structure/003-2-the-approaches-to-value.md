@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-approaches-to-value-ffc7cc6041
 purpose: 2 the approaches to value
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-1-what-value-means-for-a-car-4e13ea9fa6"]
 links: ["skill-3-who-produces-value-numbers-and-how-they-differ-07b90e8998"]
 ---

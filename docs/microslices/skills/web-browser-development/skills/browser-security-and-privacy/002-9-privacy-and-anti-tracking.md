@@ -1,7 +1,7 @@
 ---
 id: skill-9-privacy-and-anti-tracking-5d20a30fa6
 purpose: 9 privacy and anti tracking
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-security-and-privacy/SKILL.md
+source: plugins/web-browser-development/skills/browser-security-and-privacy/SKILL.md
 requires: ["skill-8-the-security-model-77b0564f7a"]
 links: []
 ---

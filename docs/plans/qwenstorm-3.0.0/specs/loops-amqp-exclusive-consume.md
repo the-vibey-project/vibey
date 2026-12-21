@@ -10,7 +10,7 @@ second instance for the same model is refused at the broker and exits with an 8.
 loop's **router** consumes its intake queue exclusively too." Security impact (`:390`): "The
 exclusive intake consumer stops a rogue second instance from draining a loop's queue."
 Non-negotiable 5 (`:337`) teaches the capability to `vibey_bootstrap.amqp` (10.e,
-`src/vibey_tools/gh/docs/doctrines.md:417`); sub-doctrine 8.c (`doctrines.md:196`) is the rule it
+`docs/governance/doctrines.md:417`); sub-doctrine 8.c (`doctrines.md:196`) is the rule it
 enforces. *Verification owed* V-AMQP1 (`:460`): "A quorum queue refuses a second consumer when
 the first holds `exclusive=True`. Lane L21; integration test against the pinned
 `rabbitmq:4-management-alpine`." This lane owns that test.
@@ -58,13 +58,13 @@ layout (`specs/test-harness-lanes.md`, "Lane T21").
      (its unsettled deliveries go back as today).
    Record the flag with the per-consumer record split-351-1 keeps.
 5. Every existing call and test of `consume` (which never passes `exclusive`) behaves as before;
-   every test under `src/vibey_tools/bootstrap/test/amqp/` passes unedited.
+   every test under `tests/infrastructure/bootstrap/amqp/` passes unedited.
 
 ## Where to change
 Read `STORM/EDITING-RULES.md` first; `memory.py` and
 `client.py` are long, so `edit_file` only. Source paths are under
-`src/vibey_tools/bootstrap/vibey_bootstrap/amqp/`, test paths under
-`src/vibey_tools/bootstrap/test/amqp/`.
+`src/vibey/infrastructure/bootstrap/amqp/`, test paths under
+`tests/infrastructure/bootstrap/amqp/`.
 - `errors.py`, `__init__.py`: behaviour 1.
 - `interfaces/client_interface.py`: behaviour 2 (the signature and docstring of `consume` only).
 - `client.py`: behaviour 3, inside `consume`, around its `await q.consume(...)` call.
@@ -72,7 +72,7 @@ Read `STORM/EDITING-RULES.md` first; `memory.py` and
   `simulate_channel_close` already remove the consumer record, which is what frees the queue).
 - Before editing, run `grep -rn "AmqpClientInterface" src/vibey_tools src/vibey tests`: every class
   that implements it must accept `exclusive`. If one exists outside `client.py` and `memory.py`,
-  stop and report. If the tenant registry `src/vibey_tools/bootstrap/test/fakes/registry.py`
+  stop and report. If the tenant registry `tests/infrastructure/bootstrap/fakes/registry.py`
   exists, keep `InMemoryAmqpClient` registered.
 - Tests: append to `test_memory_client.py`, `test_client_unit.py` and `test_client_integration.py`.
   In `test_client_unit.py`, give the fake queue's `consume` an `exclusive=False` keyword it
@@ -88,7 +88,7 @@ Read `STORM/EDITING-RULES.md` first; `memory.py` and
       tag was never recorded (`cancel(tag)` of it does nothing).
 - [ ] Integration (V-AMQP1, `@pytest.mark.integration`, skipped without `VIBEY_TEST_AMQP_URL`)
       against the pinned `rabbitmq:4-management-alpine`, on a quorum queue.
-- [ ] `grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" src/vibey_tools/bootstrap/test/amqp/*.py` prints nothing.
+- [ ] `grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" tests/infrastructure/bootstrap/amqp/*.py` prints nothing.
 - [ ] The whole tenant suite keeps its 100% line floor; the tenant's mypy and bandit pass.
 
 ## Tests to write first (TDD)
@@ -125,7 +125,7 @@ Read `STORM/EDITING-RULES.md` first; `memory.py` and
     change the assertion: stop and report the observed behaviour** (that is V-AMQP1's evidence).
 
 ## Checks the lane must run (all must pass)
-First run `uv run ruff format src/vibey_tools/bootstrap/vibey_bootstrap/amqp src/vibey_tools/bootstrap/test/amqp`.
+First run `uv run ruff format src/vibey/infrastructure/bootstrap/amqp tests/infrastructure/bootstrap/amqp`.
 
 ```bash
 # Root gates that also cover this tenant's files (root ruff includes src/**; do not run black here)
@@ -135,17 +135,17 @@ export VIBEY_TEST_DATABASE_URL="${VIBEY_TEST_DATABASE_URL:-postgresql://$USER@lo
 export VIBEY_PG_URL="$VIBEY_TEST_DATABASE_URL"
 uv run pytest -q -p no:cacheprovider tests/meta
 # The tenant's own environment, installed the way CI's floor row does (.github/workflows/ci.yml:278-281); only when missing
-(cd src/vibey_tools/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
-(cd src/vibey_tools/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh aio-pika pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
+(cd src/vibey/infrastructure/bootstrap && { test -x .venv/bin/python || python3.12 -m venv .venv || python3 -m venv .venv; })
+(cd src/vibey/infrastructure/bootstrap && { .venv/bin/python -m pip show vibey-bootstrap vibey-gh aio-pika pytest-asyncio mongomock mypy bandit >/dev/null 2>&1 || { .venv/bin/python -m pip install -e ../gh && .venv/bin/python -m pip install -e ".[test,all,dev]"; }; })
 # Focused run: a partial run needs --no-cov, because [tool.coverage.report] fail_under = 100 applies to every run
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov test/amqp test/test_packaging.py)
 # The real broker (V-AMQP1), only when one is configured
-(cd src/vibey_tools/bootstrap && if [ -n "${VIBEY_TEST_AMQP_URL:-}" ]; then .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_client_integration.py; fi)
+(cd src/vibey/infrastructure/bootstrap && if [ -n "${VIBEY_TEST_AMQP_URL:-}" ]; then .venv/bin/python -m pytest -q -p no:cacheprovider --no-cov -m integration test/amqp/test_client_integration.py; fi)
 # The whole tenant suite at its 100% line floor (CI's `test` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term)
 # The tenant's static gates (CI's `static` command, verbatim)
-(cd src/vibey_tools/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
-! grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" src/vibey_tools/bootstrap/test/amqp/*.py
+(cd src/vibey/infrastructure/bootstrap && .venv/bin/python -m mypy vibey_bootstrap/ && .venv/bin/python -m bandit -r vibey_bootstrap/ -ll -q)
+! grep -nE "monkeypatch|mock\.patch|MagicMock|AsyncMock" tests/infrastructure/bootstrap/amqp/*.py
 git diff --stat
 ```
 

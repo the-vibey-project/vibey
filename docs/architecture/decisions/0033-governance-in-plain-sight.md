@@ -14,7 +14,7 @@ and the decision records argue the rules it holds.
 A rule binds the people it governs fairly only if they can find it. Measured on
 2026-09-15, they mostly could not:
 
-- The canon lives in `src/vibey_tools/gh/docs/`, inside one absorbed package's
+- The canon lives in `docs/gh/`, inside one absorbed package's
   documentation (ADR-0020 recorded this as an open question). It is not on the
   project's documentation site, not in the book, and not in the research paper.
 - Of the 92 human-readable top-level documents in the tree — READMEs, contributor,
@@ -76,7 +76,7 @@ or challenged fairly. Machine readers benefit second, as doctrine 7 orders.
 
 **Bad, and accepted.** Every surface carries one more block to keep correct, and the
 documentation build grows: the canon must be published into a site whose sources are
-under `docs/` while the canon lives under `src/vibey_tools/gh/docs/`, which needs a
+under `docs/` while the canon lives under `docs/gh/`, which needs a
 build step that publishes the canon from its single source rather than a copy. A
 stated rule with no enforcement drifts, so a check is part of the work, not an extra.
 
@@ -89,7 +89,7 @@ an ordinary pull request.
 2. The same block in every absorbed package's README, CONTRIBUTING and SUPPORT, so the
    PyPI pages of all ten distributions carry it.
 3. Publishing the canon on the documentation site — a **Governance** navigation
-   section built from `src/vibey_tools/gh/docs/` at release time — so it is also in the
+   section built from `docs/gh/` at release time — so it is also in the
    book; a **Governance** link in every page footer and on the channel chooser (the
    vibey-gh release theme, configurable per adopter under ADR-0018); and
    `corpus-index.json` shipped beside it (ADR-0020's recorded gap).
@@ -114,7 +114,7 @@ operator's ratifying merge.
   such reader.
 - **Copy the canon into `docs/`.** Two copies of the law, one of which the corpus index
   does not cover and which can drift silently; publishing must read the single source.
-- **Move the canon out of `src/vibey_tools/gh/docs/` first.** That is ADR-0020's open
+- **Move the canon out of `docs/gh/` first.** That is ADR-0020's open
   question and a separate decision; visibility does not wait on it, because a link and
   a publishing step work from wherever the canon lives.
 - **Treat governance as contributor-only material.** The law governs users, adopters

@@ -1,7 +1,7 @@
 ---
 id: skill-16-other-protocols-751ae80783
 purpose: 16 other protocols
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-passwords-tls-pki-messaging-and-disk-encryption/SKILL.md
 requires: ["skill-15-disk-and-file-encryption-5245f9a76a"]
 links: []
 ---

@@ -2,7 +2,7 @@
   {
     "id": "skill-23-travelling-with-others-eb58b34c16",
     "purpose": "23 travelling with others",
-    "source": "src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
+    "source": "plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
     "output": "docs/microslices/skills/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/001-23-travelling-with-others.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-24-long-term-travel-45731a1044",
     "purpose": "24 long term travel",
-    "source": "src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
+    "source": "plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
     "output": "docs/microslices/skills/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/002-24-long-term-travel.md",
     "requires": [
       "skill-23-travelling-with-others-eb58b34c16"
@@ -24,7 +24,7 @@
   {
     "id": "skill-25-handling-disruption-b044194e94",
     "purpose": "25 handling disruption",
-    "source": "src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
+    "source": "plugins/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/SKILL.md",
     "output": "docs/microslices/skills/trip-planning-and-travel-strategies/skills/travel-groups-long-term-travel-and-handling-disruption/003-25-handling-disruption.md",
     "requires": [
       "skill-24-long-term-travel-45731a1044"

@@ -1,7 +1,7 @@
 ---
 id: skill-19-epigraphy-when-the-dirt-talks-e26354f350
 purpose: 19 epigraphy when the dirt talks
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-18-the-science-toolbox-aa4df1a000"]
 links: ["skill-20-the-big-interpretive-debates-5b448e7b4f"]
 ---

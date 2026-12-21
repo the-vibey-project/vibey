@@ -1,7 +1,7 @@
 ---
 id: skill-28-numbers-5f2326f00c
 purpose: 28 numbers
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
 requires: ["skill-27-misconceptions-b72eb96b05"]
 links: ["skill-29-books-725b745b1c"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-materials-in-construction-d8f6840747
 purpose: 18 materials in construction
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-procurement-cost-sequencing-materials-and-quality/SKILL.md
 requires: ["skill-17-sequencing-and-temporary-works-e2ed78632b"]
 links: ["skill-19-quality-and-inspection-f990fd01af"]
 ---

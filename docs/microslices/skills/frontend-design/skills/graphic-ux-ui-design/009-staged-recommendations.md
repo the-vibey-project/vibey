@@ -1,7 +1,7 @@
 ---
 id: skill-staged-recommendations-a9655d4c54
 purpose: staged recommendations
-source: src/vibey_tools/skills/plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
+source: plugins/frontend-design/skills/graphic-ux-ui-design/SKILL.md
 requires: ["skill-anti-patterns-and-dark-patterns-be3fb0ce0d"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-cost-of-capital-615731d8e3
 purpose: 18 cost of capital
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-business-capital-budgeting-cost-of-capital-and-valuation/SKILL.md
 requires: ["skill-17-capital-budgeting-11977fd243"]
 links: ["skill-19-capital-structure-9b61f97dc4"]
 ---

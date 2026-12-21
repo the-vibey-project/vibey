@@ -1,7 +1,7 @@
 ---
 id: skill-about-the-source-4547599d19
 purpose: about the source
-source: src/vibey_tools/skills/plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
+source: plugins/physical-security-self-defense-and-firearms/skills/physsec-foundations-and-threat-modeling/SKILL.md
 requires: []
 links: ["skill-0-how-to-read-this-e832b07d16"]
 ---

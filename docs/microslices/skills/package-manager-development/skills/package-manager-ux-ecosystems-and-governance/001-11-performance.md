@@ -1,7 +1,7 @@
 ---
 id: skill-11-performance-4a14ce8891
 purpose: 11 performance
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-ux-ecosystems-and-governance/SKILL.md
 requires: []
 links: ["skill-12-ux-42db1816fc"]
 ---

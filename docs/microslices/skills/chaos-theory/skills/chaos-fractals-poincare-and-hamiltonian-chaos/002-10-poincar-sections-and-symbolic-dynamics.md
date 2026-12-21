@@ -1,7 +1,7 @@
 ---
 id: skill-10-poincar-sections-and-symbolic-dynamics-0e3fe813d5
 purpose: 10 poincar sections and symbolic dynamics
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
+source: plugins/chaos-theory/skills/chaos-fractals-poincare-and-hamiltonian-chaos/SKILL.md
 requires: ["skill-9-fractals-and-dimension-bbfc8d6ec4"]
 links: ["skill-11-hamiltonian-chaos-and-kam-9923a346cc"]
 ---

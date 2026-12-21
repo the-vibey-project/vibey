@@ -1,7 +1,7 @@
 ---
 id: skill-4-radiation-and-dose-91a407b0bd
 purpose: 4 radiation and dose
-source: src/vibey_tools/skills/plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
+source: plugins/nuclear-physics/skills/nuclear-structure-decay-reactions-and-dose/SKILL.md
 requires: ["skill-3-reactions-and-cross-sections-15f759a305"]
 links: []
 ---

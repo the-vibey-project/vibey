@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-4856aa310d
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
+source: plugins/rocket-science/skills/rocket-equation-nozzles-and-combustion/SKILL.md
 requires: []
 links: ["skill-1-the-rocket-equation-f7a680a92e"]
 ---

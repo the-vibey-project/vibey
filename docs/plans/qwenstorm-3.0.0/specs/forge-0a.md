@@ -2,7 +2,7 @@
 feat(gh): forge-adapter foundation — scope rule, paged reads, NotSupported, repository_name and delete_branch
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md`) makes the sovereign forge the
+Sub-doctrine 8.b (`docs/governance/doctrines.md`) makes the sovereign forge the
 default, and vibey-gh ADR 0002 set `[platform] kind = "forgejo"` (`vibey_gh/config.py:288`),
 but only the clean-repo survey reaches the forge through the adapter
 (`vibey_gh/tidy.py:128-151`); 63 other forge calls shell out to `gh` (inventory above).
@@ -145,7 +145,7 @@ Update:
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_foundation.py test/test_forge_adapters.py test/test_platform.py test/test_forge_github.py test/test_tidy.py
 python -m pytest -q                                   # whole suite, 100% line+branch
@@ -153,8 +153,8 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat   # only the files this part owns
 ```
 

@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the repository documentation tools
-        run: python -m pip install --quiet -e src/vibey_tools/gh
+        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
 
       - name: Deep-scan the latest code, data, and documentation
         run: |
@@ -48,7 +48,7 @@ jobs:
           # counting backticks: a ``` inside an inline code span, inside a fenced block's
           # content, or under a longer fence is no delimiter, and the count failed a valid
           # file every night from 2026-09-28. Every unclosed fence is named, not the first.
-          roots = (Path("README.md"), Path("docs"), Path("src/vibey_tools/gh/docs"))
+          roots = (Path("README.md"), Path("docs"), Path("docs/gh"))
           files = [p for root in roots for p in ([root] if root.is_file() else sorted(root.rglob("*.md")))]
           fences = MarkdownFences()
           unclosed = []
@@ -99,7 +99,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$REFRESH_BRANCH"
-          git add src/vibey_tools/gh/corpus-index.json docs/paper.md
+          git add docs/governance/corpus-index.json docs/paper.md
           git commit -m "docs: refresh generated documentation indexes" \
             -m "Made-With: Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/))."
           git push --force-with-lease origin "HEAD:$REFRESH_BRANCH"

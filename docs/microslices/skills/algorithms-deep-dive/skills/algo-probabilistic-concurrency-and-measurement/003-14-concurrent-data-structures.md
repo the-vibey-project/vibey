@@ -1,7 +1,7 @@
 ---
 id: skill-14-concurrent-data-structures-268be5c9fa
 purpose: 14 concurrent data structures
-source: src/vibey_tools/skills/plugins/algorithms-deep-dive/skills/algo-probabilistic-concurrency-and-measurement/SKILL.md
+source: plugins/algorithms-deep-dive/skills/algo-probabilistic-concurrency-and-measurement/SKILL.md
 requires: ["skill-13-measurement-b3c762c39f"]
 links: []
 ---

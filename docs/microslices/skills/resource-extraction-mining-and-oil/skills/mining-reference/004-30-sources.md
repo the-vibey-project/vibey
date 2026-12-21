@@ -1,7 +1,7 @@
 ---
 id: skill-30-sources-190dfb31a7
 purpose: 30 sources
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
 requires: ["skill-29-numbers-50b477e6d8"]
 links: ["skill-31-quick-reference-b2bec66cc4"]
 ---

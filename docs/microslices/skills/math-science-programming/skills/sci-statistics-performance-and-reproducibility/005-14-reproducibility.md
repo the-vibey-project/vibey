@@ -1,7 +1,7 @@
 ---
 id: skill-14-reproducibility-793922bcb7
 purpose: 14 reproducibility
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
+source: plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
 requires: ["skill-13-testing-and-verification-a58519bdbd"]
 links: []
 ---

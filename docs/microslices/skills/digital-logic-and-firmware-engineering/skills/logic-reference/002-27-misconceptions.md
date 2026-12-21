@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-4eac353a50
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-3425a6a385"]
 links: ["skill-28-numbers-1ea9d4e624"]
 ---

@@ -317,7 +317,7 @@ def test_one_forbidden_path_refuses_the_whole_pull_request(tmp_path: Path) -> No
 
 @pytest.mark.parametrize(
     "path",
-    [".claude/settings.json", "src/vibey_runners/claude/.claude/settings.json"],
+    [".claude/settings.json", "src/vibey/domain/claudeloop/.claude/settings.json"],
     ids=["zero-directories", "nested"],
 )
 def test_a_leading_double_star_matches_zero_directories_too(tmp_path: Path, path: str) -> None:
@@ -642,11 +642,11 @@ def test_live_switch_required_must_be_exactly_a_bool(value: Any) -> None:
         ".claude/agents/unattended-approver.md",
         ".claude/settings.json",
         ".github/workflows/ci.yml",
-        "src/vibey_tools/gh/vibey_gh/approval_check.py",
-        "src/vibey_tools/gh/vibey_gh/interfaces/approval_check_interface.py",
-        "src/vibey_tools/gh/vibey_gh/protected_paths.py",
-        "src/vibey_tools/gh/vibey_gh/merge_train.py",
-        "src/vibey_tools/gh/vibey_gh/config.py",
+        "src/vibey/infrastructure/gh/approval_check.py",
+        "src/vibey/infrastructure/gh/interfaces/approval_check_interface.py",
+        "src/vibey/infrastructure/gh/protected_paths.py",
+        "src/vibey/infrastructure/gh/merge_train.py",
+        "src/vibey/infrastructure/gh/config.py",
     ],
 )
 def test_this_repository_forbids_the_approver_its_own_machinery(path: str) -> None:

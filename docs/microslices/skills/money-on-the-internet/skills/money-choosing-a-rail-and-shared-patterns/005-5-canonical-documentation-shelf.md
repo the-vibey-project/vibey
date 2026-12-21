@@ -1,7 +1,7 @@
 ---
 id: skill-5-canonical-documentation-shelf-61bccdf9da
 purpose: 5 canonical documentation shelf
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
+source: plugins/money-on-the-internet/skills/money-choosing-a-rail-and-shared-patterns/SKILL.md
 requires: ["skill-4-sequenced-study-roadmap-8-serious-weeks-0b3db809b7"]
 links: []
 ---

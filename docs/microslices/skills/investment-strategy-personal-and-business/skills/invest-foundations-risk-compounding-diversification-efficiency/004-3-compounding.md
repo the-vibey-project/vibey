@@ -1,7 +1,7 @@
 ---
 id: skill-3-compounding-e9bf5b5a66
 purpose: 3 compounding
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
 requires: ["skill-2-risk-and-return-bd66ff51b4"]
 links: ["skill-4-diversification-281f7e2d17"]
 ---

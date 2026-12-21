@@ -1,7 +1,7 @@
 ---
 id: skill-9-storage-527b705108
 purpose: 9 storage
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
+source: plugins/power-engineering/skills/power-inverters-storage-markets-and-datacenters/SKILL.md
 requires: ["skill-8-inverters-renewables-and-the-inertia-problem-fdb0fa2f76"]
 links: ["skill-10-markets-and-dispatch-585a2594d2"]
 ---

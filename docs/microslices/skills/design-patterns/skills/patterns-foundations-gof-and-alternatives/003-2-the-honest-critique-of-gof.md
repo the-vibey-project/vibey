@@ -1,7 +1,7 @@
 ---
 id: skill-2-the-honest-critique-of-gof-9b4c8fde81
 purpose: 2 the honest critique of gof
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: ["skill-1-what-a-pattern-is-443befc37a"]
 links: ["skill-3-the-gof-audit-52facdaa30"]
 ---

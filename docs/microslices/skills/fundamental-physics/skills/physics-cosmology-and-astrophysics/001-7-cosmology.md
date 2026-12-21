@@ -1,7 +1,7 @@
 ---
 id: skill-7-cosmology-27bba8be7e
 purpose: 7 cosmology
-source: src/vibey_tools/skills/plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
+source: plugins/fundamental-physics/skills/physics-cosmology-and-astrophysics/SKILL.md
 requires: []
 links: ["skill-8-stellar-astrophysics-adbed39b83"]
 ---

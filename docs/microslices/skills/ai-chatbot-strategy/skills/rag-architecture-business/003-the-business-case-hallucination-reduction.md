@@ -1,7 +1,7 @@
 ---
 id: skill-the-business-case-hallucination-reduction-49c7479c83
 purpose: the business case hallucination reduction
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-what-rag-is-d7d256ff04"]
 links: ["skill-how-rag-works-the-three-stage-pipeline-719c804a15"]
 ---

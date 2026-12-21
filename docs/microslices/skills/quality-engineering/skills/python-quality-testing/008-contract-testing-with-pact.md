@@ -1,7 +1,7 @@
 ---
 id: skill-contract-testing-with-pact-886c18bf74
 purpose: contract testing with pact
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-bdd-with-pytest-bdd-df49ce9f51"]
 links: ["skill-property-based-testing-with-hypothesis-34767fbc51"]
 ---

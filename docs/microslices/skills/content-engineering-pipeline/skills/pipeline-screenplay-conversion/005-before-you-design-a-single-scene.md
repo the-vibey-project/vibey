@@ -1,7 +1,7 @@
 ---
 id: skill-before-you-design-a-single-scene-92e97eceb8
 purpose: before you design a single scene
-source: src/vibey_tools/skills/plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
+source: plugins/content-engineering-pipeline/skills/pipeline-screenplay-conversion/SKILL.md
 requires: ["skill-the-critical-insight-adaptation-vs-transcription-0d841490af"]
 links: ["skill-the-novel-to-screenplay-conversion-audit-3a516d853c"]
 ---

@@ -117,8 +117,8 @@ longer matches what `python scripts/llms_txt.py` produces from that nav.
 ## Tenant suites
 
 The root `pytest` (`testpaths = ["tests"]`) never runs the workspace tenants'
-tests. Each has its own suite and configuration: `src/vibey_tools/gh/test/`,
-`src/vibey_tools/bootstrap/test/`, `src/vibey_tools/skills/tests/`, and
+tests. Each has its own suite and configuration: `tests/infrastructure/gh/`,
+`tests/infrastructure/bootstrap/`, `tests/infrastructure/skills/`, and
 `src/vibey_runners/<engine>/tests/`. See the `vibey-quality-gates` skill for the
 exact commands and which of them CI runs.
 

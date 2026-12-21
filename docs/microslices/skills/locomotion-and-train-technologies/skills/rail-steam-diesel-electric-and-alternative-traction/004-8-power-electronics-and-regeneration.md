@@ -1,7 +1,7 @@
 ---
 id: skill-8-power-electronics-and-regeneration-29c356578d
 purpose: 8 power electronics and regeneration
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-steam-diesel-electric-and-alternative-traction/SKILL.md
 requires: ["skill-7-electric-traction-d953b97410"]
 links: ["skill-9-alternative-traction-d3b7809d70"]
 ---

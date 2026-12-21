@@ -2,7 +2,7 @@
 feat(db): the fleet ledger project holds measurements that belong to no one project
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) puts every measurement in the
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) puts every measurement in the
 ledger, and 8.g (`:316-324`) measures queues, surfaces, models and test runs that serve every
 project at once. The ledger is per project: `event.project_id` is `NOT NULL REFERENCES project(id)`
 and `seq` is gapless per project (`migrations/0002_event.sql:3-19`,

@@ -1,7 +1,7 @@
 ---
 id: skill-9-dashboard-design-87aa5eb11c
 purpose: 9 dashboard design
-source: src/vibey_tools/skills/plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
+source: plugins/reporting-and-dashboards/skills/reporting-dashboard-design-charts-and-alerting/SKILL.md
 requires: []
 links: ["skill-10-chart-selection-03668a9586"]
 ---

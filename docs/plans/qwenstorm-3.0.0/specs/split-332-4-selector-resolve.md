@@ -5,7 +5,7 @@ feat(gh): ForgeSelector resolves an injected forge and binds GitHub only to an e
 
 ## Why
 Sub-doctrine 8.b makes self-hosted Forgejo the default forge
-(`src/vibey_tools/gh/docs/doctrines.md:138`) and routes every forge call through
+(`docs/governance/doctrines.md:138`) and routes every forge call through
 `ForgeAdapterInterface` (`docs/doctrines.md:168-176`). Every later lane that moves a module onto
 the adapter starts each public function with one call that returns the injected forge, else the
 forge for the caller's configuration, else the forge for the working directory's configuration;
@@ -109,9 +109,9 @@ keep reading `origin`: their REST paths need a name.
 6. No other module changes. `test/test_forge_github.py` and `test/test_tidy.py` pass unmodified.
 
 ## Where to change
-Every path in this spec is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package
+Every path in this spec is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package
 `vibey_gh`) unless it starts with `src/` or `.github/`; the check block starts with
-`cd src/vibey_tools/gh`. Line anchors are those of the storm integration branch at `4317cff6`;
+`cd src/vibey/infrastructure/gh`. Line anchors are those of the storm integration branch at `4317cff6`;
 child lane 2 changed `_gitlab` and `_forgejo` in `vibey_gh/forge_selector.py` (lines 73-89) to
 pass `host=host`, so read that file again before editing it.
 
@@ -131,7 +131,7 @@ pass `host=host`, so read that file again before editing it.
 needed; `RecordingForge` is a test double.
 
 ## Acceptance criteria
-- [ ] `python -m pytest -q` (run in `src/vibey_tools/gh`) passes with 100% line and branch
+- [ ] `python -m pytest -q` (run in `src/vibey/infrastructure/gh`) passes with 100% line and branch
       coverage of `vibey_gh`.
 - [ ] `test/test_platform.py::test_the_default_sovereign_selection_is_the_self_hosted_forgejo`
       and `::test_github_on_github_com_leaves_gh_to_find_its_own_host` pass unmodified.
@@ -216,7 +216,7 @@ assertion. Nothing else in that file changes.
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -c "import vibey_gh" || python -m pip install -e ".[dev]"
 python -m pytest -q --no-cov test/test_forge_foundation.py test/test_platform.py test/test_forge_github.py test/test_tidy.py
 python -m pytest -q                                   # whole suite, 100% line+branch of vibey_gh

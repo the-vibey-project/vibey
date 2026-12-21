@@ -1,7 +1,7 @@
 ---
 id: skill-26-what-s-live-checked-august-2026-3cee1e9388
 purpose: 26 what s live checked august 2026
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-reference/SKILL.md
 requires: []
 links: ["skill-27-misconceptions-8676a99ab6"]
 ---

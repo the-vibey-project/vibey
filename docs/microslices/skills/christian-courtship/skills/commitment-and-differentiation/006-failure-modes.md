@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-df2a676137
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
+source: plugins/christian-courtship/skills/commitment-and-differentiation/SKILL.md
 requires: ["skill-operational-checklist-c9ed8ee3de"]
 links: []
 ---

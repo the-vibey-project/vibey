@@ -1,7 +1,7 @@
 ---
 id: skill-property-based-testing-with-hypothesis-00be087fe4
 purpose: property based testing with hypothesis
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/test-strategy/SKILL.md
+source: plugins/quality-engineering/skills/test-strategy/SKILL.md
 requires: ["skill-consumer-driven-contract-testing-bf5fe2b3f9"]
 links: ["skill-mutation-testing-validating-your-test-suite-93dbce25ed"]
 ---

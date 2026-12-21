@@ -1,7 +1,7 @@
 ---
 id: skill-19-entity-choice-76eacf7c91
 purpose: 19 entity choice
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-gaap-ifrs-audit-and-tax/SKILL.md
 requires: ["skill-18-book-tax-differences-and-deferred-tax-0a7794e5cc"]
 links: []
 ---

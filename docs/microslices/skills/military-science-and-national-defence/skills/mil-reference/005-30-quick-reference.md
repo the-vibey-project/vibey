@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-a30a71a995
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-reference/SKILL.md
 requires: ["skill-29-sources-bb16879755"]
 links: ["skill-31-method-c4e12941b7"]
 ---

@@ -2,7 +2,7 @@
 feat(measure): a pure measurement vocabulary, its codec, and the MeasurementRecorded ledger kind
 
 ## Why
-Sub-doctrine 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`): "Every loop, lane, queue,
+Sub-doctrine 8.g (`docs/governance/doctrines.md:316-324`): "Every loop, lane, queue,
 surface, test run and model records its latency, throughput, queue depth and waiting time,
 resource use and outcome … Measurements join the ledger (7.c) and are published with the
 decisions they drive (10.f)." 7.c (`:82-91`) names "measurement (8.g)" among what the ledger

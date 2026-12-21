@@ -1,7 +1,7 @@
 ---
 id: skill-limits-0c85d8f63c
 purpose: limits
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-core-sources-5bb6b30877"]
 links: []
 ---

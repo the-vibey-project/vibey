@@ -1,7 +1,7 @@
 ---
 id: skill-18-quick-reference-843615e472
 purpose: 18 quick reference
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
 requires: ["skill-17-books-4b2c2f3558"]
 links: ["skill-19-method-0aeee88144"]
 ---

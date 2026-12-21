@@ -1,7 +1,7 @@
 ---
 id: skill-22-misconceptions-0fcd67b324
 purpose: 22 misconceptions
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-21-what-moved-verified-august-2026-88c6f1660d"]
 links: ["skill-23-numbers-09cc6570a0"]
 ---

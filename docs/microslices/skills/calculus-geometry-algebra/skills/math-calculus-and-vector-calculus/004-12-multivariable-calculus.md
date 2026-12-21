@@ -1,7 +1,7 @@
 ---
 id: skill-12-multivariable-calculus-87d6860d6f
 purpose: 12 multivariable calculus
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
 requires: ["skill-11-series-and-taylor-approximation-64c180bbe8"]
 links: ["skill-13-vector-calculus-9e215a01b3"]
 ---

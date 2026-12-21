@@ -1,7 +1,7 @@
 ---
 id: skill-7-design-for-additive-manufacturing-2a4a5d36f5
 purpose: 7 design for additive manufacturing
-source: src/vibey_tools/skills/plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
+source: plugins/cad-3d-printing/skills/cad-design-tolerances-and-materials/SKILL.md
 requires: []
 links: ["skill-8-tolerances-and-fits-4f36ab2e4d"]
 ---

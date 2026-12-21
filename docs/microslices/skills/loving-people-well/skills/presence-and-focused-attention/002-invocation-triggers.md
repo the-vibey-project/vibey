@@ -1,7 +1,7 @@
 ---
 id: skill-invocation-triggers-b60cb45b16
 purpose: invocation triggers
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
+source: plugins/loving-people-well/skills/presence-and-focused-attention/SKILL.md
 requires: ["skill-overview-4d2069f863"]
 links: ["skill-input-schema-7ee99519a1"]
 ---

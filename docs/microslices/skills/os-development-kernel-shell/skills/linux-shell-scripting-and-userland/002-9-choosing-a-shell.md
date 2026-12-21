@@ -1,7 +1,7 @@
 ---
 id: skill-9-choosing-a-shell-1420b58c65
 purpose: 9 choosing a shell
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-shell-scripting-and-userland/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-shell-scripting-and-userland/SKILL.md
 requires: ["skill-8-shell-semantics-the-part-that-causes-the-bugs-17db45c4f3"]
 links: ["skill-10-defensive-shell-scripting-de9ddb6b03"]
 ---

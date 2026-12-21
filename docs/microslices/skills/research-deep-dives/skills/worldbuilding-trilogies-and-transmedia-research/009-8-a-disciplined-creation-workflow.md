@@ -1,7 +1,7 @@
 ---
 id: skill-8-a-disciplined-creation-workflow-04a4f4e50f
 purpose: 8 a disciplined creation workflow
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
+source: plugins/research-deep-dives/skills/worldbuilding-trilogies-and-transmedia-research/SKILL.md
 requires: ["skill-7-common-failure-modes-3704d74223"]
 links: ["skill-high-value-reading-and-viewing-path-0066a084ab"]
 ---

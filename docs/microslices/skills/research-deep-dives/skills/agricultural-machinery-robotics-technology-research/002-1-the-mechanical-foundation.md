@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-mechanical-foundation-65cbb0901e
 purpose: 1 the mechanical foundation
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-research-brief-11144da62c"]
 links: ["skill-2-automotive-and-mechatronic-mechanics-bd803bdb0f"]
 ---

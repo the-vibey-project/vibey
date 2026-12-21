@@ -1,7 +1,7 @@
 ---
 id: skill-24-specialization-9433486afc
 purpose: 24 specialization
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-isa-simulation-measurement-roofline-and-specialization/SKILL.md
 requires: ["skill-23-roofline-and-fundamental-limits-abf5a4bc78"]
 links: []
 ---

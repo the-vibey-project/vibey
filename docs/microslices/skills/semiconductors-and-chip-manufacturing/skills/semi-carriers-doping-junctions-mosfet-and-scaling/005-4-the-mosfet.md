@@ -1,7 +1,7 @@
 ---
 id: skill-4-the-mosfet-f091f95f35
 purpose: 4 the mosfet
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-carriers-doping-junctions-mosfet-and-scaling/SKILL.md
 requires: ["skill-3-junctions-and-contacts-4a24334306"]
 links: ["skill-5-scaling-and-what-ended-507ff30d91"]
 ---

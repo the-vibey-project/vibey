@@ -1,7 +1,7 @@
 ---
 id: skill-8-energy-and-infrastructure-f0119fe72a
 purpose: 8 energy and infrastructure
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-7-food-production-and-preservation-050b2e6953"]
 links: ["skill-9-machinery-robotics-and-digital-agriculture-c8bc9ec698"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-4ec2d39d17
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
+source: plugins/wireless-technologies-and-rf-engineering/skills/wireless-propagation-link-budget-modulation-antennas-spectrum/SKILL.md
 requires: []
 links: ["skill-1-why-wireless-is-hard-bf2d28f6a6"]
 ---

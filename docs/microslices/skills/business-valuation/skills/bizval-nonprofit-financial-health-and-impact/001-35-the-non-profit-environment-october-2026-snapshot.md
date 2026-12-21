@@ -1,7 +1,7 @@
 ---
 id: skill-35-the-non-profit-environment-october-2026-snapshot-1332d6bb1a
 purpose: 35 the non profit environment october 2026 snapshot
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
+source: plugins/business-valuation/skills/bizval-nonprofit-financial-health-and-impact/SKILL.md
 requires: []
 links: ["skill-36-reading-the-financials-and-computing-the-ratios-d30b7ab7e2"]
 ---

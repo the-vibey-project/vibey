@@ -1,7 +1,7 @@
 ---
 id: skill-6-fedora-3c2d3cbb02
 purpose: 6 fedora
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-b-linux-macos-internals-deep-dive/SKILL.md
 requires: ["skill-5-ubuntu-29ae4479f8"]
 links: ["skill-7-arch-linux-a2ca2ef159"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-20-the-non-profit-revenue-model-3360a71e6e
 purpose: 20 the non profit revenue model
-source: src/vibey_tools/skills/plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
+source: plugins/fundraising-fundamentals/skills/fundraising-non-profit-donors-grants-and-metrics/SKILL.md
 requires: []
 links: ["skill-21-the-donor-pyramid-and-major-gifts-838c5f1b81"]
 ---

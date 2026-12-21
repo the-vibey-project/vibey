@@ -1,7 +1,7 @@
 ---
 id: skill-the-foundational-insight-e64589c2f6
 purpose: the foundational insight
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-mechanics/SKILL.md
 requires: []
 links: ["skill-parataxis-vs-hypotaxis-the-master-distinction-11b33dd276"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-11-the-combined-cycle-the-most-efficient-heat-engine-6eae416797
 purpose: 11 the combined cycle the most efficient heat engine
-source: src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
+source: plugins/engines-generators-and-fuels/skills/engines-otto-diesel-brayton-stirling-and-combined-cycles/SKILL.md
 requires: ["skill-10-the-stirling-engine-a56dc9dc14"]
 links: []
 ---

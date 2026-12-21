@@ -1,7 +1,7 @@
 ---
 id: skill-5-the-five-forces-reshaping-private-chat-in-2026-227470dd08
 purpose: 5 the five forces reshaping private chat in 2026
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
+source: plugins/private-chat-engines/skills/chat-orientation-threat-models-and-landscape/SKILL.md
 requires: ["skill-4-timeline-how-we-got-to-the-2026-state-of-play-6685bc98f7"]
 links: []
 ---

@@ -118,69 +118,69 @@ prefix = "docs/plans/qwenstorm-3.0.0/bench/"
 reason = "Benchmark scripts beside the storm tools (the tools directory itself is gated as `storm-tools`); outside the ruff include and the mypy tree."
 
 [[ungated]]
-prefix = "src/vibey_runners/claude/legacy/"
+prefix = "scripts/claudeloop/legacy/"
 reason = "claudeloop's original single-file script, a frozen reference implementation: excluded from ruff by the tenant's own `extend-exclude = [legacy]` and outside `mypy src/claudeloop`."
 
 [[ungated]]
-prefix = "src/vibey_runners/claude/scripts/"
+prefix = "scripts/claudeloop/"
 reason = "claudeloop's skill-frontmatter checker: ruff-checked, outside the tenant's `mypy src/claudeloop`."
 
 [[ungated]]
-prefix = "src/vibey_runners/claude/tests/"
+prefix = "tests/claudeloop/"
 reason = "claudeloop's own suite: ruff-checked, not type-checked (its static gate names `src/claudeloop` only)."
 
 [[ungated]]
-prefix = "src/vibey_runners/codex/tests/"
+prefix = "tests/codexloop/"
 reason = "codexloop's own suite: ruff-checked, not type-checked (its static gate names `src/codexloop` only)."
 
 [[ungated]]
-prefix = "src/vibey_runners/codex/tools/"
+prefix = "scripts/codexloop/"
 reason = "codexloop's API-baseline refresher: ruff-checked, outside the tenant's `mypy src/codexloop`."
 
 [[ungated]]
-prefix = "src/vibey_runners/common/tests/"
-reason = "vibey-runners-common's own suite: ruff-checked, not type-checked (its static gate names `src/vibey_runners/common`)."
+prefix = "tests/capabilities/runners/"
+reason = "vibey-runners-common's own suite: ruff-checked, not type-checked (its static gate names `src/vibey/capabilities/runners`)."
 
 [[ungated]]
-prefix = "src/vibey_runners/common/src/vibey_runners/__init__.py"
+prefix = "src/vibey/capabilities/runners/src/vibey_runners/__init__.py"
 reason = "The namespace-parent `__init__` above the gated `common` package; empty of logic, outside the tenant's mypy path."
 
 [[ungated]]
-prefix = "src/vibey_runners/qwen/scripts/"
+prefix = "scripts/qwenloop/"
 reason = "qwenloop's quantisation evaluation script: ruff-checked, outside the tenant's `mypy src/qwenloop`."
 
 [[ungated]]
-prefix = "src/vibey_runners/qwen/tests/"
+prefix = "tests/qwenloop/"
 reason = "qwenloop's own suite: ruff-checked, not type-checked (its static gate names `src/qwenloop` only)."
 
 [[ungated]]
-prefix = "src/vibey_tools/bootstrap/docs/"
+prefix = "docs/bootstrap/"
 reason = "vibey-bootstrap's documentation page generator: ruff-checked, outside its `mypy vibey_bootstrap/`."
 
 [[ungated]]
-prefix = "src/vibey_tools/bootstrap/examples/"
+prefix = "examples/bootstrap/"
 reason = "vibey-bootstrap's runnable examples: ruff-checked, not type-checked (its static gate names `vibey_bootstrap/` only)."
 
 [[ungated]]
-prefix = "src/vibey_tools/bootstrap/test/"
+prefix = "tests/infrastructure/bootstrap/"
 reason = "vibey-bootstrap's own suite: ruff-checked, not type-checked (its static gate names `vibey_bootstrap/` only)."
 
 [[ungated]]
-prefix = "src/vibey_tools/gh/test/"
+prefix = "tests/infrastructure/gh/"
 reason = "vibey-gh's own suite: ruff-checked, not type-checked (its static gate names `vibey_gh` only)."
 
 [[ungated]]
-prefix = "src/vibey_tools/skills/tests/"
+prefix = "tests/infrastructure/skills/"
 reason = "vibey-skills' mypy gate (`mypy --strict --explicit-package-bases src`, its 3.12 `tools` row) covers `src` only, and its [tool.ruff] include covers src, tools, tests and docs but not `plugins/`. This prefix is its own test suite; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
 
 [[ungated]]
-prefix = "src/vibey_tools/skills/tools/"
+prefix = "scripts/skills/"
 reason = "Same gate as the sibling entries: mypy covers `src` only. This prefix is its manifest, link and catalogue validators; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
 
 [[ungated]]
-prefix = "src/vibey_tools/skills/docs/"
+prefix = "docs/skills/"
 reason = "Same gate as the sibling entries: mypy covers `src` only. This prefix is its doc-generator hooks; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."
 
 [[ungated]]
-prefix = "src/vibey_tools/skills/plugins/"
+prefix = "plugins/"
 reason = "Same gate as the sibling entries: mypy covers `src` only, and `plugins/` is outside the [tool.ruff] include. This prefix is the plugin helper scripts; one entry per directory because the former whole-tenant prefix now covers the gated `src/` tree (SP4-B)."

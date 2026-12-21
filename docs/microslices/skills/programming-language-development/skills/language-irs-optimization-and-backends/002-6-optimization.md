@@ -1,7 +1,7 @@
 ---
 id: skill-6-optimization-dba4d38c9a
 purpose: 6 optimization
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-irs-optimization-and-backends/SKILL.md
+source: plugins/programming-language-development/skills/language-irs-optimization-and-backends/SKILL.md
 requires: ["skill-5-intermediate-representations-cdb168f846"]
 links: ["skill-7-code-generation-and-backends-a03c48fa76"]
 ---

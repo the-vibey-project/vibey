@@ -156,7 +156,7 @@ Three autonomous session runner packages live in this repository under
 and they give vibey five engines (`EngineId` in `src/vibey/domain/engine.py`):
 
 - **Paid tier:** `claudeloop` and `codexloop`.
-- **Local tier, zero dollars:** the runner in `src/vibey_runners/qwen` ships as two
+- **Local tier, zero dollars:** the runner in `src/vibey/domain/qwenloop` ships as two
   engines, `gptossloop` (GPT-OSS 20B, the sovereign failover, opt-in via
   `[features] gptossloop = true` or `VIBEY_FEATURE_GPTOSSLOOP=1`) and `qwenloop`
   (the same runner on `qwen3:14b`, opt-in via `[features] qwenloop = true` or
@@ -280,7 +280,7 @@ graph TB
 
     subgraph External["External"]
         Providers["Model providers<br/>Anthropic / OpenAI"]
-        Market["vibey-skills CLI<br/>(src/vibey_tools/skills)"]
+        Market["vibey-skills CLI<br/>(src/vibey/infrastructure/skills)"]
         Media["Media providers<br/>image / audio / video<br/>(planned, not built)"]
         Cloud["Cloud target<br/>(Phases ④–⑥; Azure adapter built)"]
     end
@@ -1168,7 +1168,7 @@ directories are not materialized.
 Skill guidance comes instead from the independently versioned `vibey-skills`
 package (formerly `vibe-engineering-skills`; 18 plugins and 71 skills when this was
 written, 153 plugins and 826 `SKILL.md` files on 2026-11-24, counted from
-`src/vibey_tools/skills/.claude-plugin/marketplace.json` and `plugins/`). The
+`src/vibey/infrastructure/skills/.claude-plugin/marketplace.json` and `plugins/`). The
 conductor never imports it: `infrastructure/skills_context.py` asks the
 `vibey-skills` CLI, over a subprocess, for one bounded packet per implement job
 and writes it under `.vibey/context/skills/`. It runs in one of three modes —

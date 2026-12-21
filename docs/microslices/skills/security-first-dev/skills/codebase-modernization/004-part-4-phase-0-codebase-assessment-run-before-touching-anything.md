@@ -1,7 +1,7 @@
 ---
 id: skill-part-4-phase-0-codebase-assessment-run-before-touching-anything-8b8d8c01be
 purpose: part 4 phase 0 codebase assessment run before touching anything
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-3-triage-priority-system-e89e7ec4d1"]
 links: ["skill-part-5-phase-1-secrets-and-credentials-highest-priority-ac4986459e"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-distributed-data-patterns-1e9acbef75
 purpose: 8 distributed data patterns
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
+source: plugins/design-patterns/skills/patterns-distributed-concurrency-and-messaging/SKILL.md
 requires: []
 links: ["skill-9-resilience-patterns-ce5e37b7f5"]
 ---

@@ -2,7 +2,7 @@
 ci(rulesets): the Arch Linux and macOS gates are required checks on develop and main
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) says a change that works on one default OS
+8.h (`docs/governance/doctrines.md:326-333`) says a change that works on one default OS
 but not the other "is not done". A check that is not required can be red on a merged PR. The
 rulesets in `.vibey-gh.toml` (`[rulesets.integration]` `:137-142`, `[rulesets.release]`
 `:157-163`) require `gates` and the no-loss suite, and name no OS check (`issue-audit/gaps.md` F4).
@@ -22,7 +22,7 @@ by adding names.
    - `[rulesets.release] required_checks` gains the same two names, after `"gates"`.
    - The comment above `[rulesets.integration]` (`:126-135`) gains one sentence: the two OS
      gates are required under 8.h.
-2. Re-render with `uv run vibey-gh install` at the root and in `src/vibey_tools/gh`. Keep only
+2. Re-render with `uv run vibey-gh install` at the root and in `src/vibey/infrastructure/gh`. Keep only
    the changes to `.vibey-gh.toml` and the re-rendered `automation-bootstrap.yml` copies;
    revert anything else `install` touched.
 3. Append a meta-test to `tests/meta/test_ci_default_os.py`:
@@ -38,7 +38,7 @@ by adding names.
 
 ## Acceptance criteria
 - [ ] The new meta-test passes, and fails if either name is removed or the ci.yml job is renamed.
-- [ ] `src/vibey_tools/gh/test/test_templates.py::test_repository_dogfoods_the_exact_rendered_workflows_and_hooks` passes after re-rendering.
+- [ ] `tests/infrastructure/gh/test_templates.py::test_repository_dogfoods_the_exact_rendered_workflows_and_hooks` passes after re-rendering.
 - [ ] **Operator step, recorded:** after merge, `vibey-gh reconcile` (ADR-0036) applies the
       rulesets on GitHub. The reviewer records the reconciled ruleset JSON's `required_status_checks`.
 
@@ -49,7 +49,7 @@ Append to `tests/meta/test_ci_default_os.py`:
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider test/test_templates.py
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider test/test_templates.py
 
 ## Out of scope
 - Requiring the tenant OS rows, the Forgejo ruleset profile (`gap-gh-forgejo-ruleset-profile-*`), and docs.

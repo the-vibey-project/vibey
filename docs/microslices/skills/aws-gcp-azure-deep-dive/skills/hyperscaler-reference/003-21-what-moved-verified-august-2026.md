@@ -1,7 +1,7 @@
 ---
 id: skill-21-what-moved-verified-august-2026-88c6f1660d
 purpose: 21 what moved verified august 2026
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-reference/SKILL.md
 requires: ["skill-20-service-equivalence-f4861e878c"]
 links: ["skill-22-misconceptions-0fcd67b324"]
 ---

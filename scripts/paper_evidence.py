@@ -48,8 +48,8 @@ else:
         StressRung,
     )
 
-DEFAULT_STRESS_RECORD = "src/vibey_tools/gh/docs/sovereignty-stress-2026-08-30.md"
-DEFAULT_QWEN_STORM_RECORD = "src/vibey_tools/gh/docs/qwenloop-storm-2026-09-20.json"
+DEFAULT_STRESS_RECORD = "docs/gh/sovereignty-stress-2026-08-30.md"
+DEFAULT_QWEN_STORM_RECORD = "docs/gh/qwenloop-storm-2026-09-20.json"
 DEFAULT_TIMEZONE = "America/New_York"
 DEFAULT_REGION = (2, 32)
 DEFAULT_FIT_MAX = 16

@@ -1,7 +1,7 @@
 ---
 id: skill-part-11-the-five-phase-build-process-discovery-to-production-6398ff12b8
 purpose: part 11 the five phase build process discovery to production
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/chatbot-build-and-deploy/SKILL.md
 requires: ["skill-part-10-organizational-readiness-0e3b24512c"]
 links: ["skill-part-12-industry-case-studies-and-benchmarks-dced279a5e"]
 ---

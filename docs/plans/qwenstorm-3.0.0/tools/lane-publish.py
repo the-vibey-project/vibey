@@ -211,7 +211,7 @@ def checks_of(lane: Path) -> list[Check]:
     A SPEC IS A SCRIPT, AND A SCRIPT REMEMBERS WHERE IT IS
     ------------------------------------------------------
     `cd` used to be on that list, and dropping it was the same mistake in a third costume:
-    true about the line, wrong about the block. split-332-1's spec opens `cd src/vibey_tools/gh`
+    true about the line, wrong about the block. split-332-1's spec opens `cd src/vibey/infrastructure/gh`
     and closes `cd ../../..`, because a tenant's suite cannot run from the repository root --
     its coverage floor, its ini options and its package layout live in the tenant's own
     pyproject, and the paths it names (`test/test_platform.py`, `vibey_gh`) do not exist from

@@ -3636,7 +3636,7 @@ one is regenerated from it by a named script: `scripts/paper_evidence.py` recomp
 numbers, `scripts/paper_figures.py` redraws the computed figures,
 `scripts/minimum_specs.py` the requirements tables, `scripts/autonomy_scorecard.py` the
 autonomy scorecard, and the storm's `storm-evidence.py` its evidence table. The sources
-are the stress record (`src/vibey_tools/gh/docs/sovereignty-stress-2026-08-30.md`), the
+are the stress record (`docs/gh/sovereignty-stress-2026-08-30.md`), the
 evidence records under `docs/architecture/evidence/` (the review canary's corpus and
 ledger, the autonomy scorecard, the host-health record, the minimum-specs record), the
 storm ledger under `docs/plans/qwenstorm-3.0.0/`, the large-diff study under
@@ -3707,7 +3707,7 @@ Everything we measured is in the open repository, with the scripts that redraw e
 - PostgreSQL Global Development Group, *The Rule System* and *CREATE TRIGGER* (rules and row-level triggers on partitioned tables; `TRUNCATE` triggers). PostgreSQL documentation, `https://www.postgresql.org/docs/current/`, accessed 2026-10-06.
 - International Committee of Medical Journal Editors, *Recommendations for the Conduct, Reporting, Editing, and Publication of Scholarly Work in Medical Journals*, 2026. `https://www.icmje.org/icmje-recommendations.pdf`.
 - Center for Open Science, *Transparency and Openness Promotion (TOP) Guidelines*, 2025. `https://www.cos.io/initiatives/top-guidelines`.
-- The vibey repository: the sovereignty stress record, `src/vibey_tools/gh/docs/sovereignty-stress-2026-08-30.md`; the evidence script, `scripts/paper_evidence.py`; the figure generator, `scripts/paper_figures.py`; the minimum-requirements record and its generator, `docs/architecture/evidence/minimum-specs.json` and `scripts/minimum_specs.py`; the review canary's corpus and ledger, `docs/architecture/evidence/review-canary/`; the autonomy scorecard's record and its generator, `docs/architecture/evidence/autonomy-scorecard.jsonl` and `scripts/autonomy_scorecard.py`; the host-health record, `docs/architecture/evidence/host-health.jsonl`; the large-diff study's preregistration, log and data, `research/large-diff-review/experiments/`; the architecture decision records, `docs/architecture/decisions/`; `https://github.com/the-vibey-project/vibey`, 2026.
+- The vibey repository: the sovereignty stress record, `docs/gh/sovereignty-stress-2026-08-30.md`; the evidence script, `scripts/paper_evidence.py`; the figure generator, `scripts/paper_figures.py`; the minimum-requirements record and its generator, `docs/architecture/evidence/minimum-specs.json` and `scripts/minimum_specs.py`; the review canary's corpus and ledger, `docs/architecture/evidence/review-canary/`; the autonomy scorecard's record and its generator, `docs/architecture/evidence/autonomy-scorecard.jsonl` and `scripts/autonomy_scorecard.py`; the host-health record, `docs/architecture/evidence/host-health.jsonl`; the large-diff study's preregistration, log and data, `research/large-diff-review/experiments/`; the architecture decision records, `docs/architecture/decisions/`; `https://github.com/the-vibey-project/vibey`, 2026.
 
 ## Citing this work
 
@@ -3847,7 +3847,7 @@ records #1090's 3.95 characters per token, and reproduces a silent half-window r
 Ollama 0.34.2 (an 80,060-character prompt, counted as 36,798 tokens, answered HTTP 200
 with `prompt_eval_count` 16,386; with `truncate: false` and `shift: false`, HTTP 400
 in 0.3 s); five rounded ratios for denser text sit beside `chars_per_token` in
-`src/vibey_tools/gh/docs/configuration.md`.
+`docs/gh/configuration.md`.
 
 ### 3.1.0 and 3.2.0
 

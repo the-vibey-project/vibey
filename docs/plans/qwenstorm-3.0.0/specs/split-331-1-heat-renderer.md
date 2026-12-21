@@ -4,7 +4,7 @@
 feat(openstack): HeatTemplateRenderer renders a DeploymentSpec as a Heat template
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes **self-hosted OpenStack**
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`) makes **self-hosted OpenStack**
 the cloud default, and ADR-0042
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64`)
 promises "the self-hosted OpenStack adapter (a real `openstack` CLI adapter plus the existing

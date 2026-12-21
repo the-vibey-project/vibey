@@ -1,7 +1,7 @@
 ---
 id: skill-compensating-controls-31e133e42d
 purpose: compensating controls
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-assessment-types-qsa-vs-isa-vs-self-assessment-522027cc2e"]
 links: ["skill-common-pci-dss-gaps-and-remediation-675dfd7df5"]
 ---

@@ -50,7 +50,7 @@ Verified against `origin/develop`. Nothing in this table is repeated below.
 - Non-negotiables (CLAUDE.md): domain purity, an append-only ledger, credits exhausted is not a rate limit, jobs are idempotent under replay, a worker never blocks on a human, new and changed classes get an interface, TypeScript only, everything-as-code and configurable, dogfood the family (reuse first, and write a capability-gap reason at any site that cannot).
 - 100% branch coverage on `domain/`, `application/`, `infrastructure/` and `cli/`.
 - Every structural rule gets a **ratchet**: a `tests/meta` census whose baseline is a TOML number that may only fall.
-- Required checks change only through `.vibey-gh.toml` and its reconciler. A rendered workflow changes at its template (`src/vibey_tools/gh/vibey_gh/templates/workflows/`).
+- Required checks change only through `.vibey-gh.toml` and its reconciler. A rendered workflow changes at its template (`src/vibey/infrastructure/gh/templates/workflows/`).
 - `ci.yml` has a single owner: every change to it is queued into SP1.
 - Migrations are only ever added, never edited.
 - Governance canon changes go in a separate PR that the operator merges.
@@ -131,7 +131,7 @@ Ordered as the 2026-12-18 scan recommends for a fresh session. Hot files keep a 
 - [ ] **Orphaned modules.** All nine named modules still exist (checked in this worktree): `infrastructure/db/orm_models.py`, `orm.py`, `application/engine_failover.py`, `verdict_extraction.py`, `infrastructure/ledger/tier_manager.py` (and `tier_store.py`), `domain/command_guard.py`, `domain/media.py`, `infrastructure/aws/adapter.py`. The plan said about 18; recount with an import-graph script. Wire or delete after checking entry points and dynamic loading.
 - [ ] **Dependencies.** `pyproject.toml` still has `sqlmodel`, `sqlalchemy[asyncio]`, `tomli-w` and a runtime `pyyaml`. Drop `tomli-w`, move `pyyaml` to dev, drop the ORM dependencies after the orm modules go.
 - [ ] **Complexity ratchet** (C901, PLR091x): not started.
-- [ ] **Splits.** `src/vibey/cli/main.py` is 3,089 lines (plan: 2,929). `src/vibey/infrastructure/hub/app.py` is 1,142 lines and `build` starts at line 393 (plan: 267). `src/vibey_tools/gh/vibey_gh/cli.py` is 3,161 lines. Each class over 500 lines gets a split note.
+- [ ] **Splits.** `src/vibey/cli/main.py` is 3,089 lines (plan: 2,929). `src/vibey/infrastructure/hub/app.py` is 1,142 lines and `build` starts at line 393 (plan: 267). `src/vibey/cli/gh/cli.py` is 3,161 lines. Each class over 500 lines gets a split note.
 - [ ] **ADR-0016 census, architecture review, `scripts/architecture_rules.py`.** Not started. Rulings of 2026-11-15 (Decisions): value types exempt, folder and onion rules bind `src/vibey` first, private helpers may share a file with their single owner. Order: read-only review, the splits, the census gates, and the physical move last. Enforcement is one checker run by a pre-commit hook, the pre-push hook and the CI `lint` job.
 
 ### 8. SP6 family consolidation (before SP9 P7/P8 and SP10 A1)
@@ -196,7 +196,7 @@ Done (#1866): the preregistration, `scripts/model_quality_study.py`, the 30-task
 - [ ] **Decision 7 of the SP-LOOPS spec (rotation honours declared gaps).** Unbuilt: `EngineAffordances.full_access_gaps()` exists in `domain/engine.py` but nothing in the selector reads it. Needs a way to mark a job as requiring a capability and selector filtering. Verify with a selector test where codexloop is skipped for a job requiring MCP.
 - [ ] **Evidence upgrade.** Descriptor evidence strings still say "unit-proven; real-run probe pending" (`src/vibey/infrastructure/engines/descriptors.py`). Run the real-run probes on a quiet host: `vibey inputs add` plus a BUILD, a clean-venv wheel install with a real SeaweedFS, claudeloop and claudeloop-local snapshot application, gptossloop and qwenloop against a real Ollama, a hub web search from a qwenloop and a claudeloop session.
 - [ ] **ADR follow-ups with no plan.** Nothing removes an input or object (append-only, grows); two writers of the plan file; `[files] password` and `[blob] secret_key` still accept credentials in `vibey.toml`; a fetched page's `title` is empty through the hub; failover to a switched-off `gptossloop` is unverified (ADR-0107).
-- [ ] **Stale text to fix.** The SP-ACP plan's Status block still says 11a is in progress and 11b not started; the SP-LOOPS spec header says "proposed" although the operator approved approach A on 2026-11-22; the plans call `gptossloop` the sovereign default (now opt-in); ADR-0104's "known gap" about a handoff-seeded run is fixed by #1970; the "153 vs 157" item is the tenant copy at `src/vibey_tools/skills/.claude-plugin/marketplace.json`, not a bug in the shipped marketplace.
+- [ ] **Stale text to fix.** The SP-ACP plan's Status block still says 11a is in progress and 11b not started; the SP-LOOPS spec header says "proposed" although the operator approved approach A on 2026-11-22; the plans call `gptossloop` the sovereign default (now opt-in); ADR-0104's "known gap" about a handoff-seeded run is fixed by #1970; the "153 vs 157" item is the tenant copy at `src/vibey/infrastructure/skills/.claude-plugin/marketplace.json`, not a bug in the shipped marketplace.
 
 ## Decisions
 

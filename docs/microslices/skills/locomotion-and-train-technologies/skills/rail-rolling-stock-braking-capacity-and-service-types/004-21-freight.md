@@ -1,7 +1,7 @@
 ---
 id: skill-21-freight-ae1cc2aa35
 purpose: 21 freight
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-rolling-stock-braking-capacity-and-service-types/SKILL.md
 requires: ["skill-20-capacity-7305d575ac"]
 links: ["skill-22-maintenance-f2a356e58b"]
 ---

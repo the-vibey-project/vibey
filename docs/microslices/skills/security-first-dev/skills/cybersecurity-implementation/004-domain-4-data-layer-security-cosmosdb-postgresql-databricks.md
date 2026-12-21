@@ -1,7 +1,7 @@
 ---
 id: skill-domain-4-data-layer-security-cosmosdb-postgresql-databricks-156b32d5f8
 purpose: domain 4 data layer security cosmosdb postgresql databricks
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-3-frontend-security-react-and-blazor-wasm-f10ec2aa95"]
 links: ["skill-domain-5-ai-tool-security-claude-code-and-cursor-96de2a1c8a"]
 ---

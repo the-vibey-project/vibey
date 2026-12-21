@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-76b7cf4189
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-reference/SKILL.md
 requires: ["skill-25-what-s-live-verified-august-2026-621bbf5cd6"]
 links: ["skill-27-books-82fd353647"]
 ---

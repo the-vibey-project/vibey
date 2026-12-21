@@ -1,7 +1,7 @@
 ---
 id: skill-13-chaos-and-the-limits-of-prediction-7cad17b655
 purpose: 13 chaos and the limits of prediction
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-orbits-frames-analytical-mechanics-and-simulation/SKILL.md
 requires: ["skill-12-fluids-and-continuous-media-briefly-000b91a9ec"]
 links: ["skill-14-numerical-integration-b2f76e3ef8"]
 ---

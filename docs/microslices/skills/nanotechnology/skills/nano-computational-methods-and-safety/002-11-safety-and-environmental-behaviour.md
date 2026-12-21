@@ -1,7 +1,7 @@
 ---
 id: skill-11-safety-and-environmental-behaviour-6105b2e710
 purpose: 11 safety and environmental behaviour
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-computational-methods-and-safety/SKILL.md
+source: plugins/nanotechnology/skills/nano-computational-methods-and-safety/SKILL.md
 requires: ["skill-10-computational-nanoscience-8b2f901a6e"]
 links: []
 ---

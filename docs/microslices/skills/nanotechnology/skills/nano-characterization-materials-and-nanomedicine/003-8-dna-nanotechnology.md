@@ -1,7 +1,7 @@
 ---
 id: skill-8-dna-nanotechnology-fd933de860
 purpose: 8 dna nanotechnology
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
+source: plugins/nanotechnology/skills/nano-characterization-materials-and-nanomedicine/SKILL.md
 requires: ["skill-7-nanomaterials-7a28b3b587"]
 links: ["skill-9-nanomedicine-86159b4446"]
 ---

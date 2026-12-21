@@ -1,7 +1,7 @@
 ---
 id: skill-21-plm-version-control-for-atoms-7c800c9e20
 purpose: 21 plm version control for atoms
-source: src/vibey_tools/skills/plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
+source: plugins/manufacturing-mechanical-engineering-for-software-devs/skills/mfg-dfm-metrology-plm-npi-and-what-transfers/SKILL.md
 requires: ["skill-20-cad-cae-and-simulation-e1fad5f2a0"]
 links: ["skill-22-physical-supply-chain-bf1127fc91"]
 ---

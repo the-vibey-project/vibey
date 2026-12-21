@@ -1,7 +1,7 @@
 ---
 id: skill-23-editing-and-rhythm-34482ca1e0
 purpose: 23 editing and rhythm
-source: src/vibey_tools/skills/plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
+source: plugins/entertainment-comedy-drama-storytelling/skills/story-acting-directing-medium-and-industry/SKILL.md
 requires: ["skill-22-medium-differences-f25cee09e2"]
 links: ["skill-24-development-and-economics-cabb95b24d"]
 ---

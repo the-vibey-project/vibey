@@ -1,7 +1,7 @@
 ---
 id: skill-6-layout-paint-and-compositing-762ef5074f
 purpose: 6 layout paint and compositing
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
+source: plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
 requires: ["skill-5-css-and-style-dd8f2a97f1"]
 links: ["skill-7-javascript-integration-aca3e44e21"]
 ---

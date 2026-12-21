@@ -107,7 +107,7 @@ def test_the_root_manifest_itself_derives_a_release() -> None:
 
     Precedent: vibey-bootstrap's standalone `.vibey-gh.toml` carried `pyproject.toml` in
     its own `code_paths` before this repository did. That file was inert here and was
-    removed under #189; `git show 4e9adf18:src/vibey_tools/bootstrap/.vibey-gh.toml`.
+    removed under #189; `git show 4e9adf18:src/vibey/infrastructure/bootstrap/.vibey-gh.toml`.
     """
     assert any("pyproject.toml".startswith(prefix) for prefix in _version_prefixes()), (
         "pyproject.toml now decides what ships but reaches no `[version]` prefix"

@@ -2,7 +2,7 @@
   {
     "id": "skill-12-generator-theory-fa328f21c3",
     "purpose": "12 generator theory",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-generators-and-house-power/001-12-generator-theory.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-13-generator-types-and-ac-vs-dc-generation-f459a291ca",
     "purpose": "13 generator types and ac vs dc generation",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-generators-and-house-power/002-13-generator-types-and-ac-vs-dc-generation.md",
     "requires": [
       "skill-12-generator-theory-fa328f21c3"
@@ -24,7 +24,7 @@
   {
     "id": "skill-14-house-power-systems-f636946bf6",
     "purpose": "14 house power systems",
-    "source": "src/vibey_tools/skills/plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
+    "source": "plugins/engines-generators-and-fuels/skills/engines-generators-and-house-power/SKILL.md",
     "output": "docs/microslices/skills/engines-generators-and-fuels/skills/engines-generators-and-house-power/003-14-house-power-systems.md",
     "requires": [
       "skill-13-generator-types-and-ac-vs-dc-generation-f459a291ca"

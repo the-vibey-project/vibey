@@ -1,7 +1,7 @@
 ---
 id: skill-domain-2-api-security-net-8-web-api-13c702198c
 purpose: domain 2 api security net 8 web api
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: ["skill-domain-1-identity-and-authentication-entra-id-jwt-oidc-0cdd0a0ea4"]
 links: ["skill-domain-3-frontend-security-react-and-blazor-wasm-f10ec2aa95"]
 ---

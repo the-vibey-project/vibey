@@ -1,7 +1,7 @@
 ---
 id: skill-4-turbomachinery-and-cycles-2456b436fc
 purpose: 4 turbomachinery and cycles
-source: src/vibey_tools/skills/plugins/rocket-science/skills/rocket-turbomachinery-cooling-and-propellants/SKILL.md
+source: plugins/rocket-science/skills/rocket-turbomachinery-cooling-and-propellants/SKILL.md
 requires: []
 links: ["skill-5-heat-transfer-and-cooling-8143ab0d31"]
 ---

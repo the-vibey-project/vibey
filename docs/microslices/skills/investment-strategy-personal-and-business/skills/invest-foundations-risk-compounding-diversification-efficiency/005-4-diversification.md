@@ -1,7 +1,7 @@
 ---
 id: skill-4-diversification-281f7e2d17
 purpose: 4 diversification
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
 requires: ["skill-3-compounding-e9bf5b5a66"]
 links: ["skill-5-market-efficiency-honestly-9dc099ae0f"]
 ---

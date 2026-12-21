@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-8f64c281a2
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-reference/SKILL.md
+source: plugins/math-science-programming/skills/sci-reference/SKILL.md
 requires: ["skill-19-quick-reference-3613ba3c78"]
 links: []
 ---

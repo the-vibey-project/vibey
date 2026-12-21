@@ -1,7 +1,7 @@
 ---
 id: skill-28-resources-1a3b819107
 purpose: 28 resources
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
 requires: ["skill-27-numbers-c87f1623de"]
 links: ["skill-29-quick-reference-8e6b503a97"]
 ---

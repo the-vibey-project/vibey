@@ -1,7 +1,7 @@
 ---
 id: skill-2-risk-and-return-bd66ff51b4
 purpose: 2 risk and return
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-foundations-risk-compounding-diversification-efficiency/SKILL.md
 requires: ["skill-1-what-comes-before-investing-d756e087d0"]
 links: ["skill-3-compounding-e9bf5b5a66"]
 ---

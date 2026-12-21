@@ -1,7 +1,7 @@
 ---
 id: skill-mathematical-formulations-1e6fa017b2
 purpose: mathematical formulations
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: ["skill-input-schema-1a86c2a14f"]
 links: ["skill-quarantine-and-revocation-circuit-breakers-e1848fd885"]
 ---

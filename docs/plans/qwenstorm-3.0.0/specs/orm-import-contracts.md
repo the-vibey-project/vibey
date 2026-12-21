@@ -3,7 +3,7 @@ build(imports): the ORM and the database drivers are forbidden in domain, applic
 
 ## Why
 The operator's standard is that every persistence access goes through the ORM, behind a
-declared interface (ADR-0016; sub-doctrine 9.b in `src/vibey_tools/gh/docs/doctrines.md:349`).
+declared interface (ADR-0016; sub-doctrine 9.b in `docs/governance/doctrines.md:349`).
 The first half of that is where the ORM may **not** appear. Today `.importlinter` forbids
 `asyncpg` and `psycopg` in `vibey.domain` (`.importlinter` contract `domain-independence`)
 but says nothing about `sqlalchemy`, `sqlmodel` or `alembic`, and nothing at all stops

@@ -11,8 +11,8 @@ the app in `infrastructure/api/` and says the API "is the root artifact"
 token). Multi-user access is #143's open question 1 and #89's identity work, and this lane does not
 answer it.
 
-Family first (sub-doctrine 10.e, `src/vibey_tools/gh/docs/doctrines.md:417`): the token comparison
-is `vibey_bootstrap.security.compare_secrets` (`src/vibey_tools/bootstrap/vibey_bootstrap/security/__init__.py:20-29`)
+Family first (sub-doctrine 10.e, `docs/governance/doctrines.md:417`): the token comparison
+is `vibey_bootstrap.security.compare_secrets` (`src/vibey/infrastructure/bootstrap/security/__init__.py:20-29`)
 and request timing is `vibey_bootstrap.fastapi_middleware.install_middleware` (`fastapi_middleware/__init__.py:19-142`).
 The family's `verify_api_key_header` (`security/__init__.py:32-63`) is **not** used, and the call
 site says why: FastAPI reads every parameter of a dependency function as a query parameter, so

@@ -108,11 +108,11 @@ client.
   desktop in C), 0084 (krypton nightly), 0098 (VS Code verification by a large model), 0100 (MCP +
   chat-first surfaces, proposes sub-doctrine 12.p), 0101 (ACP, proposes 12.q). Under CLAUDE.md the
   ADR text is history: the new ADR supersedes them; it does not edit them (except a Status line).
-- Canon (`src/vibey_tools/gh/docs/doctrines.md`): **9.e** "vibey and krypton" (ratified; names the
+- Canon (`docs/governance/doctrines.md`): **9.e** "vibey and krypton" (ratified; names the
   apps and interfaces), **12.k** Beauty Law (ratified; says "every client app, the VS Code
   extension ..." and a per-release gallery sign-off), proposed **12.p** (named in ADR-0100) and
   **12.q** (named in ADR-0101). Amending ratified rules needs the operator's merge (Article II.3).
-- Agent trees (`.claude`, `.agents`, `.agent`, `.cursor`, and `src/vibey_tools/skills/plugins/vibey`):
+- Agent trees (`.claude`, `.agents`, `.agent`, `.cursor`, and `plugins/vibey`):
   `vibey-releasing`, `vibey-quality-gates`, `vibey-chat-driver` mention clients. CLAUDE.md says all
   four trees change in the same PR. CLAUDE.md itself names clients in the release paragraph,
   `[version] code_paths`, and "the apps are `krypton-app`".

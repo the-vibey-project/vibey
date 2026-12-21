@@ -10,7 +10,7 @@ answer back on the caller's server-named reply queue named in `reply_to`. A repl
 `vibey_bootstrap.amqp` (lane `split-351-1-amqp-contract`, #351, and its child 2, the aio-pika
 `AmqpClient`, `issue-audit/updates/351.md` "Proposed child lanes" 2) offers neither: every
 `publish` waits for the confirm, and neither child names the default exchange. Sub-doctrine
-10.e (`src/vibey_tools/gh/docs/doctrines.md`, "family first") says a gap is closed by teaching
+10.e (`docs/governance/doctrines.md`, "family first") says a gap is closed by teaching
 the family. This is ADR-0047 lane S07, part 1 of 3 (the lease is `surfaces-amqp-lease-memory`
 and `surfaces-amqp-lease-client`).
 
@@ -45,13 +45,13 @@ and `surfaces-amqp-lease-client`).
 5. Nothing else in the package changes. Every existing R04 and T21 test passes unchanged.
 
 ## Where to change
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/interfaces/client_interface.py` (the
+- `src/vibey/infrastructure/bootstrap/amqp/interfaces/client_interface.py` (the
   `publish` signature and docstring).
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/memory.py` (`publish`, `declare_exchange`,
+- `src/vibey/infrastructure/bootstrap/amqp/memory.py` (`publish`, `declare_exchange`,
   the new `dropped` list initialised in `__init__`).
-- `src/vibey_tools/bootstrap/vibey_bootstrap/amqp/client.py` (`publish`, `close`).
-- Tests: append to `src/vibey_tools/bootstrap/test/amqp/test_memory_client.py` and to
-  `src/vibey_tools/bootstrap/test/amqp/test_client_unit.py` (reuse the fake connector,
+- `src/vibey/infrastructure/bootstrap/amqp/client.py` (`publish`, `close`).
+- Tests: append to `tests/infrastructure/bootstrap/amqp/test_memory_client.py` and to
+  `tests/infrastructure/bootstrap/amqp/test_client_unit.py` (reuse the fake connector,
   channel and exchange classes child 2 wrote in that module; give the fake channel a
   `default_exchange` attribute and a `publisher_confirms` record if it has none).
 
@@ -76,9 +76,9 @@ Append to `test/amqp/test_client_unit.py`:
 
 ## Checks the lane must run (all must pass)
     uv run ruff check . && uv run ruff format --check .
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
-    (cd src/vibey_tools/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
-    (cd src/vibey_tools/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider --no-cov test/amqp)
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m pytest -q -p no:cacheprovider test/ -m "not integration")
+    (cd src/vibey/infrastructure/bootstrap && uv run python -m mypy vibey_bootstrap/ && uv run python -m bandit -r vibey_bootstrap/ -ll -q)
     uv run lint-imports
 
 The second command is the whole tenant suite, whose `addopts` enforce the 100% line floor; a
@@ -113,7 +113,7 @@ partial run needs `--no-cov`. Formatting is the root `ruff format`; do not run b
     classes injected through the constructor (`connector=`).
   - The default run needs no broker: a real-broker test is `@pytest.mark.integration` and
     skips unless `VIBEY_TEST_AMQP_URL` is set.
-  - If `src/vibey_tools/bootstrap/test/fakes/registry.py` exists when the lane starts,
+  - If `tests/infrastructure/bootstrap/fakes/registry.py` exists when the lane starts,
     register every new in-memory class there; otherwise do nothing about a registry.
 
 ## Hard repository rules (always)

@@ -285,7 +285,7 @@ max_output_tokens = 8192                 # Claude Code reserves this out of the 
 
 Every key, and what a local profile changes (a blanked `ANTHROPIC_API_KEY`, $0 turns, no
 `--effort`, web search refused, completion only by a structured verdict), is in claudeloop's own
-[local backend guide](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_runners/claude/docs/guides/local-backend.md).
+[local backend guide](https://github.com/the-vibey-project/vibey/blob/develop/docs/claudeloop/guides/local-backend.md).
 Check the profile with claudeloop directly first:
 
 ```bash

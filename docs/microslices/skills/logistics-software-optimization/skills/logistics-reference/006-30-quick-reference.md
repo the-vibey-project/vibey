@@ -1,7 +1,7 @@
 ---
 id: skill-30-quick-reference-f7c9c240cd
 purpose: 30 quick reference
-source: src/vibey_tools/skills/plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
+source: plugins/logistics-software-optimization/skills/logistics-reference/SKILL.md
 requires: ["skill-29-books-53af209527"]
 links: ["skill-31-method-730408f990"]
 ---

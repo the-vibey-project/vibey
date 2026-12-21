@@ -1,7 +1,7 @@
 ---
 id: skill-1-political-science-db2b7dc035
 purpose: 1 political science
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: []
 links: ["skill-2-historical-political-science-03f4d0d941"]
 ---

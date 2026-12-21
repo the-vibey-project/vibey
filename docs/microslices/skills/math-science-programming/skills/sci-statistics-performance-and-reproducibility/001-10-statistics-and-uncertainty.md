@@ -1,7 +1,7 @@
 ---
 id: skill-10-statistics-and-uncertainty-b70b7cd8ad
 purpose: 10 statistics and uncertainty
-source: src/vibey_tools/skills/plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
+source: plugins/math-science-programming/skills/sci-statistics-performance-and-reproducibility/SKILL.md
 requires: []
 links: ["skill-11-performance-and-parallelism-36e18650e2"]
 ---

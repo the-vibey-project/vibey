@@ -1,7 +1,7 @@
 ---
 id: skill-26-communication-difference-815cf153a0
 purpose: 26 communication difference
-source: src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
+source: plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md
 requires: ["skill-25-community-conflict-2e7a1f8f26"]
 links: []
 ---

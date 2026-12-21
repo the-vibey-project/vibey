@@ -1,7 +1,7 @@
 ---
 id: skill-11-applications-eb3cf9f7fe
 purpose: 11 applications
-source: src/vibey_tools/skills/plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
+source: plugins/quantum-computing/skills/quantum-applications-and-post-quantum-crypto/SKILL.md
 requires: []
 links: ["skill-12-quantum-networking-and-sensing-dce2c7ef2e"]
 ---

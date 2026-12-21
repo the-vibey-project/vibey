@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-value-means-for-a-car-4e13ea9fa6
 purpose: 1 what value means for a car
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
+source: plugins/car-valuation/skills/carval-concepts-methods-and-market-structure/SKILL.md
 requires: ["skill-0-how-to-use-this-reference-router-92a485ad5c"]
 links: ["skill-2-the-approaches-to-value-ffc7cc6041"]
 ---

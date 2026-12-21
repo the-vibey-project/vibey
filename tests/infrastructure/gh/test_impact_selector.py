@@ -181,7 +181,7 @@ def test_a_source_file_only_tests_import_is_known_through_the_static_imports() -
         "tests/domain/conftest.py",
         "conftest.py",
         "pyproject.toml",
-        "src/vibey_tools/gh/pyproject.toml",
+        "pyproject.toml",
         "uv.lock",
         ".coveragerc",
         ".pre-commit-config.yaml",
@@ -257,10 +257,10 @@ def test_a_deleted_test_file_selects_nothing() -> None:
 
 
 def test_a_test_file_outside_the_suite_the_map_covers_selects_full() -> None:
-    chosen = select(("M", "src/vibey_tools/gh/test/test_x.py"))
+    chosen = select(("M", "tests/infrastructure/gh/test_x.py"))
     assert chosen.full
     assert chosen.reasons == (
-        "src/vibey_tools/gh/test/test_x.py: a test file outside the suite the map covers",
+        "tests/infrastructure/gh/test_x.py: a test file outside the suite the map covers",
     )
 
 

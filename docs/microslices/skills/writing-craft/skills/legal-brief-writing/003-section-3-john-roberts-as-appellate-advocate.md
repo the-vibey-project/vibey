@@ -1,7 +1,7 @@
 ---
 id: skill-section-3-john-roberts-as-appellate-advocate-a2100d22cc
 purpose: section 3 john roberts as appellate advocate
-source: src/vibey_tools/skills/plugins/writing-craft/skills/legal-brief-writing/SKILL.md
+source: plugins/writing-craft/skills/legal-brief-writing/SKILL.md
 requires: ["skill-section-2-bryan-garner-s-framework-d199067045"]
 links: ["skill-section-4-elena-kagan-and-paul-clement-2aa392d4e6"]
 ---

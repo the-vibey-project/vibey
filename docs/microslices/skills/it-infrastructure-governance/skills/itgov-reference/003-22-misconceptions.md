@@ -1,7 +1,7 @@
 ---
 id: skill-22-misconceptions-6ceb4cacbe
 purpose: 22 misconceptions
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: ["skill-21-what-moved-verified-august-2026-8c0fdd1272"]
 links: ["skill-23-numbers-e20e92e702"]
 ---

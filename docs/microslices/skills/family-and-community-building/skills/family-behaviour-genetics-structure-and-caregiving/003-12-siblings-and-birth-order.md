@@ -1,7 +1,7 @@
 ---
 id: skill-12-siblings-and-birth-order-5ed1dd9f06
 purpose: 12 siblings and birth order
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
+source: plugins/family-and-community-building/skills/family-behaviour-genetics-structure-and-caregiving/SKILL.md
 requires: ["skill-11-discipline-2f248132a5"]
 links: ["skill-13-family-structure-contested-territory-c01a28b202"]
 ---

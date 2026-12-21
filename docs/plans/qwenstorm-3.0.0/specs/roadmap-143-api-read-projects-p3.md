@@ -12,7 +12,7 @@ import `vibey.tui` or `vibey.cli`. Runbook 12's risk "Five surfaces drifting"
 (`docs/runbooks/expansion/12-integration-surfaces.md:107-111`) is exactly two JSON builders for one
 status. This lane moves the projection into `application/`, where every surface can read it, and
 switches `vibey status` onto it with byte-identical output. Sub-doctrine 9.b
-(`src/vibey_tools/gh/docs/doctrines.md:349`): a class with its interface beside it.
+(`docs/governance/doctrines.md:349`): a class with its interface beside it.
 Lands after `roadmap-143-api-read-projects-p2` (the listing) and `fakes-cli-operational-1` (the
 in-memory CLI harness and the move of the `status` tests).
 

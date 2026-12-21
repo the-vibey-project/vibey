@@ -1,7 +1,7 @@
 ---
 id: skill-reusable-security-workflow-pattern-66034e170e
 purpose: reusable security workflow pattern
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-branch-protection-rules-a96e1c9d00"]
 links: ["skill-security-policy-as-code-with-opa-rego-d02d9ec443"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-3-functional-groups-3aa268194b
 purpose: 3 functional groups
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-carbon-bonding-functional-groups-and-stereochemistry/SKILL.md
 requires: ["skill-2-bonding-and-structure-28bb05f22c"]
 links: ["skill-4-stereochemistry-2f2e7b518b"]
 ---

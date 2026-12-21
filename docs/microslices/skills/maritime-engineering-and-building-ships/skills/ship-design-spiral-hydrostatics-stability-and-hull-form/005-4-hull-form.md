@@ -1,7 +1,7 @@
 ---
 id: skill-4-hull-form-de5eeaa61e
 purpose: 4 hull form
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-design-spiral-hydrostatics-stability-and-hull-form/SKILL.md
 requires: ["skill-3-stability-8073d7f5ca"]
 links: []
 ---

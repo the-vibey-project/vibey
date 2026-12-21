@@ -1,7 +1,7 @@
 ---
 id: skill-azure-cloud-performance-ad6961f569
 purpose: azure cloud performance
-source: src/vibey_tools/skills/plugins/frontend-design/skills/performance-optimization/SKILL.md
+source: plugins/frontend-design/skills/performance-optimization/SKILL.md
 requires: ["skill-next-js-typescript-performance-341b4ed557"]
 links: ["skill-staged-recommendations-027f25a117"]
 ---

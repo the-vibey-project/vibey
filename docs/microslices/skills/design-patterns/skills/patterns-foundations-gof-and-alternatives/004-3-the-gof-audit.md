@@ -1,7 +1,7 @@
 ---
 id: skill-3-the-gof-audit-52facdaa30
 purpose: 3 the gof audit
-source: src/vibey_tools/skills/plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
+source: plugins/design-patterns/skills/patterns-foundations-gof-and-alternatives/SKILL.md
 requires: ["skill-2-the-honest-critique-of-gof-9b4c8fde81"]
 links: ["skill-4-functional-and-data-oriented-alternatives-2d0b55ce92"]
 ---

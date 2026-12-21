@@ -17,7 +17,7 @@ taken away from the next adopter):
 
 1. Membership. Every directory under src/vibey_runners/ and src/vibey_tools/ that has
    a pyproject.toml AND a suite directory needs a row. The suite directory is what
-   makes it gateable -- src/vibey_runners/common is excluded by that rule and not by
+   makes it gateable -- src/vibey/capabilities/runners is excluded by that rule and not by
    name, because it genuinely ships no tests. If it grows some, this test starts
    demanding a row for it, which is the correct answer.
 

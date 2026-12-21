@@ -1,7 +1,7 @@
 ---
 id: skill-15-magnetic-materials-3589c0f410
 purpose: 15 magnetic materials
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-magnetism-induction-and-transformers/SKILL.md
 requires: ["skill-14-inductance-and-transformers-7af67a689d"]
 links: []
 ---

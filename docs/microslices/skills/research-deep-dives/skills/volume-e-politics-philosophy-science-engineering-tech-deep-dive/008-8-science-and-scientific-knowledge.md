@@ -1,7 +1,7 @@
 ---
 id: skill-8-science-and-scientific-knowledge-811aacf983
 purpose: 8 science and scientific knowledge
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-7-philosophy-of-mind-bb1d74d3fd"]
 links: ["skill-9-mathematics-f75ef4ed8d"]
 ---

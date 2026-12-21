@@ -1,7 +1,7 @@
 ---
 id: skill-5-using-monero-in-2026-access-is-the-hard-part-a1ba946370
 purpose: 5 using monero in 2026 access is the hard part
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-monero/SKILL.md
+source: plugins/money-on-the-internet/skills/money-monero/SKILL.md
 requires: ["skill-4-the-qubic-affair-aug-2025-what-a-51-attack-actually-looks-like-contested-interpretation-bf03d70fb7"]
 links: ["skill-6-developing-on-monero-02ab03f199"]
 ---

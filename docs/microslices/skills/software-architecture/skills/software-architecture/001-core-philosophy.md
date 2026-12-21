@@ -1,7 +1,7 @@
 ---
 id: skill-core-philosophy-7bc657bf23
 purpose: core philosophy
-source: src/vibey_tools/skills/plugins/software-architecture/skills/software-architecture/SKILL.md
+source: plugins/software-architecture/skills/software-architecture/SKILL.md
 requires: []
 links: ["skill-architecture-style-decision-df0882945e"]
 ---

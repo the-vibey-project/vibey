@@ -1,7 +1,7 @@
 ---
 id: skill-18-stablecoins-480b754bf5
 purpose: 18 stablecoins
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-instant-payments-stablecoins-cbdcs-and-tokenization/SKILL.md
 requires: ["skill-17-instant-payment-systems-ef41ab8c45"]
 links: ["skill-19-cbdcs-8ffce6a0fa"]
 ---

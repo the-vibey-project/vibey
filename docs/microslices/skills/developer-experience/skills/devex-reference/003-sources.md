@@ -1,7 +1,7 @@
 ---
 id: skill-sources-41d8f8d0b2
 purpose: sources
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-reference/SKILL.md
+source: plugins/developer-experience/skills/devex-reference/SKILL.md
 requires: ["skill-where-the-evidence-is-weak-or-conflicting-09e0c9d019"]
 links: []
 ---

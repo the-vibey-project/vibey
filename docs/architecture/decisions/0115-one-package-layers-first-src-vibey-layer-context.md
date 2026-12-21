@@ -39,5 +39,5 @@ src/vibey/<layer>/<context>/<folder>/<module>.py
 
 - A one-time, breaking import change. It ships in a minor release under `[version] max_major = 0` as `refactor!:`.
 - ADR-0021, ADR-0037 §3 and the quoted clause of ADR-0069 are marked *superseded by ADR-0115*. ADR-0017's phrase is read as above.
-- The vibey-gh canon moves from `src/vibey_tools/gh/docs/` to `docs/governance/` (ADR-0119). `.vibey-gh.toml` `self_source`, `content_paths` and the per-tenant prefixes are rewritten; ADR-0034's marketplace sources re-root.
+- The vibey-gh canon moves from `docs/gh/` to `docs/governance/` (ADR-0119). `.vibey-gh.toml` `self_source`, `content_paths` and the per-tenant prefixes are rewritten; ADR-0034's marketplace sources re-root.
 - No more than one release carries the change; it is not split across versions.

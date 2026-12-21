@@ -9,7 +9,7 @@
 8.b says a declared paid platform "relays through the sovereign host rather than replacing it: the sovereign host stays the source of truth, and the declared paid platform speaks through a relay adapter on the same protocol". ADR-0042 records the same. What the code does today (read 2026-12-19):
 
 - **No relay exists.** A search of `src/vibey` for "relay" finds docstrings and comments only (`application/interfaces/email.py`, `application/interfaces/messaging.py`, `domain/config.py`, `domain/host_tools.py`, `infrastructure/email/forward_email.py`).
-- **One adapter per surface.** The forge selector returns exactly one forge (`src/vibey_tools/gh/vibey_gh/forge_selector.py:63-67`); the root composition builds one adapter per surface.
+- **One adapter per surface.** The forge selector returns exactly one forge (`src/vibey/infrastructure/gh/forge_selector.py:63-67`); the root composition builds one adapter per surface.
 - **A paid endpoint replaces the sovereign host.** The config comment says a real endpoint "is how an operator declares a self-hosted sovereign service (or a paid relay)" (`src/vibey/domain/config.py:293-296`). Pointing a surface's own `url` at a paid host does not relay; it swaps the host, which is what 8.b forbids.
 - **`deploy.target` is parsed and read by nothing.** `DeployConfig.target` defaults to `"openstack"` and is filled at `config.py:1130`; no other file reads it.
 - **This repository declares `[platform] kind = "github"`** (`.vibey-gh.toml`), with no sovereign forge host behind it.

@@ -1,7 +1,7 @@
 ---
 id: skill-30-method-921b1b66a7
 purpose: 30 method
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
 requires: ["skill-29-quick-reference-1fc0adf64b"]
 links: []
 ---

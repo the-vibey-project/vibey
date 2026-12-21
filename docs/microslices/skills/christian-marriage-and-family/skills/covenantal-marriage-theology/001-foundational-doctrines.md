@@ -1,7 +1,7 @@
 ---
 id: skill-foundational-doctrines-ead912fca2
 purpose: foundational doctrines
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/covenantal-marriage-theology/SKILL.md
+source: plugins/christian-marriage-and-family/skills/covenantal-marriage-theology/SKILL.md
 requires: []
 links: ["skill-diagnostic-and-pastoral-application-checklist-f82bc3986b"]
 ---

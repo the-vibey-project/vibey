@@ -1,7 +1,7 @@
 ---
 id: skill-14-numbers-ff99caf5fd
 purpose: 14 numbers
-source: src/vibey_tools/skills/plugins/power-engineering/skills/power-reference/SKILL.md
+source: plugins/power-engineering/skills/power-reference/SKILL.md
 requires: ["skill-13-anti-patterns-5ac6b1afb4"]
 links: ["skill-15-what-actually-moved-verified-august-2026-5fd9c36f8a"]
 ---

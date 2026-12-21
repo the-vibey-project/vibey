@@ -1,7 +1,7 @@
 ---
 id: skill-ios-swift-swiftui-555b4d2b3d
 purpose: ios swift swiftui
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-native-platforms/SKILL.md
+source: plugins/mobile-development/skills/mobile-native-platforms/SKILL.md
 requires: []
 links: ["skill-android-kotlin-jetpack-compose-34507e7782"]
 ---

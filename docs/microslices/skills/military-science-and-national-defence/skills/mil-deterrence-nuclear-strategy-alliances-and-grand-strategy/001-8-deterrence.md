@@ -1,7 +1,7 @@
 ---
 id: skill-8-deterrence-1580d7b5ab
 purpose: 8 deterrence
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-deterrence-nuclear-strategy-alliances-and-grand-strategy/SKILL.md
 requires: []
 links: ["skill-9-nuclear-strategy-75c312903e"]
 ---

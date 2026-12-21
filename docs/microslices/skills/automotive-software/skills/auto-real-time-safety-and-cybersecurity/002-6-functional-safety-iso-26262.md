@@ -1,7 +1,7 @@
 ---
 id: skill-6-functional-safety-iso-26262-6140994c36
 purpose: 6 functional safety iso 26262
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-real-time-safety-and-cybersecurity/SKILL.md
+source: plugins/automotive-software/skills/auto-real-time-safety-and-cybersecurity/SKILL.md
 requires: ["skill-5-real-time-and-scheduling-6256ce9ef2"]
 links: ["skill-7-cybersecurity-and-regulation-e0856c030b"]
 ---

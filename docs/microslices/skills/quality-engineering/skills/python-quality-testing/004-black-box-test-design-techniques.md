@@ -1,7 +1,7 @@
 ---
 id: skill-black-box-test-design-techniques-1d068a0615
 purpose: black box test design techniques
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/python-quality-testing/SKILL.md
+source: plugins/quality-engineering/skills/python-quality-testing/SKILL.md
 requires: ["skill-iso-iec-25010-2023-quality-characteristics-1d07042353"]
 links: ["skill-pytest-the-complete-reference-dd27bcd55e"]
 ---

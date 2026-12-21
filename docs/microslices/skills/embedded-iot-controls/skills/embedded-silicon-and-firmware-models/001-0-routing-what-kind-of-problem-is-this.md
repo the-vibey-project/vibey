@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-what-kind-of-problem-is-this-70b909b916
 purpose: 0 routing what kind of problem is this
-source: src/vibey_tools/skills/plugins/embedded-iot-controls/skills/embedded-silicon-and-firmware-models/SKILL.md
+source: plugins/embedded-iot-controls/skills/embedded-silicon-and-firmware-models/SKILL.md
 requires: []
 links: ["skill-1-silicon-memory-and-peripherals-73dbb370c6"]
 ---

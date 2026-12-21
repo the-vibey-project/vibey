@@ -2,7 +2,7 @@
 feat(ledger): every routed sovereign answer is a `LoopRouted` ledger event against the job that asked
 
 ## Why
-7.c (`src/vibey_tools/gh/docs/doctrines.md:82`) is the thorough ledger: record as much as
+7.c (`docs/governance/doctrines.md:82`) is the thorough ledger: record as much as
 possible, append-only, and never omit silently. ADR-0046 names `LoopRouted` as the ledger
 event that shows which seat a run was routed to (`specs/ADR-two-loops.md` §2-§3 and §10,
 `domain/ledger.py (PaidFallbackDeclared, LoopRouted)`), and makes residency switches visible

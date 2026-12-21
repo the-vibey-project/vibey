@@ -1,7 +1,7 @@
 ---
 id: skill-35-invisibility-masking-compensation-and-missed-diagnosis-b06fd2ff61
 purpose: 35 invisibility masking compensation and missed diagnosis
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-twice-exceptional-adults/SKILL.md
 requires: ["skill-34-the-2e-concept-and-the-giftedness-autism-adhd-intersection-3640756a85"]
 links: ["skill-36-dabrowski-s-overexcitabilities-and-the-overlap-problem-a5e47c9377"]
 ---

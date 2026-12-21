@@ -1,7 +1,7 @@
 ---
 id: skill-7-cooperation-trust-and-social-capital-df153eaf70
 purpose: 7 cooperation trust and social capital
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
+source: plugins/research-deep-dives/skills/social-cultural-agriculture-farming-research/SKILL.md
 requires: ["skill-6-labor-migration-and-employment-relations-4c3942cb55"]
 links: ["skill-8-land-tenure-race-class-and-power-8f61dc9dce"]
 ---

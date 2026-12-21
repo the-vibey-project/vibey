@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-f4a0cdc3de
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-engine-architecture-and-networking/SKILL.md
+source: plugins/web-browser-development/skills/browser-engine-architecture-and-networking/SKILL.md
 requires: []
 links: ["skill-1-the-engine-landscape-9fffda8f79"]
 ---

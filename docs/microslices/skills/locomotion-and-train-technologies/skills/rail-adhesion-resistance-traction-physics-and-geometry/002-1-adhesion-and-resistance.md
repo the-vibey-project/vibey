@@ -1,7 +1,7 @@
 ---
 id: skill-1-adhesion-and-resistance-c0a0e6d6f5
 purpose: 1 adhesion and resistance
-source: src/vibey_tools/skills/plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
+source: plugins/locomotion-and-train-technologies/skills/rail-adhesion-resistance-traction-physics-and-geometry/SKILL.md
 requires: ["skill-0-routing-ee1b6cc1dc"]
 links: ["skill-2-traction-and-braking-6cc50082ed"]
 ---

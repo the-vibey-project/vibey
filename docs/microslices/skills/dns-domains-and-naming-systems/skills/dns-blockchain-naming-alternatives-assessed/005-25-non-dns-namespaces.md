@@ -1,7 +1,7 @@
 ---
 id: skill-25-non-dns-namespaces-b7b6e907fb
 purpose: 25 non dns namespaces
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-blockchain-naming-alternatives-assessed/SKILL.md
 requires: ["skill-24-honest-assessment-c2115a0a60"]
 links: []
 ---

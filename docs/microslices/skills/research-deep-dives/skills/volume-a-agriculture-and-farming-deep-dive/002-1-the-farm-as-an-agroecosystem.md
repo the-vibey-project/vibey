@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-farm-as-an-agroecosystem-52904814d6
 purpose: 1 the farm as an agroecosystem
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-a-agriculture-and-farming-deep-dive/SKILL.md
 requires: ["skill-how-to-read-this-volume-dcee8ecb7d"]
 links: ["skill-2-soil-land-and-fertility-8bdc0b15c9"]
 ---

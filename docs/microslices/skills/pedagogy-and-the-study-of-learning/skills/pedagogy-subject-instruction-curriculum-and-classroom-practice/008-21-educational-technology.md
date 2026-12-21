@@ -1,7 +1,7 @@
 ---
 id: skill-21-educational-technology-30b790a90e
 purpose: 21 educational technology
-source: src/vibey_tools/skills/plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
+source: plugins/pedagogy-and-the-study-of-learning/skills/pedagogy-subject-instruction-curriculum-and-classroom-practice/SKILL.md
 requires: ["skill-20-adult-and-workplace-learning-6db681d49d"]
 links: []
 ---

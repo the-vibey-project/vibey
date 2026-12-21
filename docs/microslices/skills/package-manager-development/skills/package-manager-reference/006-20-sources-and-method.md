@@ -1,7 +1,7 @@
 ---
 id: skill-20-sources-and-method-6e2756f787
 purpose: 20 sources and method
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-reference/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-reference/SKILL.md
 requires: ["skill-19-quick-reference-bd73541889"]
 links: []
 ---

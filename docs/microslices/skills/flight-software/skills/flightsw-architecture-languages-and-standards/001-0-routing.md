@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-1f30aeafea
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
+source: plugins/flight-software/skills/flightsw-architecture-languages-and-standards/SKILL.md
 requires: []
 links: ["skill-1-what-makes-it-different-526bb94bc8"]
 ---

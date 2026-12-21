@@ -1,7 +1,7 @@
 ---
 id: skill-26-misconceptions-8ceca638ab
 purpose: 26 misconceptions
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-reference/SKILL.md
 requires: ["skill-25-anti-patterns-22c488f5de"]
 links: ["skill-27-numbers-c87f1623de"]
 ---

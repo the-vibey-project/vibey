@@ -1,7 +1,7 @@
 ---
 id: skill-student-loans-medical-debt-and-tax-debt-follow-their-own-rules-7ee5bf2c78
 purpose: student loans medical debt and tax debt follow their own rules
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-consolidation-tools-and-costs/SKILL.md
 requires: ["skill-debt-settlement-legal-fee-rules-heavy-collateral-damage-and-a-tax-bill-9fdfac7550"]
 links: ["skill-what-the-research-says-happens-after-consolidation-48eefaa90f"]
 ---

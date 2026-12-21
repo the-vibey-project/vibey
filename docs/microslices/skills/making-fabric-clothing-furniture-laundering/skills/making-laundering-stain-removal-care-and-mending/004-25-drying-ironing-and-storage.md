@@ -1,7 +1,7 @@
 ---
 id: skill-25-drying-ironing-and-storage-0947047e4c
 purpose: 25 drying ironing and storage
-source: src/vibey_tools/skills/plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
+source: plugins/making-fabric-clothing-furniture-laundering/skills/making-laundering-stain-removal-care-and-mending/SKILL.md
 requires: ["skill-24-stain-removal-10b2499129"]
 links: ["skill-26-mending-and-pests-291b083160"]
 ---

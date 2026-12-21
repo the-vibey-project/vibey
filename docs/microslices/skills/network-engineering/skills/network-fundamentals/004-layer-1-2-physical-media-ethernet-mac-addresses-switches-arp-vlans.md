@@ -1,7 +1,7 @@
 ---
 id: skill-layer-1-2-physical-media-ethernet-mac-addresses-switches-arp-vlans-6927395337
 purpose: layer 1 2 physical media ethernet mac addresses switches arp vlans
-source: src/vibey_tools/skills/plugins/network-engineering/skills/network-fundamentals/SKILL.md
+source: plugins/network-engineering/skills/network-fundamentals/SKILL.md
 requires: ["skill-osi-model-networking-s-periodic-table-5da2fd4257"]
 links: ["skill-layer-3-ip-addressing-subnetting-routing-nat-3ad0b83185"]
 ---

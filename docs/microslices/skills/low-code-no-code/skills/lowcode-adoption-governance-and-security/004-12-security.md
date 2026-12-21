@@ -1,7 +1,7 @@
 ---
 id: skill-12-security-1112bc1cf9
 purpose: 12 security
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-adoption-governance-and-security/SKILL.md
 requires: ["skill-11-licensing-and-cost-traps-7f2c804c01"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-9-behavioural-findings-176a7b7b8c
 purpose: 9 behavioural findings
-source: src/vibey_tools/skills/plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
+source: plugins/economics-accounting-tax/skills/econ-macroeconomics-money-and-behavioural/SKILL.md
 requires: ["skill-8-trade-and-growth-f943ac4106"]
 links: []
 ---

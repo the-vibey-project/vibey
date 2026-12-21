@@ -1,7 +1,7 @@
 ---
 id: skill-solo-llc-mechanics-taxes-unemployment-rules-and-what-scales-down-7047160695
 purpose: solo llc mechanics taxes unemployment rules and what scales down
-source: src/vibey_tools/skills/plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
+source: plugins/debt-consolidation-ramsey-and-entreleadership/skills/debtplan-entreleadership-and-solo-llc/SKILL.md
 requires: ["skill-how-entreleadership-compares-with-other-frameworks-aab6b75ef6"]
 links: []
 ---

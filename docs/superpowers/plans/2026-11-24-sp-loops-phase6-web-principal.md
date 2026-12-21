@@ -130,7 +130,7 @@ def test_it_permits_only_the_two_web_actions_before_expiry():
 - [ ] **Step 1: Write the failing tests**: with the two variables set and a stub hub, `vibey search` prints the hub's answer; with the token file missing it exits 78 and names the file; with `WEBSEARCH_PROVIDER` set and no hub variables it does not search in-process at all (the in-session backend is no longer constructed for sessions).
 - [ ] **Step 2: Run and see them fail.**
 - [ ] **Step 3: Implement** the client; delete the session branch of `search.py` that reads `VIBEY_SEARXNG_URL` and the Brave keys. The hub keeps its own backend (`local_first.py`, unchanged).
-- [ ] **Step 4: Run and see them pass**; the qwen suite (`uv run pytest src/vibey_runners/qwen -q`) stays green because its tools call the same `vibey search` command.
+- [ ] **Step 4: Run and see them pass**; the qwen suite (`uv run pytest src/vibey/domain/qwenloop -q`) stays green because its tools call the same `vibey search` command.
 - [ ] **Step 5: Commit** `feat(web): a session searches through the hub with its own token, never a local SearXNG`.
 
 ### Task 5: The worker overlay and the worker without a hub (infrastructure/engines, bootstrap)
@@ -156,8 +156,8 @@ def test_it_permits_only_the_two_web_actions_before_expiry():
 **Files:**
 - Modify: `src/vibey/infrastructure/engines/descriptors.py` (the claudeloop affordance at ~line 103, and the `web_search=True` affordance at ~line 370 that says "Stays until SP-LOOPS Phase 6"; both comments are removed, evidence text rewritten to name the connector)
 - Modify: the worker's snapshot assembly (`src/vibey/application/loop_capabilities_service.py`, `prepare`, adds the `vibey mcp --scope web` connector to the run's MCP servers when a session token exists)
-- Modify: `src/vibey_runners/claude/src/claudeloop/domain/capabilities.py` only if the connector needs a type that Phase 4 did not already allow (expected: none)
-- Test: `tests/application/test_loop_capabilities_service.py`, `src/vibey_runners/claude/tests/test_mcp_config_translator.py`, `tests/infrastructure/engines/test_descriptors.py`
+- Modify: `src/vibey/domain/claudeloop/capabilities.py` only if the connector needs a type that Phase 4 did not already allow (expected: none)
+- Test: `tests/application/test_loop_capabilities_service.py`, `tests/claudeloop/test_mcp_config_translator.py`, `tests/infrastructure/engines/test_descriptors.py`
 
 **Interfaces:**
 - Consumes: `SessionGrant` (Task 2); the snapshot's `mcp_servers` (Phase 4).
@@ -191,7 +191,7 @@ def test_it_permits_only_the_two_web_actions_before_expiry():
 **Files:**
 - Create: a new ADR in `docs/architecture/decisions/` (number taken at merge, the next free one) recording R1 to R4 and the rule that a session holds only `web`.
 - Modify: `docs/reference/cli.md` (`vibey search`, `vibey fetch`: the two session variables and exit 78), `docs/reference/configuration.md` (`[web] session_searches`, `session_fetches`).
-- Modify: `src/vibey_tools/skills/plugins/vibey/skills/vibey-chat-driver/SKILL.md` and its copies in the Claude, Cursor, Codex and Antigravity trees (agent-surface rule in CLAUDE.md), only if the search wording changes.
+- Modify: `plugins/vibey/skills/vibey-chat-driver/SKILL.md` and its copies in the Claude, Cursor, Codex and Antigravity trees (agent-surface rule in CLAUDE.md), only if the search wording changes.
 - Test: the existing doc meta-tests (`uv run vibey-gh corpus-index --check`, docs strict build) and `tests/meta/test_cli_reference.py` if one exists.
 
 - [ ] **Step 1: Write the failing check**: the corpus index check and the CLI reference test fail on the new flags until the docs name them.

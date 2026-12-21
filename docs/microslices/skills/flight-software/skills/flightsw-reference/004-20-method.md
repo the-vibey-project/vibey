@@ -1,7 +1,7 @@
 ---
 id: skill-20-method-bd9500d451
 purpose: 20 method
-source: src/vibey_tools/skills/plugins/flight-software/skills/flightsw-reference/SKILL.md
+source: plugins/flight-software/skills/flightsw-reference/SKILL.md
 requires: ["skill-19-quick-reference-399a294531"]
 links: []
 ---

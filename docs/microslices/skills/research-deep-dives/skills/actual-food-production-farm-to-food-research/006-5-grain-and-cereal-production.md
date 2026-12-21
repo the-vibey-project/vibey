@@ -1,7 +1,7 @@
 ---
 id: skill-5-grain-and-cereal-production-ebaa7db4f7
 purpose: 5 grain and cereal production
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-4-poultry-eggs-and-fish-9dc2613d23"]
 links: ["skill-6-oilseeds-pulses-and-plant-proteins-a233e98c31"]
 ---

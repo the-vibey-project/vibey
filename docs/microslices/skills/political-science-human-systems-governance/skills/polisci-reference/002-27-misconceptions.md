@@ -1,7 +1,7 @@
 ---
 id: skill-27-misconceptions-bea1b52073
 purpose: 27 misconceptions
-source: src/vibey_tools/skills/plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
+source: plugins/political-science-human-systems-governance/skills/polisci-reference/SKILL.md
 requires: ["skill-26-what-s-live-checked-august-2026-63bdda150c"]
 links: ["skill-28-numbers-and-named-results-da03794bd2"]
 ---

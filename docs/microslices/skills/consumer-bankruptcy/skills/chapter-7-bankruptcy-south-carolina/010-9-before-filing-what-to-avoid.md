@@ -1,7 +1,7 @@
 ---
 id: skill-9-before-filing-what-to-avoid-9e6e22db7a
 purpose: 9 before filing what to avoid
-source: src/vibey_tools/skills/plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
+source: plugins/consumer-bankruptcy/skills/chapter-7-bankruptcy-south-carolina/SKILL.md
 requires: ["skill-8-what-is-not-discharged-526137e844"]
 links: ["skill-10-credit-and-long-term-effects-b95f0bc3f5"]
 ---

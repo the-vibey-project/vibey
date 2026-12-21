@@ -1,7 +1,7 @@
 ---
 id: skill-12-negotiation-cad0c3a617
 purpose: 12 negotiation
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
 requires: ["skill-11-qualification-b13fee97e8"]
 links: ["skill-13-sales-management-861c3a2e29"]
 ---

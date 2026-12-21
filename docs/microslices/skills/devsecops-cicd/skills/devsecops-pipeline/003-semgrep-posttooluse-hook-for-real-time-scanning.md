@@ -1,7 +1,7 @@
 ---
 id: skill-semgrep-posttooluse-hook-for-real-time-scanning-f1f93ddada
 purpose: semgrep posttooluse hook for real time scanning
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-job-by-job-breakdown-a1bcf6b459"]
 links: ["skill-quality-gates-and-exception-process-bf37182081"]
 ---

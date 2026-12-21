@@ -1,7 +1,7 @@
 ---
 id: skill-aaa-authentication-authorization-and-accounting-7fe93cb775
 purpose: aaa authentication authorization and accounting
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-the-cia-triad-what-security-protects-2f84706f8a"]
 links: ["skill-zero-trust-philosophy-history-and-what-it-is-not-153984fad2"]
 ---

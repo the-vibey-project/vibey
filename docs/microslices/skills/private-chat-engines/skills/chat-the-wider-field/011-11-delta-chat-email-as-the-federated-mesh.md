@@ -1,7 +1,7 @@
 ---
 id: skill-11-delta-chat-email-as-the-federated-mesh-aa27176352
 purpose: 11 delta chat email as the federated mesh
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-10-briar-the-no-network-messenger-in-maintenance-mode-f7995e5b83"]
 links: ["skill-12-the-dead-the-dormant-and-the-niche-8480a4c056"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-14-quantum-repeaters-feaac9ced6
 purpose: 14 quantum repeaters
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-repeaters-memory-entanglement-distribution-and-satellite/SKILL.md
 requires: []
 links: ["skill-15-quantum-memory-f93a549729"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-18-food-allergy-and-intolerance-b8b343b071
 purpose: 18 food allergy and intolerance
-source: src/vibey_tools/skills/plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
+source: plugins/food-and-nutrition-science/skills/nutrition-digestion-energy-balance-appetite-and-food-processing/SKILL.md
 requires: ["skill-17-public-health-nutrition-de8553ca84"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-14-numeric-formats-d6eb78708a
 purpose: 14 numeric formats
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-gpu-npu-dataflow-and-numeric-formats/SKILL.md
 requires: ["skill-13-npus-and-dataflow-architectures-2b6c89ea98"]
 links: []
 ---

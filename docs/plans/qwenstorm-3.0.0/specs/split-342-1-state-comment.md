@@ -4,7 +4,7 @@
 feat(gh): the durable state comment reaches the forge only through the adapter
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:138-139`) makes self-hosted Forgejo the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:138-139`) makes self-hosted Forgejo the
 default forge, with GitHub and GitLab declared-only, and `[platform] kind` defaults to `forgejo`
 (`vibey_gh/config.py:288`). The durable automation-state comment that PR automation, issue
 automation and conversations share is written by `github_state.upsert_comment`
@@ -18,7 +18,7 @@ sovereign host rather than replace it (`doctrines.md:179-184`), and that relay b
 `ForgeAdapterInterface`.
 
 ## Required behaviour
-Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `vibey_gh`).
+Every path is relative to `src/vibey/infrastructure/gh/` (the vibey-gh tenant, package `vibey_gh`).
 
 1. `github_state.upsert_comment` gains a keyword-only last parameter and writes through the
    adapter:
@@ -115,7 +115,7 @@ Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `v
   `test/test_issue_automation.py` (one test), `test/test_github_state_forge.py` (new). Every
   existing test file here is longer than 100 lines: change them with `edit_file`, never
   `write_file`.
-- Once the edits are in, format the touched files once from `src/vibey_tools/gh`:
+- Once the edits are in, format the touched files once from `src/vibey/infrastructure/gh`:
   `python -m black --line-length 100 vibey_gh/github_state.py vibey_gh/pr_automation.py vibey_gh/issue_automation.py test/test_gh_transport.py test/test_pr_automation.py test/test_issue_automation.py test/test_github_state_forge.py` then
   `isort vibey_gh/github_state.py vibey_gh/pr_automation.py vibey_gh/issue_automation.py test/test_gh_transport.py test/test_pr_automation.py test/test_issue_automation.py test/test_github_state_forge.py`; then run the check block. If `ruff format --check` still
   disagrees on a line, restructure that line (C8); never alternate formatters.
@@ -124,7 +124,7 @@ Every path is relative to `src/vibey_tools/gh/` (the vibey-gh tenant, package `v
   No new class, so no new interface.
 
 ## Acceptance criteria
-- [ ] `cd src/vibey_tools/gh && grep -n '_transport.run' vibey_gh/github_state.py` prints
+- [ ] `cd src/vibey/infrastructure/gh && grep -n '_transport.run' vibey_gh/github_state.py` prints
   nothing: `github_state.py`'s only `gh` argv is in `gh_json`/`repository`.
 - [ ] `test/test_gh_transport.py`'s `upsert_comment` witness tests (471-531) pass with only the
   forge argument added to the "after" lambdas: byte-for-byte argv, same `cwd`.
@@ -297,7 +297,7 @@ def test_state_is_persisted_against_the_issue_subject(monkeypatch, tmp_path, fak
 
 ## Checks the lane must run (all must pass)
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 python -m pytest -q --no-cov test/test_github_state_forge.py test/test_gh_transport.py test/test_pr_automation.py test/test_issue_automation.py test/test_conversation.py test/test_gh_cli.py test/test_forge_snapshot.py
 python -c "import vibey_gh.github_state, vibey_gh.pr_automation, vibey_gh.issue_automation, vibey_gh.forge_selector"
 python -m pytest -q
@@ -305,8 +305,8 @@ python -m black --line-length 100 --check vibey_gh test
 isort --check-only vibey_gh test
 python -m mypy vibey_gh
 cd ../../..
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey_tools/gh
-UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey_tools/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff check src/vibey/infrastructure/gh
+UV_CACHE_DIR=$TMPDIR/uvcache uv run ruff format --check src/vibey/infrastructure/gh
 git diff --stat
 ```
 `python -m pytest -q` (no `--no-cov`) is the whole suite at 100% line and branch coverage of
@@ -379,7 +379,7 @@ code called `github_state.repository()`: `name, problem = forge.repository_name(
   `noteable_type`/`noteable_iid` name.
 
 **C7 — tests (amended for 9.b and the fakes standard).**
-- 100% line and branch coverage of `vibey_gh` (`src/vibey_tools/gh/pyproject.toml:64-71`).
+- 100% line and branch coverage of `vibey_gh` (`pyproject.toml:64-71`).
   Focused runs need `--no-cov`.
 - Substitute only at a declared seam: pass `forge=`. Never `monkeypatch.setattr` a module or
   class attribute (`subprocess.run`, `github_state.gh_json`, a module function), never

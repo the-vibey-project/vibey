@@ -1,7 +1,7 @@
 ---
 id: skill-22-religion-and-secularization-f958e80a99
 purpose: 22 religion and secularization
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-sociology-institutions-culture-and-the-weird-problem/SKILL.md
 requires: ["skill-21-deviance-and-social-control-6ba3e158aa"]
 links: ["skill-23-culture-and-anthropology-6a0783cd45"]
 ---

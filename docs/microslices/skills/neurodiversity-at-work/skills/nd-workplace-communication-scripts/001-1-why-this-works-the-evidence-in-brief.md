@@ -1,7 +1,7 @@
 ---
 id: skill-1-why-this-works-the-evidence-in-brief-3c2fe3ff1c
 purpose: 1 why this works the evidence in brief
-source: src/vibey_tools/skills/plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
+source: plugins/neurodiversity-at-work/skills/nd-workplace-communication-scripts/SKILL.md
 requires: []
 links: ["skill-2-how-to-use-the-library-c900e6cd79"]
 ---

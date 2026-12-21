@@ -1,7 +1,7 @@
 ---
 id: skill-14-periodization-0c8de6728c
 purpose: 14 periodization
-source: src/vibey_tools/skills/plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
+source: plugins/exercise-science-physiology/skills/exercise-programming-periodization-and-aging/SKILL.md
 requires: []
 links: ["skill-15-resistance-programming-variables-800de599c0"]
 ---

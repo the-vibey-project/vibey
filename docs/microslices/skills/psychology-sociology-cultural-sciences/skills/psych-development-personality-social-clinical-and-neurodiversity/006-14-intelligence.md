@@ -1,7 +1,7 @@
 ---
 id: skill-14-intelligence-c6df317518
 purpose: 14 intelligence
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: ["skill-13-clinical-psychology-and-what-actually-works-179e431370"]
 links: ["skill-15-neurodiversity-905b4c5024"]
 ---

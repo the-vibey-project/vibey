@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-cryptography-does-and-doesn-t-solve-16680e86a2
 purpose: 1 what cryptography does and doesn t solve
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-what-it-solves-threat-models-randomness-hashes-and-macs/SKILL.md
 requires: ["skill-0-routing-c67f7db199"]
 links: ["skill-2-threat-models-a9bfdedc85"]
 ---

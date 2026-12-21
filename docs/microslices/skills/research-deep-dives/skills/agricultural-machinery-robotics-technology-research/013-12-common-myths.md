@@ -1,7 +1,7 @@
 ---
 id: skill-12-common-myths-41d8b33e32
 purpose: 12 common myths
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
+source: plugins/research-deep-dives/skills/agricultural-machinery-robotics-technology-research/SKILL.md
 requires: ["skill-11-maturity-map-1c9efd3079"]
 links: ["skill-research-note-e76820d37c"]
 ---

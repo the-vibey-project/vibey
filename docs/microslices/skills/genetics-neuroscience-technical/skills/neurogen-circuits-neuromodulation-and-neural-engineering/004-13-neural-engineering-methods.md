@@ -1,7 +1,7 @@
 ---
 id: skill-13-neural-engineering-methods-d0864610d3
 purpose: 13 neural engineering methods
-source: src/vibey_tools/skills/plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
+source: plugins/genetics-neuroscience-technical/skills/neurogen-circuits-neuromodulation-and-neural-engineering/SKILL.md
 requires: ["skill-12-development-and-glia-562461fb01"]
 links: ["skill-14-stimulation-and-intervention-d3dcdd0419"]
 ---

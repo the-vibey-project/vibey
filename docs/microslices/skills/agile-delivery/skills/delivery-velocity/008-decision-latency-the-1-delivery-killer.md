@@ -1,7 +1,7 @@
 ---
 id: skill-decision-latency-the-1-delivery-killer-4164f4ab7a
 purpose: decision latency the 1 delivery killer
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/delivery-velocity/SKILL.md
+source: plugins/agile-delivery/skills/delivery-velocity/SKILL.md
 requires: ["skill-ci-cd-as-a-velocity-multiplier-79a5ea6ac8"]
 links: ["skill-what-to-eliminate-41a9561f7f"]
 ---

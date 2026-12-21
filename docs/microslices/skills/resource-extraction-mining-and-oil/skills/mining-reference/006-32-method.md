@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-ec500c9d9a
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-reference/SKILL.md
 requires: ["skill-31-quick-reference-b2bec66cc4"]
 links: []
 ---

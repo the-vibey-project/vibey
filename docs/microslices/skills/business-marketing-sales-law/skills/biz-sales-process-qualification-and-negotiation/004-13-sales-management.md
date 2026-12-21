@@ -1,7 +1,7 @@
 ---
 id: skill-13-sales-management-861c3a2e29
 purpose: 13 sales management
-source: src/vibey_tools/skills/plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
+source: plugins/business-marketing-sales-law/skills/biz-sales-process-qualification-and-negotiation/SKILL.md
 requires: ["skill-12-negotiation-cad0c3a617"]
 links: []
 ---

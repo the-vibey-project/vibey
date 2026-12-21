@@ -1,7 +1,7 @@
 ---
 id: skill-21-blockchain-cryptography-9fd0b38522
 purpose: 21 blockchain cryptography
-source: src/vibey_tools/skills/plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
+source: plugins/cryptography-and-encryption/skills/crypto-advanced-constructions-blockchain-and-policy/SKILL.md
 requires: ["skill-20-advanced-constructions-2236bb94d5"]
 links: ["skill-22-law-and-policy-dc576c9e89"]
 ---

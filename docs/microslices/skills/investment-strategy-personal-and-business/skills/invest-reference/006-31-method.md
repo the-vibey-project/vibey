@@ -1,7 +1,7 @@
 ---
 id: skill-31-method-63f65ee0b5
 purpose: 31 method
-source: src/vibey_tools/skills/plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
+source: plugins/investment-strategy-personal-and-business/skills/invest-reference/SKILL.md
 requires: ["skill-30-quick-reference-bb8abfb73e"]
 links: []
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-8-swing-trading-7e370a0ae0
 purpose: 8 swing trading
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
+source: plugins/trading-mechanics/skills/trading-styles-arbitrage-forex-and-defi/SKILL.md
 requires: []
 links: ["skill-9-day-trading-d6ef257b70"]
 ---

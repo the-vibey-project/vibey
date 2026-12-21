@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-1696da7603
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
 requires: []
 links: ["skill-1-the-taxonomy-a1e31d17be"]
 ---

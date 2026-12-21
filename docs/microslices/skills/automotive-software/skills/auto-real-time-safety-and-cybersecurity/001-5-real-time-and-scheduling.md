@@ -1,7 +1,7 @@
 ---
 id: skill-5-real-time-and-scheduling-6256ce9ef2
 purpose: 5 real time and scheduling
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-real-time-safety-and-cybersecurity/SKILL.md
+source: plugins/automotive-software/skills/auto-real-time-safety-and-cybersecurity/SKILL.md
 requires: []
 links: ["skill-6-functional-safety-iso-26262-6140994c36"]
 ---

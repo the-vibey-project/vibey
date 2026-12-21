@@ -1,7 +1,7 @@
 ---
 id: skill-2-shared-responsibility-f384841a8e
 purpose: 2 shared responsibility
-source: src/vibey_tools/skills/plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
+source: plugins/aws-gcp-azure-deep-dive/skills/hyperscaler-framing-responsibility-identity-and-hierarchy/SKILL.md
 requires: ["skill-1-the-honest-framing-2a24e726cf"]
 links: ["skill-3-identity-and-access-where-they-genuinely-differ-a654d76446"]
 ---

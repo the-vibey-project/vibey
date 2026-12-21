@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-affc1d9018
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
+source: plugins/communication-technologies/skills/comms-email-smtp-authentication-and-deliverability/SKILL.md
 requires: []
 links: ["skill-1-the-federated-proprietary-divide-55c5339e82"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-official-server-okta-okta-mcp-server-6770c465f6
 purpose: official server okta okta mcp server
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
+source: plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
 requires: ["skill-tl-dr-00d59351ef"]
 links: ["skill-third-party-alternatives-core-platform-not-okta-published-1d350bb72e"]
 ---

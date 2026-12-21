@@ -1,7 +1,7 @@
 ---
 id: skill-9-development-214e348c95
 purpose: 9 development
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-development-personality-social-clinical-and-neurodiversity/SKILL.md
 requires: []
 links: ["skill-10-personality-566306e401"]
 ---

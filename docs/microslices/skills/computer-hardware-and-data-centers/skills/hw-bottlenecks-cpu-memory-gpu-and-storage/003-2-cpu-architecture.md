@@ -1,7 +1,7 @@
 ---
 id: skill-2-cpu-architecture-ce51bc2c95
 purpose: 2 cpu architecture
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-bottlenecks-cpu-memory-gpu-and-storage/SKILL.md
 requires: ["skill-1-where-the-bottleneck-actually-lives-99d9be43b9"]
 links: ["skill-3-the-memory-hierarchy-acc9d0e180"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-22-existing-buildings-and-retrofit-5930ed3515
 purpose: 22 existing buildings and retrofit
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
 requires: ["skill-21-commissioning-and-handover-693df8d090"]
 links: ["skill-23-why-projects-fail-79c8f81e46"]
 ---

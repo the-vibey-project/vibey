@@ -1,7 +1,7 @@
 ---
 id: skill-part-9-phase-5-test-coverage-and-security-tests-dfa732e247
 purpose: part 9 phase 5 test coverage and security tests
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/codebase-modernization/SKILL.md
+source: plugins/security-first-dev/skills/codebase-modernization/SKILL.md
 requires: ["skill-part-8-phase-4-architecture-refactoring-p3-priority-b2c74c9f61"]
 links: ["skill-part-10-phase-6-logging-and-observability-563c95eaba"]
 ---

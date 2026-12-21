@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-3797ccd902
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-claims-harmonic-series-psychoacoustics-and-tuning/SKILL.md
 requires: []
 links: ["skill-1-three-layers-three-kinds-of-claim-d6f4870322"]
 ---

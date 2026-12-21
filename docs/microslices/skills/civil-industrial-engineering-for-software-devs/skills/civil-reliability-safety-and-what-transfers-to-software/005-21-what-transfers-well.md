@@ -1,7 +1,7 @@
 ---
 id: skill-21-what-transfers-well-f20e862ea2
 purpose: 21 what transfers well
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-reliability-safety-and-what-transfers-to-software/SKILL.md
 requires: ["skill-20-safety-engineering-349ef869c4"]
 links: ["skill-22-what-doesn-t-transfer-honestly-a19c25489f"]
 ---

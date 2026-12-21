@@ -11,7 +11,7 @@ busybox does. Package managers install it once and link the other eleven names t
 (PKGBUILD `ln -s`, Homebrew `bin.install_symlink`). Windows shims cannot rely on symlinks,
 so they pass the name explicitly (`vibey.exe --as claudeloop`, Scoop's `bin` alias).
 
-This lane is only the dispatcher, a class with an interface (9.b, `src/vibey_tools/gh/docs/doctrines.md:349`),
+This lane is only the dispatcher, a class with an interface (9.b, `docs/governance/doctrines.md:349`),
 under the `cli/` 100% floor. The build itself is `gap-release-single-file-2`.
 
 ## Required behaviour

@@ -1,7 +1,7 @@
 ---
 id: skill-the-three-things-you-must-plan-around-now-e600ca920b
 purpose: the three things you must plan around now
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
+source: plugins/devsecops-cicd/skills/github-atlassian/SKILL.md
 requires: []
 links: ["skill-part-1-github-1f7789b953"]
 ---

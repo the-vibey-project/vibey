@@ -1,7 +1,7 @@
 ---
 id: skill-executive-synthesis-073a3b0b94
 purpose: executive synthesis
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: []
 links: ["skill-1-energy-flows-through-the-food-system-e0f13c30ac"]
 ---

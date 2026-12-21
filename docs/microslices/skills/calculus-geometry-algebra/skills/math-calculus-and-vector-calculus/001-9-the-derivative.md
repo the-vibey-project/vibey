@@ -1,7 +1,7 @@
 ---
 id: skill-9-the-derivative-27dad5bf72
 purpose: 9 the derivative
-source: src/vibey_tools/skills/plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
+source: plugins/calculus-geometry-algebra/skills/math-calculus-and-vector-calculus/SKILL.md
 requires: []
 links: ["skill-10-integration-78fd6c9f2f"]
 ---

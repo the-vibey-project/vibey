@@ -1,7 +1,7 @@
 ---
 id: skill-3-product-families-ae81221de2
 purpose: 3 product families
-source: src/vibey_tools/skills/plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
+source: plugins/arm-architecture-deep-dive/skills/arm-what-arm-is-licensing-families-and-isa-generations/SKILL.md
 requires: ["skill-2-the-licensing-model-d02c74977b"]
 links: ["skill-4-isa-generations-f87ab89edf"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-bottom-line-b78047c755
 purpose: bottom line
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/pest-control-and-agriculture-research/SKILL.md
 requires: ["skill-12-a-practical-farm-ipm-template-c20b6cf44a"]
 links: []
 ---

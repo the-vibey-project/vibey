@@ -1,7 +1,7 @@
 ---
 id: skill-bottom-line-cfeb80393b
 purpose: bottom line
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/food-and-energy-production-agriculture-research/SKILL.md
 requires: ["skill-12-practical-whole-farm-food-energy-plan-b064e25d6e"]
 links: []
 ---

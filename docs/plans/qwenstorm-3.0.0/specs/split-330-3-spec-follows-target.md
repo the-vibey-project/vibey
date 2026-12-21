@@ -3,7 +3,7 @@
 feat(deploy)!: the synthesized spec's provider, region and IaC follow [deploy].target, and survive a reload
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:136-137`) makes self-hosted OpenStack the
+Sub-doctrine 8.b (`docs/governance/doctrines.md:136-137`) makes self-hosted OpenStack the
 cloud default and every hosted cloud declared-only, and ADR-0042
 (`docs/architecture/decisions/0042-sovereign-self-hosted-defaults-and-declared-paid-relays.md:58-64`)
 makes the target scope carry its provider. At runtime nothing honours the declaration:

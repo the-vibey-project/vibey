@@ -1,7 +1,7 @@
 ---
 id: skill-21-refining-and-processing-3be5512d18
 purpose: 21 refining and processing
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-production-offshore-refining-coal-economics-and-safety/SKILL.md
 requires: ["skill-20-offshore-1adb1c53f1"]
 links: ["skill-22-coal-c92dc92a49"]
 ---

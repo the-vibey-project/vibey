@@ -1,7 +1,7 @@
 ---
 id: skill-11-self-determination-theory-ccfce31a7a
 purpose: 11 self determination theory
-source: src/vibey_tools/skills/plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
+source: plugins/wellbeing-purpose-and-drive/skills/wb-self-determination-motivation-goals-habits-and-willpower/SKILL.md
 requires: []
 links: ["skill-12-intrinsic-motivation-and-rewards-bf5ab9aad3"]
 ---

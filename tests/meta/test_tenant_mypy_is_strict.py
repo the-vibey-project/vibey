@@ -61,7 +61,7 @@ LOOSE_WHEN_TRUE = (
 # no exception to `strict = true` itself.
 ALLOWED_LOOSENINGS: list[tuple[str, str, Any, str]] = [
     (
-        "src/vibey_tools/bootstrap",
+        "src/vibey/infrastructure/bootstrap",
         "warn_unused_ignores",
         False,
         "Many lazy-import sites carry `# type: ignore[import-not-found]` to protect against "
@@ -70,7 +70,7 @@ ALLOWED_LOOSENINGS: list[tuple[str, str, Any, str]] = [
         "the ignore as unused although it is needed downstream (pyproject.toml, v2.0.0).",
     ),
     (
-        "src/vibey_tools/bootstrap",
+        "src/vibey/infrastructure/bootstrap",
         "ignore_missing_imports",
         True,
         "The Azure SDK, OpenTelemetry and other optional extras are not all installed in every "
@@ -217,7 +217,7 @@ def test_a_strict_tenant_is_checked_in_ci_on_every_tier(package: Path, tier: str
 # ------------------------------------------------------------------ the guard guards itself
 # Each mutation below must be caught by the rule it targets; none touches the tree.
 
-BOOTSTRAP = "src/vibey_tools/bootstrap"
+BOOTSTRAP = "src/vibey/infrastructure/bootstrap"
 STRICT = {"strict": True}
 
 
@@ -240,11 +240,11 @@ STRICT = {"strict": True}
     ],
 )
 def test_the_strictness_rule_catches_a_loosened_table(mutation: dict[str, Any] | None) -> None:
-    assert _table_problems("src/vibey_tools/skills", mutation), f"missed: {mutation}"
+    assert _table_problems("src/vibey/infrastructure/skills", mutation), f"missed: {mutation}"
 
 
 def test_the_strictness_rule_accepts_strict_and_the_recorded_bootstrap_loosenings() -> None:
-    assert not _table_problems("src/vibey_tools/skills", dict(STRICT))
+    assert not _table_problems("src/vibey/infrastructure/skills", dict(STRICT))
     recorded = {
         "strict": True,
         "warn_unused_ignores": False,
@@ -252,7 +252,9 @@ def test_the_strictness_rule_accepts_strict_and_the_recorded_bootstrap_loosening
         "overrides": [{"module": "azure.*", "ignore_missing_imports": True}],
     }
     assert not _table_problems(BOOTSTRAP, recorded)
-    assert _table_problems("src/vibey_tools/skills", recorded)  # the allowance is per tenant
+    assert _table_problems(
+        "src/vibey/infrastructure/skills", recorded
+    )  # the allowance is per tenant
 
 
 @pytest.mark.parametrize(
@@ -260,12 +262,12 @@ def test_the_strictness_rule_accepts_strict_and_the_recorded_bootstrap_loosening
     ["echo skip mypy", "true # mypy src", "python -m mypy", "mypy --version", "ls mypy_cache"],
 )
 def test_the_ci_rule_rejects_a_command_that_only_mentions_mypy(command: str) -> None:
-    skills = REPO / "src/vibey_tools/skills"
+    skills = REPO / "src/vibey/infrastructure/skills"
     assert not _checks_the_tenant(command, skills, False)
 
 
 def test_the_ci_rule_accepts_a_real_invocation_and_demands_strict_when_asked() -> None:
-    skills = REPO / "src/vibey_tools/skills"
+    skills = REPO / "src/vibey/infrastructure/skills"
     assert _checks_the_tenant("python -m mypy --strict src", skills, True)
     assert _checks_the_tenant("pip list && python -m mypy src", skills, False)
     assert not _checks_the_tenant("python -m mypy src", skills, True)

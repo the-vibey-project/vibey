@@ -1,7 +1,7 @@
 ---
 id: skill-24-fasteners-and-fits-ea2f989ff8
 purpose: 24 fasteners and fits
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-welding-forging-heat-treatment-and-shop-setup/SKILL.md
 requires: ["skill-23-metal-finishing-676619ae72"]
 links: ["skill-25-measurement-6f48e902e0"]
 ---

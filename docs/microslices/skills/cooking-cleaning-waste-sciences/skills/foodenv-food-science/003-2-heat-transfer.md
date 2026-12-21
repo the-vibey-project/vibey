@@ -1,7 +1,7 @@
 ---
 id: skill-2-heat-transfer-7e4213b2dd
 purpose: 2 heat transfer
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-1-what-kind-of-claim-is-this-b164685417"]
 links: ["skill-3-proteins-and-meat-b99d60ff62"]
 ---

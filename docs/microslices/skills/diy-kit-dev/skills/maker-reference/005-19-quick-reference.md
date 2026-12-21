@@ -1,7 +1,7 @@
 ---
 id: skill-19-quick-reference-0c36723fd7
 purpose: 19 quick reference
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-reference/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-reference/SKILL.md
 requires: ["skill-18-the-canon-d7e87c995c"]
 links: ["skill-20-sources-and-method-dd063e8310"]
 ---

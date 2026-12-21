@@ -1,7 +1,7 @@
 ---
 id: skill-ai-assisted-requirements-engineering-2024-2026-f1ea784c4a
 purpose: ai assisted requirements engineering 2024 2026
-source: src/vibey_tools/skills/plugins/engineering-process/skills/requirements-gathering/SKILL.md
+source: plugins/engineering-process/skills/requirements-gathering/SKILL.md
 requires: ["skill-continuous-discovery-teresa-torres-ae4963bfc2"]
 links: ["skill-tooling-ecosystem-2026-dfd3f3400f"]
 ---

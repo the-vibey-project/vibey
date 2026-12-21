@@ -1,7 +1,7 @@
 ---
 id: skill-16-drilling-78edbaab39
 purpose: 16 drilling
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
 requires: ["skill-15-seismic-exploration-335eee0abf"]
 links: ["skill-17-well-control-d1da061524"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-part-one-word-choice-diction-e53e0796fc
 purpose: part one word choice diction
-source: src/vibey_tools/skills/plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
+source: plugins/writing-craft/skills/prose-technical-mechanics/SKILL.md
 requires: []
 links: ["skill-part-two-word-placement-and-sentence-mechanics-1e1b70a570"]
 ---

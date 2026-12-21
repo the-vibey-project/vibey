@@ -1,7 +1,7 @@
 ---
 id: skill-4-operator-handbook-running-a-homeserver-the-perspective-nobody-else-can-offer-79e1cd26f8
 purpose: 4 operator handbook running a homeserver the perspective nobody else can offer
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
+source: plugins/private-chat-engines/skills/chat-matrix-and-element/SKILL.md
 requires: ["skill-3-the-ecosystem-organisations-money-and-who-s-maintaining-what-verified-f8dec783ce"]
 links: ["skill-5-developer-perspective-bdf0fc09a3"]
 ---

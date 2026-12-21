@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-7026707cdd
 purpose: 26 numbers
-source: src/vibey_tools/skills/plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
+source: plugins/maritime-engineering-and-building-ships/skills/ship-reference/SKILL.md
 requires: ["skill-25-misconceptions-b7496a030b"]
 links: ["skill-27-books-and-sources-73774dd5b5"]
 ---

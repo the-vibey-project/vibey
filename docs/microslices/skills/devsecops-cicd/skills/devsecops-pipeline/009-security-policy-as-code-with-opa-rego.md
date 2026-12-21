@@ -1,7 +1,7 @@
 ---
 id: skill-security-policy-as-code-with-opa-rego-d02d9ec443
 purpose: security policy as code with opa rego
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-reusable-security-workflow-pattern-66034e170e"]
 links: ["skill-dependency-management-dependabot-snyk-renovate-7a4b1f604f"]
 ---

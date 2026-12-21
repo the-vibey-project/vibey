@@ -1,7 +1,7 @@
 ---
 id: skill-11-heat-pumps-c81b366dd9
 purpose: 11 heat pumps
-source: src/vibey_tools/skills/plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
+source: plugins/refrigeration-ac-climate-control-food-water/skills/hvacr-load-calculation-air-humidity-and-heat-pumps/SKILL.md
 requires: ["skill-10-ventilation-and-indoor-air-quality-e621a7f43d"]
 links: ["skill-12-controls-49003061bf"]
 ---

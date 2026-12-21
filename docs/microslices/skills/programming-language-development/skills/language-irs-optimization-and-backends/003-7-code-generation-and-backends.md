@@ -1,7 +1,7 @@
 ---
 id: skill-7-code-generation-and-backends-a03c48fa76
 purpose: 7 code generation and backends
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-irs-optimization-and-backends/SKILL.md
+source: plugins/programming-language-development/skills/language-irs-optimization-and-backends/SKILL.md
 requires: ["skill-6-optimization-dba4d38c9a"]
 links: []
 ---

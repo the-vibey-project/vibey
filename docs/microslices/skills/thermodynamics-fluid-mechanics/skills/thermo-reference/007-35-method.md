@@ -1,7 +1,7 @@
 ---
 id: skill-35-method-4d9e2aa8bf
 purpose: 35 method
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: ["skill-34-quick-reference-512939f591"]
 links: []
 ---

@@ -33,7 +33,7 @@ def test_a_key_in_the_wrong_section_is_named(tmp_path):
 def test_every_key_the_loader_reads_is_a_key_doctor_knows(tmp_path):
     """`install.self_source` was read by the loader, used by this repository, and reported as
     ignored — an ERROR telling an adopter to delete a setting that works."""
-    _repo(tmp_path, '[install]\nself_source = "src/vibey_tools/gh"\n')
+    _repo(tmp_path, '[install]\nself_source = "src/vibey/infrastructure/gh"\n')
     findings = doctor.diagnose(root=tmp_path)
     # Bound to a name first: black and `ruff format` disagree about how to wrap a long
     # assert whose message trails a comprehension, and this file is gated by both.

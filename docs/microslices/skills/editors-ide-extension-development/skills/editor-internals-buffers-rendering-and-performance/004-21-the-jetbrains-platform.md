@@ -1,7 +1,7 @@
 ---
 id: skill-21-the-jetbrains-platform-f753c8d65a
 purpose: 21 the jetbrains platform
-source: src/vibey_tools/skills/plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
+source: plugins/editors-ide-extension-development/skills/editor-internals-buffers-rendering-and-performance/SKILL.md
 requires: ["skill-20-indexing-and-code-intelligence-a3836f583c"]
 links: ["skill-22-terminal-ui-programming-722196a390"]
 ---

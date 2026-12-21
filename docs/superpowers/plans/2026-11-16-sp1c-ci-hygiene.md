@@ -35,13 +35,13 @@ develop `9e378a8e3` on 2026-11-16.
 - Nothing in the repository runs actionlint or zizmor. `deploy/docker/Dockerfile` has two `FROM`
   lines and no digest on either. `.pre-commit-config.yaml` pins two hook repos by tag
   (`ruff-pre-commit v0.16.3`, `conventional-pre-commit v3.4.0`).
-- Managed workflows (templates under `src/vibey_tools/gh/vibey_gh/templates/workflows/`) already
+- Managed workflows (templates under `src/vibey/infrastructure/gh/templates/workflows/`) already
   pin by SHA and are protected from Dependabot by the `ignore:` list in `.github/dependabot.yml`.
 
 ## Global Constraints
 
 - `ci.yml` has a single owner: every change to it is in this plan (Task 6, Task 4).
-- A rendered workflow changes at its template under `src/vibey_tools/gh/vibey_gh/templates/workflows/`,
+- A rendered workflow changes at its template under `src/vibey/infrastructure/gh/templates/workflows/`,
   never in `.github/workflows/`. Required checks change only through `.vibey-gh.toml` and its reconciler.
 - Every structural rule gets a ratchet: a `tests/meta` census whose baseline is a TOML number that
   may only fall. Lowering a baseline is an ordinary commit; raising one fails the build.
@@ -76,10 +76,10 @@ develop `9e378a8e3` on 2026-11-16.
 ### Task 1: `vibey-gh pin-actions` (the toil, automated)
 
 **Files:**
-- Create: `src/vibey_tools/gh/vibey_gh/pin_actions.py`,
-  `src/vibey_tools/gh/vibey_gh/interfaces/pin_actions_interface.py`,
-  `src/vibey_tools/gh/test/test_pin_actions.py`
-- Modify: `src/vibey_tools/gh/vibey_gh/cli.py` (register `pin-actions` beside `ci-nightly`, near line 3090),
+- Create: `src/vibey/infrastructure/gh/pin_actions.py`,
+  `src/vibey/infrastructure/gh/interfaces/pin_actions_interface.py`,
+  `tests/infrastructure/gh/test_pin_actions.py`
+- Modify: `src/vibey/cli/gh/cli.py` (register `pin-actions` beside `ci-nightly`, near line 3090),
   `docs/reference/cli.md` (the command's entry, in the same table the other vibey-gh commands use)
 
 **Interfaces:**
@@ -109,7 +109,7 @@ develop `9e378a8e3` on 2026-11-16.
   - `test_rewrite_is_idempotent` and `test_check_mode_makes_no_network_call_and_exits_1`
     (Review Focus 5).
   - `test_a_ref_that_does_not_resolve_fails_loudly_and_leaves_the_file_unchanged`.
-- [ ] **Step 2: Run** `cd src/vibey_tools/gh && python -m pytest -q test/test_pin_actions.py`; expected: FAIL (module missing).
+- [ ] **Step 2: Run** `cd src/vibey/infrastructure/gh && python -m pytest -q test/test_pin_actions.py`; expected: FAIL (module missing).
 - [ ] **Step 3: Implement** `PinActions(PinActionsInterface)` in `pin_actions.py` with a regex over
   `^\s*-?\s*uses:\s*(\S+)` lines only (parse line by line; never a YAML round-trip, which would
   reformat the file). Group refs per `(action, ref)` so each is resolved once. Every method
@@ -188,7 +188,7 @@ actions and updates the trailing version comment; the managed ones stay on the e
 - Create: `scripts/workflow_lint.py` (a class `WorkflowLint` with `scripts/interfaces/workflow_lint_interface.py`
   beside it, following how `scripts/static_gates.py` is built), `tests/meta/workflow_lint_baseline.toml`,
   `tests/meta/test_workflow_lint_runner.py`
-- Modify: `src/vibey_tools/gh/pyproject.toml` (the `dev` extra), `uv.lock`, `.github/workflows/ci.yml`
+- Modify: `pyproject.toml` (the `dev` extra), `uv.lock`, `.github/workflows/ci.yml`
   (`lint` job: one step)
 
 **Interfaces:**
@@ -260,7 +260,7 @@ actions and updates the trailing version comment; the managed ones stay on the e
 ### Task 6: The same limit in the managed workflow templates
 
 **Files:**
-- Modify: the templates under `src/vibey_tools/gh/vibey_gh/templates/workflows/` that Task 5's census still
+- Modify: the templates under `src/vibey/infrastructure/gh/templates/workflows/` that Task 5's census still
   names (`pr-review`, `pr-evaluate`, `release-surfaces`, `github-release`, `merge-train`,
   `promote-to-main`, `provenance`, `repository-profile`, `ruleset-drift`, `skip-markers`,
   `automation-bootstrap`, `branch-health`, `changelog`, `conventional-commits`), and the rendered files
@@ -278,7 +278,7 @@ actions and updates the trailing version comment; the managed ones stay on the e
   job. `pr-review.yml` calls a model: its limit comes from the measured p90 of its review jobs, not a guess.
 - [ ] **Step 3: Verify.** `uv run vibey-gh check` is clean; the gh tenant's `tools-lint` drift check (both
   rendered copies, vibey-gh's own and the repository root's) passes:
-  `(cd src/vibey_tools/gh && python -m pytest -q)`; `uv run pytest -q tests/meta`. Lower `ceiling` to 0.
+  `(cd src/vibey/infrastructure/gh && python -m pytest -q)`; `uv run pytest -q tests/meta`. Lower `ceiling` to 0.
 - [ ] **Step 4: Commit** `fix(gh): a time limit on every managed workflow job`.
 
 ---

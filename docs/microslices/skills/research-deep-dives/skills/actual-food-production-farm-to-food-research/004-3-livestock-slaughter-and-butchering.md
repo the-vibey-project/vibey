@@ -1,7 +1,7 @@
 ---
 id: skill-3-livestock-slaughter-and-butchering-986a6bc0be
 purpose: 3 livestock slaughter and butchering
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
+source: plugins/research-deep-dives/skills/actual-food-production-farm-to-food-research/SKILL.md
 requires: ["skill-2-food-safety-as-a-production-system-35edf8d1f6"]
 links: ["skill-4-poultry-eggs-and-fish-9dc2613d23"]
 ---

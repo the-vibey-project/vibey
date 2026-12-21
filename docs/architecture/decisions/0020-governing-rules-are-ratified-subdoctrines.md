@@ -4,7 +4,7 @@
 
 ## Context
 
-This project already has law. `src/vibey_tools/gh/docs/` holds the constitutional
+This project already has law. `docs/gh/` holds the constitutional
 cluster — the Constitution, the Twelve Doctrines, the Ten Commandments, the Bill
 of Rights, and standing subdoctrine SD-01 — and `vibey_gh/corpus.py` builds a
 content-addressed index over it so that drift between published law and its index
@@ -106,7 +106,7 @@ repository hygiene, so the room exists. But the seal is permanent and the parent
 is forever, so this is exactly the judgement that belongs to the ratifying human
 and not to whoever drafts the wording.
 
-**The canon now lives inside an absorbed subtree.** `src/vibey_tools/gh/docs/` is
+**The canon now lives inside an absorbed subtree.** `docs/gh/` is
 where the constitutional cluster sits after the monorepo absorption, and
 `corpus-index.json` with it. The law governs the whole project while physically
 residing in one package's documentation. That works, and it is not obviously

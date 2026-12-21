@@ -153,7 +153,7 @@ from running agents on your own hardware to capping what they spend.
 small change: [the first-hour guide](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md#your-first-hour) walks it command
 by command, from a [good first issue](https://github.com/the-vibey-project/vibey/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 to your pull request. The project governs itself by written law — start with
-[the Constitution](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md).
+[the Constitution](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md).
 
 ---
 
@@ -226,7 +226,7 @@ in one vendor's chat session.
 | Runs on | macOS / Linux, local. No cloud control plane required. Windows is not supported. |
 | Language | Python 3.12+ |
 | Queue | PostgreSQL 14 to 18 (`FOR UPDATE SKIP LOCKED`) |
-| Engines | Paid: [`claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/claude) and [`codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/codex). Local, from the runner in [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen): `gptossloop`, the sovereign failover on the Heretic v2 build of GPT-OSS 20B (opt-in, and the sovereign DESIGN provider with `--provider gptossloop`), and the opt-in `qwenloop` on Qwen (`qwen3:14b`); plus `claudeloop-local`, the claudeloop binary on a local backend profile (opt-in, no command of its own). Local engines are preferred first when switched on (ADR-0027, ADR-0038, ADR-0064, ADR-0099, ADR-0107). `cursorloop` and `agyloop` are retired ([ADR-0078](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0078-retire-cursorloop-and-agyloop.md)). All three runners ship inside the `vibey-engine` package (ADR-0037). |
+| Engines | Paid: [`claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop) and [`codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop). Local, from the runner in [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop): `gptossloop`, the sovereign failover on the Heretic v2 build of GPT-OSS 20B (opt-in, and the sovereign DESIGN provider with `--provider gptossloop`), and the opt-in `qwenloop` on Qwen (`qwen3:14b`); plus `claudeloop-local`, the claudeloop binary on a local backend profile (opt-in, no command of its own). Local engines are preferred first when switched on (ADR-0027, ADR-0038, ADR-0064, ADR-0099, ADR-0107). `cursorloop` and `agyloop` are retired ([ADR-0078](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0078-retire-cursorloop-and-agyloop.md)). All three runners ship inside the `vibey-engine` package (ADR-0037). |
 | State dir | `.vibey/` |
 | Env prefix | `VIBEY_` |
 | Done marker | Each loop's own marker: `CLAUDELOOP_TASK_FULLY_COMPLETE`, `CODEXLOOP_TASK_FULLY_COMPLETE`, and the local runner's `QWENLOOP_TASK_FULLY_COMPLETE` |
@@ -726,8 +726,8 @@ proof sketch — is the research paper, *Ledger-Mediated Orchestration: Vendor-I
 | Getting help | [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md) |
 | Code of Conduct | [CODE_OF_CONDUCT.md](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md) |
 | Changelog | [CHANGELOG.md](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) |
-| Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md) |
-| Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md) |
+| Governing law | [Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md) |
+| Constitution | [constitution.md](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md) |
 | Community | [Discord](https://discord.gg/Qvu8aYnVS) · [Join me](https://vibewithadam.matthewsteinberger.com/join-me) |
 
 ## Join the community
@@ -749,13 +749,13 @@ PyPI projects no longer exist.
 
 | Project | Source | What it is |
 |---|---|---|
-| claudeloop | [`src/vibey_runners/claude`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/claude) | Autonomous Claude Code session runner — the design the family transplants |
-| codexloop | [`src/vibey_runners/codex`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/codex) | The same design retargeted onto OpenAI Codex |
-| qwenloop (the `gptossloop` and `qwenloop` commands) | [`src/vibey_runners/qwen`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/qwen) | The same design on a local model, as two engines over Ollama, llama.cpp or vLLM: `gptossloop` on the Heretic v2 build of GPT-OSS 20B — the sovereign failover, opt-in, and the sovereign DESIGN provider with `--provider gptossloop` — and the opt-in `qwenloop` on Qwen (`qwen3:14b`); both preferred first when switched on (ADR-0064, ADR-0099) |
-| vibey-runners-common | [`src/vibey_runners/common`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_runners/common) | The code the runners share |
-| vibey-skills | [`src/vibey_tools/skills`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/skills) | The Agent Skills marketplace (a Claude Code plugin marketplace) and its context packets |
-| vibey-gh | [`src/vibey_tools/gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/gh) | Provenance fingerprints, derived version bumps, a merge train, and branch realignment; it owns vibey's own release (ADR-0028) |
-| vibey-bootstrap | [`src/vibey_tools/bootstrap`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey_tools/bootstrap) | Azure bootstrap library for App Configuration, Key Vault, and App Insights integration |
+| claudeloop | [`src/vibey/domain/claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop) | Autonomous Claude Code session runner — the design the family transplants |
+| codexloop | [`src/vibey/domain/codexloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/codexloop) | The same design retargeted onto OpenAI Codex |
+| qwenloop (the `gptossloop` and `qwenloop` commands) | [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop) | The same design on a local model, as two engines over Ollama, llama.cpp or vLLM: `gptossloop` on the Heretic v2 build of GPT-OSS 20B — the sovereign failover, opt-in, and the sovereign DESIGN provider with `--provider gptossloop` — and the opt-in `qwenloop` on Qwen (`qwen3:14b`); both preferred first when switched on (ADR-0064, ADR-0099) |
+| vibey-runners-common | [`src/vibey/capabilities/runners`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/capabilities/runners) | The code the runners share |
+| vibey-skills | [`src/vibey/infrastructure/skills`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/skills) | The Agent Skills marketplace (a Claude Code plugin marketplace) and its context packets |
+| vibey-gh | [`src/vibey/infrastructure/gh`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/gh) | Provenance fingerprints, derived version bumps, a merge train, and branch realignment; it owns vibey's own release (ADR-0028) |
+| vibey-bootstrap | [`src/vibey/infrastructure/bootstrap`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap) | Azure bootstrap library for App Configuration, Key Vault, and App Insights integration |
 
 ## License
 

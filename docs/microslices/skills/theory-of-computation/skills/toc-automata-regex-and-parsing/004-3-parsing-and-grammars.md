@@ -1,7 +1,7 @@
 ---
 id: skill-3-parsing-and-grammars-c027eb0969
 purpose: 3 parsing and grammars
-source: src/vibey_tools/skills/plugins/theory-of-computation/skills/toc-automata-regex-and-parsing/SKILL.md
+source: plugins/theory-of-computation/skills/toc-automata-regex-and-parsing/SKILL.md
 requires: ["skill-2-regular-expressions-in-practice-f334609083"]
 links: []
 ---

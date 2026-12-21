@@ -1,7 +1,7 @@
 ---
 id: skill-9-networking-0486640ecc
 purpose: 9 networking
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
+source: plugins/video-game-development/skills/game-ai-networking-and-tools/SKILL.md
 requires: ["skill-8-gameplay-ai-3d38f8b1fe"]
 links: ["skill-10-tools-and-pipeline-1d1fd9c6ac"]
 ---

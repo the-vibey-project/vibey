@@ -1,7 +1,7 @@
 ---
 id: skill-7-platforms-and-apis-faf7e1b8ff
 purpose: 7 platforms and apis
-source: src/vibey_tools/skills/plugins/vr-ar-development/skills/xr-platforms-audio-and-comfort/SKILL.md
+source: plugins/vr-ar-development/skills/xr-platforms-audio-and-comfort/SKILL.md
 requires: []
 links: ["skill-8-spatial-audio-fe755091ef"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-the-cost-spectrum-b4e6a208ff
 purpose: the cost spectrum
-source: src/vibey_tools/skills/plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
+source: plugins/ai-chatbot-strategy/skills/rag-architecture-business/SKILL.md
 requires: ["skill-the-nine-decisions-that-determine-rag-chatbot-performance-fa1293d194"]
 links: ["skill-the-technology-stack-in-summary-b072f57b98"]
 ---

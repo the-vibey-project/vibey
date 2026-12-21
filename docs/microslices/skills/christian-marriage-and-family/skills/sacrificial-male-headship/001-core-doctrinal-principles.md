@@ -1,7 +1,7 @@
 ---
 id: skill-core-doctrinal-principles-4cc0cacd95
 purpose: core doctrinal principles
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/sacrificial-male-headship/SKILL.md
+source: plugins/christian-marriage-and-family/skills/sacrificial-male-headship/SKILL.md
 requires: []
 links: ["skill-husband-s-operational-discipline-9c726b632d"]
 ---

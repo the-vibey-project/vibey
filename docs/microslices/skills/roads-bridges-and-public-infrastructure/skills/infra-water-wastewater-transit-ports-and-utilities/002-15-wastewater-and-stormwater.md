@@ -1,7 +1,7 @@
 ---
 id: skill-15-wastewater-and-stormwater-f92d3e5f6a
 purpose: 15 wastewater and stormwater
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-water-wastewater-transit-ports-and-utilities/SKILL.md
 requires: ["skill-14-water-supply-836e690de8"]
 links: ["skill-16-transit-1656d6ce5e"]
 ---

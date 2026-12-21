@@ -2,7 +2,7 @@
 
 > **Status (2026-09-15):** superseded — qwenloop became the fifth engine
 > (ADR-0015: opt-in standby; ADR-0027: sovereign DESIGN provider), in-tree at
-> `src/vibey_runners/qwen`. If copilotloop is still wanted, it is the
+> `src/vibey/domain/qwenloop`. If copilotloop is still wanted, it is the
 > **sixth** engine and lives at `src/vibey_runners/copilot` as a uv workspace
 > member (ADR-0021). The plan below is kept for that case.
 

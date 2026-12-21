@@ -3,7 +3,7 @@
 feat(visual): QwenloopVisualProvider derives VISUAL_DESIGN's screen inventory on the local model
 
 ## Why
-Sub-doctrine 8.b (`src/vibey_tools/gh/docs/doctrines.md:120-194`) keeps the sovereign loop
+Sub-doctrine 8.b (`docs/governance/doctrines.md:120-194`) keeps the sovereign loop
 "always on, never needing declaration, for every phase" (line 131). It says "A sovereign default
 is never turned off" (line 175), and a declared paid platform "relays through the sovereign host
 rather than replacing it" (line 181). VISUAL_DESIGN has no sovereign producer. Its only

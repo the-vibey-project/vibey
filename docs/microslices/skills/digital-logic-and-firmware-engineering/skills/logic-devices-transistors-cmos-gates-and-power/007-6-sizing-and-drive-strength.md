@@ -1,7 +1,7 @@
 ---
 id: skill-6-sizing-and-drive-strength-36127acc66
 purpose: 6 sizing and drive strength
-source: src/vibey_tools/skills/plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
+source: plugins/digital-logic-and-firmware-engineering/skills/logic-devices-transistors-cmos-gates-and-power/SKILL.md
 requires: ["skill-5-static-cmos-gates-adb0daf92c"]
 links: ["skill-7-other-logic-families-2091a99b66"]
 ---

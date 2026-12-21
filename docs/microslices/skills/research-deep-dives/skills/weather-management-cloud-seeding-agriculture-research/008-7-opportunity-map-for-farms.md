@@ -1,7 +1,7 @@
 ---
 id: skill-7-opportunity-map-for-farms-47a8bae3f1
 purpose: 7 opportunity map for farms
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
+source: plugins/research-deep-dives/skills/weather-management-cloud-seeding-agriculture-research/SKILL.md
 requires: ["skill-6-risk-management-beyond-agronomy-8333f99432"]
 links: ["skill-8-how-to-evaluate-a-weather-management-vendor-or-program-95ffb527b5"]
 ---

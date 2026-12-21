@@ -1,7 +1,7 @@
 ---
 id: skill-12-multi-cloud-and-lock-in-45b76b10cb
 purpose: 12 multi cloud and lock in
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
+source: plugins/cloud-computing/skills/cloud-migration-sovereignty-and-ai-workloads/SKILL.md
 requires: ["skill-11-sovereignty-the-eu-data-act-and-egress-2a3eecc79a"]
 links: ["skill-13-ai-workloads-8cb59c9637"]
 ---

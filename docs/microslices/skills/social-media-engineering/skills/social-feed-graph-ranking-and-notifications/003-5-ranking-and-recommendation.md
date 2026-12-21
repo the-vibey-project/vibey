@@ -1,7 +1,7 @@
 ---
 id: skill-5-ranking-and-recommendation-b0c477387c
 purpose: 5 ranking and recommendation
-source: src/vibey_tools/skills/plugins/social-media-engineering/skills/social-feed-graph-ranking-and-notifications/SKILL.md
+source: plugins/social-media-engineering/skills/social-feed-graph-ranking-and-notifications/SKILL.md
 requires: ["skill-4-the-social-graph-6ddbd4cf5b"]
 links: ["skill-6-notifications-and-real-time-3d5c86bd57"]
 ---

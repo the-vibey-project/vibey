@@ -1,7 +1,7 @@
 ---
 id: skill-lakehouse-table-formats-f30ad0fde3
 purpose: lakehouse table formats
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/data-engineering/SKILL.md
+source: plugins/ai-and-data/skills/data-engineering/SKILL.md
 requires: ["skill-cloud-warehouse-cost-controls-033fdd1fa2"]
 links: ["skill-azure-databricks-optimization-f4f2302cc8"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-27-numbers-b27dd0ed80
 purpose: 27 numbers
-source: src/vibey_tools/skills/plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
+source: plugins/computer-peripherals-design-and-standards/skills/periph-reference/SKILL.md
 requires: ["skill-26-misconceptions-065e09cd61"]
 links: ["skill-28-sources-2f308513ef"]
 ---

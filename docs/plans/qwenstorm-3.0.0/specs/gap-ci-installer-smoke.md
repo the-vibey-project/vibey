@@ -2,7 +2,7 @@
 ci: `vibey install --check` and `vibey doctor` are smoke-tested on Arch Linux and macOS
 
 ## Why
-8.h (`src/vibey_tools/gh/docs/doctrines.md:326-333`) says the installer serves both default OSes.
+8.h (`docs/governance/doctrines.md:326-333`) says the installer serves both default OSes.
 The operator's standard is "the installer installs everything a developer needs on Arch and
 macOS". The installer lanes test only against faked package managers (`issue-audit/gaps.md` F5).
 Nothing proves that the real host detection, the catalogue resolution and the doctor lines run

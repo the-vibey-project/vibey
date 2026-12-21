@@ -1,7 +1,7 @@
 ---
 id: skill-1-what-it-actually-is-aa07846846
 purpose: 1 what it actually is
-source: src/vibey_tools/skills/plugins/money-on-the-internet/skills/money-stripe/SKILL.md
+source: plugins/money-on-the-internet/skills/money-stripe/SKILL.md
 requires: []
 links: ["skill-2-core-api-mechanics-durable-f081efc547"]
 ---

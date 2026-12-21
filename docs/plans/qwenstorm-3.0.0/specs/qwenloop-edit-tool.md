@@ -3,8 +3,8 @@ feat(qwenloop): an edit_file tool, and write_file refuses to gut an existing fil
 
 ## Why
 qwenloop gives the model three tools: read_file, write_file, shell
-(src/vibey_runners/qwen/src/qwenloop/infrastructure/inference.py:441-490, executed by
-src/vibey_runners/qwen/src/qwenloop/infrastructure/tools.py `SandboxTools.execute`). `write_file`
+(src/vibey/infrastructure/qwenloop/inference.py:441-490, executed by
+src/vibey/infrastructure/qwenloop/tools.py `SandboxTools.execute`). `write_file`
 replaces the whole file, and its description ("Write UTF-8 text to a file") does not say so. On
 2026-09-22 a storm lane asked to add tests rewrote tests/cli/test_sovereign_provider_options.py and
 deleted 450 of its 468 lines. A small local model cannot reliably reproduce a large file byte-for-byte;
@@ -25,7 +25,7 @@ it needs a targeted edit.
 3. Tool descriptions say what each does: write_file "Create a file, or REPLACE an existing file's
    entire content"; edit_file "Replace one exact occurrence of old_string with new_string in an
    existing file — use this for changes to existing files".
-4. The prompt strings that list the tools (src/vibey_runners/qwen/src/qwenloop/application/runner.py
+4. The prompt strings that list the tools (src/vibey/application/qwenloop/runner.py
    lines ~30, ~36, ~312) name edit_file, and runner.py:218 counts edit_file as a progress tool.
 
 ## Where to change
@@ -47,7 +47,7 @@ it needs a targeted edit.
 - tests/test_runner.py: an edit_file call counts as progress.
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_runners/qwen
+    cd src/vibey/domain/qwenloop
     python -m pytest -q -p no:cacheprovider
     python -m mypy --strict src/qwenloop
     cd ../../.. && uv run ruff check . && uv run ruff format --check .

@@ -1,7 +1,7 @@
 ---
 id: skill-husband-s-operational-discipline-9c726b632d
 purpose: husband s operational discipline
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/sacrificial-male-headship/SKILL.md
+source: plugins/christian-marriage-and-family/skills/sacrificial-male-headship/SKILL.md
 requires: ["skill-core-doctrinal-principles-4cc0cacd95"]
 links: []
 ---

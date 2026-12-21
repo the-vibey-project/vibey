@@ -1,7 +1,7 @@
 ---
 id: skill-26-numbers-and-dates-8b38593c95
 purpose: 26 numbers and dates
-source: src/vibey_tools/skills/plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
+source: plugins/banking-swift-and-payment-networks/skills/banking-reference/SKILL.md
 requires: ["skill-25-misconceptions-bdb71ebae5"]
 links: ["skill-27-sources-2cd2839ae9"]
 ---

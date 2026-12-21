@@ -1,7 +1,7 @@
 ---
 id: skill-15-tropical-b5c1521f0f
 purpose: 15 tropical
-source: src/vibey_tools/skills/plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
+source: plugins/survival-skills/skills/survival-environments-cold-desert-tropical-water-and-urban/SKILL.md
 requires: ["skill-14-desert-adda0f813d"]
 links: ["skill-16-water-and-maritime-c2cc932c7d"]
 ---

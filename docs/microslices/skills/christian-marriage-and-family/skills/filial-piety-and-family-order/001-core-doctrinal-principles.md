@@ -1,7 +1,7 @@
 ---
 id: skill-core-doctrinal-principles-91ff1c02cc
 purpose: core doctrinal principles
-source: src/vibey_tools/skills/plugins/christian-marriage-and-family/skills/filial-piety-and-family-order/SKILL.md
+source: plugins/christian-marriage-and-family/skills/filial-piety-and-family-order/SKILL.md
 requires: []
 links: ["skill-practical-family-protocols-ab7f97d044"]
 ---

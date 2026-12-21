@@ -1,7 +1,7 @@
 ---
 id: skill-using-metrics-to-identify-systemic-problems-not-blame-61171d686b
 purpose: using metrics to identify systemic problems not blame
-source: src/vibey_tools/skills/plugins/agile-delivery/skills/engineering-metrics/SKILL.md
+source: plugins/agile-delivery/skills/engineering-metrics/SKILL.md
 requires: ["skill-common-metrics-anti-patterns-181b0db09f"]
 links: ["skill-reliability-as-the-fifth-dora-metric-7c66b5facd"]
 ---

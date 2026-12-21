@@ -1,7 +1,7 @@
 ---
 id: skill-13-what-makes-a-polymer-edee7125c5
 purpose: 13 what makes a polymer
-source: src/vibey_tools/skills/plugins/organic-chemistry-and-plastics-engineering/skills/chem-polymers-polymerization-molecular-weight-and-morphology/SKILL.md
+source: plugins/organic-chemistry-and-plastics-engineering/skills/chem-polymers-polymerization-molecular-weight-and-morphology/SKILL.md
 requires: []
 links: ["skill-14-polymerization-d88caf3c63"]
 ---

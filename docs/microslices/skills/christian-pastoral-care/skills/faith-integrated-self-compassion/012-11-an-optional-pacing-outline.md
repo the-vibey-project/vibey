@@ -1,7 +1,7 @@
 ---
 id: skill-11-an-optional-pacing-outline-d4ec83ebe2
 purpose: 11 an optional pacing outline
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-10-how-this-goes-wrong-pastoral-failure-modes-37bb9cf2d4"]
 links: ["skill-12-quick-reference-8084b532c6"]
 ---

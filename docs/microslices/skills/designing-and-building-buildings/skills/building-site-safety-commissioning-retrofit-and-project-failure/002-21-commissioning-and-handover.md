@@ -1,7 +1,7 @@
 ---
 id: skill-21-commissioning-and-handover-693df8d090
 purpose: 21 commissioning and handover
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-site-safety-commissioning-retrofit-and-project-failure/SKILL.md
 requires: ["skill-20-site-safety-2845c13d88"]
 links: ["skill-22-existing-buildings-and-retrofit-5930ed3515"]
 ---

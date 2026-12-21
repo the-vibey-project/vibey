@@ -1,7 +1,7 @@
 ---
 id: skill-6-codes-and-standards-2dcfeec8a1
 purpose: 6 codes and standards
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-codes-licensure-failure-analysis-and-construction/SKILL.md
 requires: []
 links: ["skill-7-licensure-and-liability-bcfb07bea8"]
 ---

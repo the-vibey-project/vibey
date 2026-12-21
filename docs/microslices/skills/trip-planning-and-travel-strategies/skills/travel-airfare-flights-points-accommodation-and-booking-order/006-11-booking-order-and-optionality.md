@@ -1,7 +1,7 @@
 ---
 id: skill-11-booking-order-and-optionality-eb16e63e22
 purpose: 11 booking order and optionality
-source: src/vibey_tools/skills/plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
+source: plugins/trip-planning-and-travel-strategies/skills/travel-airfare-flights-points-accommodation-and-booking-order/SKILL.md
 requires: ["skill-10-ground-transport-b7eb88792e"]
 links: []
 ---

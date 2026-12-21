@@ -1,7 +1,7 @@
 ---
 id: skill-3-concurrency-in-the-kernel-842823dc4c
 purpose: 3 concurrency in the kernel
-source: src/vibey_tools/skills/plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
+source: plugins/os-development-kernel-shell/skills/linux-kernel-architecture-and-code/SKILL.md
 requires: ["skill-2-writing-kernel-code-edeffd33b4"]
 links: []
 ---

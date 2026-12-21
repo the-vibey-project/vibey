@@ -1,7 +1,7 @@
 ---
 id: skill-11-operations-53aac4f13c
 purpose: 11 operations
-source: src/vibey_tools/skills/plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
+source: plugins/dns-domains-and-naming-systems/skills/dns-attacks-dnssec-encrypted-dns-and-operations/SKILL.md
 requires: ["skill-10-modern-extensions-43b4004523"]
 links: ["skill-12-dns-as-infrastructure-b30deaa498"]
 ---

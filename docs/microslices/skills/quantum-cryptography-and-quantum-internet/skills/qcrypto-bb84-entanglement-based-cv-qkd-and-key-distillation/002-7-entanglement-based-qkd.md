@@ -1,7 +1,7 @@
 ---
 id: skill-7-entanglement-based-qkd-1df6061027
 purpose: 7 entanglement based qkd
-source: src/vibey_tools/skills/plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-bb84-entanglement-based-cv-qkd-and-key-distillation/SKILL.md
+source: plugins/quantum-cryptography-and-quantum-internet/skills/qcrypto-bb84-entanglement-based-cv-qkd-and-key-distillation/SKILL.md
 requires: ["skill-6-bb84-d8ee64094a"]
 links: ["skill-8-continuous-variable-qkd-b7ea6427bd"]
 ---

@@ -12,7 +12,7 @@ requires "The repair ranking is the gradient, not a heuristic list".
 
 The tree holds two unreconciled halves (integration clone, verified):
 - `vibey-gh estimate` refuses: "φ is unspecified ... so nothing here computes `T(o)` or the repair
-  gradient" (`src/vibey_tools/gh/vibey_gh/feasibility.py:31-33`), and its report says so
+  gradient" (`src/vibey/infrastructure/gh/feasibility.py:31-33`), and its report says so
   (`REPAIR_REASON`, `vibey_gh/estimate_report.py:46-50`; `"repair": {"ranking": None, ...}` at `:118`).
 - `vibey-gh forecast` applies a *configured*, unfitted φ: `PhiConfig` (`vibey_gh/delivery_estimate.py:288-305`),
   `φ_i = ((1-floor)/max(x_i-floor, ε))^exponent` (`:534-541`), multiplied into the time band
@@ -24,13 +24,13 @@ The tree holds two unreconciled halves (integration clone, verified):
   "materials measured: 0/18" (`docs/estimate.md:14-16`).
 
 This is a real design gap, not an operator question, so it is a spike. Sub-doctrines that bind the
-answer: 8.g (`src/vibey_tools/gh/docs/doctrines.md:316-324`, measurements drive defaults "never from
+answer: 8.g (`docs/governance/doctrines.md:316-324`, measurements drive defaults "never from
 assumption"), 10.f (`doctrines.md:419`, "no gradient yet" until evidence exists), 10 (`doctrines.md:371-383`)
 and 10.d (`doctrines.md:395-410`, an impossible job names its coordinate first), 7.c
 (`doctrines.md:82-91`, every graded run in the ledger), 10.e (`doctrines.md:417`, one estimator and
 one φ, never two), 12.c (`doctrines.md:455`, N and the regression's constants are keys), and 9.c
 (`doctrines.md:351`, a claim of convergence needs evidence). vibey-gh stays stdlib-only
-(`src/vibey_tools/gh/pyproject.toml:30`).
+(`pyproject.toml:30`).
 
 The deliverable is one draft ADR. No code changes.
 

@@ -1,7 +1,7 @@
 ---
 id: skill-1-architecture-versus-microarchitecture-72f3eeb537
 purpose: 1 architecture versus microarchitecture
-source: src/vibey_tools/skills/plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
+source: plugins/microarchitecture-and-memory-systems/skills/uarch-pipelining-out-of-order-branch-prediction-and-simd/SKILL.md
 requires: ["skill-0-routing-b4a4d73e5f"]
 links: ["skill-2-pipelining-6ffdd3e794"]
 ---

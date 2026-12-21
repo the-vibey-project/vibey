@@ -1,7 +1,7 @@
 ---
 id: skill-16-the-canon-problem-c9722989a3
 purpose: 16 the canon problem
-source: src/vibey_tools/skills/plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
+source: plugins/art-theory-fundamentals/skills/art-history-modernism-and-the-canon/SKILL.md
 requires: ["skill-15-modernism-to-contemporary-ae8edd730e"]
 links: []
 ---

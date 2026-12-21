@@ -1,7 +1,7 @@
 ---
 id: skill-failure-modes-ccf75d76bf
 purpose: failure modes
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
+source: plugins/loving-people-well/skills/memory-and-tracking/SKILL.md
 requires: ["skill-operational-checklist-1139ba172a"]
 links: []
 ---

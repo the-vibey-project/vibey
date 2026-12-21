@@ -1,7 +1,7 @@
 ---
 id: skill-17-currency-snapshot-verified-august-2026-8f7cddb53f
 purpose: 17 currency snapshot verified august 2026
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-reference/SKILL.md
 requires: ["skill-16-contested-questions-578663929e"]
 links: ["skill-18-resources-2205de41e0"]
 ---

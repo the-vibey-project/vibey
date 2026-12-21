@@ -1,7 +1,7 @@
 ---
 id: skill-14-logistics-906bf26ba2
 purpose: 14 logistics
-source: src/vibey_tools/skills/plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
+source: plugins/military-science-and-national-defence/skills/mil-force-structure-logistics-doctrine-intel-and-procurement/SKILL.md
 requires: ["skill-13-force-structure-5266be8997"]
 links: ["skill-15-doctrine-and-institutional-learning-c13fc9e7c5"]
 ---

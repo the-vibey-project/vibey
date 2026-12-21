@@ -1,7 +1,7 @@
 ---
 id: skill-vs-code-and-ide-extensions-2d327eb8f9
 purpose: vs code and ide extensions
-source: src/vibey_tools/skills/plugins/developer-experience/skills/devex-editor-and-desktop-surfaces/SKILL.md
+source: plugins/developer-experience/skills/devex-editor-and-desktop-surfaces/SKILL.md
 requires: []
 links: ["skill-desktop-apps-e2ccf3b1e8"]
 ---

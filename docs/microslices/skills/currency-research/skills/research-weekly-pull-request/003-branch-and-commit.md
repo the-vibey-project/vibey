@@ -1,7 +1,7 @@
 ---
 id: skill-branch-and-commit-bdefcd18d1
 purpose: branch and commit
-source: src/vibey_tools/skills/plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
+source: plugins/currency-research/skills/research-weekly-pull-request/SKILL.md
 requires: ["skill-when-nothing-changed-3430f94e37"]
 links: ["skill-the-pull-request-body-3b66f6bf25"]
 ---

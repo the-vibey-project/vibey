@@ -10,7 +10,7 @@ M3, lines 639-642). In `.claude/skills/vibey-quality-gates/SKILL.md`:
   `harness-T28-route-flip`'s T18, the push sends one harness request carrying the four gates);
 - `:139` says `ci.yml` "runs seven jobs", and `:146` says `gates` runs "against a `postgres:17`
   service", with no word of `gates (Arch Linux)` or `gates (macOS)` (8.h,
-  `src/vibey_tools/gh/docs/doctrines.md:326-333`; `gap-ci-arch-gates`, `gap-ci-macos-gates`);
+  `docs/governance/doctrines.md:326-333`; `gap-ci-arch-gates`, `gap-ci-macos-gates`);
 - `:151` says `cluster-smoke` has "four cluster contracts". At HEAD `4317cff6` it already has
   five (`.github/workflows/ci.yml:904-993`), and `chart-operator-forgejo-p1`/`-p2` and
   `rmq-r32-ci-rabbitmq` add more (`specs/chart-operator-forgejo-p2.md` "For the docs wave").

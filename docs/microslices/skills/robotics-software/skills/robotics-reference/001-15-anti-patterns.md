@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-87eeba3c05
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/robotics-software/skills/robotics-reference/SKILL.md
+source: plugins/robotics-software/skills/robotics-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-e9b03d7d84"]
 ---

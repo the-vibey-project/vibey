@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-eb011c3bf1
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/package-manager-development/skills/package-manager-reference/SKILL.md
+source: plugins/package-manager-development/skills/package-manager-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-29c2831a7b"]
 ---

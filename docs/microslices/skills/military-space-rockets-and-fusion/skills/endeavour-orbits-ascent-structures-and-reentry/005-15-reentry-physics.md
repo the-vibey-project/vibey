@@ -1,7 +1,7 @@
 ---
 id: skill-15-reentry-physics-c14a072dcf
 purpose: 15 reentry physics
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-orbits-ascent-structures-and-reentry/SKILL.md
 requires: ["skill-14-guidance-and-control-c3e724f2f2"]
 links: ["skill-16-failure-physics-and-normalization-of-deviance-19616a3876"]
 ---

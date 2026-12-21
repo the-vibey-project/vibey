@@ -219,7 +219,7 @@ These are the `tools` and `tools-lint` commands, verbatim:
 
 ```bash
 # vibey-gh (CI: Python 3.12, 3.13, 3.14; 100% branch floor in its own addopts)
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 pip install -e ".[dev]"
 python -m pytest -q
 python -m black --check vibey_gh test
@@ -227,18 +227,18 @@ isort --check-only vibey_gh test
 python -m mypy vibey_gh
 
 # vibey-skills (CI: Python 3.12, 3.13, 3.14)
-cd src/vibey_tools/skills
+cd src/vibey/infrastructure/skills
 pip install -e .
 python3 tools/validate_manifests.py && python3 tools/check_links.py \
   && PYTHONPATH=src python3 -m unittest discover -s tests
 
 # vibey-bootstrap (CI: Python 3.12, 3.13, 3.14). It imports vibey_gh, so install that first.
-cd src/vibey_tools/bootstrap
+cd src/vibey/infrastructure/bootstrap
 pip install -e ../gh && pip install -e ".[test,all]"
 pytest test/ -m "not integration" --cov=vibey_bootstrap --cov-report=term
 
 # claudeloop (CI: Python 3.12, 3.13, 3.14 -- the common library floor)
-cd src/vibey_runners/claude
+cd src/vibey/domain/claudeloop
 pip install -e ../common && pip install -e ".[dev]"
 pytest tests/domain --cov=claudeloop.domain --cov-branch --cov-report=term-missing --cov-fail-under=100
 pytest tests/application --cov=claudeloop.application --cov-branch --cov-report=term-missing --cov-fail-under=100
@@ -246,7 +246,7 @@ pytest tests/infrastructure -n auto --maxprocesses=8 --cov=claudeloop.infrastruc
 pytest tests/cli -n auto --maxprocesses=8 --cov=claudeloop.cli --cov-branch --cov-report=term-missing --cov-fail-under=100
 
 # codexloop (CI: Python 3.12, 3.13).
-cd src/vibey_runners/codex
+cd src/vibey/domain/codexloop
 pip install -e ../common && pip install -e ".[dev]"
 pytest -q --cov=codexloop --cov-branch --cov-report=
 coverage report --include='src/codexloop/domain/*' --fail-under=100
@@ -255,7 +255,7 @@ coverage report --include='src/codexloop/infrastructure/*' --fail-under=100
 coverage report --include='src/codexloop/cli/*' --fail-under=100
 
 # qwenloop (CI: Python 3.12, 3.13, 3.14; its floor is already in its addopts)
-cd src/vibey_runners/qwen
+cd src/vibey/domain/qwenloop
 pip install -e ".[dev]"
 python -m pytest -q
 ```
@@ -274,7 +274,7 @@ test touches must also be reachable offline, or that floor fails. Where an index
 is reachable, ask for them by name:
 
 ```bash
-cd src/vibey_tools/gh
+cd src/vibey/infrastructure/gh
 VIBEY_GH_NETWORK_TESTS=1 python -m pytest -q -m network --no-cov
 ```
 

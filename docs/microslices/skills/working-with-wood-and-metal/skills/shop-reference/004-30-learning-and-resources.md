@@ -1,7 +1,7 @@
 ---
 id: skill-30-learning-and-resources-e62928e163
 purpose: 30 learning and resources
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
 requires: ["skill-29-numbers-8975cdc264"]
 links: ["skill-31-quick-reference-9eb7df8c0d"]
 ---

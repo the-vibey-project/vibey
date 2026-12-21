@@ -1,7 +1,7 @@
 ---
 id: skill-10-briar-the-no-network-messenger-in-maintenance-mode-f7995e5b83
 purpose: 10 briar the no network messenger in maintenance mode
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-9-xmpp-omemo-the-original-federation-quietly-maintained-a2f7ebb1a2"]
 links: ["skill-11-delta-chat-email-as-the-federated-mesh-aa27176352"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-guardrail-architectures-ddc15ef222
 purpose: guardrail architectures
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-output-sanitization-llm05-2025-improper-output-handling-dbb59d9f40"]
 links: ["skill-rag-security-llm08-2025-f3c5605bc9"]
 ---

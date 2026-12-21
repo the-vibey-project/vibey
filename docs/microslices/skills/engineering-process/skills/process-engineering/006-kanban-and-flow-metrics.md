@@ -1,7 +1,7 @@
 ---
 id: skill-kanban-and-flow-metrics-321305dfed
 purpose: kanban and flow metrics
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-scrum-2020-scrum-guide-a69b0172b4"]
 links: ["skill-scaled-agile-frameworks-edbccdb1f5"]
 ---

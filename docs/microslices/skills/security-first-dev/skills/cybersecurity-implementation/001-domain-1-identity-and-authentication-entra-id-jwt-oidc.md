@@ -1,7 +1,7 @@
 ---
 id: skill-domain-1-identity-and-authentication-entra-id-jwt-oidc-0cdd0a0ea4
 purpose: domain 1 identity and authentication entra id jwt oidc
-source: src/vibey_tools/skills/plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
+source: plugins/security-first-dev/skills/cybersecurity-implementation/SKILL.md
 requires: []
 links: ["skill-domain-2-api-security-net-8-web-api-13c702198c"]
 ---

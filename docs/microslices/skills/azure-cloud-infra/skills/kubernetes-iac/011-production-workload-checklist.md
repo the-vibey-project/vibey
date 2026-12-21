@@ -1,7 +1,7 @@
 ---
 id: skill-production-workload-checklist-0c887abb40
 purpose: production workload checklist
-source: src/vibey_tools/skills/plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
+source: plugins/azure-cloud-infra/skills/kubernetes-iac/SKILL.md
 requires: ["skill-environment-promotion-pattern-176e8946c7"]
 links: ["skill-secret-management-options-334c62ddae"]
 ---

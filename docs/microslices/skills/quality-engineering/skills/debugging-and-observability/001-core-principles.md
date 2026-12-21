@@ -1,7 +1,7 @@
 ---
 id: skill-core-principles-37d12de589
 purpose: core principles
-source: src/vibey_tools/skills/plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
+source: plugins/quality-engineering/skills/debugging-and-observability/SKILL.md
 requires: []
 links: ["skill-part-1-the-debugging-mindset-and-process-712bb7067b"]
 ---

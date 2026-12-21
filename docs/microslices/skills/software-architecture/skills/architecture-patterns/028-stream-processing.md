@@ -1,7 +1,7 @@
 ---
 id: skill-stream-processing-772cdadbc0
 purpose: stream processing
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-etl-vs-elt-a0c0cb6803"]
 links: ["skill-lambda-vs-kappa-fcaa1ad17d"]
 ---

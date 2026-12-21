@@ -1,7 +1,7 @@
 ---
 id: skill-event-driven-vs-request-response-628cab3d73
 purpose: event driven vs request response
-source: src/vibey_tools/skills/plugins/software-architecture/skills/architecture-patterns/SKILL.md
+source: plugins/software-architecture/skills/architecture-patterns/SKILL.md
 requires: ["skill-platform-engineering-0f4864a139"]
 links: ["skill-make-vs-buy-vs-configure-083116781f"]
 ---

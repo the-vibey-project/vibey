@@ -95,21 +95,21 @@ def test_the_standalone_scope_is_the_historical_pattern_plus_this_module():
 
 
 def test_a_vendored_scope_is_anchored_at_self_source():
-    pattern = re.compile(GATE.scope_pattern(_config(self_source="src/vibey_tools/gh")))
+    pattern = re.compile(GATE.scope_pattern(_config(self_source="src/vibey/infrastructure/gh")))
     for admitted in (
         ".github/workflows/ci.yml",
-        "src/vibey_tools/gh/.github/workflows/automation-bootstrap.yml",
-        "src/vibey_tools/gh/vibey_gh/templates/workflows/automation-bootstrap.yml",
-        "src/vibey_tools/gh/vibey_gh/automation_bootstrap.py",
-        "src/vibey_tools/gh/vibey_gh/install.py",
-        "src/vibey_tools/gh/test/test_templates.py",
+        ".github/workflows/automation-bootstrap.yml",
+        "src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
+        "src/vibey/infrastructure/gh/automation_bootstrap.py",
+        "src/vibey/infrastructure/gh/install.py",
+        "tests/infrastructure/gh/test_templates.py",
     ):
         assert pattern.match(admitted), admitted
     for refused in (
         "vibey_gh/install.py",
         "test/test_templates.py",
-        "src/vibey_tools/gh/vibey_gh/install.pyc",
-        "src/vibey_tools/gh/vibey_gh/versioning.py",
+        "src/vibey/infrastructure/gh/install.pyc",
+        "src/vibey/infrastructure/gh/versioning.py",
         "src/vibey_tools/ghost/test/test_x.py",
         "src/vibey/cli/main.py",
     ):

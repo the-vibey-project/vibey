@@ -1,7 +1,7 @@
 ---
 id: skill-key-new-requirements-in-pci-dss-v4-0-a080aded5a
 purpose: key new requirements in pci dss v4 0
-source: src/vibey_tools/skills/plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
+source: plugins/compliance-frameworks/skills/pci-dss-v4/SKILL.md
 requires: ["skill-saq-selection-logic-77fc1baf16"]
 links: ["skill-scoping-cde-connected-systems-out-of-scope-d5a4044985"]
 ---

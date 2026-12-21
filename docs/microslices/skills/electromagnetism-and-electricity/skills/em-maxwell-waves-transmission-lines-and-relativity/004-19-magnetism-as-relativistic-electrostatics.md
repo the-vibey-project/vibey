@@ -1,7 +1,7 @@
 ---
 id: skill-19-magnetism-as-relativistic-electrostatics-b94cd43cbd
 purpose: 19 magnetism as relativistic electrostatics
-source: src/vibey_tools/skills/plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
+source: plugins/electromagnetism-and-electricity/skills/em-maxwell-waves-transmission-lines-and-relativity/SKILL.md
 requires: ["skill-18-transmission-lines-35c11fc111"]
 links: []
 ---

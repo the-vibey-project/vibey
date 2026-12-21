@@ -2,7 +2,7 @@
   {
     "id": "skill-20-how-groups-actually-work-dc25fac0ff",
     "purpose": "20 how groups actually work",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/001-20-how-groups-actually-work.md",
     "requires": [],
     "links": [
@@ -12,7 +12,7 @@
   {
     "id": "skill-21-building-a-community-04633c3c81",
     "purpose": "21 building a community",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/002-21-building-a-community.md",
     "requires": [
       "skill-20-how-groups-actually-work-dc25fac0ff"
@@ -24,7 +24,7 @@
   {
     "id": "skill-22-facilitation-dddff58dd4",
     "purpose": "22 facilitation",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/003-22-facilitation.md",
     "requires": [
       "skill-21-building-a-community-04633c3c81"
@@ -36,7 +36,7 @@
   {
     "id": "skill-23-organizing-and-mobilizing-72eb493acf",
     "purpose": "23 organizing and mobilizing",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/004-23-organizing-and-mobilizing.md",
     "requires": [
       "skill-22-facilitation-dddff58dd4"
@@ -48,7 +48,7 @@
   {
     "id": "skill-24-volunteers-and-burnout-e1886be082",
     "purpose": "24 volunteers and burnout",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/005-24-volunteers-and-burnout.md",
     "requires": [
       "skill-23-organizing-and-mobilizing-72eb493acf"
@@ -60,7 +60,7 @@
   {
     "id": "skill-25-community-conflict-2e7a1f8f26",
     "purpose": "25 community conflict",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/006-25-community-conflict.md",
     "requires": [
       "skill-24-volunteers-and-burnout-e1886be082"
@@ -72,7 +72,7 @@
   {
     "id": "skill-26-communication-difference-815cf153a0",
     "purpose": "26 communication difference",
-    "source": "src/vibey_tools/skills/plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
+    "source": "plugins/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/SKILL.md",
     "output": "docs/microslices/skills/speaking-influence-and-community/skills/speaking-groups-community-facilitation-organizing-and-conflict/007-26-communication-difference.md",
     "requires": [
       "skill-25-community-conflict-2e7a1f8f26"

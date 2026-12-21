@@ -1,7 +1,7 @@
 ---
 id: skill-cross-cutting-9dec0f69b3
 purpose: cross cutting
-source: src/vibey_tools/skills/plugins/mobile-development/skills/mobile-react-native/SKILL.md
+source: plugins/mobile-development/skills/mobile-react-native/SKILL.md
 requires: ["skill-re-platform-off-app-center-retired-march-31-2025-9a1ae5aec4"]
 links: []
 ---

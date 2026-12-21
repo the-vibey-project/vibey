@@ -1474,9 +1474,9 @@
       "value": 32768,
       "unit": "tokens",
       "status": "declared",
-      "method": "read `^\\s+context_window:\\s*int\\s*=\\s*([\\d_]+)` from src/vibey_runners/qwen/src/qwenloop/domain/config.py",
+      "method": "read `^\\s+context_window:\\s*int\\s*=\\s*([\\d_]+)` from src/vibey/domain/qwenloop/config.py",
       "measured_at": "2026-10-26T14:26:13.837Z",
-      "source": "src/vibey_runners/qwen/src/qwenloop/domain/config.py",
+      "source": "src/vibey/domain/qwenloop/config.py",
       "cadence": "weekly"
     },
     {

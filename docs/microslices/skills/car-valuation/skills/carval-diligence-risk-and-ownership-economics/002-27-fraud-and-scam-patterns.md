@@ -1,7 +1,7 @@
 ---
 id: skill-27-fraud-and-scam-patterns-f184046b16
 purpose: 27 fraud and scam patterns
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
+source: plugins/car-valuation/skills/carval-diligence-risk-and-ownership-economics/SKILL.md
 requires: ["skill-26-pre-purchase-inspection-history-and-verification-7c3958e0c1"]
 links: ["skill-28-ownership-economics-67f7c5c5b2"]
 ---

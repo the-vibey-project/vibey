@@ -1,7 +1,7 @@
 ---
 id: skill-10-spread-spectrum-bdef21050d
 purpose: 10 spread spectrum
-source: src/vibey_tools/skills/plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
+source: plugins/radio-technology-for-software-devs/skills/radio-spread-spectrum-ofdm-access-and-sdr/SKILL.md
 requires: []
 links: ["skill-11-ofdm-fbc6424340"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-known-limitations-and-gotchas-eea0d53e7f
 purpose: known limitations and gotchas
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
+source: plugins/devsecops-cicd/skills/bitbucket-azure/SKILL.md
 requires: ["skill-comparison-bitbucket-vs-github-actions-vs-azure-devops-f249455729"]
 links: ["skill-security-scanning-integration-3b88587eb7"]
 ---

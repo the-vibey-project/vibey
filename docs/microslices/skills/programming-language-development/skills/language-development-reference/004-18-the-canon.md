@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-3e50e94c77
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/programming-language-development/skills/language-development-reference/SKILL.md
+source: plugins/programming-language-development/skills/language-development-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-195d089bbe"]
 links: ["skill-19-quick-reference-5c320698b3"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-overview-bbf422dafd
 purpose: overview
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
+source: plugins/loving-people-well/skills/time-cadence-and-rest/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-105cf5028d"]
 ---

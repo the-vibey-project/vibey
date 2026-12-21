@@ -1,7 +1,7 @@
 ---
 id: skill-1-earth-structure-and-plate-tectonics-f8e1f2696a
 purpose: 1 earth structure and plate tectonics
-source: src/vibey_tools/skills/plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
+source: plugins/geoscience/skills/geo-earth-structure-tectonics-rocks-and-deep-time/SKILL.md
 requires: ["skill-0-routing-8e28e88eac"]
 links: ["skill-2-minerals-and-rocks-94912e4ba5"]
 ---

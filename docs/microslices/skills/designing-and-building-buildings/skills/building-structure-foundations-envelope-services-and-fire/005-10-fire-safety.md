@@ -1,7 +1,7 @@
 ---
 id: skill-10-fire-safety-017bde5e0a
 purpose: 10 fire safety
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-structure-foundations-envelope-services-and-fire/SKILL.md
 requires: ["skill-9-building-services-a28f047f8d"]
 links: []
 ---

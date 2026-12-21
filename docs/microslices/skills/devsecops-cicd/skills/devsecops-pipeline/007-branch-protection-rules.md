@@ -1,7 +1,7 @@
 ---
 id: skill-branch-protection-rules-a96e1c9d00
 purpose: branch protection rules
-source: src/vibey_tools/skills/plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
+source: plugins/devsecops-cicd/skills/devsecops-pipeline/SKILL.md
 requires: ["skill-secrets-management-no-hardcoded-credentials-121c3aa354"]
 links: ["skill-reusable-security-workflow-pattern-66034e170e"]
 ---

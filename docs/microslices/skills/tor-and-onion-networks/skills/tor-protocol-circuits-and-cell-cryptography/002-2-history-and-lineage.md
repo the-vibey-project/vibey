@@ -1,7 +1,7 @@
 ---
 id: skill-2-history-and-lineage-c8a8e66c92
 purpose: 2 history and lineage
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
 requires: ["skill-1-what-tor-is-what-it-promises-and-what-it-does-not-5471d94b00"]
 links: ["skill-3-the-core-protocol-cells-circuits-and-the-telescoping-handshake-a8a916a770"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-4-rendering-c027ccd260
 purpose: 4 rendering
-source: src/vibey_tools/skills/plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
+source: plugins/video-game-development/skills/game-rendering-physics-animation-and-audio/SKILL.md
 requires: []
 links: ["skill-5-physics-and-collision-feecf85642"]
 ---

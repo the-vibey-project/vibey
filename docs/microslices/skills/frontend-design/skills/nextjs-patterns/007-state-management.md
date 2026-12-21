@@ -1,7 +1,7 @@
 ---
 id: skill-state-management-581ec0a9f1
 purpose: state management
-source: src/vibey_tools/skills/plugins/frontend-design/skills/nextjs-patterns/SKILL.md
+source: plugins/frontend-design/skills/nextjs-patterns/SKILL.md
 requires: ["skill-mutations-server-actions-70ef777b38"]
 links: ["skill-authentication-bac6dacddc"]
 ---

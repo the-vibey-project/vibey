@@ -1,7 +1,7 @@
 ---
 id: skill-2-nodes-and-clients-c48cfe2369
 purpose: 2 nodes and clients
-source: src/vibey_tools/skills/plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
+source: plugins/cryptocurrency-development/skills/blockchain-protocol-layer/SKILL.md
 requires: ["skill-1-the-protocol-layer-a8e23e2532"]
 links: ["skill-3-protocol-upgrades-and-the-eip-process-5b33abdf25"]
 ---

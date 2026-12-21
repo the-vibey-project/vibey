@@ -1,7 +1,7 @@
 ---
 id: skill-classical-ml-tabular-data-44244ce7bd
 purpose: classical ml tabular data
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
+source: plugins/ai-and-data/skills/ai-ml-landscape/SKILL.md
 requires: ["skill-reasoning-models-test-time-compute-68e64b76c1"]
 links: ["skill-mathematical-foundations-c6ba07b729"]
 ---

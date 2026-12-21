@@ -1,7 +1,7 @@
 ---
 id: skill-financial-context-why-principles-violations-are-expensive-8a52bf8367
 purpose: financial context why principles violations are expensive
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-modern-framework-updates-2024-2026-358ff98161"]
 links: ["skill-building-the-mental-model-the-threat-landscape-b0d2fc1d3e"]
 ---

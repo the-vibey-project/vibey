@@ -1,7 +1,7 @@
 ---
 id: skill-17-discipleship-the-discipleship-process-and-spiritual-disciplines-53a2ab1c5d
 purpose: 17 discipleship the discipleship process and spiritual disciplines
-source: src/vibey_tools/skills/plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
+source: plugins/evangelism-apologetics-and-church-planting/skills/ministry-teaching-and-discipleship/SKILL.md
 requires: ["skill-16-small-groups-facilitation-and-questioning-d67ddd5c63"]
 links: ["skill-18-teaching-that-works-with-how-people-learn-8c25381e9b"]
 ---

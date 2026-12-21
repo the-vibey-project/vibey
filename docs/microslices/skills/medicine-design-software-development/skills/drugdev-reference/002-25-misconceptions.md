@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-96b1a13ef9
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
+source: plugins/medicine-design-software-development/skills/drugdev-reference/SKILL.md
 requires: ["skill-24-what-s-live-verified-august-2026-1fd225292a"]
 links: ["skill-26-numbers-9523322014"]
 ---

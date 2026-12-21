@@ -1,7 +1,7 @@
 ---
 id: skill-8-routes-to-chaos-d4c54ac808
 purpose: 8 routes to chaos
-source: src/vibey_tools/skills/plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
+source: plugins/chaos-theory/skills/chaos-logistic-map-lyapunov-and-attractors/SKILL.md
 requires: ["skill-7-strange-attractors-4af5da0741"]
 links: []
 ---

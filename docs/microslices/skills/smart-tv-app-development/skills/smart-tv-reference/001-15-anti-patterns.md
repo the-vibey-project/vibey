@@ -1,7 +1,7 @@
 ---
 id: skill-15-anti-patterns-0b2cd95d56
 purpose: 15 anti patterns
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-reference/SKILL.md
 requires: []
 links: ["skill-16-contested-questions-655fd56384"]
 ---

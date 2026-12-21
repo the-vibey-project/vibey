@@ -1,7 +1,7 @@
 ---
 id: skill-1-catholic-deuterocanonical-wisdom-the-book-of-sirach-ecclesiasticus-07882de2ba
 purpose: 1 catholic deuterocanonical wisdom the book of sirach ecclesiasticus
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
+source: plugins/individual-social-philosophy/skills/theological-and-historical-sources/SKILL.md
 requires: []
 links: ["skill-2-catholic-scholasticism-and-monasticism-aquinas-and-aelred-eb10d63c40"]
 ---

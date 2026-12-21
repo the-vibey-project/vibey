@@ -1,7 +1,7 @@
 ---
 id: skill-the-empirical-reality-what-the-evidence-actually-supports-f4e1511c18
 purpose: the empirical reality what the evidence actually supports
-source: src/vibey_tools/skills/plugins/engineering-process/skills/process-engineering/SKILL.md
+source: plugins/engineering-process/skills/process-engineering/SKILL.md
 requires: ["skill-cynefin-framework-the-meta-framework-for-method-selection-a013cc0b4b"]
 links: ["skill-agile-foundations-ec9f1a0149"]
 ---

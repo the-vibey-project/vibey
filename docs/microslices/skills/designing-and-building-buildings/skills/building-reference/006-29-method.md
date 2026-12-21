@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-f4e1cc7f32
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-28-quick-reference-29fa2d1eba"]
 links: []
 ---

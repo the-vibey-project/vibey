@@ -1,7 +1,7 @@
 ---
 id: skill-18-the-canon-8ee59aa692
 purpose: 18 the canon
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-development-reference/SKILL.md
+source: plugins/web-browser-development/skills/browser-development-reference/SKILL.md
 requires: ["skill-17-currency-snapshot-verified-august-2026-b66e4fe7f9"]
 links: ["skill-19-quick-reference-184e7caa88"]
 ---

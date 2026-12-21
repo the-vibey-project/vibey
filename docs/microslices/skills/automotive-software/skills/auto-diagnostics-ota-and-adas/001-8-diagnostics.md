@@ -1,7 +1,7 @@
 ---
 id: skill-8-diagnostics-d0352fede1
 purpose: 8 diagnostics
-source: src/vibey_tools/skills/plugins/automotive-software/skills/auto-diagnostics-ota-and-adas/SKILL.md
+source: plugins/automotive-software/skills/auto-diagnostics-ota-and-adas/SKILL.md
 requires: []
 links: ["skill-9-flashing-and-ota-0e162e1b01"]
 ---

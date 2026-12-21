@@ -1,7 +1,7 @@
 ---
 id: skill-24-wastewater-treatment-461900d026
 purpose: 24 wastewater treatment
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-wastewater-and-waste-management/SKILL.md
 requires: []
 links: ["skill-25-the-waste-hierarchy-dd915140c7"]
 ---

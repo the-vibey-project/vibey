@@ -1,7 +1,7 @@
 ---
 id: skill-22-turbulence-294ce32103
 purpose: 22 turbulence
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-dimensional-analysis-flows-turbulence-and-turbomachinery/SKILL.md
 requires: ["skill-21-external-flow-and-drag-ab5dfc5de8"]
 links: ["skill-23-compressible-flow-e6a1406c98"]
 ---

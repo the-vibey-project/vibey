@@ -2,7 +2,7 @@
 ops: the operator's open rulings for 3.0.0 (8.a–8.h, 10.b, 12.c, and the decisions lanes wait on)
 
 ## Why
-The Constitution's Article II.3 (`src/vibey_tools/gh/docs/constitution.md:67-84`) says "a
+The Constitution's Article II.3 (`docs/governance/constitution.md:67-84`) says "a
 machine may draft, a human ratifies". Sub-doctrine 12.b and ADR-0020 say a governing rule is a
 ratified sub-doctrine or is not a rule. The gap audit found canon/code conflicts and
 design choices that no lane may settle by itself (`issue-audit/gaps.md` N4, lines 730-741), and

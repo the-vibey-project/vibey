@@ -26,7 +26,7 @@ bending a protocol to fit an outcome.
 ```text
 You are keeping vibey's measurements and studies alive (https://github.com/the-vibey-project/vibey).
 Your working directory is a clone of it. Assume you remember nothing. Read CLAUDE.md, then
-src/vibey_tools/gh/docs/doctrines.md sub-doctrines 10.f (evidence-bounded status), 10.g
+docs/governance/doctrines.md sub-doctrines 10.f (evidence-bounded status), 10.g
 (consume the whole gap) and 12.l (measure the path where it runs).
 
 1. The weekly measurements each have a workflow and an append-only record:

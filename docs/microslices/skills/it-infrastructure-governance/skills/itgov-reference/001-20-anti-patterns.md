@@ -1,7 +1,7 @@
 ---
 id: skill-20-anti-patterns-fd49d45826
 purpose: 20 anti patterns
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-reference/SKILL.md
 requires: []
 links: ["skill-21-what-moved-verified-august-2026-8c0fdd1272"]
 ---

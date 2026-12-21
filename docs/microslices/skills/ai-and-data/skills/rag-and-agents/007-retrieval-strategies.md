@@ -1,7 +1,7 @@
 ---
 id: skill-retrieval-strategies-21e8cb5c41
 purpose: retrieval strategies
-source: src/vibey_tools/skills/plugins/ai-and-data/skills/rag-and-agents/SKILL.md
+source: plugins/ai-and-data/skills/rag-and-agents/SKILL.md
 requires: ["skill-vector-databases-honest-selection-guide-c0719ac20d"]
 links: ["skill-reranking-e2ac188267"]
 ---

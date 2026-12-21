@@ -1,7 +1,7 @@
 ---
 id: skill-10-how-this-goes-wrong-pastoral-failure-modes-37bb9cf2d4
 purpose: 10 how this goes wrong pastoral failure modes
-source: src/vibey_tools/skills/plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
+source: plugins/christian-pastoral-care/skills/faith-integrated-self-compassion/SKILL.md
 requires: ["skill-9-working-alongside-professional-care-051b90a7ee"]
 links: ["skill-11-an-optional-pacing-outline-d4ec83ebe2"]
 ---

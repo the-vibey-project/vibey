@@ -1,7 +1,7 @@
 ---
 id: skill-zero-trust-philosophy-history-and-what-it-is-not-153984fad2
 purpose: zero trust philosophy history and what it is not
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: ["skill-aaa-authentication-authorization-and-accounting-7fe93cb775"]
 links: ["skill-defense-in-depth-e93f580d0c"]
 ---

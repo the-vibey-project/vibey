@@ -1,7 +1,7 @@
 ---
 id: skill-3-workflow-automation-c9b091d735
 purpose: 3 workflow automation
-source: src/vibey_tools/skills/plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
+source: plugins/low-code-no-code/skills/lowcode-landscape-automation-and-ai-generation/SKILL.md
 requires: ["skill-2-education-and-block-based-tools-c07a64b434"]
 links: ["skill-4-ai-app-generation-the-disruption-f4d4b055f6"]
 ---

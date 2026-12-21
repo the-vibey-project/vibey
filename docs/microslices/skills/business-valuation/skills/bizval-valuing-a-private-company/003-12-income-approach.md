@@ -1,7 +1,7 @@
 ---
 id: skill-12-income-approach-3a5fbb17f7
 purpose: 12 income approach
-source: src/vibey_tools/skills/plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
+source: plugins/business-valuation/skills/bizval-valuing-a-private-company/SKILL.md
 requires: ["skill-11-market-approach-ee2503b983"]
 links: ["skill-13-asset-approach-a1ab6ad862"]
 ---

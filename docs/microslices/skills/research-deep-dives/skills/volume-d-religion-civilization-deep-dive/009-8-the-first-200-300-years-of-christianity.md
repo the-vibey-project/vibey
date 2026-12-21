@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-first-200-300-years-of-christianity-f8b83c5595
 purpose: 8 the first 200 300 years of christianity
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-d-religion-civilization-deep-dive/SKILL.md
 requires: ["skill-7-ancient-jewish-history-26e316a1bc"]
 links: ["skill-9-roman-history-37f2ba65d4"]
 ---

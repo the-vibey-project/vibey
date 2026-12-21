@@ -1,7 +1,7 @@
 ---
 id: skill-core-sources-5bb6b30877
 purpose: core sources
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
+source: plugins/research-deep-dives/skills/volume-e-politics-philosophy-science-engineering-tech-deep-dive/SKILL.md
 requires: ["skill-16-research-workflow-64070c4cf8"]
 links: ["skill-limits-0c85d8f63c"]
 ---

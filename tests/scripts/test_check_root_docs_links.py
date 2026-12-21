@@ -9,8 +9,8 @@ from scripts import check_root_docs_links as guard
 
 REPO = "the-vibey-project/vibey"
 CANON = (
-    "[Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/doctrines.md) "
-    "[Constitution](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey_tools/gh/docs/constitution.md)"
+    "[Doctrines](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md) "
+    "[Constitution](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/constitution.md)"
 )
 
 

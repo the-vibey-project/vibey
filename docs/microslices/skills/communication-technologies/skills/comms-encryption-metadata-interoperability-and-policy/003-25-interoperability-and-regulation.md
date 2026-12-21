@@ -1,7 +1,7 @@
 ---
 id: skill-25-interoperability-and-regulation-5d0a3dab02
 purpose: 25 interoperability and regulation
-source: src/vibey_tools/skills/plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
+source: plugins/communication-technologies/skills/comms-encryption-metadata-interoperability-and-policy/SKILL.md
 requires: ["skill-24-metadata-f2fb7a6a60"]
 links: ["skill-26-the-encryption-policy-debate-8e1bc72fc6"]
 ---

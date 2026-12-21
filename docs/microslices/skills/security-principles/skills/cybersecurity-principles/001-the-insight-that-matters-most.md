@@ -1,7 +1,7 @@
 ---
 id: skill-the-insight-that-matters-most-37b5834963
 purpose: the insight that matters most
-source: src/vibey_tools/skills/plugins/security-principles/skills/cybersecurity-principles/SKILL.md
+source: plugins/security-principles/skills/cybersecurity-principles/SKILL.md
 requires: []
 links: ["skill-the-saltzer-schroeder-eight-principles-d6169a079e"]
 ---

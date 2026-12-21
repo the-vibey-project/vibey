@@ -1,7 +1,7 @@
 ---
 id: skill-12-energy-and-comfort-eb0e263733
 purpose: 12 energy and comfort
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-accessibility-energy-drawings-bim-and-codes/SKILL.md
 requires: ["skill-11-accessibility-7dea3074b1"]
 links: ["skill-13-drawings-specifications-and-bim-9a1948e01d"]
 ---

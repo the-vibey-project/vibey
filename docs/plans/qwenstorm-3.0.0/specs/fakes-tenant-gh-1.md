@@ -2,7 +2,7 @@
 test(vibey-gh): gh and git run through declared transports with scripted fakes, and reconcile's tests patch nothing
 
 ## Why
-vibey-gh (`src/vibey_tools/gh`) makes 338 `monkeypatch.setattr` calls in its suite, which is
+vibey-gh (`src/vibey/infrastructure/gh`) makes 338 `monkeypatch.setattr` calls in its suite, which is
 the most of any package. Two kinds dominate:
 - **The `subprocess` module itself**, set on a vibey-gh module (47 calls: 25 in
   `test/test_reconcile.py`, 11 in `test_pr_automation.py`, 5 in `test_rulesets.py`, and more).
@@ -65,9 +65,9 @@ its `test/` directory only.
 - `.importlinter` (one line, if needed).
 
 ## Acceptance criteria
-- [ ] `grep -c "monkeypatch.setattr" src/vibey_tools/gh/test/test_reconcile.py` prints `0`.
-- [ ] `(cd src/vibey_tools/gh && python -m pytest -q)` passes at its 100% floor.
-- [ ] `(cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)` passes. The `tools-lint` job runs both black and ruff format; memory trap: black vs ruff-format.
+- [ ] `grep -c "monkeypatch.setattr" tests/infrastructure/gh/test_reconcile.py` prints `0`.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m pytest -q)` passes at its 100% floor.
+- [ ] `(cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh)` passes. The `tools-lint` job runs both black and ruff format; memory trap: black vs ruff-format.
 - [ ] The managed automation has no drift (`tools-lint`'s drift check).
 
 ## Tests to write first (TDD)
@@ -78,8 +78,8 @@ its `test/` directory only.
 - `test_url_opener_fake_routes_and_errors`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
     uv run pytest -q -p no:cacheprovider tests/meta
 

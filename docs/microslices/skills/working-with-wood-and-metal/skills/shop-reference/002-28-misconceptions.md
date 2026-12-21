@@ -1,7 +1,7 @@
 ---
 id: skill-28-misconceptions-1136b3550b
 purpose: 28 misconceptions
-source: src/vibey_tools/skills/plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
+source: plugins/working-with-wood-and-metal/skills/shop-reference/SKILL.md
 requires: ["skill-27-what-s-live-verified-august-2026-698f4b2dbf"]
 links: ["skill-29-numbers-8975cdc264"]
 ---

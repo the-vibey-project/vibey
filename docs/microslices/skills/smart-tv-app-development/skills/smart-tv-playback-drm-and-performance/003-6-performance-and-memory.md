@@ -1,7 +1,7 @@
 ---
 id: skill-6-performance-and-memory-5c7ff64553
 purpose: 6 performance and memory
-source: src/vibey_tools/skills/plugins/smart-tv-app-development/skills/smart-tv-playback-drm-and-performance/SKILL.md
+source: plugins/smart-tv-app-development/skills/smart-tv-playback-drm-and-performance/SKILL.md
 requires: ["skill-5-drm-1fdcb204a4"]
 links: ["skill-7-lifecycle-deep-linking-and-discovery-fe1da2b1ef"]
 ---

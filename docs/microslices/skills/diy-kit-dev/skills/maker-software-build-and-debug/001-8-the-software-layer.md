@@ -1,7 +1,7 @@
 ---
 id: skill-8-the-software-layer-7bd50055ad
 purpose: 8 the software layer
-source: src/vibey_tools/skills/plugins/diy-kit-dev/skills/maker-software-build-and-debug/SKILL.md
+source: plugins/diy-kit-dev/skills/maker-software-build-and-debug/SKILL.md
 requires: []
 links: ["skill-9-building-it-physically-ef13a49de0"]
 ---

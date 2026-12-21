@@ -1,7 +1,7 @@
 ---
 id: skill-21-network-architecture-7cb7bea1e5
 purpose: 21 network architecture
-source: src/vibey_tools/skills/plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
+source: plugins/computer-hardware-and-data-centers/skills/hw-datacentre-network-storage-failure-and-operations/SKILL.md
 requires: []
 links: ["skill-22-storage-at-scale-bb237dc58a"]
 ---

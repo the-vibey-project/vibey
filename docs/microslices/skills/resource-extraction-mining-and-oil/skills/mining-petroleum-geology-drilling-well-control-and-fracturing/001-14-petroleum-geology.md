@@ -1,7 +1,7 @@
 ---
 id: skill-14-petroleum-geology-adbdaa21a6
 purpose: 14 petroleum geology
-source: src/vibey_tools/skills/plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
+source: plugins/resource-extraction-mining-and-oil/skills/mining-petroleum-geology-drilling-well-control-and-fracturing/SKILL.md
 requires: []
 links: ["skill-15-seismic-exploration-335eee0abf"]
 ---

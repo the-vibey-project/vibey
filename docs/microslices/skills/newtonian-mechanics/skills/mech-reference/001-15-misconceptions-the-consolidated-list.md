@@ -1,7 +1,7 @@
 ---
 id: skill-15-misconceptions-the-consolidated-list-1ef3e846c0
 purpose: 15 misconceptions the consolidated list
-source: src/vibey_tools/skills/plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
+source: plugins/newtonian-mechanics/skills/mech-reference/SKILL.md
 requires: []
 links: ["skill-16-numbers-and-formulas-6e3e616848"]
 ---

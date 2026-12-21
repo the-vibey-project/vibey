@@ -1,7 +1,7 @@
 ---
 id: skill-29-misconceptions-8b2b875e55
 purpose: 29 misconceptions
-source: src/vibey_tools/skills/plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
+source: plugins/negotiation-and-conflict-resolution/skills/negot-reference/SKILL.md
 requires: ["skill-28-what-s-live-checked-august-2026-5e66c1d420"]
 links: ["skill-30-concepts-14f6482f15"]
 ---

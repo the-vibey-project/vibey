@@ -1,7 +1,7 @@
 ---
 id: skill-12-misconceptions-fbee3744a9
 purpose: 12 misconceptions
-source: src/vibey_tools/skills/plugins/nanotechnology/skills/nano-reference/SKILL.md
+source: plugins/nanotechnology/skills/nano-reference/SKILL.md
 requires: []
 links: ["skill-13-numbers-87fd847990"]
 ---

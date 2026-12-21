@@ -1,7 +1,7 @@
 ---
 id: skill-27-sources-040e124670
 purpose: 27 sources
-source: src/vibey_tools/skills/plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
+source: plugins/designing-and-building-buildings/skills/building-reference/SKILL.md
 requires: ["skill-26-numbers-01afc4696e"]
 links: ["skill-28-quick-reference-29fa2d1eba"]
 ---

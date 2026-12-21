@@ -1,7 +1,7 @@
 ---
 id: skill-15-a-short-history-of-biblical-archaeology-3d39f599bd
 purpose: 15 a short history of biblical archaeology
-source: src/vibey_tools/skills/plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
+source: plugins/biblical-languages-texts-archaeology-and-history/skills/bible-archaeology/SKILL.md
 requires: ["skill-14-what-archaeology-is-and-isn-t-a4cdae8632"]
 links: ["skill-16-the-fieldwork-cycle-858bc7047b"]
 ---

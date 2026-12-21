@@ -1,7 +1,7 @@
 ---
 id: skill-5-flow-control-congestion-control-and-conflux-f5b8edc8e7
 purpose: 5 flow control congestion control and conflux
-source: src/vibey_tools/skills/plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
+source: plugins/tor-and-onion-networks/skills/tor-protocol-circuits-and-cell-cryptography/SKILL.md
 requires: ["skill-4-circuit-cryptography-from-tap-to-ntor-to-cgo-c06d91466d"]
 links: ["skill-where-to-go-next-c292fa5d91"]
 ---

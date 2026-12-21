@@ -1,7 +1,7 @@
 ---
 id: skill-where-to-go-next-ea80861a10
 purpose: where to go next
-source: src/vibey_tools/skills/plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
+source: plugins/military-space-rockets-and-fusion/skills/endeavour-reference/SKILL.md
 requires: ["skill-40-further-reading-3fbbca2bd7"]
 links: []
 ---

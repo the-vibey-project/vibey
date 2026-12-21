@@ -1,7 +1,7 @@
 ---
 id: skill-8-nostr-the-pub-sub-protocol-that-accidentally-wants-to-be-a-messenger-7361d5f0a2
 purpose: 8 nostr the pub sub protocol that accidentally wants to be a messenger
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
+source: plugins/private-chat-engines/skills/chat-the-wider-field/SKILL.md
 requires: ["skill-7-session-onion-routed-messenger-on-crypto-incentivised-nodes-d47cd8f62d"]
 links: ["skill-9-xmpp-omemo-the-original-federation-quietly-maintained-a2f7ebb1a2"]
 ---

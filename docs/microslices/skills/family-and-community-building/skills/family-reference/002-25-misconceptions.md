@@ -1,7 +1,7 @@
 ---
 id: skill-25-misconceptions-7437468232
 purpose: 25 misconceptions
-source: src/vibey_tools/skills/plugins/family-and-community-building/skills/family-reference/SKILL.md
+source: plugins/family-and-community-building/skills/family-reference/SKILL.md
 requires: ["skill-24-what-s-live-verified-august-2026-4806b88c57"]
 links: ["skill-26-numbers-4b91660026"]
 ---

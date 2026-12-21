@@ -1,7 +1,7 @@
 ---
 id: skill-5-layout-responsiveness-and-adaptation-cfaf5d5ddd
 purpose: 5 layout responsiveness and adaptation
-source: src/vibey_tools/skills/plugins/ui-ux-design-principles/skills/ui-ux-interaction-layout-and-visual-design/SKILL.md
+source: plugins/ui-ux-design-principles/skills/ui-ux-interaction-layout-and-visual-design/SKILL.md
 requires: ["skill-4-input-and-interaction-37a01a16df"]
 links: ["skill-6-visual-design-142165b7ff"]
 ---

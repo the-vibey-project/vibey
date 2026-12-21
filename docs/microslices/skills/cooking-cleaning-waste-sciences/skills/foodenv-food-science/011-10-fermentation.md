@@ -1,7 +1,7 @@
 ---
 id: skill-10-fermentation-4aab5b0ae8
 purpose: 10 fermentation
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-food-science/SKILL.md
 requires: ["skill-9-flavour-and-seasoning-fc5dc66bc2"]
 links: ["skill-11-baking-and-leavening-e11adab656"]
 ---

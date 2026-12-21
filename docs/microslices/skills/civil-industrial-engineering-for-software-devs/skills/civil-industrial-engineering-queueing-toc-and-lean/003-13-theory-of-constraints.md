@@ -1,7 +1,7 @@
 ---
 id: skill-13-theory-of-constraints-c1173e078b
 purpose: 13 theory of constraints
-source: src/vibey_tools/skills/plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
+source: plugins/civil-industrial-engineering-for-software-devs/skills/civil-industrial-engineering-queueing-toc-and-lean/SKILL.md
 requires: ["skill-12-queueing-theory-and-little-s-law-8f0aad9790"]
 links: ["skill-14-lean-and-the-toyota-production-system-6e9efebacd"]
 ---

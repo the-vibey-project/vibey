@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-021e214561
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
+source: plugins/cloud-computing/skills/cloud-models-providers-and-primitives/SKILL.md
 requires: []
 links: ["skill-1-models-a7ef649f53"]
 ---

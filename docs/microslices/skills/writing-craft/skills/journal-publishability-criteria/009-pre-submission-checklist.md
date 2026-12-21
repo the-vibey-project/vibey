@@ -1,7 +1,7 @@
 ---
 id: skill-pre-submission-checklist-5172b05934
 purpose: pre submission checklist
-source: src/vibey_tools/skills/plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
+source: plugins/writing-craft/skills/journal-publishability-criteria/SKILL.md
 requires: ["skill-7-if-you-re-submitting-without-an-institution-da512a5600"]
 links: ["skill-caveats-on-these-sources-16ea421198"]
 ---

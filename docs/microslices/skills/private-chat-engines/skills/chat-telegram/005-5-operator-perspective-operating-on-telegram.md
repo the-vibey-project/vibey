@@ -1,7 +1,7 @@
 ---
 id: skill-5-operator-perspective-operating-on-telegram-db76d8b353
 purpose: 5 operator perspective operating on telegram
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-telegram/SKILL.md
+source: plugins/private-chat-engines/skills/chat-telegram/SKILL.md
 requires: ["skill-4-geopolitical-squeeze-verified-1964ff8caf"]
 links: ["skill-6-developer-perspective-the-richest-ecosystem-with-a-leash-e260655397"]
 ---

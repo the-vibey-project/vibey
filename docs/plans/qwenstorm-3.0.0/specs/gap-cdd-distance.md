@@ -3,7 +3,7 @@ feat(domain): the CDD distance D(R) and the converging, neutral or diverging cla
 
 ## Why
 CLAUDE.md's non-negotiable "Convergence-Driven Development (CDD) is the enclosing development
-loop" and sub-doctrine 9.c (`src/vibey_tools/gh/docs/doctrines.md:351`) both require that
+loop" and sub-doctrine 9.c (`docs/governance/doctrines.md:351`) both require that
 each iteration "explicitly classifies the trajectory as converging, neutral or diverging".
 ADR-0039 (`docs/architecture/decisions/0039-convergence-driven-development.md:40-47`) defines
 the distance:
@@ -13,7 +13,7 @@ It measures D(R) at four scopes (`:49-56`): project, phase or milestone, epic, a
 and is reported, never invented".
 
 Only the out-of-tree storm and qwenloop's prompt text classify trajectories today
-(`src/vibey_runners/qwen/src/qwenloop/application/storm.py:29`, `runner.py:53-62`). Nothing in
+(`src/vibey/application/qwenloop/storm.py:29`, `runner.py:53-62`). Nothing in
 vibey's domain represents D(R), and the BUILD loop records no trajectory
 (`issue-audit/gaps.md` N7, lines 757-763). This lane adds the pure vocabulary.
 `gap-cdd-build-trajectory` then records it on every verify attempt.

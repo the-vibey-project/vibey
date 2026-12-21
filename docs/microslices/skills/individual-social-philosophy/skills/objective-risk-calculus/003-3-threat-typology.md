@@ -1,7 +1,7 @@
 ---
 id: skill-3-threat-typology-52aa11efee
 purpose: 3 threat typology
-source: src/vibey_tools/skills/plugins/individual-social-philosophy/skills/objective-risk-calculus/SKILL.md
+source: plugins/individual-social-philosophy/skills/objective-risk-calculus/SKILL.md
 requires: ["skill-2-the-six-empirical-observation-vectors-b687a3165f"]
 links: []
 ---

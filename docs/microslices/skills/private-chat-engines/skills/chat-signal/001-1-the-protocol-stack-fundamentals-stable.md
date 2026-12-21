@@ -1,7 +1,7 @@
 ---
 id: skill-1-the-protocol-stack-fundamentals-stable-8e7c57b845
 purpose: 1 the protocol stack fundamentals stable
-source: src/vibey_tools/skills/plugins/private-chat-engines/skills/chat-signal/SKILL.md
+source: plugins/private-chat-engines/skills/chat-signal/SKILL.md
 requires: []
 links: ["skill-2-what-signal-the-organisation-is-and-what-it-costs-verified-78128f03fa"]
 ---

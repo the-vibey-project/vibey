@@ -2,7 +2,7 @@
 feat(ledger): the job lifecycle's event kinds and one draft builder for every queue transition
 
 ## Why
-Sub-doctrine 7.c (`src/vibey_tools/gh/docs/doctrines.md:82-91`) requires the ledger to hold
+Sub-doctrine 7.c (`docs/governance/doctrines.md:82-91`) requires the ledger to hold
 "every job, run … and outcome, with its time, its actor and its evidence, written as it
 happens". The ledger has no job vocabulary: `EventKind` (`src/vibey/domain/ledger.py:37-70`)
 has no job kind, and job state lives only in the mutable `job` table

@@ -1,7 +1,7 @@
 ---
 id: skill-11-cadence-and-phrase-1dead49972
 purpose: 11 cadence and phrase
-source: src/vibey_tools/skills/plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
+source: plugins/music-theory-fundamentals/skills/music-functional-harmony-counterpoint-and-form/SKILL.md
 requires: ["skill-10-functional-harmony-0d81fbea28"]
 links: ["skill-12-modulation-and-chromaticism-87ea0acc1b"]
 ---

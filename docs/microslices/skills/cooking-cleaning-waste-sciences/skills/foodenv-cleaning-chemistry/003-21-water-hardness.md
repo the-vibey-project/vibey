@@ -1,7 +1,7 @@
 ---
 id: skill-21-water-hardness-46b9df3164
 purpose: 21 water hardness
-source: src/vibey_tools/skills/plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
+source: plugins/cooking-cleaning-waste-sciences/skills/foodenv-cleaning-chemistry/SKILL.md
 requires: ["skill-20-surfactants-and-soil-types-9b468371a2"]
 links: ["skill-22-cleaning-vs-sanitizing-vs-disinfecting-and-the-mixing-dangers-dd03f308a9"]
 ---

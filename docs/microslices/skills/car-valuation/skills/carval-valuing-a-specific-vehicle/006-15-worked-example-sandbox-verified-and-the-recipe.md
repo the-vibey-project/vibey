@@ -1,7 +1,7 @@
 ---
 id: skill-15-worked-example-sandbox-verified-and-the-recipe-071ecc3c4e
 purpose: 15 worked example sandbox verified and the recipe
-source: src/vibey_tools/skills/plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
+source: plugins/car-valuation/skills/carval-valuing-a-specific-vehicle/SKILL.md
 requires: ["skill-14-guides-special-vehicle-types-and-collectors-f4d4228a4b"]
 links: []
 ---

@@ -31,11 +31,11 @@ dropping a rule silently (10.f, and `rulesets.reconcile_one`'s own no-silent-ski
 5. `ForgejoBranchRulesInterface` (forge-0g) gains `waivers`.
 
 ## Where to change
-- `src/vibey_tools/gh/vibey_gh/forge_forgejo_rules.py` and its interface
+- `src/vibey/infrastructure/gh/forge_forgejo_rules.py` and its interface
   `vibey_gh/interfaces/forge_forgejo_rules_interface.py`.
 - `vibey_gh/forge_forgejo.py` (the two write verbs and the new field).
 - The Forgejo branch of `vibey_gh/forge_selector.py` (one argument).
-- Tests: append to `src/vibey_tools/gh/test/test_forge_branch_rules.py` (created by forge-0g).
+- Tests: append to `tests/infrastructure/gh/test_forge_branch_rules.py` (created by forge-0g).
   Use `ForgejoForge` with a routed transport double and capture stderr with `capsys`. No patching.
 
 ## Acceptance criteria
@@ -61,8 +61,8 @@ Append to `test/test_forge_branch_rules.py`:
 - `test_partially_declared_profile_still_refuses_the_rest`
 
 ## Checks the lane must run (all must pass)
-    cd src/vibey_tools/gh && python -m pytest -q -p no:cacheprovider
-    cd src/vibey_tools/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
+    cd src/vibey/infrastructure/gh && python -m pytest -q -p no:cacheprovider
+    cd src/vibey/infrastructure/gh && python -m black --check vibey_gh test && isort --check-only vibey_gh test && python -m mypy vibey_gh
     uv run ruff check . && uv run ruff format --check .
 
 ## Out of scope

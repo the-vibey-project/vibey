@@ -1,7 +1,7 @@
 ---
 id: skill-2-compute-and-virtualization-ebf237b364
 purpose: 2 compute and virtualization
-source: src/vibey_tools/skills/plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
+source: plugins/it-infrastructure-governance/skills/itgov-infrastructure-layers-compute-storage-and-networking/SKILL.md
 requires: ["skill-1-the-layers-06964e8a32"]
 links: ["skill-3-storage-6c9137c57a"]
 ---

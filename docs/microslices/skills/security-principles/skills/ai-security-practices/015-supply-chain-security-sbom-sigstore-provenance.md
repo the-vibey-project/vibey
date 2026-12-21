@@ -1,7 +1,7 @@
 ---
 id: skill-supply-chain-security-sbom-sigstore-provenance-cfd3213d9f
 purpose: supply chain security sbom sigstore provenance
-source: src/vibey_tools/skills/plugins/security-principles/skills/ai-security-practices/SKILL.md
+source: plugins/security-principles/skills/ai-security-practices/SKILL.md
 requires: ["skill-ai-model-supply-chain-llm03-2025-0f0cf804e1"]
 links: ["skill-vibe-coding-ai-generated-code-risks-29ad309f77"]
 ---

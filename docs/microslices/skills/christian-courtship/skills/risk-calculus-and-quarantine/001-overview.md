@@ -1,7 +1,7 @@
 ---
 id: skill-overview-2e295391df
 purpose: overview
-source: src/vibey_tools/skills/plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
+source: plugins/christian-courtship/skills/risk-calculus-and-quarantine/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-d2c9f86ca1"]
 ---

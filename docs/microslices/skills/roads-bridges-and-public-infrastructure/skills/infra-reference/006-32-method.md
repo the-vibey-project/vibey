@@ -1,7 +1,7 @@
 ---
 id: skill-32-method-e232884d21
 purpose: 32 method
-source: src/vibey_tools/skills/plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
+source: plugins/roads-bridges-and-public-infrastructure/skills/infra-reference/SKILL.md
 requires: ["skill-31-quick-reference-fe55e78e8a"]
 links: []
 ---

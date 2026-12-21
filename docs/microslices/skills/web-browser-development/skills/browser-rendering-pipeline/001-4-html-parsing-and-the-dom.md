@@ -1,7 +1,7 @@
 ---
 id: skill-4-html-parsing-and-the-dom-e7947ec6a5
 purpose: 4 html parsing and the dom
-source: src/vibey_tools/skills/plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
+source: plugins/web-browser-development/skills/browser-rendering-pipeline/SKILL.md
 requires: []
 links: ["skill-5-css-and-style-dd8f2a97f1"]
 ---

@@ -1,7 +1,7 @@
 ---
 id: skill-29-method-bafdfcca4d
 purpose: 29 method
-source: src/vibey_tools/skills/plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
+source: plugins/psychology-sociology-cultural-sciences/skills/psych-reference/SKILL.md
 requires: ["skill-28-quick-reference-1c4084e5cc"]
 links: []
 ---

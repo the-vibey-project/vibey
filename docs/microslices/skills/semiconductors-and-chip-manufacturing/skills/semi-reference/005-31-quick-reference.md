@@ -1,7 +1,7 @@
 ---
 id: skill-31-quick-reference-80f36a758c
 purpose: 31 quick reference
-source: src/vibey_tools/skills/plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
+source: plugins/semiconductors-and-chip-manufacturing/skills/semi-reference/SKILL.md
 requires: ["skill-30-sources-3253ebce07"]
 links: ["skill-32-method-1b790a9280"]
 ---

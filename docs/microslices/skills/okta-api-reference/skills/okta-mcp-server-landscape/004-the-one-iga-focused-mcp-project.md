@@ -1,7 +1,7 @@
 ---
 id: skill-the-one-iga-focused-mcp-project-2b806612f5
 purpose: the one iga focused mcp project
-source: src/vibey_tools/skills/plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
+source: plugins/okta-api-reference/skills/okta-mcp-server-landscape/SKILL.md
 requires: ["skill-third-party-alternatives-core-platform-not-okta-published-1d350bb72e"]
 links: ["skill-no-okta-affiliated-iga-mcp-server-exists-58da8cc08c"]
 ---

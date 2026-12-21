@@ -1,7 +1,7 @@
 ---
 id: skill-0-routing-c7deb3b587
 purpose: 0 routing
-source: src/vibey_tools/skills/plugins/trading-mechanics/skills/trading-evidence-microstructure-and-execution/SKILL.md
+source: plugins/trading-mechanics/skills/trading-evidence-microstructure-and-execution/SKILL.md
 requires: []
 links: ["skill-1-what-the-evidence-actually-shows-dced0929c1"]
 ---

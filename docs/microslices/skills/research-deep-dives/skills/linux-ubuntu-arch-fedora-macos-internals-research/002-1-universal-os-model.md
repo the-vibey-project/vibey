@@ -1,7 +1,7 @@
 ---
 id: skill-1-universal-os-model-caec6f7213
 purpose: 1 universal os model
-source: src/vibey_tools/skills/plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
+source: plugins/research-deep-dives/skills/linux-ubuntu-arch-fedora-macos-internals-research/SKILL.md
 requires: ["skill-research-brief-5950b4d78a"]
 links: ["skill-2-linux-internals-e407509031"]
 ---

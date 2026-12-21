@@ -1,7 +1,7 @@
 ---
 id: skill-34-quick-reference-512939f591
 purpose: 34 quick reference
-source: src/vibey_tools/skills/plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
+source: plugins/thermodynamics-fluid-mechanics/skills/thermo-reference/SKILL.md
 requires: ["skill-33-books-9e7d10f824"]
 links: ["skill-35-method-4d9e2aa8bf"]
 ---

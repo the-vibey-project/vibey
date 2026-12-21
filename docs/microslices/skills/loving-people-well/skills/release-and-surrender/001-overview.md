@@ -1,7 +1,7 @@
 ---
 id: skill-overview-d075ae1903
 purpose: overview
-source: src/vibey_tools/skills/plugins/loving-people-well/skills/release-and-surrender/SKILL.md
+source: plugins/loving-people-well/skills/release-and-surrender/SKILL.md
 requires: []
 links: ["skill-invocation-triggers-5ebaa2000e"]
 ---

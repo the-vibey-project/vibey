@@ -3,7 +3,7 @@ feat(surfaces): the cache lane batches concurrent reads into one Valkey pipeline
 
 ## Why
 Draft ADR-0047 §10 (`specs/ADR-surface-lanes.md`, "The cache, honestly") keeps 8.f's rule for
-the cache — "The cache is no exception" (`src/vibey_tools/gh/docs/doctrines.md`, 8.f) —
+the cache — "The cache is no exception" (`docs/governance/doctrines.md`, 8.f) —
 without making it pointless:
 
 - **Concurrent reads are batched.** "Every read the lane has buffered (up to `read_prefetch`)

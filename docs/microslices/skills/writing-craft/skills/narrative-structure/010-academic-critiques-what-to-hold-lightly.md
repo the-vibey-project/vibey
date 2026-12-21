@@ -1,7 +1,7 @@
 ---
 id: skill-academic-critiques-what-to-hold-lightly-341e002131
 purpose: academic critiques what to hold lightly
-source: src/vibey_tools/skills/plugins/writing-craft/skills/narrative-structure/SKILL.md
+source: plugins/writing-craft/skills/narrative-structure/SKILL.md
 requires: ["skill-common-failure-modes-1db2f5ed52"]
 links: ["skill-quick-reference-framework-selection-guide-3fbec92c77"]
 ---
