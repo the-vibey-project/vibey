@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 119, the newest 0119 — Nothing but code under `src/`.
+- **Decision records:** 120, the newest 0120 — The gates are a declared ladder, run in parallel.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

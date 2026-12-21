@@ -748,7 +748,9 @@ def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
     for ruleset, names in _required_checks().items():
         for name in names:
             if name == "gates":
-                assert "gates" in jobs and "name" not in jobs["gates"]
+                # Named by level (ADR-0120): exactly `gates` wherever a ruleset asks for it. An
+                # unexpanded template matches no required check, which blocks rather than passes.
+                assert jobs["gates"]["name"].endswith("|| 'gates' }}")
             elif name in ci_names:
                 assert "${{" not in name
                 assert "strategy" not in jobs[ci_names[name]], (

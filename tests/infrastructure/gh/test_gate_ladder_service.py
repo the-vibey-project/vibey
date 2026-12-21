@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`[gates]` in .vibey-gh.toml: the ladder of gate levels, read by the hooks, CI and vibey-gh."""
 
 from __future__ import annotations
@@ -122,6 +123,7 @@ def test_an_event_earns_the_declared_level_and_a_doubt_earns_the_top(
         (lambda d: d["gates"]["check"]["lint"].update(stands_for=["floors"]), "stands for"),
         (lambda d: d["gates"]["check"]["lint"].update(typo=1), "unknown keys"),
         (lambda d: d["gates"]["check"]["lint"].update(local=["ruff"]), "list of commands"),
+        (lambda d: d["gates"]["check"]["lint"].update(stands_for="tests"), "list of strings"),
         (lambda d: d["gates"].update(test_shards=0), "test_shards"),
         (lambda d: d["gates"].update(typo=1), "unknown keys"),
     ],

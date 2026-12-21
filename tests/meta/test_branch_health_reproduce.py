@@ -22,9 +22,16 @@ CONFIG = tomllib.loads((REPO / ".vibey-gh.toml").read_text(encoding="utf-8"))
 CI = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
 
 
+def _on_a_permanent_branch(name: str) -> str:
+    """A level-dependent job name (ADR-0120) as a branch run publishes it: the last literal."""
+    return name.split("|| '")[-1].removesuffix("' }}") if "${{ needs.plan" in name else name
+
+
 def _jobs_by_name() -> dict[str, list[str]]:
     return {
-        str(job.get("name", key)): [str(step.get("name", "")) for step in job.get("steps", [])]
+        _on_a_permanent_branch(str(job.get("name", key))): [
+            str(step.get("name", "")) for step in job.get("steps", [])
+        ]
         for key, job in CI["jobs"].items()
     }
 

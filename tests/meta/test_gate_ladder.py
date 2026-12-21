@@ -322,9 +322,60 @@ def test_gates_fails_unless_the_shards_it_needs_succeeded(
 
 def test_gates_runs_even_when_a_shard_fails_or_is_skipped() -> None:
     gates = _jobs()["gates"]
-    assert "name" not in gates, "the required check is the job id `gates`"
     assert {"plan", "lint", "tests"} <= set(gates["needs"])
     condition = _expression(gates["if"])
     for tests in ("success", "failure", "skipped", "cancelled"):
         results = {"uv-lock": "success", "lint": "success", "plan": "success", "tests": tests}
         assert condition.evaluate(results, {}, cancelled=False), tests
+
+
+# ------------------------------------------- a lighter run cannot satisfy a protected branch
+
+
+@pytest.mark.parametrize(("job", "check"), [("gates", "gates"), ("ci-result", "CI result")])
+def test_a_feature_level_run_publishes_no_required_check_name(job: str, check: str) -> None:
+    # Check runs belong to the commit, not the pull request: a green `gates` from a feature-branch
+    # run would satisfy develop's ruleset after a retarget, or for a second pull request on the
+    # same head. Under another name it is missing there, which blocks.
+    spec = _jobs()[job]
+    want = f"${{{{ needs.plan.outputs.level == 'feature' && '{check} (feature)' || '{check}' }}}}"
+    assert spec["name"] == want
+    assert "plan" in spec["needs"]
+    assert check in CONFIG["rulesets"]["integration"]["required_checks"]
+    for branch in ("integration", "release"):
+        required = CONFIG["rulesets"][branch]["required_checks"]
+        assert f"{check} (feature)" not in required
+
+
+# ----------------------------------------------- the promotion's lines were already judged
+
+
+@pytest.mark.parametrize(
+    ("base", "head", "repo", "judges"),
+    [
+        ("main", "develop", "o/r", False),
+        ("main", "fix/x", "o/r", True),
+        ("main", "develop", "fork/r", True),
+        ("develop", "feat/x", "o/r", True),
+    ],
+)
+def test_diff_coverage_skips_only_this_repository_s_promotion(
+    base: str, head: str, repo: str, judges: bool, tmp_path: Path
+) -> None:
+    stub = tmp_path / "uv"
+    stub.write_text("#!/bin/sh\necho judged\n", encoding="utf-8")
+    stub.chmod(0o755)
+    step = _step("gates", "Diff coverage of the full run (T3)")
+    assert set(step["env"]) == {"BASE_SHA", "BASE_REF", "HEAD_REF", "HEAD_REPO"}
+    env = {
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "BASE_SHA": "abc",
+        "BASE_REF": base,
+        "HEAD_REF": head,
+        "HEAD_REPO": repo,
+        "GITHUB_REPOSITORY": "o/r",
+    }
+    done = subprocess.run(
+        ["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=True
+    )
+    assert ("judged" in done.stdout.splitlines()) is judges

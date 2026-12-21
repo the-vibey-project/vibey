@@ -495,6 +495,9 @@ jobs:
   # The required check of the suite. It runs the narrowed selection itself, or combines the
   # shards' coverage and holds the floors over it.
   gates:
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (feature)' || 'gates' }}
     needs: [plan, uv-lock, lint, tests]
     # `!cancelled()` so that a failed or skipped shard cannot skip this: a skipped required
     # check passes. The first step turns a lost shard into a failure.
@@ -650,11 +653,21 @@ jobs:
 
       # The floors skip `tui/`, so a full run still judges the changed lines and branches,
       # from the same data: the level above holds everything the level below does.
+      # The promotion's lines were each judged on their own pull request into develop; its diff
+      # against main is that history, not a change. Every other pull request is judged.
       - name: Diff coverage of the full run (T3)
         if: needs.plan.outputs.narrow != 'true' && github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: uv run vibey-gh cover-changed --base "$BASE_SHA" --data .coverage
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE_REF" = main ] && [ "$HEAD_REF" = develop ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "promotion: every line was judged on its pull request into develop"
+            exit 0
+          fi
+          uv run vibey-gh cover-changed --base "$BASE_SHA" --data .coverage
 
       # The map of what the full run just proved, for the next pull request's T2. Develop's own
       # push and the nightly only: a pull request's run is never the source of a map.
@@ -1358,7 +1371,9 @@ jobs:
         run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
 
   ci-result:
-    name: CI result
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'CI result (feature)' || 'CI result' }}
     if: always()
     needs:
       - plan

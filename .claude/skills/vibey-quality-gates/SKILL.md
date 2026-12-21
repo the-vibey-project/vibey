@@ -132,6 +132,14 @@ nonresponsive endpoint prints `::warning::` naming the workspace and the reason 
 unaudited; a real advisory, a malformed report or a missing lockfile still fails.
 `SECURITY.md`, "Dependency advisories", has the rest.
 
+## The gate ladder
+
+`[gates]` in `.vibey-gh.toml` declares five levels, each holding the one below (ADR-0120):
+commit, push, feature (PR into a feature branch), integration (PR into `develop`) and release
+(PR into `main`, pushes, the nightly, dispatches). The pre-push hook, the CI `plan` job and
+`vibey-gh gates list` read it. CI runs the suite in `Test shard i/4` jobs (`VIBEY_SHARD`);
+`gates` stays the required check and combines their coverage.
+
 ## Hook diet
 
 The seven gates are split across git hook stages so commits stay fast
@@ -140,7 +148,8 @@ The seven gates are split across git hook stages so commits stay fast
 **Pre-commit stage** (runs on every `git commit`):
 - ruff (`--fix`) + ruff format, on changed files
 
-**Pre-push stage** (runs on every `git push`; tier T1, `scripts/prepush_tier.py`):
+**Pre-push stage** (runs on every `git push`; the `push` level of the ladder, ADR-0120,
+`scripts/prepush_tier.py`, which runs the static checks beside the tests):
 - `vibey-gh cover-changed --run-selection`: the tests the change can affect (the whole suite for any
   doubt, or when no affected-tests map exists) with branch coverage; a changed line or branch nothing
   covers fails the push, and a push never passes having run nothing
@@ -181,7 +190,7 @@ push went ahead but none of that stage's gates ran. Run them by hand before you 
 
 ## The other CI jobs
 
-`ci.yml` declares fourteen check jobs for every push and PR to `develop`/`main` (which of them
+`ci.yml` declares its check jobs for every push to `develop`/`main` and every pull request (which of them
 run, and on how big a matrix, is the `plan` job's call: see below the table). The seven
 below are the Python and deployment gates; the others are `noloss` (the no-loss
 property suite at 10,000 examples), `postgres-compatibility` (the database suite on
@@ -192,7 +201,7 @@ PostgreSQL 14 to 18) and the other jobs:
 | `uv-lock` | `uv lock --check`. `gates` depends on it. The lock carries vibey's own version, so a version bump without `uv lock` fails here first. |
 | `gates` | The seven gates above, against a `postgres:17` service. `postgres-compatibility` additionally runs the database suite on PostgreSQL 14, 15, 16, 17, and 18. |
 | `python-compatibility` | The whole suite once per Python (3.13 and 3.14; `gates` is 3.12), no coverage floors. |
-| `image` | Builds `deploy/docker/Dockerfile` for amd64 and arm64 and asserts each `Image contract - …` step: the entrypoint runs, it runs as non-root uid 10001, it has no compiler/uv/pip, migrations ship in the image, and every console script is on PATH. |
+| `image`, `image-arm64` | Build `deploy/docker/Dockerfile` for amd64 and (on an arm64 runner) arm64; `image` asserts each `Image contract - …` step: the entrypoint runs, it runs as non-root uid 10001, it has no compiler/uv/pip, migrations ship in the image, and every console script is on PATH. |
 | `chart` | Render-only: `deploy/helm/golden/render.sh` runs `helm lint --strict` and `helm template` for each profile (defaults, `ollama.enabled`, the GPU + gptossloop wiring with qwenloop switched on beside it, and the KEDA query unbound and bound to a project) and diffs each render against its committed golden under `deploy/helm/golden/`, with helm pinned. After an intended chart change, regenerate with `deploy/helm/golden/render.sh --update`. |
 | `cluster-smoke` | Helm install of `deploy/helm/vibey` on minikube and four cluster contracts: a projectless worker parks instead of crash-looping, the worker picks up a project created in-cluster, the KEDA ScaledObject reconciles against real Postgres, and a worker drains promptly on SIGTERM (ADR-0025, ADR-0026). |
 
