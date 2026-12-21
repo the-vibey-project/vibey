@@ -3,16 +3,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.run_input_interface import RunInputInterface
+    pass
 
 
 @runtime_checkable
 class RecordedInputInterface(Protocol):
-    def matches(self, row: RunInputInterface) -> bool: ...
+    def matches(self, row: Any) -> bool: ...
 
-    def same_input(self, other: RecordedInputInterface) -> bool: ...
+    def same_input(self, other: Any) -> bool: ...
 
     def describe(self) -> str: ...

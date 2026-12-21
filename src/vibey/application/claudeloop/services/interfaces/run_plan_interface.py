@@ -4,13 +4,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.claudeloop.contracts.run_result import RunResult
-    from vibey.application.claudeloop.services.interfaces.autonomous_runner_interface import (
-        AutonomousRunnerInterface,
-    )
     from vibey.domain.claudeloop.services.interfaces.work_plan_interface import WorkPlanInterface
 
 
@@ -23,11 +20,7 @@ class RunPlanInterface(Protocol):
 
     @staticmethod
     async def run_from_plan_file(
-        runner: AutonomousRunnerInterface,
-        plan_path: Path,
-        *,
-        continue_prompt: str = ...,
-        done_marker: str | None = ...,
+        runner: Any, plan_path: Path, *, continue_prompt: str = ..., done_marker: str | None = ...
     ) -> RunResult: ...
 
     @staticmethod

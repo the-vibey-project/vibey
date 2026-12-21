@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
@@ -21,9 +21,7 @@ class ContextEconomyInterface(Protocol):
         ...
 
     @staticmethod
-    def shape_result(
-        name: str, result: Mapping[str, object], economy: ContextEconomyInterface
-    ) -> dict[str, object]:
+    def shape_result(name: str, result: Mapping[str, object], economy: Any) -> dict[str, object]:
         """A tool's answer as the model is shown it: shell output folded, the rest as it was."""
         ...
 

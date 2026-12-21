@@ -7,9 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.claudeloop.services.interfaces.handoff_marker_interface import (
-        HandoffMarkerInterface,
-    )
     from vibey.infrastructure.claudeloop.models.run_meta import RunMeta
 
 
@@ -36,7 +33,7 @@ class RunDirectoryInterface(Protocol):
     @property
     def handoff_marker_path(self) -> Path: ...
 
-    def write_handoff_marker(self, marker: HandoffMarkerInterface) -> Path:
+    def write_handoff_marker(self, marker: Any) -> Path:
         """Write the marker atomically, as the last act of a wind-down."""
         ...
 

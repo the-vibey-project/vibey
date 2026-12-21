@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.queue_depth import QueueDepth
-    from vibey.domain.engine.services.interfaces.dead_letter_interface import DeadLetterInterface
     from vibey.domain.engine.services.interfaces.reap_verdict_interface import ReapVerdictInterface
 
 
@@ -23,16 +22,11 @@ class PostgresQueueReapStoreInterface(Protocol):
     async def parked_count(self, queue: str) -> int: ...
 
     async def park_dead_letter(
-        self,
-        project_id: UUID,
-        item: DeadLetterInterface,
-        verdict: ReapVerdictInterface,
-        *,
-        origin_owned: bool,
+        self, project_id: UUID, item: Any, verdict: Any, *, origin_owned: bool
     ) -> UUID | None: ...
 
-    async def record_sighting(self, project_id: UUID, verdict: ReapVerdictInterface) -> bool: ...
+    async def record_sighting(self, project_id: UUID, verdict: Any) -> bool: ...
 
     async def open_sightings(self) -> tuple[tuple[UUID, ReapVerdictInterface], ...]: ...
 
-    async def record_cleared(self, project_id: UUID, verdict: ReapVerdictInterface) -> bool: ...
+    async def record_cleared(self, project_id: UUID, verdict: Any) -> bool: ...

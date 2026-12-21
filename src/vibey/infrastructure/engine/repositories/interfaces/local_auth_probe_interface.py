@@ -3,13 +3,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.local_auth_finding import LocalAuthFinding
-    from vibey.infrastructure.engine.repositories.interfaces.migrator_interface import (
-        MigratorInterface,
-    )
 
 
 @runtime_checkable
@@ -18,4 +15,4 @@ class LocalAuthProbeInterface(Protocol):
         """Where to knock: the DSN's own host, plus the local sockets when it is local."""
         ...
 
-    async def probe(self, app: MigratorInterface, app_url: str) -> LocalAuthFinding: ...
+    async def probe(self, app: Any, app_url: str) -> LocalAuthFinding: ...

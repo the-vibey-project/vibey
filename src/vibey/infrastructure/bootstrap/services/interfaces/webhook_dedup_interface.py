@@ -34,7 +34,7 @@ class WebhookDedupInterface(Protocol):
         *,
         background_handler: Callable[[str], None],
         rate_limit_bucket: Any | None = ...,
-        dedup: WebhookDedupInterface | None = ...,
+        dedup: Any = ...,
         counter_namespace: str = ...,
     ) -> None:
         """Register a Graph-flavored webhook route on the FastAPI app."""

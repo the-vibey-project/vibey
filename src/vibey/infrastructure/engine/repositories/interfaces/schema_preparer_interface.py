@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
@@ -11,16 +11,10 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_interface import (
         LedgerGuardStatusInterface,
     )
-    from vibey.infrastructure.engine.repositories.interfaces.migrator_interface import (
-        MigratorInterface,
-    )
 
 
 @runtime_checkable
 class SchemaPreparerInterface(Protocol):
     async def prepare(
-        self,
-        app: MigratorInterface,
-        endpoints: DatabaseEndpoints,
-        migrations: tuple[Migration, ...],
+        self, app: Any, endpoints: DatabaseEndpoints, migrations: tuple[Migration, ...]
     ) -> LedgerGuardStatusInterface: ...

@@ -3,21 +3,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
     from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
     from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
-    from vibey.domain.engine.services.interfaces.azure_target_scope_interface import (
-        AzureTargetScopeInterface,
-    )
-    from vibey.domain.engine.services.interfaces.deployment_consent_interface import (
-        DeploymentConsentInterface,
-    )
-    from vibey.domain.engine.services.interfaces.deployment_spec_interface import (
-        DeploymentSpecInterface,
-    )
     from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
         CommandExecutorInterface,
     )
@@ -30,21 +21,10 @@ class AzCliClientAdapterInterface(Protocol):
         """What every `az` call goes through."""
         ...
 
-    async def discover_environment(
-        self, scope: AzureTargetScopeInterface
-    ) -> AzureDiscoveryResult: ...
+    async def discover_environment(self, scope: Any) -> AzureDiscoveryResult: ...
 
-    async def execute_plan(
-        self, spec: DeploymentSpecInterface, consent: DeploymentConsentInterface
-    ) -> AzureExecutionResult: ...
+    async def execute_plan(self, spec: Any, consent: Any) -> AzureExecutionResult: ...
 
-    async def get_resource_status(
-        self, scope: AzureTargetScopeInterface, resource_id: str
-    ) -> AzureResourceStatus: ...
+    async def get_resource_status(self, scope: Any, resource_id: str) -> AzureResourceStatus: ...
 
-    async def delete_resource(
-        self,
-        scope: AzureTargetScopeInterface,
-        resource_id: str,
-        consent: DeploymentConsentInterface,
-    ) -> None: ...
+    async def delete_resource(self, scope: Any, resource_id: str, consent: Any) -> None: ...

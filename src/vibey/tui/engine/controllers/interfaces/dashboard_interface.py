@@ -16,13 +16,6 @@ if TYPE_CHECKING:
         JobRepositoryInterface,
     )
     from vibey.domain.engine.models.ledger_event import LedgerEvent
-    from vibey.domain.engine.services.interfaces.job_interface import JobInterface
-    from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
-        PostgresLedgerRepositoryInterface,
-    )
-    from vibey.infrastructure.engine.repositories.interfaces.postgres_project_repository_interface import (
-        PostgresProjectRepositoryInterface,
-    )
     from vibey.tui.engine.models.dashboard_state import DashboardState
 
 
@@ -34,7 +27,7 @@ class DashboardInterface(Protocol):
     ) -> str: ...
 
     @staticmethod
-    def format_queue_summary(queue: Mapping[JobInterface, int]) -> str: ...
+    def format_queue_summary(queue: Any) -> str: ...
 
     @staticmethod
     def format_event_row(event: LedgerEvent) -> str: ...
@@ -42,10 +35,10 @@ class DashboardInterface(Protocol):
     @staticmethod
     async def fetch_dashboard_state(
         *,
-        projects: PostgresProjectRepositoryInterface,
+        projects: Any,
         jobs: JobRepositoryInterface,
         health: EngineHealthRepositoryInterface,
-        ledger: PostgresLedgerRepositoryInterface,
+        ledger: Any,
         project_id: UUID,
     ) -> DashboardState: ...
 

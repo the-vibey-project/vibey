@@ -3,14 +3,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
-    from vibey.domain.engine.services.interfaces.visual_inventory_interface import (
-        VisualInventoryInterface,
-    )
 
 
 @runtime_checkable
@@ -23,4 +20,4 @@ class MediaHandlerInterface(Protocol):
         ...
 
     @staticmethod
-    def media_manifest(inventory: VisualInventoryInterface) -> dict[str, MediaManifestEntry]: ...
+    def media_manifest(inventory: Any) -> dict[str, MediaManifestEntry]: ...

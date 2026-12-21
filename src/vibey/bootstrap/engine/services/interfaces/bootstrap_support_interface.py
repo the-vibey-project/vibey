@@ -96,7 +96,6 @@ if TYPE_CHECKING:
     from vibey.domain.engine.models.engine_id import EngineId
     from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
     from vibey.domain.engine.models.vibey_config import VibeyConfig
-    from vibey.domain.engine.services.interfaces.acp_settings_interface import AcpSettingsInterface
     from vibey.domain.engine.services.interfaces.input_store_location_interface import (
         InputStoreLocationInterface,
     )
@@ -242,13 +241,13 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def run_inputs_http_client(location: InputStoreLocationInterface) -> Any:
+    def run_inputs_http_client(location: Any) -> Any:
         """The HTTP client a SeaweedFS input store speaks through: `[inputs] timeout_seconds`, no redirect followed and no proxy taken from the environment, so every request goes to the endpoint the person named (ADR-0105)."""
         ...
 
     @staticmethod
     def seaweedfs_input_store(
-        location: InputStoreLocationInterface,
+        location: Any,
         clock: ClockInterface | None = ...,
         *,
         client: Any | None = ...,
@@ -258,17 +257,13 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def run_inputs_store(
-        resources: AppResources, location: InputStoreLocationInterface | None = ...
-    ) -> InputStoreInterface:
+    def run_inputs_store(resources: AppResources, location: Any = ...) -> InputStoreInterface:
         """The run input store `[inputs]` names (`location`, else `run_inputs_location()`): the hash-addressed store at `store_dir` or `run_inputs_root()`, or `seaweedfs_input_store`. The CLI and the worker both build their store here, so they cannot disagree about where inputs live (N7). Composition only."""
         ...
 
     @staticmethod
     def run_inputs_service(
-        resources: AppResources,
-        limits: Callable[[], RunInputsSettings],
-        location: InputStoreLocationInterface | None = ...,
+        resources: AppResources, limits: Callable[[], RunInputsSettings], location: Any = ...
     ) -> RunInputsServiceInterface:
         """A project's run inputs (SP-LOOPS Phase 3): the store `run_inputs_store` composes, the one no-follow file adapter for the run folders, the project records, and the ledger adapter that records each add's digest, kind and size and says which inputs were added. Composition only."""
         ...
@@ -343,9 +338,7 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def acp_machine(
-        settings: AcpSettingsInterface, *, user_config: Path, launcher: str | None = ...
-    ) -> AcpMachine:
+    def acp_machine(settings: Any, *, user_config: Path, launcher: str | None = ...) -> AcpMachine:
         """The real `AcpMachine`, under `acp_state_dir(user_config)`. Building it touches nothing; only the bootstrap's steps do. PostgreSQL's read-only checks are bounded by `[acp] bootstrap_timeout_seconds`, each install command by `[acp] install_timeout_seconds`. The service manager is this platform's (launchd on macOS, `systemd --user` elsewhere), asked through `ServiceManagerRunner`, each command bounded by `bootstrap_timeout_seconds`."""
         ...
 
@@ -357,13 +350,13 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def searxng_runtime(settings: AcpSettingsInterface) -> ContainerRuntimeInterface:
+    def searxng_runtime(settings: Any) -> ContainerRuntimeInterface:
         """podman, else docker from vibey's trusted folders, driven through the ACP process-group runner with `CONTAINER_VARIABLES` only (never a `DOCKER_HOST`): a pull bounded by `[acp] install_timeout_seconds`, every other command by `bootstrap_timeout_seconds` (ADR-0102)."""
         ...
 
     @staticmethod
     def searxng_serve(
-        settings: AcpSettingsInterface, *, user_config: Path, unit: str | None = ...
+        settings: Any, *, user_config: Path, unit: str | None = ...
     ) -> SearxngServeInterface:
         """What the SearXNG unit runs: the person's record and settings, the runtime vibey finds, and the label `[supervisor] label_prefix` gives it in their own `vibey.toml` (ADR-0102); `unit` is the label the unit says it was loaded under. Building it touches nothing."""
         ...
@@ -371,7 +364,7 @@ class BootstrapSupportInterface(Protocol):
     @staticmethod
     def build_acp_agent(
         *,
-        settings: AcpSettingsInterface,
+        settings: Any,
         channel: ClientChannelInterface,
         gateway: HubGatewayInterface | None = ...,
         doctor_probes: Sequence[DoctorProbeInterface] = ...,

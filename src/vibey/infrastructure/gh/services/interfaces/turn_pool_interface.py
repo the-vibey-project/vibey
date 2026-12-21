@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -13,4 +14,4 @@ if TYPE_CHECKING:
 @runtime_checkable
 class TurnPoolInterface(Protocol):
     @staticmethod
-    def load(path: Path) -> tuple[list[PoolRunInterface], str]: ...
+    def load(path: Path) -> tuple[Sequence[PoolRunInterface], str]: ...

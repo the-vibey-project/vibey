@@ -3,15 +3,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.visual_inventory_interface import (
-        VisualInventoryInterface,
-    )
+    pass
 
 
 @runtime_checkable
 class VisualSpecInterface(Protocol):
     @staticmethod
-    def render_visual_artifacts(inventory: VisualInventoryInterface) -> dict[str, str]: ...
+    def render_visual_artifacts(inventory: Any) -> dict[str, str]: ...

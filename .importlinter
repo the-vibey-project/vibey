@@ -62,9 +62,6 @@ source_modules =
 forbidden_modules =
     vibey.bootstrap
 ignore_imports =
-    vibey.application.skills.services.context_engine_error -> vibey.bootstrap.skills.package_facade
-    vibey.infrastructure.bootstrap.services.config_refresh -> vibey.bootstrap.bootstrap.package_facade
-    vibey.infrastructure.bootstrap.services.scaffold -> vibey.bootstrap.bootstrap.package_facade
     vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.services.bootstrap_support
 
 [importlinter:contract:context-engine]

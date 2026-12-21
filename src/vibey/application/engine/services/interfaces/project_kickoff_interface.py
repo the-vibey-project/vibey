@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
         QueuePriorityServiceInterface,
     )
-    from vibey.domain.engine.services.interfaces.design_spec_interface import DesignSpecInterface
 
 
 @runtime_checkable
@@ -47,7 +46,7 @@ class ProjectKickoffInterface(Protocol):
         specs: DesignSpecRepositoryInterface,
         acceptor: DesignAcceptorInterface,
         project_id: UUID,
-        spec: DesignSpecInterface,
+        spec: Any,
         accepted_by: str = ...,
     ) -> ProjectRecord:
         """Skip DESIGN: this reviewed spec is the design, so there is nothing to interview."""

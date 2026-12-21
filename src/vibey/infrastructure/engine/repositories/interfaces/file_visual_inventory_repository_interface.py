@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
@@ -14,12 +14,8 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class FileVisualInventoryRepositoryInterface(Protocol):
-    async def save(
-        self, project_id: UUID, cycle: int, inventory: VisualInventoryInterface
-    ) -> None: ...
+    async def save(self, project_id: UUID, cycle: int, inventory: Any) -> None: ...
 
     async def load(self, project_id: UUID, cycle: int) -> VisualInventoryInterface | None: ...
 
-    async def publish(
-        self, project_id: UUID, cycle: int, inventory: VisualInventoryInterface
-    ) -> None: ...
+    async def publish(self, project_id: UUID, cycle: int, inventory: Any) -> None: ...

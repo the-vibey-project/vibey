@@ -13,9 +13,6 @@ if TYPE_CHECKING:
     from vibey.domain.claudeloop.models.run_state import RunState
     from vibey.domain.claudeloop.models.wait_policy_config import WaitPolicyConfig
     from vibey.domain.claudeloop.models.wind_down import WindDown
-    from vibey.domain.claudeloop.services.interfaces.budget_ledger_interface import (
-        BudgetLedgerInterface,
-    )
 
 
 @runtime_checkable
@@ -33,7 +30,7 @@ class LoopSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def start(ledger: BudgetLedgerInterface) -> RunState: ...
+    def start(ledger: Any) -> RunState: ...
 
     @staticmethod
     def decide_preflight(

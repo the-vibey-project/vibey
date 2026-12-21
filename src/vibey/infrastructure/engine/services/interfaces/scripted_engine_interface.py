@@ -15,9 +15,6 @@ if TYPE_CHECKING:
     from vibey.application.engine.contracts.snapshot_ref import SnapshotRef
     from vibey.application.engine.contracts.stop_summary import StopSummary
     from vibey.domain.engine.models.failure_class import FailureClass
-    from vibey.domain.engine.services.interfaces.engine_descriptor_interface import (
-        EngineDescriptorInterface,
-    )
 
 
 @runtime_checkable
@@ -41,6 +38,4 @@ class ScriptedEngineInterface(Protocol):
     def attribute(self, exit_code: int, tail: str) -> FailureClass: ...
 
     @staticmethod
-    def scripted_available_run(
-        descriptor: EngineDescriptorInterface, base_dir: Path
-    ) -> ScriptedEngineInterface: ...
+    def scripted_available_run(descriptor: Any, base_dir: Path) -> ScriptedEngineInterface: ...

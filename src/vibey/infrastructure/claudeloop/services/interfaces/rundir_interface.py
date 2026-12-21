@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -23,7 +24,7 @@ class RundirInterface(Protocol):
     def runs_root_for(cwd: Path) -> Path: ...
 
     @staticmethod
-    def list_run_directories(cwd: Path) -> list[RunDirectoryInterface]: ...
+    def list_run_directories(cwd: Path) -> Sequence[RunDirectoryInterface]: ...
 
     @staticmethod
     def resolve_run_directory(cwd: Path, run_id: str | None = ...) -> RunDirectoryInterface:

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.candidate import Candidate
@@ -13,10 +13,6 @@ if TYPE_CHECKING:
     from vibey.domain.engine.models.engine_runtime import EngineRuntime
     from vibey.domain.engine.models.job_requirement import JobRequirement
     from vibey.domain.engine.models.selection import Selection
-    from vibey.domain.engine.services.interfaces.circuit_interface import CircuitInterface
-    from vibey.domain.engine.services.interfaces.engine_descriptor_interface import (
-        EngineDescriptorInterface,
-    )
 
 
 @runtime_checkable
@@ -45,19 +41,17 @@ class RotationInterface(Protocol):
         ...
 
     @staticmethod
-    def health_factor(circuit: CircuitInterface) -> float:
+    def health_factor(circuit: Any) -> float:
         """1.0 closed, 0.25 half-open, 0.0 open; closed decays on recent failures."""
         ...
 
     @staticmethod
-    def fidelity_factor(descriptor: EngineDescriptorInterface, requested: Effort) -> float:
+    def fidelity_factor(descriptor: Any, requested: Effort) -> float:
         """1.0 at the requested tier, 0.7 one tier below, 0.5 two or more below."""
         ...
 
     @staticmethod
-    def cost_factor(
-        descriptor: EngineDescriptorInterface, *, median_cost: float, enabled: bool
-    ) -> float: ...
+    def cost_factor(descriptor: Any, *, median_cost: float, enabled: bool) -> float: ...
 
     @staticmethod
     def affinity_factor(*, holds_warm_session: bool, rotation_forced: bool) -> float:

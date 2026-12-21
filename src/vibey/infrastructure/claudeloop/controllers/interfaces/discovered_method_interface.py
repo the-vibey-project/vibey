@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -16,11 +17,9 @@ class DiscoveredMethodInterface(Protocol):
         ...
 
     @staticmethod
-    def method_by_path(
-        methods: tuple[DiscoveredMethodInterface, ...],
-    ) -> dict[str, DiscoveredMethodInterface]: ...
+    def method_by_path(methods: Any) -> Mapping[str, DiscoveredMethodInterface]: ...
 
     @staticmethod
-    def resolve_callable(method: DiscoveredMethodInterface) -> Any:
+    def resolve_callable(method: Any) -> Any:
         """Resolve the unbound SDK method function for a discovered path."""
         ...

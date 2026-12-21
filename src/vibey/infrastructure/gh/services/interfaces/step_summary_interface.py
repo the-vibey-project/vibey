@@ -7,9 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.gh.services.interfaces.turn_outcome_interface import (
-        TurnOutcomeInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -27,7 +25,7 @@ class StepSummaryInterface(Protocol):
         cls,
         parallel: int,
         num_ctx: int,
-        outcomes: Sequence[TurnOutcomeInterface],
+        outcomes: Any,
         memory: Mapping[str, Any],
         facts_before: Mapping[str, Any],
         facts_after: Mapping[str, Any],

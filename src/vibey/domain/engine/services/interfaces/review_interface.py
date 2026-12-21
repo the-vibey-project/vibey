@@ -4,13 +4,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.deltas_report import DeltasReport
     from vibey.domain.engine.models.finding_ref import FindingRef
     from vibey.domain.engine.models.severity import Severity
-    from vibey.domain.engine.services.interfaces.design_spec_interface import DesignSpecInterface
 
 
 @runtime_checkable
@@ -22,10 +21,7 @@ class ReviewInterface(Protocol):
 
     @staticmethod
     def render_demo_markdown(
-        spec: DesignSpecInterface,
-        *,
-        evidence: Mapping[str, str] | None = ...,
-        gate_summary: str = ...,
+        spec: Any, *, evidence: Mapping[str, str] | None = ..., gate_summary: str = ...
     ) -> str:
         """Renders DEMO.md per acceptance criterion with the evidence actually held."""
         ...
@@ -37,10 +33,7 @@ class ReviewInterface(Protocol):
 
     @staticmethod
     def render_walkthrough_markdown(
-        *,
-        spec: DesignSpecInterface | None = ...,
-        summary: str = ...,
-        work_items: Sequence[str] = ...,
+        *, spec: Any = ..., summary: str = ..., work_items: Sequence[str] = ...
     ) -> str:
         """Renders walkthrough.md narrating changes by intent."""
         ...
@@ -52,7 +45,7 @@ class ReviewInterface(Protocol):
 
     @staticmethod
     def check_clear_conditions(
-        text: str, *, spec: DesignSpecInterface | None = ..., decisions: Sequence[object] = ...
+        text: str, *, spec: Any = ..., decisions: Sequence[object] = ...
     ) -> tuple[bool, str]:
         """Evaluates the 4 conjunctive conditions for Ambiguity.CLEAR."""
         ...
@@ -63,7 +56,7 @@ class ReviewInterface(Protocol):
         text: str,
         *,
         category: str = ...,
-        spec: DesignSpecInterface | None = ...,
+        spec: Any = ...,
         decisions: Sequence[object] = ...,
     ) -> FindingRef:
         """Triages a finding into a FindingRef with severity and ambiguity."""

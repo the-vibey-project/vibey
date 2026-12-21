@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -56,7 +57,7 @@ class ActionInterface(Protocol):
         hooks_path: bool = ...,
         *,
         fallback_pin: FallbackPin | None = ...,
-    ) -> list[ActionInterface]: ...
+    ) -> Sequence[ActionInterface]: ...
 
     @staticmethod
     def installed(

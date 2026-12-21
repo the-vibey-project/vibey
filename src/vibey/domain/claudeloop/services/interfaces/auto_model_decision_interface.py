@@ -3,13 +3,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
-    from vibey.domain.claudeloop.services.interfaces.model_aliases_interface import (
-        ModelAliasesInterface,
-    )
 
 
 @runtime_checkable
@@ -26,7 +23,7 @@ class AutoModelDecisionInterface(Protocol):
         budget_downgrade_done: bool,
         operator_locked: bool,
         auto_enabled: bool,
-        aliases: ModelAliasesInterface | None = ...,
+        aliases: Any = ...,
     ) -> AutoModelDecisionInterface:
         """Return a new profile when auto policy fires; None when no change."""
         ...

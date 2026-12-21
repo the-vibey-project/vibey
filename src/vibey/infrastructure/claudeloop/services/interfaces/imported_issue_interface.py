@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -25,6 +25,4 @@ class ImportedIssueInterface(Protocol):
     def import_github_issue(ref: str) -> ImportedIssueInterface: ...
 
     @staticmethod
-    def materialize_issue_attachment(
-        issue: ImportedIssueInterface, attachments_dir: Path
-    ) -> Path: ...
+    def materialize_issue_attachment(issue: Any, attachments_dir: Path) -> Path: ...

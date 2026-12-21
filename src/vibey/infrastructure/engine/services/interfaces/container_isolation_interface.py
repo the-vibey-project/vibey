@@ -34,9 +34,7 @@ class ContainerIsolationInterface(Protocol):
         cls, config: Mapping[str, object], *, runner: Any | None = ...
     ) -> ContainerIsolationInterface: ...
 
-    def applied_to_gates(
-        self, runner: SubprocessGateRunnerInterface
-    ) -> SubprocessGateRunnerInterface:
+    def applied_to_gates(self, runner: Any) -> SubprocessGateRunnerInterface:
         """`runner` running every gate command in a container, when container isolation is on; otherwise `runner` unchanged."""
         ...
 

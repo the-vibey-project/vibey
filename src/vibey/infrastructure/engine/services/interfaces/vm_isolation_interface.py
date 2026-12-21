@@ -10,9 +10,6 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
         EngineLauncherInterface,
     )
-    from vibey.infrastructure.engine.services.interfaces.host_egress_gate_interface import (
-        HostEgressGateInterface,
-    )
 
 
 @runtime_checkable
@@ -23,6 +20,6 @@ class VmIsolationInterface(Protocol):
         raw: Mapping[str, object],
         *,
         runner: Any | None = ...,
-        gate: HostEgressGateInterface | None = ...,
+        gate: Any = ...,
         which: Callable[[str], str | None] | None = ...,
     ) -> EngineLauncherInterface: ...

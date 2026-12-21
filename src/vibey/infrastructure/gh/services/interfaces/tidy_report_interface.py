@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -37,9 +37,7 @@ class TidyReportInterface(Protocol):
 
     @staticmethod
     def apply(
-        cfg: GhConfig,
-        report: TidyReportInterface,
-        run: Callable[..., subprocess.CompletedProcess[bytes]] = ...,
+        cfg: GhConfig, report: Any, run: Callable[..., subprocess.CompletedProcess[bytes]] = ...
     ) -> tuple[str, ...]:
         """Delete exactly the provably-lossless classes; return what was done."""
         ...

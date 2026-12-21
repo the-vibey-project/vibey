@@ -7,9 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.codexloop.controllers.interfaces.endpoint_spec_interface import (
-        EndpointSpecInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -26,7 +24,7 @@ class OpenAiApiGatewayInterface(Protocol):
         stream: bool = ...,
         max_items: int | None = ...,
         scalar_values: dict[str, Any] | None = ...,
-        method: EndpointSpecInterface | None = ...,
+        method: Any = ...,
     ) -> Any: ...
 
     def invoke_and_print(self, method_path: str, **options: Any) -> str: ...

@@ -17,9 +17,6 @@ if TYPE_CHECKING:
     from vibey.domain.codexloop.models.plan_windows import PlanWindows
     from vibey.domain.codexloop.models.save_point_ref import SavePointRef
     from vibey.domain.codexloop.models.unwind_result import UnwindResult
-    from vibey.infrastructure.codexloop.services.interfaces.runner_config_interface import (
-        RunnerConfigInterface,
-    )
 
 
 @runtime_checkable
@@ -28,13 +25,13 @@ class BootstrapInterface(Protocol):
     def current_drain() -> DrainControlInterface | None: ...
 
     @staticmethod
-    def register_drain(control: DrainControlInterface | None = ...) -> DrainControlInterface:
+    def register_drain(control: Any = ...) -> DrainControlInterface:
         """Install the process-wide drain. Pass a control to replace; omit to reuse."""
         ...
 
     @staticmethod
     def build_runner(
-        config: RunnerConfigInterface | None = ...,
+        config: Any = ...,
         *,
         transport: str = ...,
         cwd: Path | None = ...,

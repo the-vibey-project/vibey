@@ -6,12 +6,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.deployment_spec_interface import (
-        DeploymentSpecInterface,
-    )
+    pass
 
 
 @runtime_checkable
 class UnsupportedTopologyInterface(Protocol):
     @staticmethod
-    def render_template(spec: DeploymentSpecInterface, *, image: str = ...) -> dict[str, Any]: ...
+    def render_template(spec: Any, *, image: str = ...) -> dict[str, Any]: ...

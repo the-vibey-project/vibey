@@ -4,18 +4,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.review_answer import ReviewAnswer
     from vibey.domain.engine.models.review_answer_error import ReviewAnswerError
-    from vibey.domain.engine.services.interfaces.asset_status_interface import AssetStatusInterface
 
 
 @runtime_checkable
 class VisualReviewInterface(Protocol):
     @staticmethod
-    def unresolved(statuses: Sequence[AssetStatusInterface]) -> tuple[str, ...]:
+    def unresolved(statuses: Any) -> tuple[str, ...]:
         """Why each asset that is not accepted or waived still blocks the stage."""
         ...
 

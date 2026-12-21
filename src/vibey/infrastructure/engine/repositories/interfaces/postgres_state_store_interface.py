@@ -3,12 +3,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.snapshot_diff_interface import (
-        SnapshotDiffInterface,
-    )
     from vibey.domain.engine.services.interfaces.snapshot_interface import SnapshotInterface
 
 
@@ -21,7 +18,7 @@ class PostgresStateStoreInterface(Protocol):
 
     async def snapshot(self) -> SnapshotInterface: ...
 
-    async def apply(self, diff: SnapshotDiffInterface) -> None: ...
+    async def apply(self, diff: Any) -> None: ...
 
     async def base(self, remote: str) -> str | None: ...
 

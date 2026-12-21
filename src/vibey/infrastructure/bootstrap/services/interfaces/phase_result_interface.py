@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -28,6 +28,6 @@ class PhaseResultInterface[T](Protocol):
         *,
         namespace: str = ...,
         alert_severity: str | None = ...,
-    ) -> list[PhaseResultInterface[Any]]:
+    ) -> Sequence[PhaseResultInterface[Any]]:
         """Run a list of (name, callable) pairs in order, swallowing per-phase failures so subsequent phases still execute."""
         ...

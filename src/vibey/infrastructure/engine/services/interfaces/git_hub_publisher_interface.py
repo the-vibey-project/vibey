@@ -4,12 +4,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.publish_result import PublishResult
     from vibey.domain.engine.models.publish_target import PublishTarget
-    from vibey.domain.engine.services.interfaces.publish_plan_interface import PublishPlanInterface
 
 
 @runtime_checkable
@@ -18,4 +17,4 @@ class GitHubPublisherInterface(Protocol):
 
     async def inspect(self, repo_path: Path, *, branch: str, remote: str) -> PublishTarget: ...
 
-    async def publish(self, plan: PublishPlanInterface, *, repo_path: Path) -> PublishResult: ...
+    async def publish(self, plan: Any, *, repo_path: Path) -> PublishResult: ...

@@ -6,16 +6,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.codexloop.controllers.interfaces.open_ai_api_gateway_interface import (
-        OpenAiApiGatewayInterface,
-    )
+    pass
 
 
 @runtime_checkable
 class BinderSupportInterface(Protocol):
     @staticmethod
-    def build_api_typer_app(
-        *, gateway: OpenAiApiGatewayInterface | None = ..., provider: str = ...
-    ) -> Any:
+    def build_api_typer_app(*, gateway: Any = ..., provider: str = ...) -> Any:
         """Build the nested Typer app mounted at ``codexloop api``."""
         ...

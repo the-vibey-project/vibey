@@ -4,20 +4,19 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.engine_id import EngineId
     from vibey.domain.engine.models.phase import Phase
-    from vibey.infrastructure.engine.services.interfaces.span_interface import SpanInterface
 
 
 @runtime_checkable
 class OtlpTelemetryExporterInterface(Protocol):
-    def span_started(self, span: SpanInterface) -> None: ...
+    def span_started(self, span: Any) -> None: ...
 
-    def span_ended(self, span: SpanInterface) -> None: ...
+    def span_ended(self, span: Any) -> None: ...
 
     def record_engine_selection(self, project_id: UUID, engine_id: EngineId | str) -> None: ...
 

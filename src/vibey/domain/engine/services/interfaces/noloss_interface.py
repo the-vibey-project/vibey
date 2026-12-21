@@ -4,17 +4,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.gate_mode import GateMode
     from vibey.domain.engine.models.gate_result import GateResult
     from vibey.domain.engine.models.handoff_brief import HandoffBrief
     from vibey.domain.engine.models.ledger_event import LedgerEvent
-    from vibey.domain.engine.services.interfaces.budget_ledger_interface import (
-        BudgetLedgerInterface,
-    )
-    from vibey.domain.engine.services.interfaces.ledger_ref_interface import LedgerRefInterface
 
 
 @runtime_checkable
@@ -24,8 +20,8 @@ class NolossInterface(Protocol):
         *,
         ledger: Sequence[LedgerEvent],
         brief: HandoffBrief,
-        ref: LedgerRefInterface,
-        budget: BudgetLedgerInterface,
+        ref: Any,
+        budget: Any,
         spec_constraints: Sequence[str] = ...,
         mode: GateMode = ...,
         attempts: int = ...,

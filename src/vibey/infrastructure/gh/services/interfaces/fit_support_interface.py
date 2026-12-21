@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.fit import Fit
@@ -60,7 +60,7 @@ class FitSupportInterface(Protocol):
     def decide(
         machine: Machine,
         model: Model | None,
-        est: EstimateInterface,
+        est: Any,
         *,
         queue_depth: int,
         payload_bytes: int,

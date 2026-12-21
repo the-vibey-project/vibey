@@ -3,15 +3,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.media_provider_interface import (
         MediaProviderInterface,
     )
-    from vibey.domain.engine.services.interfaces.media_config_interface import MediaConfigInterface
 
 
 @runtime_checkable
 class ConfiguredMediaCatalogInterface(Protocol):
-    def providers_for(self, config: MediaConfigInterface) -> tuple[MediaProviderInterface, ...]: ...
+    def providers_for(self, config: Any) -> tuple[MediaProviderInterface, ...]: ...

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
@@ -24,9 +24,9 @@ class FileDeploymentStateRepositoryInterface(Protocol):
     @property
     def consent_path(self) -> Path: ...
 
-    async def save_spec(self, project_id: UUID, spec: DeploymentSpecInterface) -> None: ...
+    async def save_spec(self, project_id: UUID, spec: Any) -> None: ...
 
-    async def save_consent(self, project_id: UUID, consent: DeploymentConsentInterface) -> None: ...
+    async def save_consent(self, project_id: UUID, consent: Any) -> None: ...
 
     def load_spec(self, project_id: UUID) -> DeploymentSpecInterface | None: ...
 

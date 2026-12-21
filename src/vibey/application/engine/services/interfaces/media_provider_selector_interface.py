@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
@@ -13,7 +13,6 @@ if TYPE_CHECKING:
         MediaProviderInterface,
     )
     from vibey.domain.engine.models.media_requirement import MediaRequirement
-    from vibey.domain.engine.services.interfaces.media_config_interface import MediaConfigInterface
 
 
 @runtime_checkable
@@ -25,5 +24,5 @@ class MediaProviderSelectorInterface(Protocol):
         *,
         requirement: MediaRequirement,
         providers: Sequence[MediaProviderInterface],
-        config: MediaConfigInterface,
+        config: Any,
     ) -> MediaChoice: ...

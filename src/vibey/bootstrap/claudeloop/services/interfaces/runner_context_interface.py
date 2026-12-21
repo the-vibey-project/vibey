@@ -13,12 +13,8 @@ if TYPE_CHECKING:
     )
     from vibey.application.runners.services.interfaces.stream_ui_interface import StreamUiInterface
     from vibey.domain.claudeloop.models.log_plan import LogPlan
-    from vibey.domain.claudeloop.services.interfaces.work_plan_interface import WorkPlanInterface
     from vibey.infrastructure.claudeloop.services.interfaces.backend_environment_resolver_interface import (
         BackendEnvironmentResolverInterface,
-    )
-    from vibey.infrastructure.claudeloop.services.interfaces.runner_config_interface import (
-        RunnerConfigInterface,
     )
     from vibey.infrastructure.claudeloop.services.interfaces.sdk_session_catalog_interface import (
         SdkSessionCatalogInterface,
@@ -31,12 +27,12 @@ class RunnerContextInterface(Protocol):
     def build_runner(
         *,
         cwd: Path,
-        config: RunnerConfigInterface,
+        config: Any,
         session_id: str | None = ...,
         resume: str | None = ...,
         continue_conversation: bool = ...,
         log_file: Path | None = ...,
-        plan: WorkPlanInterface | None = ...,
+        plan: Any = ...,
         plan_path: Path | None = ...,
         stream_ui: StreamUiInterface | None = ...,
         attach: list[Path] | None = ...,
@@ -66,7 +62,7 @@ class RunnerContextInterface(Protocol):
     ) -> BackendEnvironmentResolverInterface: ...
 
     @staticmethod
-    def check_resume_backend(*, cwd: Path, session_id: str, config: RunnerConfigInterface) -> None:
+    def check_resume_backend(*, cwd: Path, session_id: str, config: Any) -> None:
         """Refuse to resume a session against a backend other than the one it last ran on. Raises BackendProfileError (a ValueError) naming both."""
         ...
 

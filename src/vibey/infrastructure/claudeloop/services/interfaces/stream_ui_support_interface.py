@@ -9,9 +9,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.claudeloop.models.stream_ui_state import StreamUiState
-    from vibey.infrastructure.claudeloop.services.interfaces.buffering_stream_ui_interface import (
-        BufferingStreamUiInterface,
-    )
 
 
 @runtime_checkable
@@ -32,7 +29,7 @@ class StreamUiSupportInterface(Protocol):
         replay: bool = ...,
         speed: float = ...,
         initial: StreamUiState | None = ...,
-        live_source: BufferingStreamUiInterface | None = ...,
+        live_source: Any = ...,
     ) -> None:
         """Launch the full-screen Textual app (requires a TTY)."""
         ...

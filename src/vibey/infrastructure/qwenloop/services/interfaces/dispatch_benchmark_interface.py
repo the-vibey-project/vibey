@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
@@ -13,9 +13,6 @@ if TYPE_CHECKING:
     from vibey.domain.qwenloop.models.server_info import ServerInfo
     from vibey.infrastructure.qwenloop.models.dispatch_benchmark_result import (
         DispatchBenchmarkResult,
-    )
-    from vibey.infrastructure.qwenloop.services.interfaces.rabbit_mq_turn_dispatcher_interface import (
-        RabbitMqTurnDispatcherInterface,
     )
 
 
@@ -28,7 +25,7 @@ class DispatchBenchmarkInterface(Protocol):
         *,
         samples: int = ...,
         concurrency: int = ...,
-        rabbitmq: RabbitMqTurnDispatcherInterface | None = ...,
+        rabbitmq: Any = ...,
     ) -> DispatchBenchmarkResult: ...
 
     @staticmethod

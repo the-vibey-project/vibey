@@ -15,9 +15,7 @@ if TYPE_CHECKING:
 @runtime_checkable
 class RatelimitInterface(Protocol):
     @staticmethod
-    def fastapi_rate_limit(
-        bucket: TokenBucketInterface, *, detail: str | None = ...
-    ) -> Callable[..., Any]:
+    def fastapi_rate_limit(bucket: Any, *, detail: str | None = ...) -> Callable[..., Any]:
         """FastAPI dependency factory. 429 + empty body on rejection."""
         ...
 

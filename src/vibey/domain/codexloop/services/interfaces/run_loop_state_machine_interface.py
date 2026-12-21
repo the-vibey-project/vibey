@@ -10,9 +10,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from vibey.domain.codexloop.models.loop_outcome import LoopOutcome
     from vibey.domain.codexloop.models.run_state import RunState
-    from vibey.domain.codexloop.services.interfaces.budget_ledger_interface import (
-        BudgetLedgerInterface,
-    )
 
 
 @runtime_checkable
@@ -22,6 +19,6 @@ class RunLoopStateMachineInterface(Protocol):
         state: RunState,
         outcome: LoopOutcome,
         now: datetime,
-        ledger: BudgetLedgerInterface,
+        ledger: Any,
         controls: Sequence[Any],
     ) -> tuple[RunState, Any]: ...

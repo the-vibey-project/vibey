@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.cost_boundary import CostBoundary
@@ -18,9 +18,6 @@ if TYPE_CHECKING:
     from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
     from vibey.domain.engine.models.verification_contract import VerificationContract
     from vibey.domain.engine.models.verification_result import VerificationResult
-    from vibey.domain.engine.services.interfaces.deployment_spec_interface import (
-        DeploymentSpecInterface,
-    )
 
 
 @runtime_checkable
@@ -39,7 +36,7 @@ class DeploymentInterface(Protocol):
 
     @staticmethod
     def evaluate_retry_ladder(
-        attempt: DeploymentAttemptRecord, spec: DeploymentSpecInterface
+        attempt: DeploymentAttemptRecord, spec: Any
     ) -> tuple[DeploymentLadderDecision, str]:
         """Evaluates retry and escalation ladder against attempt limits and dollar caps."""
         ...

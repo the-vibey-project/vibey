@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -13,4 +14,6 @@ if TYPE_CHECKING:
 @runtime_checkable
 class FindingInterface(Protocol):
     @staticmethod
-    def diagnose(cfg: GhConfig | None = ..., root: Path | None = ...) -> list[FindingInterface]: ...
+    def diagnose(
+        cfg: GhConfig | None = ..., root: Path | None = ...
+    ) -> Sequence[FindingInterface]: ...

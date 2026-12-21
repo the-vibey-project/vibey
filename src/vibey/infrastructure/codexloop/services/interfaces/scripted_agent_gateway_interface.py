@@ -4,14 +4,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.codexloop.contracts.turn_outcome import TurnOutcome
     from vibey.application.codexloop.models.permission_mode import PermissionMode
-    from vibey.domain.codexloop.services.interfaces.model_effort_profile_interface import (
-        ModelEffortProfileInterface,
-    )
 
 
 @runtime_checkable
@@ -20,7 +17,7 @@ class ScriptedAgentGatewayInterface(Protocol):
 
     async def close(self) -> None: ...
 
-    async def set_profile(self, profile: ModelEffortProfileInterface) -> None: ...
+    async def set_profile(self, profile: Any) -> None: ...
 
     async def set_permission_mode(self, mode: PermissionMode) -> None: ...
 

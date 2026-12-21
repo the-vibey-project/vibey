@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.engine.contracts.job_record import JobRecord
@@ -14,9 +14,7 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class PostgresJobFailureHistoryInterface(Protocol):
-    async def record(
-        self, job: JobRecord, signature: FailureSignatureInterface, *, detail: str
-    ) -> None: ...
+    async def record(self, job: JobRecord, signature: Any, *, detail: str) -> None: ...
 
     async def recent(
         self, job: JobRecord, *, limit: int

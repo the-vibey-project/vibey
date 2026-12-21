@@ -3,17 +3,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.visual_inventory_interface import (
-        VisualInventoryInterface,
-    )
+    pass
 
 
 @runtime_checkable
 class MediaPlanFanoutInterface(Protocol):
-    async def enqueue(
-        self, project_id: UUID, cycle: int, inventory: VisualInventoryInterface
-    ) -> int: ...
+    async def enqueue(self, project_id: UUID, cycle: int, inventory: Any) -> int: ...

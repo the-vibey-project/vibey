@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.claudeloop.services.interfaces.doctor_environment_interface import (
@@ -24,9 +25,9 @@ class DoctorCheckInterface(Protocol):
         cwd: Path,
         backend: BackendProfileInterface | None = ...,
         auth_token: str | None = ...,
-    ) -> list[DoctorCheckInterface]:
+    ) -> Sequence[DoctorCheckInterface]:
         """``backend`` is the selected profile, or None for the default Anthropic backend. ``auth_token`` is its resolved token, or None when it could not be resolved (``auth_token_env`` names an unset variable)."""
         ...
 
     @staticmethod
-    def all_passed(checks: list[DoctorCheckInterface]) -> bool: ...
+    def all_passed(checks: Any) -> bool: ...

@@ -3,19 +3,16 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.application.claudeloop.services.interfaces.doctor_check_interface import (
-        DoctorCheckInterface,
-    )
     from vibey.domain.claudeloop.models.session_ref import SessionRef
 
 
 @runtime_checkable
 class RenderInterface(Protocol):
     @staticmethod
-    def render_doctor_checks(checks: list[DoctorCheckInterface]) -> str: ...
+    def render_doctor_checks(checks: Any) -> str: ...
 
     @staticmethod
     def render_session_list(sessions: list[SessionRef]) -> str: ...

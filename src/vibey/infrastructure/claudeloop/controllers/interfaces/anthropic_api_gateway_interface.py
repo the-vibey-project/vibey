@@ -7,9 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.claudeloop.controllers.interfaces.discovered_method_interface import (
-        DiscoveredMethodInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -25,7 +23,7 @@ class AnthropicApiGatewayInterface(Protocol):
         stream: bool = ...,
         max_items: int | None = ...,
         scalar_values: dict[str, Any] | None = ...,
-        method: DiscoveredMethodInterface | None = ...,
+        method: Any = ...,
     ) -> Any: ...
 
     def invoke_and_print(self, method_path: str, **options: Any) -> str: ...

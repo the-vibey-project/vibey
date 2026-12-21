@@ -7,9 +7,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
-    from vibey.domain.claudeloop.services.interfaces.model_aliases_interface import (
-        ModelAliasesInterface,
-    )
 
 
 @runtime_checkable
@@ -21,10 +18,10 @@ class ModelProfileSupportInterface(Protocol):
     def parse_preset(value: str) -> Any: ...
 
     @staticmethod
-    def profile_for_preset(preset: Any, aliases: ModelAliasesInterface) -> ModelEffortProfile: ...
+    def profile_for_preset(preset: Any, aliases: Any) -> ModelEffortProfile: ...
 
     @staticmethod
-    def resolve_model_ref(model: str | None, aliases: ModelAliasesInterface) -> str: ...
+    def resolve_model_ref(model: str | None, aliases: Any) -> str: ...
 
     @staticmethod
     def resolve_profile(
@@ -32,21 +29,17 @@ class ModelProfileSupportInterface(Protocol):
         preset: str | None = ...,
         model: str | None = ...,
         effort: str | None = ...,
-        aliases: ModelAliasesInterface | None = ...,
+        aliases: Any = ...,
     ) -> ModelEffortProfile:
         """Resolve CLI/config inputs to a concrete profile."""
         ...
 
     @staticmethod
-    def escalate_profile(
-        current: ModelEffortProfile, aliases: ModelAliasesInterface
-    ) -> ModelEffortProfile:
+    def escalate_profile(current: ModelEffortProfile, aliases: Any) -> ModelEffortProfile:
         """Move one step up: low→medium→high preset, then effort toward max."""
         ...
 
     @staticmethod
-    def downgrade_profile(
-        current: ModelEffortProfile, aliases: ModelAliasesInterface
-    ) -> ModelEffortProfile:
+    def downgrade_profile(current: ModelEffortProfile, aliases: Any) -> ModelEffortProfile:
         """Move one step down: high→medium→low preset; at low, effort floor is medium."""
         ...

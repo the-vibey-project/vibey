@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -13,6 +13,6 @@ class QueueReapReportInterface(Protocol):
         """Every source was read, and the broker policy -- where one was reconciled -- was read back as written."""
         ...
 
-    def joined(self, other: QueueReapReportInterface) -> QueueReapReportInterface:
+    def joined(self, other: Any) -> QueueReapReportInterface:
         """This part of a pass followed by `other`: every finding of both, in order."""
         ...

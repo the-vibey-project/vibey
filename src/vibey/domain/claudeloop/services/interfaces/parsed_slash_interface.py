@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -12,6 +12,6 @@ class ParsedSlashInterface(Protocol):
     def parse_slash(text: str) -> ParsedSlashInterface: ...
 
     @staticmethod
-    def slash_to_prompt(parsed: ParsedSlashInterface) -> str:
+    def slash_to_prompt(parsed: Any) -> str:
         """Materialize a slash command as an operator prompt injection."""
         ...

@@ -4,12 +4,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.codexloop.services.interfaces.handoff_marker_interface import (
-        HandoffMarkerInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -34,6 +32,6 @@ class RunDirectoryInterface(Protocol):
     def runs_root_for(cwd: Path) -> Path: ...
 
     @staticmethod
-    def write_handoff_marker(run_root: Path, marker: HandoffMarkerInterface) -> None:
+    def write_handoff_marker(run_root: Path, marker: Any) -> None:
         """Write handoff marker to runs/<run_id>/handoff.json."""
         ...

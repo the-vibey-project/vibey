@@ -3,14 +3,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.deployment_spec_interface import (
-        DeploymentSpecInterface,
-    )
+    pass
 
 
 @runtime_checkable
 class DeploymentConsentInterface(Protocol):
-    def matches_spec(self, spec: DeploymentSpecInterface) -> bool: ...
+    def matches_spec(self, spec: Any) -> bool: ...

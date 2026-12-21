@@ -467,9 +467,6 @@ skills = []
 # `build_app`. The class conversion dissolves the facades (ADR-0117); the list only shrinks.
 [tool.vibey.layout.composition_root_debt]
 imports = [
-    "vibey.application.skills.services.context_engine_error -> vibey.bootstrap.skills.package_facade",
-    "vibey.infrastructure.bootstrap.services.config_refresh -> vibey.bootstrap.bootstrap.package_facade",
-    "vibey.infrastructure.bootstrap.services.scaffold -> vibey.bootstrap.bootstrap.package_facade",
     "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.services.bootstrap_support",
 ]
 

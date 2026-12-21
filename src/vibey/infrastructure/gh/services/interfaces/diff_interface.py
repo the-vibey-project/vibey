@@ -7,9 +7,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.gh_config import GhConfig
-    from vibey.infrastructure.gh.services.interfaces.ruleset_config_interface import (
-        RulesetConfigInterface,
-    )
 
 
 @runtime_checkable
@@ -20,7 +17,7 @@ class DiffInterface(Protocol):
         ...
 
     @staticmethod
-    def desired_rules(policy: RulesetConfigInterface) -> list[dict[str, Any]]:
+    def desired_rules(policy: Any) -> list[dict[str, Any]]:
         """The rule list one ruleset should declare, built from policy alone."""
         ...
 
@@ -30,7 +27,7 @@ class DiffInterface(Protocol):
         ...
 
     @staticmethod
-    def build_ruleset(branch: str, policy: RulesetConfigInterface) -> dict[str, Any]:
+    def build_ruleset(branch: str, policy: Any) -> dict[str, Any]:
         """The complete desired ruleset payload for one branch, ready to `POST` or `PUT`."""
         ...
 
@@ -58,9 +55,7 @@ class DiffInterface(Protocol):
     def update_ruleset(ruleset_id: int, payload: dict[str, Any]) -> None: ...
 
     @staticmethod
-    def reconcile_one(
-        branch: str, policy: RulesetConfigInterface, *, dry_run: bool = ...
-    ) -> dict[str, Any]:
+    def reconcile_one(branch: str, policy: Any, *, dry_run: bool = ...) -> dict[str, Any]:
         """Decide and, unless `dry_run`, apply the outcome for one branch's ruleset."""
         ...
 

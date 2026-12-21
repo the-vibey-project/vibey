@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.engine.contracts.session_registry_listing import SessionRegistryListing
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class SessionRegistryInterface(Protocol):
-    def record(self, digest: str, principal: SessionPrincipalInterface) -> None: ...
+    def record(self, digest: str, principal: Any) -> None: ...
 
     def find(self, digest: str) -> SessionPrincipalInterface | None: ...
 

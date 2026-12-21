@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.impact_map_interface import ImpactMapInterface
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 class ImpactMapStoreInterface(Protocol):
     def load(self, path: Path) -> ImpactMapInterface: ...
 
-    def write(self, impact: ImpactMapInterface, path: Path) -> None: ...
+    def write(self, impact: Any, path: Path) -> None: ...
 
     def from_coverage(
         self, data_file: Path, *, root: Path, commit: str, dirty: bool, returncode: int

@@ -3,17 +3,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_interface import (
         LedgerGuardStatusInterface,
     )
-    from vibey.infrastructure.engine.repositories.interfaces.migrator_interface import (
-        MigratorInterface,
-    )
 
 
 @runtime_checkable
 class LedgerGuardInspectorInterface(Protocol):
-    async def inspect(self, conn: MigratorInterface) -> LedgerGuardStatusInterface: ...
+    async def inspect(self, conn: Any) -> LedgerGuardStatusInterface: ...
