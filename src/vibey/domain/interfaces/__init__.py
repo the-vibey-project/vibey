@@ -67,6 +67,7 @@ from vibey.domain.interfaces.ledger_query_interface import (
 from vibey.domain.interfaces.ledger_record_interface import (
     LedgerRecordCodecInterface,
 )
+from vibey.domain.interfaces.ledger_segment_interface import LedgerSegmentInterface
 from vibey.domain.interfaces.ledger_tier_interface import (
     LedgerTierManagerInterface,
     TierConfigInterface,
@@ -259,6 +260,7 @@ __all__ = [
     "LedgerQueryInterface",
     "LedgerRecordCodecInterface",
     "LedgerSearchResultInterface",
+    "LedgerSegmentInterface",
     "LedgerSpendRuleInterface",
     "LedgerTierManagerInterface",
     "LoopInterface",
