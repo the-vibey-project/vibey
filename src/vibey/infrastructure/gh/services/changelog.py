@@ -290,7 +290,7 @@ class Changelog(ChangelogInterface):
         for entry in settings.files:
             if entry.changelog not in changed:
                 continue
-            before = self._show(root, since, entry.changelog) or ""
+            before = self._before(root, since, head, entry.changelog)
             after = self._show(root, head, entry.changelog) or ""
             was = self.unreleased_section(before, entry.unreleased) or ""
             now = self.unreleased_section(after, entry.unreleased) or ""
@@ -480,6 +480,20 @@ class Changelog(ChangelogInterface):
 
     def _run(self, root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return self._git(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+
+    def _before(self, root: Path, since: str, head: str, path: str) -> str:
+        """`path` as the change started, following a plain move: a changelog that was
+        relocated is the same changelog, and its unchanged entries are not hand edits."""
+        text = self._show(root, since, path)
+        if text is not None:
+            return text
+        moved = self._run(
+            root, "diff", "--name-status", "--diff-filter=R", "-M", "-z", since, head
+        ).stdout.split("\0")
+        for i in range(0, len(moved) - 2, 3):
+            if moved[i + 2] == path:
+                return self._show(root, since, moved[i + 1]) or ""
+        return ""
 
     def _show(self, root: Path, revision: str, path: str) -> str | None:
         """`path` as it stands at `revision`, or None where it does not exist there."""

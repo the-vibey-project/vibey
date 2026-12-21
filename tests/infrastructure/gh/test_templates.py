@@ -549,10 +549,10 @@ def test_the_five_surface_self_test_is_this_project_s_own_and_ships_to_nobody():
     text = drift.read_text(encoding="utf-8")
     assert "name: API drift (Cloud Agents OpenAPI)" in text
     assert "MCP, API, CLI, SDK, and webhook parity" in text
-    assert "from vibey.cli.gh.services.surfaces import CAPABILITIES, SURFACES, parity" in text
+    assert "from vibey.cli.gh.services.surfaces import Surfaces" in text
     assert "if tuple(actual) != expected_capabilities:" in text
     assert "if tuple(surfaces) != expected_surfaces" in text
-    assert "if tuple(actual) != tuple(SURFACES):" not in text
+    assert "if tuple(actual) != tuple(Surfaces.SURFACES):" not in text
 
 
 def test_security_and_api_drift_workflows_are_real_managed_gates():

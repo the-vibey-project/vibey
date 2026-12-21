@@ -567,6 +567,30 @@ def test_an_edit_elsewhere_in_a_changelog_is_not_a_section_edit(repo):
     assert findings(repo) == []
 
 
+def test_a_moved_changelog_is_not_a_hand_edit(repo):
+    moved = ChangelogFileConfig("docs/tool-changelog.md", unreleased="Unreleased", versioned=False)
+    files = (ChangelogFileConfig("CHANGELOG.md"), moved)
+    git(repo, "mv", "tool/CHANGELOG.md", "docs/tool-changelog.md")
+    change(repo, {})
+    assert findings(repo, files=files) == []
+
+
+def test_a_moved_changelog_that_is_also_edited_is_still_a_hand_edit(repo):
+    moved = ChangelogFileConfig("docs/tool-changelog.md", unreleased="Unreleased", versioned=False)
+    files = (ChangelogFileConfig("CHANGELOG.md"), moved)
+    git(repo, "mv", "tool/CHANGELOG.md", "docs/tool-changelog.md")
+    change(repo, {"docs/tool-changelog.md": "# T\n\n## Unreleased\n\n- old.\n- by hand.\n"})
+    assert [where for where, _ in findings(repo, files=files)] == ["docs/tool-changelog.md"]
+
+
+def test_a_changelog_new_at_its_path_with_no_move_is_all_hand_edit(repo):
+    added = ChangelogFileConfig("docs/new.md", unreleased="Unreleased", versioned=False)
+    files = (ChangelogFileConfig("CHANGELOG.md"), added)
+    git(repo, "mv", "docs/a.md", "docs/b.md")  # a move of some other file is no help
+    change(repo, {"docs/new.md": "# N\n\n## Unreleased\n\n- entry.\n"})
+    assert [where for where, _ in findings(repo, files=files)] == ["docs/new.md"]
+
+
 def test_a_release_cut_is_not_a_hand_edit(repo):
     root = repo
     cfg = configured(root)
