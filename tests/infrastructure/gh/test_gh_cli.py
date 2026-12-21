@@ -1310,3 +1310,16 @@ def test_dunder_main_delegates_to_cli_main(monkeypatch):
     with pytest.raises(SystemExit) as exited:
         runpy.run_module("vibey.cli.gh", run_name="__main__")
     assert exited.value.code == 7
+
+
+def test_cli_module_main_guard_exits_with_mains_status(monkeypatch, capsys):
+    """Running `vibey.cli.gh.cli` itself as `__main__` (not the package) dispatches to `main`."""
+    import runpy
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["vibey-gh", "--help"])
+    sys.modules.pop("vibey.cli.gh.cli", None)
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_module("vibey.cli.gh.cli", run_name="__main__")
+    assert exited.value.code == 0
+    assert "usage:" in capsys.readouterr().out

@@ -125,3 +125,31 @@ def test_slow_threshold_fires_warn(caplog: pytest.LogCaptureFixture) -> None:
     assert counter_snapshot().get("alerts.warn", 0) >= 1
     # The slow-budget log line fired
     assert any("slow:" in r.message or "slow: " in r.message for r in caplog.records)
+
+
+def test_entry_extra_carries_call_args_only_when_there_are_some() -> None:
+    from vibey.infrastructure.bootstrap.tracing.decorators import _build_entry_extra
+
+    assert _build_entry_extra("op", "t1", None) == {"operation": "op", "trace_id": "t1"}
+    assert _build_entry_extra("op", "t1", {"a": "1"}) == {
+        "operation": "op",
+        "trace_id": "t1",
+        "call_args": {"a": "1"},
+    }
+
+
+def test_async_exit_log_leaves_the_result_out_unless_asked(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    @traced(operation="t.async_quiet_result")
+    async def f() -> str:
+        return "secret-result"
+
+    logging.getLogger(f.__module__).setLevel(logging.DEBUG)
+    with caplog.at_level(logging.DEBUG, logger=f.__module__):
+        assert asyncio.run(f()) == "secret-result"
+
+    exits = [r for r in caplog.records if "ok in" in r.getMessage()]
+    assert len(exits) == 1
+    assert not hasattr(exits[0], "result")
+    assert "secret-result" not in caplog.text

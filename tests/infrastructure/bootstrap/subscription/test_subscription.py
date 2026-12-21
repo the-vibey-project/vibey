@@ -154,3 +154,49 @@ def test_renewal_loop_respects_stop_event_promptly() -> None:
     elapsed = time.monotonic() - started
     assert not runner.is_alive()
     assert elapsed < 6.0  # well under the 60s nominal interval
+
+
+def test_ensure_resource_skips_non_matching_resources_and_returns_the_matching_one() -> None:
+    other = RenewableResource(id="other", handle="h")
+    wanted = RenewableResource(id="wanted", handle="h")
+
+    out = ensure_resource(
+        operation="t.ensure",
+        list_fn=lambda: [other, wanted],
+        create_fn=lambda: (_ for _ in ()).throw(AssertionError("must not create")),
+        match_fn=lambda r: r.id == "wanted",
+    )
+    assert out is wanted
+
+
+def test_ensure_resource_creates_when_nothing_matches() -> None:
+    other = RenewableResource(id="other", handle="h")
+    fresh = RenewableResource(id="fresh", handle="h")
+
+    out = ensure_resource(
+        operation="t.ensure",
+        list_fn=lambda: [other],
+        create_fn=lambda: fresh,
+        match_fn=lambda r: r.id == "wanted",
+    )
+    assert out is fresh
+
+
+def test_renewal_that_returns_nothing_keeps_the_current_resource_and_carries_on() -> None:
+    seen: list[str] = []
+    stop = threading.Event()
+    resource = RenewableResource(id="orig", handle="h")
+
+    def renew_fn(rid: str) -> None:
+        seen.append(rid)
+        if len(seen) == 2:
+            stop.set()
+
+    renewal_loop(
+        resource,
+        stop_event=stop,
+        renew_fn=renew_fn,  # type: ignore[arg-type]
+        interval_seconds=0.01,
+        operation="t.renew-none",
+    )
+    assert seen == ["orig", "orig"]

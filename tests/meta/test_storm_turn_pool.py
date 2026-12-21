@@ -36,7 +36,7 @@ def _load(name: str, filename: str) -> ModuleType:
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    with isolated_interfaces():
+    with isolated_interfaces(first=TOOLS):
         spec.loader.exec_module(module)
     return module
 

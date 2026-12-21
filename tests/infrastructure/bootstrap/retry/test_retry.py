@@ -135,3 +135,26 @@ def test_retry_ai_transient_preset() -> None:
         return 9
 
     assert ok() == 9
+
+
+def test_exhaustion_without_reraise_raises_retry_error_and_needs_no_counter() -> None:
+    from tenacity import RetryError
+
+    calls: list[int] = []
+
+    @build_retry(
+        operation="no-ns",
+        retry_on=ValueError,
+        max_attempts=2,
+        wait_min_seconds=0.0,
+        wait_max_seconds=0.0,
+        reraise=False,
+    )
+    def flaky() -> None:
+        calls.append(1)
+        raise ValueError("nope")
+
+    with pytest.raises(RetryError):
+        flaky()
+    assert len(calls) == 2
+    assert counter_snapshot() == {}

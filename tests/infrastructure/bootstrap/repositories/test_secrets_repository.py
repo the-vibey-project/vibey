@@ -331,3 +331,18 @@ class TestSecretsRepository:
                 result = repo.list_secrets()
 
                 assert result == {}
+
+    def test_list_secrets_skips_properties_without_a_name(self):
+        """A property the vault returns without a name cannot be listed, and is left out."""
+        nameless = MagicMock()
+        nameless.name = None
+        named = MagicMock()
+        named.name = "kept"
+        named.enabled = True
+        client = MagicMock()
+        client.list_properties_of_secrets.return_value = [nameless, named]
+
+        with patch("azure.keyvault.secrets.SecretClient", return_value=client):
+            with patch("azure.identity.DefaultAzureCredential"):
+                repo = SecretsRepository(vault_url="https://test.vault.azure.net")
+                assert repo.list_secrets() == {"kept": "Key Vault (enabled: True)"}

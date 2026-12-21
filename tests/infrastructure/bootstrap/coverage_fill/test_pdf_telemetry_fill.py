@@ -253,3 +253,41 @@ def test_the_module_uses_the_functions_instrumentor_when_it_is_installed():
             assert reimported.AzureFunctionsInstrumentor is instrumentor
     finally:
         sys.modules["vibey.infrastructure.bootstrap.services.telemetry"] = saved
+
+
+def test_a_full_configuration_without_the_functions_instrumentor_still_gets_a_tracer(
+    manager, monkeypatch
+):
+    monkeypatch.setattr(telemetry_mod, "TELEMETRY_AVAILABLE", True)
+    configure = MagicMock()
+    monkeypatch.setattr(telemetry_mod, "configure_azure_monitor", configure, raising=False)
+    monkeypatch.setattr(telemetry_mod, "AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE", False)
+    monkeypatch.setattr(telemetry_mod, "AzureFunctionsInstrumentor", None, raising=False)
+    trace = MagicMock()
+    monkeypatch.setattr(telemetry_mod, "trace", trace, raising=False)
+
+    assert manager.configure(connection_string="InstrumentationKey=k") is True
+    configure.assert_called_once()
+    assert manager.tracer is trace.get_tracer.return_value
+
+
+def test_logging_setup_tolerates_a_bad_level_no_handlers_and_no_bootstrap_phase(
+    manager, monkeypatch
+):
+    """An unknown LOG_LEVEL leaves the root level alone; with no root handlers there is
+    nothing to re-format; and outside the bootstrap phase there is nothing to announce."""
+    from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogger
+
+    root = logging.getLogger()
+    saved_handlers, saved_level = root.handlers.copy(), root.level
+    monkeypatch.setenv("LOG_LEVEL", "NOT_A_LEVEL")
+    monkeypatch.setattr(BootstrapLogger, "is_bootstrap_configured", staticmethod(lambda: False))
+    root.handlers[:] = []
+    root.setLevel(logging.ERROR)
+    try:
+        manager._configure_logging()
+        assert root.level == logging.ERROR
+        assert root.handlers == []
+    finally:
+        root.handlers[:] = saved_handlers
+        root.setLevel(saved_level)

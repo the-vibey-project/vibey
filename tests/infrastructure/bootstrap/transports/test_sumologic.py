@@ -283,3 +283,10 @@ def test_make_factory_returns_none_when_requests_missing(monkeypatch) -> None:
         "vibey.infrastructure.bootstrap.transports.sumologic._build_session", _no_requests
     )
     assert make_sumo_logic_handler() is None
+
+
+def test_field_pairs_without_a_key_or_an_equals_sign_are_ignored() -> None:
+    from vibey.infrastructure.bootstrap.transports.sumologic import _parse_fields
+
+    assert _parse_fields("a=1,junk, =nokey,b = 2 ,") == {"a": "1", "b": "2"}
+    assert _parse_fields(None) == {}

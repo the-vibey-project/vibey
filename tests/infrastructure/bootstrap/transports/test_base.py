@@ -70,3 +70,15 @@ def test_ship_failure_bumps_error() -> None:
     finally:
         h.close()
     assert counter_snapshot().get("stubfail.transport.error", 0) == before + 1
+
+
+def test_close_after_the_flush_thread_has_already_stopped_still_drains() -> None:
+    """With no live flush thread to join, `close` still ships what is left in the buffer."""
+    h = _StubShipper(flush_interval=3600.0, batch_size=100)
+    h._stop_event.set()
+    h._flush_now.set()
+    h._flush_thread.join(timeout=5.0)
+    assert not h._flush_thread.is_alive()
+    h.emit(_record("late"))
+    h.close()
+    assert h.shipped == [["late"]]

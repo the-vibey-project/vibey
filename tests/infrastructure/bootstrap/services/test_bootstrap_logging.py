@@ -369,3 +369,38 @@ class TestExtraFieldsFormatter:
             extra_json = parts[1]
             assert '"name"' not in extra_json, "Should not include standard 'name' attr"
             assert '"levelname"' not in extra_json, "Should not include standard 'levelname' attr"
+
+
+class TestBootstrapFormatterInstallation:
+    """Existing root handlers are re-formatted; ones that cannot be formatted are left alone."""
+
+    def setup_method(self):
+        self.original_configured = BootstrapLogger._configured
+        self.root = logging.getLogger()
+        self.original_handlers = self.root.handlers.copy()
+        self.original_level = self.root.level
+        BootstrapLogger._configured = False
+
+    def teardown_method(self):
+        BootstrapLogger._configured = self.original_configured
+        self.root.handlers[:] = self.original_handlers
+        self.root.setLevel(self.original_level)
+
+    def test_existing_handlers_get_the_bootstrap_formatter_and_formatless_ones_are_skipped(self):
+        class Formatless:
+            """Duck-typed handler with no setFormatter, as a custom handler list may hold."""
+
+            level = logging.NOTSET
+
+            def handle(self, record):
+                return None
+
+        real = logging.StreamHandler()
+        formatless = Formatless()
+        self.root.handlers[:] = [real, formatless]
+
+        BootstrapLogger.configure_bootstrap_logging(level="INFO")
+
+        assert isinstance(real.formatter, ExtraFieldsFormatter)
+        assert "[BOOTSTRAP]" in real.formatter._fmt
+        assert self.root.handlers == [real, formatless]

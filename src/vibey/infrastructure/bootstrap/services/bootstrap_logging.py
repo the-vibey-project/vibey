@@ -114,9 +114,10 @@ class BootstrapLogger(BootstrapLoggerInterface):
             level = "INFO"
 
         # Set up basic formatter for bootstrap phase with extra fields support
-        cls._basic_formatter = ExtraFieldsFormatter(
+        formatter = ExtraFieldsFormatter(
             "%(asctime)s - [BOOTSTRAP] - %(name)s - %(levelname)s - %(message)s"
         )
+        cls._basic_formatter = formatter
 
         # Configure root logger with basic settings
         root_logger = logging.getLogger()
@@ -124,16 +125,14 @@ class BootstrapLogger(BootstrapLoggerInterface):
 
         # Ensure we have at least one handler
         if not root_logger.handlers:
-            handler = logging.StreamHandler()
-            if cls._basic_formatter is not None:
-                handler.setFormatter(cls._basic_formatter)
-            root_logger.addHandler(handler)
+            stream_handler = logging.StreamHandler()
+            stream_handler.setFormatter(formatter)
+            root_logger.addHandler(stream_handler)
         else:
             # Update existing handlers with bootstrap formatter
-            if cls._basic_formatter is not None:
-                for handler in root_logger.handlers:  # type: ignore
-                    if hasattr(handler, "setFormatter"):
-                        handler.setFormatter(cls._basic_formatter)
+            for handler in root_logger.handlers:
+                if hasattr(handler, "setFormatter"):
+                    handler.setFormatter(formatter)
 
         cls._configured = True
 

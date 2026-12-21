@@ -123,3 +123,22 @@ def test_run_dlq_digest_no_recipients(alert_capture: list) -> None:
     )
     assert result["email_sent"] is False
     assert result["skipped_reason"] == "no_recipients"
+
+
+def test_run_dlq_digest_without_an_api_key_sends_no_resubmit_link(alert_capture: list) -> None:
+    sb_repo = MagicMock()
+    sb_repo.peek_dead_letter_messages = MagicMock(
+        return_value=[{"attachment_name": "invoice.pdf", "reason": "ParseError"}]
+    )
+    email_repo = MagicMock()
+    result = run_dlq_digest(
+        sb_repo,
+        email_repo,
+        dev_recipients=["ops@example.com"],
+        api_key="",
+        public_base_url="https://example.com",
+    )
+    assert result["email_sent"] is True
+    body = email_repo.send_email.call_args[0][2]
+    assert "/dlq/resubmit" not in body
+    assert "invoice.pdf" in body

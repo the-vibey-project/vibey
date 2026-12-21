@@ -12,11 +12,13 @@ from __future__ import annotations
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from types import ModuleType
 
 
 @contextmanager
-def isolated_interfaces() -> Iterator[None]:
+def isolated_interfaces(first: Path | None = None) -> Iterator[None]:
+    """Evict cached `interfaces` modules; with `first`, search that directory before any other."""
     held: dict[str, ModuleType] = {
         name: module
         for name, module in sys.modules.items()
@@ -24,9 +26,13 @@ def isolated_interfaces() -> Iterator[None]:
     }
     for name in held:
         del sys.modules[name]
+    saved_path = list(sys.path)
+    if first is not None:
+        sys.path.insert(0, str(first))
     try:
         yield
     finally:
+        sys.path[:] = saved_path
         for name in [n for n in sys.modules if n == "interfaces" or n.startswith("interfaces.")]:
             del sys.modules[name]
         sys.modules.update(held)

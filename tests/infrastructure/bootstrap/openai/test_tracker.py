@@ -84,3 +84,33 @@ def test_threshold_alert_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     fired2 = {f["key"] for f in result2["fired"]}
     assert "ai_usage.cost_hourly:gpt-4o" in fired1
     assert "ai_usage.cost_hourly:gpt-4o" not in fired2
+
+
+def test_other_deployments_and_newer_entries_do_not_disturb_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Windowed sums are per deployment; a second, newer call never becomes the 'oldest'."""
+    from vibey.infrastructure.bootstrap.openai import _tokens_in_window, _window_summary
+
+    record_usage("gpt-4o", 10, 5)
+    record_usage("other-model", 100, 100)
+    record_usage("gpt-4o", 20, 5)
+    now = time.monotonic()
+    total, oldest = _tokens_in_window("gpt-4o", now, 60.0)
+    assert total == 40
+    assert oldest < now
+    summary = _window_summary("gpt-4o", now, 60.0)
+    assert summary["calls"] == 2
+    assert summary["prompt_tokens"] == 30
+
+
+def test_daily_cost_and_hourly_token_alerts_respect_their_cooldowns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AI_COST_ALERT_DAILY_DOLLARS", "0.0001")
+    monkeypatch.setenv("AI_HIGH_USAGE_TOKENS_HOURLY", "10")
+    record_usage("gpt-4o", 10_000, 10_000)
+    first = {f["key"] for f in check_thresholds_and_alert()["fired"]}
+    second = {f["key"] for f in check_thresholds_and_alert()["fired"]}
+    assert first == {"ai_usage.cost_daily:gpt-4o", "ai_usage.tokens_hourly:gpt-4o"}
+    assert second == set()

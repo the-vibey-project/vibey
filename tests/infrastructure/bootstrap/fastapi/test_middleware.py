@@ -88,3 +88,24 @@ def test_middleware_fires_alert_on_uncaught(
     pending = drain_pending_alerts()
     matched = [p for p in pending if "http_crash" in p.dedup_key]
     assert matched
+
+
+def test_alerts_stay_quiet_when_declined_for_both_5xx_and_uncaught(
+    sender_calls: list[tuple[list[str], str, str]],
+) -> None:
+    app = FastAPI()
+    install_middleware(app, fire_alerts=False)
+
+    @app.get("/api/boom")
+    def boom() -> dict:
+        raise HTTPException(status_code=500, detail="oh no")
+
+    @app.get("/api/crash")
+    def crash() -> dict:
+        raise RuntimeError("explosion")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/api/boom").status_code == 500
+    assert client.get("/api/crash").status_code == 500
+    assert drain_pending_alerts() == []
+    assert sender_calls == []

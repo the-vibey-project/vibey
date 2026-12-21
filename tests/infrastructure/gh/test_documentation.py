@@ -292,3 +292,45 @@ def test_the_required_automation_doc_is_not_a_name_github_hijacks():
     # The root README must still be required: it is the product-facing document, and the
     # whole point is that it is the one GitHub shows.
     assert "README.md" in DEFAULT_DOCUMENTATION_FILES
+
+
+def test_a_marketplace_plugin_with_manifest_and_skills_is_clean(tmp_path: Path):
+    from vibey.infrastructure.gh.documentation import README_PROVENANCE  # noqa: PLC0415
+
+    plugin = tmp_path / "plugins/one"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / ".claude-plugin/plugin.json").write_text("{}")
+    (plugin / "skills/s").mkdir(parents=True)
+    (plugin / "skills/s/SKILL.md").write_text("skill")
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin/marketplace.json").write_text(
+        '{"plugins":[{"source":"./plugins/one"}]}'
+    )
+    cfg = GhConfig(
+        root=tmp_path,
+        documentation=DocumentationConfig(
+            required_files=(".claude-plugin/marketplace.json",), require_roadmap=False
+        ),
+    )
+    assert check(cfg).ok
+
+    # An automation guide and a project map that meet every declared requirement are clean too.
+    guide = tmp_path / ".github/AUTOMATION.md"
+    guide.parent.mkdir()
+    guide.write_text("## Delivery model\n\nfour words are here\n\n" + README_PROVENANCE + "\n")
+    diagram = tmp_path / "docs/project.mmd"
+    diagram.parent.mkdir()
+    diagram.write_text("flowchart TB\n  CLI --> API\n  API --> DB\n")
+    cfg = GhConfig(
+        root=tmp_path,
+        documentation=DocumentationConfig(
+            required_files=(".github/AUTOMATION.md",),
+            require_roadmap=False,
+            automation_doc_sections=("## Delivery model",),
+            automation_doc_min_words=5,
+            require_provenance=True,
+            mermaid_terms=("flowchart", "CLI"),
+            mermaid_min_edges=2,
+        ),
+    )
+    assert check(cfg).problems == ()

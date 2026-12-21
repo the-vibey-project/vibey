@@ -68,3 +68,16 @@ def test_429_bumps_throttled() -> None:
 
 def test_make_factory_returns_none_without_config() -> None:
     assert make_panther_handler() is None
+
+
+def test_a_server_error_fails_the_batch_without_counting_it_as_throttled() -> None:
+    before = counter_snapshot().get("panther.transport.throttled", 0)
+    h, _rec = _handler()
+    h._session.post = _PostRecorder(status_code=500)  # type: ignore[method-assign]
+    try:
+        result = h._ship(['{"message": "x"}'])
+    finally:
+        h.close()
+    assert result.ok is False
+    assert result.count == 0
+    assert counter_snapshot().get("panther.transport.throttled", 0) == before

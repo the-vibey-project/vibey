@@ -665,3 +665,31 @@ class TestCreateEnhancedConfigRepository:
                 repo = create_enhanced_config_repository(secrets_repository=mock_secrets_repo)
 
                 assert repo.secrets_repository == mock_secrets_repo
+
+
+class TestUnresolvedLookups:
+    """The negative sides of the secrets fallback and of provider iteration."""
+
+    def test_a_secrets_repository_that_has_no_value_yields_the_default(self):
+        secrets = MagicMock()
+        secrets.get_secret.return_value = None
+        repo = EnhancedConfigRepository(secrets_repository=secrets)
+
+        with patch.dict(os.environ, {}, clear=True):
+            assert repo.get_value("NO_SUCH_KEY", default="fallback") == "fallback"
+
+        secrets.get_secret.assert_called_once_with("NO_SUCH_KEY")
+        assert "NO_SUCH_KEY" not in repo._cache
+
+    def test_get_all_values_skips_provider_keys_whose_value_is_none(self):
+        provider = MagicMock()
+        provider.__iter__ = MagicMock(return_value=iter(["PRESENT", "ABSENT"]))
+        provider.get.side_effect = lambda k: {"PRESENT": "yes", "ABSENT": None}[k]
+        with patch("azure.appconfiguration.provider.load", return_value=provider):
+            repo = EnhancedConfigRepository(
+                app_config_connection_string="Endpoint=https://t.azconfig.io;Id=i;Secret=s"
+            )
+            result = repo.get_all_values()
+
+        assert result["PRESENT"] == "yes"
+        assert "ABSENT" not in result

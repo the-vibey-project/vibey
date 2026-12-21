@@ -492,3 +492,10 @@ class TestInitializeApplication:
         assert result is mock_config_repo
         mock_bootstrap_class.assert_called_once_with(secrets_repository=mock_secrets_repo)
         mock_bootstrap_instance.initialize.assert_called_once()
+
+
+def test_finalizing_without_a_config_repository_skips_metrics_and_does_not_fail():
+    """No repository was built (e.g. nothing to load): there are no metrics to read."""
+    bootstrap = ApplicationBootstrap()
+    assert bootstrap.config_repository is None
+    assert bootstrap._finalize_configuration_loading() is None
