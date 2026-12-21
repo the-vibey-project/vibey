@@ -889,3 +889,15 @@ cause = "`[surfaces] transport` is `queue`, which needs a message bus, and no AM
 fix = '''
 Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held).
 '''
+
+[[error]]
+code = "E0113"
+class = "vibey.domain.deployment_codec.InvalidDeploymentPayload"
+title = "A deployment spec payload is invalid"
+cause = "A recorded deployment spec could not be read back: a required key is missing or a value has the wrong type. The error names the dotted path at fault."
+fix = '''
+The record was written by something that is not this vibey's deployment
+codec, or by a version whose shape differs. Find what wrote it and compare
+the named path with the deployment spec's fields. Do not edit the ledger:
+record a corrected spec as a new event instead.
+'''
