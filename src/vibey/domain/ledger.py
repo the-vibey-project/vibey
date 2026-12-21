@@ -81,6 +81,8 @@ class EventKind(StrEnum):
     # A derived, append-only delivery forecast. It is not spend itself: the payload
     # carries measured usage, planned usage and the material/calculus basis.
     DELIVERY_ESTIMATE_RECORDED = "DeliveryEstimateRecorded"
+    # An iteration's CDD distance and trajectory (ADR-0039).
+    TRAJECTORY_RECORDED = "TrajectoryRecorded"
     # Queue priority (ADR-0054): who moved which jobs ahead, or back, and who was
     # refused. Written in the same transaction as the job rows they describe, so the
     # rows' order fields are queue state and these events are their history.

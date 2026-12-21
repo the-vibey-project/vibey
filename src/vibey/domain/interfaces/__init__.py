@@ -9,6 +9,10 @@ from vibey.domain.interfaces.budget_caps_interface import (
     CapRequestInterface,
     CycleCapsInterface,
 )
+from vibey.domain.interfaces.cdd_interface import (
+    CddDistanceInterface,
+    TrajectoryClassifierInterface,
+)
 from vibey.domain.interfaces.circuit_interface import EngineFailurePolicyInterface
 from vibey.domain.interfaces.config_interface import (
     BuildConfigInterface,
@@ -193,6 +197,7 @@ __all__ = [
     "CapChangePlannerInterface",
     "CapHistoryEntryInterface",
     "CapRequestInterface",
+    "CddDistanceInterface",
     "CycleCapsInterface",
     "BrokerPolicyInterface",
     "DeadLetterInterface",
@@ -304,6 +309,7 @@ __all__ = [
     "StoredValueParserInterface",
     "StringValueInterface",
     "TelemetryConfigInterface",
+    "TrajectoryClassifierInterface",
     "TrimCountsInterface",
     "TierConfigInterface",
     "UnattributedSpendInterface",
