@@ -145,6 +145,7 @@ from vibey.domain.interfaces.surface_args_interface import SurfaceArgsCodecInter
 from vibey.domain.interfaces.surface_catalogue_interface import SurfaceCatalogueInterface
 from vibey.domain.interfaces.surface_names_interface import SurfaceQueueNamesInterface
 from vibey.domain.interfaces.surface_protocol_interface import SurfaceProtocolCodecInterface
+from vibey.domain.interfaces.surface_redaction_interface import SurfaceRequestRedactorInterface
 from vibey.domain.interfaces.value_objects_interface import (
     ActorScopeInterface,
     CandidateInterface,
@@ -312,6 +313,7 @@ __all__ = [
     "SurfaceArgsCodecInterface",
     "SurfaceCatalogueInterface",
     "SurfaceQueueNamesInterface",
+    "SurfaceRequestRedactorInterface",
     "SurfaceProtocolCodecInterface",
     "WithheldReasonInterface",
     "WorkLedgerEntryInterface",
