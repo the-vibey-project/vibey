@@ -1,0 +1,26 @@
+name: Probe pull_request_target
+
+# A diagnostic, not automation: "Conventional Commits" and "PR evaluate" have ended in
+# `startup_failure` on every pull_request_target run since 2026-12-05, with no change to
+# either file. A pull_request_target workflow runs from the BASE branch, so this stub can
+# only run once it is on develop. If it starts, the trigger is fine and the fault is in
+# those two files' steps; if it too ends in startup_failure, the cause is repository- or
+# organisation-level. Delete this file once the cause is known.
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] -- a diagnostic stub: no checkout, no secrets, read-only token
+    branches: [develop, main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-pull-request-target-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "pull_request_target started"

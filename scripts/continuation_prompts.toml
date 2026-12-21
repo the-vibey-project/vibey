@@ -308,6 +308,11 @@ heartbeat_max_age_minutes = 15
 # A workflow or skill no prompt covers, with the reason it needs none. Empty is the goal.
 [exempt]
 
+# A diagnostic stub (2026-12-21): proves whether a pull_request_target workflow starts at all, since
+# "Conventional Commits" and "PR evaluate" end in startup_failure. It does nothing, so no prompt
+# continues it. Delete it, and this line, once the cause is known.
+"probe-pull-request-target.yml" = "a startup-failure diagnostic with no behaviour; deleted once the cause is known"
+
 # The chat (#1384): `/vibey <request>` in an issue or pull-request comment, or a run of
 # .github/workflows/chat.yml from the Actions tab. `/vibey act <request>` may answer with a
 # draft pull request. Only the people `trusted` names are answered (12.j); everyone else,
