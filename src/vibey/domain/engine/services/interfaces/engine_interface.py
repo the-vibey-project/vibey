@@ -7,6 +7,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.domain.engine.models.engine_id import EngineId
+    from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
     from vibey.domain.engine.services.interfaces.stored_value_parser_interface import (
         StoredValueParserInterface,
     )
@@ -18,7 +20,7 @@ class EngineInterface(Protocol):
     def paid_default_engine(cls) -> Any: ...
 
     @classmethod
-    def renamed_engines(cls) -> MappingProxyType: ...
+    def renamed_engines(cls) -> MappingProxyType[EngineId, str]: ...
 
     @classmethod
-    def engine_id_parser(cls) -> StoredValueParserInterface: ...
+    def engine_id_parser(cls) -> StoredValueParserInterface[EngineId, UnrecognizedEngineId]: ...

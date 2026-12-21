@@ -16,6 +16,6 @@ class AsyncioSupportInterface(Protocol):
     def sysexit_for(result: RunResult) -> int: ...
 
     @staticmethod
-    def async_command(func: Callable[Any, Coroutine[Any, Any, Any]]) -> Callable[Any, Any]:
+    def async_command(func: Callable[..., Coroutine[Any, Any, Any]]) -> Callable[..., Any]:
         """Run an async Typer command via ``anyio.run()`` with SIGINT/SIGTERM drain."""
         ...

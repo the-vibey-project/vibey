@@ -7,11 +7,8 @@ Mirrors `vibey/domain/ultra.py` (ADR-0016). Interfaces declare; they never consu
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 from uuid import UUID
-
-if TYPE_CHECKING:
-    from vibey.domain.engine.services.interfaces.ultra_pass_interface import UltraPassInterface
 
 
 @runtime_checkable

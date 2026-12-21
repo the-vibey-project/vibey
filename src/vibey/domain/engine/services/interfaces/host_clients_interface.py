@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.connect_plan_item import ConnectPlanItem
-    from vibey.domain.engine.services.interfaces.host_clients_interface import HostClientsInterface
 
 
 @runtime_checkable

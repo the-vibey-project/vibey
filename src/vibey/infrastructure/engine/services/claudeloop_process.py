@@ -11,14 +11,14 @@ from pathlib import Path
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
-from vibey.infrastructure.engine.models.worktree_files import (
-    WorktreeFiles,
-)
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
 from vibey.infrastructure.engine.services.interfaces.claudeloop_process_interface import (
     ClaudeloopProcessInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
+    WorktreeFilesInterface,
 )
 
 
@@ -45,7 +45,7 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
 
     @staticmethod
     def _capacity_deferred(
-        worktree_path: Path, stderr: str, files: WorktreeFiles
+        worktree_path: Path, stderr: str, files: WorktreeFilesInterface
     ) -> CapacityDeferred | None:
         try:
             run_id = ClaudeloopProcess._reported_run_id(stderr)
@@ -80,7 +80,7 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
 
     @staticmethod
     def _reported_structured_result(
-        worktree_path: Path, stderr: str, files: WorktreeFiles
+        worktree_path: Path, stderr: str, files: WorktreeFilesInterface
     ) -> ClaudeLoopResult | None:
         try:
             run_id = ClaudeloopProcess._reported_run_id(stderr)
@@ -93,7 +93,7 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
         return ClaudeLoopResult(run_id, run_dir, response)
 
     @staticmethod
-    def _run_spend(events_path: Path, files: WorktreeFiles) -> tuple[int, float]:
+    def _run_spend(events_path: Path, files: WorktreeFilesInterface) -> tuple[int, float]:
         """Turns and dollars from a run's events.jsonl.
 
         Deliberately reads the same file `_last_response` does: the cost was
@@ -122,7 +122,7 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
         return turns, dollars
 
     @staticmethod
-    def _last_response(events_path: Path, files: WorktreeFiles) -> str:
+    def _last_response(events_path: Path, files: WorktreeFilesInterface) -> str:
         text = files.read_text(events_path)
         if text is None:
             return ""
@@ -147,7 +147,7 @@ class ClaudeloopProcess(ClaudeloopProcessInterface):
 
     @staticmethod
     def _find_reusable_result(
-        spec: RunSpec, files: WorktreeFiles, *, contained: bool
+        spec: RunSpec, files: WorktreeFilesInterface, *, contained: bool
     ) -> ClaudeLoopResult | None:
         runs_root = spec.worktree_path / ClaudeloopLocalDescriptors.CLAUDELOOP.state_dir / "runs"
         # `resolve()` follows links, and in a container the session can plant them: the plan path

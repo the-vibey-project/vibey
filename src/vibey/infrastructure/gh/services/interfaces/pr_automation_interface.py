@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 @runtime_checkable
 class PrAutomationInterface(Protocol):
     @classmethod
-    def own_checks(cls) -> frozenset: ...
+    def own_checks(cls) -> frozenset[str]: ...
 
     @staticmethod
     def check_scan_workflows(cfg: GhConfig) -> ScanWorkflowReport:

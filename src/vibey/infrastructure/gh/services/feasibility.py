@@ -176,5 +176,5 @@ class Feasibility(FeasibilityInterface):
 
     @classmethod
     @functools.cache
-    def stage_names(cls) -> tuple:
+    def stage_names(cls) -> tuple[str, ...]:
         return tuple(stage.name for stage in Feasibility.default_stages())

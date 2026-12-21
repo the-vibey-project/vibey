@@ -5,11 +5,13 @@ from uuid import UUID
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
-from vibey.application.engine.models.azure import Azure
 from vibey.application.engine.models.deploy_review_action import DeployReviewAction
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
+)
 from vibey.application.engine.services.interfaces.deploy_review_routing_handler_interface import (
     DeployReviewRoutingHandlerInterface,
 )
@@ -38,7 +40,7 @@ class DeployReviewRoutingHandler(DeployReviewRoutingHandlerInterface):
         ledger: PhaseLedgerInterface,
         jobs: JobRepositoryInterface,
         projects: ProjectTransitionerInterface | object,
-        azure_client: Azure.AzureClientPort,
+        azure_client: CloudClientPortInterface,
         spec_provider: Callable[[UUID], DeploymentSpec | None] | None = None,
         consent_provider: Callable[[UUID], DeploymentConsent | None] | None = None,
     ) -> None:

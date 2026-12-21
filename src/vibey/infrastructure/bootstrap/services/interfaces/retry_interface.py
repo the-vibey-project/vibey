@@ -22,7 +22,7 @@ class RetryInterface(Protocol):
         counter_namespace: str | None = ...,
         reraise: bool = ...,
         rate_limit_callback: Callable[[BaseException], None] | None = ...,
-    ) -> Callable[[Callable[Any, Any]], Callable[Any, Any]]:
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Build a tenacity ``@retry`` decorator with v2 conventions baked in."""
         ...
 
@@ -34,7 +34,7 @@ class RetryInterface(Protocol):
         max_attempts: int = ...,
         wait_min_seconds: float = ...,
         wait_max_seconds: float = ...,
-    ) -> Callable[[Callable[Any, Any]], Callable[Any, Any]]:
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Preset for Azure-SDK transient failures: NetworkError + RateLimitError."""
         ...
 
@@ -46,6 +46,6 @@ class RetryInterface(Protocol):
         max_attempts: int = ...,
         wait_min_seconds: float = ...,
         wait_max_seconds: float = ...,
-    ) -> Callable[[Callable[Any, Any]], Callable[Any, Any]]:
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Preset for Azure OpenAI rate-limit storms — pair with ``AiUsageTracker.acquire``."""
         ...

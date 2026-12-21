@@ -8,9 +8,6 @@ from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
 from vibey.infrastructure.engine.models.command_result import CommandResult
-from vibey.infrastructure.engine.models.worktree_files import (
-    WorktreeFiles,
-)
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -27,6 +24,9 @@ from vibey.infrastructure.engine.services.interfaces.command_executor_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
     EngineLauncherInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
+    WorktreeFilesInterface,
 )
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
 from vibey.infrastructure.engine.services.plan_writer import PlanWriter
@@ -65,7 +65,7 @@ class ClaudeLoopProcess(ClaudeLoopProcessInterface):
         self._environment = environment
         self._isolation = IsolationLevel.WORKTREE if launcher is None else launcher.level
 
-    def _files(self, worktree: Path) -> WorktreeFiles:
+    def _files(self, worktree: Path) -> WorktreeFilesInterface:
         if self._launcher is None:
             return PlainFiles()
         return RefusingReads(ContainedFiles(worktree))

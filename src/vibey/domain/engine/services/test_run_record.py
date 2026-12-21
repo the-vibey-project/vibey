@@ -159,19 +159,19 @@ class TestRunRecord(TestRunRecordInterface):
 
     @classmethod
     @functools.cache
-    def _record_keys(cls) -> frozenset:
+    def _record_keys(cls) -> frozenset[str]:
         return frozenset({"schema"} | {f.name for f in dataclasses.fields(TestRunRecord)})
 
     @classmethod
     @functools.cache
-    def _dead_letter_keys(cls) -> frozenset:
+    def _dead_letter_keys(cls) -> frozenset[str]:
         from vibey.domain.engine.models.dead_letter import DeadLetter
 
         return frozenset({"schema"} | {f.name for f in dataclasses.fields(DeadLetter)})
 
     @classmethod
     @functools.cache
-    def _answer_keys(cls) -> frozenset:
+    def _answer_keys(cls) -> frozenset[str]:
         from vibey.domain.engine.models.dead_letter_answer import DeadLetterAnswer
 
         return frozenset({"schema"} | {f.name for f in dataclasses.fields(DeadLetterAnswer)})

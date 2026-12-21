@@ -80,7 +80,7 @@ the two."""
 
     @classmethod
     @functools.cache
-    def renamed_engines(cls) -> MappingProxyType:
+    def renamed_engines(cls) -> MappingProxyType[EngineId, str]:
         from vibey.domain.engine.models.engine_id import EngineId
 
         return MappingProxyType(
@@ -106,7 +106,7 @@ of a `Mapping[EngineId, ...]` or handing it to anything that runs an engine."""
 
     @classmethod
     @functools.cache
-    def engine_id_parser(cls) -> StoredValueParser:
+    def engine_id_parser(cls) -> StoredValueParser[EngineId, UnrecognizedEngineId]:
         from vibey.domain.engine.models.engine_id import EngineId
         from vibey.domain.engine.models.unrecognized_engine_id import UnrecognizedEngineId
 

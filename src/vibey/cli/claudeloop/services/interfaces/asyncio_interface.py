@@ -10,6 +10,6 @@ from typing import Any, Protocol, runtime_checkable
 @runtime_checkable
 class AsyncioInterface(Protocol):
     @staticmethod
-    def async_command(func: Callable[Any, Awaitable[Any]]) -> Callable[Any, Any]:
+    def async_command(func: Callable[..., Awaitable[Any]]) -> Callable[..., Any]:
         """Wrap an async Typer command body so Typer (sync) can call it directly."""
         ...

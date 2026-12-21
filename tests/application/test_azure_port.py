@@ -3,11 +3,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from vibey.application.engine.models.azure import Azure
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
 from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
+)
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
@@ -79,8 +81,8 @@ class DummyAzureClient:
 
 
 def test_azure_client_port_implements_protocol() -> None:
-    client: Azure.AzureClientPort = DummyAzureClient()
-    assert isinstance(client, Azure.AzureClientPort)
+    client: CloudClientPortInterface = DummyAzureClient()
+    assert isinstance(client, CloudClientPortInterface)
 
 
 @pytest.mark.asyncio

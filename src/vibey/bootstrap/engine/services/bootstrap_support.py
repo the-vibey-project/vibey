@@ -22,7 +22,6 @@ from platformdirs import user_cache_path, user_config_path, user_state_path
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.contracts.run_inputs import RunInputs
-from vibey.application.engine.models.azure import Azure
 from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 from vibey.application.engine.services.acp_agent import AcpAgent
@@ -87,6 +86,9 @@ from vibey.application.engine.services.interfaces.client_channel_interface impor
     ClientChannelInterface,
 )
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -864,7 +866,7 @@ limit, not a policy limit -- about 1.4 million years."""
         owner: str,
         engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None = None,
         allow_list: frozenset[EngineId] | None = None,
-        azure_client: Azure.AzureClientPort | None = None,
+        azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.

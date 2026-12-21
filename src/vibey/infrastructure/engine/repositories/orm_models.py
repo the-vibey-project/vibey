@@ -140,5 +140,5 @@ class OrmModels(OrmModelsInterface):
 
     @classmethod
     @functools.cache
-    def orm_table_names(cls) -> frozenset:
+    def orm_table_names(cls) -> frozenset[str]:
         return frozenset(model.__tablename__ for model in OrmModels.orm_table_models())

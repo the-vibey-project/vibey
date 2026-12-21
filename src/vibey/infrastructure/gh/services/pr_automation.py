@@ -80,7 +80,7 @@ class PrAutomation(PrAutomationInterface):
 
     @classmethod
     @functools.cache
-    def own_checks(cls) -> frozenset:
+    def own_checks(cls) -> frozenset[str]:
         return frozenset(
             [
                 name

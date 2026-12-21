@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from vibey.domain.engine.services.engine_loop import EngineLoop
+from vibey.domain.engine.models.loop import Loop
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,7 +13,7 @@ class LoopRoutedRecord:
     one set of numbers for the same route."""
 
     route_id: UUID
-    loop_id: EngineLoop.LoopId
+    loop_id: Loop
     engine_id: str
     seat: str
     model: str | None

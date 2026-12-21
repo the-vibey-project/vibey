@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.measurement_subject import MeasurementSubject
-from vibey.domain.engine.services.engine_loop import EngineLoop
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,7 +16,7 @@ class LoopMeasurement:
     caller states only what it measured -- a REJECT has no ``latency_ms``, a SWITCH has no
     ``engine_id``."""
 
-    loop_id: EngineLoop.LoopId
+    loop_id: Loop
     subject: MeasurementSubject
     at: datetime
     seat: str | None

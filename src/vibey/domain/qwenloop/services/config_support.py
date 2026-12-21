@@ -49,7 +49,7 @@ class ConfigSupport(ConfigSupportInterface):
 
     @classmethod
     @functools.cache
-    def _tool_limit_keys(cls) -> frozenset:
+    def _tool_limit_keys(cls) -> frozenset[str]:
         from vibey.domain.qwenloop.models.tool_limits import ToolLimits
 
         return frozenset(item.name for item in fields(ToolLimits))
@@ -76,7 +76,7 @@ class ConfigSupport(ConfigSupportInterface):
 
     @classmethod
     @functools.cache
-    def _keys(cls) -> frozenset:
+    def _keys(cls) -> frozenset[str]:
         from vibey.domain.qwenloop.models.qwen_config import QwenConfig
 
         return frozenset(item.name for item in fields(QwenConfig))

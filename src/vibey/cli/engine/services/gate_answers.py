@@ -19,6 +19,7 @@ from vibey.domain.engine.services.repair_convergence import RepairConvergence
 
 if TYPE_CHECKING:
     from vibey.cli.engine.services.gate_answer_commands import GateAnswerCommands
+    from vibey.cli.engine.services.interfaces.answer_rule_interface import AnswerRuleInterface
 
 
 class GateAnswers(GateAnswersInterface):
@@ -86,7 +87,7 @@ class GateAnswers(GateAnswersInterface):
 
     @classmethod
     @functools.cache
-    def answer_rules(cls) -> MappingProxyType:
+    def answer_rules(cls) -> MappingProxyType[str, AnswerRuleInterface]:
         from vibey.cli.engine.services.grant_answer import GrantAnswer
 
         return MappingProxyType(

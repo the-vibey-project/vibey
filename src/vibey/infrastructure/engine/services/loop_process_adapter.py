@@ -48,9 +48,6 @@ from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.infrastructure.engine.models.process_error import ProcessError
-from vibey.infrastructure.engine.models.worktree_files import (
-    WorktreeFiles,
-)
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 from vibey.infrastructure.engine.services.classify_support import ClassifySupport
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
@@ -73,6 +70,9 @@ from vibey.infrastructure.engine.services.interfaces.process_reaper_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.session_log_interface import (
     SessionLogInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
+    WorktreeFilesInterface,
 )
 from vibey.infrastructure.engine.services.loop_events import LoopEvents
 from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
@@ -256,7 +256,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             )
         return spec
 
-    def _files(self, worktree: Path) -> WorktreeFiles:
+    def _files(self, worktree: Path) -> WorktreeFilesInterface:
         """How the host touches files a session can write. In a container the session can
         replace any of them with a symlink to a host path, so no link is followed
         (`ContainedFiles`); on the host it is the worker's own user and nothing is gained."""
@@ -265,7 +265,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
     def _worktree_of(self, run_dir: Path) -> Path:
         return run_dir.parents[len(Path(self.descriptor.state_dir).parts) + 1]
 
-    def _files_of(self, run_dir: Path) -> WorktreeFiles:
+    def _files_of(self, run_dir: Path) -> WorktreeFilesInterface:
         """`_files` for a run directory, `<worktree>/<state_dir>/runs/<run id>`."""
         if self.launcher is None:
             return PlainFiles()
