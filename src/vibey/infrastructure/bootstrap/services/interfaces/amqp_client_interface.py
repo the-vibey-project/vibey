@@ -1,0 +1,75 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""The AMQP client every queue, loop and surface lane shares."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface import (
+    AmqpDeliveryInterface,
+)
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
+
+
+@runtime_checkable
+class AmqpClientInterface(Protocol):
+    async def connect(self) -> None:
+        """Open the connection; a closed client is reopened."""
+        ...
+
+    async def close(self) -> None:
+        """Close the connection; unsettled deliveries return to their queues."""
+        ...
+
+    async def declare_exchange(self, name: str, kind: str) -> None:
+        """Declare a durable ``direct``, ``topic`` or ``fanout`` exchange."""
+        ...
+
+    async def declare_queue(
+        self,
+        name: str,
+        *,
+        arguments: Mapping[str, object] | None = None,
+        durable: bool = True,
+        exclusive: bool = False,
+        auto_delete: bool = False,
+    ) -> str:
+        """Declare a queue and return its real name; ``""`` asks for a server-named one."""
+        ...
+
+    async def bind(self, queue: str, exchange: str, routing_key: str) -> None:
+        """Route ``exchange`` messages matching ``routing_key`` to ``queue``."""
+        ...
+
+    async def publish(
+        self,
+        exchange: str,
+        routing_key: str,
+        body: bytes,
+        properties: AmqpProperties,
+        *,
+        mandatory: bool = True,
+    ) -> None:
+        """Publish one message; a mandatory one that routes nowhere raises."""
+        ...
+
+    async def consume(
+        self,
+        queue: str,
+        *,
+        prefetch: int,
+        handler: Callable[[AmqpDeliveryInterface], Awaitable[None]],
+    ) -> str:
+        """Push messages to ``handler``, at most ``prefetch`` unsettled; return the consumer tag."""
+        ...
+
+    async def cancel(self, tag: str) -> None:
+        """Stop pushing to a consumer."""
+        ...
+
+    async def get(self, queue: str) -> AmqpDeliveryInterface | None:
+        """basic.get without auto-ack: the head message, or ``None``."""
+        ...
