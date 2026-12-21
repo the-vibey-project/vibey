@@ -126,7 +126,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey-gh
-        run: pip install -e src/vibey/infrastructure/gh
+        run: pip install -e .
       # The nightly's watermark: the head commit of the last GREEN scheduled run of this
       # workflow, from the Actions API (a position, never a time). It prints `last_green=` on
       # any doubt and exits 0, and an empty watermark runs the nightly in full; if the step
@@ -1241,7 +1241,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install vibey-gh
-        run: pip install -e src/vibey/infrastructure/gh
+        run: pip install -e .
       - name: Open, update or close the nightly's tracking issue
         env:
           GH_TOKEN: ${{ github.token }}

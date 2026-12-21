@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install the repository documentation tools
-        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
+        run: python -m pip install --quiet -e .
 
       - name: Deep-scan the latest code, data, and documentation
         run: |

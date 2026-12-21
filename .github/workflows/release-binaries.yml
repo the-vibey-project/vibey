@@ -90,7 +90,7 @@ jobs:
       # The tag, the release branch and the release workflow's name are read through the
       # tree's own vibey-gh, exactly as `vibey-gh github-release` computes the tag it creates.
       - name: Install the tree's own vibey-gh
-        run: python -m pip install --quiet -e src/vibey/infrastructure/gh
+        run: python -m pip install --quiet -e .
       - id: context
         run: python scripts/release_binaries.py context >> "$GITHUB_OUTPUT"
       - id: mode

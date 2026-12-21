@@ -62,7 +62,7 @@ jobs:
         id: plan
         run: |
           set -euo pipefail
-          python -m pip install --quiet -e src/vibey/infrastructure/gh
+          python -m pip install --quiet -e .
           plan="$(vibey-gh review-canary plan)"
           echo "$plan"
           {
@@ -128,7 +128,7 @@ jobs:
           # The tree's own vibey-gh, so the review is exactly the one this commit's pull
           # requests get.
           canary() {
-            uv run --no-project --python 3.12 --with ./src/vibey/infrastructure/gh \
+            uv run --no-project --python 3.12 --with . \
               vibey-gh review-canary "$@"
           }
           canary check
@@ -175,7 +175,7 @@ jobs:
       - name: Merge, record and render the measurement
         run: |
           set -euo pipefail
-          python -m pip install --quiet -e src/vibey/infrastructure/gh
+          python -m pip install --quiet -e .
           vibey-gh review-canary merge "$RUNNER_TEMP"/review-canary-shards/*.json
           vibey-gh review-canary render --check
           {
@@ -229,7 +229,7 @@ jobs:
       - name: Check the ledger against the runbook
         run: |
           set -euo pipefail
-          python -m pip install --quiet -e src/vibey/infrastructure/gh
+          python -m pip install --quiet -e .
           vibey-gh review-canary render --check
 
       - name: Commit and open the pull request

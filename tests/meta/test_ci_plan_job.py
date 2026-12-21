@@ -103,13 +103,13 @@ def test_the_checkout_is_deep_and_keeps_no_credentials() -> None:
     assert order.index("defaults") < order.index(checkout["uses"])
 
 
-def test_only_vibey_gh_is_installed_from_the_checkout() -> None:
+def test_only_the_one_package_is_installed_from_the_checkout() -> None:
     installs = [
         s["run"]
         for s in _steps()
         if s.get("id") != "defaults" and "pip install" in s.get("run", "")
     ]
-    assert installs == ["pip install -e src/vibey/infrastructure/gh"]
+    assert installs == ["pip install -e ."]
 
 
 def test_the_matrix_defaults_are_literals_written_by_the_first_step() -> None:
