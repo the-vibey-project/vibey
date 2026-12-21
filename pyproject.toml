@@ -420,6 +420,37 @@ name = "scripts"
 paths = ["scripts"]
 mypy_path = ""
 
+# The one tree's declared shape (ADR-0115, ADR-0118, ADR-0119). `scripts/source_shape.py` and
+# `tests/meta/test_source_shape.py` read it; a new layer, context or folder is a change to this
+# table and to nothing else. `shell_folders` hold classes with no behaviour (ADR-0117); the other
+# `folders` hold behaviour and each carries an `interfaces/` beside it.
+[tool.vibey.layout]
+root = "src/vibey"
+layers = ["domain", "application", "infrastructure", "cli", "tui", "capabilities", "jsonrpc", "mcp", "bootstrap"]
+contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills"]
+shell_folders = ["models", "contracts"]
+behaviour_folders = ["services", "repositories", "controllers"]
+interface_folder = "interfaces"
+# Non-Python files the wheel ships from under `src/vibey`, as globs relative to it.
+package_data = ["py.typed", "**/templates/**", "**/data/**"]
+
+# A context imports another only where listed here, and then only its shells (`models`,
+# `contracts`) and its `interfaces/` -- never its services, repositories or controllers
+# (ADR-0115). Measured from the eight packages' imports on 2026-12-20; adding an edge is a change
+# to this table. The third-party packages `domain` may not import (ADR-0017) are listed beside it.
+[tool.vibey.layout.context_imports]
+engine = ["runners", "skills", "gh", "bootstrap"]
+claudeloop = ["runners"]
+codexloop = ["runners"]
+qwenloop = ["runners"]
+gh = ["runners"]
+bootstrap = ["gh"]
+runners = []
+skills = []
+
+[tool.vibey.layout.domain]
+forbidden_external = ["asyncpg", "psycopg", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
