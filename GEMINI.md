@@ -84,10 +84,14 @@ Context-bearing material follows the microslice contract of ADR-0075
   `~/.local/share/vibey/storm` on Linux; never `/tmp` or `$TMPDIR`, and the storm
   tools refuse volatile paths with exit 78) and is committed and pushed to a draft
   PR at least every 30–45 minutes. ADR-0057; sub-doctrine 10.h.
-- Code lives in classes, each with an interface beside it
-  (`services/x.py` → `services/interfaces/x_interface.py`). Module-level
-  functions are last resort with a written reason. Interfaces declare, never
-  consume. New and changed code from 2026-09-15. ADR-0016; sub-doctrine 9.b.
+- Code lives in classes, one per file; each behaving class names its interface as its
+  base (`services/x.py` -> `services/interfaces/x_interface.py`). Shells (models,
+  contracts) need none. No module-level functions; `__init__.py` empty. ADR-0117;
+  sub-doctrine 9.b.
+- One package `src/vibey/<layer>/<context>/{models,contracts,services,repositories,controllers,interfaces}`;
+  tests mirror it in `tests/`; nothing but code under `src/`. ADR-0115/0118/0119;
+  sub-doctrines 9.j-9.l.
+- Every new architecture rule is both an ADR and a sub-doctrine. ADR-0020.
 - TypeScript, never JavaScript: no JavaScript is written by hand, with no
   exemption for config, scripts or tests. A `.js` that must exist is compiled by
   `tsc` from a named `.ts`, banner-marked, declared in `scripts/typescript_artifacts.toml`
@@ -288,7 +292,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (114 ADRs: 0001–0114) |
+| ADRs | `docs/architecture/decisions/` (119 ADRs: 0001–0119) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

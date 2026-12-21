@@ -132,12 +132,21 @@ small identified slices, explicit links, measured budgets, and no silent truncat
   `~/.local/share/vibey/storm` on Linux), never under `/tmp` or `$TMPDIR`, and
   the storm tools refuse volatile paths with exit 78. Push work in progress
   to a draft PR at least every 30–45 minutes. ADR-0057; sub-doctrine 10.h.
-- **Code lives in classes, and every class has an interface beside it.** A
-  module-level function is the method of last resort, and its reason is written
-  at the definition. `src/<pkg>/services/github_service.py` implies
-  `src/<pkg>/services/interfaces/github_service_interface.py`. Interfaces
-  declare; they never consume. New and changed code from 2026-09-15; the
-  existing tree converges module by module. ADR-0016; sub-doctrine 9.b.
+- **Code lives in classes: one class per file, every behaving class behind its
+  interface.** `src/vibey/<layer>/<context>/services/github_service.py` defines
+  `GithubService(GithubServiceInterface)`; the interface is the one Protocol in
+  `services/interfaces/github_service_interface.py`. Only a shell -- a model or
+  contract with fields and (de)serialisers, no behaviour -- has no interface.
+  No module-level function (a console-script target is a class method); every
+  `__init__.py` is empty. Interfaces declare; they never consume. ADR-0117;
+  sub-doctrine 9.b.
+- **One package, layers first, a closed folder vocabulary, nothing but code under
+  `src/`.** `src/vibey/<layer>/<context>/{models,contracts,services,repositories,controllers}/`
+  with `interfaces/` beside each; tests mirror it under `tests/`; scripts, docs,
+  meta files and agent guidance live at the root, once. ADR-0115, ADR-0116,
+  ADR-0118, ADR-0119; sub-doctrines 9.j, 9.k, 9.l.
+- **Every new architecture rule is an ADR and a sub-doctrine.** Both, in the change
+  that introduces the rule; the operator ratifies by merging. ADR-0020.
 - **TypeScript, never JavaScript.** Every line of JavaScript this project writes is
   written in TypeScript — no exemption for configuration, scripts, tests or a file a tool
   insists on reading as `.js`. A `.js` that must exist is an artifact: compiled by `tsc`
@@ -396,7 +405,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (114 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (119 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

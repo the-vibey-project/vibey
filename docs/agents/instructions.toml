@@ -328,17 +328,30 @@ brief = '''
 [[section.item]]
 id = "code-in-classes"
 full = '''
-- **Code lives in classes, and every class has an interface beside it.** A
-  module-level function is the method of last resort, and its reason is written
-  at the definition. `src/<pkg>/services/github_service.py` implies
-  `src/<pkg>/services/interfaces/github_service_interface.py`. Interfaces
-  declare; they never consume. New and changed code from 2026-09-15; the
-  existing tree converges module by module. ADR-0016; sub-doctrine 9.b.'''
+- **Code lives in classes: one class per file, every behaving class behind its
+  interface.** `src/vibey/<layer>/<context>/services/github_service.py` defines
+  `GithubService(GithubServiceInterface)`; the interface is the one Protocol in
+  `services/interfaces/github_service_interface.py`. Only a shell -- a model or
+  contract with fields and (de)serialisers, no behaviour -- has no interface.
+  No module-level function (a console-script target is a class method); every
+  `__init__.py` is empty. Interfaces declare; they never consume. ADR-0117;
+  sub-doctrine 9.b.
+- **One package, layers first, a closed folder vocabulary, nothing but code under
+  `src/`.** `src/vibey/<layer>/<context>/{models,contracts,services,repositories,controllers}/`
+  with `interfaces/` beside each; tests mirror it under `tests/`; scripts, docs,
+  meta files and agent guidance live at the root, once. ADR-0115, ADR-0116,
+  ADR-0118, ADR-0119; sub-doctrines 9.j, 9.k, 9.l.
+- **Every new architecture rule is an ADR and a sub-doctrine.** Both, in the change
+  that introduces the rule; the operator ratifies by merging. ADR-0020.'''
 brief = '''
-- Code lives in classes, each with an interface beside it
-  (`services/x.py` → `services/interfaces/x_interface.py`). Module-level
-  functions are last resort with a written reason. Interfaces declare, never
-  consume. New and changed code from 2026-09-15. ADR-0016; sub-doctrine 9.b.'''
+- Code lives in classes, one per file; each behaving class names its interface as its
+  base (`services/x.py` -> `services/interfaces/x_interface.py`). Shells (models,
+  contracts) need none. No module-level functions; `__init__.py` empty. ADR-0117;
+  sub-doctrine 9.b.
+- One package `src/vibey/<layer>/<context>/{models,contracts,services,repositories,controllers,interfaces}`;
+  tests mirror it in `tests/`; nothing but code under `src/`. ADR-0115/0118/0119;
+  sub-doctrines 9.j-9.l.
+- Every new architecture rule is both an ADR and a sub-doctrine. ADR-0020.'''
 
 [[section.item]]
 id = "typescript"
@@ -872,7 +885,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (114 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (119 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -900,7 +913,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (114 ADRs: 0001–0114) |
+| ADRs | `docs/architecture/decisions/` (119 ADRs: 0001–0119) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
