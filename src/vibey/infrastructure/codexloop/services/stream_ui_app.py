@@ -17,7 +17,7 @@ from textual.widgets import Footer, Header, RichLog
 from vibey.infrastructure.codexloop.services.interfaces.stream_ui_app_interface import (
     StreamUiAppInterface,
 )
-from vibey.tui.engine.models.tui_meta import TuiMeta
+from vibey.infrastructure.runners.models.tui_meta import TuiMeta
 
 
 class StreamUiApp(App[None], StreamUiAppInterface, metaclass=TuiMeta):

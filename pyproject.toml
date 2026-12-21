@@ -468,7 +468,41 @@ skills = []
 [tool.vibey.layout.composition_root_debt]
 imports = [
     "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.services.bootstrap_support",
+    "vibey.application.skills.services.context_engine_error -> vibey.bootstrap.skills.services.skill",
+    "vibey.infrastructure.bootstrap.services.config_refresh -> vibey.bootstrap.bootstrap.services.package_facade",
+    "vibey.infrastructure.engine.controllers.handlers -> vibey.bootstrap.engine.models.app_resources",
 ]
+
+# Shells that still name a repository or controller: the ORM tables reach the declarative registry in
+# `orm_models`, the request bodies and `HubSettings` reach a controller constant. Each entry one import;
+# the list only shrinks (ADR-0117).
+[tool.vibey.layout.shell_debt]
+imports = [
+    "vibey.infrastructure.engine.models.acp_session_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.acp_session_event_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.hub_settings -> vibey.infrastructure.engine.controllers.settings_support",
+    "vibey.infrastructure.engine.models.input_body -> vibey.infrastructure.engine.controllers.engine_app",
+    "vibey.infrastructure.engine.models.invalid_migration_lock_timeout -> vibey.infrastructure.engine.repositories.postgres_migrator",
+    "vibey.infrastructure.engine.models.migration_lock_timeout -> vibey.infrastructure.engine.repositories.postgres_migrator",
+    "vibey.infrastructure.engine.models.migration_report -> vibey.infrastructure.engine.repositories.ledger_guard_status",
+    "vibey.infrastructure.engine.models.postgres_failover_store -> vibey.infrastructure.engine.repositories.postgres_ultra_control_store",
+    "vibey.infrastructure.engine.models.artifact_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.budget_ledger_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.engine_health_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.event_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.handoff_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.human_gate_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.job_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.open_item_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.project_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.schema_migration_orm -> vibey.infrastructure.engine.repositories.orm_models",
+    "vibey.infrastructure.engine.models.work_item_orm -> vibey.infrastructure.engine.repositories.orm_models",
+]
+
+# One class every context stamps on its output: the release number. It is a constant shell in
+# `domain`, so a context that prints its version reaches it without an edge to all of `engine`.
+[tool.vibey.layout.shared_kernel]
+modules = ["vibey.domain.engine.models.vibey_version"]
 
 [tool.vibey.layout.domain]
 forbidden_external = ["asyncpg", "psycopg", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]

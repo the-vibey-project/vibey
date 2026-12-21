@@ -3,8 +3,8 @@
 from textual.reactive import reactive
 from textual.widgets import Static
 
+from vibey.infrastructure.runners.models.tui_meta import TuiMeta
 from vibey.tui.engine.models.dashboard_state import DashboardState
-from vibey.tui.engine.models.tui_meta import TuiMeta
 from vibey.tui.engine.services.interfaces.worktrees_panel_interface import WorktreesPanelInterface
 
 

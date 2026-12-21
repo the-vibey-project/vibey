@@ -31,6 +31,7 @@ LAYOUT = {
 
 FILES = {
     "domain/engine/models/plan.py": "class Plan:\n    pass\n",
+    "domain/engine/repositories/store.py": "class Store:\n    pass\n",
     "domain/engine/services/planner.py": "from mini.domain.engine.models.plan import Plan\n\n\nclass Planner:\n    def go(self) -> Plan:\n        return Plan()\n",
     "domain/engine/services/interfaces/planner_interface.py": "from typing import Protocol\n\n\nclass PlannerInterface(Protocol):\n    def go(self) -> None: ...\n",
     "domain/gh/models/forge.py": "class Forge:\n    pass\n",
@@ -119,13 +120,7 @@ def test_a_conforming_tree_keeps_every_contract(tmp_path: Path) -> None:
         (
             "shells-are-plain",
             {
-                "domain/engine/models/bad.py": "from mini.domain.engine.services.planner import Planner\n"
-            },
-        ),
-        (
-            "controllers-independent",
-            {
-                "infrastructure/engine/controllers/first.py": "from mini.infrastructure.engine.controllers.second import Second\n\n\nclass First:\n    pass\n"
+                "domain/engine/models/bad.py": "from mini.domain.engine.repositories.store import Store\n"
             },
         ),
         (

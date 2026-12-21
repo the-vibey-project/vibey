@@ -14,8 +14,8 @@ from textual.widgets import Footer, Header
 
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.runners.models.tui_meta import TuiMeta
 from vibey.tui.engine.models.dashboard_state import DashboardState
-from vibey.tui.engine.models.tui_meta import TuiMeta
 from vibey.tui.engine.services.circuits_panel import CircuitsPanel
 from vibey.tui.engine.services.interfaces.vibey_replay_app_interface import VibeyReplayAppInterface
 from vibey.tui.engine.services.ledger_panel import LedgerPanel

@@ -9,8 +9,8 @@ from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header
 
+from vibey.infrastructure.runners.models.tui_meta import TuiMeta
 from vibey.tui.engine.models.dashboard_state import DashboardState
-from vibey.tui.engine.models.tui_meta import TuiMeta
 from vibey.tui.engine.services.circuits_panel import CircuitsPanel
 from vibey.tui.engine.services.interfaces.vibey_dashboard_app_interface import (
     VibeyDashboardAppInterface,

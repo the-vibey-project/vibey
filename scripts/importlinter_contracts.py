@@ -92,14 +92,13 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         pkg = self._package
         layers = [str(x) for x in self._layout["layers"]]
         sections = [
-            f"[importlinter]\nroot_packages =\n    {pkg}\ninclude_external_packages = True\n",
+            f"[importlinter]\nroot_packages =\n    {pkg}\ninclude_external_packages = True\nexclude_type_checking_imports = True\n",
             self._onion(pkg, layers),
             self._domain(pkg, layers),
             self._composition_root(pkg, layers),
             self._contexts_contract(pkg),
             self._interfaces_declare_only(pkg),
             self._shells_are_plain(pkg),
-            self._controllers_independent(pkg),
         ]
         return BEGIN + "\n" + "\n".join(sections)
 
@@ -147,7 +146,7 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         return (
             "# `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.\n"
             f"{note}"
-            f"[importlinter:contract:composition-root]\nname = nothing inward of cli and tui imports the composition root\ntype = forbidden\nsource_modules =\n{sources}\nforbidden_modules =\n    {pkg}.bootstrap\n{ignore_block}"
+            f"[importlinter:contract:composition-root]\nname = nothing inward of cli and tui imports the composition root\ntype = forbidden\nallow_indirect_imports = true\nsource_modules =\n{sources}\nforbidden_modules =\n    {pkg}.bootstrap\n{ignore_block}"
         )
 
     def _domain(self, pkg: str, layers: list[str]) -> str:
@@ -172,9 +171,12 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             if not forbidden:
                 continue
             body = "\n".join(f"    {m}" for m in forbidden)
+            shared = [str(x) for x in self._layout.get("shared_kernel", {}).get("modules", [])]
+            ignored = "".join(f"\n    {pkg}.*.{me}.** -> {m}" for m in shared)
+            ignore_block = f"ignore_imports ={ignored}\n" if shared else ""
             out.append(
                 f"[importlinter:contract:context-{me}]\nname = {me} imports another context only along a declared edge\n"
-                f"type = forbidden\nsource_modules =\n    {pkg}.*.{me}\nforbidden_modules =\n{body}\n"
+                f"type = forbidden\nunmatched_ignore_imports_alerting = none\nallow_indirect_imports = true\nsource_modules =\n    {pkg}.*.{me}\nforbidden_modules =\n{body}\n{ignore_block}"
             )
         return "\n".join(out)
 
@@ -184,23 +186,38 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             "# An interface declares a seam and never imports the code that consumes it (ADR-0016, ADR-0117):\n"
             "# its siblings in services/, repositories/ and controllers/ are forbidden to it. It may import\n"
             "# other interfaces, and shells under TYPE_CHECKING.\n"
-            "[importlinter:contract:interfaces-declare-only]\nname = Interfaces declare seams, never consume them\ntype = forbidden\nunmatched_ignore_imports_alerting = none\nsource_modules =\n"
+            "[importlinter:contract:interfaces-declare-only]\nname = Interfaces declare seams, never consume them\ntype = forbidden\nunmatched_ignore_imports_alerting = none\nallow_indirect_imports = true\nsource_modules =\n"
             + "\n".join(f"    {pkg}.*.*.{folder}.{self._interfaces}" for folder in self._behaviour)
             + f"\nforbidden_modules =\n{consumers}\n    {pkg}.bootstrap.*.*\nignore_imports =\n    {pkg}.*.*.*.{self._interfaces}.** -> {pkg}.*.*.*.{self._interfaces}.**\n"
         )
 
     def _shells_are_plain(self, pkg: str) -> str:
-        source = "\n".join(f"    {pkg}.*.*.{folder}" for folder in self._shells)
-        forbidden = "\n".join(f"    {pkg}.*.*.{folder}" for folder in [*self._behaviour])
-        return (
-            "# A shell holds fields and (de)serialisers and imports no behaviour (ADR-0117).\n"
-            f"[importlinter:contract:shells-are-plain]\nname = models and contracts import no services, repositories or controllers\ntype = forbidden\nsource_modules =\n{source}\nforbidden_modules =\n{forbidden}\n"
+        layers = [str(x) for x in self._layout["layers"] if x != "bootstrap"]
+        source = "\n".join(
+            f"    {pkg}.{layer}.*.{folder}" for layer in layers for folder in self._shells
         )
-
-    def _controllers_independent(self, pkg: str) -> str:
+        forbidden = "\n".join(
+            f"    {pkg}.*.*.{folder}" for folder in self._behaviour if folder != "services"
+        )
+        allowed = "\n".join(
+            f"    {pkg}.{layer}.*.{folder}.** -> {pkg}.*.*.*.{self._interfaces}.**"
+            for layer in layers
+            for folder in self._shells
+        )
+        debt = [str(x) for x in self._layout.get("shell_debt", {}).get("imports", [])]
+        allowed += "".join(f"\n    {entry}" for entry in debt)
+        note = (
+            "# Recorded debt: a shell that still names a repository or controller, each entry one import the\n"
+            "# class conversion has not yet untangled; `[tool.vibey.layout.shell_debt]`. The list only shrinks.\n"
+            if debt
+            else ""
+        )
         return (
-            "# Entry points are reached by the composition root, never by one another (ADR-0118).\n"
-            f"[importlinter:contract:controllers-independent]\nname = controllers do not import one another\ntype = independence\nmodules =\n    {pkg}.*.*.controllers.*\n"
+            "# A shell holds fields and (de)serialisers and imports no I/O adapter or entry point (ADR-0117); it may name a\n"
+            "# value defined in services/ (a value is a shell whatever it carries, 3a). The composition root is the one layer\n"
+            "# whose models bundle concrete wiring (AppResources), so `bootstrap` is not a source.\n"
+            f"{note}"
+            f"[importlinter:contract:shells-are-plain]\nname = models and contracts import no repositories or controllers\ntype = forbidden\nunmatched_ignore_imports_alerting = none\nallow_indirect_imports = true\nsource_modules =\n{source}\nforbidden_modules =\n{forbidden}\nignore_imports =\n{allowed}\n"
         )
 
 

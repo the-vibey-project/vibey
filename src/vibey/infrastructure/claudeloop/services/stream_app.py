@@ -18,7 +18,7 @@ from vibey.infrastructure.claudeloop.services.claudeloop_app import ClaudeloopAp
 from vibey.infrastructure.claudeloop.services.interfaces.stream_app_interface import (
     StreamAppInterface,
 )
-from vibey.tui.engine.models.tui_meta import TuiMeta
+from vibey.infrastructure.runners.models.tui_meta import TuiMeta
 
 
 class StreamApp(App[None], StreamAppInterface, metaclass=TuiMeta):
