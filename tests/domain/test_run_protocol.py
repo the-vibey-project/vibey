@@ -57,7 +57,7 @@ ID = UUID(int=1)
 def _route() -> RouteRequest:
     return RouteRequest(
         route_id=ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         project_id=None,
         candidates=(RouteCandidate("claudeloop", 1), RouteCandidate("codexloop", 1)),
         pin=None,
@@ -71,7 +71,7 @@ def _route() -> RouteRequest:
 def _routed() -> RunRouted:
     return RunRouted(
         route_id=ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         status=RouteStatus.ROUTED,
         engine_id="claudeloop",
         seat="claudeloop",
@@ -88,7 +88,7 @@ def _routed() -> RunRouted:
 def _request() -> RunRequest:
     return RunRequest(
         run_id=ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         engine_id="claudeloop",
         route_id=ID,
         model_pin=None,
@@ -108,7 +108,7 @@ def _request() -> RunRequest:
 def _accepted() -> RunAccepted:
     return RunAccepted(
         run_id=ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         engine_id="claudeloop",
         seat="claudeloop",
         model=None,
@@ -333,7 +333,7 @@ def test_messages_are_frozen() -> None:
 
 def test_queue_names() -> None:
     names = RunQueueNames()
-    loop = Loop.SOVEREIGN
+    loop = Loop.SOVEREIGNLOOP
     assert names.prefix == "vibey"
     assert names.runs_exchange() == "vibey.runs"
     assert names.dead_exchange() == "vibey.runs.dlx"
@@ -345,21 +345,23 @@ def test_queue_names() -> None:
     assert names.probe_queue(loop) == "vibey.runs.sovereignloop.probe"
     assert names.probe_key(loop) == "sovereignloop.probe"
     assert names.intake_dead_queue(loop) == "vibey.runs.sovereignloop.dead"
-    assert names.seat_dead_queue(Loop.PAID, "claudeloop") == "vibey.runs.paidloop.claudeloop.dead"
-    assert names.control_keys(Loop.PAID) == ("paidloop", "all")
+    assert (
+        names.seat_dead_queue(Loop.PAIDLOOP, "claudeloop") == "vibey.runs.paidloop.claudeloop.dead"
+    )
+    assert names.control_keys(Loop.PAIDLOOP) == ("paidloop", "all")
     assert RunQueueNames("acme").intake_queue(loop) == "acme.runs.sovereignloop"
 
 
 def test_seat_names_are_validated() -> None:
     names = RunQueueNames()
     for good in ("claudeloop", "gpt-oss-20b", "vscode-paid.gpt-5-mini"):
-        assert names.seat_key(Loop.PAID, good) == f"paidloop.{good}"
+        assert names.seat_key(Loop.PAIDLOOP, good) == f"paidloop.{good}"
     for bad in ("gpt-oss:20b", "a.b.c", "Upper", ""):
         with pytest.raises(ValueError, match="is not a seat name"):
-            names.seat_key(Loop.PAID, bad)
+            names.seat_key(Loop.PAIDLOOP, bad)
     for reserved in ("probe", "dead"):
         with pytest.raises(ValueError, match="is reserved"):
-            names.seat_key(Loop.PAID, reserved)
+            names.seat_key(Loop.PAIDLOOP, reserved)
 
 
 def test_queue_arguments_are_the_quorum_set() -> None:

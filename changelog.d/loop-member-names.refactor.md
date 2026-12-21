@@ -1,0 +1,1 @@
+The two `Loop` members are renamed to the names ADR-0046 and the canon use: `Loop.SOVEREIGN` is now `Loop.SOVEREIGNLOOP` and `Loop.PAID` is now `Loop.PAIDLOOP`. The stored and wire values (`sovereignloop`, `paidloop`) do not change, so no ledger row, run message or `vibey loops --json` output differs.

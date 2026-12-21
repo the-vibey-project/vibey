@@ -26,7 +26,7 @@ def _choose(
     candidates: tuple[RouteCandidate, ...],
     cursors: tuple[SeatCursor, ...] = (),
     *,
-    loop: Loop = Loop.PAID,
+    loop: Loop = Loop.PAIDLOOP,
     model: str | None = None,
     pin: str | None = None,
     default: str = "claudeloop",
@@ -108,7 +108,7 @@ def test_a_pin_outside_the_offered_candidates_is_unroutable() -> None:
 def test_the_sovereign_seat_is_the_models_slug() -> None:
     decision = _choose(
         (RouteCandidate("sovereignloop", 1),),
-        loop=Loop.SOVEREIGN,
+        loop=Loop.SOVEREIGNLOOP,
         model="gpt-oss:20b",
         default="sovereignloop",
     )

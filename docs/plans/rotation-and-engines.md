@@ -598,8 +598,8 @@ is given (sub-doctrine 8.b, #322) or `--provider gptossloop` is; `--provider
 qwenloop` is read as gptossloop.
 
 **The two loops.** The tiers are also the family's two loops, exactly two
-(sub-doctrine 8.c; `domain/engine.py`): `Loop.SOVEREIGN = "sovereignloop"` drives every
-LOCAL engine and `Loop.PAID = "paidloop"` every PAID one (`LOOP_BY_TIER`).
+(sub-doctrine 8.c; `domain/engine.py`): `Loop.SOVEREIGNLOOP = "sovereignloop"` drives every
+LOCAL engine and `Loop.PAIDLOOP = "paidloop"` every PAID one (`LOOP_BY_TIER`).
 `DEFAULT_LOOP` is the paid loop, whose default adapter is `claudeloop` (ADR-0107), and `PAID_DEFAULT_ENGINE` is `claudeloop`, the paid
 engine a paid declaration reaches unless it names another. Both constants state the canon;
 the selector does not read either yet. It prefers the local tier, falls back to a paid
