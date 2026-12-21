@@ -1,0 +1,1 @@
+The surface wire protocol (`vibey.domain.surface_protocol`): the versioned request, reply and dead-letter messages and a strict codec that refuses an unknown schema, a missing or extra key (a `resets_at` can never ride along), a wrong type, a naive time, an unknown surface or operation and a malformed id. Nothing sends them yet.
