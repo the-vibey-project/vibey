@@ -287,7 +287,7 @@ def test_reviewer_argv_is_the_agent_with_a_subset_of_the_agents_tools(tmp_path: 
     ).read_text()
     tools_line = next(ln for ln in agent.splitlines() if ln.startswith("tools:"))
     allowed = {t.strip() for t in tools_line.removeprefix("tools:").split(", ")}
-    fixed = [t for t in granted if "approval_check" not in t]
+    fixed = [t for t in granted if "approval-check" not in t]
     assert set(fixed) <= allowed
     # `git diff --output=FILE` writes anywhere; the diff comes from `gh pr diff`.
     assert not any("git" in t or "gh api" in t or "gh pr review" in t for t in granted)
@@ -299,10 +299,10 @@ def test_the_check_is_granted_only_for_the_pull_request_the_reviewer_was_started
 ) -> None:
     argv = ClaudeReviewer(root=tmp_path, env={}).argv(5, HEAD, "approver-run:m")
     granted = argv[argv.index("--allowedTools") + 1].split(",")
-    checks = [t for t in granted if "approval_check" in t]
+    checks = [t for t in granted if "approval-check" in t]
     assert checks == [
-        "Bash(python -m vibey.infrastructure.gh.services.approval_check 5 *)",
-        "Bash(uv run python -m vibey.infrastructure.gh.services.approval_check 5 *)",
+        "Bash(vibey-approval-check 5 *)",
+        "Bash(uv run vibey-approval-check 5 *)",
     ]
 
 

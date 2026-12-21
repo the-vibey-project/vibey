@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey-gh approver-run`: the missing trigger of the delegated approver (12.f, ADR-0049).
 
-`.claude/agents/unattended-approver.md` and `python -m vibey.infrastructure.gh.services.approval_check --approve`
+`.claude/agents/unattended-approver.md` and `vibey-approval-check --approve`
 existed, and nothing ever started them: pull requests sat green and unreviewed until the
 operator merged them by hand. This is the one thing that starts them.
 
@@ -19,7 +19,7 @@ One pass, per open pull request:
    if the forge now holds an APPROVED review by this account pinned to that head.
 
 This module is orchestration. It is not on the approver's trust path (the approver runs
-`python -m vibey.infrastructure.gh.services.approval_check`, never this) and it adds no approval power: the only write
+`vibey-approval-check`, never this) and it adds no approval power: the only write
 the reviewer has is the check's `--approve`.
 """
 
@@ -76,8 +76,8 @@ class ApproverRun(ApproverRunInterface):
     )
 
     CHECK_FORMS = (
-        "Bash(python -m vibey.infrastructure.gh.services.approval_check {number} *)",
-        "Bash(uv run python -m vibey.infrastructure.gh.services.approval_check {number} *)",
+        "Bash(vibey-approval-check {number} *)",
+        "Bash(uv run vibey-approval-check {number} *)",
     )
 
     DENIED_TOOLS = (

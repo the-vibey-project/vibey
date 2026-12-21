@@ -783,7 +783,7 @@ forbidden_paths = [
   "src/vibey/infrastructure/gh/fingerprints.py",
 
   # The approver's own enforcement: everything that can execute when the approver runs
-  # `python -m vibey_gh.approval_check` -- the check and the TRANSITIVE closure of the
+  # `vibey-approval-check` -- the check and the TRANSITIVE closure of the
   # vibey_gh modules it imports, interfaces and package `__init__`s included. A change to
   # any of them could make the check say yes to what this grant refuses, then weaken every
   # check after it. test_approve_check.py computes that closure from the entry point and
@@ -791,44 +791,13 @@ forbidden_paths = [
   # merge_train.py, review_contract.py and fingerprints.py are in the closure too, and are
   # listed above.) `cli.py` is deliberately NOT here: the approver never runs through it,
   # and the closure test also asserts the entry point does not reach it.
+  # The tree is one package with a closed folder vocabulary (ADR-0115, ADR-0118), so the closure is
+  # named by directory, not by file: every folder of the gh context's infrastructure layer, and the
+  # runners' probe, are forbidden to the approver, `__init__`s and interfaces included.
   "src/vibey/__init__.py",
   "src/vibey/infrastructure/__init__.py",
-  "src/vibey/infrastructure/runners/__init__.py",
-  "src/vibey/infrastructure/runners/memory_probe.py",
-  "src/vibey/infrastructure/runners/interfaces/**",
-  "src/vibey/infrastructure/gh/__init__.py",
-  "src/vibey/infrastructure/gh/approval_check.py",
-  "src/vibey/infrastructure/gh/automation_bootstrap.py",
-  "src/vibey/infrastructure/gh/bitbucket_transport.py",
-  "src/vibey/infrastructure/gh/debugging.py",
-  "src/vibey/infrastructure/gh/dependabot.py",
-  "src/vibey/infrastructure/gh/estimation.py",
-  "src/vibey/infrastructure/gh/fallback_pin.py",
-  "src/vibey/infrastructure/gh/feasibility.py",
-  "src/vibey/infrastructure/gh/fit.py",
-  "src/vibey/infrastructure/gh/flatten.py",
-  "src/vibey/infrastructure/gh/forge.py",
-  "src/vibey/infrastructure/gh/forge_bitbucket.py",
-  "src/vibey/infrastructure/gh/forge_forgejo.py",
-  "src/vibey/infrastructure/gh/forge_forgejo_facts.py",
-  "src/vibey/infrastructure/gh/forge_github.py",
-  "src/vibey/infrastructure/gh/forge_gitlab.py",
-  "src/vibey/infrastructure/gh/forge_gitlab_facts.py",
-  "src/vibey/infrastructure/gh/forge_selector.py",
-  "src/vibey/infrastructure/gh/forgejo_transport.py",
-  "src/vibey/infrastructure/gh/gh_transport.py",
-  "src/vibey/infrastructure/gh/gitlab_transport.py",
-  "src/vibey/infrastructure/gh/github_state.py",
-  "src/vibey/infrastructure/gh/hook_inspector.py",
-  "src/vibey/infrastructure/gh/hooks_self_source.py",
-  "src/vibey/infrastructure/gh/install.py",
-  "src/vibey/infrastructure/gh/issue_automation.py",
-  "src/vibey/infrastructure/gh/pr_af_local.py",
-  "src/vibey/infrastructure/gh/pr_automation.py",
-  "src/vibey/infrastructure/gh/protected_paths.py",
-  "src/vibey/infrastructure/gh/reconcile.py",
-  "src/vibey/infrastructure/gh/versioning.py",
-  "src/vibey/infrastructure/gh/interfaces/**",
+  "src/vibey/infrastructure/runners/**",
+  "src/vibey/infrastructure/gh/**",
 
   # The local gates, and the hooks that invoke them.
   ".pre-commit-config.yaml",

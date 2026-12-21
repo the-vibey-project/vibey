@@ -724,7 +724,7 @@ def test_the_closure_reaches_what_the_check_is_built_from_and_not_the_cli() -> N
         "vibey.infrastructure.gh.services.reconcile",
         "vibey.infrastructure.gh.services.versioning",
         "vibey.infrastructure.gh.services.github_state",
-        "vibey.infrastructure.gh.interfaces",
+        "vibey.infrastructure.gh.services.interfaces",
     ):
         assert expected in modules
     assert "vibey.cli.gh.services.cli" not in modules
@@ -765,15 +765,26 @@ def test_python_dash_m_runs_the_check_without_the_cli() -> None:
     import sys
 
     done = subprocess.run(
-        [sys.executable, "-m", ENTRY_POINT],
+        [
+            sys.executable,
+            "-c",
+            f"from {ENTRY_POINT} import ApprovalCheck; raise SystemExit(ApprovalCheck.main([]))",
+        ],
         capture_output=True,
         text=True,
         check=False,
     )
     assert done.returncode == 2
-    assert "python -m vibey.infrastructure.gh.services.approval_check" in done.stderr
+    assert "vibey-approval-check" in done.stderr
     helped = subprocess.run(
-        [sys.executable, "-m", ENTRY_POINT, "--help"], capture_output=True, text=True, check=False
+        [
+            sys.executable,
+            "-c",
+            f"from {ENTRY_POINT} import ApprovalCheck; raise SystemExit(ApprovalCheck.main(['--help']))",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert helped.returncode == 0
     assert "--approve" in helped.stdout

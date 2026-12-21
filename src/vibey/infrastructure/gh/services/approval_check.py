@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey-gh approve-check`: the delegated approver's grant, enforced by code (12.f, 12.j).
 
-Run as `python -m vibey.infrastructure.gh.services.approval_check` -- the form the delegated approver is granted, and
+Run as `vibey-approval-check` -- the form the delegated approver is granted, and
 the only one it may use -- or as `vibey-gh approve-check`, a thin delegate kept for people.
 The module form keeps `vibey.cli.gh.services.cli` off the approver's trust path: everything it executes is
 the transitive closure of this module's `vibey_gh` imports, and `forbidden_paths` covers all
@@ -138,7 +138,7 @@ class ApprovalCheck(ApprovalCheckInterface):
     @staticmethod
     def declare(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         """Add the command's arguments to `parser`: one declaration for both entry points,
-        `python -m vibey.infrastructure.gh.services.approval_check` and the `vibey-gh approve-check` delegate."""
+        `vibey-approval-check` and the `vibey-gh approve-check` delegate."""
         parser.add_argument("pr", type=int, help="the pull request to judge")
         parser.add_argument(
             "--head", metavar="SHA", help="refuse unless the head is exactly this commit"
@@ -159,7 +159,7 @@ class ApprovalCheck(ApprovalCheckInterface):
 
     @classmethod
     def main(cls, argv: Sequence[str] | None = None) -> int:
-        """`python -m vibey.infrastructure.gh.services.approval_check`: the approver's own entry point.
+        """`vibey-approval-check`: the approver's own entry point.
 
         It exists so that `vibey.cli.gh.services.cli` is never on the approver's path. The CLI module is
         large, frequently changed, and not forbidden to the approver; had the approver run
@@ -168,7 +168,7 @@ class ApprovalCheck(ApprovalCheckInterface):
         which `forbidden_paths` covers (enforced by test_approve_check.py).
         """
         parser = argparse.ArgumentParser(
-            prog="python -m vibey.infrastructure.gh.services.approval_check",
+            prog="vibey-approval-check",
             description="Exit 0 only if every [unattended_approval] condition holds for a PR.",
         )
         return cls.dispatch(cls.declare(parser).parse_args(argv))
