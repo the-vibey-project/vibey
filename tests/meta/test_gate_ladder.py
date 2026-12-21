@@ -379,3 +379,44 @@ def test_diff_coverage_skips_only_this_repository_s_promotion(
         ["bash", "-c", step["run"]], env=env, capture_output=True, text=True, check=True
     )
     assert ("judged" in done.stdout.splitlines()) is judges
+
+
+# ------------------------------------------------- one spelling of bandit, CI's, everywhere
+
+GUIDANCE = (
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GEMINI.md",
+    "CONTRIBUTING.md",
+    "docs/agents/instructions.toml",
+    "docs/reference/configuration.md",
+    ".claude/skills/vibey-quality-gates/SKILL.md",
+    ".agents/skills/vibey-quality-gates/SKILL.md",
+    ".cursor/rules/vibey-quality-gates.mdc",
+    ".agent/rules/vibey-quality-gates.md",
+    ".claude/skills/claudeloop-quality-gates/SKILL.md",
+    ".agents/skills/claudeloop-quality-gates/SKILL.md",
+    ".cursor/rules/claudeloop-quality-gates.mdc",
+    ".agent/rules/claudeloop-quality-gates.md",
+)
+
+
+def _bandit_as_ci_runs_it() -> list[str]:
+    script = _step("gates", "Gate 6 - bandit")["run"].replace("\\\n", " ")
+    return [" ".join(line.split()) for line in script.splitlines() if line.strip()]
+
+
+def test_the_ladder_s_bandit_is_ci_s_bandit() -> None:
+    local = [" ".join(argv) for argv in LADDER.ladder.checks["bandit"].local]
+    assert [c.replace("uv run --extra dev ", "uv run ") for c in local] == _bandit_as_ci_runs_it()
+    reproduce = CONFIG["branch_health"]["reproduce"]["gates :: Gate 6 - bandit"]
+    assert reproduce == " && ".join(_bandit_as_ci_runs_it())
+
+
+@pytest.mark.parametrize("path", GUIDANCE)
+def test_no_guidance_gives_the_unscoped_bandit_that_fails_on_a_clean_tree(path: str) -> None:
+    text = (REPO / path).read_text(encoding="utf-8")
+    assert "bandit -q -r src/vibey" not in text
+    for line in text.splitlines():
+        if line.startswith(("uv run bandit", "bandit -q")):
+            assert line in _bandit_as_ci_runs_it()

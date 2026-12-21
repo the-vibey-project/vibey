@@ -533,7 +533,7 @@ enabled = true
 "gates :: Gate 4c - pytest infrastructure layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100"
 "gates :: Gate 4d - pytest CLI layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/cli/*' --fail-under=100"
 "Lint and static gates :: Gate 5 - lint-imports (onion contract)" = "uv run lint-imports"
-"gates :: Gate 6 - bandit" = "uv run bandit -q -r src/vibey"
+"gates :: Gate 6 - bandit" = "uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap && uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap"
 "gates :: Gate 7 - pip-audit" = "uv run pip-audit --skip-editable"
 "No-loss property suite (10,000 examples)" = "uv run pytest -m noloss --hypothesis-profile=noloss -p no:cacheprovider"
 

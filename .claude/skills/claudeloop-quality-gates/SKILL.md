@@ -14,7 +14,8 @@ ruff format --check src tests
 mypy --strict src/vibey
 pytest
 lint-imports
-bandit -q -r src/vibey
+uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 pip-audit
 ```
 

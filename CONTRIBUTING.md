@@ -437,7 +437,8 @@ uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
 uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 
 uv run lint-imports
-uv run bandit -q -r src/vibey
+uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 uv run pip-audit --skip-editable
 ```
 
