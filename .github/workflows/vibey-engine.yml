@@ -63,7 +63,7 @@ jobs:
               pass
           PY
           )
-          grep -qE '^name = "vibey-gh"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -257,7 +257,7 @@ jobs:
               pass
           PY
           )
-          grep -qE '^name = "vibey-gh"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
