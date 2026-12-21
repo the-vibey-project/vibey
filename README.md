@@ -740,12 +740,12 @@ critiques, pull requests and wild ideas are all welcome.
 
 ## Related projects
 
-These packages live in this repository as uv workspace members
-(`src/vibey_runners/*`, `src/vibey_tools/*`; ADR-0021). Each keeps its own
-`pyproject.toml`, version, Python floor, tests and gates — but none is
-published separately any more: all seven ship inside the one `vibey-engine`
-distribution (ADR-0037), and their former standalone GitHub repositories and
-PyPI projects no longer exist.
+These packages live in this repository as contexts of the one `vibey` package
+(`src/vibey/<layer>/<context>/`; ADR-0115). They share one `pyproject.toml`, one
+version, one Python floor and one set of gates, and none is published
+separately: all of them ship inside the one `vibey-engine` distribution
+(ADR-0037), and their former standalone GitHub repositories and PyPI projects
+no longer exist.
 
 | Project | Source | What it is |
 |---|---|---|

@@ -795,6 +795,8 @@ forbidden_paths = [
   # named by directory, not by file: every folder of the gh context's infrastructure layer, and the
   # runners' probe, are forbidden to the approver, `__init__`s and interfaces included.
   "src/vibey/__init__.py",
+  # The version constant `[version] files` rewrites on a release: the approver never edits it.
+  "src/vibey/domain/engine/models/vibey_version.py",
   "src/vibey/infrastructure/__init__.py",
   "src/vibey/infrastructure/runners/**",
   "src/vibey/infrastructure/gh/**",

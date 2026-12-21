@@ -29,4 +29,4 @@ Below `<layer>/<context>/` there are only these folders, and every `.py` file si
 ## Consequences
 
 - `tests/meta/test_source_shape.py` rejects a file outside the vocabulary, a class in the wrong folder for its kind (a behaving class in `models/`, a shell in `services/`), and an `interfaces/` folder with an unmirrored file.
-- `.importlinter` contracts are generated from this table and checked in CI; `models` and `contracts` import `models`, `contracts` and the standard library only; `controllers` may import `services`, `repositories`, `contracts` and `models`, never one another.
+- `.importlinter` contracts are generated from this table and checked in CI; `models` and `contracts` import `models`, `contracts` and the standard library only; `controllers` may import `services`, `repositories`, `contracts` and `models`, and a controller may compose the controllers of its own context, so no independence rule holds between them (the generated contracts record none).
