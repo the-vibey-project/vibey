@@ -125,7 +125,7 @@ def test_the_guard_workflow_names_are_configurable(tmp_path):
 
 
 def test_this_tree_deploys_the_guards_exactly_as_rendered():
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[3]
     for name in ("skip-markers.yml", "branch-health.yml", "ruleset-drift.yml"):
         assert (root / ".github" / "workflows" / name).is_file(), name
 

@@ -61,7 +61,7 @@ import re
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 # A line may state a count that was true at some past moment — the 2.0.0 rename note, for
 # instance, records that 18 plugins and 71 skills carried over from vibe-engineering-skills.

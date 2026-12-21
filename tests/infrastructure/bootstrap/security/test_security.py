@@ -37,7 +37,13 @@ class TestCompareSecrets:
 
     def test_uses_compare_digest(self) -> None:
         source = (
-            Path(__file__).parent.parent.parent / "vibey_bootstrap" / "security" / "__init__.py"
+            Path(__file__).resolve().parents[4]
+            / "src"
+            / "vibey"
+            / "infrastructure"
+            / "bootstrap"
+            / "security"
+            / "__init__.py"
         )
         text = source.read_text()
         assert "hmac.compare_digest" in text, "compare_secrets must use hmac.compare_digest, not =="

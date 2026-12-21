@@ -20,7 +20,7 @@ from markdown.extensions.toc import slugify as md_slugify
 
 log = logging.getLogger(f"mkdocs.plugins.{__name__}")
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[2]
 GITHUB = "https://github.com/the-vibey-project/vibey-bootstrap"
 BLOB = f"{GITHUB}/blob/main/"
 TREE = f"{GITHUB}/tree/main/"

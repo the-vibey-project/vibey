@@ -158,7 +158,9 @@ def test_build_runner_records_effective_sandbox_settings(tmp_path: Path) -> None
 def test_build_runner_scripted_and_write_artifact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fixtures = Path(__file__).resolve().parent / "live" / "fixtures" / "agent_scripts"
+    fixtures = (
+        Path(__file__).resolve().parents[2] / "live" / "codexloop" / "fixtures" / "agent_scripts"
+    )
     script = fixtures / "done.json"
     monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
     monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(script))

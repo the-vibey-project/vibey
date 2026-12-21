@@ -51,7 +51,7 @@ from pathlib import Path
 
 from interfaces.check_links_interface import LinkCheckerInterface
 
-TENANT = Path(__file__).resolve().parent.parent
+TENANT = Path(__file__).resolve().parents[2]
 # The canonical repository this tree actually lives in. It was
 # `adammatthewsteinberger/vibey-skills` while that was a repository of its own; the
 # absorption (vibey ADR-0021) retired it and vibey ADR-0037 retired the distribution

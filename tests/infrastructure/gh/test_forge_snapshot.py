@@ -1149,7 +1149,7 @@ def test_the_repository_read_is_the_shared_one(monkeypatch):
 
 def test_the_schema_document_names_every_class_and_every_exclusion():
     """`docs/forge-snapshot.md` is the reference a reader has; it may not drift from the code."""
-    text = (Path(__file__).resolve().parent.parent / "docs" / "forge-snapshot.md").read_text(
+    text = (Path(__file__).resolve().parents[3] / "docs" / "gh" / "forge-snapshot.md").read_text(
         encoding="utf-8"
     )
     for spec in CLASSES:

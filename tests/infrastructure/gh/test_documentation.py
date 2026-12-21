@@ -250,7 +250,7 @@ def test_documentation_rejects_unsafe_or_empty_configuration(kwargs):
 
 
 def test_this_repository_documentation_contract_is_complete():
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[3]
     cfg = load_config(root)
     report = check(cfg)
     assert report.ok, report.problems

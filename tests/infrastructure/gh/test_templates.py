@@ -820,7 +820,7 @@ def test_only_the_tooling_repository_self_hosts_the_install():
         text = (WORKFLOWS / name).read_text(encoding="utf-8")
         assert "vibey-(gh|bootstrap)" not in text, name
         if "installing from source" in text:
-            assert 'name = "vibey-gh"' in text, name
+            assert 'name = "vibey-engine"' in text, name
 
 
 def test_review_prompt_enforces_the_clean_repo():
@@ -1579,17 +1579,17 @@ esac
 """
 _STANDALONE_REPAIR = (
     ".github/workflows/automation-bootstrap.yml",
-    "vibey_gh/templates/workflows/automation-bootstrap.yml",
-    "vibey_gh/automation_bootstrap.py",
-    "test/test_templates.py",
+    "src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
+    "src/vibey/infrastructure/gh/automation_bootstrap.py",
+    "tests/infrastructure/gh/test_templates.py",
 )
-_MONOREPO_SOURCE = "src/vibey/infrastructure/gh"
+_MONOREPO_SOURCE = "vendor/vibey"
 _MONOREPO_REPAIR = (
     ".github/workflows/automation-bootstrap.yml",
     f"{_MONOREPO_SOURCE}/.github/workflows/automation-bootstrap.yml",
-    f"{_MONOREPO_SOURCE}/vibey_gh/templates/workflows/automation-bootstrap.yml",
-    f"{_MONOREPO_SOURCE}/vibey_gh/install.py",
-    f"{_MONOREPO_SOURCE}/test/test_templates.py",
+    f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/templates/workflows/automation-bootstrap.yml",
+    f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/install.py",
+    f"{_MONOREPO_SOURCE}/tests/infrastructure/gh/test_templates.py",
 )
 _DEFAULT_GATES_GREEN = (
     ("Provenance", "success"),
@@ -1779,11 +1779,11 @@ def test_automation_bootstrap_matches_a_name_with_quotes_commas_and_parentheses(
 @pytest.mark.parametrize(
     "self_source, stray",
     [
-        (".", "vibey_gh/versioning.py"),
+        (".", "src/vibey/infrastructure/gh/versioning.py"),
         (".", "docs/workflows.md"),
         (_MONOREPO_SOURCE, "src/vibey/cli/main.py"),
-        (_MONOREPO_SOURCE, "vibey_gh/install.py"),
-        (_MONOREPO_SOURCE, f"{_MONOREPO_SOURCE}/vibey_gh/versioning.py"),
+        (_MONOREPO_SOURCE, "src/vibey/infrastructure/gh/install.py"),
+        (_MONOREPO_SOURCE, f"{_MONOREPO_SOURCE}/src/vibey/infrastructure/gh/versioning.py"),
         (_MONOREPO_SOURCE, f"{_MONOREPO_SOURCE}/docs/workflows.md"),
         (_MONOREPO_SOURCE, "src/vibey_tools/ghost/test/test_x.py"),
     ],
@@ -1887,9 +1887,9 @@ def _run_resolver(hook: str, cwd) -> str:
 
 def _tree(root, *, config: str | None, at: str = "src/tools/gh") -> None:
     """A monorepo tree; `config` is the clone's local `vibey-gh.self-source`, if any."""
-    (root / at / "vibey_gh").mkdir(parents=True, exist_ok=True)
+    (root / at / "src" / "vibey").mkdir(parents=True, exist_ok=True)
     (root / "pyproject.toml").write_text('name = "vibey"\n')
-    (root / at / "pyproject.toml").write_text('name = "vibey-gh"\n')
+    (root / at / "pyproject.toml").write_text('name = "vibey-engine"\n')
     if config is not None:
         _set_key(root, config)
 
@@ -1902,8 +1902,8 @@ def test_the_hook_runs_the_tooling_this_repository_declares(hook, tmp_path):
     assert _run_resolver(hook, mono) == "src/tools/gh"
 
     standalone = tmp_path / "standalone"
-    (standalone / "vibey_gh").mkdir(parents=True)
-    (standalone / "pyproject.toml").write_text('name = "vibey-gh"\n')
+    (standalone / "src" / "vibey").mkdir(parents=True)
+    (standalone / "pyproject.toml").write_text('name = "vibey-engine"\n')
     # Unset is NOT self-hosted: the old default of "." is what #1292 removed.
     assert _run_resolver(hook, standalone) == ""
     _set_key(standalone, ".")
@@ -1925,8 +1925,8 @@ def test_the_hook_never_discovers_a_tool_a_branch_added(hook, tmp_path):
     """
     root = tmp_path / "repo"
     _tree(root, config=None)
-    (root / "evil" / "vibey_gh").mkdir(parents=True)
-    (root / "evil" / "pyproject.toml").write_text('name = "vibey-gh"\n')
+    (root / "evil" / "src" / "vibey").mkdir(parents=True)
+    (root / "evil" / "pyproject.toml").write_text('name = "vibey-engine"\n')
 
     # No declaration: nothing is used, even though two candidates exist on disk.
     assert _run_resolver(hook, root) == ""
@@ -1971,7 +1971,7 @@ def test_a_repository_that_is_vibey_gh_runs_its_own_working_tree(hook):
     )
     # Narrow on purpose: an adopting repository must fall straight through to its
     # installed CLI, so the test is the package name *and* the package directory.
-    assert '[ -d "$dir/vibey_gh" ]' in text
+    assert '[ -d "$dir/src/vibey" ]' in text
 
 
 # What the hooks DO when they run, not only what they say. Each test below drives the
@@ -2036,21 +2036,26 @@ def _resolve(hook: str, root: Path, env: dict[str, str]) -> subprocess.Completed
 
 def _plant(root: Path, marker: Path) -> None:
     """A `vibey_gh` package in a working tree that records it was imported."""
-    package = root / "vibey_gh"
-    package.mkdir(parents=True)
+    package = root / "vibey"
+    (package / "cli" / "gh").mkdir(parents=True)
     (package / "__init__.py").write_text(
         f"import pathlib\npathlib.Path({str(marker)!r}).write_text('imported')\n",
         encoding="utf-8",
     )
-    (package / "cli.py").write_text("print('planted')\n", encoding="utf-8")
+    (package / "cli" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "cli.py").write_text("print('planted')\n", encoding="utf-8")
 
 
 def _stand_in_tool(root: Path, answer: str) -> None:
     """A vibey-gh source tree whose CLI prints `answer` and its arguments."""
-    (root / "vibey_gh").mkdir(parents=True)
-    (root / "pyproject.toml").write_text('name = "vibey-gh"\n', encoding="utf-8")
-    (root / "vibey_gh" / "__init__.py").write_text("", encoding="utf-8")
-    (root / "vibey_gh" / "cli.py").write_text(
+    package = root / "src" / "vibey"
+    (package / "cli" / "gh").mkdir(parents=True)
+    (root / "pyproject.toml").write_text('name = "vibey-engine"\n', encoding="utf-8")
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "cli" / "gh" / "cli.py").write_text(
         f"import sys\nprint({answer!r}, *sys.argv[1:])\n", encoding="utf-8"
     )
 
@@ -2281,7 +2286,7 @@ def test_no_code_token_can_keep_a_colour_meant_for_a_white_page():
     because an attribute selector and a class have equal specificity and source order is
     what decides between them.
     """
-    css = (Path(__file__).resolve().parent.parent / "docs/stylesheets/vibey.css").read_text(
+    css = (Path(__file__).resolve().parents[3] / "docs/stylesheets/vibey.css").read_text(
         encoding="utf-8"
     )
     catch_all = css.find('[class*="hljs-"]')
@@ -2306,7 +2311,7 @@ def test_code_blocks_are_legible_against_the_background_this_theme_forces():
 
     Measured rather than eyeballed, because "looks fine to me" is what shipped it.
     """
-    css = (Path(__file__).resolve().parent.parent / "docs/stylesheets/vibey.css").read_text(
+    css = (Path(__file__).resolve().parents[3] / "docs/stylesheets/vibey.css").read_text(
         encoding="utf-8"
     )
     background = re.search(r"background:\s*(#[0-9a-fA-F]{6})\s*!important", css)
@@ -2674,7 +2679,7 @@ def test_an_attributes_file_without_a_trailing_newline_is_appended_safely(tmp_pa
 
 
 def test_repository_dogfoods_the_exact_rendered_workflows_and_hooks():
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[3]
     ok, problems = installed(load_config(root), local=False)
     assert ok, problems
 
@@ -3125,9 +3130,9 @@ def test_cancelled_or_pending_evaluations_cannot_publish_a_gate():
 
 
 def test_draft_evaluation_is_nonterminal_until_ready_draft_promotes_it():
-    source = (Path(__file__).resolve().parent.parent / "vibey_gh/pr_automation.py").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        Path(__file__).resolve().parents[3] / "src/vibey/infrastructure/gh/pr_automation.py"
+    ).read_text(encoding="utf-8")
     assert 'return result("pending", "pull request is a draft awaiting a stable head")' in source
 
 
@@ -3180,16 +3185,16 @@ def test_the_configured_formatters_agree_with_each_other(tmp_path):
     import shutil
     import subprocess
 
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[3]
     if not shutil.which("ruff") or not shutil.which("isort"):  # pragma: no cover
         pytest.skip("formatters are not installed")
     shutil.copy(root / "pyproject.toml", tmp_path / "pyproject.toml")
     probe = tmp_path / "probe.py"
     probe.write_text(
         "from __future__ import annotations\n\n"
-        "from vibey_gh import github_release, merge_train\n"
-        "from vibey_gh import realign as realign_mod\n"
-        "from vibey_gh import reconcile\n\n"
+        "from vibey.infrastructure.gh import github_release, merge_train\n"
+        "from vibey.infrastructure.gh import realign as realign_mod\n"
+        "from vibey.infrastructure.gh import reconcile\n\n"
         "USED = (github_release, merge_train, realign_mod, reconcile)\n",
         encoding="utf-8",
     )

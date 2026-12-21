@@ -110,7 +110,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -118,7 +118,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -466,7 +466,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -475,7 +475,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -887,7 +887,7 @@ jobs:
         run: |
           set -euo pipefail
           self="automation/__VIBEY_GH_SELF_SOURCE__"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1028,7 +1028,7 @@ jobs:
         run: |
           set -euo pipefail
           self="automation/__VIBEY_GH_SELF_SOURCE__"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1371,7 +1371,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -1380,7 +1380,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1533,7 +1533,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -1542,7 +1542,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1658,7 +1658,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -1667,7 +1667,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -1882,7 +1882,7 @@ jobs:
           set -euo pipefail
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -1891,7 +1891,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2031,7 +2031,7 @@ jobs:
           set -euo pipefail
           self="automation/__VIBEY_GH_SELF_SOURCE__"
           self="${self%/.}"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2185,7 +2185,7 @@ jobs:
           set -euo pipefail
           self="automation/__VIBEY_GH_SELF_SOURCE__"
           self="${self%/.}"
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else
@@ -2464,7 +2464,7 @@ jobs:
           fi
           # Where this repository keeps its own copy of the tooling, from
           # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
-          # Searching the tree for a pyproject declaring `name = "vibey-gh"` would read a
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
           # pull request's own files: a branch that adds one anywhere gets it installed
           # here, with this job's permissions, and hands the provenance gate a tool of the
           # contributor's choosing. The path is verified below before anything runs.
@@ -2473,7 +2473,7 @@ jobs:
           # Verified, not assumed: a misconfigured path must fall back to the published
           # release rather than install whatever happens to sit there. That release is
           # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
-          grep -qE '^name = "vibey-gh"' "$self/pyproject.toml" 2>/dev/null || self=""
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
           if [ -n "$self" ]; then
             python -m pip install --quiet -e "$self"
           else

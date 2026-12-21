@@ -71,7 +71,7 @@ def test_version_matches_pyproject() -> None:
 
     from vibey.bootstrap.bootstrap import package_facade as ab
 
-    pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    pyproject = Path(__file__).resolve().parents[3] / "pyproject.toml"
     with pyproject.open("rb") as fh:
         declared = tomllib.load(fh)["project"]["version"]
 

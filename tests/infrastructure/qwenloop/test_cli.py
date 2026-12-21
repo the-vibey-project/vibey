@@ -1609,7 +1609,9 @@ def test_the_mcp_table_reaches_every_run_and_storm_item(
 
 # --- the run's capability snapshot (SP-LOOPS Phase 5, Task 8; R3, R4, R8) ---------------------
 
-FAKE_MCP_SERVER = str(Path(__file__).parent / "fixtures" / "fake_mcp_server.py")
+FAKE_MCP_SERVER = str(
+    Path(__file__).resolve().parents[2] / "fixtures" / "qwenloop" / "fake_mcp_server.py"
+)
 _DONE = "```qwenloop-verdict\npass\n```\nQWENLOOP_TASK_FULLY_COMPLETE"
 _WRITE = ChatChunk(tool_call={"name": "write_file", "arguments": {"path": "a", "content": "b"}})
 

@@ -13,8 +13,8 @@ import sys
 import unittest
 from pathlib import Path
 
-TENANT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(TENANT / "tools"))
+TENANT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(TENANT / "scripts" / "skills"))
 
 from validate_manifests import SkillLimits  # noqa: E402
 
@@ -42,7 +42,7 @@ class SkillLimitsTest(unittest.TestCase):
 
     def test_the_real_marketplace_is_within_the_limits(self) -> None:
         result = subprocess.run(
-            [sys.executable, str(TENANT / "tools" / "validate_manifests.py")],
+            [sys.executable, str(TENANT / "scripts" / "skills" / "validate_manifests.py")],
             capture_output=True,
             text=True,
             check=False,

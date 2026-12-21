@@ -27,7 +27,7 @@ from vibey.infrastructure.gh.config import GhConfig
 from vibey.infrastructure.gh.install import HOOKS_DIR, TEMPLATES, render_hook
 from vibey.infrastructure.gh.push_scope import NO_CODE
 
-TENANT = Path(__file__).resolve().parent.parent
+TENANT = Path(__file__).resolve().parents[3]
 HEARTBEAT = "refs/vibey-gh/sovereign-heartbeat"
 
 # Answers the provenance commands the hook asks for, and hands `push-scope` to the real CLI:

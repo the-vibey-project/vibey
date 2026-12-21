@@ -302,7 +302,7 @@ def _deployed_copies() -> list:
     the monorepo, the workspace root's -- rendered with a different configuration, which is
     exactly why both are read rather than assumed to agree. A standalone sdist has only the
     first."""
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[3]
     copies = [pytest.param(tenant / ".github/workflows/pr-review.yml", id="tenant")]
     for parent in tenant.parents:
         candidate = parent / ".github/workflows/pr-review.yml"

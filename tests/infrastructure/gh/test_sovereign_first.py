@@ -1483,7 +1483,7 @@ def test_this_tenants_own_configuration_declares_no_paid_review():
     writing that its reviews run on the sovereign lane."""
     from vibey.infrastructure.gh.config import load_config
 
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[3]
     text = (tenant / ".vibey-gh.toml").read_text(encoding="utf-8")
 
     assert "paid_review = false" in text

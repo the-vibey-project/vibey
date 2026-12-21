@@ -205,7 +205,7 @@ def test_the_cli_exits_nonzero_on_errors(tmp_path, capsys, monkeypatch):
 def test_free_form_rulesets_and_dogfood_config_stay_clean(tmp_path):
     """[rulesets] is per-branch free-form; and this repository's own maximal config must
     diagnose clean, or the key maps have drifted from the loader."""
-    assert doctor.diagnose(root=Path(__file__).resolve().parent.parent) == []
+    assert doctor.diagnose(root=Path(__file__).resolve().parents[3]) == []
     _repo(tmp_path, '[rulesets."develop"]\nanything = true\n[pr_automation]\nenabled = false\n')
     assert doctor.diagnose(root=tmp_path) == []
 

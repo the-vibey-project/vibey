@@ -32,7 +32,9 @@ def test_script_without_allow_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: 
 
 
 def test_resolve_loads_when_both_set(monkeypatch: pytest.MonkeyPatch) -> None:
-    fixtures = Path(__file__).resolve().parents[1] / "live" / "fixtures" / "agent_scripts"
+    fixtures = (
+        Path(__file__).resolve().parents[2] / "live" / "codexloop" / "fixtures" / "agent_scripts"
+    )
     monkeypatch.setenv(ALLOW_TEST_AGENT_ENV, "1")
     monkeypatch.setenv(TEST_AGENT_SCRIPT_ENV, str(fixtures / "done.json"))
     pair = resolve_test_agent_from_env()
@@ -60,7 +62,9 @@ def test_resolve_none_with_disallowed_allow_value(
 
 
 def test_load_done_script() -> None:
-    fixtures = Path(__file__).resolve().parents[1] / "live" / "fixtures" / "agent_scripts"
+    fixtures = (
+        Path(__file__).resolve().parents[2] / "live" / "codexloop" / "fixtures" / "agent_scripts"
+    )
     script = load_agent_script(fixtures / "done.json")
     assert len(script.turns) == 1
     assert script.turns[0].signals.final_message == DEFAULT_DONE_MARKER

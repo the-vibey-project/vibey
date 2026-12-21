@@ -669,7 +669,7 @@ def test_the_documented_fallback_defaults_are_the_code_defaults(tmp_path):
     issue_default = IssueAutomationConfig().fallback_enabled
     assert issue_default is True
     assert load_config(tmp_path).issue_automation.fallback_enabled is issue_default
-    docs = Path(__file__).resolve().parent.parent / "docs" / "configuration.md"
+    docs = Path(__file__).resolve().parents[3] / "docs" / "gh" / "configuration.md"
     lines = docs.read_text(encoding="utf-8").splitlines()
     issue_row = next(line for line in lines if line.startswith("| `fallback_enabled` |"))
     pr_row = next(
@@ -683,9 +683,9 @@ def test_the_docs_name_the_runner_label_key_not_one_repositorys_value():
     """Five pages said the lane runs on `[self-hosted, vibey-local-gh]` -- the label
     vibey-gh's OWN .vibey-gh.toml sets -- while `runner_label` defaults to `vibey-local`
     (#264). A literal runs-on in prose may only be the placeholder or the default."""
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[3]
     allowed = {"<runner_label>", PrAutomationFallbackConfig().runner_label}
-    for page in [tenant / "README.md", *sorted((tenant / "docs").glob("*.md"))]:
+    for page in [tenant / "README.md", *sorted((tenant / "docs" / "gh").glob("*.md"))]:
         for label in re.findall(r"\[self-hosted, ([^\]]+)\]", page.read_text(encoding="utf-8")):
             assert label in allowed, f"{page.name} names runner label {label!r}"
 

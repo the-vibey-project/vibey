@@ -14,7 +14,7 @@ import pytest
 
 
 def _module():
-    path = Path(__file__).parents[1] / "tools" / "slice_markdown.py"
+    path = Path(__file__).resolve().parents[3] / "scripts" / "skills" / "slice_markdown.py"
     spec = importlib.util.spec_from_file_location("slice_markdown", path)
     if spec is None or spec.loader is None:
         raise AssertionError("could not load slice_markdown.py")

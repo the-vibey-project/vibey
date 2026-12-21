@@ -32,7 +32,7 @@ import mkdocs_gen_files
 SLUG = "adammatthewsteinberger/vibey-skills"
 BLOB = f"https://github.com/{SLUG}/blob/main"
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 PLUGINS = ROOT / "plugins"
 MANIFEST = ROOT / ".claude-plugin" / "marketplace.json"
 

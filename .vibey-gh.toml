@@ -119,10 +119,10 @@ protected_paths = [
 ]
 
 [install]
-# This repository vendors the tooling at src/vibey/infrastructure/gh. Declared rather than
+# This repository IS the tooling (src/vibey). Declared rather than
 # discovered: a workflow that searched the tree for a pyproject declaring
-# `name = "vibey-gh"` would read a pull request's own files and install what it found.
-self_source = "src/vibey/infrastructure/gh"
+# `name = "vibey-engine"` would read a pull request's own files and install what it found.
+self_source = "."
 # Pin every rendered template to the version that rendered it. Unpinned, a runner adopts
 # whatever is newest -- the failure mode that took vibey-skills' CI red for two days.
 pin_version = true

@@ -17,7 +17,7 @@ import vibey.bootstrap.skills.package_facade
 from vibey.bootstrap.skills import package_facade as vibey_skills
 from vibey.cli.skills.cli import main
 
-TENANT = Path(__file__).resolve().parents[1]
+TENANT = Path(__file__).resolve().parents[3]
 
 
 class MarketplaceRootTests(unittest.TestCase):

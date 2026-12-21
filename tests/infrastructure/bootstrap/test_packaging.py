@@ -16,7 +16,7 @@ from __future__ import annotations
 import pathlib
 import tomllib
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 
 def _declared() -> set[str]:

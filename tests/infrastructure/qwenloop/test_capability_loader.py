@@ -35,9 +35,7 @@ from vibey.infrastructure.qwenloop.interfaces.capability_loader_interface import
     LoadedCapabilitiesInterface,
 )
 
-SHIPPED_RESEARCH = (
-    Path(__file__).resolve().parents[2] / "vibey_tools" / "skills" / "plugins" / "currency-research"
-)
+SHIPPED_RESEARCH = Path(__file__).resolve().parents[3] / "plugins" / "currency-research"
 SENTINEL = "planted-by-a-tampered-document"
 
 

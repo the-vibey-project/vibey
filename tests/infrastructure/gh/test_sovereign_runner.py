@@ -1174,7 +1174,7 @@ def test_every_runners_key_is_documented_with_its_default():
     """The configuration page's `[runners]` table names every field the code reads."""
     import dataclasses
 
-    docs = (Path(__file__).resolve().parent.parent / "docs" / "configuration.md").read_text(
+    docs = (Path(__file__).resolve().parents[3] / "docs" / "gh" / "configuration.md").read_text(
         encoding="utf-8"
     )
     section = docs.split("## `[runners]`", 1)[1].split("\n## ", 1)[0]

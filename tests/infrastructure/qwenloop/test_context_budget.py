@@ -35,9 +35,7 @@ from vibey.domain.qwenloop.config import DEFAULT_CONTEXT_RENEWAL_TOKENS
 from vibey.infrastructure.qwenloop.capability_loader import CapabilityLoader
 from vibey.infrastructure.qwenloop.inference import _CODING_TOOLS
 
-SHIPPED_RESEARCH = (
-    Path(__file__).resolve().parents[2] / "vibey_tools" / "skills" / "plugins" / "currency-research"
-)
+SHIPPED_RESEARCH = Path(__file__).resolve().parents[3] / "plugins" / "currency-research"
 #: A 32k-token model, less the transcript the runner keeps before renewing it.
 FIXED_CONTEXT_TOKENS = 32_768 - DEFAULT_CONTEXT_RENEWAL_TOKENS
 HOST = "macOS"

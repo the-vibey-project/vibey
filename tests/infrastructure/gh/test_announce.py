@@ -1041,7 +1041,7 @@ def test_the_position_marker_runs_only_when_the_post_was_accepted(tmp_path):
 def test_both_deployed_copies_match_the_template():
     """The drift check, for this workflow: the tenant's copy and the workspace root's are
     exactly what their own configuration renders."""
-    tenant = Path(__file__).resolve().parent.parent
+    tenant = Path(__file__).resolve().parents[3]
     roots = [tenant]
     for parent in tenant.parents:
         if (parent / ".vibey-gh.toml").is_file() and (parent / ".github/workflows").is_dir():

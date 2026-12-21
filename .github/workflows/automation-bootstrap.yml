@@ -63,7 +63,7 @@ jobs:
           SUCCESS_ONLY_CHECKS: "[\"gates\"]"
           # Workflow, template, and automation-core paths as a POSIX ERE, anchored at
           # `[install] self_source`: `gh pr diff` reports repository-root paths.
-          CHANGED_FILE_SCOPE: "^(\\.github/workflows/|src/vibey/infrastructure/gh/(\\.github/workflows/|vibey_gh/templates/workflows/|vibey_gh/(automation_bootstrap|cli|install|merge_train|pr_automation)\\.py$|test/))"
+          CHANGED_FILE_SCOPE: "^(\\.github/workflows/|src/vibey/infrastructure/gh/templates/workflows/|src/vibey/infrastructure/gh/(automation_bootstrap|install|merge_train|pr_automation)\\.py$|src/vibey/cli/gh/cli\\.py$|tests/infrastructure/gh/)"
         run: |
           set -euo pipefail
           permission=$(gh api "repos/${REPO}/collaborators/${GITHUB_ACTOR}/permission" --jq .permission)
