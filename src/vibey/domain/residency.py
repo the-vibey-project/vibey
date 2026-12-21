@@ -103,3 +103,46 @@ class ResidencyPolicy:
         if model_pin is not None and name != model_pin:
             return False
         return min_context is None or declaration.context_window >= min_context
+
+
+@dataclass(frozen=True, slots=True)
+class SeatLoad:
+    """One seat's backlog as the caller measured it: ready messages, and the age of the
+    oldest one in seconds (None when unknown, e.g. just after a restart)."""
+
+    seat: str
+    depth: int
+    oldest_wait_seconds: float | None
+
+
+class ResidencySchedule:
+    """When to change the resident seat (ADR-0046 §4). Pure: every age is an argument."""
+
+    def next_seat(
+        self,
+        *,
+        resident: str,
+        resident_busy: bool,
+        runs_since_switch: int,
+        loads: Sequence[SeatLoad],
+        max_wait_seconds: float,
+        min_hold_runs: int,
+    ) -> str | None:
+        if resident_busy:
+            return None
+        others = [load for load in loads if load.seat != resident and load.depth > 0]
+        if not others:
+            return None
+        resident_depth = next((load.depth for load in loads if load.seat == resident), 0)
+        if resident_depth == 0:
+            return max(others, key=self._wait).seat
+        if runs_since_switch < min_hold_runs:
+            return None
+        starved = [load for load in others if self._wait(load) >= max_wait_seconds]
+        if not starved:
+            return None
+        return max(starved, key=self._wait).seat
+
+    @staticmethod
+    def _wait(load: SeatLoad) -> float:
+        return load.oldest_wait_seconds if load.oldest_wait_seconds is not None else 0.0
