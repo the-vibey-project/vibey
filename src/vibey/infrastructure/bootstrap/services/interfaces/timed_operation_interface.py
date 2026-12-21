@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator
+from contextlib import AbstractContextManager
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -13,6 +13,6 @@ class TimedOperationInterface(Protocol):
     @staticmethod
     def timed_operation(
         logger: logging.Logger, operation: str, **extra: Any
-    ) -> Generator[dict[str, Any], None, None]:
+    ) -> AbstractContextManager[dict[str, Any]]:
         """Time a block; emit a DEBUG log on exit if the logger is enabled for DEBUG."""
         ...

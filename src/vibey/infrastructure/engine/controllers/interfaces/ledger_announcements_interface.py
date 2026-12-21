@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
@@ -15,6 +15,6 @@ class LedgerAnnouncementsInterface(Protocol):
 
     async def stop(self) -> None: ...
 
-    def subscribe(self, project_id: UUID) -> Iterator[asyncio.Queue[int]]:
+    def subscribe(self, project_id: UUID) -> AbstractContextManager[asyncio.Queue[int]]:
         """A queue woken with the new seq whenever `project_id`'s ledger grows."""
         ...

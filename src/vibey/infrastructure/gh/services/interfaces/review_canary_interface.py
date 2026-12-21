@@ -42,6 +42,6 @@ class ReviewCanaryInterface(Protocol):
         ...
 
     @staticmethod
-    def declare(self, parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    def declare(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         """The command's subcommands and flags."""
         ...

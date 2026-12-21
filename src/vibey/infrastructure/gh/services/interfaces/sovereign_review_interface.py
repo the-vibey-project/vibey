@@ -35,7 +35,7 @@ class SovereignReviewInterface(Protocol):
 
     @staticmethod
     def seen(
-        self, sources: Mapping[str, str], kept: Mapping[str, str], cut: Sequence[str]
+        sources: Mapping[str, str], kept: Mapping[str, str], cut: Sequence[str]
     ) -> dict[str, list[str]]:
         """What a request was shown of `sources`: `sources`, `sources_cut`, and every one
         not shown as `sources_dropped`."""

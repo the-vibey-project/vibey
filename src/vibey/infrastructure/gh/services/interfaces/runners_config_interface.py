@@ -4,16 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from vibey.infrastructure.gh.services.interfaces.config_record_interface import (
     ConfigRecordInterface,
 )
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.gh.services.interfaces.platform_config_interface import (
-        PlatformConfigInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -79,6 +77,6 @@ class RunnersConfigInterface(ConfigRecordInterface, Protocol):
         """Whether `gh_config_dir` resolves to gh's own default directory."""
         ...
 
-    def registration(self, platform: PlatformConfigInterface) -> tuple[str, str, str]:
+    def registration(self, platform: Any) -> tuple[str, str, str]:
         """`(owner/name, registration URL, problem)`; the problem is empty when resolvable."""
         ...

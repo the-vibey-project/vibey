@@ -31,7 +31,7 @@ class GatePermissionMapperInterface(Protocol):
         ...
 
     @staticmethod
-    def spends(self, gate: Mapping[str, Any]) -> bool:
+    def spends(gate: Mapping[str, Any]) -> bool:
         """Whether `gate` spends money: its kind is a spend kind, or the hub flags it
         (`is_spend`, or `requires_scope == "spend"`). Such a gate is never offered."""
         ...

@@ -12,6 +12,9 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.connect_plan_item import ConnectPlanItem
+    from vibey.domain.engine.services.interfaces.mcp_launch_command_interface import (
+        McpLaunchCommandInterface,
+    )
 
 
 @runtime_checkable
@@ -25,12 +28,8 @@ class HostClientsInterface(Protocol):
         ...
 
     def resolve_launch(
-        self,
-        *,
-        which_vibey: str | None,
-        python_executable: str,
-        protocol: HostClientsInterface = ...,
-    ) -> Any:
+        self, *, which_vibey: str | None, python_executable: str, protocol: Any = ...
+    ) -> McpLaunchCommandInterface:
         """Resolve the command and args a client should launch: `vibey mcp` (an MCP server) or
         `vibey acp` (an ACP agent), or the Python fallback running the same."""
         ...

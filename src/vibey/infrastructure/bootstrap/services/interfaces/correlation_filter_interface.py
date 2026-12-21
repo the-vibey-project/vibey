@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import contextvars
 import logging
-from collections.abc import Generator
+from contextlib import AbstractContextManager
 from typing import Protocol, runtime_checkable
 
 
@@ -20,7 +20,7 @@ class CorrelationFilterInterface(Protocol):
     @staticmethod
     def correlation_scope(
         correlation_id: str | None = ..., **fields: str | None
-    ) -> Generator[str, None, None]:
+    ) -> AbstractContextManager[str]:
         """Push correlation context for the duration of the with-block."""
         ...
 

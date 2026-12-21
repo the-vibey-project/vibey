@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from uuid import UUID
+
+if TYPE_CHECKING:
+    from vibey.domain.engine.models.ledger_event import LedgerEvent
+    from vibey.domain.engine.models.tier_config import TierConfig
 
 
 @runtime_checkable
 class TierManagerInterface(Protocol):
-    def reconcile_tiers(self, project_id: object, config: object) -> tuple[int, int]: ...
+    def reconcile_tiers(self, project_id: UUID, config: TierConfig) -> tuple[int, int]: ...
 
-    def get_event(self, project_id: object, seq: int) -> object: ...
+    def get_event(self, project_id: UUID, seq: int) -> LedgerEvent | None: ...
 
-    def get_range(self, project_id: object, from_seq: int, to_seq: int) -> tuple[object, ...]: ...
+    def get_range(self, project_id: UUID, from_seq: int, to_seq: int) -> Sequence[LedgerEvent]: ...

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, NoReturn, Protocol, runtime_checkable
 
@@ -26,6 +25,6 @@ class ErrorsInterface(Protocol):
     def fail(exc: VibeyError) -> NoReturn: ...
 
     @staticmethod
-    def guard() -> Iterator[None]:
+    def guard() -> AbstractContextManager[None]:
         """Render VibeyError as a message; let anything else keep its traceback."""
         ...

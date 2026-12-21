@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from contextlib import AbstractContextManager
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -12,7 +12,7 @@ class ManagedLockInterface(Protocol):
     @staticmethod
     def lock_for_process(
         receiver: Any, msg: Any, *, max_lock_renewal_seconds: int = ...
-    ) -> Generator[None, None, None]:
+    ) -> AbstractContextManager[None]:
         """Register the message with an AutoLockRenewer for the block's duration."""
         ...
 

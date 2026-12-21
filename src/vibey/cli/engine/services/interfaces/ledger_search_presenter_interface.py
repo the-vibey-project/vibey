@@ -28,7 +28,7 @@ class LedgerSearchPresenterInterface(Protocol):
         ...
 
     @staticmethod
-    def record(self, event: LedgerEvent) -> dict[str, object]:
+    def record(event: LedgerEvent) -> dict[str, object]:
         """One event as `--json` and the hub's live feed both carry it."""
         ...
 

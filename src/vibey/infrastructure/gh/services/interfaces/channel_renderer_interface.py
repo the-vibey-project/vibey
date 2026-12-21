@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.gh.services.interfaces.channel_interface import ChannelInterface
-    from vibey.infrastructure.gh.services.interfaces.channel_registry_interface import (
-        ChannelRegistryInterface,
-    )
+    pass
 
 
 @runtime_checkable
@@ -21,20 +18,13 @@ class ChannelRendererInterface(Protocol):
         self,
         text: str,
         *,
-        registry: ChannelRegistryInterface,
-        channel: ChannelInterface,
+        registry: Any,
+        channel: Any,
         version: str,
         digests: Mapping[str, str],
         source: str = ...,
     ) -> str: ...
 
     def render_channel(
-        self,
-        registry: ChannelRegistryInterface,
-        channel: ChannelInterface,
-        *,
-        version: str,
-        artifacts: Path,
-        root: Path,
-        out: Path,
+        self, registry: Any, channel: Any, *, version: str, artifacts: Path, root: Path, out: Path
     ) -> tuple[Path, ...]: ...

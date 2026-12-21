@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from vibey.application.claudeloop.services.interfaces.agent_gateway_interface import (
     AgentGatewayInterface,
@@ -13,6 +13,6 @@ from vibey.application.claudeloop.services.interfaces.agent_gateway_interface im
 
 @runtime_checkable
 class ClaudeAgentGatewayInterface(AgentGatewayInterface, Protocol):
-    def set_event_listener(self, on_event: object | None) -> None: ...
+    def set_event_listener(self, on_event: Any | None) -> None: ...
 
     def resolve_tool_approval(self, request_id: str, *, allow: bool, reason: str = ...) -> bool: ...

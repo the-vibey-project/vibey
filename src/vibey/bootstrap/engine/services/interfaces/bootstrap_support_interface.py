@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -200,9 +201,9 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    async def build_app(
+    def build_app(
         *, url: str | None = ..., config: VibeyConfig | None = ...
-    ) -> AsyncIterator[AppResources]: ...
+    ) -> AbstractAsyncContextManager[AppResources]: ...
 
     @staticmethod
     def acp_user_config() -> Path:
@@ -268,9 +269,9 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    async def run_inputs_app(
+    def run_inputs_app(
         settings: RunInputsSettings,
-    ) -> AsyncIterator[RunInputsServiceInterface]:
+    ) -> AbstractAsyncContextManager[RunInputsServiceInterface]:
         """`run_inputs_service` over a freshly opened app: what `vibey inputs` runs. Its store is the one `settings` names, the same file the limits came from."""
         ...
 

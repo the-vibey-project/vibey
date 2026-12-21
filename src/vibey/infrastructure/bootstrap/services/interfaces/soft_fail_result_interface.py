@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -33,6 +34,6 @@ class SoftFailResultInterface[T](Protocol):
         alert_severity: str | None = ...,
         counter_name: str | None = ...,
         re_raise_unrecoverable: bool = ...,
-    ) -> Generator[dict[str, Any], None, None]:
+    ) -> AbstractContextManager[dict[str, Any]]:
         """Context-manager form of :func:`soft_fail_with`."""
         ...

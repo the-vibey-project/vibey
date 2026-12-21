@@ -34,7 +34,7 @@ class TailerInterface(Protocol):
         ...
 
     @staticmethod
-    async def translate_run_iter(
+    def translate_run_iter(
         events: AsyncIterator[EngineEvent],
         *,
         project_id: UUID,

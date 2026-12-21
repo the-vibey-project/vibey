@@ -24,7 +24,7 @@ class OpenAiServerInterface(Protocol):
 
     async def health(self, info: ServerInfo) -> bool: ...
 
-    async def chat_stream(
+    def chat_stream(
         self, info: ServerInfo, messages: Sequence[ChatMessage]
     ) -> AsyncIterator[ChatChunk]: ...
 

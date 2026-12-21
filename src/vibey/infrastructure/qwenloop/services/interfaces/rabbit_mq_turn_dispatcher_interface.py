@@ -21,6 +21,6 @@ class RabbitMqTurnDispatcherInterface(Protocol):
         self, info: ServerInfo, messages: Sequence[ChatMessage]
     ) -> list[ChatChunk]: ...
 
-    async def dispatch(
+    def dispatch(
         self, server: InferenceServerInterface, info: ServerInfo, messages: Sequence[ChatMessage]
     ) -> AsyncIterator[ChatChunk]: ...
