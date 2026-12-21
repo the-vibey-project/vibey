@@ -50,6 +50,19 @@ basis = "unmeasured"
 timeout_minutes = 20
 basis = "measured"
 
+[jobs.tests]
+# One shard of the suite (`[gates] test_shards`, ADR-0120). Unmeasured until its first run: the
+# unsharded test step ran past `gates`' 20 minutes on 2026-12-21 (run 50896897690), and a
+# quarter of it plus setup leaves a wide margin in 25. Revisit with the first runs.
+timeout_minutes = 25
+basis = "unmeasured"
+
+[jobs.image-arm64]
+# The arm64 build moved out of `image` onto its own arm64 runner (ADR-0120). Unmeasured: under
+# emulation the step took 401 s on 2026-12-21; a native runner is expected to be faster.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.noloss]
 # n=12 p90=2.8 max=2.8, slowest cell: "No-loss property suite (10,000 examples)". Test-suite floor 15.
 timeout_minutes = 15

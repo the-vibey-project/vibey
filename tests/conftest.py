@@ -35,6 +35,7 @@ from hypothesis import HealthCheck, settings
 from tests.db_reaper import BackgroundReap, HoldMark, TestDatabaseHold, TestDatabaseReaper
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
+from tests.support.shard_selection import ShardSelection
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 
@@ -289,6 +290,12 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
 
     admin = _replace_dbname(_resolve_base_dsn(), "postgres")
     return XdistWorkerBudget(admin, cores(config)).limit()
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """`VIBEY_SHARD=<i>/<n>` keeps one shard of the run, after `-m` has deselected."""
+    ShardSelection(os.environ.get("VIBEY_SHARD", "")).apply(items, config.hook)
 
 
 def pytest_configure(config: pytest.Config) -> None:

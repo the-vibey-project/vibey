@@ -35,6 +35,7 @@ from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
+from vibey.infrastructure.gh.services.gates_command import GatesCommand
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.impact_command import ImpactCommand
@@ -3233,6 +3234,12 @@ class Cli(CliInterface):
             help="run the tests a diff affects and report its changed lines and branches nothing covers",
         )
         CoverChangedCommand.declare(cc).set_defaults(func=CoverChangedCommand.dispatch)
+
+        gt = sub.add_parser(
+            "gates",
+            help="the graduated gate ladder: the level an event earns, and what each level runs",
+        )
+        GatesCommand.declare(gt).set_defaults(func=GatesCommand.dispatch)
 
         cn = sub.add_parser(
             "ci-nightly",

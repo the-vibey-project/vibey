@@ -114,12 +114,14 @@ LINT = "lint"
 # their own typecheck and gain nothing from waiting on Python lint, and `chart` is a Helm
 # render; they stay ungated so they keep running in parallel.
 GATED_BY_LINT = {
+    "tests",
     "gates",
     "noloss",
     "postgres-compatibility",
     "python-compatibility",
     "docs",
     "image",
+    "image-arm64",
     "cluster-smoke",
 }
 # `plan` is neither: it has no `needs` at all (it must never wait on, or be cut by, another
@@ -145,7 +147,6 @@ MOVED_STEPS = [
 # Moved gates only: setup is duplicated on purpose, a gate must run exactly once.
 MOVED_GATES = MOVED_STEPS[4:]
 STAYING_GATES = [
-    "Run test suite with coverage",
     "Gate 4a - pytest domain layer (100% coverage)",
     "Gate 4b - pytest application layer (100% coverage)",
     "Gate 4c - pytest infrastructure layer (100% coverage)",
@@ -184,7 +185,7 @@ def test_exactly_the_python_and_container_jobs_wait_for_lint() -> None:
 
 
 def test_jobs_that_waited_for_uv_lock_still_do() -> None:
-    for job in ("gates", "noloss", "postgres-compatibility", "python-compatibility"):
+    for job in ("tests", "gates", "noloss", "postgres-compatibility", "python-compatibility"):
         assert {"uv-lock", LINT} <= _needs(job), job
 
 
@@ -211,6 +212,14 @@ def test_gates_keeps_the_environment_the_test_suite_needs() -> None:
     # The suite recompiles the TypeScript artifacts (tests/meta/test_typescript_artifacts.py),
     # so `gates` still needs Node and the compiler even though Gate 0a moved out.
     assert "Install the TypeScript compiler" in names
+
+
+def test_the_suite_runs_in_the_shards_alone() -> None:
+    suite = "Run test suite with coverage"
+    assert [job for job in _jobs() if suite in _step_names(job)] == ["tests"]
+    for setup in ("Install uv", "Set up Python", "Install dependencies"):
+        assert setup in _step_names("tests")
+    assert "Install the TypeScript compiler" in _step_names("tests")
 
 
 def test_ci_result_needs_lint() -> None:

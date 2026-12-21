@@ -18,24 +18,15 @@ repos:
         stages: [pre-commit]
 
       - id: prepush-tier
-        # Tier T1 of docs/plans/test-tiers.md: a push runs what its own change can break, not
-        # the whole repository. scripts/prepush_tier.py (read its docstring) runs lint-imports,
-        # mypy --strict where Python changed, and `vibey-gh cover-changed --run-selection`: the
-        # tests the change can affect (the FULL suite for any doubt) with branch coverage, failing
-        # on any changed line or branch nothing covers. A push never passes having run nothing.
-        #
-        # Not here any more: the four whole-layer 100% floors, bandit and pip-audit. They are
-        # enforced by the `gates` job (the full suite on a push to develop or main, the nightly and
-        # a dispatch; the selected tests plus diff-coverage on a pull request into develop, widened
-        # to the full suite for any doubt). ADR-0023, amended 2026-12-19.
-        #
-        # VIBEY_PREPUSH_FULL=1 forces the old full pre-push locally: the whole suite, the four
-        # floors, bandit and pip-audit.
+        # The `push` level of the graduated gate ladder (ADR-0120): `[gates]` in .vibey-gh.toml
+        # says what it runs, and scripts/prepush_tier.py runs it, static checks beside the tests.
+        # It holds every commit-level check again, and `VIBEY_PREPUSH_FULL=1` runs the whole
+        # release level locally. tests/meta/test_gate_ladder.py holds these hooks to the table.
         #
         # `always_run`: the framework skips a pre-push hook it thinks has no files, and a push that
         # ran nothing is the failure this hook exists to prevent.
-        name: pre-push tier (affected tests, changed-line coverage, import-linter, mypy)
-        entry: python3 scripts/prepush_tier.py
+        name: pre-push gate level (the declared ladder)
+        entry: uv run --extra dev python scripts/prepush_tier.py
         language: system
         pass_filenames: false
         always_run: true
