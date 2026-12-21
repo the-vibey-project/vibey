@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.loop import Loop
@@ -61,7 +61,7 @@ states the rule. The selector does not read a paid declaration yet: it prefers t
 
     @classmethod
     @functools.cache
-    def paid_default_engine(cls) -> Any:
+    def paid_default_engine(cls) -> EngineId:
         from vibey.domain.engine.models.engine_id import EngineId
 
         return EngineId.CLAUDELOOP

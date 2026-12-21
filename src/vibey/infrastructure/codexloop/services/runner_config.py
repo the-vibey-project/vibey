@@ -42,7 +42,7 @@ class RunnerConfig(RunnerConfigInterface):
 
     @classmethod
     @functools.cache
-    def _known(cls) -> Any:
+    def _known(cls) -> set[str]:
         return {f.name for f in fields(RunnerConfig)}
 
     @staticmethod

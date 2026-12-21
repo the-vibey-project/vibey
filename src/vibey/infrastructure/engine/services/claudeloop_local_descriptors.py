@@ -542,7 +542,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
 
     @classmethod
     @functools.cache
-    def claudeloop_local(cls) -> Any:
+    def claudeloop_local(cls) -> EngineDescriptor:
         return ClaudeloopLocalDescriptors().build()
 
     DEFAULT_DESCRIPTORS: tuple[EngineDescriptor, ...] = (
@@ -552,7 +552,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
 
     @classmethod
     @functools.cache
-    def local_descriptors(cls) -> Any:
+    def local_descriptors(cls) -> tuple[EngineDescriptor, EngineDescriptor, Any]:
         return (
             ClaudeloopLocalDescriptors.GPTOSSLOOP,
             ClaudeloopLocalDescriptors.QWENLOOP,
@@ -561,7 +561,7 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
 
     @classmethod
     @functools.cache
-    def all_descriptors(cls) -> Any:
+    def all_descriptors(cls) -> tuple[Any, ...]:
         return (
             *ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS,
             *ClaudeloopLocalDescriptors.local_descriptors(),
@@ -569,5 +569,5 @@ class ClaudeloopLocalDescriptors(ClaudeloopLocalDescriptorsInterface):
 
     @classmethod
     @functools.cache
-    def by_engine_id(cls) -> Any:
+    def by_engine_id(cls) -> dict[Any, Any]:
         return {d.engine_id: d for d in ClaudeloopLocalDescriptors.all_descriptors()}

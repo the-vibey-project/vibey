@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING
 
 from vibey.infrastructure.gh.services.interfaces.feasibility_interface import FeasibilityInterface
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.gh.services.stage import Stage
 
 
 class Feasibility(FeasibilityInterface):
@@ -101,7 +104,7 @@ class Feasibility(FeasibilityInterface):
 
     @classmethod
     @functools.cache
-    def default_stages(cls) -> Any:
+    def default_stages(cls) -> tuple[Stage, ...]:
         from vibey.infrastructure.gh.services.stage import Stage
 
         return (

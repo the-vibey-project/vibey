@@ -3,13 +3,18 @@ from __future__ import annotations
 
 import functools
 import re
-from typing import Any
+from typing import TYPE_CHECKING
 
 from vibey.domain.engine.services.branch_ownership import BranchOwnership
 from vibey.domain.engine.services.interfaces.branch_ownership_interface import (
     BranchOwnershipInterface,
 )
 from vibey.domain.engine.services.interfaces.worktree_interface import WorktreeInterface
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
 
 class Worktree(WorktreeInterface):
@@ -66,7 +71,7 @@ short id the delivery bridge puts in its pull-request branch (`delivery/<issue>-
 
     @classmethod
     @functools.cache
-    def _naming_seam(cls) -> Any:
+    def _naming_seam(cls) -> Callable[..., WorktreeNaming]:
         from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
         return WorktreeNaming

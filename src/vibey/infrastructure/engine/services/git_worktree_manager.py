@@ -24,7 +24,7 @@ from __future__ import annotations
 import functools
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from vibey.domain.engine.services.interfaces.worktree_naming_interface import (
     WorktreeNamingInterface,
@@ -47,6 +47,9 @@ from vibey.infrastructure.engine.services.interfaces.repository_config_guard_int
     RepositoryConfigGuardInterface,
 )
 from vibey.infrastructure.engine.services.repository_config_guard import RepositoryConfigGuard
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class GitWorktreeManager(GitWorktreeManagerInterface):
@@ -215,7 +218,7 @@ class GitWorktreeManager(GitWorktreeManagerInterface):
 
     @classmethod
     @functools.cache
-    def _seam(cls) -> Any:
+    def _seam(cls) -> Callable[..., GitWorktreeManager]:
         return GitWorktreeManager
 
     """Annotated so `mypy --strict` checks the class against its declared seam."""

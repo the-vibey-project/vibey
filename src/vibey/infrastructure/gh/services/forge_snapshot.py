@@ -110,7 +110,7 @@ class ForgeSnapshot(ForgeSnapshotInterface):
 
     @classmethod
     @functools.cache
-    def classes(cls) -> Any:
+    def classes(cls) -> tuple[ForgeClass, ...]:
         from vibey.infrastructure.gh.services.forge_class import ForgeClass
 
         return (

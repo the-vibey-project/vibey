@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.engine_id import EngineId
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 @runtime_checkable
 class EngineInterface(Protocol):
     @classmethod
-    def paid_default_engine(cls) -> Any: ...
+    def paid_default_engine(cls) -> EngineId: ...
 
     @classmethod
     def renamed_engines(cls) -> MappingProxyType[EngineId, str]: ...

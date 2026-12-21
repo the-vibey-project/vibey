@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.domain.engine.services.interfaces.run_input_rule_interface import (
         RunInputRuleInterface,
     )
@@ -17,7 +19,7 @@ class RunInputInterface(Protocol):
     def run_input_rule(cls) -> RunInputRuleInterface: ...
 
     @classmethod
-    def digest_of_instance(cls) -> Any: ...
+    def digest_of_instance(cls) -> Callable[..., str]: ...
 
     @classmethod
-    def valid_name_instance(cls) -> Any: ...
+    def valid_name_instance(cls) -> Callable[..., str | None]: ...

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-from typing import Any
 
 from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.model_entry import ModelEntry
@@ -96,7 +95,7 @@ class Catalogue(CatalogueInterface):
 
     @classmethod
     @functools.cache
-    def catalogue(cls) -> Any:
+    def catalogue(cls) -> tuple[ModelEntry, ...]:
         return (
             ModelEntry(
                 name="qwen2.5-coder-14b",

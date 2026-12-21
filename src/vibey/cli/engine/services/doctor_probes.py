@@ -3,13 +3,16 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 from vibey.application.engine.contracts.dto import DoctorMark
 
 if TYPE_CHECKING:
     import asyncpg
 
+    from vibey.cli.engine.services.interfaces.local_doctor_probe_interface import (
+        LocalDoctorProbeInterface,
+    )
     from vibey.cli.engine.services.local_doctor_probes import LocalDoctorProbes
     from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
 from vibey.cli.engine.services.interfaces.doctor_probes_interface import DoctorProbesInterface
@@ -96,7 +99,7 @@ configured (`cli/web_search_doctor.py`); a SearXNG that is down is a WARN, never
 
     @classmethod
     @functools.cache
-    def local_doctor_probes(cls) -> Any:
+    def local_doctor_probes(cls) -> tuple[LocalDoctorProbeInterface, ...]:
         return DoctorProbes.local_doctor().for_editor()
 
     """Doctor's local sections as `vibey acp`'s bootstrap runs them, in `vibey doctor`'s order;

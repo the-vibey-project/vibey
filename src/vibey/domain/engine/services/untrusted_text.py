@@ -47,9 +47,12 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Sequence
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from vibey.domain.engine.services.interfaces.untrusted_text_interface import UntrustedTextInterface
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class UntrustedText(UntrustedTextInterface):
@@ -190,7 +193,15 @@ already)."""
 
     @classmethod
     @functools.cache
-    def autolink_defangs(cls) -> Any:
+    def autolink_defangs(
+        cls,
+    ) -> tuple[
+        tuple[re.Pattern[str], str],
+        tuple[re.Pattern[str], str],
+        tuple[re.Pattern[str], str],
+        tuple[re.Pattern[str], str],
+        tuple[re.Pattern[str], Callable[..., str]],
+    ]:
         return (
             (re.compile(r"(?i)(mailto|xmpp):"), r"\1[:]"),
             (re.compile(r"://"), "[:]//"),

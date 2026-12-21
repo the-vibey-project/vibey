@@ -24,7 +24,7 @@ from __future__ import annotations
 import functools
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 from uuid import UUID
 
 from vibey.domain.engine.models.hub_scope import HubScope
@@ -33,6 +33,8 @@ from vibey.domain.engine.services.interfaces.session_principal_interface import 
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.domain.engine.services.session_principal_policy import SessionPrincipalPolicy
 
 
@@ -79,7 +81,7 @@ class SessionPrincipal(SessionPrincipalInterface):
 
     @classmethod
     @functools.cache
-    def _seam(cls) -> Any:
+    def _seam(cls) -> Callable[..., SessionPrincipal]:
         return SessionPrincipal
 
     """Checks, under `mypy --strict`, that the value object meets its interface."""

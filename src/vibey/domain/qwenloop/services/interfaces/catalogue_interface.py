@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.qwenloop.models.model_entry import ModelEntry
@@ -21,4 +21,4 @@ class CatalogueInterface(Protocol):
     def qwen38_27b(cls) -> ModelEntry: ...
 
     @classmethod
-    def catalogue(cls) -> Any: ...
+    def catalogue(cls) -> tuple[ModelEntry, ...]: ...

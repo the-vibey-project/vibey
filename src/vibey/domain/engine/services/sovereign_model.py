@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import functools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from vibey.domain.engine.services.interfaces.sovereign_model_interface import (
     SovereignModelInterface,
@@ -57,7 +57,7 @@ class SovereignModel(SovereignModelInterface):
 
     @classmethod
     @functools.cache
-    def sovereign_models(cls) -> Any:
+    def sovereign_models(cls) -> tuple[SovereignModel, ...]:
         return (
             SovereignModel(
                 key="heretic",
@@ -93,5 +93,5 @@ class SovereignModel(SovereignModelInterface):
 
     @classmethod
     @functools.cache
-    def default_sovereign_tag(cls) -> Any:
+    def default_sovereign_tag(cls) -> str:
         return SovereignModel.sovereign_catalog().default().tag

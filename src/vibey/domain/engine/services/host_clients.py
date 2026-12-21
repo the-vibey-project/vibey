@@ -109,7 +109,7 @@ server, so it is not connected either, and a rewrite drops the flag (SP-ACP Task
 
     @classmethod
     @functools.cache
-    def host_clients(cls) -> Any:
+    def host_clients(cls) -> tuple[HostClientSpec, ...]:
         from vibey.domain.engine.services.host_client_spec import HostClientSpec
 
         return (

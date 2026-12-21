@@ -108,7 +108,7 @@ class HostTools(HostToolsInterface):
 
     @classmethod
     @functools.cache
-    def host_tools(cls) -> Any:
+    def host_tools(cls) -> tuple[HostTool, ...]:
         from vibey.domain.engine.services.host_arg_spec import HostArgSpec
         from vibey.domain.engine.services.host_tool import HostTool
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import functools
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 from vibey.domain.engine.models.hub_action import HubAction
 from vibey.domain.engine.models.hub_scope import HubScope
@@ -35,7 +35,7 @@ class HubScopeSupport(HubScopeSupportInterface):
 
     @classmethod
     @functools.cache
-    def required_scope(cls) -> Any:
+    def required_scope(cls) -> dict[HubAction, HubScope]:
         return {
             HubAction.READ: HubScope.VIEW,
             HubAction.ANSWER_GATE: HubScope.ANSWER,
@@ -136,7 +136,7 @@ taken for a read: it needs every scope, so an option added to a command later fa
 
     @classmethod
     @functools.cache
-    def command_actions(cls) -> Any:
+    def command_actions(cls) -> dict[tuple[str, ...], frozenset[HubAction]]:
         return {
             **{words: frozenset({HubAction.READ}) for words in HubScopeSupport.READ_COMMANDS},
             # The command line cannot say whether the gate spends money, so both are needed.

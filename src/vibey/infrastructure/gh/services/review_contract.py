@@ -56,7 +56,7 @@ import dataclasses
 import functools
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from vibey.infrastructure.gh.services.interfaces.review_contract_interface import (
     ReviewContractInterface,
@@ -351,5 +351,5 @@ class ReviewContract(ReviewContractInterface):
 
     @classmethod
     @functools.cache
-    def review_contract(cls) -> Any:
+    def review_contract(cls) -> ReviewContract:
         return ReviewContract.default()

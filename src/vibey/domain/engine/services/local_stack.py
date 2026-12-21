@@ -69,7 +69,7 @@ class LocalStack(LocalStackInterface):
 
     @classmethod
     @functools.cache
-    def _catalogue_entries(cls) -> Any:
+    def _catalogue_entries(cls) -> tuple[DependencySpec, ...]:
         return (
             DependencySpec(
                 key="postgres",

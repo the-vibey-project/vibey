@@ -18,12 +18,14 @@ import functools
 import ipaddress
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 from urllib.parse import urlsplit
 
 from vibey.domain.engine.services.interfaces.run_input_interface import RunInputInterface
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.domain.engine.services.run_input_rule import RunInputRule
 
 
@@ -143,14 +145,14 @@ so the handed-off run is given exactly those (SP-LOOPS Phase 3c, Task 7)."""
 
     @classmethod
     @functools.cache
-    def digest_of_instance(cls) -> Any:
+    def digest_of_instance(cls) -> Callable[..., str]:
         return RunInput.run_input_rule().digest_of
 
     """`RUN_INPUT_RULE.digest_of`, under the name the run input plan gives it."""
 
     @classmethod
     @functools.cache
-    def valid_name_instance(cls) -> Any:
+    def valid_name_instance(cls) -> Callable[..., str | None]:
         return RunInput.run_input_rule().valid_name
 
     """`RUN_INPUT_RULE.valid_name`, under the name the run input plan gives it."""

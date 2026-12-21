@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
         LocalDatabaseDoctorInterface,
+    )
+    from vibey.cli.engine.services.interfaces.local_doctor_probe_interface import (
+        LocalDoctorProbeInterface,
     )
     from vibey.cli.engine.services.interfaces.local_doctor_probes_interface import (
         LocalDoctorProbesInterface,
@@ -23,4 +26,4 @@ class DoctorProbesInterface(Protocol):
     def local_doctor(cls) -> LocalDoctorProbesInterface: ...
 
     @classmethod
-    def local_doctor_probes(cls) -> Any: ...
+    def local_doctor_probes(cls) -> tuple[LocalDoctorProbeInterface, ...]: ...
