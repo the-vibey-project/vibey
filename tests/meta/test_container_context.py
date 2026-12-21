@@ -44,17 +44,26 @@ def _copied_prefixes() -> list[str]:
     return prefixes
 
 
+def _matches(path: str, pattern: str) -> bool:
+    if pattern.startswith("**/"):
+        tail = pattern[3:]
+        return any(fnmatch.fnmatch(segment, tail) for segment in path.split("/"))
+    anchored = pattern.lstrip("/")
+    parts = path.split("/")
+    # A pattern names a path or any directory above it, and may carry a glob (`docs/*`).
+    return any(fnmatch.fnmatch("/".join(parts[: n + 1]), anchored) for n in range(len(parts)))
+
+
 def _excluded_by(path: str, patterns: list[str]) -> str | None:
+    """Docker's rule: the last pattern that matches decides, and a leading `!` re-includes."""
+    verdict: str | None = None
     for pattern in patterns:
-        if pattern.startswith("**/"):
-            tail = pattern[3:]
-            if any(fnmatch.fnmatch(segment, tail) for segment in path.split("/")):
-                return pattern
-        else:
-            anchored = pattern.lstrip("/")
-            if path == anchored or path.startswith(anchored + "/"):
-                return pattern
-    return None
+        if pattern.startswith("!"):
+            if _matches(path, pattern[1:]):
+                verdict = None
+        elif _matches(path, pattern):
+            verdict = pattern
+    return verdict
 
 
 def _tracked() -> list[str]:
