@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Loads the bootstrap context's test plugin for this directory (its env guard is set at import).
 
 The guard flag is also raised again before any fixture of a bootstrap test tears down. The

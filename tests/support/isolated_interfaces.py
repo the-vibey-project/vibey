@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Import a standalone tool whose own `interfaces/` package shares its name with others.
 
 Several script and tool directories (`scripts/`, the storm tools, ...) each carry a top-level

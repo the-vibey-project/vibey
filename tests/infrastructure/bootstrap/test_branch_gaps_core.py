@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The un-taken sides of conditions in the bootstrap core: audit, middleware, ingress,
 logging and notify. Each test drives the real function down the path that was unexercised."""
 

@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`Scaffold.main` (the `vibey-bootstrap` console-script target) exits 0 on `--help`.
 
 The module `__main__` guard is retired (a console-script target is a class method), so the

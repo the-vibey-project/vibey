@@ -31,11 +31,11 @@ jobs:
           set -euo pipefail
           python -m pip install --quiet .
           python - <<'PY'
-          from vibey.cli.gh.services.surfaces import CAPABILITIES, SURFACES, parity
+          from vibey.cli.gh.services.surfaces import Surfaces
 
-          expected_capabilities = tuple(CAPABILITIES)
-          expected_surfaces = tuple(SURFACES)
-          actual = parity()
+          expected_capabilities = tuple(Surfaces.CAPABILITIES)
+          expected_surfaces = tuple(Surfaces.SURFACES)
+          actual = Surfaces.parity()
           if tuple(actual) != expected_capabilities:
               raise SystemExit(
                   f"capability registry drift: {tuple(actual)!r} != {expected_capabilities!r}"
