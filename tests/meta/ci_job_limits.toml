@@ -46,9 +46,12 @@ timeout_minutes = 20
 basis = "unmeasured"
 
 [jobs.gates]
-# n=12 p90=7.8 max=7.8 (8.2 in a failed run), slowest cell: "gates". 2 x 7.8 = 15.6 -> 20.
-timeout_minutes = 20
-basis = "measured"
+# unmeasured since the one-tree restructure (#2151) put every context's tests in this job. The
+# old measurement (p90=7.8, so 20) cancelled every run after it: 2026-12-21, run 50910209058,
+# the suite stood at 74% after 19 minutes, so a full run is about 30. 45 leaves runner-day
+# room; measure again once runs finish.
+timeout_minutes = 45
+basis = "unmeasured"
 
 [jobs.noloss]
 # n=12 p90=2.8 max=2.8, slowest cell: "No-loss property suite (10,000 examples)". Test-suite floor 15.
