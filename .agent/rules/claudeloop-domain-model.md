@@ -2,7 +2,7 @@
 
 # claudeloop domain model
 
-Everything in `src/claudeloop/domain/` is a frozen dataclass or a closed
+Everything in `src/vibey/domain/claudeloop/` is a frozen dataclass or a closed
 union of them, has zero third-party imports, and requires 100% test
 coverage. This skill is the map; for full prose explanation with rationale
 see `docs/architecture/domain-model.md`.

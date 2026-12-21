@@ -97,9 +97,9 @@ rejected probe isn't billed by the API.
 ## Backend profiles — the env overlay reaches the turn AND the probe
 
 A `[profiles.<name>]` table (`--profile` / `CLAUDELOOP_PROFILE`) picks the
-endpoint Claude Code talks to. The decisions live in `domain/backend.py`
-(`BackendProfile`, `BackendRuntime`, `BackendIdentity`); `infrastructure/backend.py`
-reads the TOML and the environment; `bootstrap.py` hands the resolved
+endpoint Claude Code talks to. The decisions live in `domain/claudeloop/`
+(`BackendProfile`, `BackendRuntime`, `BackendIdentity`); `infrastructure/claudeloop/`
+reads the TOML and the environment; `bootstrap/claudeloop/` hands the resolved
 `BackendRuntime` to both `ClaudeAgentGateway` and `ClaudeCapacityProbe`.
 
 - **The SDK merges `options.env` over `os.environ`**, so the overlay wins. That

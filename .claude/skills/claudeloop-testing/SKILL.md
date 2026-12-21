@@ -40,7 +40,7 @@ than 100% as a defect, not a number to negotiate down.
 
 ## Fakes, never `unittest.mock.Mock`, for ports
 
-Every port in `application/ports.py` gets a real class
+Every port declared in an `interfaces/` folder of `application/claudeloop/` gets a real class
 implementing the same `Protocol` — checked by `mypy --strict` against the
 port shape. A `Mock` has no such check; a port method rename silently
 breaks nothing in test code, possibly not even at runtime. If you're

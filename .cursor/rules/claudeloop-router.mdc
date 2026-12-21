@@ -38,7 +38,7 @@ pre-commit install
 pytest
 pytest -m system
 ruff check --fix src tests && ruff format src tests
-mypy src/claudeloop
+mypy --strict src/vibey
 lint-imports
 mkdocs serve
 mkdocs build --strict

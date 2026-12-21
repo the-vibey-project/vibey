@@ -113,13 +113,12 @@ longer matches what `python scripts/llms_txt.py` produces from that nav.
 `tests/meta/test_container_context.py` fails when
 `.dockerignore` excludes a tracked file the Dockerfile copies.
 
-## Tenant suites
+## One suite, one tree
 
-The root `pytest` (`testpaths = ["tests"]`) never runs the workspace tenants'
-tests. Each has its own suite and configuration: `tests/infrastructure/gh/`,
-`tests/infrastructure/bootstrap/`, `tests/infrastructure/skills/`, and
-`src/vibey_runners/<engine>/tests/`. See the `vibey-quality-gates` skill for the
-exact commands and which of them CI runs.
+The root `pytest` (`testpaths = ["tests"]`) runs every context: the former tenants' tests sit under
+`tests/<layer>/<context>/` (for example `tests/infrastructure/gh/`, `tests/application/claudeloop/`),
+mirroring `src/vibey/` one to one (ADR-0116). There is no per-tenant command. See the
+`vibey-quality-gates` skill for the gates and which CI jobs run them.
 
 ## Postgres integration tests — never mocked
 

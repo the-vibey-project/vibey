@@ -1,5 +1,5 @@
 ---
-description: Explains claudeloop's onion architecture — the four layers (domain, application, infrastructure, cli), the import-linter contract enforcing them, and exactly where new code belongs. Use this whenever adding a new file, class, or function to src/claudeloop/, whenever unsure which layer something belongs in, whenever import-linter or lint-imports fails, or when the user mentions "onion architecture", "layers", "ports and adapters", "bootstrap.py", "composition root", or asks "where should this go". Make sure to consult this before writing any new module under src/claudeloop/ — placing code in the wrong layer is the most common mistake in this codebase and import-linter will reject it in CI regardless.
+description: Explains claudeloop's onion architecture — the four layers (domain, application, infrastructure, cli), the import-linter contract enforcing them, and exactly where new code belongs. Use this whenever adding a new file or class for claudeloop under src/vibey/, whenever unsure which layer something belongs in, whenever import-linter or lint-imports fails, or when the user mentions "onion architecture", "layers", "ports and adapters", "bootstrap.py", "composition root", or asks "where should this go". Make sure to consult this before writing any new module for claudeloop under src/vibey/ — placing code in the wrong layer is the most common mistake in this codebase and import-linter will reject it in CI regardless.
 globs: src/vibey/*/claudeloop/**/*.py
 alwaysApply: false
 ---
@@ -13,17 +13,24 @@ point inward only. This is enforced in CI and pre-commit by `import-linter`,
 not by convention — a violation fails with a named contract error, not a
 review comment.
 
-## The four layers, innermost first
+## The layers, innermost first
+
+claudeloop is the `claudeloop` context of the one `vibey` package (ADR-0115): a folder per layer,
+no tree of its own.
 
 ```
-src/claudeloop/
-├── domain/           # PURE. stdlib only. No I/O, no async, no third-party imports.
-├── application/       # Protocol-based ports + use cases. Imports domain + stdlib only.
-├── infrastructure/    # Adapters. The ONLY layer allowed to import anthropic /
-│                       #   claude_agent_sdk / structlog / httpx / any third-party SDK.
-├── cli/                # Typer commands. Calls application use cases via bootstrap.
-└── bootstrap.py         # Composition root — the ONE module allowed to see every layer.
+src/vibey/
+├── domain/claudeloop/          # PURE. stdlib + vibey.domain only. No I/O, no async, no third-party.
+├── application/claudeloop/     # Protocol-based ports + use cases. Imports domain + stdlib only.
+├── infrastructure/claudeloop/  # Adapters. The ONLY layer allowed to import anthropic /
+│                               #   claude_agent_sdk / structlog / httpx / any third-party SDK.
+├── cli/claudeloop/             # Typer commands. Calls application use cases via bootstrap.
+└── bootstrap/claudeloop/       # Composition root -- the ONE layer allowed to see every other.
 ```
+
+Inside each one the folders are `models/`, `contracts/`, `services/`, `repositories/`,
+`controllers/`, each with an `interfaces/` folder beside it (ADR-0118); one class per file, every
+behaving class behind its interface (ADR-0117).
 
 ## The decision test — where does new code go?
 
@@ -31,7 +38,7 @@ Ask in this order:
 
 1. **Does it touch the filesystem, network, clock, or an SDK?**
    → `infrastructure/`, behind a `Protocol` port defined in
-   `application/ports.py`. Never call `anthropic.*` or `claude_agent_sdk.*`
+   `application/claudeloop/services/interfaces/`. Never call `anthropic.*` or `claude_agent_sdk.*`
    from anywhere else.
 
 2. **Is it a decision — a branch determining what happens next — with zero
@@ -85,14 +92,14 @@ Concretely:
 - `infrastructure/*.py` may import `domain`, `application`, and any
   third-party package. This is the ONLY place `anthropic` or
   `claude_agent_sdk` appears in an `import` statement anywhere in
-  `src/claudeloop/`.
+  `src/vibey/`.
 - `cli/*.py` calls into `application/` use cases obtained from
   `bootstrap.build_runner(...)` (or equivalent) — never constructs an
   `infrastructure/` adapter directly.
-- `bootstrap.py` is the single seam permitted to import from every layer —
+- `bootstrap/claudeloop/` is the single seam permitted to import from every layer --
   it's where a concrete adapter (e.g.
-  `infrastructure.agent.gateway.ClaudeAgentGateway`) gets wired into the
-  `Protocol` port `application/ports.py` declares (e.g. `AgentGateway`).
+  `infrastructure.claudeloop.services.claude_agent_gateway.ClaudeAgentGateway`) gets wired into
+  the `Protocol` port the application layer declares (`AgentGateway`).
 
 ## Verifying your change respects the contract
 
