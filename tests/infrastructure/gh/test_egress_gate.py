@@ -435,8 +435,12 @@ async def test_the_gate_serves_both_listeners_from_its_environment(capsys) -> No
 def test_the_interface_import_falls_back_to_the_directory_beside_the_gate(monkeypatch) -> None:
     # Run from anywhere (the container runs `python3 /egress/egress_gate.py`): when the
     # `interfaces` package is not importable, the gate adds its own directory and imports it.
+    # Nor may any other directory on the path supply an `interfaces` of its own: scripts/ and the
+    # storm tools each have one, and another test leaving one on `sys.path` would be found first.
     monkeypatch.setattr(
-        sys, "path", [p for p in sys.path if Path(p or ".").resolve() != GATE_DIR.resolve()]
+        sys,
+        "path",
+        [p for p in sys.path if not (Path(p or ".").resolve() / "interfaces").is_dir()],
     )
     for name in [n for n in sys.modules if n == "interfaces" or n.startswith("interfaces.")]:
         monkeypatch.delitem(sys.modules, name)

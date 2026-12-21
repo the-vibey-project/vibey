@@ -22,6 +22,8 @@ from types import ModuleType
 
 import pytest
 
+from tests.support.isolated_interfaces import isolated_interfaces
+
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "docs/plans/qwenstorm-3.0.0/tools"
 QWENLOOP = REPO / "src"
@@ -34,7 +36,8 @@ def _load(name: str, filename: str) -> ModuleType:
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    with isolated_interfaces():
+        spec.loader.exec_module(module)
     return module
 
 

@@ -135,9 +135,19 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         """Nothing inward of `cli` and `tui` imports the composition root (it wires them, never the reverse)."""
         inward = [layer for layer in layers if layer not in ("cli", "tui", "bootstrap")]
         sources = "\n".join(f"    {pkg}.{layer}" for layer in inward)
+        debt = [str(x) for x in self._layout.get("composition_root_debt", {}).get("imports", [])]
+        ignored = "".join(f"\n    {entry}" for entry in debt)
+        ignore_block = f"ignore_imports ={ignored}\n" if debt else ""
+        note = (
+            "# Recorded debt, each entry a lazy lookup of a context's package-root facade that the\n"
+            "# class conversion dissolves (ADR-0117); `[tool.vibey.layout.composition_root_debt]`.\n"
+            if debt
+            else ""
+        )
         return (
             "# `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.\n"
-            f"[importlinter:contract:composition-root]\nname = nothing inward of cli and tui imports the composition root\ntype = forbidden\nsource_modules =\n{sources}\nforbidden_modules =\n    {pkg}.bootstrap\n"
+            f"{note}"
+            f"[importlinter:contract:composition-root]\nname = nothing inward of cli and tui imports the composition root\ntype = forbidden\nsource_modules =\n{sources}\nforbidden_modules =\n    {pkg}.bootstrap\n{ignore_block}"
         )
 
     def _domain(self, pkg: str, layers: list[str]) -> str:

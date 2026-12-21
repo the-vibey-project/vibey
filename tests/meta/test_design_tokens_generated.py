@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.isolated_interfaces import isolated_interfaces  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 
 
@@ -24,9 +26,10 @@ def _load_design() -> tuple[type, type, type]:
     before = set(sys.modules)
     sys.path.insert(0, str(REPO / "scripts"))
     try:
-        from design.generate import DesignGenerator  # noqa: PLC0415
+        with isolated_interfaces():
+            from design.generate import DesignGenerator  # noqa: PLC0415
 
-        from design.tokens import Colour, TokenSet  # noqa: PLC0415
+            from design.tokens import Colour, TokenSet  # noqa: PLC0415
     finally:
         while str(REPO / "scripts") in sys.path:  # generate.py inserts it a second time
             sys.path.remove(str(REPO / "scripts"))

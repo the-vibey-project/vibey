@@ -453,6 +453,17 @@ bootstrap = ["gh"]
 runners = []
 skills = []
 
+# Imports the composition-root contract tolerates today, each a context reaching the package-root
+# facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching
+# `build_app`. The class conversion dissolves the facades (ADR-0117); the list only shrinks.
+[tool.vibey.layout.composition_root_debt]
+imports = [
+    "vibey.application.skills.context_engine -> vibey.bootstrap.skills.package_facade",
+    "vibey.infrastructure.bootstrap.config_refresh -> vibey.bootstrap.bootstrap.package_facade",
+    "vibey.infrastructure.bootstrap.contrib.scaffold -> vibey.bootstrap.bootstrap.package_facade",
+    "vibey.infrastructure.engine.operator.handlers -> vibey.bootstrap.engine.bootstrap",
+]
+
 [tool.vibey.layout.domain]
 forbidden_external = ["asyncpg", "psycopg", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
 
@@ -461,12 +472,37 @@ python_version = "3.12"
 strict = true
 packages = ["vibey"]
 mypy_path = "src"
+# vibey-gh's `templates/` hold scripts it RENDERS onto adopters' hosts (the runner's egress gate,
+# workflow helpers): standalone programs with their own import roots, not modules of this
+# package. They were never checked as part of vibey_gh either.
+exclude = ["/templates/"]
 
 [[tool.mypy.overrides]]
 module = "asyncpg.*"
+ignore_missing_imports = true
+
+# The bootstrap context keeps the two settings its own project held (ADR-0115 carries a tenant's
+# gates over, never weaker): its lazy-import sites carry `# type: ignore[import-not-found]` to
+# protect a downstream environment WITHOUT the optional extras (fastapi, apscheduler, azure,
+# opentelemetry), where the ignore IS used -- in this dev environment, where they are installed,
+# mypy would call those ignores unused -- and its optional imports of the adopting application's
+# own `src.*` modules cannot resolve here by design. Scoped to this context alone.
+[[tool.mypy.overrides]]
+module = "vibey.infrastructure.bootstrap.*"
+warn_unused_ignores = false
+
+# `ignore_missing_imports` names the module being IMPORTED, so the optional third-party and
+# application modules bootstrap's lazy imports reach are listed by name: the Azure SDK and
+# OpenTelemetry (its old project ignored both), apscheduler, and the adopter's own `src.*`.
+[[tool.mypy.overrides]]
+module = ["azure.*", "opentelemetry.*", "apscheduler.*", "src.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["vibey"]
 branch = true
 parallel = true
+# vibey-gh's `templates/` hold programs it RENDERS onto adopters' hosts (the runner's egress gate
+# and its interfaces); they run as standalone scripts in subprocesses and containers, and were
+# never part of what vibey_gh measured. Their behaviour is asserted by tests/infrastructure/gh.
+omit = ["*/vibey/infrastructure/gh/templates/*"]
