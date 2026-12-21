@@ -1,0 +1,1 @@
+The test suite no longer writes to the repository whose git hook started it. From a linked worktree git exports `GIT_DIR` to `pre-push`, so a test's `git init`, `config` and `commit` in a temporary folder set the clone's identity to `Paper Test`, set `core.bare`, and could add a commit; `tests/conftest.py` now removes every `GIT_*` variable before any test runs.
