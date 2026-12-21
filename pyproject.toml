@@ -448,7 +448,14 @@ shell_folders = ["models", "contracts"]
 behaviour_folders = ["services", "repositories", "controllers"]
 interface_folder = "interfaces"
 # Non-Python files the wheel ships from under `src/vibey`, as globs relative to it.
-package_data = ["py.typed", "**/templates/**", "**/data/**"]
+package_data = [
+    "py.typed",
+    "**/templates/**",
+    "**/data/**",
+    "**/db/migrations/*.sql",
+    "**/api/*_baseline.json",
+    "cli/engine/error_codes.toml",
+]
 
 # A context imports another only where an edge is listed here (ADR-0115). Measured from the eight
 # packages' imports on 2026-12-20; adding an edge is a change to this table. The third-party

@@ -390,11 +390,13 @@ def _verify_failing(scratch: Path) -> ReplayRig:
 CASES = (
     ReplayCase(name="the fan-out of work items", kind="build_decompose", build=_decompose),
     ReplayCase(
-        name="an interview that has asked and parked", kind="design", build=_design_question_batch
+        name="an interview that has asked and parked",
+        kind="design_interview",
+        build=_design_question_batch,
     ),
     ReplayCase(
         name="a finished interview that fans out the follow-up jobs",
-        kind="design",
+        kind="design_interview",
         build=_design_interview,
     ),
     ReplayCase(name="a session that enqueues its verify", kind="build_implement", build=_implement),

@@ -141,10 +141,10 @@ why `allow_hosts` is one of the boards.
 | Claim | Where it is proved |
 |---|---|
 | The default engine is local and on | [ADR-0064](../../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md) |
-| The default model is Heretic v2 | [`sovereign_model.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/sovereign_model.py) |
-| Local first; `--engines` confines | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md); [`rotation.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/rotation.py) |
-| Research searches, then quotes pages | [`gptossloop_design.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/engines/gptossloop_design.py); [`research.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/web/research.py) |
-| An empty `allow_hosts` refuses every host | [`web_tools.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/web_tools.py) |
+| The default model is Heretic v2 | [`sovereign_model.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/sovereign_model.py) |
+| Local first; `--engines` confines | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md); [`rotation.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/rotation.py) |
+| Research searches, then quotes pages | [`gptossloop_design_provider.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/gptossloop_design_provider.py); [`research.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/research.py) |
+| An empty `allow_hosts` refuses every host | [`web_tools.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/web_tools.py) |
 | No telemetry at runtime | [Network](../../reference/system-requirements.md#network), measured 2026-09-29, before web search existed |
 | Research never invents a source | [ADR-0027](../../architecture/decisions/0027-sovereign-design-provider.md) |
 

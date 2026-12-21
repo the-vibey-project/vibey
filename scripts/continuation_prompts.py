@@ -309,9 +309,9 @@ class ReferenceProbe(ReferenceProbeInterface):
 
     def _command_exists(self, sub: str) -> bool:
         if sub not in self._commands:
-            code, _ = self._runner.run(
-                f"{sys.executable} -m vibey.cli.gh {sub} --help", timeout_s=60
-            )
+            # The console script sits beside the interpreter; no module has a __main__ guard.
+            script = Path(sys.executable).parent / "vibey-gh"
+            code, _ = self._runner.run(f"{script} {sub} --help", timeout_s=60)
             self._commands[sub] = code == 0
         return self._commands[sub]
 

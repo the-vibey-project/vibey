@@ -29,9 +29,9 @@ def test_vibey_holds_no_second_jsonrpc_peer() -> None:
     assert defining == [], f"src/vibey defines a second JSON-RPC peer: {defining}"
     held = {
         path.name
-        for path in home.glob("*.py")
+        for path in home.rglob("*.py")
         if PEER_CLASSES.search(path.read_text(encoding="utf-8"))
     }
-    assert held == {"codec.py", "errors.py", "peer.py"}
-    peer = importlib.import_module("vibey.jsonrpc.runners.models.peer")
+    assert held == {"json_rpc_codec.py", "rpc_error.py", "json_rpc_peer.py"}
+    peer = importlib.import_module("vibey.jsonrpc.runners.services.json_rpc_peer")
     assert peer.JsonRpcPeer.__name__ == "JsonRpcPeer"

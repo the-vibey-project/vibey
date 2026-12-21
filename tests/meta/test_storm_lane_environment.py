@@ -296,7 +296,7 @@ def drive(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, lane: Path, seen: Pat
     attempt.write_text(
         "import asyncio, json, os, sys\n"
         "from pathlib import Path\n"
-        "from vibey.infrastructure.qwenloop.tools import SandboxTools\n"
+        "from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools\n"
         "spec = json.loads(Path(sys.argv[1]).read_text())\n"
         # Popped, as run_attempt pops them: the commands it starts must not see either.
         f"fd = int(os.environ.pop({qwenlane.REPORT_FD_ENV!r}))\n"
@@ -313,9 +313,13 @@ def drive(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, lane: Path, seen: Pat
     )
     monkeypatch.setattr(qwenlane, "STORM", tmp_path)
     monkeypatch.setattr(
-        qwenlane, "_load_config", lambda: SimpleNamespace(max_turns=1, startup_timeout_seconds=1)
+        qwenlane.QwenloopApp,
+        "_load_config",
+        staticmethod(lambda: SimpleNamespace(max_turns=1, startup_timeout_seconds=1)),
     )
-    monkeypatch.setattr(qwenlane, "_tracked_repository_context", lambda _lane: "")
+    monkeypatch.setattr(
+        qwenlane.QwenloopApp, "_tracked_repository_context", staticmethod(lambda _lane: "")
+    )
     body = lane / "issue.md"
     body.write_text("an issue\n", encoding="utf-8")
     # main() runs only issue text that was admitted (storm_trust, 12.j): the record binds this

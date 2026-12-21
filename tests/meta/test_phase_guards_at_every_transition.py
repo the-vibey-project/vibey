@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """A phase guard is a guard only where `evaluate_transition` runs before the move.
 
-`domain/phase.py` holds a guard for twelve edges, `_guard_build_to_review` among them. A guard
+`domain/engine/services/phase_support.py` holds a guard for twelve edges, `_guard_build_to_review` among them. A guard
 decides nothing until a caller assembles its `TransitionEvidence` and calls `evaluate_transition`;
 `ProjectStore.transition` is a bare compare-and-set that never reads one. Verified 2026-12-19: only
 `design_acceptance` (DESIGN to BUILD or VISUAL_DESIGN), `visual_acceptance` (VISUAL_DESIGN to BUILD)
@@ -27,14 +27,22 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "vibey"
 
 KNOWN_UNGUARDED: frozenset[tuple[str, str, str]] = frozenset(
     {
-        ("application/engine/build_integrate_handler.py", "BUILD", "REVIEW"),
-        ("application/engine/deploy_acceptance_handler.py", "DEPLOY_DESIGN", "DEPLOY_EXECUTE"),
-        ("application/engine/deploy_execute_handler.py", "DEPLOY_EXECUTE", "DEPLOY_REVIEW"),
-        ("application/engine/deploy_review_routing.py", "DEPLOY_REVIEW", "DONE"),
-        ("application/engine/deploy_review_routing.py", "DEPLOY_REVIEW", "*"),
-        ("application/engine/review_deployment_choice_handler.py", "REVIEW", "DONE"),
-        ("application/engine/review_publish_handler.py", "REVIEW", "DONE"),
-        ("application/engine/review_triage_handler.py", "REVIEW", "*"),
+        ("application/engine/services/build_integrate_handler.py", "BUILD", "REVIEW"),
+        (
+            "application/engine/services/deploy_acceptance_handler.py",
+            "DEPLOY_DESIGN",
+            "DEPLOY_EXECUTE",
+        ),
+        (
+            "application/engine/services/deploy_execute_handler.py",
+            "DEPLOY_EXECUTE",
+            "DEPLOY_REVIEW",
+        ),
+        ("application/engine/services/deploy_review_routing_handler.py", "DEPLOY_REVIEW", "DONE"),
+        ("application/engine/services/deploy_review_routing_handler.py", "DEPLOY_REVIEW", "*"),
+        ("application/engine/services/review_deployment_choice_handler.py", "REVIEW", "DONE"),
+        ("application/engine/services/review_publish_handler.py", "REVIEW", "DONE"),
+        ("application/engine/services/review_triage_handler.py", "REVIEW", "*"),
     }
 )
 """(file, from, to) where `to` is `*` when the target is a variable. Shrink it; never grow it."""
@@ -88,7 +96,7 @@ def test_a_site_that_now_evaluates_its_guard_leaves_the_known_list() -> None:
 def test_the_build_to_review_guard_is_still_unwired_and_says_so() -> None:
     """The headline: BUILD to REVIEW is bypassed today. Wiring it is the fix; this fails then."""
     assert (
-        "application/engine/build_integrate_handler.py",
+        "application/engine/services/build_integrate_handler.py",
         "BUILD",
         "REVIEW",
     ) in _unguarded_moves()

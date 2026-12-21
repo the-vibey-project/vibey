@@ -38,7 +38,9 @@ class Versioning(VersioningInterface):
     publish, which is correct rather than a failure.
     """
 
-    VERSION_RE = re.compile(r'^(__version__\s*=\s*")([^"]+)(")', re.MULTILINE)
+    VERSION_RE = re.compile(
+        r'^([ \t]*(?:__version__|CURRENT)(?:[ \t]*:[ \t]*Final)?\s*=\s*")([^"]+)(")', re.MULTILINE
+    )
 
     JSON_VERSION_KEYS = ("version",)
 

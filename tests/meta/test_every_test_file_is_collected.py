@@ -57,14 +57,17 @@ FIXTURES: tuple[tuple[str, str], ...] = (
         " need numpy and pandas, which the suite does not install",
     ),
     (
-        "src/vibey/domain/engine/test_*.py",
-        "domain modules that model the test harness (`test_harness`, `test_reuse`, ...): library"
-        " code, not suites. ADR-0045 and sub-doctrine 8.e name the vocabulary `Test*`, so the"
-        " modules do too; their tests live in tests/domain/",
+        "src/vibey/domain/engine/*/test_*.py",
+        "domain modules that model the test harness (`test_harness`, `test_reuse_policy`, ...) and"
+        " the interface modules beside them (ADR-0016): library code, not suites. ADR-0045 and"
+        " sub-doctrine 8.e name the vocabulary `Test*`, so the modules do too; one class per"
+        " file puts them under models/, contracts/, services/ and services/interfaces/. Their"
+        " tests live in tests/domain/",
     ),
     (
-        "src/vibey/domain/engine/interfaces/test_*.py",
-        "the interface modules beside those domain modules (ADR-0016): Protocols, not suites",
+        "src/vibey/infrastructure/gh/models/failing_test.py",
+        "the `FailingTest` model (a failing test named in a PR's checks): a value class that is"
+        " named after what it holds, not a suite",
     ),
 )
 

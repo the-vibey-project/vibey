@@ -108,13 +108,13 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a comment recording why the pool replays specs, the payloads having gone with /private/tmp; not a path in use",
     ),
     (
-        "src/vibey/infrastructure/engine/db/local_auth.py",
+        "src/vibey/infrastructure/engine/repositories/local_auth_probe.py",
         r"`/tmp`",
         "the Postgres unix socket directory, as a DSN's libpq host names it: where the server"
         " listens, not where work is kept",
     ),
     (
-        "src/vibey/domain/engine/searxng.py",
+        "src/vibey/domain/engine/services/searxng.py",
         r'"/tmp"\)',
         "a tmpfs mounted at /tmp inside vibey's SearXNG container (ADR-0102): memory the"
         " container scratches in and loses on exit by design, never a host path, never work",
@@ -197,7 +197,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a finished spec whose checks forbid the path: it removed it from ADRs 0045-0049",
     ),
     (
-        "src/vibey/infrastructure/engine/container/config.py",
+        "src/vibey/infrastructure/engine/models/container_config.py",
         r'"/tmp:rw,noexec,nosuid',
         "the sandboxed container's own tmpfs mount, which by design holds nothing past the run",
     ),
@@ -212,12 +212,12 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "the container sandbox's tmpfs in the architecture diagram, which outlives nothing",
     ),
     (
-        "src/vibey/infrastructure/engine/db/*.py",
+        "src/vibey/infrastructure/engine/models/*.py",
         r"DEFAULT_SOCKET_DIRS",
         "PostgreSQL's socket directories, probed read-only; a socket is recreated at start",
     ),
     (
-        "src/vibey/infrastructure/gh/heartbeat_timer.py",
+        "src/vibey/infrastructure/gh/services/heartbeat_timer.py",
         r'^\s+"(?:/private)?/(?:tmp|var/tmp|var/folders|dev/shm|run/user)",$',
         "the directories the heartbeat timer refuses to run from (ADR-0060): named to forbid them",
     ),

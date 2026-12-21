@@ -77,12 +77,12 @@ def _reject_direction(r: Rig) -> None:
 CASES = (
     ReplayCase(
         name="a prompt is recorded once and generation queued once",
-        kind="media_review",
+        kind="media_prompt",
         build=_case(lambda r: r.job(MediaHandler.PROMPT_KIND), lambda r: r.prompt()),
     ),
     ReplayCase(
         name="a preview and the gallery are written once and the review queued once",
-        kind="media_review",
+        kind="media_preview",
         build=_case(lambda r: r.job(MediaHandler.PREVIEW_KIND), lambda r: r.preview()),
     ),
     ReplayCase(
@@ -97,7 +97,7 @@ CASES = (
     ),
     ReplayCase(
         name="a regeneration queues the next revision once",
-        kind="media_review",
+        kind="media_regenerate",
         build=_case(
             lambda r: r.job(MediaHandler.REGENERATE_KIND),
             lambda r: r.regenerate(),

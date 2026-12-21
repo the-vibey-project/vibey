@@ -149,12 +149,12 @@ def test_code_imported_from_the_wheel_finds_the_marketplace(unpacked: Path, tmp_
     """
     probe = (
         "import json\n"
-        "from vibey.bootstrap.skills import package_facade\n"
-        "from vibey.infrastructure.engine.mcp.llm_tooling_probe import LlmToolingProbe\n"
+        "from vibey.bootstrap.skills.services.skill import Skill\n"
+        "from vibey.infrastructure.engine.services.llm_tooling_probe import LlmToolingProbe\n"
         "print(json.dumps({\n"
-        "    'root': str(package_facade.marketplace_root()),\n"
-        "    'plugins': str(package_facade.plugins_root()),\n"
-        "    'manifest': str(package_facade.marketplace_manifest_path()),\n"
+        "    'root': str(Skill.marketplace_root()),\n"
+        "    'plugins': str(Skill.plugins_root()),\n"
+        "    'manifest': str(Skill.marketplace_manifest_path()),\n"
         "    'skill': str(LlmToolingProbe.shipped_skill()),\n"
         "}))\n"
     )

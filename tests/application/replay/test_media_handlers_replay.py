@@ -79,9 +79,11 @@ def _poll(scratch: Path) -> ReplayRig:
 # The census reads `kind="..."` of each ReplayCase( inside CASES by AST (see the design/deploy
 # replay module): a string literal, in the tuple the parametrized test runs.
 CASES = (
-    ReplayCase(name="an asset is selected, reserved and submitted", kind="media", build=_generate),
     ReplayCase(
-        name="a running operation is polled and its file written", kind="media", build=_poll
+        name="an asset is selected, reserved and submitted", kind="media_generate", build=_generate
+    ),
+    ReplayCase(
+        name="a running operation is polled and its file written", kind="media_poll", build=_poll
     ),
 )
 

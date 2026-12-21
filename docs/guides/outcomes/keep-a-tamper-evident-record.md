@@ -90,7 +90,7 @@ Each event's link is the SHA-256 of the link before it and every stored field: p
 sequence number, id, cycle, phase, kind, engine, job, causation, correlation, provenance, the
 time in UTC, and the payload's digest. The first link starts from a hash of the project's id,
 so no event can move between projects
-([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/ledger_chain.py)).
+([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/ledger_chain.py)).
 
 ## Daniel's teach-back
 

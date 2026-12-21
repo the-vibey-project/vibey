@@ -88,7 +88,7 @@ def test_code_imported_from_the_wheel_finds_the_packaged_migrations(
     unpacked = unpack(wheel, tmp_path / "site-packages")
     probe = (
         "import json\n"
-        "from vibey.infrastructure.engine.db.migration_catalog import MigrationCatalog\n"
+        "from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog\n"
         "catalog = MigrationCatalog.packaged()\n"
         "print(json.dumps({'directory': str(catalog.directory),"
         " 'versions': [m.version for m in catalog.migrations()]}))\n"

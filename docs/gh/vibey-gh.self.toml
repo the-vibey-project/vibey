@@ -8,7 +8,7 @@ sources = [
 ]
 
 [version]
-files         = ["pyproject.toml", "src/vibey/__init__.py"]
+files         = ["pyproject.toml", "src/vibey/domain/engine/models/vibey_version.py"]
 content_paths = ["src/vibey/infrastructure/gh/"]
 code_paths    = ["src/vibey/infrastructure/gh/"]
 

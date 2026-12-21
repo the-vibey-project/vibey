@@ -991,12 +991,12 @@ CASES = (
     ),
     ReplayCase(
         name="an answered interview enqueues the synthesis",
-        kind="deploy_design",
+        kind="deploy_interview",
         build=_deploy_interview,
     ),
     ReplayCase(
         name="the synthesis saves the spec and enqueues it",
-        kind="deploy_design",
+        kind="deploy_synthesize",
         build=_deploy_synthesize,
     ),
     ReplayCase(
@@ -1011,17 +1011,17 @@ CASES = (
     ),
     ReplayCase(
         name="a demo waiting for a person",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", None),
     ),
     ReplayCase(
         name="an approved demo enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_demo",
         build=_deploy_review("deploy.demo", {"verdict": "approve"}, seeded=True),
     ),
     ReplayCase(
         name="an answered triage enqueues the routing",
-        kind="deploy_review",
+        kind="deploy_review_triage",
         build=_deploy_review("deploy.triage", {"choice": "RETRY_DEPLOY_EXECUTE"}, seeded=True),
     ),
     ReplayCase(
@@ -1065,9 +1065,11 @@ CASES = (
         build=_design_research(gap=True),
     ),
     ReplayCase(
-        name="a synthesized spec states the gaps", kind="design_synthesis", build=_design_synthesize
+        name="a synthesized spec states the gaps",
+        kind="design_synthesize",
+        build=_design_synthesize,
     ),
-    ReplayCase(name="a spec is published", kind="design_synthesis", build=_design_spec),
+    ReplayCase(name="a spec is published", kind="design_spec", build=_design_spec),
     ReplayCase(
         name="a review waiting for a verdict",
         kind="review_collect",
@@ -1129,8 +1131,10 @@ CASES = (
         kind="review_triage",
         build=_review_triage(findings=True, replay_is_noop=True),
     ),
-    ReplayCase(name="the inventory and its plan job", kind="visual", build=_visual_inventory),
-    ReplayCase(name="the published plan", kind="visual", build=_visual_plan),
+    ReplayCase(
+        name="the inventory and its plan job", kind="visual_inventory", build=_visual_inventory
+    ),
+    ReplayCase(name="the published plan", kind="visual_plan", build=_visual_plan),
 )
 
 
