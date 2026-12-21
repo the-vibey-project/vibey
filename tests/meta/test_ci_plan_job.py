@@ -30,6 +30,10 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github/workflows/ci.yml"
 LIMITS = REPO / "tests/meta/ci_job_limits.toml"
 OUTPUTS = {
+    "level",
+    "narrow",
+    "test_shards",
+    "compat_shards",
     "areas",
     "full",
     "tier",
@@ -138,13 +142,13 @@ def test_no_workflow_expression_is_interpolated_into_a_script() -> None:
 
 def test_every_output_falls_through_from_the_cli_to_the_defaults() -> None:
     pattern = re.compile(
-        r"^\$\{\{ steps\.cli\.outputs\.(\w+) \|\| steps\.(defaults)\.outputs\.(\w+) \}\}$"
+        r"^\$\{\{ steps\.(cli|select)\.outputs\.(\w+) \|\| steps\.defaults\.outputs\.(\w+) \}\}$"
     )
     for name, expression in _plan()["outputs"].items():
         match = pattern.match(expression)
         assert match, f"{name}: {expression}"
-        assert match.group(1) == match.group(3) == name
-        assert match.group(2) == "defaults"
+        assert match.group(2) == match.group(3) == name
+        assert match.group(1) == ("select" if name == "narrow" else "cli"), name
 
 
 def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
@@ -162,6 +166,9 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "python-compatibility",
         "docs",
         "image",
+        "image-arm64",
+        "tests",
+        "gates",
         "chart",
         "cluster-smoke",
         # The nightly's two (SP1-B Task 4, tests/meta/test_ci_nightly.py): `lint` reads `tier`
@@ -169,7 +176,7 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "lint",
         "nightly-report",
     }
-    assert "gates" not in consumers and "uv-lock" not in consumers
+    assert "uv-lock" not in consumers
 
 
 # --- the shell of the `vibey-gh ci-areas` step, executed -----------------------------------
@@ -180,7 +187,10 @@ def _run_cli_step(tmp_path: Path, env: dict[str, str]) -> tuple[list[str], str, 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "vibey-gh").write_text(
-        '#!/bin/bash\nprintf "%s\\n" "$@" > "$STUB_ARGS"\n'
+        "#!/bin/bash\n"
+        'if [ "$1" = "gates" ]; then printf "%s\\n" "$@" > "$STUB_ARGS.gates"; '
+        'echo "level=feature"; exit 0; fi\n'
+        'printf "%s\\n" "$@" > "$STUB_ARGS"\n'
         'echo "areas=[\\"docs\\"]"\necho "full=false"\necho "tier=pr"\n'
         'echo "reason: stub" >&2\n',
         encoding="utf-8",
@@ -279,6 +289,9 @@ def test_each_event_passes_exactly_its_own_arguments(
     assert argv == expected
     assert "tier=pr" in text.split("--output--")[1], "the CLI's lines reach $GITHUB_OUTPUT"
     assert "reason: stub" in text, "the CLI's reasons reach the step summary"
+    assert "level=feature" in text.split("--output--")[1], "the gate level reaches the outputs"
+    level_argv = (tmp_path / "args.gates").read_text(encoding="utf-8").split()
+    assert level_argv[:4] == ["gates", "level", "--event", event]
 
 
 def test_the_merge_group_summary_prints_the_base_and_head_it_used(tmp_path: Path) -> None:

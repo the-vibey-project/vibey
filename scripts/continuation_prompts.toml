@@ -42,7 +42,7 @@ gather = [
 ]
 covers = [
   "merge-train.yml", "pr-evaluate.yml", "pr-review.yml", "provenance.yml",
-  "conventional-commits.yml", "changelog.yml", "skip-markers.yml", "automation-bootstrap.yml",
+  "conventional-commits.yml", "changelog.yml", "skip-markers.yml", "automation-bootstrap.yml", "retarget.yml",
   "vibey-architecture", "vibey-domain-model", "vibey-engine-adapters", "vibey-testing",
   "typesafe-ai",
   "claudeloop-architecture", "claudeloop-domain-model", "claudeloop-agent-sdk",

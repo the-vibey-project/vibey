@@ -79,9 +79,11 @@ def test_the_nightly_is_a_schedule_on_ci_yml_at_06_17_utc() -> None:
 
 def test_the_other_triggers_are_unchanged() -> None:
     on = _on()
-    assert set(on) == {"push", "pull_request", "merge_group", "schedule"}
+    # `workflow_dispatch` is `retarget.yml`'s; every pull request runs, whatever its base
+    # (ADR-0120).
+    assert set(on) == {"push", "pull_request", "workflow_dispatch", "merge_group", "schedule"}
     assert on["push"] == {"branches": ["main", "develop"]}
-    assert on["pull_request"] == {"branches": ["main", "develop"]}
+    assert not on["pull_request"]
 
 
 def test_the_cron_runs_on_the_declared_integration_branch() -> None:
@@ -222,9 +224,11 @@ def test_an_unchanged_nightly_runs_nothing_but_the_plan_uv_lock_and_ci_result(
     assert (outputs["full"], outputs["tier"], outputs["areas"]) == ("false", "skip", "[]")
     assert _area_jobs_that_run(outputs) == set()
     assert not _lint_runs(outputs)
-    # `gates` has no `if:`: it needs `lint`, so the implicit success() skips it with `lint`.
-    gates = _jobs()["gates"]
-    assert "if" not in gates and "lint" in gates["needs"]
+    # `gates` needs a successful `lint`, so it skips with it.
+    assert "lint" in _jobs()["gates"]["needs"]
+    assert not _expression("gates").evaluate(
+        {"uv-lock": "success", "lint": "skipped"}, outputs, False
+    )
     # ... and the report says nothing about a run that proved nothing.
     report = _expression("nightly-report")
     assert not report.evaluate({}, outputs, cancelled=False, event="schedule")

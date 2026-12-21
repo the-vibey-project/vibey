@@ -58,6 +58,7 @@ from vibey.infrastructure.gh.models.tidy_config import TidyConfig
 from vibey.infrastructure.gh.models.unattended_approval_config import UnattendedApprovalConfig
 from vibey.infrastructure.gh.models.workflow_names_config import WorkflowNamesConfig
 from vibey.infrastructure.gh.models.yank_config import YankConfig
+from vibey.infrastructure.gh.services.gate_ladder_service import GateLadderService
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.finding_interface import FindingInterface
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
@@ -126,6 +127,7 @@ class Finding(FindingInterface):
         # loader and `vibey.infrastructure.gh.feasibility` validate what is inside it, loudly.
         "estimate": _fields(EstimateConfig),
         "local_models": _fields(LocalModelsConfig),
+        "gates": set(GateLadderService.KEYS),
         # free-form: per-branch tables validated by their own machinery
         "rulesets": None,
     }

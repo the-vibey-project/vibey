@@ -43,3 +43,7 @@ PR #3 (2026-08-15) brought `application/`, `infrastructure/` and `cli/` to 100% 
 - **At authoring time:** the same command runs after each edit of a file under `src/vibey/` (a Claude Code `PostToolUse` hook, `scripts/cover_hook.py`; Cursor, Codex and Antigravity run the command by hand, as a step).
 
 The "Bad" consequence above ("every new branch costs a test before it can merge") is unchanged and still enforced; what changes is when the author learns of it. The `--maxprocesses=8` cap in the default `addopts` is replaced by one worker per core bounded by the database server's free connections, its `max_connections` less what other sessions already hold (`tests/conftest.py`). This amends the enforcement text of this ADR only; it adds no ADR, and the floor's rule status (sub-doctrine 9.h) is as before.
+
+## Amendment, 2026-12-21: the levels are a declared ladder
+
+[ADR-0120](0120-the-gates-are-a-declared-ladder.md) declares the steps that check the floors, and the steps before them, in `[gates]` in `.vibey-gh.toml`, and splits the run over shards whose coverage is combined before the floors judge it. The floors are unchanged.

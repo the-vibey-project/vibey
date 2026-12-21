@@ -66,29 +66,29 @@
   {
    "anchor": "9 — The vibe",
    "document": "doctrines.md",
-   "sha256": "c57f0fd91959fc7b302b30dc73566b2540aa0a56fb3f4d31365641ad60a36c5c",
+   "sha256": "e7469a1487b5a54cc1e9d5c512aaca75b99bd2edf7d34113b5ee0a706187afc2",
    "start_line": 492,
-   "text_lines": 47
+   "text_lines": 49
   },
   {
    "anchor": "10 — No guarantees",
    "document": "doctrines.md",
    "sha256": "038d4bb2141fcd05a6372a061ba43de9504b2945e8d8c9a5b84cb4f6f899704b",
-   "start_line": 539,
+   "start_line": 541,
    "text_lines": 81
   },
   {
    "anchor": "11 — The living roadmap",
    "document": "doctrines.md",
    "sha256": "2b7af17bfc318721c526df138ff45715828a18d9f4892ca8a80d194c4328548d",
-   "start_line": 620,
+   "start_line": 622,
    "text_lines": 7
   },
   {
    "anchor": "12 — Humans first",
    "document": "doctrines.md",
    "sha256": "e718f38f06bf3a0067709f9a11c57aea0c10d6f581e0f5b747bea55ea7cea40d",
-   "start_line": 627,
+   "start_line": 629,
    "text_lines": 271
   },
   {
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "129f7f50b6a89f8c426366342013be15064a9aaeb6aa4149ef1d7888712a7b7d",
+ "corpus_sha256": "2d9222a5a96bf99ad2abeebbe7be9f007147c4487695fbb876119947440471d6",
  "documents": [
   "doctrines.md",
   "constitution.md",

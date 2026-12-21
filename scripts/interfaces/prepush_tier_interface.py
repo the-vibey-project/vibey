@@ -16,6 +16,17 @@ class TierResult:
     output: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class TierStep:
+    """One command of the plan. Steps of a wave run together; a later wave waits for the
+    earlier ones to pass. A `stream` step shows its output as it runs."""
+
+    name: str
+    argv: tuple[str, ...]
+    wave: int = 0
+    stream: bool = False
+
+
 class TierRunnerInterface(Protocol):
     """Runs one command from the repository root; the seam that lets the tier be tested."""
 
@@ -33,10 +44,8 @@ class PrePushTierInterface(Protocol):
         """`vibey-gh test-impact select --json` for `base`, or `None` when it cannot be read."""
         ...
 
-    def steps(
-        self, base: str | None, selection: Mapping[str, object] | None
-    ) -> list[tuple[str, list[str]]]:
-        """The named commands, in order, this push runs."""
+    def steps(self, base: str | None, selection: Mapping[str, object] | None) -> list[TierStep]:
+        """The commands this push runs, from the declared ladder."""
         ...
 
     def run(self) -> int:

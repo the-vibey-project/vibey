@@ -2198,8 +2198,8 @@ are read but never written; the record is written directly. Until one of them
 does, an unconfigured project runs REVIEW's code-review check and no security
 check at all — which is what the empty `security_commands` default states
 plainly, rather than running a scan that inspects nothing and reports success.
-vibey's own `bandit -q -r src/vibey` is enforced for real as gate 6 of
-`ci.yml`, on every pull request, independently of this.
+vibey's own bandit run (the two scoped invocations in the `gates` job) is enforced for real as gate 6 of
+`ci.yml`, on every pull request into `develop` or `main`, independently of this.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|

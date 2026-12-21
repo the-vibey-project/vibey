@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -94,6 +96,35 @@ def test_build_select_and_cover_changed_on_a_real_package(
         "src/pkg/alpha.py:2  uncovered (branch to line 3 not taken)",
     ]
     assert "2 uncovered of 2 changed lines and 2 branches in 1 files (2 test files)" in out
+
+    # --data: judge the changed lines against a coverage run that already happened (the full
+    # suite's), running no tests again; the same lines are reported
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "--cov",
+            "--cov-branch",
+            "--cov-report=",
+        ],
+        cwd=repo,
+        env={**os.environ, "COVERAGE_FILE": str(repo / ".coverage.full")},
+        check=True,
+        capture_output=True,
+    )
+    status, out, _ = run(
+        capsys, "cover-changed", *checkout, "--base", "HEAD", "--data", ".coverage.full"
+    )
+    assert status == 1
+    assert out.splitlines()[0] == "src/pkg/alpha.py:3  uncovered (line not executed)"
+    status, out, _ = run(
+        capsys, "cover-changed", *checkout, "--base", "HEAD", "--data", ".coverage.none"
+    )
+    assert status == 2 and ".coverage.none" in out
 
     # a test that takes the branch: the changed test file selects itself and the report goes quiet
     write(

@@ -416,11 +416,8 @@ uv run vibey-gh check --apply    # add missing file headers
 
 ## Quality gates
 
-On `git commit` the hooks run only ruff (`--fix`) and ruff-format. Everything
-else runs on `git push`: first `vibey-gh check`, then mypy --strict, the static gates over
-the other declared trees, import-linter, the test suite with the four 100% branch-coverage
-gates, bandit and pip-audit. CI (ci.yml, jobs `lint` and `gates`) enforces the same seven
-gates, of which Gate 4 is the four per-layer floors (ADR-0023):
+What runs when is [the gate ladder](#the-gate-ladder). The whole set, which CI (ci.yml, jobs
+`lint`, `Test shard i/4` and `gates`) enforces at the `release` level, is:
 
 ```bash
 uv run ruff check .
@@ -434,9 +431,14 @@ uv run coverage report --include='src/vibey/domain/*' --fail-under=100
 uv run coverage report --include='src/vibey/application/*' --fail-under=100
 uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 uv run coverage report --include='src/vibey/cli/*' --fail-under=100
+uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
+uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
+uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
+uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 
 uv run lint-imports
-uv run bandit -q -r src/vibey
+uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 uv run pip-audit --skip-editable
 ```
 
@@ -461,19 +463,28 @@ CI also runs, among others:
 Which jobs run is decided by the `plan` job (`vibey-gh ci-areas` over
 `.github/ci-areas.toml`): a pull request into `develop` runs only the jobs its diff can
 affect, on a small matrix; anything aimed at `main`, and the nightly run
-every job on the full matrix.
+every job on the full matrix. A pull request into a feature branch skips the heavy jobs and publishes
+`gates (feature)` and `CI result (feature)`, which satisfy no protected branch; `retarget.yml`
+reruns CI if its base moves.
 
-## The test tiers
+## The gate ladder
 
-The earlier a step runs, the less it tests (`docs/plans/test-tiers.md`; ADR-0023, amended
-2026-12-19). The 100% branch floor does not move; where it is checked does.
+The earlier a step runs, the less it tests, and each level holds everything the level below it
+holds ([ADR-0120](docs/architecture/decisions/0120-the-gates-are-a-declared-ladder.md);
+ADR-0023, amended 2026-12-19). The 100% branch floor does not move; where it is checked does.
+`[gates]` in `.vibey-gh.toml` is the one declaration the pre-push hook, CI and `vibey-gh gates`
+read.
 
-| Tier | When | Runs |
+| Level | When | Adds to the level below |
 |---|---|---|
-| T0 | `git commit` | ruff on the staged files, the commit-message check |
-| T1 | `git push` | `vibey-gh cover-changed --run-selection` (the tests the change can affect, branch coverage on the changed lines), `lint-imports`, `mypy --strict` where Python changed |
-| T2 | pull request into `develop` | the `gates` job: the selected tests and a diff-coverage gate; the full suite and the four floors for any doubt |
-| T3 | `develop` or `main` push, pull request into `main`, merge queue, nightly, dispatch | the full suite, the four 100% floors, bandit, pip-audit |
+| `commit` | `git commit` | ruff (fix, format), the secret scan, the commit-message check |
+| `push` | `git push` | `lint-imports`, `mypy --strict`, the tests the change can affect with branch coverage on the changed lines, provenance |
+| `feature` | pull request into a feature branch | the lock check, the workflow audit, npm advisories, TypeScript artifacts, the corpus index, the marketplace |
+| `integration` | pull request into `develop` | bandit, pip-audit, skip markers, the no-loss suite, PostgreSQL and Python compatibility, docs, images, chart, cluster smoke |
+| `release` | pull request into `main`, push to `develop` or `main`, merge queue, nightly, dispatch | the full suite, the eight 100% floors, diff coverage of that run |
+
+Below `release`, a pull request whose change the affected-tests selection cannot narrow runs the
+full suite and the floors too.
 
 - `VIBEY_PREPUSH_FULL=1 git push` forces the old full pre-push locally (the whole suite, the four
   floors, bandit, pip-audit).

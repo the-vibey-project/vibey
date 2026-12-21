@@ -68,6 +68,185 @@ regenerate    = [["python", "scripts/continuation_prompts.py", "render"]]
 integration = "develop"
 release     = "main"
 
+# The graduated gate ladder (sub-doctrine 9.m, ADR-0120): the earlier a step runs, the less it
+# asks, and every level holds all of the level below it. Declared once; scripts/prepush_tier.py
+# runs the local commands, ci.yml asks `vibey-gh gates level` which level an event earns, and
+# tests/meta/test_gate_ladder.py fails when a hook or a job drifts from this table. A level is
+# only what it ADDS. A doubt (an unknown event or base branch) earns the top level.
+[gates]
+levels = ["commit", "push", "feature", "integration", "release"]
+# How many runners the whole suite is split across at the full tier, and each interpreter's.
+test_shards = 4
+compatibility_shards = 3
+
+[gates.adds]
+commit = ["ruff-check", "ruff-format", "secret-scan", "commit-message"]
+push = ["import-contract", "mypy", "mypy-other-trees", "affected-tests", "provenance"]
+feature = [
+  "uv-lock", "workflow-audit", "npm-advisories", "typescript-artifacts", "corpus-index",
+  "marketplace",
+]
+integration = [
+  "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
+  "python-compatibility", "docs", "container-image", "chart", "cluster-smoke",
+]
+release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
+
+# A pull request's level follows its base branch: `[branches] release`, `[branches] integration`,
+# and every other base is a feature branch. Promotion and a patch both target the release branch.
+[gates.triggers]
+pre-commit = "commit"
+pre-push = "push"
+pull-request-feature = "feature"
+pull-request-integration = "integration"
+pull-request-release = "release"
+push = "release"
+schedule = "release"
+workflow_dispatch = "release"
+merge_group = "release"
+
+[gates.check.ruff-check]
+precommit = "ruff"
+local = [["uv", "run", "--extra", "dev", "ruff", "check", "."]]
+ci = ["ci.yml:lint:Gate 1 - ruff check"]
+
+[gates.check.ruff-format]
+precommit = "ruff-format"
+local = [["uv", "run", "--extra", "dev", "ruff", "format", "--check", "."]]
+ci = ["ci.yml:lint:Gate 2 - ruff format --check"]
+
+[gates.check.secret-scan]
+precommit = "secret-scan"
+local = [["uv", "run", "--extra", "dev", "python", "scripts/secret_scan.py"]]
+ci = ["ci.yml:lint:Gate 0 - secret scan"]
+
+[gates.check.commit-message]
+precommit = "conventional-pre-commit"
+ci = ["conventional-commits.yml:enforce"]
+
+[gates.check.import-contract]
+local = [["uv", "run", "--extra", "dev", "lint-imports"]]
+ci = ["ci.yml:lint:Gate 5 - lint-imports (onion contract)"]
+
+[gates.check.mypy]
+local = [["uv", "run", "--extra", "dev", "mypy", "--strict", "src/vibey"]]
+when = ["src/vibey/**/*.py", "pyproject.toml"]
+ci = ["ci.yml:lint:Gate 3 - mypy --strict"]
+
+[gates.check.mypy-other-trees]
+local = [["uv", "run", "--extra", "dev", "python", "scripts/static_gates.py"]]
+when = ["**/*.py", "pyproject.toml"]
+unless = ["src/vibey/**"]
+ci = ["ci.yml:lint:Gate 3b - mypy --strict on the other declared trees"]
+
+# The tests the change can affect (the whole suite for any doubt), with every changed line and
+# branch covered. `{base}` is what the push or pull request is measured against.
+[gates.check.affected-tests]
+stream = true
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "cover-changed", "--base", "{base}", "--run-selection"]]
+ci = ["ci.yml:gates:Affected tests and diff coverage (T2)"]
+
+[gates.check.provenance]
+hook = ".githooks/pre-push"
+ci = ["provenance.yml:provenance"]
+
+[gates.check.uv-lock]
+local = [["uv", "lock", "--check"]]
+ci = ["ci.yml:uv-lock"]
+
+[gates.check.workflow-audit]
+local = [["uv", "run", "--extra", "dev", "python", "scripts/workflow_lint.py"]]
+ci = ["ci.yml:lint:Audit the workflows with zizmor"]
+
+[gates.check.npm-advisories]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "advisory-check", "--workspace", "."]]
+ci = ["ci.yml:lint:No high-severity advisory in the npm lockfile, but a declared, unexpired exception"]
+
+[gates.check.typescript-artifacts]
+local = [["python3", "scripts/typescript_artifacts.py", "--check"]]
+ci = ["ci.yml:lint:Gate 0a - committed JavaScript is generated from TypeScript"]
+
+[gates.check.corpus-index]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "corpus-index", "--check"]]
+ci = ["ci.yml:lint:Gate 0 - governance corpus index"]
+
+[gates.check.marketplace]
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "marketplace", "--check"]]
+ci = ["ci.yml:lint:Gate 0 - marketplace manifests match their members"]
+
+[gates.check.bandit]
+local = [
+  ["uv", "run", "--extra", "dev", "bandit", "-q", "-c", "pyproject.toml", "-r", "src/vibey", "--exclude", "src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap"],
+  ["uv", "run", "--extra", "dev", "bandit", "-q", "-c", "pyproject.toml", "-ll", "-s", "B101,B404,B603,B607", "-r", "src/vibey/infrastructure/gh", "src/vibey/cli/gh", "src/vibey/infrastructure/bootstrap"],
+]
+ci = ["ci.yml:gates:Gate 6 - bandit"]
+
+[gates.check.pip-audit]
+local = [["uv", "run", "--extra", "dev", "pip-audit", "--skip-editable"]]
+ci = ["ci.yml:gates:Gate 7 - pip-audit"]
+
+[gates.check.skip-markers]
+ci = ["skip-markers.yml:check"]
+
+[gates.check.noloss]
+ci = ["ci.yml:noloss:No-loss property suite at 10,000 examples per property"]
+
+[gates.check.postgres-compatibility]
+ci = ["ci.yml:postgres-compatibility:Run PostgreSQL compatibility suite"]
+
+[gates.check.python-compatibility]
+ci = ["ci.yml:python-compatibility:Run the suite on Python ${{ matrix.python }}"]
+
+[gates.check.docs]
+ci = ["ci.yml:docs:Build the site, strictly"]
+
+[gates.check.container-image]
+ci = ["ci.yml:image:Build amd64", "ci.yml:image-arm64:Build arm64"]
+
+[gates.check.chart]
+ci = ["ci.yml:chart:Chart - lint and render every profile against its golden"]
+
+[gates.check.cluster-smoke]
+ci = ["ci.yml:cluster-smoke:helm install"]
+
+# The whole suite runs inside it, so it stands for the lower levels' selected tests. Locally it
+# records coverage for the floors and the diff gate that follow.
+[gates.check.full-suite]
+stream = true
+stands_for = ["affected-tests"]
+local = [["uv", "run", "--extra", "dev", "pytest", "-q", "-p", "no:cacheprovider", "--cov=vibey", "--cov-branch", "--cov-report="]]
+ci = ["ci.yml:tests:Run test suite with coverage"]
+
+[gates.check.layer-floors]
+after = "full-suite"
+local = [
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/domain/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/application/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/infrastructure/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/cli/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/capabilities/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/jsonrpc/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/mcp/*", "--fail-under=100"],
+  ["uv", "run", "--extra", "dev", "coverage", "report", "--include=src/vibey/bootstrap/*", "--fail-under=100"],
+]
+ci = [
+  "ci.yml:gates:Gate 4a - pytest domain layer (100% coverage)",
+  "ci.yml:gates:Gate 4b - pytest application layer (100% coverage)",
+  "ci.yml:gates:Gate 4c - pytest infrastructure layer (100% coverage)",
+  "ci.yml:gates:Gate 4d - pytest CLI layer (100% coverage)",
+  "ci.yml:gates:Gate 4e - pytest capabilities layer (100% coverage)",
+  "ci.yml:gates:Gate 4f - pytest JSON-RPC layer (100% coverage)",
+  "ci.yml:gates:Gate 4g - pytest MCP layer (100% coverage)",
+  "ci.yml:gates:Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)",
+]
+
+# The floors skip `tui/` (a recorded exemption), so the changed-line gate of the lower levels is
+# held here too, against the full run's own data: nothing the lower levels check is dropped.
+[gates.check.diff-coverage-full-run]
+after = "full-suite"
+local = [["uv", "run", "--extra", "dev", "vibey-gh", "cover-changed", "--base", "{base}", "--data", ".coverage"]]
+ci = ["ci.yml:gates:Diff coverage of the full run (T3)"]
+
 # Promotion follows every successful merge train; these are the clocks it also keeps. The
 # weekly one is the backstop for a week the train has nothing to merge. The monthly one
 # guarantees develop reaches main on the 1st of every month. A run with nothing new is a
@@ -347,13 +526,14 @@ enabled = true
 "Lint and static gates :: Gate 2 - ruff format --check" = "uv run ruff format --check ."
 "Lint and static gates :: Gate 3 - mypy --strict" = "uv run mypy --strict src/vibey"
 "Lint and static gates :: Gate 3b - mypy --strict on the other declared trees" = "uv run python scripts/static_gates.py"
-"gates :: Run test suite with coverage" = "uv run pytest {test} -q -p no:cacheprovider"
+# The shards run the suite (ADR-0120); a lost shard turns the required check red at this step.
+"gates :: Require the test shards" = "uv run pytest -q -p no:cacheprovider"
 "gates :: Gate 4a - pytest domain layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/domain/*' --fail-under=100"
 "gates :: Gate 4b - pytest application layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/application/*' --fail-under=100"
 "gates :: Gate 4c - pytest infrastructure layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100"
 "gates :: Gate 4d - pytest CLI layer (100% coverage)" = "uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= && uv run coverage report --include='src/vibey/cli/*' --fail-under=100"
 "Lint and static gates :: Gate 5 - lint-imports (onion contract)" = "uv run lint-imports"
-"gates :: Gate 6 - bandit" = "uv run bandit -q -r src/vibey"
+"gates :: Gate 6 - bandit" = "uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap && uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap"
 "gates :: Gate 7 - pip-audit" = "uv run pip-audit --skip-editable"
 "No-loss property suite (10,000 examples)" = "uv run pytest -m noloss --hypothesis-profile=noloss -p no:cacheprovider"
 
