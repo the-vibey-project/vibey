@@ -21,7 +21,7 @@ policy = RunArgsPolicy()
 def _request(**overrides: object) -> RunRequest:
     base = RunRequest(
         run_id=UUID(int=1),
-        loop_id=Loop.SOVEREIGN,
+        loop_id=Loop.SOVEREIGNLOOP,
         engine_id="sovereignloop",
         route_id=None,
         model_pin=None,

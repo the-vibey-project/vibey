@@ -56,11 +56,11 @@ LOOP_ID_PARSER: Final[StoredValueParserInterface[Loop, UnrecognizedLoopId]] = St
 """The parser every reader of a stored loop id shares. Stateless. `Loop` has no legacy
 spellings, so it takes no aliases."""
 
-LOOP_PREFERENCE: Final[tuple[Loop, ...]] = (Loop.SOVEREIGN, Loop.PAID)
+LOOP_PREFERENCE: Final[tuple[Loop, ...]] = (Loop.SOVEREIGNLOOP, Loop.PAIDLOOP)
 """Which loop the outer rotation layer prefers (8.a, 8.c): the sovereign one, always."""
 
 DEFAULT_ADAPTER: Final[Mapping[Loop, EngineId]] = MappingProxyType(
-    {Loop.SOVEREIGN: EngineId.GPTOSSLOOP, Loop.PAID: PAID_DEFAULT_ENGINE}
+    {Loop.SOVEREIGNLOOP: EngineId.GPTOSSLOOP, Loop.PAIDLOOP: PAID_DEFAULT_ENGINE}
 )
 """Each loop's default adapter (8.b): gptossloop is the sovereign default engine, claudeloop
 the paid one."""

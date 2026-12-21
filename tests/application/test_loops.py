@@ -77,13 +77,13 @@ def test_the_sovereign_default_comes_first_and_each_engine_sits_in_its_tiers_loo
 
     paidloop, sovereign = report.loops
     assert (paidloop.loop, paidloop.tier, paidloop.default, paidloop.declared_only) == (
-        Loop.PAID,
+        Loop.PAIDLOOP,
         EngineTier.PAID,
         True,
         False,
     )
     assert (sovereign.loop, sovereign.tier, sovereign.default, sovereign.declared_only) == (
-        Loop.SOVEREIGN,
+        Loop.SOVEREIGNLOOP,
         EngineTier.LOCAL,
         False,
         False,
@@ -96,7 +96,7 @@ def test_the_report_names_the_efforts_the_default_loop_the_paid_default_and_the_
     report = LoopCatalog().report([])
 
     assert report.efforts == tuple(Effort)
-    assert report.default_loop is Loop.PAID
+    assert report.default_loop is Loop.PAIDLOOP
     assert report.paid_default_engine is EngineId.CLAUDELOOP
     assert report.ladder.phase_base == PHASE_BASE_EFFORT
     assert report.ladder.build_attempts == BUILD_LADDER

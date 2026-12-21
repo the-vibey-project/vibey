@@ -186,7 +186,7 @@ def _result(**overrides: object) -> RunResult:
 def _request(**overrides: object) -> RunRequest:
     base: dict[str, object] = {
         "run_id": RUN_ID,
-        "loop_id": Loop.PAID,
+        "loop_id": Loop.PAIDLOOP,
         "engine_id": "claudeloop",
         "route_id": None,
         "model_pin": None,
@@ -207,7 +207,7 @@ def _request(**overrides: object) -> RunRequest:
 def _accepted() -> RunAccepted:
     return RunAccepted(
         run_id=RUN_ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         engine_id="claudeloop",
         seat="claudeloop",
         model=None,
@@ -250,7 +250,7 @@ def test_encode_writes_json_types() -> None:
     assert set(raw) == {"schema", *(f.name for f in dataclasses.fields(RunResult))}
     route = RouteRequest(
         route_id=RUN_ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         project_id=None,
         candidates=(RouteCandidate("claudeloop", 1),),
         pin=None,
@@ -378,7 +378,7 @@ def test_a_route_request_with_candidates_round_trips_without_hypothesis() -> Non
     # must not rest on it: this one is deterministic.
     route = RouteRequest(
         route_id=RUN_ID,
-        loop_id=Loop.PAID,
+        loop_id=Loop.PAIDLOOP,
         project_id=None,
         candidates=(RouteCandidate("claudeloop", 2), RouteCandidate("codexloop", 1)),
         pin=None,

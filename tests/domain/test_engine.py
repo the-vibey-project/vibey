@@ -121,13 +121,16 @@ def test_the_family_runs_exactly_two_loops_one_per_tier() -> None:
     from vibey.domain.engine import LOOP_BY_TIER, EngineTier, Loop
 
     assert [loop.value for loop in Loop] == ["sovereignloop", "paidloop"]
-    assert dict(LOOP_BY_TIER) == {EngineTier.LOCAL: Loop.SOVEREIGN, EngineTier.PAID: Loop.PAID}
+    assert dict(LOOP_BY_TIER) == {
+        EngineTier.LOCAL: Loop.SOVEREIGNLOOP,
+        EngineTier.PAID: Loop.PAIDLOOP,
+    }
 
 
 def test_sovereign_is_the_default_and_claude_the_paid_default() -> None:
     from vibey.domain.engine import DEFAULT_LOOP, PAID_DEFAULT_ENGINE, EngineId, Loop
 
-    assert DEFAULT_LOOP is Loop.PAID
+    assert DEFAULT_LOOP is Loop.PAIDLOOP
     assert PAID_DEFAULT_ENGINE is EngineId.CLAUDELOOP
 
 

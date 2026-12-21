@@ -109,7 +109,7 @@ class LoopCatalog:
             default=loop is DEFAULT_LOOP,
             # The paid loop is declared-only (canon 8.b) unless it is the default; a sovereign
             # loop is never declared-only (8.a, 8.b). The selector does not read a declaration yet.
-            declared_only=loop is Loop.PAID and loop is not DEFAULT_LOOP,
+            declared_only=loop is Loop.PAIDLOOP and loop is not DEFAULT_LOOP,
             engines=held,
             by_effort=self._by_effort(tuple(engine for engine in held if not engine.repealed)),
         )

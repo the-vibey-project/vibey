@@ -85,17 +85,17 @@ TIER_PREFERENCE: tuple[EngineTier, ...] = (EngineTier.LOCAL, EngineTier.PAID)
 class Loop(StrEnum):
     """The family's two loops, exactly two (sub-doctrine 8.c)."""
 
-    SOVEREIGN = "sovereignloop"
-    PAID = "paidloop"
+    SOVEREIGNLOOP = "sovereignloop"
+    PAIDLOOP = "paidloop"
 
 
 LOOP_BY_TIER: Final[Mapping[EngineTier, Loop]] = MappingProxyType(
-    {EngineTier.LOCAL: Loop.SOVEREIGN, EngineTier.PAID: Loop.PAID}
+    {EngineTier.LOCAL: Loop.SOVEREIGNLOOP, EngineTier.PAID: Loop.PAIDLOOP}
 )
 """The loop that drives an engine of each tier (8.c): the sovereign loop what runs on the
 operator's own hardware, the paid loop every paid engine."""
 
-DEFAULT_LOOP: Final = Loop.PAID
+DEFAULT_LOOP: Final = Loop.PAIDLOOP
 """The default loop: the Claude Code CLI (claudeloop), by the operator's direction; every other loop is reached only by declaration. This
 states the rule. The selector does not read a paid declaration yet: it prefers the local tier
 (`TIER_PREFERENCE`) and falls back to a paid engine whenever no local engine is eligible."""
