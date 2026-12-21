@@ -901,3 +901,15 @@ codec, or by a version whose shape differs. Find what wrote it and compare
 the named path with the deployment spec's fields. Do not edit the ledger:
 record a corrected spec as a new event instead.
 '''
+
+[[error]]
+code = "E0114"
+class = "vibey.domain.test_harness_protocol.MalformedTestHarnessMessage"
+title = "A test harness message is malformed"
+cause = "A test-run request or answer could not be read: it is not valid UTF-8 JSON, names an unknown schema, lacks a key, carries a key the schema does not have, or holds a value of the wrong type. The error names the field at fault."
+fix = '''
+The message was written by something that is not this vibey's test harness,
+or by a version whose schema differs. Find what wrote it and compare the
+named field with the request and result schemas. Nothing was run for it.
+Send the request again from a matching version.
+'''
