@@ -143,6 +143,7 @@ from vibey.domain.interfaces.stored_value_interface import (
 )
 from vibey.domain.interfaces.surface_catalogue_interface import SurfaceCatalogueInterface
 from vibey.domain.interfaces.surface_names_interface import SurfaceQueueNamesInterface
+from vibey.domain.interfaces.surface_protocol_interface import SurfaceProtocolCodecInterface
 from vibey.domain.interfaces.value_objects_interface import (
     ActorScopeInterface,
     CandidateInterface,
@@ -309,6 +310,7 @@ __all__ = [
     "UnrecognizedValueInterface",
     "SurfaceCatalogueInterface",
     "SurfaceQueueNamesInterface",
+    "SurfaceProtocolCodecInterface",
     "WithheldReasonInterface",
     "WorkLedgerEntryInterface",
 ]
