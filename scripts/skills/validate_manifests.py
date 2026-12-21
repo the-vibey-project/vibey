@@ -34,6 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
+# The root manifest is rendered by `vibey-gh marketplace` from this member manifest, which is
+# where the one version the package is single-sourced against is declared (ADR-0034).
+MEMBER_MARKETPLACE = ROOT / "plugins" / ".claude-plugin" / "marketplace.json"
 PYPROJECT = ROOT / "pyproject.toml"
 
 # `name: value`, tolerating quotes, in a SKILL.md frontmatter block.
@@ -285,11 +288,12 @@ def main() -> int:
                 seen_skills[name] = rel(skill_md)
 
     # --- version single-sourcing -------------------------------------------
-    manifest_version = (market.get("metadata") or {}).get("version")
+    member = load_json(MEMBER_MARKETPLACE, report) or {}
+    manifest_version = (member.get("metadata") or {}).get("version")
     package_version = pyproject_version(report)
     if package_version is not None and manifest_version != package_version:
         report.fail(
-            f"version mismatch — marketplace.json metadata.version is {manifest_version!r}, "
+            f"version mismatch — plugins/.claude-plugin/marketplace.json metadata.version is {manifest_version!r}, "
             f"pyproject/package version is {package_version!r}"
         )
 

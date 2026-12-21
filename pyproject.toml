@@ -291,8 +291,14 @@ dev = [
 # on the wire, which filled TestPyPI's 10 GB project limit one develop push at a time.
 # `/src` holds every package and every force-included source the wheel table below names.
 [tool.hatch.build.targets.sdist]
+# `uv build` builds the wheel FROM the sdist, so the sdist must carry every path the wheel
+# force-includes below (a missing one fails the wheel build: "Forced include not found").
 include = [
     "/src",
+    "/plugins",
+    "/packaging/marketplace.packaged.json",
+    "/docs/stylesheets/vibey.css",
+    "/docs/javascripts",
     "/pyproject.toml",
     "/README.md",
     "/LICENSE",

@@ -148,7 +148,7 @@ def test_a_build_without_the_bootstrap_package_logs_and_moves_on(monkeypatch, ca
     real_import = py_builtins.__import__
 
     def refuse(name, *a, **kw):
-        if name == "vibey_bootstrap":
+        if name == "vibey.bootstrap.bootstrap":
             raise ImportError("not importable here")
         return real_import(name, *a, **kw)
 

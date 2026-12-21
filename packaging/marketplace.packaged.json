@@ -6,17 +6,12 @@
     "email": "adam@matthewsteinberger.com"
   },
   "metadata": {
-    "description": "Every Claude Code plugin in this repository: 157 plugin(s) from src/vibey/infrastructure/skills, src/vibey/infrastructure/gh.",
+    "description": "Every Claude Code plugin in this repository: 157 plugin(s) from plugins.",
     "members": [
       {
-        "path": "src/vibey/infrastructure/skills",
-        "name": "vibey-skills",
+        "path": "plugins",
+        "name": "vibey-plugins",
         "version": "0.4.0"
-      },
-      {
-        "path": "src/vibey/infrastructure/gh",
-        "name": "vibey-gh",
-        "version": "1.0.0"
       }
     ]
   },

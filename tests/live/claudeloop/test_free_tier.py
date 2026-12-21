@@ -28,7 +28,7 @@ def installed_wheel_venv(tmp_path_factory: pytest.TempPathFactory) -> Path:
     the specific check whose absence let a broken [project.scripts] entry
     point ship in the first place — see docs/architecture/decisions/ and the
     M2 commit that fixed it."""
-    repo_root = Path(__file__).resolve().parents[2]
+    repo_root = Path(__file__).resolve().parents[3]
     dist_dir = tmp_path_factory.mktemp("dist")
     subprocess.run(  # nosec B603
         [sys.executable, "-m", "build", "--outdir", str(dist_dir)],

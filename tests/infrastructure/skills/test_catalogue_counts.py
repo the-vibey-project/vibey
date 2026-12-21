@@ -276,7 +276,7 @@ class CatalogueCountTests(unittest.TestCase):
             (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8")
         )
         entries = {p["name"]: p for p in manifest["plugins"]}
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "docs" / "skills" / "README.md").read_text(encoding="utf-8")
         matches = list(README_ROW.finditer(readme))
         rows = {
             m.group(1): (m.group(2).strip(), m.group(3).strip(), int(m.group(4))) for m in matches

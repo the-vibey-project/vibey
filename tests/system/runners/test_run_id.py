@@ -63,6 +63,7 @@ def test_the_domain_imports_only_the_standard_library() -> None:
                 continue
             for name in names:
                 top = name.split(".")[0]
-                if top not in sys.stdlib_module_names and top != "vibey_runners":
+                own = name == "vibey.domain" or name.startswith("vibey.domain.")
+                if top not in sys.stdlib_module_names and not own:
                     foreign.append(f"{source.name}: {name}")
     assert foreign == []

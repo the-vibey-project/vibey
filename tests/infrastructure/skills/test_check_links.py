@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "skills
 from check_links import LinkChecker  # noqa: E402
 
 SELF = "https://github.com/the-vibey-project/vibey"
-TENANT = Path("src", "vibey_tools", "skills")
+TENANT = Path("src", "vibey", "infrastructure", "skills")
 
 
 class CheckoutTestCase(unittest.TestCase):
@@ -34,8 +34,11 @@ class CheckoutTestCase(unittest.TestCase):
         (self.root / ".git").mkdir()
         self.tenant = self.root / TENANT
         self.tenant.mkdir(parents=True)
-        (self.root / "src" / "vibey_tools" / "gh").mkdir()
-        (self.root / "src" / "vibey_tools" / "gh" / "README.md").write_text("gh\n")
+        gh = self.root / "src" / "vibey" / "infrastructure" / "gh"
+        gh.mkdir(parents=True)
+        (gh / "README.md").write_text("gh\n")
+        (self.root / "docs" / "gh").mkdir(parents=True)
+        (self.root / "docs" / "gh" / "README.md").write_text("gh\n")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
