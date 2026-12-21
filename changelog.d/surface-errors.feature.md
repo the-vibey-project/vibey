@@ -1,0 +1,1 @@
+The five surface-lane errors (`MalformedSurfaceMessage`, `SurfaceLaneUnavailable`, `SurfaceOperationParked`, `SurfacePayloadTooLarge`, `SurfaceTransportNotConfigured`), each naming the command or setting that remedies it, with catalogue entries E0108-E0112. Nothing raises them yet.

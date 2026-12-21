@@ -459,3 +459,68 @@ class MalformedRunMessage(VibeyError):
     unknown key -- every capacity or completion key among them -- a wrong type, or a time with
     no zone. The message names the key at fault. An exception type, so it has no interface
     beside it: a `Protocol` cannot be raised or caught."""
+
+
+class MalformedSurfaceMessage(VibeyError):
+    """A surface-lane wire message that is not one (ADR-0047 section 5). Keeps the reason."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"malformed surface message: {reason}")
+
+
+class SurfaceLaneUnavailable(VibeyError, RuntimeError):
+    """A surface lane did not answer (ADR-0047 section 6). A `RuntimeError`, so code that
+    handles today's adapter errors handles it too; the message names the command to run."""
+
+    def __init__(self, surface: str, reason: str) -> None:
+        self.surface = surface
+        self.reason = reason
+        super().__init__(
+            f"the {surface} surface lane is unavailable: {reason}. "
+            f"Start it with `vibey surface serve {surface}`, and check the bus "
+            "(VIBEY_BUS_AMQP_URL)."
+        )
+
+
+class SurfaceOperationParked(VibeyError, RuntimeError):
+    """A surface operation whose outcome is unknown, or that failed where nobody was waiting,
+    parked for a person (ADR-0047 section 6). A `RuntimeError`, like `SurfaceLaneUnavailable`."""
+
+    def __init__(self, surface: str, operation: str, op_id: str) -> None:
+        self.surface = surface
+        self.operation = operation
+        self.op_id = op_id
+        super().__init__(
+            f"{surface}.{operation} (op {op_id}) is parked: its outcome is unknown, or it "
+            f"failed where nobody was waiting. See `vibey surface dead-letters --surface "
+            f"{surface}`; a person decides with `vibey surface requeue <id>`."
+        )
+
+
+class SurfacePayloadTooLarge(VibeyError, ValueError):
+    """A surface payload that encodes to more bytes than the bus carries inline (ADR-0047
+    section 5). Names the key and the variable that raise the limit."""
+
+    def __init__(self, surface: str, operation: str, size: int, limit: int) -> None:
+        self.surface = surface
+        self.operation = operation
+        self.size = size
+        self.limit = limit
+        super().__init__(
+            f"{surface}.{operation} encodes to {size} bytes, over the {limit}-byte limit "
+            "([surfaces] inline_max_bytes, VIBEY_SURFACES_INLINE_MAX_BYTES)"
+        )
+
+
+class SurfaceTransportNotConfigured(VibeyError):
+    """`[surfaces] transport` is `queue` but no AMQP URL is configured (ADR-0047 section 2).
+    Names both remedies, as `DatabaseNotConfigured` does."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            '[surfaces] transport is "queue" but no AMQP URL is configured. Either\n'
+            "  export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/\n"
+            "or keep every surface in-process (sub-doctrine 8.f is then not held):\n"
+            "  export VIBEY_SURFACES_TRANSPORT=direct"
+        )
