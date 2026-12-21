@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.gh.models.forge_kind import ForgeKind
+    pass
 
 
 @runtime_checkable
 class PlatformConfigInterface(Protocol):
-    kind: ForgeKind
+    kind: str
 
     host: str
 
@@ -18,4 +18,5 @@ class PlatformConfigInterface(Protocol):
 
     token_env: str
 
+    @staticmethod
     def not_adapted(self) -> str | None: ...

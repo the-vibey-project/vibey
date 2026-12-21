@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, cast
 import asyncpg
 import typer
 
-from vibey.application.engine.contracts.run_inputs import RunInputs
 from vibey.application.engine.services.acp_session_service import AcpSessionService
 from vibey.application.engine.services.hub_inputs_service import HubInputsService
 from vibey.application.engine.services.hub_service import HubService
@@ -29,6 +28,9 @@ from vibey.application.engine.services.interfaces.hub_inputs_service_interface i
 from vibey.application.engine.services.interfaces.hub_service_interface import HubServiceInterface
 from vibey.application.engine.services.interfaces.remote_command_service_interface import (
     RemoteCommandServiceInterface,
+)
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
 )
 from vibey.application.engine.services.interfaces.web_audit_port_interface import (
     WebAuditPortInterface,
@@ -248,7 +250,7 @@ class ServeCommand(ServeCommandInterface):
                 audit=cast(WebAuditPortInterface, None),
                 settings=WebToolSettings(),
             ),
-            inputs=HubInputsService(cast(RunInputs, None)),
+            inputs=HubInputsService(cast(RunInputsServiceInterface, None)),
         )
         return json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
 

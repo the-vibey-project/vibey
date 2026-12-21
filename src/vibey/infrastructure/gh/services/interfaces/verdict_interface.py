@@ -13,10 +13,11 @@ class VerdictInterface(Protocol):
 
     author: str
 
-    reason: str
+    reason: str | None
 
     held_for_review: bool
 
     restackable: bool
 
+    @property
     def ready(self) -> bool: ...

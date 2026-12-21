@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.application.engine.contracts.project_record import ProjectRecord
-    from vibey.application.engine.contracts.run_inputs import RunInputs
     from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
     from vibey.application.engine.services.interfaces.bootstrap_lock_interface import (
         BootstrapLockInterface,
@@ -269,7 +268,9 @@ class BootstrapSupportInterface(Protocol):
         ...
 
     @staticmethod
-    async def run_inputs_app(settings: RunInputsSettings) -> AsyncIterator[RunInputs]:
+    async def run_inputs_app(
+        settings: RunInputsSettings,
+    ) -> AsyncIterator[RunInputsServiceInterface]:
         """`run_inputs_service` over a freshly opened app: what `vibey inputs` runs. Its store is the one `settings` names, the same file the limits came from."""
         ...
 

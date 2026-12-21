@@ -46,7 +46,9 @@ from uuid import UUID
 
 import typer
 
-from vibey.application.engine.contracts.run_inputs import RunInputs
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
+)
 from vibey.application.engine.services.interfaces.run_inputs_settings_loader_interface import (
     RunInputsSettingsLoaderInterface,
 )
@@ -90,7 +92,7 @@ class InputsCommands(InputsCommandsInterface):
         self,
         *,
         open_service: Callable[
-            [RunInputsSettings], AbstractAsyncContextManager[RunInputs]
+            [RunInputsSettings], AbstractAsyncContextManager[RunInputsServiceInterface]
         ] = BootstrapSupport.run_inputs_app,
         settings: RunInputsSettingsLoaderInterface | None = None,
         user_config: Callable[[], Path] = lambda: BootstrapSupport.acp_user_config(),

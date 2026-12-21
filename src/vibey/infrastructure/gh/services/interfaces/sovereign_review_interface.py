@@ -33,6 +33,7 @@ class SovereignReviewInterface(Protocol):
         nothing named, when not even their rules and note would fit."""
         ...
 
+    @staticmethod
     def seen(
         self, sources: Mapping[str, str], kept: Mapping[str, str], cut: Sequence[str]
     ) -> dict[str, list[str]]:

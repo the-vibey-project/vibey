@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.gh.models.pipeline_verdict import PipelineVerdict
 
 
 @runtime_checkable
@@ -14,7 +17,7 @@ class OperationEstimateInterface(Protocol):
 
     stages: tuple[object, ...]
 
-    verdict: str
+    verdict: PipelineVerdict
 
     state: object
 
@@ -32,6 +35,7 @@ class OperationEstimateInterface(Protocol):
 
     journal: Path | None
 
+    @property
     def exit_code(self) -> int: ...
 
     def as_dict(self) -> dict[str, object]: ...

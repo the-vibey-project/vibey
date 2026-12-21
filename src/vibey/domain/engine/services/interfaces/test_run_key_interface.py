@@ -13,8 +13,10 @@ if TYPE_CHECKING:
 class TestRunKeyInterface(Protocol):
     """What identifies a test run."""
 
+    @staticmethod
     def canonical(
         self, tree: str, selection: TestSelection, environment: TestEnvironment
     ) -> str: ...
 
+    @staticmethod
     def derive(self, tree: str, selection: TestSelection, environment: TestEnvironment) -> str: ...

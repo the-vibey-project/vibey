@@ -6,8 +6,11 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.engine_controls import EngineControls
+    from vibey.domain.engine.models.engine_invocation import EngineInvocation
     from vibey.domain.engine.models.event_log import EventLog
+    from vibey.domain.engine.models.isolation_level import IsolationLevel
     from vibey.domain.engine.services.interfaces.engine_affordances_interface import (
         EngineAffordancesInterface,
     )
@@ -29,11 +32,11 @@ class EngineDescriptorInterface(Protocol):
 
     capabilities: frozenset[object]
 
-    effort_projection: Mapping[object, object]
+    effort_projection: Mapping[Effort, EngineInvocation]
 
     session_verb: str
 
-    isolation_flags: Mapping[object, tuple[str, ...]]
+    isolation_flags: Mapping[IsolationLevel, tuple[str, ...]]
 
     launch_flags: tuple[str, ...]
 
@@ -61,6 +64,6 @@ class EngineDescriptorInterface(Protocol):
 
     events: EventLog
 
-    def invoke(self, effort: object) -> object: ...
+    def invoke(self, effort: Effort) -> EngineInvocation: ...
 
-    def saturates_at(self, effort: object) -> bool: ...
+    def saturates_at(self, effort: Effort) -> bool: ...

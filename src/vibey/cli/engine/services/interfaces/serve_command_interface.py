@@ -28,6 +28,7 @@ class ServeCommandInterface(Protocol):
         """Serves until stopped. Exits 2 for an undeclared non-loopback address."""
         ...
 
+    @staticmethod
     def workflows(self, environ: Mapping[str, str]) -> RemoteCommandServiceInterface | None:
         """The service the hub's workflows routes drive, or None when its settings are not
         valid (the routes then answer 503, and the reason is printed)."""

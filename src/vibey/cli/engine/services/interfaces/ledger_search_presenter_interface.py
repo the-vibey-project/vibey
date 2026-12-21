@@ -27,6 +27,7 @@ class LedgerSearchPresenterInterface(Protocol):
         """`{"project_id": ..., "events": [...]}`, each event as `record` carries it."""
         ...
 
+    @staticmethod
     def record(self, event: LedgerEvent) -> dict[str, object]:
         """One event as `--json` and the hub's live feed both carry it."""
         ...

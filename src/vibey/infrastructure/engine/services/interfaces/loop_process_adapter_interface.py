@@ -11,6 +11,7 @@ from vibey.application.engine.services.interfaces.engine_adapter_interface impor
 
 @runtime_checkable
 class LoopProcessAdapterInterface(EngineAdapterInterface, Protocol):
+    @property
     def help_text(self) -> str | None: ...
 
     def run_exit_code(self, handle: object) -> int | None: ...

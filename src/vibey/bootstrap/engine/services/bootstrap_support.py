@@ -21,7 +21,6 @@ from platformdirs import user_cache_path, user_config_path, user_state_path
 
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
-from vibey.application.engine.contracts.run_inputs import RunInputs
 from vibey.application.engine.models.verify_independence_policy import VerifyIndependencePolicy
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
 from vibey.application.engine.services.acp_agent import AcpAgent
@@ -115,6 +114,9 @@ from vibey.application.engine.services.interfaces.messaging_port_interface impor
 )
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
+)
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
 )
 from vibey.application.engine.services.interfaces.sabbath_gate_interface import SabbathGateInterface
 from vibey.application.engine.services.interfaces.searxng_provisioner_interface import (
@@ -1951,7 +1953,9 @@ limit, not a policy limit -- about 1.4 million years."""
 
     @staticmethod
     @asynccontextmanager
-    async def run_inputs_app(settings: RunInputsSettings) -> AsyncIterator[RunInputs]:
+    async def run_inputs_app(
+        settings: RunInputsSettings,
+    ) -> AsyncIterator[RunInputsServiceInterface]:
         """`run_inputs_service` over a freshly opened app: what `vibey inputs` runs. Its store is the
         one `settings` names, the same file the limits came from."""
         async with BootstrapSupport.build_app() as resources:

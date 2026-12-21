@@ -9,4 +9,5 @@ from typing import Protocol, runtime_checkable
 class ValueDigestInterface(Protocol):
     """The digest an environment value is recorded as."""
 
+    @staticmethod
     def of(self, value: str) -> str: ...

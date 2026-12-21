@@ -99,6 +99,9 @@ from vibey.application.engine.services.interfaces.loop_capabilities_interface im
 from vibey.application.engine.services.interfaces.rotation_seed_service_interface import (
     RotationSeedServiceInterface,
 )
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
+)
 from vibey.application.engine.services.interfaces.run_web_grants_interface import (
     RunWebGrantsInterface,
 )
@@ -172,7 +175,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         ultra_ledger: LedgerReaderInterface | None = None,
         checkpoint: BuildCheckpointInterface | None = None,
         ultra_policy: UltraPolicyInterface = Ultra.ultra_policy(),
-        inputs: RunInputs | None = None,
+        inputs: RunInputsServiceInterface | None = None,
         capabilities: LoopCapabilitiesInterface | None = None,
         web: RunWebGrantsInterface | None = None,
         rotation_seed: RotationSeedServiceInterface | None = None,

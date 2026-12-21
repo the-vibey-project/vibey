@@ -41,6 +41,7 @@ class ReviewCanaryInterface(Protocol):
         False, or None when there is none, with every reason it does not."""
         ...
 
+    @staticmethod
     def declare(self, parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         """The command's subcommands and flags."""
         ...

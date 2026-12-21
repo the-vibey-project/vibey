@@ -18,9 +18,11 @@ from __future__ import annotations
 from uuid import UUID
 
 from vibey.application.engine.contracts.hub_principal import HubPrincipal
-from vibey.application.engine.contracts.run_inputs import RunInputs
 from vibey.application.engine.services.interfaces.hub_inputs_service_interface import (
     HubInputsServiceInterface,
+)
+from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
+    RunInputsServiceInterface,
 )
 from vibey.domain.engine.models.hub_action import HubAction
 from vibey.domain.engine.models.hub_forbidden import HubForbidden
@@ -35,7 +37,9 @@ class HubInputsService(HubInputsServiceInterface):
     """Declared by `interfaces/hub_inputs_service_interface.py::HubInputsServiceInterface`."""
 
     def __init__(
-        self, inputs: RunInputs, policy: HubScopePolicyInterface = HubScopeSupport.hub_scopes()
+        self,
+        inputs: RunInputsServiceInterface,
+        policy: HubScopePolicyInterface = HubScopeSupport.hub_scopes(),
     ) -> None:
         self._inputs = inputs
         self._policy = policy
