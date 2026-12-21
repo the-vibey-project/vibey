@@ -242,6 +242,46 @@ def test_every_message_round_trips(message: object) -> None:
     )  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        _result(),
+        _request(),
+        _accepted(),
+        RunProgress(run_id=RUN_ID, seq=1, line="x"),
+        RunRouted(
+            route_id=RUN_ID,
+            loop_id=Loop.PAIDLOOP,
+            status=RouteStatus.UNROUTABLE,
+            engine_id=None,
+            seat=None,
+            model=None,
+            switched=False,
+            reason="none eligible",
+            routed_at=NOW,
+            route_ms=0.0,
+            seat_depth=None,
+            seat_oldest_wait_seconds=None,
+        ),
+        RunControl(run_id=RUN_ID, command=RunControlCommand.STOP, text=None, supersedes=None),
+    ],
+    ids=lambda message: type(message).__name__,
+)
+def test_each_reply_and_request_round_trips_without_chance(message: object) -> None:
+    """The property test above reaches a type only if it happens to generate one, so coverage
+    of its decoder must not rest on it."""
+    codec = RunProtocolCodec.run_codec()
+
+    assert codec.decode(codec.encode(message)) == message  # type: ignore[arg-type]
+
+
+def test_an_unknown_key_is_refused_without_chance() -> None:
+    codec = RunProtocolCodec.run_codec()
+
+    with pytest.raises(MalformedRunMessage, match=r"unknown key\(s\): extra"):
+        codec.decode({**codec.encode(_result()), "extra": 1})
+
+
 @given(messages)
 def test_no_encoded_message_carries_a_forbidden_key(message: object) -> None:
     assert (
