@@ -196,7 +196,7 @@ def test_the_runner_waits_for_the_running_lane_before_it_asks_what_is_next() -> 
     wait = script.index('while [ "$(running)" -ge "$SLOTS" ]')
     ask = script.index('"$PY" "$Q/tools/storm_queue.py" next')
     assert slots < wait < ask
-    assert "-m vibey_gh slots allowed" in script
+    assert "-m vibey.cli.gh slots allowed" in script
 
 
 # --- 4. who may push: the operator, or a declared source (12.j) ------------------------
@@ -625,7 +625,7 @@ def throwaway_storm(tmp_path: Path, queue: str) -> tuple[Path, dict[str, str]]:
     # the runner must read as one), and every other call is the real interpreter.
     python = tmp_path / "python"
     python.write_text(
-        '#!/bin/bash\nif [ "$1 $2 $3" = "-m vibey_gh slots" ]; then\n'
+        '#!/bin/bash\nif [ "$1 $2 $3" = "-m vibey.cli.gh slots" ]; then\n'
         '  [ -n "$SLOTS_ANSWER" ] && echo "$SLOTS_ANSWER"; echo "stub vibey-gh" >&2; exit 0\nfi\n'
         f'exec "{sys.executable}" "$@"\n'
     )

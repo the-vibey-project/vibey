@@ -922,16 +922,16 @@ jobs:
         working-directory: src/vibey/infrastructure/gh
         run: |
           python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
+          from vibey.infrastructure.gh.config import load_config
+          from vibey.infrastructure.gh.install import installed
           ok, problems = installed(load_config(), local=False)
           raise SystemExit("managed automation drift: " + "; ".join(problems) if not ok else 0)
           PY
       - name: The repository root - its own rendered automation has no drift
         run: |
           python - <<'PY'
-          from vibey_gh.config import load_config
-          from vibey_gh.install import installed
+          from vibey.infrastructure.gh.config import load_config
+          from vibey.infrastructure.gh.install import installed
           ok, problems = installed(load_config(), local=False)
           raise SystemExit("root automation drift: " + "; ".join(problems) if not ok else 0)
           PY

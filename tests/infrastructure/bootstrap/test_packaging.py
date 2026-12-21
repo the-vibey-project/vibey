@@ -43,8 +43,3 @@ def test_every_declared_package_exists() -> None:
     """The other direction: a stale entry makes the build fail late and obscurely."""
     absent = sorted(_declared() - _on_disk())
     assert not absent, f"declared but not on disk: {absent}"
-
-
-def test_the_compatibility_shim_is_declared() -> None:
-    """Named explicitly, because this is the one the list actually lost."""
-    assert "vibey.infrastructure.bootstrap.gh" in _declared()

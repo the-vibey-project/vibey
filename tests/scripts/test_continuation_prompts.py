@@ -95,8 +95,8 @@ class FakeRunner:
 
     def run(self, command: str, timeout_s: float) -> tuple[int, str]:
         self.calls.append(command)
-        if "-m vibey_gh" in command:
-            sub = command.split("-m vibey_gh ", 1)[1].split()[0]
+        if "-m vibey.cli.gh" in command:
+            sub = command.split("-m vibey.cli.gh ", 1)[1].split()[0]
             return (0, "") if sub in self.commands else (2, "unknown")
         return 0, self.output
 

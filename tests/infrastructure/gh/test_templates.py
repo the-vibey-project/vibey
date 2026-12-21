@@ -548,7 +548,7 @@ def test_pr_gate_requires_exact_head_semantic_documentation_review_for_every_aut
 def test_the_five_surface_self_test_is_this_project_s_own_and_ships_to_nobody():
     """`api-drift.yml` tests vibey-gh, so it is hand-authored here and shipped to no one.
 
-    It ran `from vibey.infrastructure.gh.surfaces import …` and asserted *this* project's capability
+    It ran `from vibey.cli.gh.surfaces import …` and asserted *this* project's capability
     registry — while being installed into every adopting repository as a managed workflow
     and named in the default `scan_workflows`. An adopter got a required-looking gate that
     tested a library rather than their product, and had to work out for themselves that it
@@ -562,7 +562,7 @@ def test_the_five_surface_self_test_is_this_project_s_own_and_ships_to_nobody():
     text = drift.read_text(encoding="utf-8")
     assert "name: API drift (Cloud Agents OpenAPI)" in text
     assert "MCP, API, CLI, SDK, and webhook parity" in text
-    assert "from vibey.infrastructure.gh.surfaces import CAPABILITIES, SURFACES, parity" in text
+    assert "from vibey.cli.gh.surfaces import CAPABILITIES, SURFACES, parity" in text
     assert "if tuple(actual) != expected_capabilities:" in text
     assert "if tuple(surfaces) != expected_surfaces" in text
     assert "if tuple(actual) != tuple(SURFACES):" not in text

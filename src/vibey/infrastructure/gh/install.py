@@ -32,7 +32,7 @@ from vibey.infrastructure.gh.review_contract import REQUIRES_WIDER_CONTEXT, REVI
 TEMPLATES = Path(__file__).parent / "templates" / "githooks"
 WORKFLOWS = Path(__file__).parent / "templates" / "workflows"
 PACKAGED_RELEASE_ASSETS = Path(__file__).parent / "templates" / "release"
-SOURCE_RELEASE_ASSETS = Path(__file__).parent.parent / "docs"
+SOURCE_RELEASE_ASSETS = Path(__file__).resolve().parents[4] / "docs"
 WORKFLOWS_DIR = ".github/workflows"
 RELEASE_ASSETS_DIR = ".github/vibey-gh/release"
 HOOKS = ("commit-msg", "pre-push")

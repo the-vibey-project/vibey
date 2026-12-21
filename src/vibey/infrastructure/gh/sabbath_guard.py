@@ -2,7 +2,7 @@
 """The Sabbath as this host keeps it: the window built for this machine, the lanes that
 rest in it, and what re-arms when it ends (sub-doctrine 8.i; vibey ADR-0070).
 
-`vibey.infrastructure.gh.sabbath` is the pure computation; this is where it meets the machine -- the
+`vibey.domain.gh.sabbath` is the pure computation; this is where it meets the machine -- the
 host's zone, its location (`vibey.infrastructure.gh.sabbath_location`), the clock -- and where the
 heartbeat's rest and resume are decided:
 
@@ -27,6 +27,8 @@ from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from vibey.domain.gh.interfaces.sabbath_window_interface import RestWindowInterface
+from vibey.domain.gh.sabbath import SabbathWindow
 from vibey.infrastructure.gh.config import GhConfig, SabbathConfig
 from vibey.infrastructure.gh.interfaces.sabbath_guard_interface import (
     SabbathGuardInterface,
@@ -36,8 +38,6 @@ from vibey.infrastructure.gh.interfaces.sabbath_location_interface import (
     LocationSourceInterface,
     ResolvedLocationInterface,
 )
-from vibey.infrastructure.gh.interfaces.sabbath_window_interface import RestWindowInterface
-from vibey.infrastructure.gh.sabbath import SabbathWindow
 from vibey.infrastructure.gh.sabbath_location import (
     LocationResolver,
     OsLocationService,

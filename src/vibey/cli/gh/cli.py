@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from vibey.cli.gh import surfaces
 from vibey.infrastructure.gh import (
     conversation,
     debugging,
@@ -30,7 +31,6 @@ from vibey.infrastructure.gh import (
     realign,
     reconcile,
     rulesets,
-    surfaces,
     versioning,
 )
 from vibey.infrastructure.gh.advisories import AdvisoryGate

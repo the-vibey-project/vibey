@@ -11,17 +11,17 @@ Configuration lives in `.vibey-gh.toml`; templates are rendered during installat
 their exact bytes are verified in CI. Remote mutation is isolated to explicit commands
 and guarded workflow steps. PR automation separates untrusted inspection/editing from
 trusted commit and push operations. Issue automation applies the same separation to a
-lower-authority input: `vibey_gh.issue_automation` decides eligibility, renders untrusted
+lower-authority input: `vibey.infrastructure.gh.issue_automation` decides eligibility, renders untrusted
 issue text into a bounded briefing, and leaves branch publication to a trusted step.
-`vibey_gh.conversation` applies the same pattern to a third, even lower-authority input —
+`vibey.infrastructure.gh.conversation` applies the same pattern to a third, even lower-authority input —
 a comment mentioning the configured trigger — deciding eligibility (mention, trust,
 interaction budget, and a self-reply loop guard checked first), rendering the untrusted
 thread into a bounded briefing, and leaving both the reply and any bounded file change to a
-trusted step. `vibey_gh.github_state` is the single implementation of durable
+trusted step. `vibey.infrastructure.gh.github_state` is the single implementation of durable
 marker-comment state, shared by all three.
 
 Its `gh` calls, and every call other modules make through its `gh_json`, `repository` and
-`upsert_comment`, run on `vibey_gh.gh_transport`: the one declared seam for invoking the
+`upsert_comment`, run on `vibey.infrastructure.gh.gh_transport`: the one declared seam for invoking the
 forge's command-line client (`vibey_gh/interfaces/gh_transport_interface.py`). The package
 grew seven private `gh` runners that disagree about what a failure is, so the transport
 offers the three answers they give rather than a fourth — raise on failure, report success
@@ -30,20 +30,20 @@ there" — each byte-identical to the runner it replaces, with the argv and work
 unchanged. The remaining runners move onto it one module at a time.
 
 Above the transport sits the forge adapter layer (#138), which is what will let vibey-gh
-reach forges other than GitHub. `vibey_gh.forge` defines the forge-neutral nouns —
+reach forges other than GitHub. `vibey.infrastructure.gh.forge` defines the forge-neutral nouns —
 `ChangeRequest`, `ForgeRelease`, `CheckResult`, `ProtectedRef` and the rest, recorded in
 [ADR 0001](adr/0001-forge-neutral-nouns.md), which is proposed and awaits the operator's
 ratification. `vibey_gh/interfaces/forge_adapter_interface.py` declares the verbs, and every
 verb answers `(value, problem)`, so "could not look" never reads as "nothing there".
-`vibey_gh.forge_github.GitHubForge` implements them on the `gh` transport, and
-`vibey_gh.forge_selector` is the one place that reads `[platform] kind` to choose it. The
+`vibey.infrastructure.gh.forge_github.GitHubForge` implements them on the `gh` transport, and
+`vibey.infrastructure.gh.forge_selector` is the one place that reads `[platform] kind` to choose it. The
 sovereign, self-hosted `forgejo` is the default, and GitHub, GitLab and Bitbucket are
 declared-only (ADR 0002). The
-clean-repo survey (`vibey_gh.tidy`) is the first consumer: its open-pull-request heads and
+clean-repo survey (`vibey.infrastructure.gh.tidy`) is the first consumer: its open-pull-request heads and
 its releases now come through the adapter, with the same `gh` argv and working directory as
 before, so it never names a platform.
 
-When a primary Claude path returns no verdict at all, `vibey_gh.local_review` offers two
+When a primary Claude path returns no verdict at all, `vibey.infrastructure.gh.local_review` offers two
 opt-in fallbacks through the same Ollama-compatible endpoint on the same distinct,
 non-privileged self-hosted runner. For pull requests, `local-review` reviews the diff and
 reports a narrower verdict than the primary review's documentation-contract schema. For

@@ -107,12 +107,6 @@ def test_a_conforming_tree_keeps_every_contract(tmp_path: Path) -> None:
         (
             "context-engine",
             {
-                "domain/engine/services/bad.py": "from mini.domain.gh.services.forges import Forges\n\n\nclass Bad:\n    pass\n"
-            },
-        ),
-        (
-            "context-engine",
-            {
                 "domain/engine/services/bad.py": "from mini.domain.claudeloop.models.turn import Turn\n\n\nclass Bad:\n    pass\n"
             },
         ),
@@ -137,7 +131,7 @@ def test_a_conforming_tree_keeps_every_contract(tmp_path: Path) -> None:
         (
             "onion-layers",
             {
-                "domain/engine/services/bad.py": "from mini.bootstrap.engine.controllers.root import Root\n\n\nclass Bad:\n    pass\n"
+                "domain/engine/services/bad.py": "from mini.infrastructure.engine.services.runner import Runner\n\n\nclass Bad:\n    pass\n"
             },
         ),
     ],
@@ -156,9 +150,18 @@ def test_each_planted_departure_breaks_its_contract(
 
 def test_an_interface_may_import_another_contexts_interface(tmp_path: Path) -> None:
     extra = {
-        "domain/claudeloop/services/lens.py": "class Lens:\n    pass\n",
-        "domain/claudeloop/services/interfaces/lens_interface.py": "from typing import Protocol\n\n\nclass LensInterface(Protocol):\n    pass\n",
-        "domain/engine/services/interfaces/planner_interface.py": "from typing import Protocol\n\nfrom mini.domain.claudeloop.services.interfaces.lens_interface import LensInterface\n\n\nclass PlannerInterface(Protocol):\n    def go(self) -> LensInterface: ...\n",
+        "domain/gh/services/lens.py": "class Lens:\n    pass\n",
+        "domain/gh/services/interfaces/lens_interface.py": "from typing import Protocol\n\n\nclass LensInterface(Protocol):\n    pass\n",
+        "domain/engine/services/interfaces/planner_interface.py": "from typing import Protocol\n\nfrom mini.domain.gh.services.interfaces.lens_interface import LensInterface\n\n\nclass PlannerInterface(Protocol):\n    def go(self) -> LensInterface: ...\n",
+    }
+    assert lint(project(tmp_path, extra)).returncode == 0
+
+
+def test_a_declared_edge_may_import_services_because_the_family_dogfoods_itself(
+    tmp_path: Path,
+) -> None:
+    extra = {
+        "domain/engine/services/uses_forges.py": "from mini.domain.gh.services.forges import Forges\n\n\nclass UsesForges:\n    forges = Forges\n",
     }
     assert lint(project(tmp_path, extra)).returncode == 0
 

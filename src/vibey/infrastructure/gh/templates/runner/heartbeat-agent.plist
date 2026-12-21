@@ -24,7 +24,7 @@
   <array>
     <string>__PYTHON__</string>
     <string>-m</string>
-    <string>vibey_gh.cli</string>
+    <string>vibey.cli.gh.cli</string>
     <string>sovereign</string>
     <string>--beat</string>
     <string>--record</string>

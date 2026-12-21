@@ -43,7 +43,7 @@ import math
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
 
-from vibey.infrastructure.gh.interfaces.sabbath_window_interface import (
+from vibey.domain.gh.interfaces.sabbath_window_interface import (
     RestWindowInterface,
     SabbathWindowInterface,
     SunsetCalculatorInterface,

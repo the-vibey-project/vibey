@@ -43,7 +43,7 @@ existing checks. A pre-existing hook, chained as `<hook>.local`, can still refus
 or a push, and the managed hook exits with its status.
 
 The integration and release branch rulesets are themselves reconciled, not merely assumed:
-`vibey_gh.rulesets` builds each desired ruleset from configuration and compares it against
+`vibey.infrastructure.gh.rulesets` builds each desired ruleset from configuration and compares it against
 what GitHub actually has before `repository-profile.yml` applies the difference.
 `RulesetConfig` refuses to construct at all when `allow_force_pushes` or `allow_deletions`
 is `true`, so the non-deletion, non-rewrite guarantee this document claims cannot be
@@ -80,7 +80,7 @@ edits; rebasing, closing, and deleting a fork are unreachable under every config
 
 Branch reconciliation after realign is the second deliberate force-update path, and the
 only automated deletion path besides merged-topic cleanup. Both are confined by
-`vibey_gh.reconcile.deletable()`, which refuses the configured integration and release
+`vibey.infrastructure.gh.reconcile.deletable()`, which refuses the configured integration and release
 branches, the literal `develop` and `main` independently, every fork branch, and any ref
 that is empty, begins with `-`, or contains `:` or `..`. `rebase_branch()` and
 `delete_branch()` each re-check that predicate and raise rather than proceed, so no caller
@@ -94,7 +94,7 @@ unique work is never rewritten, deleted, or closed — it receives a comment.
 Published issues are a distinct adversary-controlled asset with a lower barrier than a
 fork PR: anyone with an account can create one, and the `issues` event runs privileged
 default-branch workflow code. The controls are authority, shape, and budget. Authority: the
-`solve` job runs only for an explicit `solve` decision from `vibey_gh.issue_automation`,
+`solve` job runs only for an explicit `solve` decision from `vibey.infrastructure.gh.issue_automation`,
 which refuses an outside author's issue until a maintainer applies the configured label.
 Shape: issue text reaches the model only through a bounded briefing file written by a
 trusted step, labelled as an untrusted report, with the model holding no `Bash`, `gh`,
@@ -108,7 +108,7 @@ resource-exhaustion attempt through repeated events is bounded by `max_attempts`
 resulting pull request receives ordinary review, repair, and merge-train treatment; nothing
 about its origin exempts it.
 
-The repair/solve attempt budget itself is adversary-reachable. `vibey_gh.github_state`
+The repair/solve attempt budget itself is adversary-reachable. `vibey.infrastructure.gh.github_state`
 locates the one marker comment holding `attempts`, `heals`, and the last reviewed SHA by
 regexing the newest comment body for `<!-- marker:{...} -->`; it does not check who posted
 that comment. On a public repository, any accountholder who can comment on the PR or
@@ -128,7 +128,7 @@ Fork PR heads are a distinct adversary-controlled asset: the fork owner controls
 commit but never receives privileged credentials. When a fork PR needs a repair it cannot
 receive directly, the `mirror-fork` job (`contents: write`, `issues: write`,
 `pull-requests: write`, gated on `needs.evaluate.outputs.fork == 'true'`) calls
-`vibey_gh.pr_automation.mirror_fork()` to open a repository-owned replacement PR that
+`vibey.infrastructure.gh.pr_automation.mirror_fork()` to open a repository-owned replacement PR that
 mirrors the exact fork head with attribution; the original fork branch is never pushed to,
 and the replacement PR carries the `vibey-gh:external-repair` label and re-enters ordinary
 `PRAutomation`/`Guard` review from there. Same-repository merge conflicts take a narrower

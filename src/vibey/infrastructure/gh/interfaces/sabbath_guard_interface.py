@@ -8,11 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from vibey.infrastructure.gh.interfaces.sabbath_location_interface import ResolvedLocationInterface
-from vibey.infrastructure.gh.interfaces.sabbath_window_interface import (
+from vibey.domain.gh.interfaces.sabbath_window_interface import (
     RestWindowInterface,
     SabbathWindowInterface,
 )
+from vibey.infrastructure.gh.interfaces.sabbath_location_interface import ResolvedLocationInterface
 
 
 class SabbathGuardInterface(Protocol):

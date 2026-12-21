@@ -372,7 +372,7 @@ def test_a_vibey_gh_imported_from_a_checkout_is_refused(tmp_path):
 
 def test_an_interpreter_that_cannot_import_vibey_gh_is_refused(tmp_path):
     plan, problem = _timer(tmp_path, origin=None).render()
-    assert plan is None and "cannot import vibey_gh" in problem
+    assert plan is None and "cannot import vibey.infrastructure.gh" in problem
     assert "uv tool install --force --from . vibey-engine" in problem
 
 

@@ -448,7 +448,7 @@ def test_the_journal_is_chosen_like_the_fits(repo, capsys):
 
 
 def test_estimate_is_a_capability_on_every_surface():
-    from vibey.infrastructure.gh import surfaces
+    from vibey.cli.gh import surfaces
 
     assert "estimate" in surfaces.CAPABILITIES
     assert surfaces.parity()["estimate"] == surfaces.SURFACES

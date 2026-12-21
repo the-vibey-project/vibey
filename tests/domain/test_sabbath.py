@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from hypothesis import given
 from hypothesis import strategies as st
 
-import vibey.infrastructure.gh.sabbath
+import vibey.domain.gh.sabbath
 from vibey.domain.engine import sabbath
 
 LATITUDES = st.floats(min_value=-60.0, max_value=60.0)
@@ -27,7 +27,7 @@ def _window(lat: float, lon: float) -> sabbath.SabbathWindow:
 
 
 def test_the_domain_uses_the_one_implementation_in_the_family() -> None:
-    assert sabbath.SabbathWindow is vibey.infrastructure.gh.sabbath.SabbathWindow
+    assert sabbath.SabbathWindow is vibey.domain.gh.sabbath.SabbathWindow
     assert sabbath.OFFICIAL_ZENITH == 90.833
 
 

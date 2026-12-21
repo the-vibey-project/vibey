@@ -2053,7 +2053,7 @@ class SabbathConfig:
     """Sub-doctrine 8.i, fitted to the machine it runs on (vibey ADR-0070).
 
     The window is sundown Friday to sundown Saturday wherever this host stands; see
-    `vibey.infrastructure.gh.sabbath` for the formula and `vibey.infrastructure.gh.sabbath_location` for how the host is
+    `vibey.domain.gh.sabbath` for the formula and `vibey.infrastructure.gh.sabbath_location` for how the host is
     found. Nothing here names a place: coordinates are per host and never committed, so
     they live in `local_config` (a TOML file with `latitude` and `longitude`) or the
     `VIBEY_SABBATH_LATITUDE`/`VIBEY_SABBATH_LONGITUDE` environment.

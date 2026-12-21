@@ -21,7 +21,7 @@ refs=$(cat)
 
 # PYTHONPATH is dropped and PYTHONSAFEPATH keeps this directory off sys.path, so the
 # interpreter runs the vibey_gh it was installed with and never anything else.
-scope=$(printf '%s\n' "$refs" | env -u PYTHONPATH PYTHONSAFEPATH=1 __PYTHON__ -m vibey_gh.cli push-scope) || scope=
+scope=$(printf '%s\n' "$refs" | env -u PYTHONPATH PYTHONSAFEPATH=1 __PYTHON__ -m vibey.cli.gh.cli push-scope) || scope=
 if [ "$scope" = "carries-no-code" ]; then
   echo "pre-push: $scope" >&2
   exit 0

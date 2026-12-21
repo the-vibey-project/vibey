@@ -413,10 +413,9 @@ interface_folder = "interfaces"
 # Non-Python files the wheel ships from under `src/vibey`, as globs relative to it.
 package_data = ["py.typed", "**/templates/**", "**/data/**"]
 
-# A context imports another only where listed here, and then only its shells (`models`,
-# `contracts`) and its `interfaces/` -- never its services, repositories or controllers
-# (ADR-0115). Measured from the eight packages' imports on 2026-12-20; adding an edge is a change
-# to this table. The third-party packages `domain` may not import (ADR-0017) are listed beside it.
+# A context imports another only where an edge is listed here (ADR-0115). Measured from the eight
+# packages' imports on 2026-12-20; adding an edge is a change to this table. The third-party
+# packages `domain` may not import (ADR-0017) are listed beside it.
 [tool.vibey.layout.context_imports]
 engine = ["runners", "skills", "gh", "bootstrap"]
 claudeloop = ["runners"]

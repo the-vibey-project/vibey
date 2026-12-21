@@ -73,7 +73,7 @@ purpose = "Derive the version, promote develop to main, and verify every channel
 gather = [
   "git log --oneline -1 origin/main",
   "git log --oneline -1 origin/develop",
-  "python -m vibey_gh version --since origin/main --explain",
+  "python -m vibey.cli.gh version --since origin/main --explain",
   "git log origin/main..origin/develop --format=%B | grep -ciE \"skip ci|ci skip|no ci|skip actions|actions skip|skip-checks\" || true",
   "gh release list --limit 3",
 ]

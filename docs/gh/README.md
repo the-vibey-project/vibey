@@ -519,7 +519,7 @@ return values, exception messages, environment values, or secrets. Set
 
 `vibey-gh` itself only ever instruments its own installed package: `VIBEY_GH_DEBUG` traces
 `vibey_gh`'s internals, not a consuming project's source tree. Projects embedding
-`vibey_gh.debugging.enable(roots=(your_package_dir,))` directly get branch tracing scoped
+`vibey.infrastructure.gh.debugging.enable(roots=(your_package_dir,))` directly get branch tracing scoped
 to their own code instead.
 
 ### Versions derived, not remembered
@@ -1021,7 +1021,7 @@ The canonical registry, `surfaces.CAPABILITIES`, holds 15 capabilities: `check`,
 `trailer-key` and `version`. Every one of them is exposed and tested through all five supported
 surfaces:
 
-- Python SDK: `vibey_gh.surfaces.invoke(...)`
+- Python SDK: `vibey.cli.gh.surfaces.invoke(...)`
 - CLI: the native command and the `sdk`, `api`, `mcp`, and `webhook` projections
 - JSON API: `api_dispatch` and `/v1/capabilities/<name>`
 - MCP: `initialize`, `tools/list`, and `tools/call`

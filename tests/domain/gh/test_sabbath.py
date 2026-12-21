@@ -15,9 +15,9 @@ import pytest
 
 from vibey.cli.gh import cli
 from vibey.cli.gh.cli import main
+from vibey.domain.gh.sabbath import RestWindow, SabbathWindow, SunsetCalculator
 from vibey.infrastructure.gh.config import SabbathConfig, load_config
 from vibey.infrastructure.gh.heartbeat_timer import BeatRecord
-from vibey.infrastructure.gh.sabbath import RestWindow, SabbathWindow, SunsetCalculator
 from vibey.infrastructure.gh.sabbath_guard import SabbathGuard, SabbathLanes, _run, resume_dispatch
 from vibey.infrastructure.gh.sabbath_location import (
     LocationResolver,

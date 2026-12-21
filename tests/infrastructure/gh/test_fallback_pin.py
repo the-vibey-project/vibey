@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from vibey.bootstrap.gh import package_facade as vibey_gh
+import vibey.infrastructure.gh
 from vibey.infrastructure.gh.config import GhConfig
 from vibey.infrastructure.gh.fallback_pin import (
     RUNNING_PACKAGE,
@@ -99,7 +99,7 @@ def test_the_seams_are_what_the_classes_implement():
 
 
 def test_the_running_package_is_the_vibey_gh_actually_imported():
-    assert Path(vibey_gh.__file__) == RUNNING_PACKAGE
+    assert Path(vibey.infrastructure.gh.__file__) == RUNNING_PACKAGE
 
 
 # ------------------------------------------------------------------ the six outcomes

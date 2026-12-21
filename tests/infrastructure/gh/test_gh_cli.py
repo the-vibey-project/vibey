@@ -1105,7 +1105,7 @@ def test_rulesets_cli_reports_failures(repo, monkeypatch, capsys):
 
 
 def test_api_and_mcp_surface_failures_return_nonzero(repo, monkeypatch, capsys):
-    from vibey.infrastructure.gh import surfaces
+    from vibey.cli.gh import surfaces
 
     monkeypatch.setattr(surfaces, "api_dispatch", lambda *a: (404, {"error": "missing"}))
     assert main(["api", "check"]) == 1
@@ -1286,7 +1286,7 @@ def test_failover_cli_runs_once_with_explicit_paths(repo, capsys, tmp_path, monk
 
 
 def test_python_dash_m_runs_the_cli():
-    """`python -m vibey_gh` failed with "No module named vibey.cli.gh.__main__"."""
+    """`python -m vibey.cli.gh` failed with "No module named vibey.cli.gh.__main__"."""
     import sys
 
     run = subprocess.run(

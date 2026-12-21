@@ -9,8 +9,8 @@ import json
 
 import pytest
 
+from vibey.cli.gh import surfaces
 from vibey.cli.gh.cli import main
-from vibey.infrastructure.gh import surfaces
 
 
 def _result(capability: str, arguments: list[str]) -> surfaces.Result:

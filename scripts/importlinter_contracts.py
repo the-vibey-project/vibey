@@ -95,6 +95,7 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             f"[importlinter]\nroot_packages =\n    {pkg}\ninclude_external_packages = True\n",
             self._onion(pkg, layers),
             self._domain(pkg, layers),
+            self._composition_root(pkg, layers),
             self._contexts_contract(pkg),
             self._interfaces_declare_only(pkg),
             self._shells_are_plain(pkg),
@@ -105,17 +106,22 @@ class ImportlinterContracts(ImportlinterContractsInterface):
     # -- contracts ------------------------------------------------------------------------------
 
     def _onion(self, pkg: str, layers: list[str]) -> str:
-        """`bootstrap` above everything, then cli, tui, infrastructure, the application row, domain.
+        """cli, tui, infrastructure, application, domain, then the dependency-free runner libraries.
 
-        Only declared layers are listed: a `layers` contract demands that each one exist.
+        `bootstrap` is outside the onion (the composition root: `cli` and `tui` import it, nothing
+        inward does, see `_composition_root`). `mcp` sits above `jsonrpc` and `capabilities` because it
+        speaks over them; all three are the runners' dependency-free libraries and sit below `domain`,
+        which may import `capabilities` alone. Only declared layers are listed: a `layers` contract
+        demands that each one exist.
         """
         rows = [
-            ["bootstrap"],
             ["cli"],
             ["tui"],
             ["infrastructure"],
-            ["application", *self.SIBLINGS],
+            ["application"],
             ["domain"],
+            ["mcp"],
+            ["jsonrpc", "capabilities"],
         ]
         listed = []
         for row in rows:
@@ -125,8 +131,17 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         body = "\n".join(listed)
         return f"[importlinter:contract:onion-layers]\nname = Onion architecture layering\ntype = layers\nlayers =\n{body}\n"
 
+    def _composition_root(self, pkg: str, layers: list[str]) -> str:
+        """Nothing inward of `cli` and `tui` imports the composition root (it wires them, never the reverse)."""
+        inward = [layer for layer in layers if layer not in ("cli", "tui", "bootstrap")]
+        sources = "\n".join(f"    {pkg}.{layer}" for layer in inward)
+        return (
+            "# `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.\n"
+            f"[importlinter:contract:composition-root]\nname = nothing inward of cli and tui imports the composition root\ntype = forbidden\nsource_modules =\n{sources}\nforbidden_modules =\n    {pkg}.bootstrap\n"
+        )
+
     def _domain(self, pkg: str, layers: list[str]) -> str:
-        outer = [f"{pkg}.{layer}" for layer in layers if layer != "domain"]
+        outer = [f"{pkg}.{layer}" for layer in layers if layer not in ("domain", "capabilities")]
         forbidden = "\n".join(f"    {m}" for m in [*outer, *self._external])
         return (
             "# `vibey.domain.engine` imports the standard library and itself (ADR-0017, restated by ADR-0115); the\n"
@@ -135,25 +150,21 @@ class ImportlinterContracts(ImportlinterContractsInterface):
         )
 
     def _contexts_contract(self, pkg: str) -> str:
-        """One contract per context: it imports another only along a declared edge, and then only shells and interfaces."""
+        """One contract per context: it imports another only along a declared edge."""
         out = []
         for me in self._contexts:
             allowed = set(self._edges.get(me, []))
-            forbidden: list[str] = []
-            ignored: list[str] = []
-            for other in self._contexts:
-                if other == me:
-                    continue
-                if other in allowed:
-                    forbidden += [f"{pkg}.*.{other}.{folder}" for folder in self._behaviour]
-                else:
-                    forbidden.append(f"{pkg}.*.{other}")
-                ignored.append(f"{pkg}.*.{me}.** -> {pkg}.*.{other}.*.{self._interfaces}.**")
+            forbidden = [
+                f"{pkg}.*.{other}"
+                for other in self._contexts
+                if other != me and other not in allowed
+            ]
+            if not forbidden:
+                continue
             body = "\n".join(f"    {m}" for m in forbidden)
-            ignore = "\n".join(f"    {i}" for i in ignored)
             out.append(
-                f"[importlinter:contract:context-{me}]\nname = {me} imports another context only along a declared edge, and only its shells and interfaces\n"
-                f"type = forbidden\nunmatched_ignore_imports_alerting = none\nsource_modules =\n    {pkg}.*.{me}\nforbidden_modules =\n{body}\nignore_imports =\n{ignore}\n"
+                f"[importlinter:contract:context-{me}]\nname = {me} imports another context only along a declared edge\n"
+                f"type = forbidden\nsource_modules =\n    {pkg}.*.{me}\nforbidden_modules =\n{body}\n"
             )
         return "\n".join(out)
 

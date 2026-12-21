@@ -58,9 +58,9 @@ vibey_gh() {
   # honours the variable and older interpreters ignore it; vibey-gh requires 3.12.
   if [ -n "$_VIBEY_GH_SELF" ] && PYTHONSAFEPATH=1 \
       PYTHONPATH="$_VIBEY_GH_SELF${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -c "import vibey_gh.cli" >/dev/null 2>&1; then
+      python3 -c "import vibey.cli.gh.cli" >/dev/null 2>&1; then
     PYTHONSAFEPATH=1 PYTHONPATH="$_VIBEY_GH_SELF${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m vibey_gh.cli "$@"
+      python3 -m vibey.cli.gh.cli "$@"
   elif command -v vibey-gh >/dev/null 2>&1; then
     vibey-gh "$@"
   elif [ -n "${VIRTUAL_ENV:-}" ] && [ -x "${VIRTUAL_ENV}/bin/vibey-gh" ]; then
@@ -69,8 +69,8 @@ vibey_gh() {
     ./.venv/bin/vibey-gh "$@"
   elif [ -x "venv/bin/vibey-gh" ]; then
     ./venv/bin/vibey-gh "$@"
-  elif PYTHONSAFEPATH=1 python3 -c "import vibey_gh.cli" >/dev/null 2>&1; then
-    PYTHONSAFEPATH=1 python3 -m vibey_gh.cli "$@"
+  elif PYTHONSAFEPATH=1 python3 -c "import vibey.cli.gh.cli" >/dev/null 2>&1; then
+    PYTHONSAFEPATH=1 python3 -m vibey.cli.gh.cli "$@"
   elif PYTHONSAFEPATH=1 python3 -c "import vibey_bootstrap.gh.cli" >/dev/null 2>&1; then
     PYTHONSAFEPATH=1 python3 -m vibey_bootstrap.gh.cli "$@"   # pre-split layout
   else
