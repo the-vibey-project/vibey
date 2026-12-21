@@ -234,6 +234,8 @@ WITHHELD_KINDS: Final[frozenset[EventKind]] = frozenset(
         EventKind.PAID_FALLBACK_DECLARED,
         # A lane's read concurrency, tuned from the latency of the operator's own services.
         EventKind.LANE_CAPACITY_CHANGED,
+        # An iteration's distance to done and which way it moved: the operator's own work.
+        EventKind.TRAJECTORY_RECORDED,
     }
 )
 """Every kind the default rules withhold whole, named so that none is withheld -- or
