@@ -225,6 +225,9 @@ WITHHELD_KINDS: Final[frozenset[EventKind]] = frozenset(
         # The snapshot a run was given: digests and counts, but of the operator's own
         # plugins and MCP server configuration.
         EventKind.LOOP_CAPABILITIES_SNAPSHOTTED,
+        # The residency bounds a tuning pass settled on: derived from how long the operator's
+        # own hardware took to load and run a model.
+        EventKind.RESIDENCY_TUNED,
     }
 )
 """Every kind the default rules withhold whole, named so that none is withheld -- or

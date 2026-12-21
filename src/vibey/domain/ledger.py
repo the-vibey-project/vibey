@@ -174,6 +174,9 @@ class EventKind(StrEnum):
     # held -- never a server's command, URL or environment (`domain/loop_capabilities.py`).
     # Trusted only: no runner event maps onto it. It opens, closes and spends nothing.
     LOOP_CAPABILITIES_SNAPSHOTTED = "LoopCapabilitiesSnapshotted"
+    # The residency bounds a tuning pass settled on (ADR-0046 section 4, `domain/residency_tuning.py`):
+    # recorded by vibey, never by a runner. Trusted only. It opens, closes and spends nothing.
+    RESIDENCY_TUNED = "ResidencyTuned"
 
 
 _KNOWN_KIND_VALUES: Final = frozenset(kind.value for kind in EventKind)

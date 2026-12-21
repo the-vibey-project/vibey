@@ -130,6 +130,7 @@ from vibey.domain.interfaces.remote_command_interface import (
     WorkflowsInvocationInterface,
 )
 from vibey.domain.interfaces.research_gap_interface import ResearchGapInterface
+from vibey.domain.interfaces.residency_tuning_interface import ResidencyTuningInterface
 from vibey.domain.interfaces.slicing_interface import AutoSlicerInterface
 from vibey.domain.interfaces.status_claim_interface import (
     StatusClaimInterface,
@@ -271,6 +272,7 @@ __all__ = [
     "NoticeChannelsInterface",
     "ReminderScheduleInterface",
     "OllamaVariantPolicyInterface",
+    "ResidencyTuningInterface",
     "PaidDefaultInterface",
     "PaidDefaultsInterface",
     "PhaseSpendInterface",
