@@ -9,8 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.domain.engine.services.acp_settings import AcpSettings
-
     pass
 
 
@@ -18,7 +16,7 @@ if TYPE_CHECKING:
 class AcpSettingsLoaderInterface(Protocol):
     """Reads `[acp]`; refuses an unknown key or an out-of-bound value by name."""
 
-    def load(self, path: Path) -> AcpSettings | None:
+    def load(self, path: Path) -> Any:
         """The table in `path`, or every default when the file or the table is absent."""
         ...
 

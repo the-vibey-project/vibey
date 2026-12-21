@@ -45,12 +45,15 @@ class ImpactPlanner(ImpactPlannerInterface):
         try:
             impact = self._store.load(self._root / self._config.map_path)
         except ImpactMapError as exc:
-            return self._selector.full(str(exc), base=base)
+            fallback: Selection = self._selector.full(str(exc), base=base)
+            return fallback
         try:
             changes = self._changes(base, only)
         except GitError as exc:
-            return self._selector.full(str(exc), base=base)
-        return self._selector.select(changes, impact, base=base, always=always)
+            unsupported: Selection = self._selector.full(str(exc), base=base)
+            return unsupported
+        selected: Selection = self._selector.select(changes, impact, base=base, always=always)
+        return selected
 
     def _changes(self, base: str, only: Sequence[str] | None) -> list[FileChange]:
         found = {change.path: change for change in self._view.changes(base)}

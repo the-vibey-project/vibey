@@ -321,7 +321,8 @@ class SearxngCommand(SearxngCommandInterface):
 
     def _read_settings(self, *, quiet: bool = False) -> AcpSettings | None:
         try:
-            return self._settings.load(self._user_config())
+            checked_324: AcpSettings | None = self._settings.load(self._user_config())
+            return checked_324
         except ConfigError as exc:
             if not quiet:
                 self._echo(f"vibey searxng: {exc}")

@@ -5,8 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
-
     pass
 
 
@@ -14,6 +12,6 @@ if TYPE_CHECKING:
 class LedgerGuardInspectorInterface(Protocol):
     """Reports whether the connecting role can rewrite the ledger."""
 
-    async def inspect(self, conn: Any) -> LedgerGuardStatus:
+    async def inspect(self, conn: Any) -> Any:
         """The guard as `conn`'s role sees it: in force, or every reason it is not."""
         ...

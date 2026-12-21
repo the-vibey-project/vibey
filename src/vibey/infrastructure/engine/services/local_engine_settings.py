@@ -129,7 +129,8 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         """The descriptor this project runs `engine_id` with: claudeloop-local is built
         from its configured profile, every other engine is its static descriptor."""
         if engine_id is EngineId.CLAUDELOOP_LOCAL:
-            return self._descriptors.build(self.claudeloop_local)
+            checked_132: EngineDescriptor = self._descriptors.build(self.claudeloop_local)
+            return checked_132
         descriptor = ClaudeloopLocalDescriptors.by_engine_id()[engine_id]
         turns = self.max_turns
         if turns is None or engine_id not in LocalEngines.RUNNER_VARIABLES:

@@ -79,7 +79,8 @@ class AcpSettingsLoader(AcpSettingsLoaderInterface):
         if not project.exists() or project.resolve() == user.resolve():
             return mine
         keys = frozenset(self._table(project))
-        return self._trust.merge(mine, self.load(project), keys)
+        checked_82: AcpSettings = self._trust.merge(mine, self.load(project), keys)
+        return checked_82
 
     def load(self, path: Path) -> AcpSettings:
         if not path.exists():

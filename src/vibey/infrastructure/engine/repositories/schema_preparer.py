@@ -60,4 +60,5 @@ class SchemaPreparer(SchemaPreparerInterface):
             pending = await self._migrator.pending(app, migrations)
             if pending:
                 raise SchemaNotMigrated(pending)
-        return await self._inspector.inspect(app)
+        status: LedgerGuardStatus = await self._inspector.inspect(app)
+        return status

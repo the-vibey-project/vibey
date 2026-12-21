@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.file_change import FileChange
-    from vibey.infrastructure.gh.services.selection import Selection
 
 
 @runtime_checkable
@@ -16,10 +15,10 @@ class ImpactSelectorInterface(Protocol):
 
     def select(
         self, changes: Sequence[FileChange], impact: Any, *, base: str, always: bool = ...
-    ) -> Selection:
+    ) -> Any:
         """The tests `changes` can affect, or the full suite with the reasons why."""
         ...
 
-    def full(self, *reasons: str, base: str = ...) -> Selection:
+    def full(self, *reasons: str, base: str = ...) -> Any:
         """The full-suite selection, with the reasons given."""
         ...

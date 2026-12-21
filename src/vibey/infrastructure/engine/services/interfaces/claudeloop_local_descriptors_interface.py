@@ -8,17 +8,16 @@ they never consume.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.engine.models.claudeloop_local_config import ClaudeloopLocalConfig
-    from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 
 
 @runtime_checkable
 class ClaudeloopLocalDescriptorsInterface(Protocol):
     """Builds the claudeloop-local descriptor for one configured backend profile."""
 
-    def build(self, config: ClaudeloopLocalConfig | None = ...) -> EngineDescriptor:
+    def build(self, config: ClaudeloopLocalConfig | None = ...) -> Any:
         """The descriptor for `config`, or for the defaults (profile `local`) when None."""
         ...
