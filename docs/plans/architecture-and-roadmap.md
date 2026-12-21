@@ -1633,7 +1633,7 @@ plugins = ["software-architecture", "quality-engineering", "security-first-dev",
 [deploy]
 enabled = false                  # default
 target  = "openstack"            # the default (sovereign cloud); "azure" has the built adapter
-iac     = "bicep"
+iac     = "heat"                 # "bicep" or "arm" when target = "azure"
 # Tenant, subscription, scope, region, identity, health, rollout, recovery, and
 # secret references are completed and accepted interactively in Phase ④.
 

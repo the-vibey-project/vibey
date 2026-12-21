@@ -488,7 +488,6 @@ checks most of it:
   `[email] smtp_port`. `[qwenloop]` checks its ranges (`idle_timeout_seconds ≥ 0`,
   `startup_timeout_seconds > 0`, `context_window > 0`) but still accepts `true` for its
   integers, and so does `[project] max_cycles` (`max_cycles = true` is accepted).
-- **Free strings.** `[deploy].target` and `[deploy].iac` accept any string.
 - **Unknown keys.** Refused in `[publish]`, `[queue.reap]`, `[queue.defect]`, `[design]` and its
   two tables, and `[build]` and `[build.slicing]`. Silently ignored in every other table
   `parse_config` reads, so a misspelt key there does nothing and says nothing.
@@ -922,14 +921,14 @@ REVIEW's deployment `choice` gate with `deploy`; declining it, or the gate's def
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `enabled` | boolean | `false` | Accepted and currently without effect. Meant to opt the project into the deployment stage set. |
-| `target` | string | `"openstack"` | Accepted and currently without effect. Any string is accepted. The default names the sovereign cloud, OpenStack (sub-doctrine 8.b), though Azure is still the only implemented deployment target. |
-| `iac` | string | `"bicep"` | Accepted and currently without effect. Any string is accepted. |
+| `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter; any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). No deployment code reads the key yet, and Azure is still the only implemented deployment target. |
+| `iac` | string | the target's first format | `openstack` runs `"heat"`; `azure` runs `"bicep"` (default) or `"arm"`. A format the target does not run is refused. |
 
 ```toml
 [deploy]
 enabled = true
 target = "openstack"
-iac = "bicep"
+iac = "heat"
 ```
 
 ## `[notifications]` { #notifications }
