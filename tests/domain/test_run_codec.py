@@ -371,3 +371,21 @@ def test_the_codec_satisfies_its_interface() -> None:
     assert isinstance(RUN_CODEC, RunProtocolCodecInterface)
     assert isinstance(RunProtocolCodec(), RunProtocolCodecInterface)
     assert re.fullmatch(r"vibey\.run\.[a-z]+/1", RUN_CODEC.encode(_result())["schema"])  # type: ignore[arg-type]
+
+
+def test_a_route_request_with_candidates_round_trips_without_hypothesis() -> None:
+    # The property test reaches a non-empty candidate list only by chance, so the 100% floor
+    # must not rest on it: this one is deterministic.
+    route = RouteRequest(
+        route_id=RUN_ID,
+        loop_id=Loop.PAID,
+        project_id=None,
+        candidates=(RouteCandidate("claudeloop", 2), RouteCandidate("codexloop", 1)),
+        pin=None,
+        model_pin=None,
+        min_context=None,
+        requested_at=NOW,
+        caller="test",
+    )
+    assert RUN_CODEC.decode(RUN_CODEC.encode(route)) == route
+    assert RUN_CODEC.from_bytes(RUN_CODEC.to_bytes(route)) == route

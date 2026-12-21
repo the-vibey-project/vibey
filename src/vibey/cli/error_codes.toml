@@ -831,3 +831,16 @@ carries them came from something that is not a vibey loop process. Find
 what published it: a different vibey version, or another application using
 the same broker prefix, and correct it or give vibey its own prefix.
 '''
+
+[[error]]
+code = "E0107"
+class = "vibey.domain.ledger_segment.LedgerSegmentConflict"
+title = "A different sealed ledger segment already holds this range"
+cause = "A sealed ledger segment was offered for a range of one project's events that a different sealed segment already covers. A sealed segment is never replaced: completeness grows by new events, never by rewriting old ones."
+fix = '''
+A segment stored a second time with the same range, codec and digest is a
+replay and is accepted. A different one is not. Find what produced the
+second copy: a segmenter run with another codec, or a ledger range that was
+re-cut. Verify both with the ledger verifier before deciding which is right;
+do not delete the sealed one.
+'''
