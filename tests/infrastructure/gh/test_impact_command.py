@@ -570,3 +570,26 @@ def test_run_selection_through_the_cli(project: Path, capsys: pytest.CaptureFixt
     assert Cli.main(["cover-changed", "--checkout", str(project), "--run-selection"]) == 1
     out = capsys.readouterr().out
     assert "the selected tests failed (pytest exit" in out and "the full suite)" in out
+
+
+def test_cover_changed_with_data_that_is_not_there_is_exit_two_never_a_pass(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(project, "src/a.py", "1\n2\n3\nnew4\n5\n6\n")
+    runner = RoutingRunner()
+    status = CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="plain", data=Path("not-there")
+    )
+    assert status == 2 and "no coverage data at not-there" in capsys.readouterr().out
+    assert not runner.pytest_calls
+
+
+def test_cover_changed_with_data_and_no_changed_source_line_passes_without_reading_it(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = RoutingRunner()
+    status = CoverChangedCommand(wiring(project, runner), runner=runner, python="py").run(
+        base="HEAD", files=None, fmt="plain", data=Path("not-there")
+    )
+    assert status == 0 and "no changed source lines" in capsys.readouterr().out
+    assert not runner.pytest_calls

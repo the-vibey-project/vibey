@@ -102,11 +102,12 @@ def test_pytest_reaches_the_whole_suite_from_one_root() -> None:
 
 
 def test_the_suite_runs_in_ci_with_branch_coverage_over_the_whole_package() -> None:
-    gates = "\n".join(_commands("gates"))
-    assert re.search(r"pytest\b.*--cov=vibey\b.*--cov-branch", gates), (
-        "the `gates` job no longer runs the suite with `--cov=vibey --cov-branch`: the layer "
-        "floors below read that one data file."
+    shards = "\n".join(_commands("tests"))
+    assert re.search(r"pytest\b.*--cov=vibey\b.*--cov-branch", shards), (
+        "the `tests` shards no longer run the suite with `--cov=vibey --cov-branch`: the layer "
+        "floors below read their combined data."
     )
+    assert "coverage combine" in "\n".join(_commands("gates"))
 
 
 @pytest.mark.parametrize("layer", FLOORED_LAYERS)
@@ -130,7 +131,7 @@ def test_every_declared_coverage_floor_is_a_hundred_percent() -> None:
 
 def test_the_jobs_install_the_floor_interpreter() -> None:
     floor = _requires_python_floor()
-    for job in ("lint", "gates"):
+    for job in ("lint", "tests", "gates"):
         installed = [
             c for c in _commands(job) + [str(s.get("with", "")) for s in _jobs()[job]["steps"]]
         ]

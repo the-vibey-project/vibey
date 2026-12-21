@@ -48,6 +48,7 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "python-compatibility": ("uv-lock", "lint"),
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
+    "image-arm64": ("lint",),
     "cluster-smoke": ("lint",),
     "chart": (),
 }
@@ -60,6 +61,9 @@ ALWAYS_JOBS = {"ci-result"}
 # skip on a `schedule` whose tip is the last green nightly's, and `nightly-report` runs on a
 # `schedule` alone.
 NIGHTLY_GUARDED_JOBS = {"lint", "nightly-report"}
+# The suite's two jobs read the plan for the gate level and the narrowing, not for areas; their
+# `if:`s are pinned in tests/meta/test_gate_ladder.py (ADR-0120).
+LADDER_JOBS = {"tests", "gates"}
 PLAN_OUTPUTS = (
     "areas",
     "full",
@@ -466,7 +470,7 @@ def test_the_default_matrix_literals_are_what_the_cli_prints_for_the_full_tier()
 
 def test_exactly_the_area_jobs_have_an_if_and_the_always_jobs_keep_theirs() -> None:
     with_if = {job for job, spec in _jobs().items() if "if" in spec}
-    expected = set(AREA_JOBS) | ALWAYS_JOBS | NIGHTLY_GUARDED_JOBS
+    expected = set(AREA_JOBS) | ALWAYS_JOBS | NIGHTLY_GUARDED_JOBS | LADDER_JOBS
     assert with_if == expected, sorted(with_if ^ expected)
     assert _jobs()["ci-result"]["if"] == "always()"
 
@@ -569,11 +573,12 @@ def test_a_failed_uv_lock_or_lint_or_a_cancellation_still_skips(job: str) -> Non
 # ------------------------------------------------------------------------------- the areas
 
 
-def test_gates_always_runs_and_does_not_wait_for_the_plan() -> None:
-    gates = _jobs()["gates"]
-    assert "if" not in gates
-    assert "plan" not in _needs("gates")
-    assert _needs("gates") == ["uv-lock", "lint"]
+def test_gates_is_never_skipped_by_the_plan() -> None:
+    # It reads the plan's outputs, so it waits for it, but only `uv-lock`, `lint` and a
+    # cancellation may skip it: a failed or skipped plan leaves it running on the defaults.
+    assert "plan" in _needs("gates")
+    assert "needs.plan.outputs" not in _if_text("gates")
+    assert "needs.plan.result" not in _if_text("gates")
 
 
 # --- the truth table: a job runs when, and only when, ci-areas.toml says its area changed --------
@@ -690,6 +695,7 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         "postgres-compatibility",
         "python-compatibility",
         "image",
+        "image-arm64",
         "cluster-smoke",
         "chart",
     }
@@ -742,7 +748,9 @@ def test_the_required_names_that_ci_produces_are_plain_job_names() -> None:
     for ruleset, names in _required_checks().items():
         for name in names:
             if name == "gates":
-                assert "gates" in jobs and "name" not in jobs["gates"]
+                # Named by level (ADR-0120): exactly `gates` wherever a ruleset asks for it. An
+                # unexpanded template matches no required check, which blocks rather than passes.
+                assert jobs["gates"]["name"].endswith("|| 'gates' }}")
             elif name in ci_names:
                 assert "${{" not in name
                 assert "strategy" not in jobs[ci_names[name]], (

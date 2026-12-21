@@ -333,16 +333,21 @@ uv run mypy --strict src/vibey
 uv run python scripts/static_gates.py
 uv run lint-imports
 
-# What `git push` runs (tier T1, scripts/prepush_tier.py): the tests the change can affect, with
-# branch coverage on the changed lines, then lint-imports and mypy where Python changed. Not the
-# eight floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` forces the full tier. The
+# The gate ladder (ADR-0120, sub-doctrine 9.m): `[gates]` in .vibey-gh.toml declares five levels,
+# each holding the one below: commit < push < PR into a feature branch < PR into develop < PR into
+# main (also pushes, the nightly, dispatches). `uv run --extra dev vibey-gh gates list` shows them.
+#
+# What `git push` runs (level `push`, scripts/prepush_tier.py): the tests the change can affect, with
+# branch coverage on the changed lines, beside lint-imports, mypy and the commit-level checks. Not the
+# eight floors, bandit or pip-audit. `VIBEY_PREPUSH_FULL=1 git push` runs the release level. The
 # affected-tests map it reads is built once with `uv run --extra dev vibey-gh test-impact build`;
 # without one the selection is the full suite. After editing a file under src/vibey/, run
 # `uv run --extra dev vibey-gh cover-changed --files <file>` and cover what it prints.
-# CI job `gates`: the test run, the per-layer 100% gates (Gate 4), bandit and pip-audit
-# (services: postgres:17 and rabbitmq; the broker tests skip without it). A pull request into
-# develop runs the selected tests and `vibey-gh cover-changed` instead of the coverage lines below when
-# the selection can narrow its change (any doubt runs them); everything else runs them.
+# CI: the suite runs split over the `Test shard i/4` jobs (`VIBEY_SHARD`); job `gates` combines their
+# coverage and runs the per-layer 100% gates (Gate 4), the diff-coverage gate, bandit and pip-audit.
+# Below the release level a pull request whose change the selection can narrow runs the selected
+# tests in `gates` instead (any doubt runs everything).
+# (The test services are postgres:17 and rabbitmq; the broker tests skip without it.)
 # Single test run with coverage, then per-layer 100% gates
 uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report=
 uv run coverage report --include='src/vibey/domain/*' --fail-under=100
@@ -354,11 +359,12 @@ uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
 uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
 uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
 
-uv run bandit -q -r src/vibey
+uv run bandit -q -c pyproject.toml -r src/vibey --exclude src/vibey/infrastructure/gh,src/vibey/cli/gh,src/vibey/infrastructure/bootstrap
+uv run bandit -q -c pyproject.toml -ll -s B101,B404,B603,B607 -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 uv run pip-audit --skip-editable
 
-# CI job `python-compatibility` (Python 3.13 and 3.14; the `gates` job above is 3.12): the whole
-# suite, once per version, no coverage floors
+# CI job `python-compatibility` (Python 3.13 and 3.14; the shards above are 3.12): the whole
+# suite, once per version in three shards, no coverage floors
 uv sync --extra dev --python 3.13
 uv run --python 3.13 pytest -q -p no:cacheprovider
 
@@ -370,11 +376,13 @@ uv run python scripts/importlinter_contracts.py check
 
 CI (`.github/workflows/ci.yml`) also runs `noloss` (the no-loss property suite
 at 10,000 examples), `postgres-compatibility` (the database suite on PostgreSQL
-14–18), `image` (amd64 and arm64 builds; each `Image contract - …`
+14–18), `image` and `image-arm64` (each `Image contract - …`
 step asserts one claim the Dockerfile makes), `chart` (Helm lint and golden
 render of every profile) and `cluster-smoke` (Helm install on minikube; each
 `Contract - …` step asserts one cluster behaviour). `python-compatibility` runs the
-whole suite on Python 3.13 and 3.14. `docs` builds the site with
+whole suite on Python 3.13 and 3.14. A pull request into a feature branch runs `uv-lock`,
+`plan`, `lint`, the suite and `gates` only (published as `gates (feature)` and `CI result (feature)`,
+so they satisfy no protected branch), and `retarget.yml` reruns CI when a base moves. `docs` builds the site with
 `properdocs build --strict`, and `ci-result` ("CI result") fails unless every job
 succeeded or was skipped. The develop ruleset requires `gates`, `Lint and static gates`,
 `No-loss property suite (10,000 examples)`, `No skip markers`
@@ -408,7 +416,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (119 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (120 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

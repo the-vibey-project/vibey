@@ -4,8 +4,13 @@ name: CI
 on:
   push:
     branches: [main, develop]
+  # Every base, not only the permanent branches: a pull request into a feature branch earns
+  # the `feature` level of the gate ladder (`[gates]` in .vibey-gh.toml, ADR-0120).
   pull_request:
-    branches: [main, develop]
+  # `retarget.yml` dispatches this when a pull request is moved onto another base: GitHub
+  # starts no `pull_request` run for that, and the lighter run's green checks would stand.
+  # A dispatch earns the top level.
+  workflow_dispatch:
   # A merge queue asks these same checks about the MERGED group, not about any one
   # branch, and it only ever sees checks that a `merge_group` event starts. Without this
   # line every queued pull request waits for `gates` to report on a run that was never
@@ -96,6 +101,10 @@ jobs:
       actions: read
       contents: read
     outputs:
+      level: ${{ steps.cli.outputs.level || steps.defaults.outputs.level }}
+      narrow: ${{ steps.select.outputs.narrow || steps.defaults.outputs.narrow }}
+      test_shards: ${{ steps.cli.outputs.test_shards || steps.defaults.outputs.test_shards }}
+      compat_shards: ${{ steps.cli.outputs.compat_shards || steps.defaults.outputs.compat_shards }}
       areas: ${{ steps.cli.outputs.areas || steps.defaults.outputs.areas }}
       full: ${{ steps.cli.outputs.full || steps.defaults.outputs.full }}
       tier: ${{ steps.cli.outputs.tier || steps.defaults.outputs.tier }}
@@ -116,6 +125,10 @@ jobs:
           # to `vibey-gh ci-matrix --job <job> --tier full` by tests/meta/test_ci_tiers_keep_every_row.py.
           cat >> "$GITHUB_OUTPUT" <<'MATRICES'
           postgres_matrix={"include":[{"postgres":14},{"postgres":15},{"postgres":16},{"postgres":17},{"postgres":18}]}
+          level=release
+          narrow=false
+          test_shards=["1/4","2/4","3/4","4/4"]
+          compat_shards=["1/3","2/3","3/3"]
           MATRICES
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -205,6 +218,8 @@ jobs:
             cat "$err" >&2
             exit 1
           fi
+          # The gate level this run earns and the shards the suite splits into (ADR-0120).
+          vibey-gh gates level --event "$EVENT_NAME" --base-ref "${PR_BASE_REF:-}" >> "$out"
           cat "$out" >> "$GITHUB_OUTPUT"
           {
             echo "### CI plan"
@@ -221,6 +236,45 @@ jobs:
             echo "Reasons:"
             echo '```'
             cat "$err"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # THE TEST TIERS (ADR-0023 amended 2026-12-19, ADR-0120). Below the release level a pull
+      # request runs the tests its change can affect and the diff-coverage gate, not the whole
+      # suite and the floors. A doubt is never a narrowing: a changed pyproject, workflow,
+      # conftest, migration or lock file, or a file the map has never seen, answers FULL, and
+      # `narrow` stays 'false' when this step does not run or cannot read the answer.
+      #
+      # The map is a cache of the last full run on develop (saved by `gates`). Its key never matches, so
+      # the newest `test-impact-` entry of the default branch is the one restored; with none, the
+      # selection is FULL and this job runs everything.
+      - name: Restore the affected-tests map
+        if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .vibey/test-impact.json
+          key: test-impact-never-an-exact-match
+          restore-keys: |
+            test-impact-
+
+      - name: Select the affected tests (T2)
+        id: select
+        if: github.event_name == 'pull_request' && (steps.cli.outputs.level == 'feature' || steps.cli.outputs.level == 'integration')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set +e
+          vibey-gh test-impact select --base "$BASE_SHA" --json > "$RUNNER_TEMP/select.json" 2> "$RUNNER_TEMP/select.err"
+          cat "$RUNNER_TEMP/select.err"
+          full="$(python3 -c "import json,sys; print(str(json.load(open(sys.argv[1]))['full']).lower())" "$RUNNER_TEMP/select.json" 2>/dev/null)"
+          # Anything but a readable 'false' is a doubt, and a doubt is the full tier.
+          if [ "$full" = "false" ]; then echo "narrow=true" >> "$GITHUB_OUTPUT"; else echo "narrow=false" >> "$GITHUB_OUTPUT"; fi
+          {
+            echo "### Test tier"
+            echo
+            if [ "$full" = "false" ]; then echo "T2: the affected tests and the diff-coverage gate."; else echo "T3: the full suite and the four 100% floors."; fi
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/select.err"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -327,10 +381,20 @@ jobs:
       - name: Gate 5 - lint-imports (onion contract)
         run: uv run lint-imports
 
-  gates:
-    needs: [uv-lock, lint]
+  # The whole suite, split over runners (`[gates] test_shards`, tests/conftest.py's
+  # `VIBEY_SHARD`), for every run that cannot narrow. Each shard records its own coverage;
+  # `gates` combines them and holds the floors, so the split changes where a test runs and
+  # nothing about what is proved.
+  tests:
+    name: Test shard ${{ matrix.shard }}
+    needs: [plan, uv-lock, lint]
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.narrow != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]') }}
     services:
       postgres:
         image: postgres:17
@@ -375,6 +439,7 @@ jobs:
           # The paper's history figures are recomputed from the full log at their pinned
           # revision (tests/meta/test_paper_figures.py); a shallow clone cannot check them.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
@@ -399,112 +464,210 @@ jobs:
       - name: Install the TypeScript compiler
         run: npm ci
 
-      # THE TEST TIERS (docs/plans/test-tiers.md, ADR-0023 amended 2026-12-19). `gates` always
-      # runs and always reports, so its name stays a valid required check; what narrows is the
-      # work behind it, and only for a pull request into develop:
-      #
-      #   T2  a pull request into develop whose change the affected-tests selection can narrow runs
-      #       the selected tests and the diff-coverage gate (every changed line and branch covered),
-      #       not the whole suite and the four layer floors;
-      #   T3  everything else runs the full suite and the four 100% floors: a push to develop or
-      #       main, the merge queue, the nightly, a dispatch, a pull request into main, and a pull
-      #       request whose selection answers FULL (a doubt is never a narrowing: a changed
-      #       pyproject, workflow, conftest, migration, lock file, or any file the map has never
-      #       seen). The full run on develop also builds the map the next pull request reads.
-      #
-      # Fail safe by construction: the T2 steps run only when `narrow` is exactly 'true', and the
-      # T3 steps run whenever it is anything else, including absent (a failed or skipped select).
-      - name: Decide the test tier
-        id: tier
+      # A push to develop or the nightly records which test executed each line (`--cov-context=test`),
+      # so the run that proves the floors also feeds the affected-tests map.
+      - name: Run test suite with coverage
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$BASE_REF" = "develop" ]; then
-            echo "t2=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "t2=false" >> "$GITHUB_OUTPUT"
-          fi
+          VIBEY_SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
+          COVERAGE_CONTEXT: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && '--cov-context=test' || '' }}
+        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
 
-      # The map is a cache of the last full run on develop (saved below). Its key never matches, so
-      # the newest `test-impact-` entry of the default branch is the one restored; with none, the
-      # selection is FULL and this job runs everything.
-      - name: Restore the affected-tests map
-        if: steps.tier.outputs.t2 == 'true'
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      - name: Hand the shard's coverage to `gates`
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          path: .vibey/test-impact.json
-          key: test-impact-never-an-exact-match
-          restore-keys: |
-            test-impact-
+          name: coverage-shard-${{ strategy.job-index }}
+          path: .coverage.shard-${{ strategy.job-index }}
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
 
-      - name: Select the affected tests (T2)
-        id: select
-        if: steps.tier.outputs.t2 == 'true'
+      - name: Keep the Hypothesis examples of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hypothesis-examples-tests-${{ strategy.job-index }}
+          path: .hypothesis
+          retention-days: 7
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # The required check of the suite. It runs the narrowed selection itself, or combines the
+  # shards' coverage and holds the floors over it.
+  gates:
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'gates (feature)' || 'gates' }}
+    needs: [plan, uv-lock, lint, tests]
+    # `!cancelled()` so that a failed or skipped shard cannot skip this: a skipped required
+    # check passes. The first step turns a lost shard into a failure.
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          # scram-sha-256 for every connection, local and remote -- never trust,
+          # never md5 (sub-doctrine 10.j, ADR-0061).
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # The chart's own broker, pinned by the same digest (values.yaml), so the queue
+      # reaper's broker tests run against what ships (ADR-0056, #1108 review):
+      # tests/infrastructure/bus/test_rabbitmq_live.py skips without it.
+      rabbitmq:
+        image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
+        env:
+          RABBITMQ_DEFAULT_USER: vibey
+          RABBITMQ_DEFAULT_PASS: vibey
+        ports:
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_running"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 30
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+      VIBEY_TEST_RABBITMQ_URL: http://localhost:15672
+      VIBEY_TEST_RABBITMQ_USER: vibey
+      VIBEY_TEST_RABBITMQ_PASSWORD: vibey
+    steps:
+      # FIRST, and fail closed: a shard that failed, timed out or never ran must turn this
+      # required check red. Only a narrowed run may see the shards skipped.
+      - name: Require the test shards
+        env:
+          NARROW: ${{ needs.plan.outputs.narrow }}
+          TESTS_RESULT: ${{ needs.tests.result }}
         run: |
-          set +e
-          uv run vibey-gh test-impact select --base "$BASE_SHA" --json > "$RUNNER_TEMP/select.json" 2> "$RUNNER_TEMP/select.err"
-          cat "$RUNNER_TEMP/select.err"
-          full="$(python3 -c "import json,sys; print(str(json.load(open(sys.argv[1]))['full']).lower())" "$RUNNER_TEMP/select.json" 2>/dev/null)"
-          # Anything but a readable 'false' is a doubt, and a doubt is the full tier.
-          if [ "$full" = "false" ]; then echo "narrow=true" >> "$GITHUB_OUTPUT"; else echo "narrow=false" >> "$GITHUB_OUTPUT"; fi
-          {
-            echo "### Test tier"
-            echo
-            if [ "$full" = "false" ]; then echo "T2: the affected tests and the diff-coverage gate."; else echo "T3: the full suite and the four 100% floors."; fi
-            echo
-            echo '```'
-            cat "$RUNNER_TEMP/select.err"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TESTS_RESULT" = "success" ]; then exit 0; fi
+          if [ "$NARROW" = "true" ] && [ "$TESTS_RESULT" = "skipped" ]; then exit 0; fi
+          echo "::error::the test shards ended '$TESTS_RESULT' and this run did not narrow"
+          exit 1
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The paper's history figures are recomputed from the full log at their pinned
+          # revision (tests/meta/test_paper_figures.py); a shallow clone cannot check them.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      # TypeScript is the only authored JavaScript (sub-doctrine 9.f): the committed `.js` the
+      # sites and Expo need is compiled from it, and tests/meta/test_typescript_artifacts.py
+      # recompiles it here. With no compiler that test fails in CI rather than skipping.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
 
       - name: Affected tests and diff coverage (T2)
-        if: steps.select.outputs.narrow == 'true'
+        if: needs.plan.outputs.narrow == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: uv run vibey-gh cover-changed --base "$BASE_SHA" --run-selection
 
-      # A push to develop or the nightly records which test executed each line (`--cov-context=test`),
-      # so the run that proves the floors also feeds the map; the floors read the same data.
-      - name: Run test suite with coverage
-        if: steps.select.outputs.narrow != 'true'
+      - name: Fetch every shard's coverage
+        if: needs.plan.outputs.narrow != 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-shard-*
+          merge-multiple: true
+
+      # The floors judge the whole suite's data, so a missing shard is an error, never a
+      # smaller number to judge.
+      - name: Combine the shards' coverage
+        if: needs.plan.outputs.narrow != 'true'
         env:
-          COVERAGE_CONTEXT: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && '--cov-context=test' || '' }}
-        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+          SHARDS: ${{ needs.plan.outputs.test_shards || '["1/4","2/4","3/4","4/4"]' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+
+          want = len(json.loads(os.environ["SHARDS"]))
+          found = sorted(glob.glob(".coverage.shard-*"))
+          print(f"coverage data: {found}")
+          if len(found) != want:
+              sys.exit(f"{len(found)} coverage files for {want} shards")
+          PY
+          uv run coverage combine
 
       - name: Gate 4a - pytest domain layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/domain/*' --fail-under=100
 
       - name: Gate 4b - pytest application layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/application/*' --fail-under=100
 
       - name: Gate 4c - pytest infrastructure layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/infrastructure/*' --fail-under=100
 
       - name: Gate 4d - pytest CLI layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/cli/*' --fail-under=100
 
       - name: Gate 4e - pytest capabilities layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/capabilities/*' --fail-under=100
 
       - name: Gate 4f - pytest JSON-RPC layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/jsonrpc/*' --fail-under=100
 
       - name: Gate 4g - pytest MCP layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/mcp/*' --fail-under=100
 
       - name: Gate 4h - pytest bootstrap (composition roots) layer (100% coverage)
-        if: steps.select.outputs.narrow != 'true'
+        if: needs.plan.outputs.narrow != 'true'
         run: uv run coverage report --include='src/vibey/bootstrap/*' --fail-under=100
+
+      # The floors skip `tui/`, so a full run still judges the changed lines and branches,
+      # from the same data: the level above holds everything the level below does.
+      # The promotion's lines were each judged on their own pull request into develop; its diff
+      # against main is that history, not a change. Every other pull request is judged.
+      - name: Diff coverage of the full run (T3)
+        if: needs.plan.outputs.narrow != 'true' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE_REF" = main ] && [ "$HEAD_REF" = develop ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "promotion: every line was judged on its pull request into develop"
+            exit 0
+          fi
+          uv run vibey-gh cover-changed --base "$BASE_SHA" --data .coverage
 
       # The map of what the full run just proved, for the next pull request's T2. Develop's own
       # push and the nightly only: a pull request's run is never the source of a map.
@@ -520,6 +683,7 @@ jobs:
           key: test-impact-${{ github.sha }}
 
       - name: Gate 6 - bandit
+        if: needs.plan.outputs.level != 'feature'
         # The engine at every severity; the gh and bootstrap contexts keep the posture their
         # tenants declared (medium and up, `[tool.bandit]` skips) -- ADR-0116, 9.g.
         run: |
@@ -529,6 +693,7 @@ jobs:
             -r src/vibey/infrastructure/gh src/vibey/cli/gh src/vibey/infrastructure/bootstrap
 
       - name: Gate 7 - pip-audit
+        if: needs.plan.outputs.level != 'feature'
         # The workspace contains editable unpublished packages; audit the
         # resolvable third-party environment without querying PyPI for them.
         run: uv run pip-audit --skip-editable
@@ -557,7 +722,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -615,7 +780,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.postgres_any != 'false' }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && needs.plan.outputs.postgres_any != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The rows, with the reasons each is what it is (declared in .github/ci-matrices.toml):
@@ -678,7 +843,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'docs')) }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'docs')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -698,22 +863,16 @@ jobs:
         run: properdocs build --strict --site-dir "$RUNNER_TEMP/docs-site"
 
   image:
-    name: Container image (amd64 + arm64)
+    name: Container image (amd64)
     needs: [plan, lint]
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      # arm64 is built under emulation. Slower than a native runner, but
-      # the alternative is discovering on a customer's Graviton node that
-      # the image was never built for it.
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -842,8 +1001,23 @@ jobs:
             exit $status
           '
 
-      # Built last: under emulation this is the slow half, and there is no
-      # point paying for it when the amd64 contracts already failed.
+  # arm64 on an arm64 runner, beside the amd64 job rather than after it under emulation:
+  # the alternative to building it at all is discovering on a customer's Graviton node that
+  # the image was never built for it.
+  image-arm64:
+    name: Container image (arm64)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
       - name: Build arm64
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -852,10 +1026,10 @@ jobs:
           platforms: linux/arm64
           push: false
           tags: vibey:ci-arm64
-          cache-from: type=gha
+          cache-from: type=gha,scope=arm64
           # The image remains valid when GitHub's cache service evicts a layer while
           # exporting it; cache acceleration is optional, image correctness is not.
-          cache-to: type=gha,mode=max,ignore-error=true
+          cache-to: type=gha,scope=arm64,mode=max,ignore-error=true
 
   # Render-only, so it needs neither a cluster nor the image: it lints the chart
   # and compares its render under every profile in deploy/helm/golden/render.sh
@@ -866,7 +1040,7 @@ jobs:
     name: Helm chart lint and golden render
     needs: [plan]
     # As the other jobs that read the plan: `!cancelled()` and an `!= 'false'` test, so only the diff skips it.
-    if: ${{ !cancelled() && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -888,7 +1062,7 @@ jobs:
     # Skipped by the diff, never by the plan: `!cancelled()` replaces the implicit `success()` so a
     # failed, timed-out or cancelled `plan` cannot skip this job, and the named results keep a failed
     # `uv-lock` or `lint` skipping it. An absent or empty output runs it (`!= 'false'` fails open).
-    if: ${{ !cancelled() && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python') || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'deploy')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -1143,16 +1317,17 @@ jobs:
   # 3.13 and 3.14 in the old `tools` matrix; the one package carries the same three, the suite
   # itself on the two newer ones (the `gates` job above is 3.12 with the coverage floors).
   python-compatibility:
-    name: Python ${{ matrix.python }} compatibility
+    name: Python ${{ matrix.python }} compatibility (${{ matrix.shard }})
     needs: [plan, uv-lock, lint]
     # Skipped by the diff, never by the plan (see `docs` above).
-    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python: ["3.13", "3.14"]
+        shard: ${{ fromJSON(needs.plan.outputs.compat_shards || '["1/3","2/3","3/3"]') }}
     services:
       postgres:
         image: postgres:17
@@ -1197,21 +1372,27 @@ jobs:
         run: npm ci
 
       - name: Run the suite on Python ${{ matrix.python }}
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
         run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
 
   ci-result:
-    name: CI result
+    # Check runs belong to the commit, not the pull request. A feature-level run publishes under
+    # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
+    name: ${{ needs.plan.outputs.level == 'feature' && 'CI result (feature)' || 'CI result' }}
     if: always()
     needs:
       - plan
       - uv-lock
       - lint
+      - tests
       - gates
       - noloss
       - postgres-compatibility
       - python-compatibility
       - docs
       - image
+      - image-arm64
       - chart
       - cluster-smoke
     runs-on: ubuntu-latest

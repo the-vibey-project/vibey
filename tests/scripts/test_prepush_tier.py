@@ -10,7 +10,11 @@ from pathlib import Path
 import pytest
 
 from scripts import prepush_tier as pt
-from scripts.interfaces.prepush_tier_interface import TierResult, TierRunnerInterface
+from scripts.interfaces.prepush_tier_interface import (
+    TierResult,
+    TierRunnerInterface,
+    TierStep,
+)
 
 Handler = Callable[[list[str]], TierResult]
 
@@ -107,8 +111,12 @@ def test_an_unreadable_selection_is_none(tmp_path: Path) -> None:
     assert tier(tmp_path, Garbled()).select("origin/develop") is None
 
 
-def names(plan: list[tuple[str, list[str]]]) -> list[str]:
-    return [name for name, _ in plan]
+def names(plan: Sequence[TierStep]) -> list[str]:
+    return [step.name for step in plan]
+
+
+# The push level holds the commit level again, so these three run on every push.
+ALWAYS = ["ruff-check", "ruff-format", "secret-scan"]
 
 
 def test_a_domain_only_push_runs_the_import_linter_mypy_and_the_affected_tests(
@@ -117,73 +125,103 @@ def test_a_domain_only_push_runs_the_import_linter_mypy_and_the_affected_tests(
     plan = tier(tmp_path, Scripted()).steps(
         "origin/develop", selection(["src/vibey/domain/rotation.py"])
     )
-    assert names(plan) == [
-        "import-linter onion contract",
-        "mypy --strict src/vibey",
-        "affected tests and changed-line coverage",
-    ]
-    assert plan[-1][1][-4:] == ["cover-changed", "--base", "origin/develop", "--run-selection"]
+    assert names(plan) == [*ALWAYS, "import-contract", "mypy", "affected-tests"]
+    assert plan[-1].argv[-4:] == ("cover-changed", "--base", "origin/develop", "--run-selection")
+    assert {step.wave for step in plan} == {0}, "nothing waits: the checks run beside the tests"
 
 
-def test_no_whole_layer_floor_bandit_or_pip_audit_in_the_push_tier(tmp_path: Path) -> None:
+def test_no_whole_layer_floor_bandit_or_pip_audit_in_the_push_level(tmp_path: Path) -> None:
     plan = tier(tmp_path, Scripted()).steps("origin/develop", selection(["pyproject.toml"]))
-    flat = " ".join(" ".join(argv) for _, argv in plan)
+    flat = " ".join(" ".join(step.argv) for step in plan)
     for gone in ("bandit", "pip-audit", "coverage report", "--cov=vibey"):
         assert gone not in flat
 
 
 def test_a_script_change_runs_the_other_declared_trees_not_mypy_of_vibey(tmp_path: Path) -> None:
     plan = tier(tmp_path, Scripted()).steps("origin/develop", selection(["scripts/a.py"]))
-    assert names(plan) == [
-        "import-linter onion contract",
-        "mypy --strict on the other declared trees",
-        "affected tests and changed-line coverage",
-    ]
+    assert names(plan) == [*ALWAYS, "import-contract", "mypy-other-trees", "affected-tests"]
 
 
 def test_a_doc_only_push_still_runs_the_selection(tmp_path: Path) -> None:
     plan = tier(tmp_path, Scripted()).steps("origin/develop", selection(["docs/x.md"]))
-    assert names(plan) == [
-        "import-linter onion contract",
-        "affected tests and changed-line coverage",
-    ]
+    assert names(plan) == [*ALWAYS, "import-contract", "affected-tests"]
 
 
 def test_an_unreadable_selection_runs_every_static_gate(tmp_path: Path) -> None:
     plan = tier(tmp_path, Scripted()).steps("origin/develop", None)
-    assert "mypy --strict src/vibey" in names(plan)
-    assert "mypy --strict on the other declared trees" in names(plan)
+    assert {"mypy", "mypy-other-trees"} <= set(names(plan))
 
 
-def test_the_force_variable_runs_the_old_full_pre_push(tmp_path: Path) -> None:
+def test_the_force_variable_runs_the_release_level_with_all_eight_floors(tmp_path: Path) -> None:
     runner = Scripted()
     assert tier(tmp_path, runner, {pt.FORCE_ENV: "1"}).run() == 0
     flat = runner.commands()
     assert not any("select" in command for command in flat)
-    for layer in pt.LAYERS:
+    for layer in (
+        "domain",
+        "application",
+        "infrastructure",
+        "cli",
+        "capabilities",
+        "jsonrpc",
+        "mcp",
+        "bootstrap",
+    ):
         assert any(f"--include=src/vibey/{layer}/*" in command for command in flat)
     assert any("bandit" in command for command in flat)
     assert any("pip-audit" in command for command in flat)
+    assert any("--cov=vibey" in command for command in flat)
+    assert not any("--run-selection" in command for command in flat), "the full suite covers it"
+    assert any("--data .coverage" in command for command in flat)
+
+
+def test_the_floors_wait_for_the_suite_that_feeds_them(tmp_path: Path) -> None:
+    plan = tier(tmp_path, Scripted(), {pt.FORCE_ENV: "1"}).steps("origin/develop", None)
+    wave = {step.name: step.wave for step in plan}
+    assert wave["full-suite"] == 0
+    assert wave["layer-floors (1/8)"] == 1
+    assert wave["diff-coverage-full-run"] == 1
+
+
+def test_a_missing_base_skips_only_the_checks_that_diff_against_it(tmp_path: Path) -> None:
+    plan = tier(tmp_path, Scripted()).steps(None, None)
+    assert "full-suite" in names(plan)
+    assert "diff-coverage-full-run" not in names(plan)
 
 
 @pytest.mark.parametrize("value", ["", "0", "false", "no", " "])
 def test_a_false_force_value_is_not_force(tmp_path: Path, value: str) -> None:
     assert (
-        tier(tmp_path, Scripted(), {pt.FORCE_ENV: value}).steps(
-            "origin/develop", selection(["docs/x.md"])
-        )[-1][0]
-        == "affected tests and changed-line coverage"
+        tier(tmp_path, Scripted(), {pt.FORCE_ENV: value})
+        .steps("origin/develop", selection(["docs/x.md"]))[-1]
+        .name
+        == "affected-tests"
     )
 
 
-def test_the_first_failing_step_stops_the_push_and_names_the_escape(
+def test_every_failure_of_a_wave_is_reported_with_the_escape(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    runner = Scripted(selection=selection(["src/vibey/domain/x.py"]), fail="mypy")
-    assert tier(tmp_path, runner).run() == 3
-    err = capsys.readouterr().err
-    assert "mypy --strict src/vibey FAILED" in err and "VIBEY_PREPUSH_FULL=1" in err
-    assert not any("cover-changed" in command for command in runner.commands())
+    class Two(Scripted):
+        def run(self, argv: Sequence[str], *, capture: bool = False) -> TierResult:
+            if "mypy" in argv:
+                return TierResult(3, "a type error")
+            if "lint-imports" in argv:
+                return TierResult(2, "a broken contract")
+            return super().run(argv, capture=capture)
+
+    runner = Two(selection=selection(["src/vibey/domain/x.py"]))
+    assert tier(tmp_path, runner).run() == 2
+    captured = capsys.readouterr()
+    assert "mypy FAILED" in captured.err and "import-contract FAILED" in captured.err
+    assert "VIBEY_PREPUSH_FULL=1" in captured.err
+    assert "a type error" in captured.out and "a broken contract" in captured.out
+
+
+def test_a_failed_wave_stops_the_ones_that_wait_for_it(tmp_path: Path) -> None:
+    runner = Scripted(fail="--cov=vibey")
+    assert tier(tmp_path, runner, {pt.FORCE_ENV: "1"}).run() == 3
+    assert not any("coverage report" in command for command in runner.commands())
 
 
 def test_a_signal_exit_is_still_a_failure(tmp_path: Path) -> None:
@@ -252,9 +290,5 @@ def test_a_push_inside_a_former_tenant_context_is_gated_like_any_other_source(
             ]
         ),
     )
-    assert names(plan) == [
-        "import-linter onion contract",
-        "mypy --strict src/vibey",
-        "affected tests and changed-line coverage",
-    ]
+    assert names(plan) == [*ALWAYS, "import-contract", "mypy", "affected-tests"]
     assert not any(n.startswith("tenant ") for n in names(plan))

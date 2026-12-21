@@ -14,6 +14,9 @@ are executable, and which are excluded by a pragma, is coverage.py's answer, nev
 module's: `coverage json` already applies the project's `exclude_lines`, so a
 `# pragma: no cover` the repository uses is honoured here exactly as in its own gates.
 
+`--data FILE` judges the changed lines against coverage that a run already recorded, and runs
+nothing: the release level's diff gate over the full suite's data.
+
 `--files` is the editor-hook form: only those files, only the tests mapped to them, none of
 the always-run meta tests, and no whole-layer report. The tests run under the project's own
 pytest configuration, so its parallelism (`-n auto`) is the project's choice.
@@ -74,6 +77,7 @@ class CoverChangedCommand(CoverChangedCommandInterface):
         files: Sequence[str] | None,
         fmt: str,
         run_selection: bool = False,
+        data: Path | None = None,
     ) -> int:
         wiring = self._wiring
         try:
@@ -81,6 +85,8 @@ class CoverChangedCommand(CoverChangedCommandInterface):
         except GitError as exc:
             return self._finish(ImpactReport(False, message=str(exc)), fmt, 2)
         selection = wiring.planner.plan(base=base, only=files, always=files is None)
+        if data is not None:
+            return self._judge(lines, selection, data, fmt)
         if not lines:
             if run_selection:
                 return self._run_only(selection, fmt)
@@ -122,12 +128,40 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             print(self._wiring.tail(ran), file=sys.stderr)
             message = f"the selected tests failed (pytest exit {ran.returncode})"
             return self._finish(ImpactReport(False, selection=selection, message=message), fmt, 1)
+        return self._report(lines, selection, data, work, fmt)
+
+    def _report(
+        self,
+        lines: Mapping[str, frozenset[int]],
+        selection: Selection,
+        data: Path,
+        work: Path,
+        fmt: str,
+    ) -> int:
         try:
             measured = self._measured(data, work / "coverage.json")
         except ImpactMapError as exc:
             return self._finish(ImpactReport(False, selection=selection, message=str(exc)), fmt, 2)
         report = self._evaluate(lines, measured, selection)
         return self._finish(report, fmt, 0 if report.ok else (1 if report.uncovered else 2))
+
+    def _judge(
+        self, lines: Mapping[str, frozenset[int]], selection: Selection, data: Path, fmt: str
+    ) -> int:
+        """`--data`: the tests already ran (the full suite); only the changed lines are judged."""
+        if not lines:
+            return self._finish(ImpactReport(True, message="no changed source lines"), fmt, 0)
+        source = self._wiring.root / data
+        if not source.is_file():
+            message = f"there is no coverage data at {data}"
+            return self._finish(ImpactReport(False, message=message), fmt, 2)
+        work = self._wiring.root / CoverChangedCommand.WORK_DIR
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        try:
+            return self._report(lines, selection, source, work, fmt)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
 
     # ------------------------------------------------------------------ what changed
 
@@ -290,6 +324,11 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             help="with no changed source line to judge, still run the selected tests (a hook or "
             "a required check must never pass having run nothing)",
         )
+        parser.add_argument(
+            "--data",
+            type=Path,
+            help="judge against this coverage data file (a run that already happened); run no tests",
+        )
         parser.add_argument("--json", action="store_true", help="one JSON object")
         parser.add_argument("--checkout", type=Path, help="the repository root (default: here)")
         parser.add_argument("--config", type=Path, help="the policy file")
@@ -311,4 +350,5 @@ class CoverChangedCommand(CoverChangedCommandInterface):
             files=args.files,
             fmt=fmt,
             run_selection=args.run_selection,
+            data=args.data,
         )
