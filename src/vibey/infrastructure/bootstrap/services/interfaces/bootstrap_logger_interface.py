@@ -33,7 +33,6 @@ class BootstrapLoggerInterface(Protocol):
         Args:
             level: Logging level (DEBUG, INFO, WARNING, ERROR)
         """
-        pass
 
     @classmethod
     def is_bootstrap_configured(cls) -> bool:
@@ -43,7 +42,6 @@ class BootstrapLoggerInterface(Protocol):
         Returns:
             True if bootstrap logging is configured, False otherwise
         """
-        pass
 
     @classmethod
     def create_logger(cls, name: str) -> logging.Logger:
@@ -56,4 +54,3 @@ class BootstrapLoggerInterface(Protocol):
         Returns:
             Configured logger ready for use
         """
-        pass

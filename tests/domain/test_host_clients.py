@@ -973,3 +973,19 @@ def test_a_project_toml_entry_spelt_out_of_reach_is_refused_never_half_written()
     quoted = '[mcp_servers."vibey"]\ncommand = "/old/vibey"\nargs = ["mcp"]\nenv = { A = "1" }\n'
     with pytest.raises(HostClientError, match="cannot rewrite safely"):
         _project_toml_plan(quoted)
+
+
+def test_host_clients_use_the_clients_they_are_given() -> None:
+    only = HostClients().all()[:1]
+    registry = HostClients(only)
+    assert registry.all() == only
+    assert registry.by_id(only[0].client_id) is only[0]
+
+
+def test_skills_folder_defaults_to_the_no_homes_layout() -> None:
+    claude = HostClients().by_id("claude_code")
+    assert claude is not None
+    assert claude.skills_folder(home_dir="/h") == claude.skills_folder(
+        home_dir="/h", homes=HostClients.no_homes()
+    )
+    assert claude.skills_folder(home_dir="/h") is not None

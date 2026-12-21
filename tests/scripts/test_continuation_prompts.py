@@ -95,8 +95,8 @@ class FakeRunner:
 
     def run(self, command: str, timeout_s: float) -> tuple[int, str]:
         self.calls.append(command)
-        if "-m vibey.cli.gh" in command:
-            sub = command.split("-m vibey.cli.gh ", 1)[1].split()[0]
+        if "/vibey-gh " in command:
+            sub = command.split("/vibey-gh ", 1)[1].split()[0]
             return (0, "") if sub in self.commands else (2, "unknown")
         return 0, self.output
 
@@ -207,7 +207,7 @@ def test_each_vibey_gh_command_is_probed_once(tmp_path: Path) -> None:
     root = sound(tmp_path)
     runner = FakeRunner()
     prompts(root, runner).problems()
-    assert sum("vibey.cli.gh version" in c for c in runner.calls) == 1
+    assert sum("/vibey-gh version --help" in c for c in runner.calls) == 1
 
 
 def test_an_uncovered_lane_or_skill_fails_until_covered_or_exempted(tmp_path: Path) -> None:

@@ -1,20 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-import functools
 import re
-from typing import TYPE_CHECKING
 
 from vibey.domain.engine.services.branch_ownership import BranchOwnership
 from vibey.domain.engine.services.interfaces.branch_ownership_interface import (
     BranchOwnershipInterface,
 )
 from vibey.domain.engine.services.interfaces.worktree_interface import WorktreeInterface
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 
 
 class Worktree(WorktreeInterface):
@@ -68,12 +61,5 @@ short id the delivery bridge puts in its pull-request branch (`delivery/<issue>-
                 f"invalid work item id {item_id!r}: must be 1-64 chars, "
                 "lowercase alphanumeric and hyphens, starting with alphanumeric"
             )
-
-    @classmethod
-    @functools.cache
-    def _naming_seam(cls) -> Callable[..., WorktreeNaming]:
-        from vibey.domain.engine.services.worktree_naming import WorktreeNaming
-
-        return WorktreeNaming
 
     _OWNERSHIP_SEAM: type[BranchOwnershipInterface] = BranchOwnership

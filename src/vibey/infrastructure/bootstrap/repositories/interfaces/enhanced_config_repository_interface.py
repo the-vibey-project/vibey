@@ -48,7 +48,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Raises:
             ConfigurationError: If configuration access fails
         """
-        pass
 
     def get_secret_value(self, key: str, default: str | None = ...) -> str | None:
         """
@@ -67,7 +66,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Raises:
             SecretAccessError: If secret retrieval fails
         """
-        pass
 
     def get_all_values(self) -> dict[str, str]:
         """
@@ -79,7 +77,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Raises:
             ConfigurationError: If configuration access fails
         """
-        pass
 
     def load_to_environ(self) -> int:
         """
@@ -94,7 +91,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Raises:
             ConfigurationError: If loading fails
         """
-        pass
 
     def refresh(self) -> None:
         """
@@ -106,7 +102,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Raises:
             ConfigurationError: If refresh fails
         """
-        pass
 
     def get_repository_metrics(self) -> dict[str, Any]:
         """
@@ -115,7 +110,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Returns:
             Dict[str, Any]: Metrics including source counts, cache hits, etc.
         """
-        pass
 
     def is_app_config_available(self) -> bool:
         """
@@ -124,7 +118,6 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Returns:
             bool: True if App Config is accessible, False otherwise
         """
-        pass
 
     def is_key_vault_available(self) -> bool:
         """
@@ -133,4 +126,3 @@ class EnhancedConfigRepositoryInterface(Protocol):
         Returns:
             bool: True if Key Vault is accessible, False otherwise
         """
-        pass

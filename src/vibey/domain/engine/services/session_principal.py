@@ -33,8 +33,6 @@ from vibey.domain.engine.services.interfaces.session_principal_interface import 
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from vibey.domain.engine.services.session_principal_policy import SessionPrincipalPolicy
 
 
@@ -78,10 +76,5 @@ class SessionPrincipal(SessionPrincipalInterface):
         return SessionPrincipalPolicy()
 
     """The policy every hub adapter consults for a session principal. Stateless, so one serves."""
-
-    @classmethod
-    @functools.cache
-    def _seam(cls) -> Callable[..., SessionPrincipal]:
-        return SessionPrincipal
 
     """Checks, under `mypy --strict`, that the value object meets its interface."""

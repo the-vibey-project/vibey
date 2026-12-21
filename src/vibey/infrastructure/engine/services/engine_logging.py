@@ -1,12 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-import functools
 import logging
 import sys
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import structlog
 from structlog.stdlib import BoundLogger, LoggerFactory, ProcessorFormatter
@@ -16,9 +15,6 @@ from vibey.infrastructure.engine.services.credential_redactor import CredentialR
 from vibey.infrastructure.engine.services.interfaces.engine_logging_interface import (
     EngineLoggingInterface,
 )
-
-if TYPE_CHECKING:
-    from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 
 
 class EngineLogging(EngineLoggingInterface):
@@ -147,12 +143,3 @@ class EngineLogging(EngineLoggingInterface):
     def get_logger(**initial_context: Any) -> BoundLogger:
         logger: BoundLogger = structlog.get_logger(**initial_context)
         return logger
-
-    @classmethod
-    @functools.cache
-    def _conforms(cls) -> CorrelationLogContext:
-        from vibey.infrastructure.engine.services.correlation_log_context import (
-            CorrelationLogContext,
-        )
-
-        return CorrelationLogContext()

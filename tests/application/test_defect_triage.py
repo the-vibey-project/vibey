@@ -181,3 +181,9 @@ def test_the_defect_prompt_names_the_item_when_there_is_one() -> None:
     assert "signature 0123456789abcdef" in without_item.prompt
     assert "--choice requeue" in without_item.prompt
     assert "--choice abandon" in without_item.prompt
+
+
+def test_a_triage_uses_the_gate_it_is_given() -> None:
+    gate = DefectTriage.defect_gate()
+    triage = DefectTriage(history=_History(), logger=_Logger(), gate=gate)
+    assert triage._gate is gate

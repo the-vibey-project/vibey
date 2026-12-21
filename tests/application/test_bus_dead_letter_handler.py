@@ -186,3 +186,11 @@ async def test_an_unanswered_gate_is_no_answer() -> None:
     await gates.raise_gate(PROJECT, job.id, HumanGateRequest(kind="k", prompt="p"))
     outcome = await BusDeadLetterHandler(gates=gates, bus=bus, owner=OWNER).handle(job)
     assert isinstance(outcome, Park)
+
+
+def test_a_handler_uses_the_gate_it_is_given() -> None:
+    gate = BusDeadLetterHandler.bus_dead_letter_gate()
+    handler = BusDeadLetterHandler(
+        gates=FakeHumanGateRepository(), bus=RecordingBus(), owner=OWNER, gate=gate
+    )
+    assert handler._gate is gate

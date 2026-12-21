@@ -40,7 +40,6 @@ class ApplicationBootstrapInterface(Protocol):
         Raises:
             RuntimeError: If bootstrap fails in an unrecoverable way
         """
-        pass
 
     def get_config_repository(self) -> EnhancedConfigRepositoryInterface | None:
         """
@@ -49,7 +48,6 @@ class ApplicationBootstrapInterface(Protocol):
         Returns:
             The enhanced configuration repository if bootstrap is complete, None otherwise
         """
-        pass
 
     def is_bootstrap_completed(self) -> bool:
         """
@@ -58,4 +56,3 @@ class ApplicationBootstrapInterface(Protocol):
         Returns:
             True if bootstrap completed successfully, False otherwise
         """
-        pass

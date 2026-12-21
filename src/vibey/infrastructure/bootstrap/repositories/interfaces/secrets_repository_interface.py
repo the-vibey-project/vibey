@@ -39,7 +39,6 @@ class SecretsRepositoryInterface(Protocol):
         Raises:
             SecretAccessError: If secret retrieval fails
         """
-        pass
 
     def set_secret(self, secret_name: str, secret_value: str) -> bool:
         """
@@ -56,7 +55,6 @@ class SecretsRepositoryInterface(Protocol):
             SecretAccessError: If secret storage fails
             NotImplementedError: If backend doesn't support writes
         """
-        pass
 
     def delete_secret(self, secret_name: str) -> bool:
         """
@@ -72,7 +70,6 @@ class SecretsRepositoryInterface(Protocol):
             SecretAccessError: If secret deletion fails
             NotImplementedError: If backend doesn't support deletion
         """
-        pass
 
     def list_secrets(self) -> dict[str, str]:
         """
@@ -84,7 +81,6 @@ class SecretsRepositoryInterface(Protocol):
         Raises:
             SecretAccessError: If listing fails
         """
-        pass
 
     def is_available(self) -> bool:
         """
@@ -93,4 +89,3 @@ class SecretsRepositoryInterface(Protocol):
         Returns:
             bool: True if repository is accessible, False otherwise
         """
-        pass

@@ -221,3 +221,8 @@ def test_every_new_object_satisfies_its_declared_seam() -> None:
     assert isinstance(PhaseTiming.phase_distributions(), PhaseDistributionProjectionInterface)
     assert isinstance(rows[0], PhaseDistribution)
     assert isinstance(rows[0].seconds, DistributionInterface)
+
+
+def test_a_projection_uses_the_timing_it_is_given() -> None:
+    timing = PhaseTiming.phase_timing()
+    assert PhaseDistributionProjection(timing=timing)._timing is timing

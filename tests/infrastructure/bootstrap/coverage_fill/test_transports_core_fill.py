@@ -172,6 +172,13 @@ def test_app_insights_is_skipped_when_the_telemetry_module_is_unavailable(monkey
     assert Builtins.make_app_insights_handler() is None
 
 
+def test_app_insights_is_skipped_when_telemetry_flag_is_off(monkeypatch):
+    from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
+
+    monkeypatch.setattr(TelemetryManager, "TELEMETRY_AVAILABLE", False, raising=False)
+    assert Builtins.make_app_insights_handler() is None
+
+
 def test_app_insights_is_skipped_when_configuring_it_raises(monkeypatch):
     from unittest.mock import Mock
 

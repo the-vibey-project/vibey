@@ -877,3 +877,11 @@ class QueueMachine(RuleBasedStateMachine):
 
 TestQueueMachine = QueueMachine.TestCase
 TestQueueMachine.settings = settings(max_examples=150, stateful_step_count=30, deadline=None)
+
+
+def test_a_planner_uses_the_claim_order_it_is_given() -> None:
+    from vibey.domain.engine.services.queue_priority import QueuePriority
+
+    order = QueuePriority.claim_order()
+    assert BumpPlanner(order)._order is order
+    assert UnbumpPlanner(order)._order is order

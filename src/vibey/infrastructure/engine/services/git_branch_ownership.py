@@ -16,9 +16,8 @@ contradict it, and a missing row proves nothing. A branch with no record here is
 
 from __future__ import annotations
 
-import functools
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import Final
 from uuid import UUID
 
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
@@ -30,9 +29,6 @@ from vibey.infrastructure.engine.services.interfaces.command_executor_interface 
 from vibey.infrastructure.engine.services.interfaces.git_branch_ownership_interface import (
     GitBranchOwnershipInterface,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 class GitBranchOwnership(GitBranchOwnershipInterface):
@@ -120,10 +116,3 @@ class GitBranchOwnership(GitBranchOwnershipInterface):
     @staticmethod
     def _key(branch: str, key: str) -> str:
         return f"branch.{branch}.{key}"
-
-    @classmethod
-    @functools.cache
-    def _seam(cls) -> Callable[..., GitBranchOwnership]:
-        return GitBranchOwnership
-
-    """Annotated so `mypy --strict` checks the class against its declared seam."""

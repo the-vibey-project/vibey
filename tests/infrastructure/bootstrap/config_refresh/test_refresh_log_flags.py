@@ -29,15 +29,8 @@ def test_missing_refresh_setting_is_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     """When refresh_setting isn't registered, the flow logs DEBUG and continues."""
     from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
 
-    saved = getattr(PackageFacade, "refresh_setting", None)
-    try:
-        # Remove the attribute temporarily
-        if hasattr(PackageFacade, "refresh_setting"):
-            delattr(PackageFacade, "refresh_setting")
-        assert ConfigRefresh.refresh_log_flags() is None
-    finally:
-        if saved is not None:
-            PackageFacade.refresh_setting = saved  # type: ignore[attr-defined]
+    monkeypatch.setattr(PackageFacade, "refresh_setting", None)
+    assert ConfigRefresh.refresh_log_flags() is None
 
 
 def test_level_change_triggers_reconfigure(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,3 +21,11 @@ def test_track_usage_records() -> None:
     Governance.track_usage("openai", 100, "tokens", tracker=tracker)
     snap = tracker.snapshot()
     assert snap[0]["service"] == "openai"
+
+
+def test_track_usage_without_a_tracker_uses_the_shared_default() -> None:
+    Governance._default_tracker_instance.cache_clear()
+    Governance.track_usage("svc-default", 1, "calls")
+    snap = Governance._default_tracker_instance().snapshot()
+    assert snap[0]["service"] == "svc-default"
+    Governance._default_tracker_instance.cache_clear()

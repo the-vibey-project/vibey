@@ -84,3 +84,10 @@ def test_the_tag_follows_the_documented_precedence(
 def test_a_default_key_that_names_nothing_is_an_error_not_a_guess() -> None:
     with pytest.raises(LookupError, match="no sovereign model is keyed 'missing'"):
         SovereignModels(default_key="missing").default()
+
+
+def test_a_catalogue_uses_the_models_it_is_given() -> None:
+    only = SovereignModel.sovereign_models()[:1]
+    catalogue = SovereignModels(models=only, default_key=only[0].key)
+    assert catalogue.all() == only
+    assert catalogue.default() is only[0]

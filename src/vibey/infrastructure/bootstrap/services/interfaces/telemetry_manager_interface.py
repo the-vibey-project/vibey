@@ -37,7 +37,6 @@ class TelemetryManagerInterface(Protocol):
         Returns:
             True if configuration succeeded, False otherwise
         """
-        pass
 
     def try_upgrade_from_config(self, config_repository: EnhancedConfigRepositoryInterface) -> bool:
         """
@@ -53,7 +52,6 @@ class TelemetryManagerInterface(Protocol):
         Returns:
             True if upgrade was attempted (success or failure), False if no upgrade needed
         """
-        pass
 
     def get_tracer(self) -> Any:
         """
@@ -62,7 +60,6 @@ class TelemetryManagerInterface(Protocol):
         Returns:
             The OpenTelemetry tracer instance if configured, None otherwise
         """
-        pass
 
     def create_span(self, name: str, attributes: dict[str, Any] | None = ...) -> Any:
         """
@@ -75,7 +72,6 @@ class TelemetryManagerInterface(Protocol):
         Returns:
             Span instance if telemetry is configured, None otherwise
         """
-        pass
 
     def log_email_processing_start(
         self, message_id: str | None = ..., user_email: str | None = ...
@@ -87,7 +83,6 @@ class TelemetryManagerInterface(Protocol):
             message_id: Email message ID
             user_email: User email address
         """
-        pass
 
     def log_email_processing_success(
         self, message_id: str, user_email: str, processing_time_ms: int
@@ -100,7 +95,6 @@ class TelemetryManagerInterface(Protocol):
             user_email: User email address
             processing_time_ms: Processing time in milliseconds
         """
-        pass
 
     def log_email_processing_error(
         self, error: str, message_id: str | None = ..., user_email: str | None = ...
@@ -113,7 +107,6 @@ class TelemetryManagerInterface(Protocol):
             message_id: Email message ID (if available)
             user_email: User email address (if available)
         """
-        pass
 
     def log_queue_message_received(self, queue_name: str, message_id: str) -> None:
         """
@@ -123,7 +116,6 @@ class TelemetryManagerInterface(Protocol):
             queue_name: Name of the queue
             message_id: Message ID
         """
-        pass
 
     def log_storage_operation(
         self, operation: str, container: str, blob_name: str, success: bool
@@ -137,4 +129,3 @@ class TelemetryManagerInterface(Protocol):
             blob_name: Blob name
             success: Whether the operation succeeded
         """
-        pass
