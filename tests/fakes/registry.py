@@ -24,6 +24,11 @@ from tests.fakes.engines import (
 )
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
+from tests.fakes.ledger_publication import (
+    InMemoryLedgerSearch,
+    InMemoryShardStore,
+    InMemorySiteWriter,
+)
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
@@ -114,6 +119,15 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 )
 from vibey.application.engine.services.interfaces.ledger_reader_interface import (
     LedgerReaderInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_search_interface import (
+    LedgerSearchInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
+    LedgerShardStoreInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
+    LedgerSiteWriterInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -265,6 +279,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=PostgresLedgerRepositoryInterface, build=InMemoryLedgerRepository),
     FakeRegistration(port=LedgerReaderInterface, build=InMemoryLedgerRepository),
     FakeRegistration(port=HandoffStoreInterface, build=InMemoryHandoffStore),
+    FakeRegistration(
+        port=LedgerSearchInterface,
+        build=lambda: InMemoryLedgerSearch(InMemoryLedgerRepository()),
+    ),
+    FakeRegistration(port=LedgerShardStoreInterface, build=InMemoryShardStore),
+    FakeRegistration(port=LedgerSiteWriterInterface, build=InMemorySiteWriter),
     FakeRegistration(
         port=BuildLedgerInterface, build=lambda: LedgerViews.build(InMemoryLedgerRepository())
     ),
@@ -582,9 +602,6 @@ PENDING: Mapping[str, str] = {
     "engine.JobFailureHistoryInterface": "fakes-root-stragglers",
     "engine.JobPriorityStoreInterface": "fakes-root-stragglers",
     "engine.LedgerRangeReaderInterface": "fakes-root-stragglers",
-    "engine.LedgerSearchInterface": "fakes-ledger-publication",
-    "engine.LedgerShardStoreInterface": "fakes-ledger-publication",
-    "engine.LedgerSiteWriterInterface": "fakes-ledger-publication",
     "engine.LoopCapabilitiesInterface": "fakes-root-stragglers",
     "engine.LoopMarketplacesInterface": "fakes-root-stragglers",
     "engine.LoopSnapshotRemoverInterface": "fakes-root-stragglers",
