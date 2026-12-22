@@ -27,6 +27,11 @@ class ActionInterface(Protocol):
         ...
 
     @staticmethod
+    def with_sovereign_fallback(workflow: str) -> str:
+        """`workflow` with a second local lane that runs after the paid review."""
+        ...
+
+    @staticmethod
     def render_workflow(
         source: Path, cfg: GhConfig, *, fallback_pin: FallbackPin | None = ...
     ) -> str:

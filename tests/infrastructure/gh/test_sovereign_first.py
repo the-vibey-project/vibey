@@ -836,42 +836,46 @@ class _Workflow:
         needs: dict[str, Any] = {"evaluate": evaluate}
 
         # review-sovereign: the local model is stubbed; the step that calls it is real.
-        needs["review-sovereign"] = {"result": "skipped", "outputs": {}}
-        context = {**base, "needs": needs}
-        if _condition(self.jobs["review-sovereign"], context, needs):
+        def _local_lane(job: str) -> None:
+            needs[job] = {"result": "skipped", "outputs": {}}
+            context = {**base, "needs": needs}
+            if job not in self.jobs or not _condition(self.jobs[job], context, needs):
+                return
             job_steps: dict[str, Any] = {
                 "install": {"outcome": "success"},
                 "diff": {"outcome": "success"},
                 "context": {"outcome": "skipped"},
             }
-            context_step = self._step("review-sovereign", id="context")
+            context_step = self._step(job, id="context")
             if _truthy(_Expression(context_step["if"], context).value()):
                 completed, _ = self._bash(context_step, context, {})
                 assert completed.returncode == 0, completed.stderr
                 job_steps["context"] = {"outcome": "success"}
-            result_step = self._step("review-sovereign", id="result")
+            result_step = self._step(job, id="result")
             simulated = {"SIM_LOCAL_VERDICT": json.dumps(local) if local else ""}
             simulated |= {"SIM_LOCAL_CODE": local_code} if local_code else {}
             simulated |= {"SIM_LOCAL_REASON": local_reason} if local_reason else {}
             completed, outputs = self._bash(result_step, context, simulated)
             job_steps["result"] = {"outputs": outputs}
             if completed.returncode != 0:
-                why = self._step("review-sovereign", id="why")
+                why = self._step(job, id="why")
                 done, said = self._bash(why, {**context, "steps": job_steps}, {})
                 assert done.returncode == 0, done.stderr
                 job_steps["why"] = {"outputs": said}
-                errors += [line for line in done.stdout.splitlines() if line.startswith("::")]
-            coded = self._step("review-sovereign", id="coded")
+                errors.extend(line for line in done.stdout.splitlines() if line.startswith("::"))
+            coded = self._step(job, id="coded")
             done, said = self._bash(coded, {**context, "steps": job_steps}, {})
             assert done.returncode == 0, done.stderr
             job_steps["coded"] = {"outputs": said}
-            needs["review-sovereign"] = {
+            needs[job] = {
                 "result": "success" if completed.returncode == 0 else "failure",
                 "outputs": {
                     name: _interpolate(value, {**base, "steps": job_steps})
-                    for name, value in self.jobs["review-sovereign"]["outputs"].items()
+                    for name, value in self.jobs[job]["outputs"].items()
                 },
             }
+
+        _local_lane("review-sovereign")
 
         # review: the paid model is stubbed; the half, the schema and prompt it is handed,
         # and the composition and persistence of its answer are the workflow's own.
@@ -936,6 +940,11 @@ class _Workflow:
                     for name, value in self.jobs["review"]["outputs"].items()
                 },
             }
+
+        # the fallback lane: only rendered when the paid reviewer is asked first, and only
+        # run when that reviewer gave no verdict.
+        if "review-sovereign-fallback" in self.jobs:
+            _local_lane("review-sovereign-fallback")
 
         # record-sovereign: the sovereign whole review recorded, when no paid review is
         # declared; its combine and persistence are the workflow's own.
@@ -2543,3 +2552,59 @@ def test_paid_first_is_nothing_without_a_declared_paid_review(tmp_path):
     run = workflow.run(heartbeat=True, credits=True, local=_local())
 
     assert run.lane["lane_decision"] == "sovereign_whole"
+
+
+def test_paid_first_falls_back_to_the_local_lane_when_the_paid_call_gives_nothing(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True, credits=False, local=_local(), refused="credit balance is too low"
+    )
+
+    assert run.jobs["review-sovereign"]["result"] == "skipped"
+    assert run.jobs["review-sovereign-fallback"]["result"] == "success"
+    assert len(run.local_calls) == 1
+    assert run.gate["conclusion"] == "success"
+    assert run.gate["title"] == "PR review: gate (local fallback)"
+
+
+def test_paid_first_with_a_paid_verdict_never_runs_the_fallback(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local(), paid=_paid_full())
+
+    assert run.jobs["review-sovereign-fallback"]["result"] == "skipped"
+    assert run.local_calls == []
+
+
+def test_the_fallback_job_exists_only_when_the_paid_reviewer_is_asked_first(tmp_path):
+    workflow = _Workflow(tmp_path)
+
+    assert "review-sovereign-fallback" not in workflow.jobs
+    assert "review-sovereign-fallback" not in workflow.text
+
+
+@pytest.mark.parametrize(
+    ("first", "local", "asked"),
+    [
+        (True, None, True),
+        (False, None, True),
+        (False, {"pass": True, "summary": "Adds a flag.", "findings": []}, False),
+    ],
+)
+def test_claude_reviews_the_code_whenever_it_answers_the_whole_review(
+    tmp_path, first, local, asked
+):
+    """A trusted author's code is reviewed by the local lane in the split review. With no
+    local verdict carrying it, the paid reviewer must be asked for it, or nobody does."""
+    workflow = _Workflow(tmp_path, paid_first=first)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=local,
+        paid=_paid_full() if asked else _paid_wider(),
+    )
+
+    wanted = "review correctness, security, data-loss risk"
+    assert (wanted in " ".join(run.prompt.split())) is asked

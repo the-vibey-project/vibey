@@ -76,6 +76,7 @@ jobs:
       sovereign_lane: ${{ steps.lane.outputs.sovereign_lane }}
       sovereign_carries: ${{ steps.lane.outputs.sovereign_carries }}
       sovereign_whole: ${{ steps.lane.outputs.sovereign_whole }}
+      sovereign_fallback: ${{ steps.lane.outputs.sovereign_fallback }}
       human_reason: ${{ steps.lane.outputs.human_reason }}
       human_retry: ${{ steps.lane.outputs.human_retry }}
       # The same decision in `vibey.infrastructure.gh.services.review_outcome`'s closed vocabulary, for the gate's
@@ -308,9 +309,12 @@ jobs:
           # will run for this head and has its credential, the local lane is not offered.
           # On a subscription token it runs only for a trusted author's head in this
           # repository, so every other head keeps the local lane.
+          fallback=false
           if [ "$PAID_FIRST" = true ] && [ "$PAID_CREDENTIAL" = true ]; then
             if [ "$PAID_TRUSTED_ONLY" != true ] ||
               { [ "$TRUSTED" = true ] && [ "$HEAD_REPO" = "$REPO" ]; }; then
+              # The lane set aside here runs after the paid review if that gives no verdict.
+              fallback=$lane
               lane=false
               carries=false
               lane_code=paid_first
@@ -336,6 +340,7 @@ jobs:
             echo "sovereign_lane=$lane"
             echo "sovereign_carries=$carries"
             echo "sovereign_whole=$whole"
+            echo "sovereign_fallback=$fallback"
             echo "human_reason=$human_reason"
             echo "human_retry=$human_retry"
             echo "lane_decision=$decision"
@@ -1368,9 +1373,8 @@ jobs:
             A heading, file, or keyword by itself is never proof of completeness. Flag
             vague, stale, circular, implementation-first, unexplained, or missing content.
 
-            When trusted=${{ needs.evaluate.outputs.trusted }} is false, additionally
-            review correctness, security, data-loss risk, architecture boundaries, test
-            quality, and maintainability. Use the installed skills. When the diff touches
+            ${{ steps.half.outputs.half == 'full' && 'Also review correctness, security, data-loss risk, architecture boundaries, test quality, and maintainability of the change: nothing else reviews its code.' || '' }}
+            Use the installed skills. When the diff touches
             docs/paper.md, apply the reviewer rubric of the journal-publishability-criteria
             skill and report each unmet criterion as a finding. Post precise inline
             comments for actionable findings. Return pass=true only when every required

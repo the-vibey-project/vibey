@@ -150,7 +150,7 @@ The capability stays in the product until a Claude review has been seen to reach
 Removing it is a separate change that supersedes this record.
 
 The same day the operator asked that, with that token defined, the review go straight to
-Claude. `[pr_automation] paid_review_first` declares it: the sovereign lane is not offered for
-a head Claude will review. It is false by default, so sub-doctrine 8.a's order holds wherever
-a repository has not said otherwise. The cost is the reserve: if Claude gives no verdict, no
-local one stands in.
+Claude. `[pr_automation] paid_review_first` declares it: the sovereign lane does not run ahead
+of Claude for a head Claude will review. It is false by default, so sub-doctrine 8.a's order holds wherever
+a repository has not said otherwise. When Claude gives no verdict, a second copy of the lane
+(`review-sovereign-fallback`) runs after it and the gate reads its answer.

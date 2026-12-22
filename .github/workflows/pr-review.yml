@@ -76,6 +76,7 @@ jobs:
       sovereign_lane: ${{ steps.lane.outputs.sovereign_lane }}
       sovereign_carries: ${{ steps.lane.outputs.sovereign_carries }}
       sovereign_whole: ${{ steps.lane.outputs.sovereign_whole }}
+      sovereign_fallback: ${{ steps.lane.outputs.sovereign_fallback }}
       human_reason: ${{ steps.lane.outputs.human_reason }}
       human_retry: ${{ steps.lane.outputs.human_retry }}
       # The same decision in `vibey.infrastructure.gh.services.review_outcome`'s closed vocabulary, for the gate's
@@ -308,9 +309,12 @@ jobs:
           # will run for this head and has its credential, the local lane is not offered.
           # On a subscription token it runs only for a trusted author's head in this
           # repository, so every other head keeps the local lane.
+          fallback=false
           if [ "$PAID_FIRST" = true ] && [ "$PAID_CREDENTIAL" = true ]; then
             if [ "$PAID_TRUSTED_ONLY" != true ] ||
               { [ "$TRUSTED" = true ] && [ "$HEAD_REPO" = "$REPO" ]; }; then
+              # The lane set aside here runs after the paid review if that gives no verdict.
+              fallback=$lane
               lane=false
               carries=false
               lane_code=paid_first
@@ -336,6 +340,7 @@ jobs:
             echo "sovereign_lane=$lane"
             echo "sovereign_carries=$carries"
             echo "sovereign_whole=$whole"
+            echo "sovereign_fallback=$fallback"
             echo "human_reason=$human_reason"
             echo "human_retry=$human_retry"
             echo "lane_decision=$decision"
@@ -1372,9 +1377,8 @@ jobs:
             A heading, file, or keyword by itself is never proof of completeness. Flag
             vague, stale, circular, implementation-first, unexplained, or missing content.
 
-            When trusted=${{ needs.evaluate.outputs.trusted }} is false, additionally
-            review correctness, security, data-loss risk, architecture boundaries, test
-            quality, and maintainability. Use the installed skills. When the diff touches
+            ${{ steps.half.outputs.half == 'full' && 'Also review correctness, security, data-loss risk, architecture boundaries, test quality, and maintainability of the change: nothing else reviews its code.' || '' }}
+            Use the installed skills. When the diff touches
             docs/paper.md, apply the reviewer rubric of the journal-publishability-criteria
             skill and report each unmet criterion as a finding. Post precise inline
             comments for actionable findings. Return pass=true only when every required
@@ -2617,12 +2621,408 @@ jobs:
           Repair history and run links are retained in the PR automation state comment. A new contributor commit starts a new lineage."
           fi
 
+  review-sovereign-fallback:
+    name: Sovereign review (paid fallback)
+    needs: [evaluate, review]
+    # The sovereign lane goes FIRST (doctrine 8.a, #133) whenever `evaluate` offered it --
+    # enabled, a fresh heartbeat, and no fork. It no longer waits for the paid review to
+    # fail: for a trusted author its verdict CARRIES the diff-groundable half and the paid
+    # call shrinks to the rest; for anyone else it is held in reserve, and the gate reads it
+    # only if the paid review returns no verdict at all.
+    #
+    # The heartbeat is what keeps this from queueing forever against an offline runner:
+    # the lane is only offered when the operator's machine has said it is up.
+    #
+    # `trusted_only` keeps fork pull requests off the self-hosted runner entirely. GitHub
+    # warns that self-hosted runners should "almost never be used for public repositories"
+    # precisely because any user can open a pull request against them; excluding forks is
+    # what removes that attack. `evaluate` already folds it into `sovereign_lane`; it is
+    # repeated here as defence in depth, so the runner's exposure never rests on one line.
+    #
+    # With no paid review declared the lane answers the WHOLE review, and only for a head in
+    # this repository whatever `trusted_only` says -- repeated here for the same reason.
+    if: >-
+      true &&
+      always() && !cancelled() && needs.evaluate.result == 'success' &&
+      needs.evaluate.outputs.sovereign_fallback == 'true' &&
+      needs.review.outputs.passed == '' &&
+      (needs.evaluate.outputs.state == 'ready' ||
+       needs.evaluate.outputs.state == 'review') &&
+      inputs.dry_run != true &&
+      (true == false ||
+       needs.evaluate.outputs.head_repo == github.repository) &&
+      (needs.evaluate.outputs.sovereign_whole != 'true' ||
+       needs.evaluate.outputs.head_repo == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    # No secrets. The local lane never needs the API key, and it must never hold a token
+    # that could merge or mutate the repository.
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+      # The gate tells "found something" from "could not see enough to say" by this count.
+      findings: ${{ steps.result.outputs.findings }}
+      # The whole verdict, compact, for the paid job to compose with its own half -- or,
+      # with no paid review declared, for `record-sovereign` to record as the review.
+      verdict: ${{ steps.result.outputs.verdict }}
+      model: ${{ steps.result.outputs.model }}
+      # Why there is no verdict, when there is none: an unreachable model, an unusable
+      # answer, a diff or a document that could not be fetched. Named, never inferred.
+      reason: ${{ steps.why.outputs.reason }}
+      # The same outcome as a code from `vibey.infrastructure.gh.services.review_outcome` -- `reviewed`, or why
+      # not -- and how many parts a diff too large for one request was reviewed in.
+      code: ${{ steps.coded.outputs.code }}
+      parts: ${{ steps.result.outputs.parts }}
+    steps:
+      - name: Check out trusted automation
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: automation
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install the tooling
+        id: install
+        run: |
+          set -euo pipefail
+          # Where this repository keeps its own copy of the tooling, from
+          # `[install] self_source` in .vibey-gh.toml -- a DECLARED path, never a search.
+          # Searching the tree for a pyproject declaring `name = "vibey-engine"` would read a
+          # pull request's own files: a branch that adds one anywhere gets it installed
+          # here, with this job's permissions, and hands the provenance gate a tool of the
+          # contributor's choosing. The path is verified below before anything runs.
+          self="automation/."
+          self="${self%/.}"
+          # Verified, not assumed: a misconfigured path must fall back to the published
+          # release rather than install whatever happens to sit there. That release is
+          # `vibey`: `vibey_gh` ships inside it, not as a project of its own (ADR-0037).
+          grep -qE '^name = "vibey-engine"' "$self/pyproject.toml" 2>/dev/null || self=""
+          if [ -n "$self" ]; then
+            python -m pip install --quiet -e "$self"
+          else
+            python -m pip install --quiet "vibey-engine==0.4.0"
+          fi
+      # The diff arrives through the API and reaches the model as text. Repository code is
+      # never checked out here and never executed: the model has no shell, no tools, and no
+      # network beyond the local inference port.
+      # A GitHub-hosted runner has no model endpoint of its own: start Ollama here and pull
+      # the review model. Self-hosted, the operator's endpoint already serves it.
+      - name: Start the model on this runner
+        if: true
+        env:
+          MODEL: gpt-oss:20b
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &)
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version >/dev/null && break; sleep 2; done
+          ollama pull "$MODEL"
+      - name: Fetch the exact-head diff
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.evaluate.outputs.pr }}
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          if gh pr diff "$PR" --repo "$REPO" > "${RUNNER_TEMP}/pr.diff" 2>"${RUNNER_TEMP}/diff-err"; then
+            # `gh pr diff` answers for whatever the head is NOW. A verdict -- every part of a
+            # chunked one -- must be about the head that was evaluated, so a head that moved
+            # while the diff was fetched gives no verdict; the new head is evaluated anew.
+            now=$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+            if [ "$now" != "$HEAD_SHA" ]; then
+              echo "code=head_moved" >> "$GITHUB_OUTPUT"
+              echo "::error::the head moved from ${HEAD_SHA} to ${now} while its diff was fetched"
+              exit 1
+            fi
+            exit 0
+          fi
+          # GitHub's diff API refuses pull requests beyond roughly 300 files, which is
+          # exactly the shape of a migration or adoption sweep — observed on a 347-file
+          # provenance sweep that could therefore never be reviewed at all. Construct the
+          # same merge-base diff locally instead: fetching refs and diffing is read-only
+          # and executes no repository code, so the no-execution rule is untouched, and
+          # --max-chars still caps what actually reaches the model.
+          echo "gh pr diff failed ($(head -c 120 "${RUNNER_TEMP}/diff-err")); reconstructing locally"
+          base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
+          # The evaluated head, never whatever the head is now: the diff is of that head.
+          head_sha="$HEAD_SHA"
+          git -C automation fetch --quiet origin "$base_sha" "$head_sha"
+          if ! merge_base=$(git -C automation merge-base "$base_sha" "$head_sha" 2>/dev/null); then
+            # The trusted checkout is shallow; deepen until the histories connect.
+            git -C automation fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation fetch --quiet --deepen=2000 origin
+            merge_base=$(git -C automation merge-base "$base_sha" "$head_sha")
+          fi
+          git -C automation diff "$merge_base" "$head_sha" > "${RUNNER_TEMP}/pr.diff"
+      # Only for the WHOLE review (no paid review declared, 8.b): the documentation-contract
+      # judgments are about pages, so the pages the repository declares in
+      # `[pr_automation.fallback] context_paths` are fetched at the exact head and handed to
+      # the model as text. Read-only through the contents API, never a checkout: nothing
+      # from the pull request's tree runs here. A page absent at this head is skipped and
+      # the verdict names what it saw; any OTHER failure stops the review, so it never
+      # judges on less than it says it did.
+      - name: Fetch the documents the whole review judges
+        id: context
+        if: needs.evaluate.outputs.sovereign_whole == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+          PATHS: "README.md docs/index.md"
+        run: |
+          set -euo pipefail
+          set -f
+          mkdir -p "${RUNNER_TEMP}/context"
+          for path in $PATHS; do
+            dest="${RUNNER_TEMP}/context/${path}"
+            mkdir -p "$(dirname "$dest")"
+            if gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
+                > "$dest" 2> "${RUNNER_TEMP}/context.err"; then
+              echo "fetched ${path} at ${HEAD_SHA}"
+            elif grep -q "HTTP 404" "${RUNNER_TEMP}/context.err"; then
+              rm -f "$dest"
+              echo "${path} does not exist at ${HEAD_SHA}; the review judges without it"
+            else
+              cat "${RUNNER_TEMP}/context.err" >&2
+              exit 1
+            fi
+          done
+      # With `[pr_automation.fallback] source_context`, the full text at the exact head of
+      # each file the diff changes, handed to the model as REFERENCE ONLY -- what the diff's
+      # lines refer to, never something it judges. Every one of five "blocking" findings
+      # checked on 2026-10-01 was about unchanged code just outside the diff ("ProcessReaper
+      # is not imported": it is, at lines 51-56 of that file). Read-only through the contents
+      # API, never a checkout, exactly as the documents are. A removed file has no head text;
+      # a path a shell or a URL would read as anything but a path, a `source_exclude` match,
+      # a file past `max_source_file_bytes` or holding a NUL byte is skipped, and at most
+      # `max_source_files` are kept. A source is reference, so a fetch that fails is said
+      # and skipped rather than stopping the review; the verdict names what it was shown.
+      - name: Fetch the changed files the review reads as reference
+        id: sources
+        if: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.evaluate.outputs.pr }}
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+          MAX_FILES: 30
+          MAX_BYTES: 1000000
+          EXCLUDE: "*.lock *-lock.json *-lock.yaml go.sum *.min.js *.min.css *.map *.svg *.png *.jpg *.jpeg *.gif *.ico *.pdf *.woff *.woff2 *.ttf *.zip *.gz"
+        run: |
+          set -euo pipefail
+          set -f
+          mkdir -p "${RUNNER_TEMP}/sources"
+          if ! gh api --paginate "repos/${REPO}/pulls/${PR}/files?per_page=100" \
+              --jq '.[] | select(.status != "removed") | .filename
+                    | select(test("^[A-Za-z0-9._@+/-]+$")) | select(test("(^|/)\\.\\.(/|$)") | not)' \
+              > "${RUNNER_TEMP}/changed-files"; then
+            echo "::warning::the changed files could not be listed; the review reads the diff without sources"
+            : > "${RUNNER_TEMP}/changed-files"
+          fi
+          kept=0
+          while IFS= read -r path; do
+            if [ "$kept" -ge "$MAX_FILES" ]; then
+              echo "max_source_files (${MAX_FILES}) reached; the rest are not shown"
+              break
+            fi
+            skip=""
+            for pattern in $EXCLUDE; do
+              case "$path" in $pattern) skip=1 ;; esac
+              case "${path##*/}" in $pattern) skip=1 ;; esac
+            done
+            if [ -n "$skip" ]; then
+              echo "${path} matches source_exclude; not fetched"
+              continue
+            fi
+            dest="${RUNNER_TEMP}/sources/${path}"
+            mkdir -p "$(dirname "$dest")"
+            if ! gh api -H "Accept: application/vnd.github.raw+json" \
+                "repos/${REPO}/contents/${path}?ref=${HEAD_SHA}" \
+                > "$dest" 2> "${RUNNER_TEMP}/sources.err"; then
+              rm -f "$dest"
+              echo "${path} could not be fetched at ${HEAD_SHA} ($(head -c 120 "${RUNNER_TEMP}/sources.err")); the review reads without it"
+              continue
+            fi
+            size=$(wc -c < "$dest" | tr -d ' ')
+            if [ "$size" -gt "$MAX_BYTES" ]; then
+              rm -f "$dest"
+              echo "${path} (${size} bytes) is larger than max_source_file_bytes; not shown"
+            elif ! tr -d '\000' < "$dest" | cmp -s - "$dest"; then
+              rm -f "$dest"
+              echo "${path} is binary; not shown"
+            else
+              kept=$((kept + 1))
+              echo "fetched ${path} at ${HEAD_SHA}"
+            fi
+          done < "${RUNNER_TEMP}/changed-files"
+      - name: Review with the local model
+        id: result
+        env:
+          # How the verdict names itself: it carries the diff half for a trusted author,
+          # or the whole review when no paid review is declared, and stands in reserve as
+          # the fallback for anyone else.
+          ROLE: ${{ (needs.evaluate.outputs.sovereign_carries == 'true' || needs.evaluate.outputs.sovereign_whole == 'true') && 'sovereign' || 'fallback' }}
+          SCOPE: ${{ needs.evaluate.outputs.sovereign_whole == 'true' && 'full' || '' }}
+          # The declared order of the documents: when they do not all fit, the last gives
+          # way first, and the verdict then claims the diff half alone.
+          PATHS: "README.md docs/index.md"
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+          # With `source_context`, the changed files fetched above: reference beside the
+          # diff, sized from what the diff and the documents leave, never past this many
+          # characters a request.
+          SOURCE_CONTEXT: true
+          MAX_SOURCE_CHARS: 60000
+        run: |
+          set -euo pipefail
+          SOURCES=""
+          if [ "$SOURCE_CONTEXT" = "true" ] && [ -d "${RUNNER_TEMP}/sources" ]; then
+            SOURCES="${RUNNER_TEMP}/sources"
+          fi
+          # Fail closed. An unreachable model or an unusable response must leave no
+          # verdict -- the paid lane then answers the whole review, and if it cannot either,
+          # or if no paid review is declared, the gate stays red for a human -- never
+          # resolve to a default pass. The reason is kept, so the gate can name it.
+          #
+          # The window is the one the repository's host measured, passed explicitly because
+          # this runner's working directory holds no .vibey-gh.toml. A request over it is
+          # refused rather than sent, and one sent anyway asks Ollama to refuse it too:
+          # left to its defaults Ollama cuts an oversized prompt to about half the window,
+          # and a model that never read the whole diff must never pass it.
+          #
+          # A diff too large for one request is reviewed in at most `max_chunks` parts, each
+          # held to the same guards, and a pass needs every part to pass at this exact head.
+          # With `split_added_hunks`, a hunk that only adds lines (a new file's) and is too
+          # large for one part is split between lines into labelled pieces, each a part.
+          # Each request waits up to `slot_wait_seconds` for the model to come free (a
+          # one-token request at the same window goes first), may write no more than the
+          # reasoning reserve, and gets a deadline scaled with its size at the host's
+          # measured `prompt_tokens_per_second` and `output_tokens_per_second`, never under
+          # `timeout_seconds`. A model that could not be reached, or stayed busy, is retried
+          # `retries` times after a doubling backoff; a request that started on a free
+          # model and still ran past its deadline is not, since it would run the same way
+          # again. Whatever happens is also written as a code to the outcome record, so why
+          # a review gave no verdict can be counted, not only read.
+          rm -f "${RUNNER_TEMP}/outcome.json"
+          if ! vibey-gh local-review \
+                --diff "${RUNNER_TEMP}/pr.diff" \
+                --model 'gpt-oss:20b' \
+                --base-url "${VIBEY_OLLAMA_URL:-http://127.0.0.1:11434}" \
+                --max-chars 60000 \
+                --max-document-chars 120000 \
+                --timeout 600 \
+                --context-window 65536 \
+                --reasoning-reserve 16384 \
+                --chars-per-token 3 \
+                --think '' \
+                --max-chunks 6 \
+                --split-added-hunks \
+                --retries 1 \
+                --retry-backoff-seconds 30 \
+                --prompt-tokens-per-second 40 \
+                --output-tokens-per-second 2 \
+                --slot-wait-seconds 900 \
+                --head-sha "$HEAD_SHA" \
+                --outcome "${RUNNER_TEMP}/outcome.json" \
+                --role "$ROLE" \
+                ${SCOPE:+--scope "$SCOPE" --context-dir "${RUNNER_TEMP}/context" --context-paths "$PATHS"} \
+                ${SOURCES:+--source-dir "$SOURCES" --max-source-chars "$MAX_SOURCE_CHARS"} \
+                > "${RUNNER_TEMP}/verdict.json" 2> "${RUNNER_TEMP}/local-review.err"; then
+            cat "${RUNNER_TEMP}/local-review.err" >&2
+            reason=$(grep -v '^[[:space:]]*$' "${RUNNER_TEMP}/local-review.err" | tail -n 1 \
+              | tr -d '\r' | cut -c1-300) || reason=""
+            echo "reason=${reason:-local-review exited without saying why}" >> "$GITHUB_OUTPUT"
+            code=$(jq -r '.code // empty' "${RUNNER_TEMP}/outcome.json" 2>/dev/null) || code=""
+            echo "code=${code:-unknown}" >> "$GITHUB_OUTPUT"
+            echo "::warning::the sovereign lane produced no verdict: ${reason:-no reason given}"
+            exit 1
+          fi
+          cat "${RUNNER_TEMP}/local-review.err" >&2
+          cat "${RUNNER_TEMP}/verdict.json"
+          {
+            echo "passed=$(jq -r .pass "${RUNNER_TEMP}/verdict.json")"
+            # `pass=false` with ZERO findings is not a defect claim -- it is the reviewer
+            # saying it could not finish looking, which it does when a large diff is
+            # truncated past its context. Reported separately so the gate can tell "I
+            # found something" from "I could not see enough to say".
+            echo "findings=$(jq -r '(.findings // []) | length' "${RUNNER_TEMP}/verdict.json")"
+            echo "verdict=$(jq -c . "${RUNNER_TEMP}/verdict.json")"
+            echo "model=gpt-oss:20b"
+            echo "code=reviewed"
+            echo "parts=$(jq -r '.parts // 1' "${RUNNER_TEMP}/outcome.json" 2>/dev/null || echo 1)"
+          } >> "$GITHUB_OUTPUT"
+      # One reason, whichever step it was that failed, so "no verdict" is never all the
+      # gate can say.
+      - name: Say why the sovereign lane gave no verdict
+        id: why
+        if: failure()
+        env:
+          INSTALLED: ${{ steps.install.outcome }}
+          DIFF: ${{ steps.diff.outcome }}
+          DIFF_CODE: ${{ steps.diff.outputs.code }}
+          CONTEXT: ${{ steps.context.outcome }}
+          SAID: ${{ steps.result.outputs.reason }}
+          SAID_CODE: ${{ steps.result.outputs.code }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SAID" ]; then
+            reason="$SAID"
+            code="${SAID_CODE:-unknown}"
+          elif [ "$INSTALLED" = failure ]; then
+            reason="the tooling could not be installed on the self-hosted runner"
+            code=tooling_unavailable
+          elif [ "$DIFF" = failure ] && [ "$DIFF_CODE" = head_moved ]; then
+            reason="the head moved while its diff was fetched; the new head is evaluated anew"
+            code=head_moved
+          elif [ "$DIFF" = failure ]; then
+            reason="the exact-head diff could not be fetched"
+            code=diff_unavailable
+          elif [ "$CONTEXT" = failure ]; then
+            reason="the documents the whole review judges could not be fetched at the exact head"
+            code=documents_unavailable
+          else
+            reason="the job failed before the local model returned a verdict"
+            code=job_failed
+          fi
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          echo "::error::the sovereign lane produced no verdict: ${reason}"
+      # One code, whichever way the job went: `reviewed`, or the reason there is no verdict.
+      - name: Name the outcome in the closed vocabulary
+        id: coded
+        if: always()
+        env:
+          WHY: ${{ steps.why.outputs.code }}
+          RESULT: ${{ steps.result.outputs.code }}
+        run: |
+          set -euo pipefail
+          echo "code=${WHY:-${RESULT:-job_failed}}" >> "$GITHUB_OUTPUT"
+      # Always, a cancelled run included: the outcome record carries every request the
+      # review made of the model -- what it sent, its deadline and how that was derived, how
+      # long it took, Ollama's own counters -- and the runner's RUNNER_* statement of
+      # itself, and it is kept on disk while a request runs, so a run stopped mid-request
+      # still names the request it was waiting on. `vibey-gh review-timings` reads these
+      # artifacts back as the rates the model sustained on this runner.
+      - name: Archive the sovereign verdict
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pr-review-sovereign-${{ needs.evaluate.outputs.pr }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/verdict.json
+            ${{ runner.temp }}/outcome.json
+          if-no-files-found: ignore
+
   gate:
     name: gate
     needs:
       [
         evaluate,
         review-sovereign,
+        review-sovereign-fallback,
         review-pr-af,
         review-pr-af-host,
         review,
@@ -2667,11 +3067,11 @@ jobs:
           REVIEW_HALF: ${{ needs.review.outputs.half }}
           REVIEW_HALVES: ${{ needs.review.outputs.halves }}
           PAID_MODEL: claude-sonnet-5
-          SOVEREIGN_PASSED: ${{ needs.review-sovereign.outputs.passed }}
-          SOVEREIGN_FINDINGS: ${{ needs.review-sovereign.outputs.findings }}
+          SOVEREIGN_PASSED: ${{ needs.review-sovereign.outputs.passed || needs.review-sovereign-fallback.outputs.passed }}
+          SOVEREIGN_FINDINGS: ${{ needs.review-sovereign.outputs.findings || needs.review-sovereign-fallback.outputs.findings }}
           SOVEREIGN_MODEL: gpt-oss:20b
-          SOVEREIGN_RESULT: ${{ needs.review-sovereign.result }}
-          SOVEREIGN_REASON: ${{ needs.review-sovereign.outputs.reason }}
+          SOVEREIGN_RESULT: ${{ needs.review-sovereign.result == 'skipped' && needs.review-sovereign-fallback.result || needs.review-sovereign.result }}
+          SOVEREIGN_REASON: ${{ needs.review-sovereign.outputs.reason || needs.review-sovereign-fallback.outputs.reason }}
           REVIEW_REFUSAL: ${{ needs.review.outputs.refusal }}
           REVIEW_INCOMPLETE: ${{ needs.review.outputs.incomplete }}
           REPAIR_REFUSAL: ${{ needs.repair.outputs.refusal }}
@@ -2686,8 +3086,8 @@ jobs:
           WHOLE_RESULT: ${{ needs.record-sovereign.result }}
           LANE_DECISION: ${{ needs.evaluate.outputs.lane_decision }}
           LANE_CODE: ${{ needs.evaluate.outputs.lane_code }}
-          SOVEREIGN_CODE: ${{ needs.review-sovereign.outputs.code }}
-          SOVEREIGN_PARTS: ${{ needs.review-sovereign.outputs.parts }}
+          SOVEREIGN_CODE: ${{ needs.review-sovereign.outputs.code || needs.review-sovereign-fallback.outputs.code }}
+          SOVEREIGN_PARTS: ${{ needs.review-sovereign.outputs.parts || needs.review-sovereign-fallback.outputs.parts }}
           PR_AF_PASSED: ${{ needs.review-pr-af.outputs.passed || needs.review-pr-af-host.outputs.passed }}
           PR_AF_FINDINGS: ${{ needs.review-pr-af.outputs.findings || needs.review-pr-af-host.outputs.findings }}
           PR_AF_EVENT: ${{ needs.review-pr-af.outputs.event || needs.review-pr-af-host.outputs.event }}

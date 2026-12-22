@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import shlex
 import shutil
 import stat
@@ -255,6 +256,53 @@ class Action(ActionInterface):
         return rewritten
 
     @staticmethod
+    def with_sovereign_fallback(workflow: str) -> str:
+        """`workflow` with a second local lane that runs AFTER the paid review.
+
+        A job's `needs` cannot change at run time, so asking the paid reviewer first needs
+        a job of its own behind it. It is copied from `review-sovereign`, never written
+        twice: only its name, what it waits for and when it runs differ. The gate then
+        reads whichever of the two ran. A workflow without the lane is returned unchanged.
+        """
+        lane = re.search(r"(?m)^  review-sovereign:\n(?:(?:    .*)?\n)+", workflow)
+        gate = workflow.find("\n  gate:\n")
+        if lane is None or gate < 0:
+            return workflow
+        job = lane.group(0).rstrip() + "\n"
+        for old, new in (
+            ("  review-sovereign:\n", "  review-sovereign-fallback:\n"),
+            ("    name: Sovereign diff review\n", "    name: Sovereign review (paid fallback)\n"),
+            ("    needs: evaluate\n", "    needs: [evaluate, review]\n"),
+            (
+                "      needs.evaluate.outputs.sovereign_lane == 'true' &&\n",
+                "      always() && !cancelled() && needs.evaluate.result == 'success' &&\n"
+                "      needs.evaluate.outputs.sovereign_fallback == 'true' &&\n"
+                "      needs.review.outputs.passed == '' &&\n",
+            ),
+        ):
+            if old not in job:
+                raise ValueError(f"the sovereign lane has no {old.strip()!r} to copy from")
+            job = job.replace(old, new, 1)
+
+        head, tail = workflow[:gate], workflow[gate:]
+        tail = tail.replace(
+            "        review-sovereign,\n",
+            "        review-sovereign,\n        review-sovereign-fallback,\n",
+            1,
+        )
+        tail = re.sub(
+            r"needs\.review-sovereign\.outputs\.(\w+)",
+            r"needs.review-sovereign.outputs.\1 || needs.review-sovereign-fallback.outputs.\1",
+            tail,
+        )
+        tail = tail.replace(
+            "${{ needs.review-sovereign.result }}",
+            "${{ needs.review-sovereign.result == 'skipped' && "
+            "needs.review-sovereign-fallback.result || needs.review-sovereign.result }}",
+        )
+        return head.rstrip() + "\n\n" + job + tail
+
+    @staticmethod
     def render_workflow(
         source: Path, cfg: GhConfig, *, fallback_pin: FallbackPin | None = None
     ) -> str:
@@ -265,6 +313,9 @@ class Action(ActionInterface):
         resolved here against the running interpreter.
         """
         wanted = source.read_text(encoding="utf-8")
+        if cfg.pr_automation.paid_review and cfg.pr_automation.paid_review_first:
+            # Before any value is substituted, so the copy is rendered like its original.
+            wanted = Action.with_sovereign_fallback(wanted)
         wanted = wanted.replace("__VIBEY_GH_INTEGRATION_BRANCH__", cfg.integration_branch)
         wanted = wanted.replace("__VIBEY_GH_RELEASE_BRANCH__", cfg.release_branch)
         wanted = wanted.replace("__VIBEY_GH_MODEL__", cfg.pr_automation.model)

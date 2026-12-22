@@ -68,8 +68,8 @@ class PrAutomationConfig:
     # With a paid review declared, ask it FIRST: when the credential `[ai] auth_secret` names
     # is defined, the local lane is not offered and the paid reviewer answers the whole
     # review. FALSE by default, because sub-doctrine 8.a puts the sovereign lane first and
-    # leaving that order is the repository's own declaration. It also means no local verdict
-    # stands in reserve when the paid call gives none.
+    # leaving that order is the repository's own declaration. When the paid call gives no
+    # verdict, the local lane runs after it.
     paid_review_first: bool = False
     # May the repair job hand failing scans (or the paid review's findings) to the paid
     # model to edit the branch? False by default (8.b). Undeclared, the job is never
