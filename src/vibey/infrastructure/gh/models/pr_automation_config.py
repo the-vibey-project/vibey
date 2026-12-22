@@ -65,6 +65,12 @@ class PrAutomationConfig:
     # beside it: whether the review may be paid is a different question from whether an
     # agent may edit the branch, and a repository may well answer them differently.
     paid_review: bool = False
+    # With a paid review declared, ask it FIRST: when the credential `[ai] auth_secret` names
+    # is defined, the local lane is not offered and the paid reviewer answers the whole
+    # review. FALSE by default, because sub-doctrine 8.a puts the sovereign lane first and
+    # leaving that order is the repository's own declaration. When the paid call gives no
+    # verdict, the local lane runs after it.
+    paid_review_first: bool = False
     # May the repair job hand failing scans (or the paid review's findings) to the paid
     # model to edit the branch? False by default (8.b). Undeclared, the job is never
     # scheduled and the gate says a human is needed for the failing scans.
@@ -85,7 +91,12 @@ class PrAutomationConfig:
             raise ValueError(
                 f"pr_automation.review_max_turns must be a whole number above zero, not {turns!r}"
             )
-        for key in ("paid_review", "paid_repair", "paid_conflict_resolution"):
+        for key in (
+            "paid_review",
+            "paid_review_first",
+            "paid_repair",
+            "paid_conflict_resolution",
+        ):
             value = getattr(self, key)
             if not isinstance(value, bool):
                 # A declaration is a human writing `true`. A string or a number read as

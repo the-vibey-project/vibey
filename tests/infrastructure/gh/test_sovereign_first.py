@@ -613,6 +613,8 @@ log = os.environ["SIM_LOG"]
 with open(log, "a", encoding="utf-8") as handle:
     handle.write(json.dumps(argv) + "\\n")
 if argv[:2] == ["pr-automation", "record-review"]:
+    if os.environ.get("SIM_RECORD_FAILS"):
+        raise SystemExit(1)
     print("{{}}")
     raise SystemExit(0)
 if argv[:1] == ["local-review"]:
@@ -686,7 +688,10 @@ class _Workflow:
         paid_repair: bool | None = None,
         paid_conflict_resolution: bool | None = None,
         enabled: bool = True,
+        paid_first: bool = False,
+        ai_auth: str = "api_key",
     ) -> None:
+        from vibey.infrastructure.gh.models.ai_config import AiConfig
         from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
         from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
             PrAutomationFallbackConfig,
@@ -696,7 +701,9 @@ class _Workflow:
         # all: declared is the world the golden gate was captured in.
         cfg = GhConfig(
             root=tmp_path,
+            ai=AiConfig(auth=ai_auth, auth_secret="PAID_TOKEN"),
             pr_automation=PrAutomationConfig(
+                paid_review_first=paid_first,
                 paid_review=paid_review,
                 paid_repair=paid_review if paid_repair is None else paid_repair,
                 paid_conflict_resolution=(
@@ -771,6 +778,9 @@ class _Workflow:
         probe: str = "",
         local_code: str = "",
         local_reason: str = "",
+        credential: str = "a-token",
+        record_fails: bool = False,
+        subtype: str = "success",
     ) -> _Run:
         """`refused` is the text of a paid call the API refused (`is_error` in the execution
         record) and `probe` the readiness probe's own reason. `local_code` and
@@ -785,7 +795,12 @@ class _Workflow:
             "run_id": "99",
             "token": "token",
         }
-        base = {"github": github, "inputs": {}, "secrets": {}, "runner": {"temp": str(self.tmp)}}
+        base = {
+            "github": github,
+            "inputs": {},
+            "secrets": {"PAID_TOKEN": credential},
+            "runner": {"temp": str(self.tmp)},
+        }
 
         # evaluate: the resolution, the scan evaluation, the probe and the branch metadata
         # are canned; the lane decision is the workflow's own step.
@@ -825,42 +840,46 @@ class _Workflow:
         needs: dict[str, Any] = {"evaluate": evaluate}
 
         # review-sovereign: the local model is stubbed; the step that calls it is real.
-        needs["review-sovereign"] = {"result": "skipped", "outputs": {}}
-        context = {**base, "needs": needs}
-        if _condition(self.jobs["review-sovereign"], context, needs):
+        def _local_lane(job: str) -> None:
+            needs[job] = {"result": "skipped", "outputs": {}}
+            context = {**base, "needs": needs}
+            if job not in self.jobs or not _condition(self.jobs[job], context, needs):
+                return
             job_steps: dict[str, Any] = {
                 "install": {"outcome": "success"},
                 "diff": {"outcome": "success"},
                 "context": {"outcome": "skipped"},
             }
-            context_step = self._step("review-sovereign", id="context")
+            context_step = self._step(job, id="context")
             if _truthy(_Expression(context_step["if"], context).value()):
                 completed, _ = self._bash(context_step, context, {})
                 assert completed.returncode == 0, completed.stderr
                 job_steps["context"] = {"outcome": "success"}
-            result_step = self._step("review-sovereign", id="result")
+            result_step = self._step(job, id="result")
             simulated = {"SIM_LOCAL_VERDICT": json.dumps(local) if local else ""}
             simulated |= {"SIM_LOCAL_CODE": local_code} if local_code else {}
             simulated |= {"SIM_LOCAL_REASON": local_reason} if local_reason else {}
             completed, outputs = self._bash(result_step, context, simulated)
             job_steps["result"] = {"outputs": outputs}
             if completed.returncode != 0:
-                why = self._step("review-sovereign", id="why")
+                why = self._step(job, id="why")
                 done, said = self._bash(why, {**context, "steps": job_steps}, {})
                 assert done.returncode == 0, done.stderr
                 job_steps["why"] = {"outputs": said}
-                errors += [line for line in done.stdout.splitlines() if line.startswith("::")]
-            coded = self._step("review-sovereign", id="coded")
+                errors.extend(line for line in done.stdout.splitlines() if line.startswith("::"))
+            coded = self._step(job, id="coded")
             done, said = self._bash(coded, {**context, "steps": job_steps}, {})
             assert done.returncode == 0, done.stderr
             job_steps["coded"] = {"outputs": said}
-            needs["review-sovereign"] = {
+            needs[job] = {
                 "result": "success" if completed.returncode == 0 else "failure",
                 "outputs": {
                     name: _interpolate(value, {**base, "steps": job_steps})
-                    for name, value in self.jobs["review-sovereign"]["outputs"].items()
+                    for name, value in self.jobs[job]["outputs"].items()
                 },
             }
+
+        _local_lane("review-sovereign")
 
         # review: the paid model is stubbed; the half, the schema and prompt it is handed,
         # and the composition and persistence of its answer are the workflow's own.
@@ -888,7 +907,7 @@ class _Workflow:
                             {"type": "system", "subtype": "init"},
                             {
                                 "type": "result",
-                                "subtype": "success",
+                                "subtype": subtype,
                                 "is_error": True,
                                 "duration_ms": 369,
                                 "num_turns": 1,
@@ -912,12 +931,19 @@ class _Workflow:
                 missing = set(schema["required"]) - set(paid)
                 assert not missing, f"the stubbed answer does not fit its schema: {missing}"
                 job_steps["claude"] = {"outputs": {"structured_output": json.dumps(paid)}}
-                completed, outputs = self._bash(
-                    self._step("review", id="result"), {**context, "steps": job_steps}, {}
+                completed, said = self._bash(
+                    self._step("review", id="answer"), {**context, "steps": job_steps}, {}
                 )
                 assert completed.returncode == 0, completed.stderr
+                job_steps["answer"] = {"outputs": said}
+                completed, outputs = self._bash(
+                    self._step("review", id="result"),
+                    {**context, "steps": job_steps},
+                    {"SIM_RECORD_FAILS": "1"} if record_fails else {},
+                )
+                assert (completed.returncode != 0) is record_fails, completed.stderr
                 job_steps["result"] = {"outputs": outputs}
-                result = "success"
+                result = "failure" if record_fails else "success"
             needs["review"] = {
                 "result": result,
                 "outputs": {
@@ -925,6 +951,11 @@ class _Workflow:
                     for name, value in self.jobs["review"]["outputs"].items()
                 },
             }
+
+        # the fallback lane: only rendered when the paid reviewer is asked first, and only
+        # run when that reviewer gave no verdict.
+        if "review-sovereign-fallback" in self.jobs:
+            _local_lane("review-sovereign-fallback")
 
         # record-sovereign: the sovereign whole review recorded, when no paid review is
         # declared; its combine and persistence are the workflow's own.
@@ -2485,3 +2516,214 @@ def test_a_verdict_reviewed_in_parts_must_name_its_head():
     assert ReviewComposer.review_composer().compose(
         None, half=ReviewComposer.NO_PAID, sovereign=named, head_sha="abc123"
     )
+
+
+# -- the paid reviewer asked first ----------------------------------------
+
+
+@pytest.mark.parametrize("auth", ["api_key", "oauth"])
+def test_paid_first_with_its_credential_skips_the_local_lane(tmp_path, auth):
+    workflow = _Workflow(tmp_path, paid_first=True, ai_auth=auth)
+
+    run = workflow.run(heartbeat=True, credits=True, paid=_paid_full())
+
+    assert run.jobs["review-sovereign"]["result"] == "skipped"
+    assert run.local_calls == []
+    assert run.jobs["review"]["outputs"]["half"] == "full"
+    assert run.schema == ReviewContract.review_contract().json_schema()
+    assert run.gate["conclusion"] == "success"
+    assert (run.lane["lane_decision"], run.lane["lane_code"]) == ("paid_only", "paid_first")
+
+
+def test_paid_first_without_its_credential_keeps_the_local_lane_first(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True, credits=True, local=_local(), paid=_paid_wider(), credential=""
+    )
+
+    assert run.lanes == {"sovereign_lane": "true", "sovereign_carries": "true"}
+
+
+@pytest.mark.parametrize("who", [{"trusted": False}, {"same_repo": False}])
+def test_a_subscription_token_is_not_spent_on_an_outsider_so_the_lane_stays(tmp_path, who):
+    """The paid job never runs for them on a subscription token, so skipping the local
+    lane would leave the head with no reviewer at all."""
+    workflow = _Workflow(tmp_path, paid_first=True, ai_auth="oauth")
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local(), paid=_paid_wider(), **who)
+
+    assert run.lane["lane_code"] != "paid_first"
+    assert run.lane["sovereign_lane"] == ("true" if who == {"trusted": False} else "false")
+
+
+def test_paid_first_is_nothing_without_a_declared_paid_review(tmp_path):
+    workflow = _Workflow(tmp_path, paid_review=False, paid_first=True)
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local())
+
+    assert run.lane["lane_decision"] == "sovereign_whole"
+
+
+def test_paid_first_falls_back_to_the_local_lane_when_the_paid_call_gives_nothing(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True, credits=False, local=_local(), refused="credit balance is too low"
+    )
+
+    assert run.jobs["review-sovereign"]["result"] == "skipped"
+    assert run.jobs["review-sovereign-fallback"]["result"] == "success"
+    assert len(run.local_calls) == 1
+    assert run.gate["conclusion"] == "success"
+    assert run.gate["title"] == "PR review: gate (local fallback)"
+
+
+def test_paid_first_with_a_paid_verdict_never_runs_the_fallback(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local(), paid=_paid_full())
+
+    assert run.jobs["review-sovereign-fallback"]["result"] == "skipped"
+    assert run.local_calls == []
+
+
+def test_the_fallback_job_exists_only_when_the_paid_reviewer_is_asked_first(tmp_path):
+    workflow = _Workflow(tmp_path)
+
+    assert "review-sovereign-fallback" not in workflow.jobs
+    assert "review-sovereign-fallback" not in workflow.text
+
+
+@pytest.mark.parametrize(
+    ("first", "local", "asked"),
+    [
+        (True, None, True),
+        (False, None, True),
+        (False, {"pass": True, "summary": "Adds a flag.", "findings": []}, False),
+    ],
+)
+def test_claude_reviews_the_code_whenever_it_answers_the_whole_review(
+    tmp_path, first, local, asked
+):
+    """A trusted author's code is reviewed by the local lane in the split review. With no
+    local verdict carrying it, the paid reviewer must be asked for it, or nobody does."""
+    workflow = _Workflow(tmp_path, paid_first=first)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=local,
+        paid=_paid_full() if asked else _paid_wider(),
+    )
+
+    wanted = "review correctness, security, data-loss risk"
+    assert (wanted in " ".join(run.prompt.split())) is asked
+
+
+def test_a_paid_verdict_that_could_not_be_saved_is_not_replaced_by_a_local_pass(tmp_path):
+    """The paid reviewer answered. Losing the save must not buy the head a second opinion
+    from a weaker reviewer: a failing answer would turn into a green gate."""
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_full(**{"pass": False, "tests_current": False}),
+        record_fails=True,
+    )
+
+    assert run.jobs["review-sovereign-fallback"]["result"] == "skipped"
+    assert run.gate["conclusion"] != "success"
+
+
+def test_a_paid_review_of_the_whole_change_is_handed_the_exact_diff(tmp_path):
+    """Asking for a code review without the change is asking about nothing: the paid
+    reviewer reads files only, and a checkout does not say which lines moved."""
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs["review"]["steps"]
+    wrote = next(i for i, step in enumerate(steps) if step.get("id") == "diff")
+    asked = next(i for i, step in enumerate(steps) if step.get("id") == "claude")
+
+    assert wrote < asked
+    assert steps[wrote]["if"] == "steps.half.outputs.half == 'full'"
+    assert "compare/${BASE_REF}...${HEAD_SHA}" in steps[wrote]["run"]
+    assert "> change.diff" in steps[wrote]["run"]
+    run = workflow.run(heartbeat=True, credits=True, paid=_paid_full())
+    assert "change.diff" in run.prompt
+
+
+def test_an_answer_is_recorded_before_anything_that_can_fail(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs["review"]["steps"]
+    at = {step.get("id") or step.get("name"): i for i, step in enumerate(steps)}
+
+    assert at["claude"] + 1 == at["answer"]
+    assert steps[at["answer"]]["if"] == "always()"
+    assert workflow.jobs["review"]["outputs"]["answered"] == "${{ steps.answer.outputs.answered }}"
+
+
+def test_the_local_reserve_does_not_replace_an_unsaved_paid_answer_either(tmp_path):
+    """The older order: the local lane ran first and waits in reserve. A paid answer that
+    failed the head and was then lost must not let that reserve turn the gate green."""
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_wider(tests_current=False),
+        record_fails=True,
+    )
+
+    assert run.gate["conclusion"] != "success"
+
+
+def test_the_fallback_refuses_a_lane_it_can_no_longer_copy():
+    """A lane edited so that its condition is gone must fail the render, never produce a
+    second job that runs when the first one does."""
+    from vibey.infrastructure.gh.services.action import Action
+
+    workflow = "jobs:\n  review-sovereign:\n    name: Renamed\n    needs: evaluate\n  gate:\n"
+
+    with pytest.raises(ValueError, match="has no 'name: Sovereign diff review'"):
+        Action.with_sovereign_fallback(workflow)
+    assert Action.with_sovereign_fallback("jobs:\n  gate:\n") == "jobs:\n  gate:\n"
+
+
+@pytest.mark.parametrize("job", ["review-sovereign", "review-sovereign-fallback"])
+def test_a_local_lane_leaves_no_token_on_disk_and_can_still_fetch_a_large_diff(tmp_path, job):
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs[job]["steps"]
+    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    diff = next(s for s in steps if s.get("id") == "diff")
+
+    assert checkout["with"]["persist-credentials"] is False
+    fetches = [line for line in diff["run"].splitlines() if " fetch " in line]
+    assert fetches and all('"${as_job[@]}"' in line for line in fetches)
+    assert "credential.helper=!gh auth git-credential" in diff["run"]
+
+
+@pytest.mark.parametrize("subtype", ["error_max_structured_output_retries", "error_max_turns"])
+def test_a_review_that_ran_and_gave_up_is_not_reported_as_refused(tmp_path, subtype):
+    """Calling it a refusal sends a person to check credit and credentials, which are
+    fine: the model ran, was billed, and stopped without an answer."""
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(heartbeat=False, credits=False, refused="", subtype=subtype)
+
+    summary = run.gate["output"]["summary"] if "output" in run.gate else run.gate["summary"]
+    assert f"ran but returned no answer ({subtype} after 1 turns)" in summary
+    assert "refused" not in summary
+    assert "credit" not in summary
+    assert '"code":"paid_review_no_answer"' in run.gate["text"]
+
+
+def test_a_refused_call_is_still_reported_as_refused(tmp_path):
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(heartbeat=False, credits=False, refused="credit balance is too low")
+
+    assert "refused by the API: credit balance is too low" in run.gate["summary"]
+    assert '"code":"paid_review_refused"' in run.gate["text"]

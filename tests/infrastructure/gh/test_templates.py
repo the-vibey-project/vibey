@@ -3703,6 +3703,8 @@ def test_both_review_lanes_write_every_output_they_declare():
             "repairable",
             "refusal",
             "incomplete",
+            "answered",
+            "why_code",
         },
         # `code` and `parts`: the outcome in `vibey.infrastructure.gh.review_outcome`'s closed vocabulary,
         # and how many parts a diff too large for one request was reviewed in.
@@ -3897,6 +3899,7 @@ def test_this_repository_is_reviewed_by_claude():
     assert cfg.pr_automation.paid_review is True
     assert cfg.pr_automation.pr_af.enabled is False
     assert cfg.pr_automation.review_max_turns == 200
+    assert cfg.pr_automation.paid_review_first is True
 
 
 @pytest.mark.parametrize("path", WORKFLOW_TEMPLATES, ids=lambda path: path.name)

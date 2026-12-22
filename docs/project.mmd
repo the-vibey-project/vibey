@@ -1,11 +1,14 @@
 %%{init: {"flowchart": {"htmlLabels": true}} }%%
-%% Vibey — comprehensive architecture map. Status as of 2026-12-19.
+%% Vibey — comprehensive architecture map. Status as of 2026-12-22.
 %% Layers: source modules & onion boundaries, public interfaces, the six-phase
 %% workflow, the ledger/handoff data flow, the isolation/security boundary, the
-%% uv-workspace monorepo tenants, the governance canon, and the CI/release/docs
+%% package's contexts, the governance canon, and the CI/release/docs
 %% channels. Regenerate/edit by hand alongside any change to src/vibey/**,
-%% src/vibey_runners/**, src/vibey_tools/**, .github/workflows/**, or deploy/**;
+%% .github/workflows/**, or deploy/**;
 %% there is no generator. Mermaid rule: a node belongs to exactly one subgraph.
+%% STALE NAMES, 2026-12-22: the Domain and Package subgraphs follow the current tree.
+%% File names in the other subgraphs predate the ADR-0115/0117 layout (one class per
+%% file under src/vibey/<layer>/<context>/): read them as module names, not paths.
 flowchart TB
 
     User(("Developer"))
@@ -30,16 +33,16 @@ flowchart TB
     CLI --> AppResources
 
     subgraph Domain["domain/ — pure stdlib, no I/O (import-linter enforced)"]
-        DPhase["phase.py<br/>Phase enum + legal edges + routing decisions"]
-        DLedger["ledger.py<br/>EventKind, append-only event shape"]
-        DNoLoss["noloss.py<br/>no-loss handoff gate, rules R1-R10"]
-        DHandoff["handoff.py<br/>HandoffBrief · HandoffEnvelope ·<br/>GateRule · GateResult"]
-        DRotation["rotation.py<br/>select() — smooth weighted round robin"]
-        DCapacity["capacity.py<br/>CreditsExhausted vs RateLimited"]
-        DConfig["config.py<br/>VibeyConfig schema + validation"]
-        DGuards["command_guard.py · scope_guard.py ·<br/>prompt_shield.py — security primitives"]
-        DHub["hub_scope.py · hub_pairing.py · hub_binding.py · hub_target.py — the hub's authorization model<br/>HubScope + HubAction: every request is one action needing one scope, deny by default (HubScopePolicy, HubForbidden);<br/>the agent token holds view/answer/run/acp_sessions/web, never spend/bump/workflows (AGENT_DEFAULT_SCOPES);<br/>NEVER_FROM_THE_HUB: declaring paid use, caps, the DSN, migrations, the canon, state sync;<br/>pairing: 6-digit code, 120 s, per-device key (HubPairingPolicy);<br/>binding: loopback unless [hub] lan = true (HubBindingPolicy); credentials only go to a loopback literal (HubTargetPolicy)<br/>hub_digest.py · hub_chat.py — the progress digest and the chat turn the hub renders"]
-        DMore["representative, not exhaustive: domain/ holds about 90 modules (2026-12-19).<br/>Also here: job.py · engine.py · review.py · plan.py · deployment.py · budget.py · briefing.py ·<br/>effort.py · circuit.py · media.py · verbosity.py · worktree.py · errors.py · spec.py · projections.py ·<br/>provision.py · visual.py · gate_notice.py · gate_timeout.py · gate_answer.py · gate_auto_answer.py · sabbath.py"]
+        DPhase["engine/models/phase.py<br/>Phase enum + legal edges + routing decisions"]
+        DLedger["engine/services/ledger.py · engine/models/event_kind.py<br/>EventKind, append-only event shape"]
+        DNoLoss["engine/services/noloss.py<br/>no-loss handoff gate, rules R1-R10"]
+        DHandoff["engine/models/handoff_brief.py · engine/contracts/handoff_envelope.py<br/>HandoffBrief · HandoffEnvelope ·<br/>GateRule · GateResult"]
+        DRotation["engine/services/rotation.py<br/>select() — smooth weighted round robin"]
+        DCapacity["engine/models/credits_exhausted.py · engine_capacity.py<br/>CreditsExhausted vs RateLimited"]
+        DConfig["engine/models/vibey_config.py<br/>VibeyConfig schema + validation"]
+        DGuards["engine/services/command_guard.py · mutation_scope.py ·<br/>prompt_shield.py — security primitives"]
+        DHub["engine/models/hub_scope.py · engine/services/hub_{scope,pairing,binding,target}_policy.py — the hub's authorization model<br/>HubScope + HubAction: every request is one action needing one scope, deny by default (HubScopePolicy, HubForbidden);<br/>the agent token holds view/answer/run/acp_sessions/web, never spend/bump/workflows (AGENT_DEFAULT_SCOPES);<br/>NEVER_FROM_THE_HUB: declaring paid use, caps, the DSN, migrations, the canon, state sync;<br/>pairing: 6-digit code, 120 s, per-device key (HubPairingPolicy);<br/>binding: loopback unless [hub] lan = true (HubBindingPolicy); credentials only go to a loopback literal (HubTargetPolicy)<br/>engine/services/hub_digest.py · hub_chat.py — the progress digest and the chat turn the hub renders"]
+        DMore["representative, not exhaustive: one class per file under domain/&lt;context&gt;/{models,contracts,services}/, interfaces/ beside each.<br/>Contexts: engine (the bulk of it) · claudeloop · codexloop · qwenloop · runners · gh (ADR-0115, ADR-0117)"]
     end
 
     subgraph Application["application/ — use cases behind Protocol ports"]
@@ -234,11 +237,11 @@ flowchart TB
     IRedact --> Redaction
     IAzure -.->|"opt-in, mutates real resources<br/>only with --azure az"| PDeployExecute
 
-    subgraph Monorepo["uv workspace monorepo — pyproject.toml [tool.uv.workspace] (ADR-0021, ADR-0022)"]
-        Runners["src/vibey_runners/<br/>claude: claudeloop 0.4.0 · codex: codexloop 0.4.0 ·<br/>qwen: gptossloop + qwenloop 0.4.0 ·<br/>common: vibey-runners-common 0.4.0<br/>TurnDispatcherInterface: direct default or correlated RabbitMQ shared turns<br/>(the *loop session runners; versioned in-tree, published only<br/>inside the vibey distribution — ADR-0037)"]
-        ToolGh["src/vibey/infrastructure/gh — vibey-gh 0.4.0<br/>provenance · PR automation · merge train · promote ·<br/>release · realign · github-release · release surfaces ·<br/>book · paper · corpus-index · forge-snapshot (ADR-0028)"]
-        ToolSkills["src/vibey/infrastructure/skills — vibey-skills<br/>Agent Skills marketplace + context compiler CLI"]
-        ToolBootstrap["src/vibey/infrastructure/bootstrap — vibey-bootstrap 0.4.0<br/>Azure App Configuration · Key Vault · App Insights bootstrap library"]
+    subgraph Monorepo["one package, vibey-engine — src/vibey/&lt;layer&gt;/&lt;context&gt;/, no uv workspace (ADR-0115)"]
+        Runners["contexts claudeloop · codexloop · qwenloop (gptossloop + qwenloop, ADR-0064) · runners<br/>the *loop session runners, each spread over the layers<br/>TurnDispatcherInterface: direct default or correlated RabbitMQ shared turns<br/>(their console scripts ship inside vibey-engine — ADR-0037)"]
+        ToolGh["context gh — vibey-gh<br/>provenance · PR automation · merge train · promote ·<br/>release · realign · github-release · release surfaces ·<br/>book · paper · corpus-index · forge-snapshot (ADR-0028)"]
+        ToolSkills["context skills — vibey-skills<br/>Agent Skills marketplace + context compiler CLI"]
+        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library"]
         LiveHarness["tests/live — two-mode live harness (ADR-0030)<br/>faked: ScriptedEngine, no subprocess ·<br/>paid: real engine binaries against real models"]
     end
     IEngines -->|spawns| Runners
@@ -258,7 +261,7 @@ flowchart TB
 
     subgraph Release["CI, release and docs channels — .github/workflows/ (ADR-0023, ADR-0028)"]
         NIGHTLY(["nightly schedule 06:17 UTC → develop tip (full matrix; skipped when the tip is the last green nightly's)"]) --> CIWF
-        PR(["pull request or push → develop / main"]) --> CIWF["CI (ci.yml)<br/>uv-lock · lint (Lint and static gates): Gate 0 corpus-index --check · ruff · format · mypy --strict · lint-imports ·<br/>gates (postgres:17 + rabbitmq): pytest+cov · 4× per-layer 100% branch gates ·<br/>bandit · pip-audit --skip-editable ·<br/>plan: the changed areas and tier, which the area jobs and the tools/PostgreSQL matrices read (a docs-only diff still runs <i>tools</i>: vibey-gh, vibey-skills, vibey-bootstrap rows) ·<br/>noloss: the no-loss suite at 10,000 examples ·<br/>PostgreSQL compatibility 14–18 · tools matrix, every tenant suite on<br/>Python 3.12/3.13/3.14 plus its static gates and strict docs builds ·<br/>tools-lint: vibey-gh linters + both rendered automation copies ·<br/>docs: properdocs --strict · image: amd64 + arm64, one Image contract step per<br/>Dockerfile claim, not pushed · chart: helm lint + golden render ·<br/>cluster-smoke: helm on minikube, KEDA + SIGTERM drain ·<br/>nightly-report (schedule only): one tracking issue while the nightly is red (vibey-gh ci-nightly)"]
+        PR(["pull request or push → develop / main"]) --> CIWF["CI (ci.yml)<br/>uv-lock · plan (changed areas and gate level, ADR-0120) · lint (Lint and static gates): corpus-index --check · ruff · format · mypy --strict · lint-imports ·<br/>tests: the suite in shards (postgres:17 + rabbitmq) · gates: combined coverage, 8× per-layer 100% branch gates, diff coverage, bandit · pip-audit ·<br/>noloss: the no-loss suite at 10,000 examples · PostgreSQL compatibility 14–18 · Python 3.13/3.14 compatibility ·<br/>docs: properdocs --strict · image: amd64 + arm64, one Image contract step per<br/>Dockerfile claim, not pushed · chart: helm lint + golden render ·<br/>cluster-smoke: helm on minikube, KEDA + SIGTERM drain ·<br/>nightly-report (schedule only): one tracking issue while the nightly is red (vibey-gh ci-nightly)"]
         AnyPush(["git push: any branch · every PR"]) --> Provenance["Provenance workflow (provenance.yml)<br/>vibey-gh check --ci on every push and PR"]
         PR --> Provenance
         CIWF --> PRAuto["PR evaluate (pr-evaluate.yml) / PR review (pr-review.yml)<br/>vibey-gh pr-automation evaluate · review · repair · mirror-fork"]
@@ -271,7 +274,7 @@ flowchart TB
         SourcePush(["git push: develop or main"]) --> ReleaseWF["Release workflow (vibey-engine.yml)<br/>vibey-gh owns versioning; release-please retired"]
         Promote --> SourcePush
         MergeTrain --> SourcePush
-        ReleaseWF --> BuildDist["build wheel + sdist<br/>one package: vibey-engine + every tenant package<br/>and every console script (ADR-0037)"]
+        ReleaseWF --> BuildDist["build wheel + sdist<br/>one package: vibey-engine, every context<br/>and every console script (ADR-0037)"]
         BuildDist -->|develop| TestPyPI["TestPyPI<br/>vibey-engine, dev-versioned<br/>(+ verify-testpypi)"]
         BuildDist -->|main| PyPI["PyPI<br/>vibey-engine, OIDC trusted publishing (ADR-0069)"]
         ReleaseWF -->|main only| Realign["realign job<br/>vibey-gh realign: develop := main"]
@@ -288,10 +291,10 @@ flowchart TB
         HelmChart --> K8sCluster[("Kubernetes cluster<br/>minikube verified in ci.yml cluster-smoke<br/>no cloud values presets ship yet")]
     end
 
-    CIWF -->|tools matrix| ToolGh
-    CIWF -->|tools matrix| ToolSkills
-    CIWF -->|tools matrix| ToolBootstrap
-    CIWF -->|"tools matrix: the six runner suites and every runner's static gates"| Runners
+    CIWF -->|"one suite and one set of gates for every context"| ToolGh
+    CIWF --> ToolSkills
+    CIWF --> ToolBootstrap
+    CIWF --> Runners
     CIWF -->|image + cluster-smoke| DockerImg
     Provenance -->|vibey-gh check --ci| ToolGh
     ReleaseSurfaces -->|"vibey-gh book · paper"| ToolGh

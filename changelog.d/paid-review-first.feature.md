@@ -1,0 +1,1 @@
+- `[pr_automation] paid_review_first` sends a pull request straight to the paid reviewer when its credential is defined, without waiting for the local model's review.
