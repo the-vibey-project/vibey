@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.engines import FakeEngineHealthRepository
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -19,21 +20,6 @@ from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.window_exhausted import WindowExhausted
 from vibey.domain.engine.services.engine_failure_policy import EngineFailurePolicy
-
-
-class FakeEngineHealthRepository:
-    def __init__(self) -> None:
-        self._records: dict[tuple[object, str], EngineHealthRecord] = {}
-
-    async def get(self, project_id: object, engine_id: str) -> EngineHealthRecord | None:
-        return self._records.get((project_id, engine_id))
-
-    async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
-        self._records[(record.project_id, record.engine_id.value)] = record
-        return record
-
-    async def list_for_project(self, project_id: object) -> tuple[EngineHealthRecord, ...]:
-        return tuple(r for (pid, _), r in self._records.items() if pid == project_id)
 
 
 def _make_record(

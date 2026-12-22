@@ -19,11 +19,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/application/test_preflight.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 5
-  },
   "tests/capabilities/runners/test_scrubbed_exec.py": {
     "setattr": 2,
     "patch": 0,
