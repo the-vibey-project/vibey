@@ -1460,7 +1460,14 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: pages
+      # GitHub's artifact listing can lag the upload above by a moment, and deploy-pages then
+      # finds no `github-pages` artifact. One retry; if that fails too, the job fails.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       # A community hears what changed from the pipeline that published it, never from
       # someone remembering to post (sub-doctrine 12.e): `vibey-gh announce` posts a concise
