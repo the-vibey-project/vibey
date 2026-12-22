@@ -77,7 +77,14 @@ class RunDirectory(RunDirectoryInterface):
         return directory
 
     def write_meta(self, meta: RunMeta) -> None:
-        self.meta_path.write_text(json.dumps(meta.to_dict(), indent=2) + "\n", encoding="utf-8")
+        # Replaced, never rewritten in place: `status`, `stop` and `tail` poll this file while
+        # the run updates it. The name is unique because more than one process may write.
+        staged = self.root / f"meta.json.{uuid.uuid4().hex}.tmp"
+        try:
+            staged.write_text(json.dumps(meta.to_dict(), indent=2) + "\n", encoding="utf-8")
+            os.replace(staged, self.meta_path)
+        finally:
+            staged.unlink(missing_ok=True)
 
     def read_meta(self) -> RunMeta:
         data = json.loads(self.meta_path.read_text(encoding="utf-8"))
