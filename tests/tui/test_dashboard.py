@@ -146,6 +146,7 @@ async def test_dashboard_app_renders_state() -> None:
         assert "#10" in str(ledger_panel.render())
 
 
+@pytest.mark.integration
 @pytest.mark.asyncio
 async def test_fetch_dashboard_state_from_db(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

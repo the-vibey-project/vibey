@@ -4,6 +4,7 @@
 import getpass
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
 from uuid import UUID
 
 import asyncpg
@@ -15,11 +16,15 @@ from vibey.infrastructure.engine.repositories.migration_catalog import Migration
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
+_HERE = Path(__file__).resolve().parent
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    # A conftest's collection hook receives every collected item, not only its own
+    # directory's, so mark only what lies here (#400).
     for item in items:
-        item.add_marker(pytest.mark.integration)
+        if item.path.resolve().is_relative_to(_HERE):
+            item.add_marker(pytest.mark.integration)
 
 
 @pytest.fixture

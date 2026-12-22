@@ -37,7 +37,7 @@ from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 
-pytestmark = pytest.mark.system
+pytestmark = [pytest.mark.system, pytest.mark.integration]
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 
 
