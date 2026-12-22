@@ -4,11 +4,14 @@ import json
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
+from vibey.application.engine.models.scope_provider_mismatch_error import (
+    ScopeProviderMismatchError,
+)
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
@@ -25,6 +28,8 @@ from vibey.infrastructure.engine.services.unsupported_topology import Unsupporte
 
 
 class AzCliClientAdapter(AzCliClientAdapterInterface):
+    PROVIDER: ClassVar[str] = "azure"  # the only cloud this adapter may act on
+
     def __init__(
         self,
         *,
@@ -47,6 +52,7 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
     async def discover_environment(self, scope: AzureTargetScope) -> AzureDiscoveryResult:
+        self._require_provider(scope)
         account = await self._az_json("account", "show", "--subscription", scope.subscription_id)
         try:
             resources = await self._az_json(
@@ -69,6 +75,13 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
             existing_resources=tuple(resources) if isinstance(resources, list) else (),
         )
 
+    def _require_provider(self, scope: AzureTargetScope) -> None:
+        if scope.provider != self.PROVIDER:
+            raise ScopeProviderMismatchError(
+                f"the az adapter deploys provider {self.PROVIDER!r} only; "
+                f"this scope is {scope.provider!r}"
+            )
+
     def _require_consent(self, spec_or_scope_digest: str, consent: DeploymentConsent) -> None:
         if (
             not consent.explicit_mutation_authorized
@@ -82,6 +95,7 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
     async def execute_plan(
         self, spec: DeploymentSpec, consent: DeploymentConsent
     ) -> AzureExecutionResult:
+        self._require_provider(spec.target_scope)
         self._require_consent(spec.scope_digest(), consent)
         scope = spec.target_scope
 
@@ -130,6 +144,7 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
     async def get_resource_status(
         self, scope: AzureTargetScope, resource_id: str
     ) -> AzureResourceStatus:
+        self._require_provider(scope)
         resource = await self._az_json(
             "resource", "show", "--ids", resource_id, "--subscription", scope.subscription_id
         )
@@ -144,6 +159,7 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
     async def delete_resource(
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
+        self._require_provider(scope)
         self._require_consent(scope.digest(), consent)
         await self._az_json(
             "resource", "delete", "--ids", resource_id, "--subscription", scope.subscription_id

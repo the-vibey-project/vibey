@@ -6,12 +6,17 @@ subscription; everything up to that boundary is verified here."""
 import asyncio
 import json
 import os
+import re
 import stat
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from vibey.application.engine.models.scope_provider_mismatch_error import (
+    ScopeProviderMismatchError,
+)
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
@@ -44,6 +49,7 @@ def _spec(*, service_type: str = "container_app", ingress: bool = True) -> Deplo
             resource_group="rg-vibey-dev",
             environment="dev",
             region="eastus",
+            provider="azure",
             tags={"owner": "vibey"},
         ),
         identity=IdentityAuthority(
@@ -351,3 +357,47 @@ async def test_a_cancelled_az_call_terminates_and_reaps_its_process(
         await AzCliSubprocessExecutor().execute(("az", "account", "show"))
 
     assert FakeProcess.terminated and FakeProcess.waited
+
+
+def _foreign() -> DeploymentSpec:
+    spec = _spec()
+    return replace(spec, target_scope=replace(spec.target_scope, provider="openstack"))
+
+
+async def test_every_method_refuses_a_non_azure_scope() -> None:
+    foreign = _foreign()
+    executor = FakeExecutor()
+    adapter = AzCliClientAdapter(executor=executor)
+    consent = _consent(foreign)  # a valid consent: only the provider is wrong
+    message = re.escape("the az adapter deploys provider 'azure' only; this scope is 'openstack'")
+
+    with pytest.raises(ScopeProviderMismatchError, match=message):
+        await adapter.discover_environment(foreign.target_scope)
+    with pytest.raises(ScopeProviderMismatchError, match=message):
+        await adapter.execute_plan(foreign, consent)
+    with pytest.raises(ScopeProviderMismatchError, match=message):
+        await adapter.get_resource_status(foreign.target_scope, "res-1")
+    with pytest.raises(ScopeProviderMismatchError, match=message):
+        await adapter.delete_resource(foreign.target_scope, "res-1", consent)
+
+    assert executor.calls == []
+
+
+async def test_the_provider_is_checked_before_consent() -> None:
+    foreign = _foreign()
+    executor = FakeExecutor()
+    adapter = AzCliClientAdapter(executor=executor)
+    stale = DeploymentConsent(
+        consent_id="c",
+        target_scope_digest="a-different-digest",
+        granted_by="operator",
+        granted_at=NOW,
+        explicit_mutation_authorized=True,
+    )
+
+    with pytest.raises(ScopeProviderMismatchError):
+        await adapter.execute_plan(foreign, stale)
+    with pytest.raises(ScopeProviderMismatchError):
+        await adapter.delete_resource(foreign.target_scope, "res-1", stale)
+
+    assert executor.calls == []
