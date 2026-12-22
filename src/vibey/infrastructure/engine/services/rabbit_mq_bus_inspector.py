@@ -38,6 +38,9 @@ from vibey.infrastructure.engine.models.rabbit_mq_api_error import RabbitMqApiEr
 from vibey.infrastructure.engine.services.interfaces.rabbit_mq_bus_inspector_interface import (
     RabbitMqBusInspectorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 
@@ -58,7 +61,7 @@ truncated, and a truncated body is never replayed as though it were whole."""
         username: str,
         password: str,
         vhost: str = "/",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         epoch_seconds: Callable[[], float] = time.time,
         settle_seconds: float = 15.0,
         sleep: Callable[[float], None] = time.sleep,

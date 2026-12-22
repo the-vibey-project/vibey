@@ -6,9 +6,12 @@ import json
 import threading
 import urllib.parse
 import urllib.request
-from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
+from collections.abc import AsyncGenerator, Iterator, Mapping
 from typing import Any
 
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.urllib_ollama_transport_interface import (
     UrllibOllamaTransportInterface,
 )
@@ -18,7 +21,7 @@ from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 class UrllibOllamaTransport(UrllibOllamaTransportInterface):
     """Blocking `urllib`, kept off the event loop, and only ever over HTTP(S)."""
 
-    def __init__(self, *, opener: Callable[..., Any] = urllib.request.urlopen) -> None:
+    def __init__(self, *, opener: UrlOpenerInterface = urllib.request.urlopen) -> None:
         # The opener is a seam, not a setting: tests hand in a double instead of
         # patching `urllib` (ADR-0016).
         self._opener = opener

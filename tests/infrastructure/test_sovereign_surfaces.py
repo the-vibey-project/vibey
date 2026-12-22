@@ -7,12 +7,14 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.fakes.http import InMemoryHttpServer
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
@@ -1244,61 +1246,60 @@ async def test_in_memory_cache_satisfies_port() -> None:
 # ----------------------------------------------------
 
 
-def _bus_call(opener: MagicMock, index: int = -1) -> Any:
-    return opener.call_args_list[index][0][0]
+BUS = "http://bus:15672"
+API = f"{BUS}/api"
+EXCHANGES = f"{API}/exchanges/%2F"
+QUEUES = f"{API}/queues/%2F"
+BLOB = "http://blob:3900"
+SIEM = "http://siem:9200"
+
+
+def _publish_routes(server: InMemoryHttpServer, *, routed: bool = True) -> None:
+    server.route("POST", f"{EXCHANGES}//publish", body={"routed": routed})
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declare_wires_dlq() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{EXCHANGES}/jobs.dlx")
+    server.route("PUT", f"{QUEUES}/jobs.dlq")
+    server.route("POST", f"{API}/bindings/%2F/e/jobs.dlx/q/jobs.dlq")
+    server.route("PUT", f"{QUEUES}/jobs")
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     assert isinstance(adapter, RabbitMqBusAdapterInterface)
     await adapter.declare_queue("jobs")
-    calls = [(c[0][0].get_method(), c[0][0].full_url) for c in opener.call_args_list]
-    assert ("PUT", "http://bus:15672/api/exchanges/%2F/jobs.dlx") in calls
-    assert ("PUT", "http://bus:15672/api/queues/%2F/jobs.dlq") in calls
-    assert ("PUT", "http://bus:15672/api/queues/%2F/jobs") in calls
-    posts = [c for c in opener.call_args_list if c[0][0].get_method() == "POST"]
-    assert len(posts) == 1
-    assert "bindings" in posts[0][0][0].full_url
-    body = json.loads(opener.call_args_list[-1][0][0].data.decode())
-    assert body["arguments"] == {"x-dead-letter-exchange": "jobs.dlx"}
-    sent = opener.call_args_list[0][0][0]
-    assert sent.get_header("Authorization") == "Basic dTpw"
+    assert [r.method for r in server.requests] == ["PUT", "PUT", "POST", "PUT"]
+    assert server.json(-1)["arguments"] == {"x-dead-letter-exchange": "jobs.dlx"}  # type: ignore[index]
+    assert server.requests[0].headers["authorization"] == "Basic dTpw"
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declare_without_dlq_is_one_call() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
-    await adapter.declare_queue("jobs", dead_letter=False)
-    assert len(opener.call_args_list) == 1
-    body = json.loads(opener.call_args_list[0][0][0].data.decode())
-    assert body["arguments"] == {}
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{QUEUES}/jobs")
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).declare_queue(
+        "jobs", dead_letter=False
+    )
+    assert len(server.requests) == 1
+    assert server.json(0)["arguments"] == {}  # type: ignore[index]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_publish_and_consume() -> None:
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req)
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b"")
-
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", body={"name": "jobs"})
+    _publish_routes(server)
     adapter = RabbitMqBusAdapter(
-        url="http://bus:15672",
+        url=BUS,
         username="u",
         password="p",
-        opener=_fake_opener,
+        opener=server,
         message_ids=lambda: uuid.UUID(int=7),
         epoch_seconds=lambda: 1_790_000_000.9,
     )
     await adapter.publish("jobs", {"item": "1"})
-    published = [r for r in seen if r.full_url.endswith("//publish")]
-    assert len(published) == 1
-    body = json.loads(published[0].data.decode("utf-8"))
+    body = server.json(-1)
+    assert isinstance(body, dict)
     assert body["routing_key"] == "jobs"
     assert json.loads(body["payload"]) == {"item": "1"}
     # The id makes a dead letter's identity its own; the timestamp lets the reaper
@@ -1314,69 +1315,49 @@ async def test_rabbitmq_adapter_publish_and_consume() -> None:
 async def test_rabbitmq_adapter_publishes_into_an_existing_queue_without_redeclaring_it() -> None:
     """#1108 review finding 11 (probe_replay_quorum.py): publishing into an existing
     quorum queue re-declared it as classic -- a 400 -- and left `.dlx`/`.dlq` behind."""
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append((req.get_method(), req.full_url))
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b'{"name": "vibey.jobs.p1", "type": "quorum"}')
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/vibey.jobs.p1", body={"type": "quorum"})
+    _publish_routes(server)
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+        "vibey.jobs.p1", {"replayed": True}
     )
-    await adapter.publish("vibey.jobs.p1", {"replayed": True})
-    assert [m for m, _ in seen] == ["GET", "POST"]
-    assert seen[0][1] == "http://bus:15672/api/queues/%2F/vibey.jobs.p1"
+    assert [r.method for r in server.requests] == ["GET", "POST"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_declares_a_missing_queue_before_publishing() -> None:
-    seen: list[str] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req.get_method())
-        if req.get_method() == "GET":
-            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": true}')
-        return _mock_response(b"")
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", status=404)
+    server.route_prefix("PUT", f"{API}/")
+    server.route_prefix("POST", f"{API}/bindings/")
+    _publish_routes(server)
+    await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+        "jobs", {"a": 1}
     )
-    await adapter.publish("jobs", {"a": 1})
-    assert seen == ["GET", "PUT", "PUT", "POST", "PUT", "POST"]
+    assert [r.method for r in server.requests] == ["GET", "PUT", "PUT", "POST", "PUT", "POST"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_unrouted_publish_raises() -> None:
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        if req.full_url.endswith("/publish"):
-            return _mock_response(b'{"routed": false}')
-        return _mock_response(b"")
-
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_fake_opener
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{QUEUES}/jobs", body={"name": "jobs"})
+    _publish_routes(server, routed=False)
     with pytest.raises(RuntimeError, match="did not route"):
-        await adapter.publish("jobs", {"item": "1"})
+        await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).publish(
+            "jobs", {"item": "1"}
+        )
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_consume_paths() -> None:
     import base64 as _base64
 
-    async def _consume_with(body: bytes) -> Any:
-        def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-            if req.full_url.endswith("/get"):
-                return _mock_response(body)
-            return _mock_response(b"")
-
-        adapter = RabbitMqBusAdapter(
-            url="http://bus:15672", username="u", password="p", opener=_fake_opener
+    async def _consume_with(body: bytes) -> object:
+        server = InMemoryHttpServer()
+        server.route("POST", f"{QUEUES}/jobs/get", body=body)
+        return await RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server).consume(
+            "jobs"
         )
-        return await adapter.consume("jobs")
 
     assert await _consume_with(b"[]") is None
     assert await _consume_with(b'[{"payload": "{\\"a\\": 1}", "payload_encoding": "string"}]') == {
@@ -1392,10 +1373,10 @@ async def test_rabbitmq_adapter_consume_paths() -> None:
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_raising_opener(err)
-    )
+    server = InMemoryHttpServer()
+    for method in ("GET", "PUT", "POST"):
+        server.route_prefix(method, f"{API}/", status=500)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     with pytest.raises(RuntimeError):
         await adapter.declare_queue("jobs")
     with pytest.raises(RuntimeError):
@@ -1420,33 +1401,27 @@ async def test_in_memory_bus_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_delete_queue_sends_one_delete() -> None:
-    opener = MagicMock(return_value=_mock_response(b""))
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/lab%2Fbench%20q")
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     await adapter.delete_queue("lab/bench q")
-    assert len(opener.call_args_list) == 1
-    sent = _bus_call(opener)
-    assert sent.get_method() == "DELETE"
-    assert sent.full_url == "http://bus:15672/api/queues/%2F/lab%2Fbench%20q"
+    assert [r.method for r in server.requests] == ["DELETE"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_deleting_a_missing_queue_is_not_an_error() -> None:
-    missing = urllib.error.HTTPError("http://x", 404, "Not Found", {}, None)
-    opener = _raising_opener(missing)
-    adapter = RabbitMqBusAdapter(url="http://bus:15672", username="u", password="p", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/gone", status=404)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     assert await adapter.delete_queue("gone") is None
-    assert len(opener.call_args_list) == 1
-    sent = _bus_call(opener)
-    assert sent.get_method() == "DELETE"
-    assert sent.full_url.endswith("/api/queues/%2F/gone")
+    assert [r.method for r in server.requests] == ["DELETE"]
 
 
 @pytest.mark.asyncio
 async def test_rabbitmq_adapter_delete_queue_raises_any_other_http_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="u", password="p", opener=_raising_opener(err)
-    )
+    server = InMemoryHttpServer()
+    server.route("DELETE", f"{QUEUES}/jobs", status=500)
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
     with pytest.raises(RuntimeError, match="500"):
         await adapter.delete_queue("jobs")
 
@@ -1486,139 +1461,85 @@ async def test_in_memory_bus_publish_does_not_redeclare_an_existing_queue() -> N
 # ----------------------------------------------------
 
 
-def _garage_responder(
+def _garage(
     *, bucket_status: int = 200, bucket_body: bytes = b"", object_status: int = 200
-) -> Any:
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT" and req.data is None:
-            if bucket_status == 200:
-                return _mock_response(b"")
-            err = urllib.error.HTTPError(req.full_url, bucket_status, "x", {}, None)
-            err.read = lambda: bucket_body  # type: ignore[method-assign]
-            raise err
-        if req.get_method() == "PUT":
-            if object_status == 200:
-                return _mock_response(b"")
-            raise urllib.error.HTTPError(req.full_url, object_status, "x", {}, None)
-        raise AssertionError(f"unexpected {req.get_method()} {req.full_url}")
-
-    return _fake_opener
+) -> InMemoryHttpServer:
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{BLOB}/b", status=bucket_status, body=bucket_body)
+    server.route("PUT", f"{BLOB}/b/k", status=object_status)
+    return server
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_put_and_get() -> None:
-    get_opener = MagicMock(return_value=_mock_response(b"bytes"))
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=get_opener
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{BLOB}/b/k", body=b"bytes")
+    adapter = GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server)
     assert isinstance(adapter, GarageBlobAdapterInterface)
     assert await adapter.get_blob("b", "k") == b"bytes"
-    sent = get_opener.call_args[0][0]
-    assert sent.get_method() == "GET"
-    assert sent.full_url == "http://blob:3900/b/k"
-    assert sent.get_header("Authorization").startswith("AWS4-HMAC-SHA256 Credential=ak/")
-    assert "Signature=" in sent.get_header("Authorization")
+    authorization = server.requests[0].headers["authorization"]
+    assert authorization.startswith("AWS4-HMAC-SHA256 Credential=ak/")
+    assert "Signature=" in authorization
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_put_creates_bucket_first() -> None:
-    seen: list[Any] = []
-
-    def _fake_opener(req: Any, timeout: float | None = None) -> Any:
-        seen.append(req)
-        return _mock_response(b"")
-
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_fake_opener
-    )
-    locator = await adapter.put_blob("b", "dir/k ey", b"hi", "text/plain")
+    server = InMemoryHttpServer()
+    server.route("PUT", f"{BLOB}/b")
+    server.route("PUT", f"{BLOB}/b/dir/k%20ey")
+    locator = await GarageBlobAdapter(
+        url=BLOB, access_key="ak", secret_key="sk", opener=server
+    ).put_blob("b", "dir/k ey", b"hi", "text/plain")
     assert locator == "http://blob:3900/b/dir/k%20ey"
-    assert [r.get_method() for r in seen] == ["PUT", "PUT"]
-    assert seen[1].get_header("Content-type") == "text/plain"
+    assert [r.method for r in server.requests] == ["PUT", "PUT"]
+    assert server.requests[1].headers["content-type"] == "text/plain"
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_tolerates_existing_bucket() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(
-            bucket_status=409, bucket_body=b"<Code>BucketAlreadyOwnedByYou</Code>"
-        ),
+    server = _garage(bucket_status=409, bucket_body=b"<Code>BucketAlreadyOwnedByYou</Code>")
+    assert (
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).put_blob(
+            "b", "k", b"hi"
+        )
+        == "http://blob:3900/b/k"
     )
-    assert await adapter.put_blob("b", "k", b"hi") == "http://blob:3900/b/k"
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_bucket_errors_raise() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(bucket_status=409, bucket_body=b"<Code>AccessDenied</Code>"),
-    )
-    with pytest.raises(RuntimeError, match="bucket"):
-        await adapter.put_blob("b", "k", b"hi")
-
-    adapter2 = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(bucket_status=500),
-    )
-    with pytest.raises(RuntimeError, match="bucket"):
-        await adapter2.put_blob("b", "k", b"hi")
+    for server in (
+        _garage(bucket_status=409, bucket_body=b"<Code>AccessDenied</Code>"),
+        _garage(bucket_status=500),
+    ):
+        with pytest.raises(RuntimeError, match="bucket"):
+            await GarageBlobAdapter(
+                url=BLOB, access_key="ak", secret_key="sk", opener=server
+            ).put_blob("b", "k", b"hi")
 
 
 @pytest.mark.asyncio
 async def test_garage_adapter_object_errors() -> None:
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900",
-        access_key="ak",
-        secret_key="sk",
-        opener=_garage_responder(object_status=500),
-    )
+    server = _garage(object_status=500)
     with pytest.raises(RuntimeError, match="put failed"):
-        await adapter.put_blob("b", "k", b"hi")
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).put_blob(
+            "b", "k", b"hi"
+        )
 
-    def _missing(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT":
-            return _mock_response(b"")
-        raise urllib.error.HTTPError(req.full_url, 404, "x", {}, None)
+    for status, body in ((404, b""), (403, b"<Code>NoSuchKey</Code>")):
+        server = InMemoryHttpServer()
+        server.route("GET", f"{BLOB}/b/gone", status=status, body=body)
+        with pytest.raises(FileNotFoundError):
+            await GarageBlobAdapter(
+                url=BLOB, access_key="ak", secret_key="sk", opener=server
+            ).get_blob("b", "gone")
 
-    adapter2 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_missing
-    )
-    with pytest.raises(FileNotFoundError):
-        await adapter2.get_blob("b", "gone")
-
-    def _denied_with_code(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT":
-            return _mock_response(b"")
-
-        class _Denied(urllib.error.HTTPError):
-            def read(self, *args: Any, **kwargs: Any) -> bytes:
-                return b"<Code>NoSuchKey</Code>"
-
-        raise _Denied(req.full_url, 403, "x", {}, None)
-
-    adapter3 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_denied_with_code
-    )
-    with pytest.raises(FileNotFoundError):
-        await adapter3.get_blob("b", "gone")
-
-    def _boom(req: Any, timeout: float | None = None) -> Any:
-        if req.get_method() == "PUT" and req.data is None:
-            return _mock_response(b"")
-        raise urllib.error.HTTPError(req.full_url, 500, "x", {}, None)
-
-    broken2 = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_boom
-    )
+    server = InMemoryHttpServer()
+    server.route("GET", f"{BLOB}/b/k", status=500)
     with pytest.raises(RuntimeError, match="get failed"):
-        await broken2.get_blob("b", "k")
+        await GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=server).get_blob(
+            "b", "k"
+        )
 
 
 def test_garage_signing_is_deterministic_and_shaped() -> None:
@@ -1661,39 +1582,37 @@ async def test_in_memory_blob_satisfies_port() -> None:
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_ships_audit_events() -> None:
-    opener = MagicMock(return_value=_mock_response(b'{"_id": "1"}'))
-    adapter = WazuhSiemAdapter(
-        url="http://siem:9200", username="admin", password="pw", opener=opener
-    )
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/vibey-audit/_doc", body={"_id": "1"})
+    adapter = WazuhSiemAdapter(url=SIEM, username="admin", password="pw", opener=server)
     assert isinstance(adapter, WazuhSiemAdapterInterface)
     await adapter.send_event("vibey-audit", {"action": "deploy", "actor": "worker"})
-    sent = opener.call_args[0][0]
-    assert sent.get_method() == "POST"
-    assert sent.full_url == "http://siem:9200/vibey-audit/_doc"
-    assert sent.get_header("Authorization") == "Basic YWRtaW46cHc="
-    body = json.loads(sent.data.decode("utf-8"))
+    assert server.requests[0].headers["authorization"] == "Basic YWRtaW46cHc="
+    body = server.json(0)
+    assert isinstance(body, dict)
     assert body["action"] == "deploy"
     assert "timestamp" in body
 
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_event_timestamp_wins_unless_given() -> None:
-    opener = MagicMock(return_value=_mock_response(b"{}"))
-    adapter = WazuhSiemAdapter(url="http://siem:9200", opener=opener)
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/idx/_doc", body={})
+    adapter = WazuhSiemAdapter(url=SIEM, opener=server)
     assert isinstance(adapter, WazuhSiemAdapterInterface)
     await adapter.send_event("idx", {"timestamp": "then", "a": 1})
-    body = json.loads(opener.call_args[0][0].data.decode("utf-8"))
+    body = server.json(0)
+    assert isinstance(body, dict)
     assert body["timestamp"] == "then"
-    sent = opener.call_args[0][0]
-    assert sent.get_header("Authorization") is None
+    assert "authorization" not in server.requests[0].headers
 
 
 @pytest.mark.asyncio
 async def test_wazuh_adapter_http_error_becomes_runtime_error() -> None:
-    err = urllib.error.HTTPError("http://x", 500, "boom", {}, None)
-    adapter = WazuhSiemAdapter(url="http://siem:9200", opener=_raising_opener(err))
+    server = InMemoryHttpServer()
+    server.route("POST", f"{SIEM}/idx/_doc", status=500)
     with pytest.raises(RuntimeError):
-        await adapter.send_event("idx", {"a": 1})
+        await WazuhSiemAdapter(url=SIEM, opener=server).send_event("idx", {"a": 1})
 
 
 @pytest.mark.asyncio
@@ -1710,23 +1629,20 @@ async def test_garage_send_handles_unreadable_http_error_body() -> None:
         def read(self, *_: Any) -> bytes:
             raise OSError("cannot read")
 
-    err = _UnreadableHTTPError("http://blob:3900", 500, "boom", {}, None)
-    adapter = GarageBlobAdapter(
-        url="http://blob:3900", access_key="ak", secret_key="sk", opener=_raising_opener(err)
-    )
+    def _unreadable(request: urllib.request.Request, /, *, timeout: float | None = None) -> Any:
+        raise _UnreadableHTTPError(request.full_url, 500, "boom", {}, None)  # type: ignore[arg-type]
+
+    adapter = GarageBlobAdapter(url=BLOB, access_key="ak", secret_key="sk", opener=_unreadable)
     with pytest.raises(RuntimeError, match="get failed: HTTP 500"):
         await adapter.get_blob("b", "k")
 
 
 def test_rabbitmq_request_without_payload_omits_content_type() -> None:
-    opener = MagicMock(return_value=_mock_response(b'{"status": "ok"}'))
-    adapter = RabbitMqBusAdapter(
-        url="http://bus:15672", username="guest", password="guest", opener=opener
-    )
-    resp = adapter._request("GET", "overview", payload=None)
-    assert resp == {"status": "ok"}
-    req = opener.call_args[0][0]
-    assert "Content-Type" not in req.headers
+    server = InMemoryHttpServer()
+    server.route("GET", f"{API}/overview", body={"status": "ok"})
+    adapter = RabbitMqBusAdapter(url=BUS, username="u", password="p", opener=server)
+    assert adapter._request("GET", "overview", payload=None) == {"status": "ok"}
+    assert "content-type" not in server.requests[0].headers
 
 
 def test_resp_reader_raises_on_empty_read() -> None:

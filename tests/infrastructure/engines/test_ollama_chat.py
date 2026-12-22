@@ -2,11 +2,10 @@
 """The one Ollama client every sovereign provider talks to the local model through."""
 
 import json
-import urllib.request
-from collections.abc import Mapping
 
 import pytest
 
+from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
@@ -22,46 +21,8 @@ from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatCl
 from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 
 
-class FakeTransport:
-    def __init__(self, body: dict[str, object]) -> None:
-        self.body = body
-        self.calls: list[tuple[str, dict[str, object], int]] = []
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.calls.append((url, dict(payload), timeout))
-        return self.body
-
-
-class SequenceTransport(FakeTransport):
-    def __init__(self, bodies: list[dict[str, object]]) -> None:
-        super().__init__(bodies[0])
-        self.bodies = iter(bodies)
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.calls.append((url, dict(payload), timeout))
-        return next(self.bodies)
-
-
-def _answering(content: str) -> FakeTransport:
-    return FakeTransport({"message": {"content": content}})
-
-
-class FakeResponse:
-    def __init__(self, raw: bytes) -> None:
-        self.raw = raw
-
-    def __enter__(self) -> "FakeResponse":
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return self.raw
+def _answering(content: str) -> ScriptedOllamaTransport:
+    return ScriptedOllamaTransport({"message": {"content": content}})
 
 
 def test_the_defaults_are_todays_endpoint_and_model() -> None:
@@ -295,13 +256,13 @@ async def test_a_gateway_that_is_not_ollama_cannot_pass_for_an_answer() -> None:
         await OllamaChatClient(transport=_answering("[1, 2, 3]")).ask("s", "u", {})
     for body in ({"nothing": "useful"}, {"message": "flat"}, {"message": {"content": 7}}):
         with pytest.raises(ValueError, match="no message content"):
-            await OllamaChatClient(transport=FakeTransport(body)).ask("s", "u", {})
+            await OllamaChatClient(transport=ScriptedOllamaTransport(body)).ask("s", "u", {})
 
 
 @pytest.mark.asyncio
 async def test_empty_schema_reply_retries_once_in_json_mode() -> None:
-    transport = SequenceTransport(
-        [{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
     )
     assert await OllamaChatClient(transport=transport).ask("s", "u", {"type": "object"}) == {
         "ok": True
@@ -313,15 +274,17 @@ async def test_empty_schema_reply_retries_once_in_json_mode() -> None:
 
 @pytest.mark.asyncio
 async def test_empty_json_fallback_is_rejected() -> None:
-    transport = SequenceTransport([{"message": {"content": ""}}, {"message": {"content": ""}}])
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": ""}}]
+    )
     with pytest.raises(ValueError, match="empty message content"):
         await OllamaChatClient(transport=transport).ask("s", "u", {"type": "object"})
 
 
 @pytest.mark.asyncio
 async def test_empty_json_mode_is_retried_once() -> None:
-    transport = SequenceTransport(
-        [{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[{"message": {"content": ""}}, {"message": {"content": '{"ok": true}'}}]
     )
 
     result = await OllamaChatClient(transport=transport).ask("s", "u", "json")
@@ -357,47 +320,36 @@ def test_the_context_ceiling_is_configurable_and_user_context_is_bounded() -> No
 
 @pytest.mark.asyncio
 async def test_the_transport_posts_json_and_returns_the_decoded_body() -> None:
-    seen: list[tuple[urllib.request.Request, int]] = []
+    url = "http://127.0.0.1:11434/api/chat"
+    server = InMemoryHttpServer()
+    server.route("POST", url, body=b'{"message": {"content": "{}"}}')
 
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        seen.append((request, timeout))
-        return FakeResponse(b'{"message": {"content": "{}"}}')
-
-    body = await UrllibOllamaTransport(opener=opener).post_json(
-        "http://127.0.0.1:11434/api/chat", {"a": 1}, timeout=7
-    )
+    body = await UrllibOllamaTransport(opener=server).post_json(url, {"a": 1}, timeout=7)
 
     assert body == {"message": {"content": "{}"}}
-    ((request, timeout),) = seen
-    assert timeout == 7
-    assert request.full_url == "http://127.0.0.1:11434/api/chat"
-    assert request.data is not None and json.loads(request.data) == {"a": 1}
-    assert request.get_header("Content-type") == "application/json"
+    assert server.requests[0].timeout == 7
+    assert server.json(0) == {"a": 1}
+    assert server.requests[0].headers["content-type"] == "application/json"
 
 
 @pytest.mark.asyncio
 async def test_the_transport_refuses_a_non_object_response() -> None:
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        return FakeResponse(b"[1, 2]")
+    url = "https://127.0.0.1:11434/api/chat"
+    server = InMemoryHttpServer()
+    server.route("POST", url, body=b"[1, 2]")
 
     with pytest.raises(ValueError, match="non-object response"):
-        await UrllibOllamaTransport(opener=opener).post_json(
-            "https://127.0.0.1:11434/api/chat", {}, timeout=1
-        )
+        await UrllibOllamaTransport(opener=server).post_json(url, {}, timeout=1)
 
 
 @pytest.mark.asyncio
 async def test_the_transport_refuses_a_non_http_url_before_opening_anything() -> None:
     """Safe on its own, not only behind the client's construction-time check."""
-    opened: list[object] = []
-
-    def opener(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
-        opened.append(request)
-        return FakeResponse(b"{}")
+    server = InMemoryHttpServer()
 
     with pytest.raises(ValueError, match="refusing a non-HTTP model endpoint"):
-        await UrllibOllamaTransport(opener=opener).post_json("file:///etc/passwd", {}, timeout=1)
-    assert opened == []
+        await UrllibOllamaTransport(opener=server).post_json("file:///etc/passwd", {}, timeout=1)
+    assert server.requests == []
 
 
 # A real reply from gpt-oss:20b, recorded from a local Ollama on 2026-09-22 (POST
@@ -428,14 +380,14 @@ GPT_OSS_20B_REPLY: dict[str, object] = {
 async def test_a_gpt_oss_reply_is_read_from_its_content_never_its_thinking() -> None:
     message = GPT_OSS_20B_REPLY["message"]
     assert isinstance(message, dict) and message["thinking"]  # a real reasoning channel
-    client = OllamaChatClient(transport=FakeTransport(GPT_OSS_20B_REPLY))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(GPT_OSS_20B_REPLY))
     assert await client.ask("system", "user", {"type": "object"}) == {"ok": True}
 
 
 @pytest.mark.asyncio
 async def test_thinking_alone_is_no_answer() -> None:
     reply: dict[str, object] = {"message": {"role": "assistant", "thinking": '{"ok": true}'}}
-    client = OllamaChatClient(transport=FakeTransport(reply))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(reply))
     with pytest.raises(ValueError, match="no message content"):
         await client.ask("system", "user", {"type": "object"})
 
@@ -455,8 +407,8 @@ def _cut_short(content: str = "", *, prompt_tokens: int | None = 1000) -> dict[s
 async def test_a_reply_cut_short_by_its_budget_is_retried_once_with_room_to_finish() -> None:
     """done_reason=length with empty content: the reasoning ate the budget. The retry
     doubles the budget within the context ceiling and asks for lighter reasoning."""
-    transport = SequenceTransport(
-        [_cut_short(), {"done_reason": "stop", "message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[_cut_short(), {"done_reason": "stop", "message": {"content": '{"ok": true}'}}]
     )
 
     result = await OllamaChatClient(transport=transport).ask("s", "u", "json")
@@ -473,7 +425,7 @@ async def test_a_reply_cut_short_by_its_budget_is_retried_once_with_room_to_fini
 
 @pytest.mark.asyncio
 async def test_a_second_cut_short_reply_is_a_typed_capacity_failure() -> None:
-    transport = SequenceTransport([_cut_short(), _cut_short()])
+    transport = ScriptedOllamaTransport(*[_cut_short(), _cut_short()])
 
     with pytest.raises(OutputBudgetExhausted) as caught:
         await OllamaChatClient(model="gpt-oss:20b", transport=transport).ask("s", "u", "json")
@@ -487,14 +439,14 @@ async def test_a_second_cut_short_reply_is_a_typed_capacity_failure() -> None:
 @pytest.mark.asyncio
 async def test_truncated_json_or_a_missing_message_at_the_limit_is_cut_short_too() -> None:
     for first in (_cut_short('{"questions": [{"te'), {"done_reason": "length"}):
-        transport = SequenceTransport([first, {"message": {"content": '{"ok": 1}'}}])
+        transport = ScriptedOllamaTransport(*[first, {"message": {"content": '{"ok": 1}'}}])
         assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": 1}
         assert len(transport.calls) == 2
 
 
 @pytest.mark.asyncio
 async def test_a_whole_answer_that_ends_at_the_limit_is_accepted_without_a_retry() -> None:
-    transport = SequenceTransport([_cut_short('{"ok": true}')])
+    transport = ScriptedOllamaTransport(*[_cut_short('{"ok": true}')])
     assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": True}
     assert len(transport.calls) == 1
 
@@ -503,8 +455,8 @@ async def test_a_whole_answer_that_ends_at_the_limit_is_accepted_without_a_retry
 async def test_the_widened_budget_never_outgrows_the_context_ceiling() -> None:
     """With the prompt estimated (no prompt_eval_count) and nearly filling the window,
     the retry grows the budget only as far as the window allows, not to double."""
-    transport = SequenceTransport(
-        [_cut_short(prompt_tokens=None), {"message": {"content": '{"ok": true}'}}]
+    transport = ScriptedOllamaTransport(
+        *[_cut_short(prompt_tokens=None), {"message": {"content": '{"ok": true}'}}]
     )
     client = OllamaChatClient(
         context_ceiling=8192, retry_context=8192, retry_think=None, transport=transport
@@ -540,8 +492,8 @@ def test_the_retry_reasoning_level_is_configurable_and_checked() -> None:
 
 @pytest.mark.asyncio
 async def test_the_temperature_defaults_to_zero_and_follows_the_environment() -> None:
-    plain = SequenceTransport([{"message": {"content": '{"ok": 1}'}}])
-    warm = SequenceTransport([{"message": {"content": '{"ok": 1}'}}])
+    plain = ScriptedOllamaTransport(*[{"message": {"content": '{"ok": 1}'}}])
+    warm = ScriptedOllamaTransport(*[{"message": {"content": '{"ok": 1}'}}])
 
     await OllamaChatClient.from_environment({}, transport=plain).ask("s", "u", "json")
     await OllamaChatClient.from_environment(
