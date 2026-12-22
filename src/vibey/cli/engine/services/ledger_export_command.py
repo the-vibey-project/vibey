@@ -15,7 +15,7 @@ from vibey.application.engine.services.interfaces.ledger_shard_store_interface i
 )
 from vibey.application.engine.services.ledger_exporter import LedgerExporter
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.ledger_export_command_interface import (
     LedgerExportCommandInterface,
 )
@@ -41,9 +41,7 @@ class LedgerExportCommand(LedgerExportCommandInterface):
         store: LedgerShardStoreInterface = LedgerPublicationSupport.SHARD_STORE,
         chain: LedgerChainInterface = LedgerChain.ledger_chain(),
         presenter: PublicationPresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
         billing_policy: PublicationPolicyInterface = PublicationPolicy.billing_policy(),
     ) -> None:
         if presenter is None:

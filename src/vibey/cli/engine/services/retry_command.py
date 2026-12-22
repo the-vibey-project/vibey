@@ -29,7 +29,7 @@ import typer
 
 from vibey.application.engine.models.worker import Worker
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.retry_command_interface import RetryCommandInterface
 from vibey.cli.engine.services.recover import Recover
 from vibey.domain.engine.services.job import Job
@@ -55,9 +55,7 @@ class RetryCommand(RetryCommandInterface):
         *,
         stopper: WorkerStopperInterface,
         launcher: WorkerLauncherInterface,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
         echo: Callable[[str], None] = typer.echo,
     ) -> None:
         self._stopper = stopper

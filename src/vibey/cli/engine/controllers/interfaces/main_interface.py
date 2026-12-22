@@ -13,6 +13,7 @@ from uuid import UUID
 class MainInterface(Protocol):
     @staticmethod
     def main(
+        ctx: Any,
         version: bool = ...,
         verbose: int = ...,
         quiet: bool = ...,

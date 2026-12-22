@@ -7,7 +7,7 @@ from uuid import UUID
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.gate_reminders_command_interface import (
     GateRemindersCommandInterface,
 )
@@ -23,9 +23,7 @@ class GateRemindersCommand(GateRemindersCommandInterface):
         self,
         *,
         presenter: GateRemindersPresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 

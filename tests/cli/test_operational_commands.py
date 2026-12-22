@@ -1,9 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
+import dataclasses
 import json
 import os
 import subprocess
 import sys
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
@@ -14,10 +17,13 @@ import pytest
 from click.testing import Result
 from typer.testing import CliRunner
 
+from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
@@ -36,6 +42,41 @@ pytestmark = pytest.mark.integration
 # That embeds escape codes inside option names, breaking plain substring
 # checks against --help output -- disable it the way Typer itself exposes.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
+
+
+async def _interrupted() -> None:
+    raise KeyboardInterrupt
+
+
+class _ScriptedWakeup(InMemoryJobReadyNotifier):
+    """Answers every wait at once, after running what the test wants to happen during it."""
+
+    def __init__(self, on_wait: Callable[[], Awaitable[None]] | None) -> None:
+        super().__init__()
+        self._on_wait = on_wait
+        self.waited = 0
+
+    async def wait_for_job_ready(self, project_id: UUID | None, *, timeout: timedelta) -> bool:
+        self.waited += 1
+        if self._on_wait is not None:
+            await self._on_wait()
+        return True
+
+
+class _ComposedWithFakeWakeup:
+    """The real composition with the job-ready wakeup replaced by a fake."""
+
+    def __init__(self, on_wait: Callable[[], Awaitable[None]] | None = None) -> None:
+        self.apps = 0
+        self.notifier = _ScriptedWakeup(on_wait)
+        self.wakeup = InMemoryJobWakeupOpener(self.notifier)
+        self.composition = CliComposition(open_app=self.open_app)
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with BootstrapSupport.build_app() as resources:
+            self.apps += 1
+            yield dataclasses.replace(resources, wakeup=self.wakeup)
 
 
 @pytest.fixture(autouse=True)
@@ -1550,14 +1591,10 @@ def test_worker_once_no_job(tmp_path: Path) -> None:
             await resources.projects.create("empty-worker", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed_empty())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier = AsyncMock()
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
 
@@ -1593,13 +1630,10 @@ def test_worker_ignore_sabbath_says_so_and_runs_through_the_window(
             await resources.projects.create("ignore-sabbath", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed_empty())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--ignore-sabbath"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once", "--ignore-sabbath"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "--ignore-sabbath given" in res.output
     assert window.resumes.isoformat() in res.output
@@ -1619,19 +1653,16 @@ def _run_worker_with_auto_answer(tmp_path: Path, sweep: AsyncMock, *args: str) -
             await resources.projects.create("auto-answer", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
+    wired = _ComposedWithFakeWakeup(_interrupted)
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch(
             "vibey.application.engine.services.gate_auto_answer_sweep.GateAutoAnswerSweep.run",
             new=sweep,
         ),
     ):
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
-        mock_notifier_cls.return_value = mock_notifier
-        return runner.invoke(Main.app, ["worker", "--auto-answer", *args])
+        result = runner.invoke(Main.app, ["worker", "--auto-answer", *args], obj=wired.composition)
+        assert wired.wakeup.opened == wired.wakeup.closed == 1
+        return result
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -1681,18 +1712,18 @@ def test_worker_says_where_web_search_reaches_at_startup(tmp_path: Path) -> None
             await resources.projects.create("web-search-line", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed_empty())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        configured = runner.invoke(
-            Main.app,
-            ["worker", "--once"],
-            env={"VIBEY_SEARXNG_URL": "http://127.0.0.1:8081", "BRAVE_SEARCH_API_KEY": "fake-w"},
-        )
-        plain = runner.invoke(Main.app, ["worker", "--once"], env={"VIBEY_SEARXNG_URL": ""})
+    wired = _ComposedWithFakeWakeup()
+    configured = runner.invoke(
+        Main.app,
+        ["worker", "--once"],
+        env={"VIBEY_SEARXNG_URL": "http://127.0.0.1:8081", "BRAVE_SEARCH_API_KEY": "fake-w"},
+        obj=wired.composition,
+    )
+    plain = runner.invoke(
+        Main.app, ["worker", "--once"], env={"VIBEY_SEARXNG_URL": ""}, obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 2
     assert (
         "web search: the local SearXNG at http://127.0.0.1:8081 first, for DESIGN research and"
         " the hub; engine sessions search only through the hub" in configured.output
@@ -1744,14 +1775,10 @@ def test_worker_once_with_job(tmp_path: Path) -> None:
             return p.project_id
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier = AsyncMock()
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "processed one job" in res.output
 
@@ -1776,7 +1803,7 @@ def test_worker_drains_at_once_when_sigterm_arrived_during_startup(tmp_path: Pat
             await resources.projects.create("drain-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import patch
 
     class _AlreadyFired:
         fired = True
@@ -1784,17 +1811,15 @@ def test_worker_drains_at_once_when_sigterm_arrived_during_startup(tmp_path: Pat
         def release(self) -> None:
             """The real handler is installed by now; nothing to hand back in a test."""
 
+    wired = _ComposedWithFakeWakeup()
     with (
         patch(
             "vibey.cli.engine.services.sigterm_latch.SigtermLatch.sigterm_latch",
             Mock(return_value=_AlreadyFired()),
         ),
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
     ):
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker"])
+        res = runner.invoke(Main.app, ["worker"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
 
     assert res.exit_code == 0, res.output
     assert "SIGTERM arrived during startup" in res.output
@@ -1826,13 +1851,10 @@ def test_worker_unknown_kind_burns_an_attempt(tmp_path: Path) -> None:
             return job.id
 
     job_id = asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "processed one job" in res.output
 
@@ -1850,14 +1872,10 @@ def test_worker_unknown_kind_burns_an_attempt(tmp_path: Path) -> None:
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_no_projects() -> None:
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier = AsyncMock()
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.apps == 1 and wired.wakeup.opened == 0
     assert res.exit_code == 1
     assert "no projects found" in res.output
 
@@ -1881,15 +1899,10 @@ def test_worker_continuous_processes_then_waits(tmp_path: Path) -> None:
             )
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker"])
+    wired = _ComposedWithFakeWakeup(_interrupted)
+    res = runner.invoke(Main.app, ["worker"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert "processed one job" in res.output
 
 
@@ -1905,10 +1918,8 @@ def test_a_failing_reap_is_reported_and_the_worker_keeps_going(tmp_path: Path) -
     asyncio.run(seed())
     from unittest.mock import AsyncMock, patch
 
+    wired = _ComposedWithFakeWakeup(_interrupted)
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch(
             "vibey.infrastructure.engine.repositories.postgres_job_repository.PostgresJobRepository.reap",
             new=AsyncMock(side_effect=RuntimeError("a bad lease row")),
@@ -1926,15 +1937,13 @@ def test_a_failing_reap_is_reported_and_the_worker_keeps_going(tmp_path: Path) -
             new=AsyncMock(side_effect=RuntimeError("the gates went away")),
         ),
     ):
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker"])
+        res = runner.invoke(Main.app, ["worker"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert "lease reap failed: a bad lease row" in res.output
     assert "queue reap failed: the broker went away" in res.output
     assert "gate reminders failed: the ledger went away" in res.output
     assert "gate timeouts failed: the gates went away" in res.output
-    mock_notifier.wait_for_job_ready.assert_awaited()
+    assert wired.notifier.waited
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -1963,13 +1972,12 @@ def test_worker_project_flag_selects_that_project(tmp_path: Path) -> None:
             return older.project_id
 
     older_id = asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--project", str(older_id)])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--project", str(older_id)], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "project=older-proj" in res.output
     assert "no ready job" in res.output
@@ -1977,7 +1985,6 @@ def test_worker_project_flag_selects_that_project(tmp_path: Path) -> None:
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_unknown_project_exits_1(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
     from uuid import uuid4
 
     async def seed() -> None:
@@ -1985,11 +1992,11 @@ def test_worker_unknown_project_exits_1(tmp_path: Path) -> None:
             await resources.projects.create("some-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--project", str(uuid4())])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--project", str(uuid4())], obj=wired.composition
+    )
+    assert wired.apps == 1 and wired.wakeup.opened == 0
     assert res.exit_code == 1
     assert "no projects found" in res.output
 
@@ -2001,13 +2008,12 @@ def test_worker_engines_allow_list_with_claudeloop(tmp_path: Path) -> None:
             await resources.projects.create("eng-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--engines", "claudeloop,codexloop"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--engines", "claudeloop,codexloop"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
 
@@ -2022,13 +2028,12 @@ def test_worker_engines_allow_list_without_claudeloop(tmp_path: Path) -> None:
             await resources.projects.create("eng2-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--engines", "codexloop"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--engines", "codexloop"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no ready job" in res.output
 
@@ -2059,13 +2064,12 @@ def test_worker_refuses_an_allow_list_that_matches_no_engine(
             await resources.projects.create("no-engine-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--engines", "qwenloop"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--engines", "qwenloop"], obj=wired.composition
+    )
+    assert wired.apps == 1 and wired.wakeup.opened == 0
     assert res.exit_code == 2, res.output
     assert "matches none of this worker's engines" in res.output
     assert "claudeloop" in res.output
@@ -2088,13 +2092,12 @@ def test_worker_sweeps_qwenloop_when_the_feature_is_on(
             await resources.projects.create("standby-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--engines", "qwenloop"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--engines", "qwenloop"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no recorded conformance for qwenloop" in res.output
     assert "no ready job" in res.output
@@ -2124,13 +2127,12 @@ def test_worker_sweeps_claudeloop_local_when_its_feature_is_on(
             await resources.projects.create("local-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--engines", "claudeloop-local"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--engines", "claudeloop-local"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no recorded conformance for claudeloop-local" in res.output
     assert "provider=claudeloop" in res.output
@@ -2153,13 +2155,10 @@ def test_worker_defaults_to_the_sovereign_providers_from_the_project_config(
             )
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "provider=claudeloop" in res.output
 
@@ -2175,13 +2174,12 @@ def test_an_explicit_provider_still_wins_over_the_sovereign_default(
             await resources.projects.create("explicit-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "scripted"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--provider", "scripted"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "provider=scripted" in res.output
 
@@ -2199,13 +2197,10 @@ def test_with_no_local_engine_the_default_provider_is_gptossloop(
             await resources.projects.create("paid-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     # #322 (sub-doctrine 8.b): the sovereign pair is always on, so no switch is needed.
     assert res.exit_code == 0, res.output
     assert "provider=claudeloop" in res.output
@@ -2221,13 +2216,12 @@ def test_worker_provider_claudeloop_constructs_live_providers(tmp_path: Path) ->
             await resources.projects.create("live-prov-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "claudeloop"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(
+        Main.app, ["worker", "--once", "--provider", "claudeloop"], obj=wired.composition
+    )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "provider=claudeloop" in res.output
     assert "no ready job" in res.output
@@ -2252,17 +2246,17 @@ def test_worker_provider_gptossloop_constructs_live_providers(tmp_path: Path) ->
             await resources.projects.create("qwenloop-prov-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import patch
 
+    wired = _ComposedWithFakeWakeup()
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch.dict(os.environ, {}, clear=False),
     ):
         os.environ.pop("VIBEY_EVIDENCE_DIR", None)
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "gptossloop"])
+        res = runner.invoke(
+            Main.app, ["worker", "--once", "--provider", "gptossloop"], obj=wired.composition
+        )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "provider=gptossloop" in res.output
     assert "is now --provider" not in res.output
@@ -2282,18 +2276,18 @@ def test_worker_provider_qwenloop_picks_up_evidence_dir(tmp_path: Path) -> None:
             )
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import patch
 
     evidence_dir = tmp_path / "evidence"
     evidence_dir.mkdir()
+    wired = _ComposedWithFakeWakeup()
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch.dict(os.environ, {"VIBEY_EVIDENCE_DIR": str(evidence_dir)}),
     ):
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "qwenloop"])
+        res = runner.invoke(
+            Main.app, ["worker", "--once", "--provider", "qwenloop"], obj=wired.composition
+        )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "provider=gptossloop" in res.output
     assert "--provider qwenloop is now --provider gptossloop (ADR-0064)" in res.output
@@ -2306,7 +2300,6 @@ def test_worker_parallelism_spawns_gathered_loops(tmp_path: Path) -> None:
     raised inside one of two tasks, it escapes the event loop mid-flight and left
     asyncio.run's shutdown waiting on the other loop past CI's timeout (#1255)."""
     import signal
-    from unittest.mock import AsyncMock, patch
 
     async def seed() -> None:
         async with BootstrapSupport.build_app() as resources:
@@ -2318,13 +2311,9 @@ def test_worker_parallelism_spawns_gathered_loops(tmp_path: Path) -> None:
         os.kill(os.getpid(), signal.SIGTERM)
         await asyncio.sleep(0.1)
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=sigterm)
-        mock_notifier_cls.return_value = mock_notifier
-        res = runner.invoke(Main.app, ["worker", "-j", "2"])
+    wired = _ComposedWithFakeWakeup(sigterm)
+    res = runner.invoke(Main.app, ["worker", "-j", "2"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "parallelism=2" in res.output
     assert "draining on SIGTERM" in res.output
@@ -2377,13 +2366,10 @@ def test_worker_warns_about_engines_without_conformance(
             await resources.projects.create("sweep-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no recorded conformance" in res.output
     assert "doctor --conformance --record" in res.output
@@ -2427,13 +2413,10 @@ def test_worker_stays_quiet_when_every_engine_has_conformance(
                 )
 
     asyncio.run(seed())
-    from unittest.mock import AsyncMock, patch
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as mock_notifier_cls:
-        mock_notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+    wired = _ComposedWithFakeWakeup()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
     assert "no recorded conformance" not in res.output
     assert "preflight feasibility: UNKNOWN" in res.output
@@ -2629,7 +2612,7 @@ def test_worker_azure_az_requires_a_logged_in_cli() -> None:
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_azure_az_builds_the_real_adapter_when_logged_in(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import patch
 
     async def seed() -> None:
         async with BootstrapSupport.build_app() as resources:
@@ -2642,14 +2625,12 @@ def test_worker_azure_az_builds_the_real_adapter_when_logged_in(tmp_path: Path) 
         stdout = ""
         stderr = ""
 
+    wired = _ComposedWithFakeWakeup()
     with (
         patch("vibey.cli.engine.controllers.main.subprocess.run", return_value=_LoggedIn()),
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as notifier_cls,
     ):
-        notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
 
 
@@ -2675,17 +2656,17 @@ def test_worker_wait_for_project_polls_until_one_appears(tmp_path: Path) -> None
         async with BootstrapSupport.build_app() as resources:
             await resources.projects.create("late", tmp_path, max_cycles=1, config={})
 
+    wired = _ComposedWithFakeWakeup()
     with (
         patch(
             "vibey.cli.engine.controllers.main.asyncio.sleep",
             new=AsyncMock(side_effect=create_project),
         ) as slept,
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as notifier_cls,
     ):
-        notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--wait-for-project", "1", "--once"])
+        res = runner.invoke(
+            Main.app, ["worker", "--wait-for-project", "1", "--once"], obj=wired.composition
+        )
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
 
     assert res.exit_code == 0, res.output
     assert "no project yet; polling every 1s" in res.output
@@ -2702,7 +2683,6 @@ def test_worker_drains_on_sigterm_rather_than_claiming_more(tmp_path: Path) -> N
     mid-session. The signal arrives here exactly where a real scale-in
     delivers it -- while the worker sits idle waiting for the next job."""
     import signal
-    from unittest.mock import AsyncMock, patch
 
     async def seed() -> None:
         async with BootstrapSupport.build_app() as resources:
@@ -2715,18 +2695,14 @@ def test_worker_drains_on_sigterm_rather_than_claiming_more(tmp_path: Path) -> N
         # Let the loop's signal self-pipe deliver it before the next claim.
         await asyncio.sleep(0.1)
 
-    with patch(
-        "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-    ) as notifier_cls:
-        notifier = AsyncMock()
-        notifier.wait_for_job_ready = AsyncMock(side_effect=sigterm)
-        notifier_cls.return_value = notifier
-        res = runner.invoke(Main.app, ["worker", "-j", "1"])
+    wired = _ComposedWithFakeWakeup(sigterm)
+    res = runner.invoke(Main.app, ["worker", "-j", "1"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
 
     assert res.exit_code == 0, res.output
     assert "draining on SIGTERM" in res.output
     # The point of the flag: it stopped claiming. One idle wait, then out.
-    assert notifier.wait_for_job_ready.await_count == 1
+    assert wired.notifier.waited == 1
 
 
 def test_doctor_cluster_passes_against_a_migrated_database(
@@ -3098,7 +3074,7 @@ def _probe_recorder(seen: dict[str, dict[str, str]]):  # type: ignore[no-untyped
 def test_the_startup_preflight_probes_with_the_projects_declared_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, engine: EngineId, credential: str
 ) -> None:
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import patch
 
     monkeypatch.setenv(credential, "declared-secret")
 
@@ -3113,17 +3089,15 @@ def test_the_startup_preflight_probes_with_the_projects_declared_environment(
 
     asyncio.run(seed())
     seen: dict[str, dict[str, str]] = {}
+    wired = _ComposedWithFakeWakeup()
     with (
         patch(
             "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=_probe_recorder(seen),
         ),
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as notifier_cls,
     ):
-        notifier_cls.return_value = AsyncMock()
-        res = runner.invoke(Main.app, ["worker", "--once"])
+        res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert wired.wakeup.opened == wired.wakeup.closed == 1
 
     assert res.exit_code == 0, res.output
     assert seen[engine.value].get(credential) == "declared-secret"
@@ -3322,18 +3296,17 @@ def _run_worker_with_auto_accept(tmp_path: Path, sweep: AsyncMock, *args: str) -
             await resources.projects.create("auto-accept", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
+    wired = _ComposedWithFakeWakeup(_interrupted)
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch(
             "vibey.application.engine.services.design_auto_accept.DesignAutoAccept.run", new=sweep
         ),
     ):
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
-        mock_notifier_cls.return_value = mock_notifier
-        return runner.invoke(Main.app, ["worker", "--auto-accept-design", *args])
+        result = runner.invoke(
+            Main.app, ["worker", "--auto-accept-design", *args], obj=wired.composition
+        )
+        assert wired.wakeup.opened == wired.wakeup.closed == 1
+        return result
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -3427,10 +3400,8 @@ def _run_worker_with_acceptances(tmp_path: Path, sweep: AsyncMock, *args: str) -
             await resources.projects.create("acceptances", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
+    wired = _ComposedWithFakeWakeup(_interrupted)
     with (
-        patch(
-            "vibey.infrastructure.engine.repositories.postgres_job_ready_notifier.PostgresJobReadyNotifier"
-        ) as mock_notifier_cls,
         patch(
             "vibey.application.engine.services.gate_auto_answer_sweep.GateAutoAnswerSweep.run",
             new=sweep,
@@ -3440,7 +3411,6 @@ def _run_worker_with_acceptances(tmp_path: Path, sweep: AsyncMock, *args: str) -
             new=AsyncMock(),
         ),
     ):
-        mock_notifier = AsyncMock()
-        mock_notifier.wait_for_job_ready = AsyncMock(side_effect=KeyboardInterrupt)
-        mock_notifier_cls.return_value = mock_notifier
-        return runner.invoke(Main.app, ["worker", *args])
+        result = runner.invoke(Main.app, ["worker", *args], obj=wired.composition)
+        assert wired.wakeup.opened == wired.wakeup.closed == 1
+        return result

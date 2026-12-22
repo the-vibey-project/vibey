@@ -7,7 +7,7 @@ from uuid import UUID
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.queue_command_interface import QueueCommandInterface
 from vibey.cli.engine.services.interfaces.queue_presenter_interface import QueuePresenterInterface
 from vibey.domain.engine.models.priority_change import (
@@ -22,9 +22,7 @@ class QueueCommand(QueueCommandInterface):
         self,
         *,
         presenter: QueuePresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.queue_support import QueueSupport
 

@@ -7,7 +7,7 @@ from uuid import UUID
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.abandon_command_interface import AbandonCommandInterface
 from vibey.cli.engine.services.interfaces.abandon_presenter_interface import (
     AbandonPresenterInterface,
@@ -28,9 +28,7 @@ class AbandonCommand(AbandonCommandInterface):
         *,
         presenter: AbandonPresenterInterface | None = None,
         policy: AbandonmentPolicyInterface = Abandonment.abandonment_policy(),
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.abandon import Abandon
 

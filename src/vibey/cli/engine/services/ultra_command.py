@@ -31,7 +31,7 @@ import typer
 
 from vibey.application.engine.contracts.ultra_status import UltraStatus
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.interfaces.ultra_command_interface import UltraCommandInterface
 from vibey.domain.engine.services.ultra import Ultra
@@ -52,9 +52,7 @@ class UltraCommand(UltraCommandInterface):
     def __init__(
         self,
         *,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
         declaration: BudgetDeclarationInterface | None = None,
         interactive: Callable[[], bool] = sys.stdin.isatty,
         prompt: Callable[[str], str] = lambda text: str(typer.prompt(text, default="")),

@@ -48,6 +48,7 @@ from vibey.application.engine.services.session_token_lookup import SessionTokenL
 from vibey.application.engine.services.web_tools_service import WebToolsService
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.errors import Errors
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.undeclared_exposure import UndeclaredExposure
@@ -159,9 +160,7 @@ class ServeCommand(ServeCommandInterface):
     def __init__(
         self,
         *,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
         settings: HubSettingsLoaderInterface = SettingsSupport.hub_settings(),
         factory: HubAppFactoryInterface | None = None,
         binding: HubBindingPolicyInterface = HubBinding.hub_binding(),

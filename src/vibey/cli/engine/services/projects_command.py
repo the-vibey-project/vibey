@@ -7,7 +7,7 @@ from contextlib import AbstractAsyncContextManager
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.projects_command_interface import ProjectsCommandInterface
 from vibey.cli.engine.services.interfaces.projects_presenter_interface import (
     ProjectsPresenterInterface,
@@ -21,9 +21,7 @@ class ProjectsCommand(ProjectsCommandInterface):
         self,
         *,
         presenter: ProjectsPresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.projects import Projects
 

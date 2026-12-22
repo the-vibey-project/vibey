@@ -5,6 +5,7 @@ The two repositories share one database; the two fakes share one `InMemoryQueueS
 SQL reads as `now()` is the store's clock, and what SQL announces with `NOTIFY
 vibey_job_ready` is the store's `notified` list and `on_ready` hook."""
 
+import asyncio
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -17,7 +18,9 @@ from vibey.application.engine.contracts.human_gate_request import HumanGateReque
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.queue import Queue
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
-from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.interfaces.job_handler_interface import (
+    JobHandlerInterface,
+)
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
 )
@@ -28,6 +31,70 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
+
+
+class InMemoryJobReadyNotifier:
+    """`LISTEN vibey_job_ready` with no connection (implements `JobReadyNotifierInterface`).
+
+    As with `LISTEN`, a notification nobody is waiting for is dropped, not kept."""
+
+    def __init__(self) -> None:
+        self._waiters: list[tuple[UUID | None, asyncio.Future[None]]] = []
+        self.missed = 0
+
+    async def wait_for_job_ready(self, project_id: UUID | None, *, timeout: timedelta) -> bool:
+        """True when notified, False on timeout. `None` waits for any project's."""
+        waiter = (project_id, asyncio.get_running_loop().create_future())
+        self._waiters.append(waiter)
+        try:
+            await asyncio.wait_for(waiter[1], timeout.total_seconds())
+        except TimeoutError:
+            return False
+        finally:
+            self._waiters.remove(waiter)
+        return True
+
+    def notify(self, project_id: UUID) -> int:
+        """Wake whoever waits on this project, and say how many that was."""
+        woken = [f for wanted, f in self._waiters if wanted in (None, project_id) and not f.done()]
+        for future in woken:
+            future.set_result(None)
+        if not woken:
+            self.missed += 1
+        return len(woken)
+
+
+class ScriptedJobHandler:
+    """Returns its outcomes in order, then repeats the last (implements `JobHandlerInterface`)."""
+
+    def __init__(self, first: Queue.Outcome, *rest: Queue.Outcome) -> None:
+        self._outcomes = [first, *rest]
+        self.handled: list[JobRecord] = []
+
+    async def handle(self, job: JobRecord) -> Queue.Outcome:
+        self.handled.append(job)
+        return self._outcomes[min(len(self.handled), len(self._outcomes)) - 1]
+
+
+class FakeJobHandlerFactory:
+    """A handler per job kind, or the default (implements `JobHandlerFactoryInterface`)."""
+
+    def __init__(
+        self,
+        handlers: Mapping[str, JobHandlerInterface],
+        *,
+        default: JobHandlerInterface | None = None,
+    ) -> None:
+        self._handlers = dict(handlers)
+        self._default = default
+        self.created: list[tuple[UUID, str]] = []
+
+    async def create(self, job: JobRecord) -> JobHandlerInterface:
+        handler = self._handlers.get(job.kind, self._default)
+        if handler is None:
+            raise LookupError(f"no handler for job kind {job.kind!r}")
+        self.created.append((job.id, job.kind))
+        return handler
 
 
 class InMemoryJobWakeupOpener:
@@ -589,6 +656,7 @@ def make_job(
     attempts: int = 0,
     run_after: datetime | None = None,
     priority: int = 0,
+    kind: str = "build.implement",
 ) -> JobRecord:
     now = datetime.now(UTC)
     return JobRecord(
@@ -596,7 +664,7 @@ def make_job(
         project_id=project_id,
         cycle=1,
         phase=Phase.BUILD,
-        kind="build.implement",
+        kind=kind,
         state=state,
         priority=priority,
         work_item_id=None,

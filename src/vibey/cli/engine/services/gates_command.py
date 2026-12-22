@@ -8,7 +8,7 @@ import typer
 
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.gates_command_interface import GatesCommandInterface
 from vibey.cli.engine.services.interfaces.gates_presenter_interface import GatesPresenterInterface
 
@@ -20,9 +20,7 @@ class GatesCommand(GatesCommandInterface):
         self,
         *,
         presenter: GatesPresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.gates import Gates
 
