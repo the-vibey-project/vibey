@@ -18,12 +18,14 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
 
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.open_bao_secrets_adapter_interface import (
     OpenBaoSecretsAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
 )
 
 
@@ -33,7 +35,7 @@ class OpenBaoSecretsAdapter(OpenBaoSecretsAdapterInterface, SecretsPortInterface
         *,
         url: str,
         token: str,
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         if timeout <= 0:

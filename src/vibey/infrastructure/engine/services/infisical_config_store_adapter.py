@@ -8,7 +8,6 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
 
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
@@ -16,6 +15,9 @@ from vibey.application.engine.services.interfaces.config_store_port_interface im
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.infisical_config_store_adapter_interface import (
     InfisicalConfigStoreAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
 )
 
 
@@ -27,7 +29,7 @@ class InfisicalConfigStoreAdapter(InfisicalConfigStoreAdapterInterface, ConfigSt
         token: str,
         project_id: str,
         environment: str = "dev",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         if timeout <= 0:

@@ -17,6 +17,9 @@ from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.nextcloud_files_adapter_interface import (
     NextcloudFilesAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 
 
 class NextcloudFilesAdapter(NextcloudFilesAdapterInterface, FilesPortInterface):
@@ -26,7 +29,7 @@ class NextcloudFilesAdapter(NextcloudFilesAdapterInterface, FilesPortInterface):
         url: str,
         user: str,
         password: str,
-        opener: object | None = None,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         if timeout <= 0:
@@ -34,7 +37,7 @@ class NextcloudFilesAdapter(NextcloudFilesAdapterInterface, FilesPortInterface):
         self._url = url.rstrip("/")
         self._user = user
         self._password = password
-        self._opener = opener if opener is not None else urllib.request.urlopen
+        self._opener = opener
         self._timeout = timeout
 
     def _dav_url(self, remote_path: str) -> str:
@@ -59,7 +62,7 @@ class NextcloudFilesAdapter(NextcloudFilesAdapterInterface, FilesPortInterface):
             dav_url, data=content, headers=self._headers(), method="PUT"
         )
         try:
-            with self._opener(req, timeout=self._timeout) as resp:  # type: ignore[operator]
+            with self._opener(req, timeout=self._timeout) as resp:
                 resp.read()
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Nextcloud API error {exc.code}: {exc.reason}") from exc
@@ -73,7 +76,7 @@ class NextcloudFilesAdapter(NextcloudFilesAdapterInterface, FilesPortInterface):
             self._dav_url(remote_path), headers=self._headers(), method="GET"
         )
         try:
-            with self._opener(req, timeout=self._timeout) as resp:  # type: ignore[operator]
+            with self._opener(req, timeout=self._timeout) as resp:
                 data = resp.read()
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
