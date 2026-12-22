@@ -1,0 +1,1 @@
+- Develop is green again: the docs site publishes a governance corpus kept inside `docs/`, and a telemetry line no longer depends on test order for its coverage.

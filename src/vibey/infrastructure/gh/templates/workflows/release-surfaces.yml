@@ -402,7 +402,9 @@ jobs:
                   if not origin.is_file():
                       raise SystemExit(f"governance source is missing {origin}")
                   published.mkdir(exist_ok=True)
-                  shutil.copyfile(origin, published / page)
+                  # A corpus kept inside the docs folder is already where it publishes.
+                  if origin.resolve() != (published / page).resolve():
+                      shutil.copyfile(origin, published / page)
                   heading = next(
                       (line[2:].strip() for line in origin.read_text().splitlines() if line.startswith("# ")),
                       page.removesuffix(".md"),
