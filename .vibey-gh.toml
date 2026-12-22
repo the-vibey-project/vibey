@@ -554,19 +554,19 @@ auth = "oauth"
 auth_secret = "CLAUDE_CODE_OAUTH_TOKEN"
 
 [pr_automation]
-# The review, repair and conflict jobs load this tree's own vibey-skills marketplace, read
+# The review, repair and conflict jobs load this tree's own marketplace (named vibey, carrying the vibey-skills), read
 # from the trusted default-branch checkout. It used to be cloned from
 # github.com/the-vibey-project/vibey-skills, which the monorepo absorption retired; that
 # clone 404'd and failed every review with no verdict (ADR-0017: the family's own copy).
 plugin_marketplaces = ["."]
 plugins = [
-  "quality-engineering@vibey-skills",
-  "security-principles@vibey-skills",
-  "engineering-process@vibey-skills",
-  "software-architecture@vibey-skills",
+  "quality-engineering@vibey",
+  "security-principles@vibey",
+  "engineering-process@vibey",
+  "software-architecture@vibey",
   # The journal-publishability-criteria skill: its reviewer rubric is applied to any
   # change to docs/paper.md, and each unmet criterion is reported as a finding.
-  "writing-craft@vibey-skills",
+  "writing-craft@vibey",
 ]
 # This repository's real PR-triggered workflows. The default set names "Docs", which
 # nothing here answers to -- a gate waiting on a scan that can never complete never posts.
