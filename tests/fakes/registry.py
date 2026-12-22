@@ -12,6 +12,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
+from tests.fakes.observability import (
+    InMemoryTelemetryMetrics,
+    InMemoryTelemetryTracer,
+    RecordedSpan,
+    RecordingLogger,
+    RecordingNotificationSink,
+)
 from tests.fakes.queue import (
     FakeHumanGateRepository,
     FakeJobHandlerFactory,
@@ -20,6 +27,7 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
+from tests.fakes.system import FakeClock
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
@@ -27,6 +35,9 @@ from vibey.application.engine.services.interfaces.bus_inspector_port_interface i
 )
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.clock_interface import (
+    ClockInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -54,8 +65,14 @@ from vibey.application.engine.services.interfaces.job_ready_notifier_interface i
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.logger_interface import (
+    LoggerInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
+)
+from vibey.application.engine.services.interfaces.notification_sink_interface import (
+    NotificationSinkInterface,
 )
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
@@ -63,6 +80,15 @@ from vibey.application.engine.services.interfaces.rotation_cursor_repository_int
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.application.engine.services.interfaces.telemetry_metrics_interface import (
+    TelemetryMetricsInterface,
+)
+from vibey.application.engine.services.interfaces.telemetry_span_interface import (
+    TelemetrySpanInterface,
+)
+from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
+    TelemetryTracerInterface,
+)
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
@@ -102,6 +128,12 @@ class FakeRegistration:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
+    FakeRegistration(port=ClockInterface, build=FakeClock),
+    FakeRegistration(port=LoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=NotificationSinkInterface, build=RecordingNotificationSink),
+    FakeRegistration(port=TelemetryMetricsInterface, build=InMemoryTelemetryMetrics),
+    FakeRegistration(port=TelemetrySpanInterface, build=lambda: RecordedSpan("job")),
+    FakeRegistration(port=TelemetryTracerInterface, build=InMemoryTelemetryTracer),
     FakeRegistration(port=JobReadyNotifierInterface, build=InMemoryJobReadyNotifier),
     FakeRegistration(port=JobHandlerInterface, build=lambda: ScriptedJobHandler(Success())),
     FakeRegistration(port=JobHandlerFactoryInterface, build=lambda: FakeJobHandlerFactory({})),
@@ -346,7 +378,6 @@ PENDING: Mapping[str, str] = {
     "engine.CheckoutLocatorInterface": "fakes-root-stragglers",
     "engine.CheckoutViewInterface": "fakes-root-stragglers",
     "engine.ClientChannelInterface": "fakes-root-stragglers",
-    "engine.ClockInterface": "fakes-observability",
     "engine.CloudClientPortInterface": "fakes-deploy",
     "engine.ContextualResearchProviderInterface": "fakes-root-stragglers",
     "engine.DependencyInstallerInterface": "fakes-root-stragglers",
@@ -385,7 +416,6 @@ PENDING: Mapping[str, str] = {
     "engine.LedgerSearchInterface": "fakes-ledger-publication",
     "engine.LedgerShardStoreInterface": "fakes-ledger-publication",
     "engine.LedgerSiteWriterInterface": "fakes-ledger-publication",
-    "engine.LoggerInterface": "fakes-observability",
     "engine.LoopCapabilitiesInterface": "fakes-root-stragglers",
     "engine.LoopMarketplacesInterface": "fakes-root-stragglers",
     "engine.LoopSnapshotRemoverInterface": "fakes-root-stragglers",
@@ -397,7 +427,6 @@ PENDING: Mapping[str, str] = {
     "engine.MediaProviderInterface": "fakes-root-stragglers",
     "engine.MediaReviewStoreInterface": "fakes-root-stragglers",
     "engine.MediaSpendRecorderInterface": "fakes-root-stragglers",
-    "engine.NotificationSinkInterface": "fakes-observability",
     "engine.OpenGateReaderInterface": "fakes-root-stragglers",
     "engine.PassInterface": "fakes-root-stragglers",
     "engine.PhaseLedgerInterface": "fakes-ledger",
@@ -435,9 +464,6 @@ PENDING: Mapping[str, str] = {
     "engine.StateCipherInterface": "fakes-root-stragglers",
     "engine.StateRemoteInterface": "fakes-root-stragglers",
     "engine.StateStoreInterface": "fakes-root-stragglers",
-    "engine.TelemetryMetricsInterface": "fakes-observability",
-    "engine.TelemetrySpanInterface": "fakes-observability",
-    "engine.TelemetryTracerInterface": "fakes-observability",
     "engine.TrustedTableReaderInterface": "fakes-root-stragglers",
     "engine.UltraControlStoreInterface": "fakes-root-stragglers",
     "engine.VerifyWorktreesInterface": "fakes-build",

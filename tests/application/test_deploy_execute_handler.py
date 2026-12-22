@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
+from tests.fakes.system import FakeClock
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
@@ -30,11 +31,6 @@ from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
-
-
-class FakeClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 class FakeDeployLedger:
@@ -165,7 +161,7 @@ async def test_deploy_execute_clean_run_to_review() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
@@ -206,7 +202,7 @@ async def test_deploy_execute_failure_pauses_to_review_triage() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
@@ -246,7 +242,7 @@ async def test_deploy_execute_edge_cases() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
@@ -268,7 +264,7 @@ async def test_deploy_execute_edge_cases() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: None,
         consent_provider=lambda _pid: consent,
     )
@@ -289,7 +285,7 @@ async def test_deploy_execute_edge_cases() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: None,
     )
@@ -302,7 +298,7 @@ async def test_deploy_execute_edge_cases() -> None:
         jobs=jobs,
         projects=projects,
         azure_client=client_verify_fail,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
@@ -324,7 +320,7 @@ async def test_deploy_execute_skips_transition_without_transition_method() -> No
         jobs=jobs,
         projects=object(),
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
@@ -361,7 +357,7 @@ async def test_deploy_execute_failure_skips_transition_without_transition_method
         jobs=jobs,
         projects=object(),
         azure_client=client,
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )

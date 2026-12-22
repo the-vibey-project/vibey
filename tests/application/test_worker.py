@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
+from tests.fakes.observability import LogLine, RecordingLogger, RecordingNotificationSink
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -50,15 +51,6 @@ class _SlowHandler:
     async def handle(self, job: JobRecord) -> Queue.Outcome:
         await asyncio.sleep(self._delay)
         return self._outcome
-
-
-class _RecordingNotifications:
-    def __init__(self) -> None:
-        self.calls: list[dict[str, object]] = []
-
-    async def notify(self, **kwargs: object) -> dict[str, object]:
-        self.calls.append(kwargs)
-        return {"enabled": True, "webhooks": []}
 
 
 def test_the_worker_loop_satisfies_its_declared_seam() -> None:
@@ -363,7 +355,7 @@ async def test_new_gates_are_sent_to_the_configured_notification_sink(
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    notifications = _RecordingNotifications()
+    notifications = RecordingNotificationSink()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -375,15 +367,15 @@ async def test_new_gates_are_sent_to_the_configured_notification_sink(
 
     await loop.run_once(PROJECT_ID)
 
-    assert len(notifications.calls) == 1
-    assert notifications.calls[0]["kind"] == expected_notification
-    assert notifications.calls[0]["message"] in {
+    assert len(notifications.sent) == 1
+    assert notifications.sent[0].kind == expected_notification
+    assert notifications.sent[0].message in {
         "A budget decision is needed to continue.",
         "Your response is needed to continue.",
     }
-    assert notifications.calls[0]["message"] != "answer me"
-    assert notifications.calls[0]["config"] == {"notifications": {"enabled": True}}
-    assert notifications.calls[0]["payload"] == {
+    assert notifications.sent[0].message != "answer me"
+    assert notifications.sent[0].config == {"notifications": {"enabled": True}}
+    assert notifications.sent[0].payload == {
         "gate_id": str(gates.raised[0].gate_id),
         "gate_kind": kind,
         "job_id": str(job.id),
@@ -399,7 +391,7 @@ async def test_notification_sink_failure_is_logged_without_losing_the_gate() -> 
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -413,12 +405,12 @@ async def test_notification_sink_failure_is_logged_without_losing_the_gate() -> 
     await loop.run_once(PROJECT_ID)
 
     assert len(gates.raised) == 1
-    assert [(level, event) for level, event, _ in logger.lines] == [
+    assert [(line.level, line.event) for line in logger.lines] == [
         ("warning", "gate.notice_undeliverable")
     ]
-    assert logger.lines[0][2]["notification_kind"] == "human_gate_raised"
-    assert logger.lines[0][2]["reason"] == "failed"
-    assert logger.lines[0][2]["error"] == "RuntimeError('channel unavailable')"
+    assert logger.lines[0].fields["notification_kind"] == "human_gate_raised"
+    assert logger.lines[0].fields["reason"] == "failed"
+    assert logger.lines[0].fields["error"] == "RuntimeError('channel unavailable')"
 
 
 async def test_notification_sink_false_delivery_is_logged_without_losing_the_gate() -> None:
@@ -429,7 +421,7 @@ async def test_notification_sink_false_delivery_is_logged_without_losing_the_gat
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -445,10 +437,10 @@ async def test_notification_sink_false_delivery_is_logged_without_losing_the_gat
     await loop.run_once(PROJECT_ID)
 
     assert len(gates.raised) == 1
-    assert [(level, event) for level, event, _ in logger.lines] == [
+    assert [(line.level, line.event) for line in logger.lines] == [
         ("warning", "gate.notice_undeliverable")
     ]
-    assert logger.lines[0][2]["error"] == "webhook delivery returned false"
+    assert logger.lines[0].fields["error"] == "webhook delivery returned false"
 
 
 async def test_worker_records_queue_phase_and_job_telemetry() -> None:
@@ -584,7 +576,7 @@ async def test_park_does_not_duplicate_a_handler_raised_gate() -> None:
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    notifications = _RecordingNotifications()
+    notifications = RecordingNotificationSink()
 
     class _SelfRaisingHandler:
         async def handle(self, handled: JobRecord) -> Queue.Outcome:
@@ -604,7 +596,7 @@ async def test_park_does_not_duplicate_a_handler_raised_gate() -> None:
     await loop.run_once(PROJECT_ID)
 
     assert len(gates.raised) == 1
-    assert len(notifications.calls) == 1
+    assert len(notifications.sent) == 1
 
 
 async def test_park_raises_a_fresh_gate_when_the_last_one_is_answered() -> None:
@@ -630,36 +622,13 @@ async def test_park_raises_a_fresh_gate_when_the_last_one_is_answered() -> None:
     assert len(gates.raised) == 2
 
 
-class _RecordingLogger:
-    """Captures what the loop said, so a test can assert on the line itself
-    rather than on the side effect it was supposed to explain."""
-
-    def __init__(self) -> None:
-        self.lines: list[tuple[str, str, dict[str, object]]] = []
-
-    def bind(self, **kwargs: object) -> "_RecordingLogger":
-        return self
-
-    def debug(self, event: str, **kwargs: object) -> None:
-        self.lines.append(("debug", event, dict(kwargs)))
-
-    def info(self, event: str, **kwargs: object) -> None:
-        self.lines.append(("info", event, dict(kwargs)))
-
-    def warning(self, event: str, **kwargs: object) -> None:
-        self.lines.append(("warning", event, dict(kwargs)))
-
-    def error(self, event: str, **kwargs: object) -> None:
-        self.lines.append(("error", event, dict(kwargs)))
-
-
 async def test_capacity_defer_is_logged_with_the_reason_and_the_retry_time() -> None:
     """The livelock this fixes was invisible: 0 failed, 0 parked, and a job
     quietly sliding its run_after. A defer has to say why, and until when."""
     job = replace(make_job(PROJECT_ID, attempts=2), work_item_id="WI-7")
     jobs = FakeJobRepository([job])
     retry_at = datetime(2026, 8, 14, 20, 10, tzinfo=UTC)
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -671,7 +640,7 @@ async def test_capacity_defer_is_logged_with_the_reason_and_the_retry_time() -> 
     await loop.run_once(PROJECT_ID)
 
     assert logger.lines == [
-        (
+        LogLine(
             "warning",
             "job.deferred",
             {
@@ -694,7 +663,7 @@ async def test_non_capacity_defer_is_logged_at_info_not_warning() -> None:
     job = make_job(PROJECT_ID)
     jobs = FakeJobRepository([job])
     retry_at = datetime(2026, 8, 14, 20, 10, tzinfo=UTC)
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -705,8 +674,8 @@ async def test_non_capacity_defer_is_logged_at_info_not_warning() -> None:
 
     await loop.run_once(PROJECT_ID)
 
-    assert [(level, event) for level, event, _ in logger.lines] == [("info", "job.deferred")]
-    assert logger.lines[0][2]["capacity"] is False
+    assert [(line.level, line.event) for line in logger.lines] == [("info", "job.deferred")]
+    assert logger.lines[0].fields["capacity"] is False
 
 
 async def test_a_defer_the_queue_refused_is_never_announced_as_one() -> None:
@@ -729,7 +698,7 @@ async def test_a_defer_the_queue_refused_is_never_announced_as_one() -> None:
     job = make_job(PROJECT_ID)
     jobs = LostLeaseJobRepository([job])
     retry_at = datetime(2026, 8, 14, 20, 10, tzinfo=UTC)
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -740,11 +709,11 @@ async def test_a_defer_the_queue_refused_is_never_announced_as_one() -> None:
 
     await loop.run_once(PROJECT_ID)
 
-    assert [(level, event) for level, event, _ in logger.lines] == [
+    assert [(line.level, line.event) for line in logger.lines] == [
         ("warning", "job.defer_rejected")
     ]
-    assert "job.deferred" not in [event for _, event, _ in logger.lines]
-    assert logger.lines[0][2]["reason"] == "lease no longer held by this worker"
+    assert "job.deferred" not in logger.events()
+    assert logger.lines[0].fields["reason"] == "lease no longer held by this worker"
     # The transition was still attempted -- the guard is on the announcement.
     assert "defer" in jobs.calls
 
@@ -862,7 +831,7 @@ async def test_a_heartbeat_that_raises_mid_handler_still_acks_the_finished_job()
     session was never acked, and the worker process went down with it."""
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], beats=[ConnectionError("pool timeout")])
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -879,7 +848,7 @@ async def test_a_heartbeat_that_raises_mid_handler_still_acks_the_finished_job()
     assert record is not None
     assert record.state is JobState.SUCCEEDED
     assert logger.lines == [
-        (
+        LogLine(
             "warning",
             "job.heartbeat_failed",
             {**_fields(job), "error": repr(ConnectionError("pool timeout"))},
@@ -892,7 +861,7 @@ async def test_a_heartbeat_that_fails_once_keeps_beating_after() -> None:
     lease is still kept alive once the database comes back."""
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], beats=[TimeoutError()])
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -905,7 +874,7 @@ async def test_a_heartbeat_that_fails_once_keeps_beating_after() -> None:
     await asyncio.wait_for(loop.run_once(PROJECT_ID), timeout=5.0)
 
     assert jobs.calls.count("heartbeat") >= 3
-    assert [(level, event) for level, event, _ in logger.lines] == [
+    assert [(line.level, line.event) for line in logger.lines] == [
         ("warning", "job.heartbeat_failed")
     ]
     record = await jobs.get(job.id)
@@ -920,7 +889,7 @@ async def test_a_refused_heartbeat_stops_beating_and_the_refused_ack_is_said() -
     the worker and every parallel drive loop in it."""
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], beats=[False], refuse={"ack"})
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
 
     class _OutlivesTheLease:
         async def handle(self, handled: JobRecord) -> Queue.Outcome:
@@ -944,8 +913,8 @@ async def test_a_refused_heartbeat_stops_beating_and_the_refused_ack_is_said() -
     assert claimed is True
     assert jobs.calls.count("heartbeat") == 1
     assert logger.lines == [
-        ("warning", "job.lease_lost", {**_fields(job), "reason": _LOST}),
-        ("warning", "job.ack_rejected", {**_fields(job), "reason": _LOST}),
+        LogLine("warning", "job.lease_lost", {**_fields(job), "reason": _LOST}),
+        LogLine("warning", "job.ack_rejected", {**_fields(job), "reason": _LOST}),
     ]
 
 
@@ -959,7 +928,7 @@ async def test_the_heartbeat_loop_ends_on_its_own_once_the_lease_is_refused() ->
         gates=FakeHumanGateRepository(),
         handler=_FixedHandler(Success()),
         owner="w1",
-        logger=_RecordingLogger(),
+        logger=RecordingLogger(),
     )
 
     await asyncio.wait_for(loop._heartbeat_forever(job, lease=_SHORT_LEASE), timeout=5.0)
@@ -970,7 +939,7 @@ async def test_the_heartbeat_loop_ends_on_its_own_once_the_lease_is_refused() ->
 async def test_a_nack_the_queue_refused_is_said_not_raised() -> None:
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], refuse={"nack"})
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -983,7 +952,9 @@ async def test_a_nack_the_queue_refused_is_said_not_raised() -> None:
 
     assert claimed is True
     assert jobs.calls[-1] == "nack"
-    assert logger.lines == [("warning", "job.nack_rejected", {**_fields(job), "reason": _LOST})]
+    assert logger.lines == [
+        LogLine("warning", "job.nack_rejected", {**_fields(job), "reason": _LOST})
+    ]
 
 
 async def test_a_refused_grant_skips_the_nack() -> None:
@@ -997,7 +968,7 @@ async def test_a_refused_grant_skips_the_nack() -> None:
         PROJECT_ID, job.id, HumanGateRequest(kind="attempts_exhausted", prompt="more?")
     )
     await gates.answer(raised.gate_id, answer={"max_attempts": 3}, answered_by="adam")
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -1010,7 +981,9 @@ async def test_a_refused_grant_skips_the_nack() -> None:
 
     assert jobs.calls[-1] == "grant_attempts"
     assert "nack" not in jobs.calls
-    assert logger.lines == [("warning", "job.grant_rejected", {**_fields(job), "reason": _LOST})]
+    assert logger.lines == [
+        LogLine("warning", "job.grant_rejected", {**_fields(job), "reason": _LOST})
+    ]
 
 
 async def test_a_nack_refused_after_a_granted_widening_is_said() -> None:
@@ -1021,7 +994,7 @@ async def test_a_nack_refused_after_a_granted_widening_is_said() -> None:
         PROJECT_ID, job.id, HumanGateRequest(kind="attempts_exhausted", prompt="more?")
     )
     await gates.answer(raised.gate_id, answer={"max_attempts": 3}, answered_by="adam")
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -1033,14 +1006,16 @@ async def test_a_nack_refused_after_a_granted_widening_is_said() -> None:
     await loop.run_once(PROJECT_ID)
 
     assert jobs.calls[-2:] == ["grant_attempts", "nack"]
-    assert logger.lines == [("warning", "job.nack_rejected", {**_fields(job), "reason": _LOST})]
+    assert logger.lines == [
+        LogLine("warning", "job.nack_rejected", {**_fields(job), "reason": _LOST})
+    ]
 
 
 async def test_a_park_the_queue_refused_is_said_not_raised() -> None:
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], refuse={"park"})
     gates = FakeHumanGateRepository()
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=gates,
@@ -1055,12 +1030,14 @@ async def test_a_park_the_queue_refused_is_said_not_raised() -> None:
     assert jobs.calls[-1] == "park"
     # The gate's notice is said first -- notifications are off by default, so nobody was
     # told -- and then the refused park.
-    assert [(level, event) for level, event, _ in logger.lines] == [
+    assert [(line.level, line.event) for line in logger.lines] == [
         ("warning", "gate.notice_undeliverable"),
         ("warning", "job.park_rejected"),
     ]
-    assert logger.lines[0][2]["reason"] == "disabled"
-    assert logger.lines[1] == ("warning", "job.park_rejected", {**_fields(job), "reason": _LOST})
+    assert logger.lines[0].fields["reason"] == "disabled"
+    assert logger.lines[1] == LogLine(
+        "warning", "job.park_rejected", {**_fields(job), "reason": _LOST}
+    )
 
 
 async def test_an_initial_lease_extension_that_raises_carries_on_at_the_default() -> None:
@@ -1068,7 +1045,7 @@ async def test_an_initial_lease_extension_that_raises_carries_on_at_the_default(
     said, and the job runs on at the default lease the claim took."""
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], beats=[ConnectionError("failover")])
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -1087,7 +1064,7 @@ async def test_an_initial_lease_extension_that_raises_carries_on_at_the_default(
     assert record is not None
     assert record.state is JobState.SUCCEEDED
     assert logger.lines == [
-        (
+        LogLine(
             "warning",
             "job.heartbeat_failed",
             {**_fields(job), "error": repr(ConnectionError("failover"))},
@@ -1098,7 +1075,7 @@ async def test_an_initial_lease_extension_that_raises_carries_on_at_the_default(
 async def test_an_initial_lease_extension_that_is_refused_is_said() -> None:
     job = make_job(PROJECT_ID)
     jobs = _FlakyQueue([job], beats=[False])
-    logger = _RecordingLogger()
+    logger = RecordingLogger()
     loop = WorkerLoop(
         jobs=jobs,
         gates=FakeHumanGateRepository(),
@@ -1112,7 +1089,7 @@ async def test_an_initial_lease_extension_that_is_refused_is_said() -> None:
     claimed = await loop.run_once(PROJECT_ID)
 
     assert claimed is True
-    assert logger.lines == [("warning", "job.lease_lost", {**_fields(job), "reason": _LOST})]
+    assert logger.lines == [LogLine("warning", "job.lease_lost", {**_fields(job), "reason": _LOST})]
 
 
 # -- defect triage and gate notices ---------------------------------------------------
