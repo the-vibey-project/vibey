@@ -60,6 +60,10 @@ it to `record_gap` for that worker."""
         # `[visual]`: how the visual stage's review behaves (regeneration bound, the guard's asset
         # evidence). Copied so the review handlers and `vibey visual accept` read it off the record.
         "visual",
+        # `[deploy]`: which cloud the synthesized deployment spec targets. Copied so the worker
+        # can read it off the record; validated by `parse_config`, so a target with no adapter is
+        # refused at `vibey new`.
+        "deploy",
     )
 
     _SURFACE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (

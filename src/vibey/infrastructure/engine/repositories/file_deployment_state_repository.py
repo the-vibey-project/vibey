@@ -67,6 +67,10 @@ class FileDeploymentStateRepository(FileDeploymentStateRepositoryInterface):
                 resource_group=str(scope["resource_group"]),
                 environment=str(scope["environment"]),
                 region=str(scope["region"]),
+                # A spec.json without the key predates the field and was written by the
+                # Azure-only pipeline; reading it as the dataclass default ("openstack") would
+                # orphan its consent.
+                provider=str(scope.get("provider", "azure")),
                 tags={str(k): str(v) for k, v in scope.get("tags", {}).items()},
             ),
             identity=IdentityAuthority(

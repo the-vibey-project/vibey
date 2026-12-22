@@ -8,6 +8,7 @@ from vibey.application.engine.services.interfaces.deploy_design_handler_interfac
     DeployDesignHandlerInterface,
 )
 from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
 from vibey.domain.engine.models.topology_config import TopologyConfig
@@ -28,16 +29,24 @@ class DeployDesignHandler(DeployDesignHandlerInterface):
 
     @staticmethod
     def build_deployment_spec(
-        *, project_id: UUID, cycle: int, answers: Mapping[str, object]
+        *,
+        project_id: UUID,
+        cycle: int,
+        answers: Mapping[str, object],
+        deploy: DeployConfig | None = None,
     ) -> DeploymentSpec:
         """Synthesizes the DeploymentSpec from the elicitation answers.
 
-        "accept_defaults" supplies none of the Azure identifiers, so the
-        defaults below are deliberately visible placeholders -- fine for the
-        in-memory Azure adapter (and the faked harness), and exactly the values
-        a real `az`-backed run must override by answering the interview with
-        the real tenant/subscription/resource-group keys.
+        The cloud is the project's declared `[deploy].target` (sub-doctrine 8.b: self-hosted
+        OpenStack unless a paid cloud is declared; `None` means `DeployConfig()`). It is never an
+        interview answer: an answer key "provider" is ignored, so only the declaration picks the
+        cloud. The region and IaC format default from that target and `[deploy].iac`, and an
+        answer may still override them. "accept_defaults" supplies none of the cloud
+        identifiers, so the tenant, subscription and resource-group defaults below are
+        deliberately visible placeholders -- fine for the in-memory adapter and the faked
+        harness, and exactly the values a real cloud run must override.
         """
+        config = deploy if deploy is not None else DeployConfig()
 
         def _get(key: str, default: str) -> str:
             return str(answers.get(key, default))
@@ -50,7 +59,8 @@ class DeployDesignHandler(DeployDesignHandlerInterface):
                 subscription_id=_get("subscription_id", "default-subscription"),
                 resource_group=_get("resource_group", f"rg-vibey-{project_id.hex[:8]}"),
                 environment=_get("environment", "dev"),
-                region=_get("region", "eastus"),
+                region=_get("region", DeployConfig.REGION_BY_TARGET[config.target]),
+                provider=config.target,
             ),
             identity=IdentityAuthority(
                 identity_type=_get("identity_type", "managed_identity"),
@@ -58,7 +68,7 @@ class DeployDesignHandler(DeployDesignHandlerInterface):
             ),
             topology=TopologyConfig(
                 service_type=_get("service_type", "container_app"),
-                iac_provider=_get("iac_provider", "bicep"),
+                iac_provider=_get("iac_provider", config.iac),
                 sku=_get("sku", "consumption"),
             ),
             recovery_policy=RecoveryPolicy(

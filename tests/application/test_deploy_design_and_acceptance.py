@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -16,9 +17,11 @@ from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_design_handler import DeployDesignHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
 from vibey.domain.engine.models.cost_boundary import CostBoundary
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
@@ -715,3 +718,63 @@ async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None
     assert len(store.saved) == 1
     # neither event contributed answers, so the defaults stand
     assert store.saved[0].target_scope.environment == "dev"
+
+
+def test_the_default_spec_is_sovereign_and_valid() -> None:
+    spec = DeployDesignHandler.build_deployment_spec(project_id=uuid4(), cycle=1, answers={})
+
+    assert spec.target_scope.provider == "openstack"
+    assert spec.target_scope.region == "RegionOne"
+    assert spec.topology.iac_provider == "heat"
+    assert spec.validate() == []
+
+
+def test_the_spec_follows_an_azure_target() -> None:
+    spec = DeployDesignHandler.build_deployment_spec(
+        project_id=uuid4(), cycle=1, answers={}, deploy=DeployConfig(target="azure", iac="bicep")
+    )
+
+    scope = spec.target_scope
+    assert (scope.provider, scope.region, spec.topology.iac_provider) == (
+        "azure",
+        "eastus",
+        "bicep",
+    )
+    assert spec.validate() == []
+
+
+def test_answers_cannot_switch_the_cloud() -> None:
+    spec = DeployDesignHandler.build_deployment_spec(
+        project_id=uuid4(),
+        cycle=1,
+        answers={"provider": "azure", "region": "westeurope", "iac_provider": "heat"},
+    )
+
+    assert spec.target_scope.provider == "openstack"
+    assert spec.target_scope.region == "westeurope"
+    assert spec.topology.iac_provider == "heat"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("deploy", "expected"),
+    [
+        (DeployConfig(target="azure", iac="bicep"), ("azure", "eastus", "bicep")),
+        (None, ("openstack", "RegionOne", "heat")),
+    ],
+)
+async def test_the_synthesize_handler_stamps_the_configured_target(
+    deploy: DeployConfig | None, expected: tuple[str, str, str]
+) -> None:
+    store = FakeSpecStore()
+    handler = DeploySynthesizeHandler(
+        ledger=FakeDeployLedger(), clock=FakeClock(), spec_store=store, deploy=deploy
+    )
+    job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
+
+    assert isinstance(await handler.handle(job), Success)
+
+    [spec] = store.saved
+    assert isinstance(spec, DeploymentSpec)
+    scope = spec.target_scope
+    assert (scope.provider, scope.region, spec.topology.iac_provider) == expected

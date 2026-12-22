@@ -93,6 +93,7 @@ if TYPE_CHECKING:
     from vibey.capabilities.runners.services.interfaces.sidecar_lock_interface import (
         SidecarLockInterface,
     )
+    from vibey.domain.engine.models.deploy_config import DeployConfig
     from vibey.domain.engine.models.engine_id import EngineId
     from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
     from vibey.domain.engine.models.vibey_config import VibeyConfig
@@ -186,6 +187,7 @@ class BootstrapSupportInterface(Protocol):
         allow_list: frozenset[EngineId] | None = ...,
         azure_client: Any | None = ...,
         sabbath: SabbathGateInterface | None = ...,
+        deploy: DeployConfig | None = ...,
     ) -> WorkerLoopInterface:
         """The full-phase dispatcher: every job kind vibey enqueues, routed."""
         ...
