@@ -15,10 +15,12 @@ import json
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
-from typing import Any
 
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.domain.engine.services.config import Config
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.wazuh_siem_adapter_interface import (
     WazuhSiemAdapterInterface,
 )
@@ -31,7 +33,7 @@ class WazuhSiemAdapter(WazuhSiemAdapterInterface, SiemPortInterface):
         url: str,
         username: str | None = None,
         password: str | None = None,
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         self._url = url.strip().rstrip("/")

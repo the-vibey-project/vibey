@@ -20,6 +20,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.observability import (
@@ -179,12 +180,16 @@ from vibey.infrastructure.engine.services.interfaces.executable_locator_interfac
 from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
     InterpreterPrefixInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
+    OllamaTransportInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
@@ -251,6 +256,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=InterpreterPrefixInterface, build=lambda: FakeInterpreterPrefix("/venv", "/usr")
     ),
     FakeRegistration(port=ProcessGroupKillerInterface, build=RecordingProcessGroupKiller),
+    FakeRegistration(port=UrlOpenerInterface, build=InMemoryHttpServer),
+    FakeRegistration(port=OllamaTransportInterface, build=lambda: ScriptedOllamaTransport({})),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -293,6 +300,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    UrlOpenerInterface,
+    OllamaTransportInterface,
     ExecutableLocatorInterface,
     SyncCommandRunnerInterface,
     InterpreterPrefixInterface,

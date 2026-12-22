@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.http import ScriptedOllamaTransport
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.design_stage import DesignStage
 from vibey.domain.engine.models.constraint_kind import ConstraintKind
@@ -62,28 +63,19 @@ def _event(payload: dict[str, object]) -> DesignEvent:
     )
 
 
-class FakeTransport:
-    """Stands in for Ollama at the transport seam, capturing what was sent."""
-
-    def __init__(self, content: object) -> None:
-        self.content = content
-        self.sent: list[dict[str, object]] = []
-
-    async def post_json(
-        self, url: str, payload: Mapping[str, object], *, timeout: int
-    ) -> dict[str, object]:
-        self.sent.append(dict(payload))
-        body = self.content if isinstance(self.content, str) else json.dumps(self.content)
-        return {"message": {"content": body}}
+def _ollama(content: object) -> ScriptedOllamaTransport:
+    """Ollama at the transport seam, answering with `content` as the model's message."""
+    body = content if isinstance(content, str) else json.dumps(content)
+    return ScriptedOllamaTransport({"message": {"content": body}})
 
 
 def _provider(
     content: object, evidence_dir: Path | None = None
 ) -> tuple[GptossloopDesignProvider, list[dict[str, object]]]:
     """A provider whose shared chat client talks to a fake Ollama."""
-    transport = FakeTransport(content)
+    transport = _ollama(content)
     chat = OllamaChatClient(transport=transport)
-    return GptossloopDesignProvider(chat=chat, evidence_dir=evidence_dir), transport.sent
+    return GptossloopDesignProvider(chat=chat, evidence_dir=evidence_dir), transport.payloads
 
 
 @pytest.mark.asyncio
@@ -258,7 +250,7 @@ async def test_research_refuses_an_empty_source_or_empty_body(tmp_path: Path) ->
 
 def test_the_evidence_directory_comes_from_the_environment(tmp_path: Path) -> None:
     """VIBEY_EVIDENCE_DIR is read in one place, and an empty value counts as unset."""
-    chat = OllamaChatClient(transport=FakeTransport({}))
+    chat = OllamaChatClient(transport=_ollama({}))
     configured = GptossloopDesignProvider.from_environment(
         {"VIBEY_EVIDENCE_DIR": str(tmp_path)}, chat=chat
     )
@@ -361,7 +353,7 @@ class _AcceptsAnything:
 
 
 def _unchecked(content: object) -> GptossloopDesignProvider:
-    chat = OllamaChatClient(transport=FakeTransport(content))
+    chat = OllamaChatClient(transport=_ollama(content))
     return GptossloopDesignProvider(
         chat=chat, asker=ValidatedAsk(chat, checker=_AcceptsAnything(), reasks=0)
     )

@@ -38,6 +38,9 @@ from vibey.infrastructure.engine.models.rabbit_mq_api_error import RabbitMqApiEr
 from vibey.infrastructure.engine.services.interfaces.rabbit_mq_bus_adapter_interface import (
     RabbitMqBusAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 from vibey.infrastructure.engine.services.rabbit_mq_management_api import RabbitMqManagementApi
 
 
@@ -49,7 +52,7 @@ class RabbitMqBusAdapter(RabbitMqBusAdapterInterface, BusPortInterface):
         username: str,
         password: str,
         vhost: str = "/",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
         message_ids: Callable[[], uuid.UUID] = uuid.uuid4,
         epoch_seconds: Callable[[], float] = time.time,

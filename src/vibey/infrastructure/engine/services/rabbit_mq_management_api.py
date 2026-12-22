@@ -15,6 +15,9 @@ from vibey.infrastructure.engine.models.rabbit_mq_unreachable import RabbitMqUnr
 from vibey.infrastructure.engine.services.interfaces.rabbit_mq_management_api_interface import (
     RabbitMqManagementApiInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 
 
 class RabbitMqManagementApi(RabbitMqManagementApiInterface):
@@ -27,7 +30,7 @@ class RabbitMqManagementApi(RabbitMqManagementApiInterface):
         username: str,
         password: str,
         vhost: str = "/",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         # The bus adapter builds this class, so the guard here covers both.

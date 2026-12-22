@@ -14,12 +14,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
-from typing import Any
 
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.garage_blob_adapter_interface import (
     GarageBlobAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
 )
 from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 
@@ -44,7 +46,7 @@ class GarageBlobAdapter(GarageBlobAdapterInterface, BlobPortInterface):
         access_key: str,
         secret_key: str,
         region: str = "us-east-1",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         if timeout <= 0:

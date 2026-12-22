@@ -4,7 +4,8 @@ and a retry that opens a larger window when the window was what ran out."""
 
 import pytest
 
-from tests.infrastructure.engines.test_ollama_chat import SequenceTransport, _cut_short
+from tests.fakes.http import ScriptedOllamaTransport
+from tests.infrastructure.engines.test_ollama_chat import _cut_short
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
@@ -13,19 +14,19 @@ OK = {"message": {"content": '{"ok": true}'}}
 
 
 async def test_the_first_request_asks_for_the_reasoning_level_the_operator_set() -> None:
-    transport = SequenceTransport([OK])
+    transport = ScriptedOllamaTransport(*[OK])
     await OllamaChatClient(think="low", transport=transport).ask("s", "u", "json")
     assert transport.calls[0][1]["think"] == "low"
 
 
 async def test_with_nothing_set_the_first_request_leaves_reasoning_to_the_model() -> None:
-    transport = SequenceTransport([OK])
+    transport = ScriptedOllamaTransport(*[OK])
     await OllamaChatClient(transport=transport).ask("s", "u", "json")
     assert "think" not in transport.calls[0][1]
 
 
 async def test_the_retry_still_asks_for_its_own_lighter_level() -> None:
-    transport = SequenceTransport([_cut_short(), OK])
+    transport = ScriptedOllamaTransport(*[_cut_short(), OK])
     client = OllamaChatClient(think="high", retry_think="low", transport=transport)
     await client.ask("s", "u", "json")
     assert transport.calls[0][1]["think"] == "high"
@@ -48,7 +49,7 @@ def test_the_first_reasoning_level_is_read_from_the_environment_and_checked() ->
 async def test_a_prompt_that_filled_the_window_gets_a_larger_one_on_the_retry() -> None:
     """The observed failure: a 6504-token prompt in an 8192 window left 1688 tokens for the
     reasoning and the answer, and the retry asked again with the same window."""
-    transport = SequenceTransport([_cut_short(prompt_tokens=6504), OK])
+    transport = ScriptedOllamaTransport(*[_cut_short(prompt_tokens=6504), OK])
     client = OllamaChatClient(context_ceiling=8192, transport=transport)
 
     await client.ask("s", "x" * 19_000, "json")
@@ -60,7 +61,7 @@ async def test_a_prompt_that_filled_the_window_gets_a_larger_one_on_the_retry() 
 
 
 async def test_the_retry_window_stops_at_the_retry_ceiling() -> None:
-    transport = SequenceTransport([_cut_short(prompt_tokens=15_000), OK])
+    transport = ScriptedOllamaTransport(*[_cut_short(prompt_tokens=15_000), OK])
     client = OllamaChatClient(context_ceiling=8192, retry_context=16384, transport=transport)
 
     await client.ask("s", "x" * 19_000, "json")
@@ -71,7 +72,7 @@ async def test_the_retry_window_stops_at_the_retry_ceiling() -> None:
 
 
 async def test_the_retry_ceiling_equal_to_the_context_ceiling_keeps_the_retry_inside_it() -> None:
-    transport = SequenceTransport([_cut_short(prompt_tokens=6504), OK])
+    transport = ScriptedOllamaTransport(*[_cut_short(prompt_tokens=6504), OK])
     client = OllamaChatClient(context_ceiling=8192, retry_context=8192, transport=transport)
 
     await client.ask("s", "x" * 19_000, "json")
@@ -80,7 +81,7 @@ async def test_the_retry_ceiling_equal_to_the_context_ceiling_keeps_the_retry_in
 
 
 async def test_a_configured_ceiling_above_the_retry_ceiling_is_never_lowered() -> None:
-    transport = SequenceTransport([_cut_short(prompt_tokens=30_000), OK])
+    transport = ScriptedOllamaTransport(*[_cut_short(prompt_tokens=30_000), OK])
     client = OllamaChatClient(context_ceiling=40_000, retry_context=8192, transport=transport)
 
     await client.ask("s", "x" * 90_000, "json")
