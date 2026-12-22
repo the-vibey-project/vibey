@@ -21,9 +21,17 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from vibey.infrastructure.engine.models.notification_event import NotificationEvent
+from vibey.infrastructure.engine.services.address_resolver import AddressResolver
+from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
+    AddressResolverInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
+    PinnedConnectionFactoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.webhook_publisher_interface import (
     WebhookPublisherInterface,
 )
+from vibey.infrastructure.engine.services.pinned_connection_factory import PinnedConnectionFactory
 
 
 class WebhookPublisher(WebhookPublisherInterface):
@@ -31,42 +39,7 @@ class WebhookPublisher(WebhookPublisherInterface):
 
     _DEFAULT_HTTP_PORT = 80
 
-    @staticmethod
-    def _pinned_connection_class(
-        base: type[http.client.HTTPConnection], ip: str
-    ) -> type[http.client.HTTPConnection]:
-        """Build a subclass whose socket always connects to ``ip``, not the hostname.
-
-        ``base.__init__`` still stores the original hostname in ``self.host``,
-        which becomes the TLS SNI / ``Host`` header; the DNS bypass lives in
-        ``_create_connection``.
-        """
-
-        def _create(
-            address: tuple[str, int],
-            timeout: float | None,
-            socket_options: object = None,
-            source_address: tuple[str, int] | None = None,
-        ) -> socket.socket:
-            _ = address[0]
-            return socket.create_connection(
-                (ip, address[1]),
-                timeout=timeout,
-                source_address=source_address,
-            )
-
-        # mypy: base is a type parameter here, but the dynamic subclass confuses
-        # the checker.  The cast makes the intent explicit and quiets the
-        # "Variable base is not valid as a type" error.
-        class _PinnedConnection(base):  # type: ignore[misc,valid-type]
-            def __init__(self, *args: object, **kwargs: object) -> None:
-                super().__init__(*args, **kwargs)
-                self._create_connection = _create
-
-        return _PinnedConnection
-
-    @staticmethod
-    def _resolve_safe_target(url: str) -> tuple[str, int, str] | None:
+    def _resolve_safe_target(self, url: str) -> tuple[str, int, str] | None:
         """Validate and resolve the URL to a globally routable IP, or None.
 
         Every address returned by the name resolver must be public; a single
@@ -98,7 +71,7 @@ class WebhookPublisher(WebhookPublisherInterface):
         )
 
         try:
-            addresses = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+            addresses = self._resolver.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
         except OSError:
             return None
         if not addresses:
@@ -117,7 +90,11 @@ class WebhookPublisher(WebhookPublisherInterface):
         self,
         *,
         http_post_fn: Callable[[str, bytes, dict[str, str]], bool] | None = None,
+        resolver: AddressResolverInterface | None = None,
+        connections: PinnedConnectionFactoryInterface | None = None,
     ) -> None:
+        self._resolver = resolver or AddressResolver()
+        self._connections = connections or PinnedConnectionFactory()
         self._http_post_fn = http_post_fn
 
     def compute_signature(self, payload_bytes: bytes, secret: str) -> str:
@@ -153,7 +130,7 @@ class WebhookPublisher(WebhookPublisherInterface):
         headers: dict[str, str],
         timeout_seconds: float,
     ) -> bool:
-        target = WebhookPublisher._resolve_safe_target(url)
+        target = self._resolve_safe_target(url)
         if target is None:
             return False
         host, port, resolved_ip = target
@@ -163,15 +140,10 @@ class WebhookPublisher(WebhookPublisherInterface):
         if parsed.query:
             path = f"{path}?{parsed.query}"
 
-        base = (
-            http.client.HTTPSConnection
-            if parsed.scheme.lower() == "https"
-            else http.client.HTTPConnection
-        )
         conn: http.client.HTTPConnection | None = None
         try:
-            conn = WebhookPublisher._pinned_connection_class(base, resolved_ip)(
-                host, port, timeout=timeout_seconds
+            conn = self._connections.connection(
+                parsed.scheme.lower(), host, port, resolved_ip, timeout_seconds
             )
             request_headers = dict(headers)
             request_headers.setdefault("Host", host)

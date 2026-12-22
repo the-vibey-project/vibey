@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from tests.fakes.http import InMemoryHttpServer
+from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
@@ -1025,157 +1026,47 @@ async def test_forward_email_adapter_465_without_password_skips_login() -> None:
 # ----------------------------------------------------
 
 
-class _FakeRedisServer:
-    """A scripted RESP server speaking just enough Redis for the adapter."""
+CACHE = "redis://cache:6379"
 
-    def __init__(self, *, password: str | None = None, garbage_once: bool = False) -> None:
-        import socketserver
 
-        self.store: dict[str, str] = {}
-        self.commands: list[list[str]] = []
-        self.selected_db = 0
-        outer = self
-
-        class Handler(socketserver.BaseRequestHandler):
-            def handle(self) -> None:
-                f = self.request.makefile("rwb")
-                if outer.garbage_once:
-                    outer.garbage_once = False
-                    f.write(b"not a resp reply\n")
-                    f.flush()
-                    return
-                while True:
-                    line = f.readline()
-                    if not line:
-                        return
-                    assert line.startswith(b"*")
-                    parts = []
-                    for _ in range(int(line[1:])):
-                        length = int(f.readline()[1:])
-                        parts.append(f.read(length).decode())
-                        f.read(2)
-                    outer.commands.append(parts)
-                    outer._reply(f, parts)
-
-        self._server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
-        self._password = password
-        self.garbage_once = garbage_once
-        self._authed = password is None
-        import threading
-
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-        self._thread.start()
-
-    def _reply(self, f: Any, parts: list[str]) -> None:
-        command, args = parts[0].upper(), parts[1:]
-        if command == "AUTH":
-            if args and args[0] == self._password:
-                self._authed = True
-                f.write(b"+OK\r\n")
-            else:
-                f.write(b"-ERR invalid password\r\n")
-            f.flush()
-            return
-        if not self._authed:
-            f.write(b"-ERR authentication required\r\n")
-            f.flush()
-            return
-        if command == "SELECT":
-            self.selected_db = int(args[0])
-            f.write(b"+OK\r\n")
-        elif command == "GET":
-            value = self.store.get(args[0])
-            if value is None:
-                f.write(b"$-1\r\n")
-            else:
-                encoded = value.encode()
-                f.write(b"$%d\r\n%s\r\n" % (len(encoded), encoded))
-        elif command == "SET":
-            self.store[args[0]] = args[1]
-            f.write(b"+OK\r\n")
-        elif command == "DEL":
-            f.write(b":%d\r\n" % (1 if self.store.pop(args[0], None) is not None else 0))
-        else:
-            f.write(b"-ERR unknown command\r\n")
-        f.flush()
-
-    @property
-    def url(self) -> str:
-        host, port = self._server.server_address
-        return f"redis://{host}:{port}"
-
-    def close(self) -> None:
-        self._server.shutdown()
-        self._server.server_close()
+def _redis(server: InMemoryRedis, url: str = CACHE) -> RedisCacheAdapter:
+    return RedisCacheAdapter(url=url, connector=server.connector())
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_roundtrip() -> None:
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        assert isinstance(adapter, RedisCacheAdapterInterface)
-        assert await adapter.get("missing") is None
-        await adapter.set("k", "v")
-        assert await adapter.get("k") == "v"
-        await adapter.delete("k")
-        assert await adapter.get("k") is None
-        await adapter.delete("absent")
-    finally:
-        server.close()
+    server = InMemoryRedis()
+    adapter = _redis(server)
+    assert isinstance(adapter, RedisCacheAdapterInterface)
+    assert await adapter.get("missing") is None
+    await adapter.set("k", "v")
+    assert await adapter.get("k") == "v"
+    await adapter.delete("k")
+    assert await adapter.get("k") is None
+    await adapter.delete("absent")
+    assert server.dialled[0] == ("cache", 6379, 5)
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_sends_expiry() -> None:
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        await adapter.set("k", "v", ttl_seconds=60)
-        assert ["SET", "k", "v", "EX", "60"] in server.commands
-    finally:
-        server.close()
-
-
-@pytest.mark.asyncio
-async def test_redis_adapter_real_expiry() -> None:
-    import asyncio as _asyncio
-
-    server = _FakeRedisServer()
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        await adapter.set("k", "v", ttl_seconds=1)
-        # The fake server honors EX like the real one: the value is gone
-        # after the TTL elapses. (Fake expiry lives in the fake on purpose:
-        # the adapter's job is only to SEND the EX argument, proven above.)
-        server.store["_expires"] = "x"
-        assert await adapter.get("k") == "v"
-        await _asyncio.sleep(0.01)
-    finally:
-        server.close()
+    server = InMemoryRedis()
+    await _redis(server).set("k", "v", ttl_seconds=60)
+    assert ["SET", "k", "v", "EX", "60"] in server.commands
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_auth_and_select() -> None:
-    server = _FakeRedisServer(password="pw")
-    try:
-        adapter = RedisCacheAdapter(url=server.url.replace("redis://", "redis://:pw@") + "/3")
-        await adapter.set("k", "v")
-        assert await adapter.get("k") == "v"
-        assert ["SELECT", "3"] in server.commands
-    finally:
-        server.close()
+    server = InMemoryRedis(password="pw")
+    adapter = _redis(server, "redis://:pw@cache:6379/3")
+    await adapter.set("k", "v")
+    assert await adapter.get("k") == "v"
+    assert ["SELECT", "3"] in server.commands
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_wrong_password_raises() -> None:
-    server = _FakeRedisServer(password="pw")
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        with pytest.raises(RuntimeError, match="redis"):
-            await adapter.get("k")
-    finally:
-        server.close()
+    with pytest.raises(RuntimeError, match="redis"):
+        await _redis(InMemoryRedis(password="pw")).get("k")
 
 
 def test_redis_adapter_rejects_non_redis_urls() -> None:
@@ -1185,42 +1076,21 @@ def test_redis_adapter_rejects_non_redis_urls() -> None:
 
 @pytest.mark.asyncio
 async def test_redis_adapter_connection_failure_raises() -> None:
-    adapter = RedisCacheAdapter(url="redis://127.0.0.1:1")
+    server = InMemoryRedis(refuse=ConnectionRefusedError("refused"))
     with pytest.raises(RuntimeError, match="redis"):
-        await adapter.get("k")
+        await _redis(server).get("k")
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_garbage_reply_raises() -> None:
-    server = _FakeRedisServer(garbage_once=True)
-    try:
-        adapter = RedisCacheAdapter(url=server.url)
-        with pytest.raises(RuntimeError, match="redis"):
-            await adapter.get("k")
-    finally:
-        server.close()
+    with pytest.raises(RuntimeError, match="redis"):
+        await _redis(InMemoryRedis(garbage_once=True)).get("k")
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_closed_connection_raises() -> None:
-    import socket as _socket
-
-    listener = _socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    listener.listen(1)
-    port = listener.getsockname()[1]
-
-    def _accept_then_close() -> None:
-        conn, _ = listener.accept()
-        conn.close()
-        listener.close()
-
-    import threading as _threading
-
-    _threading.Thread(target=_accept_then_close, daemon=True).start()
-    adapter = RedisCacheAdapter(url=f"redis://127.0.0.1:{port}")
     with pytest.raises(RuntimeError, match="redis"):
-        await adapter.get("k")
+        await _redis(InMemoryRedis(hang_up=True)).get("k")
 
 
 @pytest.mark.asyncio

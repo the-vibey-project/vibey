@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import socket
 import urllib.parse
 from typing import Any
 
@@ -12,11 +11,18 @@ from vibey.infrastructure.engine.services._resp_reader import _RespReader
 from vibey.infrastructure.engine.services.interfaces.redis_cache_adapter_interface import (
     RedisCacheAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
+    SocketConnectorInterface,
+)
 from vibey.infrastructure.engine.services.redis import Redis
+from vibey.infrastructure.engine.services.socket_connector import SocketConnector
 
 
 class RedisCacheAdapter(RedisCacheAdapterInterface, CachePortInterface):
-    def __init__(self, *, url: str, timeout: int = 5) -> None:
+    def __init__(
+        self, *, url: str, timeout: int = 5, connector: SocketConnectorInterface | None = None
+    ) -> None:
+        self._connector = connector or SocketConnector()
         parts = urllib.parse.urlsplit(url.strip())
         if parts.scheme != "redis" or not parts.hostname:
             raise ValueError(f"cache url must be a redis:// URL with a host, got {url!r}")
@@ -28,7 +34,7 @@ class RedisCacheAdapter(RedisCacheAdapterInterface, CachePortInterface):
 
     def _roundtrip(self, *parts: bytes) -> Any:
         try:
-            with socket.create_connection((self._host, self._port), timeout=self._timeout) as sock:
+            with self._connector.connect(self._host, self._port, self._timeout) as sock:
                 sock.settimeout(self._timeout)
                 reader = _RespReader(sock)
                 if self._password is not None:

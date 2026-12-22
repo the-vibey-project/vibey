@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Final
 
 from vibey.infrastructure.engine.services.interfaces.fetch_interface import FetchInterface
-from vibey.infrastructure.engine.services.webhook_publisher import WebhookPublisher
+from vibey.infrastructure.engine.services.pinned_connection_factory import PinnedConnectionFactory
 
 
 class Fetch(FetchInterface):
@@ -67,13 +67,7 @@ class Fetch(FetchInterface):
     ) -> http.client.HTTPConnection:
         """A connection to `ip` that still names `host` for the Host header and TLS. An https
         connection verifies the certificate against `host` with Python's default context."""
-        if scheme == "https":
-            return WebhookPublisher._pinned_connection_class(http.client.HTTPSConnection, ip)(
-                host, port, timeout=timeout
-            )
-        return WebhookPublisher._pinned_connection_class(http.client.HTTPConnection, ip)(
-            host, port, timeout=timeout
-        )
+        return PinnedConnectionFactory().connection(scheme, host, port, ip, timeout)
 
     @staticmethod
     def html_to_text(markup: str) -> tuple[str, str]:

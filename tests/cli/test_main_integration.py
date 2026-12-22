@@ -508,7 +508,7 @@ def test_new_project_stores_runtime_observability_tables(
     # stored, not that anything was delivered, so the resolver says the host is not routable.
     monkeypatch.setattr(
         "vibey.infrastructure.engine.services.webhook_publisher.WebhookPublisher._resolve_safe_target",
-        lambda url: None,
+        lambda self, url: None,
     )
     (tmp_path / "vibey.toml").write_text(
         "[notifications]\nenabled = true\n\n"
