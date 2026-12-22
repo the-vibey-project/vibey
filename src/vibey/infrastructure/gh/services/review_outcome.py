@@ -53,8 +53,6 @@ class ReviewOutcome(ReviewOutcomeInterface):
 
     RECORD_FILE = "record.json"
 
-    PR_AF = "pr_af"
-
     SOVEREIGN_WHOLE = "sovereign_whole"
 
     SOVEREIGN_CARRIES = "sovereign_carries"
@@ -66,7 +64,6 @@ class ReviewOutcome(ReviewOutcomeInterface):
     NO_LANE = "none"
 
     LANES: dict[str, str] = {
-        PR_AF: "pr-af, the declared default reviewer, answers the exact-head review",
         SOVEREIGN_WHOLE: "no paid review is declared (8.b); the sovereign lane answers the whole review",
         SOVEREIGN_CARRIES: "the sovereign lane carries the diff half; the paid lane answers the rest",
         SOVEREIGN_RESERVE: "the paid lane reviews; the sovereign verdict is held in reserve",

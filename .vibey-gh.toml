@@ -612,50 +612,6 @@ paid_review_first = true
 paid_repair = false
 paid_conflict_resolution = false
 
-# Agent-Field pr-af is OFF (operator, 2026-12-22: "just use claude"). It was the default from
-# 2026-10-22, reviewing through OpenRouter; the paid Claude review above also reads the whole
-# pull request, so one paid reviewer is enough. The table is kept so turning it back on is one
-# line (ADR-0090).
-#
-# Why it was a third-party reviewer when the family ships review lanes: those lanes are not yet a
-# whole-pull-request exact-head reviewer -- the sovereign lane sees the diff only and
-# refuses a diff it cannot see in full. pr-af reviews the whole pull request at its head
-# today. That is a capability gap in ours, not a preference, and it stays declared and
-# pinned until ours closes it (ADR-0017, ADR-0090).
-#
-# `ref` is a full commit SHA, never a branch: the job checks third-party code out with a
-# token that can write the pull request, so updating the reviewer is a reviewed commit
-# here. `runs_on` is the hosted venue; set `host_enabled = true` to prefer the operator's
-# own runner while its heartbeat is fresh (the hosted job runs whenever it is not).
-[pr_automation.pr_af]
-enabled = false
-default = false
-repository = "Agent-Field/pr-af"
-ref = "421fbd23bf1c5a2c3916d7046c97b5273958e1f4"
-model = "deepseek/deepseek-v4-flash-0731"
-runs_on = "ubuntu-latest"
-# The host venue is the sovereign lane's own runner: its label and heartbeat come from
-# [pr_automation.fallback], so the readiness probe describes the machine the job uses.
-host_enabled = false
-# The venue chooses the model (ADR-0090, amended), which is how cost and independence are
-# balanced: while the operator's machine is up pr-af can review there on the local model the
-# sovereign lane already serves -- free -- and otherwise on a hosted runner through
-# OpenRouter's inexpensive `model` above. A hosted runner cannot reach the operator's machine,
-# so it is only ever the router. To turn the local venue on, uncomment these three lines (and
-# set hosted_enabled = false to run with no OpenRouter key at all):
-#
-#   host_enabled = true
-#   host_provider = "local"
-#   local_verdict_passes = false   # a local model may BLOCK the gate; the fallback decides passes
-#
-# NOT ENABLED HERE, deliberately, on measured evidence (2026-10-22): on gpt-oss:20b on the
-# operator's Mac a one-file dependency bump (#1658, depth quick, no findings) was still in
-# phase 6 of 7 after 45 minutes -- 8 agent calls, 68 minutes of summed agent time, with 12
-# more consistency-verify agents queued -- past pr-af's own 3600 s cap. Capped, it is "no
-# verdict" and the fallback decides, never a pass, but the gate would wait that long on every
-# pull request. Enable it once a faster model or a smaller review profile has been measured.
-hosted_enabled = true
-
 # How many runs of one local model run at once on a device (sub-doctrines 8.c and 8.j,
 # ADR-0058). Declared here, checked by `vibey-gh slots allowed` against THAT device's own
 # calibration evidence, and read by the storm runner (storm-queue.sh) in place of the

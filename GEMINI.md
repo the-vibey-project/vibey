@@ -300,7 +300,7 @@ the last green nightly, and a red one keeps one tracking issue open (`nightly-re
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (120 ADRs: 0001–0120) |
+| ADRs | `docs/architecture/decisions/` (121 ADRs: 0001–0121) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |

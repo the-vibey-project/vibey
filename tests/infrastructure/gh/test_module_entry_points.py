@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import importlib
-from pathlib import Path
 
 import pytest
 
@@ -13,7 +12,6 @@ import pytest
 @pytest.mark.parametrize(
     ("module", "name"),
     [
-        ("vibey.infrastructure.gh.services.pr_af_local", "PrAfLocal"),
         ("vibey.infrastructure.gh.services.approval_check", "ApprovalCheck"),
     ],
 )
@@ -25,14 +23,3 @@ def test_help_exits_zero_through_the_class_entry(
         entry.main(["--help"])
     assert exited.value.code == 0
     assert "usage:" in capsys.readouterr().out
-
-
-def test_pr_af_command_main_returns_the_commands_status(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    from vibey.infrastructure.gh.services.pr_af_command import PrAfCommand
-
-    for name in ("PR_URL", "PR", "GITHUB_REPOSITORY", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.chdir(tmp_path)
-    assert PrAfCommand.main() in (0, 1)

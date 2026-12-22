@@ -28,7 +28,6 @@ from vibey.infrastructure.gh.services.hook_inspector import HookInspector
 from vibey.infrastructure.gh.services.hooks_self_source import HooksSelfSource
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.action_interface import ActionInterface
-from vibey.infrastructure.gh.services.pr_af_local_model import PrAfLocalModel
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 
@@ -443,53 +442,9 @@ class Action(ActionInterface):
         wanted = wanted.replace(
             "__VIBEY_GH_FALLBACK_CONTEXT_PATHS__", json.dumps(" ".join(fallback.context_paths))
         )
-        # pr-af, the declared third-party reviewer. Its `ref` is a commit, not a branch, and
-        # `default` is true only when the repository also switched it on: a job whose
-        # declaration is false must never be scheduled or read the router's secret.
-        pr_af = cfg.pr_automation.pr_af
-        pr_af_default = pr_af.enabled and pr_af.default
-        pr_af_local = PrAfLocalModel(cfg)
-        # The host venue reads the router secret only when it reviews on the router. A local
-        # host renders no reference to it at all, so the job cannot be handed a key it must not use.
-        host_key = (
-            "${{ secrets." + pr_af.openrouter_secret + " }}"
-            if pr_af.host_provider == "openrouter"
-            else '""'
+        wanted = wanted.replace(
+            "__VIBEY_GH_FALLBACK_JOB_TIMEOUT_MINUTES__", str(fallback.job_timeout_minutes)
         )
-        # Whether a host-venue verdict must defer to the fallback for a PASS: a local model may
-        # block the gate but only passes it alone if the repository says so. Rendered as an
-        # expression (or the literal false) so the gate's script need not carry the condition.
-        local_defers = (
-            "${{ needs.review-pr-af-host.outputs.venue == 'host' }}"
-            if pr_af.host_provider == "local" and not pr_af.local_verdict_passes
-            else "false"
-        )
-        for marker, value in (
-            ("__VIBEY_GH_PR_AF_ENABLED__", "true" if pr_af.enabled else "false"),
-            ("__VIBEY_GH_PR_AF_HOSTED_ENABLED__", "true" if pr_af.hosted_enabled else "false"),
-            ("__VIBEY_GH_PR_AF_HOST_PROVIDER__", pr_af.host_provider),
-            ("__VIBEY_GH_PR_AF_LOCAL_DEFERS__", local_defers),
-            ("__VIBEY_GH_PR_AF_HOST_KEY__", host_key),
-            ("__VIBEY_GH_PR_AF_LOCAL_MODEL__", pr_af_local.model),
-            ("__VIBEY_GH_PR_AF_LOCAL_URL__", pr_af_local.base_url.rstrip("/")),
-            ("__VIBEY_GH_PR_AF_DEFAULT__", "true" if pr_af_default else "false"),
-            ("__VIBEY_GH_PR_AF_HOST_ENABLED__", "true" if pr_af.host_enabled else "false"),
-            ("__VIBEY_GH_PR_AF_REPOSITORY__", pr_af.repository),
-            ("__VIBEY_GH_PR_AF_REF__", pr_af.ref),
-            ("__VIBEY_GH_PR_AF_RUNS_ON__", pr_af.runs_on),
-            (
-                "__VIBEY_GH_PR_AF_HOST_RUNS_ON__",
-                f"[self-hosted, {fallback.runner_label}]",
-            ),
-            ("__VIBEY_GH_PR_AF_MODEL__", pr_af.model),
-            ("__VIBEY_GH_PR_AF_DEPTH__", pr_af.depth),
-            ("__VIBEY_GH_PR_AF_MAX_COST_USD__", str(pr_af.max_cost_usd)),
-            ("__VIBEY_GH_PR_AF_MAX_DURATION_SECONDS__", str(pr_af.max_duration_seconds)),
-            ("__VIBEY_GH_PR_AF_TIMEOUT_MINUTES__", str(pr_af.timeout_minutes)),
-            ("__VIBEY_GH_FALLBACK_JOB_TIMEOUT_MINUTES__", str(fallback.job_timeout_minutes)),
-            ("__VIBEY_GH_PR_AF_SECRET__", pr_af.openrouter_secret),
-        ):
-            wanted = wanted.replace(marker, value)
         wanted = wanted.replace("__VIBEY_GH_FALLBACK_RUNNER_LABEL__", fallback.runner_label)
         wanted = wanted.replace("__VIBEY_GH_FALLBACK_MODEL__", fallback.model)
         wanted = wanted.replace("__VIBEY_GH_FALLBACK_BASE_URL__", fallback.base_url)
@@ -792,15 +747,12 @@ class Action(ActionInterface):
         )
 
     @staticmethod
-    def installation_notices(cfg: GhConfig | None = None) -> tuple[str, ...]:
+    def installation_notices() -> tuple[str, ...]:
         """Best-effort secret inventory plus settings the GitHub API cannot infer safely."""
         notices = [
             "enable Actions read/write permissions and allow Actions to create pull requests",
         ]
         required = ["ANTHROPIC_API_KEY", "AUTOMERGE_TOKEN"]
-        pr_af = cfg.pr_automation.pr_af if cfg is not None else None
-        if pr_af is not None and pr_af.enabled and pr_af.needs_openrouter:
-            required.append(pr_af.openrouter_secret)
         try:
             run = subprocess.run(
                 ["gh", "secret", "list", "--json", "name"],

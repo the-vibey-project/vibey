@@ -11,8 +11,8 @@
 #   for an index or a Release), the limit clears the designed worst case, and says so.
 #   A job with no history is basis = "unmeasured" at 30 (default_timeout_minutes). Seven jobs
 #   below are in that state: four that only run git and gh calls (30), and three that hand a
-#   task to a model agent with --max-turns 80 to 120 (120, the allowance the repository's own
-#   pr_af.timeout_minutes gives its model review: 30 could kill a healthy agent run).
+#   task to a model agent with --max-turns 80 to 120 (120: 30 could kill
+#   a healthy agent run).
 #
 # THE MEASUREMENT
 #   Per-job durations are completed_at - started_at (queue wait excluded, because it does not
@@ -220,8 +220,7 @@ basis = "kept"
 [jobs."pr-review.yml.review"]
 # n=0 in 300 runs, "Exact-head code and documentation review": the paid review is not declared
 # here ([pr_automation] paid_review), so the job is skipped. One claude-code-action call under
-# --max-turns 100. 30 minutes could cut a healthy agent run; 120 is pr_af.timeout_minutes'
-# default for the sibling model review, whose slowest run in the 300 was 42.63 minutes.
+# --max-turns 100. 30 minutes could cut a healthy agent run, so it is allowed 120.
 timeout_minutes = 120
 basis = "unmeasured"
 

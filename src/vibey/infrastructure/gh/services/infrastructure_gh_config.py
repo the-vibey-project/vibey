@@ -262,10 +262,6 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
 
     _OLLAMA_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?$")
 
-    _PR_AF_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?$")
-
-    _PR_AF_COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
-
     _RUNNER_PREFIX_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 
     _RUNNER_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -724,7 +720,6 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
         from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
         from vibey.infrastructure.gh.models.marketplace_config import MarketplaceConfig
         from vibey.infrastructure.gh.models.pin_actions_config import PinActionsConfig
-        from vibey.infrastructure.gh.models.pr_af_config import PrAfConfig
         from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
         from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
             PrAutomationFallbackConfig,
@@ -762,6 +757,11 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
         protected = tr.get("protected_paths", ())
         inst = data.get("install", {})
         auto = data.get("pr_automation", {})
+        # Silently ignoring it would swap a repository's declared reviewer (ADR-0121).
+        if auto.get("pr_af", {}).get("enabled"):
+            raise ValueError(
+                "pr_automation.pr_af: pr-af was removed; delete the [pr_automation.pr_af] table"
+            )
         approval = data.get("unattended_approval", {})
         observability = auto.get("observability", {})
         fallback = auto.get("fallback", {})
@@ -852,7 +852,6 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             sovereign_repair=PrAutomationSovereignRepairConfig.from_table(
                 auto.get("sovereign_repair", {})
             ),
-            pr_af=PrAfConfig.from_table(auto.get("pr_af", {})),
         )
         return GhConfig(
             root=root,

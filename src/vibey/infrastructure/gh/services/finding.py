@@ -93,7 +93,9 @@ class Finding(FindingInterface):
             "self_source",
             "fallback_package",
         },
-        "pr_automation": _fields(PrAutomationConfig) | {"observability", "fallback"},
+        # `pr_af` is retired: a leftover disabled table is harmless, and an enabled one is
+        # refused by the loader.
+        "pr_automation": _fields(PrAutomationConfig) | {"observability", "fallback", "pr_af"},
         "unattended_approval": _fields(UnattendedApprovalConfig),
         "issue_automation": _fields(IssueAutomationConfig),
         # The loader still reads the former names of the two automation-doc keys, so an
