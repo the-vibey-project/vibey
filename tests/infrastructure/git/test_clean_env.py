@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
 import os
+from pathlib import Path
 
 import pytest
 
@@ -12,33 +13,27 @@ from vibey.infrastructure.engine.services.interfaces.clean_git_env_subprocess_ex
 )
 
 
-async def test_cancelled_error_terminates_and_reaps_subprocess(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class FakeProcess:
-        returncode = None
-        terminated = False
-        waited = False
+def _program(tmp_path: Path, name: str, body: str) -> str:
+    """A real executable for a test to run: hermetic, and nothing is patched."""
+    path = tmp_path / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
-        async def communicate(self) -> tuple[bytes, bytes]:
-            raise asyncio.CancelledError
 
-        def terminate(self) -> None:
-            FakeProcess.terminated = True
+async def test_cancelled_error_terminates_and_reaps_subprocess(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    program = _program(tmp_path, "git", f"echo $$ > '{pid_file}'; exec sleep 30")
+    running = asyncio.create_task(CleanGitEnvSubprocessExecutor().execute((program, "status")))
+    while not (pid_file.exists() and pid_file.read_text().strip()):
+        await asyncio.sleep(0.01)
 
-        async def wait(self) -> None:
-            FakeProcess.waited = True
-
-    async def fake_create(*args: object, **kwargs: object) -> FakeProcess:
-        return FakeProcess()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-
+    running.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await CleanGitEnvSubprocessExecutor().execute(("git", "status"))
+        await running
 
-    assert FakeProcess.terminated
-    assert FakeProcess.waited
+    with pytest.raises(ProcessLookupError):  # terminated and reaped
+        os.kill(int(pid_file.read_text()), 0)
 
 
 def test_every_git_call_switches_off_hooks_and_the_fsmonitor_before_the_subcommand() -> None:

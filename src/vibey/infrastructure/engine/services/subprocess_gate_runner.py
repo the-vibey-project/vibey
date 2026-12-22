@@ -55,6 +55,9 @@ from vibey.infrastructure.engine.services.environment_allow_list import Environm
 from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
     EngineLauncherInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
+    OrchestratorPythonEnvInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.subprocess_gate_runner_interface import (
     SubprocessGateRunnerInterface,
 )
@@ -85,6 +88,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         isolate_python_env: bool = True,
         env_allow: Iterable[str] = (),
         launcher: EngineLauncherInterface | None = None,
+        python_env: OrchestratorPythonEnvInterface | None = None,
     ) -> None:
         self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
@@ -96,7 +100,9 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         self._allow = ChildEnvironment.system_environment().extended(
             env_allow, forbidden=ChildEnvironment.gate_forbidden(), where="gates.env_allow"
         )
-        self._environment = ChildEnvironment(self._allow, isolate_python_env=isolate_python_env)
+        self._environment = ChildEnvironment(
+            self._allow, python_env=python_env, isolate_python_env=isolate_python_env
+        )
 
     def with_launcher(self, launcher: EngineLauncherInterface) -> SubprocessGateRunner:
         """This runner, running every gate command in a container through `launcher`.

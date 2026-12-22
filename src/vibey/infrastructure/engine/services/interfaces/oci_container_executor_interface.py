@@ -9,12 +9,15 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.container_config import ContainerConfig
     from vibey.infrastructure.engine.models.container_result import ContainerResult
+    from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
+        ExecutableLocatorInterface,
+    )
 
 
 @runtime_checkable
 class OciContainerExecutorInterface(Protocol):
     @staticmethod
-    def detect_runtime() -> str:
+    def detect_runtime(locator: ExecutableLocatorInterface | None = None) -> str:
         """`docker` if it is on PATH, else `podman`, else `docker` (so the error names it)."""
         ...
 

@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
 import json
+import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
@@ -26,21 +28,15 @@ class FakeExecutor:
         return self.result
 
 
-class CancellingSubprocess:
-    returncode = None
+_PRINT_ENV = "import json, os; print(json.dumps(dict(os.environ)))"
 
-    def __init__(self) -> None:
-        self.terminated = False
-        self.waited = False
 
-    async def communicate(self):  # type: ignore[no-untyped-def]
-        raise asyncio.CancelledError
-
-    def terminate(self) -> None:
-        self.terminated = True
-
-    async def wait(self) -> None:
-        self.waited = True
+def _program(tmp_path: Path, name: str, body: str) -> str:
+    """A real executable for a test to run: hermetic, and nothing is patched."""
+    path = tmp_path / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
 
 def spec(tmp_path: Path) -> RunSpec:
@@ -53,17 +49,19 @@ def spec(tmp_path: Path) -> RunSpec:
     )
 
 
-async def test_cancelling_executor_terminates_and_reaps_its_child(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    child = CancellingSubprocess()
+async def test_cancelling_executor_terminates_and_reaps_its_child(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    program = _program(tmp_path, "claudeloop", f"echo $$ > '{pid_file}'; exec sleep 30")
+    running = asyncio.create_task(AsyncSubprocessExecutor().execute((program, "run")))
+    while not (pid_file.exists() and pid_file.read_text().strip()):
+        await asyncio.sleep(0.01)
 
-    async def fake_create(*args, **kwargs):  # type: ignore[no-untyped-def]
-        return child
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
+    running.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await AsyncSubprocessExecutor().execute(("claudeloop", "run"))
-    assert child.terminated
-    assert child.waited
+        await running
+
+    with pytest.raises(ProcessLookupError):  # terminated and reaped
+        os.kill(int(pid_file.read_text()), 0)
 
 
 async def test_run_materializes_plan_enforces_caps_and_reads_latest_response(
@@ -278,18 +276,9 @@ def test_constructor_rejects_missing_or_excessive_safety_caps(turns: int, dollar
 # --- AsyncSubprocessExecutor normal path ------------------------------------
 
 
-async def test_async_subprocess_executor_normal_path(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    class FakeProc:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"output\n", b"err\n"
-
-    async def fake_create(*args, **kwargs):  # type: ignore[no-untyped-def]
-        return FakeProc()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    result = await AsyncSubprocessExecutor().execute(("echo", "hi"))
+async def test_async_subprocess_executor_normal_path() -> None:
+    script = "import sys; print('output'); print('err', file=sys.stderr)"
+    result = await AsyncSubprocessExecutor().execute((sys.executable, "-c", script))
     assert result.returncode == 0
     assert result.stdout == "output\n"
     assert result.stderr == "err\n"
@@ -632,52 +621,28 @@ async def test_the_design_session_is_spawned_with_claudeloops_environment_only(
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://vibey:secret@db/vibey")
     monkeypatch.setenv("GH_TOKEN", "ghp_secret")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "own-credential")
-    captured: dict[str, object] = {}
+    result = await AsyncSubprocessExecutor().execute((sys.executable, "-c", _PRINT_ENV))
 
-    class _Done:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"", b""
-
-    async def fake_create(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        return _Done()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    await AsyncSubprocessExecutor().execute(("claudeloop", "run"))
-
-    env = captured["env"]
-    assert isinstance(env, dict)
-    assert (
-        env == EngineEnvironmentPolicy().environment(ClaudeloopLocalDescriptors.CLAUDELOOP).build()
-    )
+    env = json.loads(result.stdout)
+    built = EngineEnvironmentPolicy().environment(ClaudeloopLocalDescriptors.CLAUDELOOP).build()
+    assert built.items() <= env.items()
     assert env["ANTHROPIC_API_KEY"] == "own-credential"
     assert "VIBEY_PG_URL" not in env
     assert "GH_TOKEN" not in env
 
 
-async def test_an_injected_environment_is_the_one_used(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _Done:
-        returncode = 0
-
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"", b""
-
+async def test_an_injected_environment_is_the_one_used() -> None:
     class _Fixed:
         def build(self) -> dict[str, str]:
             return {"ONLY": "this"}
 
-    async def fake_create(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        return _Done()
+    result = await AsyncSubprocessExecutor(environment=_Fixed()).execute(
+        (sys.executable, "-c", _PRINT_ENV)
+    )
 
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    await AsyncSubprocessExecutor(environment=_Fixed()).execute(("claudeloop", "run"))
-
-    assert captured["env"] == {"ONLY": "this"}
+    env = json.loads(result.stdout)
+    assert env["ONLY"] == "this"
+    assert "HOME" not in env
 
 
 async def test_a_run_not_asked_for_web_search_is_not_given_it(tmp_path: Path) -> None:

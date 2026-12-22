@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.process import FakeExecutableLocator
 from vibey.infrastructure.engine.models.container_config import ContainerConfig
 from vibey.infrastructure.engine.models.container_network_error import ContainerNetworkError
 from vibey.infrastructure.engine.models.container_result import ContainerResult
@@ -92,23 +93,18 @@ def test_container_is_available() -> None:
 # --- _detect_runtime coverage ------------------------------------------------
 
 
-def test_detect_runtime_finds_docker(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("shutil.which", lambda c: "/usr/bin/docker" if c == "docker" else None)
-    executor = OciContainerExecutor()
+def test_detect_runtime_finds_docker() -> None:
+    executor = OciContainerExecutor(locator=FakeExecutableLocator({"docker": "/usr/bin/docker"}))
     assert executor._runtime_binary == "docker"
 
 
-def test_detect_runtime_finds_podman_when_docker_is_absent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("shutil.which", lambda c: "/usr/bin/podman" if c == "podman" else None)
-    executor = OciContainerExecutor()
+def test_detect_runtime_finds_podman_when_docker_is_absent() -> None:
+    executor = OciContainerExecutor(locator=FakeExecutableLocator({"podman": "/usr/bin/podman"}))
     assert executor._runtime_binary == "podman"
 
 
-def test_detect_runtime_falls_back_to_docker_when_neither_found(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr("shutil.which", lambda c: None)
-    executor = OciContainerExecutor()
+def test_detect_runtime_falls_back_to_docker_when_neither_found() -> None:
+    executor = OciContainerExecutor(locator=FakeExecutableLocator({}))
     assert executor._runtime_binary == "docker"
 
 
@@ -138,37 +134,25 @@ def test_build_argv_omits_flags_when_config_values_are_falsy() -> None:
 # --- run() real subprocess path -----------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_run_real_subprocess_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
-    import asyncio
+def _program(tmp_path: Path, name: str, body: str) -> str:
+    """A real executable for a test to run: hermetic, and nothing is patched."""
+    path = tmp_path / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
-    class FakeProc:
-        returncode = 0
 
-        async def communicate(self) -> tuple[bytes, bytes]:
-            return b"hello\n", b""
-
-    async def fake_create(*args: object, **kwargs: object) -> FakeProc:
-        return FakeProc()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    executor = OciContainerExecutor(runtime_binary="echo")
-    config = ContainerConfig(image="test:latest", worktree_path=Path("/tmp/w"))
+async def test_run_real_subprocess_happy_path(tmp_path: Path) -> None:
+    executor = OciContainerExecutor(runtime_binary=_program(tmp_path, "runtime", "echo hello"))
+    config = ContainerConfig(image="test:latest", worktree_path=tmp_path)
     result = await executor.run(config, ["hi"])
     assert result.exit_code == 0
     assert result.stdout == "hello\n"
 
 
-@pytest.mark.asyncio
-async def test_run_real_subprocess_error_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    import asyncio
-
-    async def fake_create(*args: object, **kwargs: object) -> None:
-        raise OSError("no such binary")
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-    executor = OciContainerExecutor(runtime_binary="nonexistent")
-    config = ContainerConfig(image="test:latest", worktree_path=Path("/tmp/w"))
+async def test_run_real_subprocess_error_fallback(tmp_path: Path) -> None:
+    executor = OciContainerExecutor(runtime_binary=str(tmp_path / "no-such-runtime"))
+    config = ContainerConfig(image="test:latest", worktree_path=tmp_path)
     result = await executor.run(config, ["hi"])
     assert result.exit_code == 1
     assert result.stderr == "Container execution failed"

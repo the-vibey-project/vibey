@@ -8,6 +8,12 @@ from typing import TYPE_CHECKING, Final
 
 from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
 from vibey.infrastructure.engine.services.interfaces.postgres_interface import PostgresInterface
+from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
+    SyncCommandRunnerInterface,
+)
+from vibey.infrastructure.engine.services.sync_command_runner import (
+    SyncCommandRunner,
+)
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
@@ -78,15 +84,13 @@ class Postgres(PostgresInterface):
         return PostgresVersion(number // 10000, number % 10000)
 
     @staticmethod
-    def _run_command(argv: tuple[str, ...]) -> PostgresCommandResult:
+    def _run_command(
+        argv: tuple[str, ...], *, runner: SyncCommandRunnerInterface | None = None
+    ) -> PostgresCommandResult:
         """Run one fixed-argv package or service command."""
         try:
-            completed = subprocess.run(  # nosec B603 B607 - fixed argv, never shell=True
-                argv,
-                capture_output=True,
-                check=False,
-                text=True,
-                timeout=Postgres._COMMAND_TIMEOUT_SECONDS,
+            completed = (runner or SyncCommandRunner()).run(
+                argv, timeout=Postgres._COMMAND_TIMEOUT_SECONDS
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return PostgresCommandResult(returncode=1, stderr=str(exc))
