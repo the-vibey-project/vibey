@@ -26,6 +26,9 @@ from vibey.infrastructure.engine.repositories.jsonl_driver_ledger import JsonlDr
 
 runner = CliRunner()
 
+# Far longer than any test takes, so only `advance_clock` can make a probe due.
+PROBE_INTERVAL = 3600
+
 
 def _worktree(tmp_path: Path, probe_json: str) -> tuple[Path, Path]:
     tree = tmp_path / "tree"
@@ -59,7 +62,7 @@ def _worktree(tmp_path: Path, probe_json: str) -> tuple[Path, Path]:
     }
     lines = [f"{key} = {json.dumps(value)}" for key, value in argv.items()]
     (tree / "vibey.toml").write_text(
-        "[failover]\n" + "\n".join(lines) + "\nprobe_interval_seconds = 1\n"
+        "[failover]\n" + "\n".join(lines) + f"\nprobe_interval_seconds = {PROBE_INTERVAL}\n"
     )
     return tree, transcript
 
@@ -128,7 +131,7 @@ def test_hook_fails_over_then_probe_hands_back_to_the_same_session(
 
     early = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     assert json.loads(early.output)["result"] == "not_due"
-    advance_clock(1.1)
+    advance_clock(PROBE_INTERVAL + 1)
     back = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     assert back.exit_code == 0, back.output
     body = json.loads(back.output)
@@ -153,7 +156,7 @@ def test_a_refused_probe_keeps_the_sovereign_engine_working(
 ) -> None:
     tree, transcript = _worktree(tmp_path, '{"is_error": true}')
     runner.invoke(Main.app, ["driver", "hook"], input=_hook(tree, transcript, "billing_error"))
-    advance_clock(1.1)
+    advance_clock(PROBE_INTERVAL + 1)
     out = runner.invoke(Main.app, ["driver", "probe", "--cwd", str(tree)])
     body = json.loads(out.output)
     assert body["result"] == "probe_failed" and body["status"]["active"] is True
@@ -196,7 +199,7 @@ def test_timer_writes_units_for_each_platform(tmp_path: Path) -> None:
     )
     assert out.exit_code == 0 and "wrote" in out.output
     plist = next((tmp_path / "units").glob("*.plist")).read_text()
-    assert "<integer>1</integer>" in plist and "/usr/local/bin/vibey" in plist
+    assert f"<integer>{PROBE_INTERVAL}</integer>" in plist and "/usr/local/bin/vibey" in plist
 
 
 def test_hook_config_prints_the_stopfailure_block() -> None:
