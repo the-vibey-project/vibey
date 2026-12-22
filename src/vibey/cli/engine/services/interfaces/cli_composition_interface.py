@@ -8,6 +8,9 @@ if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
 
     from vibey.bootstrap.engine.models.app_resources import AppResources
+    from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
+        CloudClientSelectorInterface,
+    )
 
 
 @runtime_checkable
@@ -16,6 +19,11 @@ class CliCompositionInterface(Protocol):
 
     def open_app(self) -> AbstractAsyncContextManager[AppResources]:
         """The application's resources, for as long as the block is open."""
+        ...
+
+    @property
+    def cloud_clients(self) -> CloudClientSelectorInterface:
+        """What `vibey worker --cloud cli` asks for the declared target's CLI adapter."""
         ...
 
     @classmethod

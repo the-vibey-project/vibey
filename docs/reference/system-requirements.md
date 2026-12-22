@@ -185,7 +185,7 @@ From the network pass of 2026-09-29. *Observed* means seen on the wire or by the
 | `api.github.com`, `github.com` | 443 (22 for ssh) | GitHub API through `gh`; `git push` | The triaged-delivery bridge, claudeloop issue import, `vibey-gh` | observed / code |
 | Anthropic (`api.anthropic.com`) | 443 | claudeloop sessions through the bundled CLI | claudeloop | observed |
 | `api.openai.com` (or a configured base URL) | 443 | The codex CLI | codexloop | code |
-| Azure Resource Manager, through `az` | 443 | Deployment stages ④–⑥ | Only `vibey worker --azure az` | code |
+| Azure Resource Manager, through `az` | 443 | Deployment stages ④–⑥ | Only `vibey worker --cloud cli` with target `azure` | code |
 | The Kubernetes API | 443 or 6443 | `vibey operator` | Only the `operator` extra | code |
 | Webhook URLs (global addresses only) | 443 or 80 | Gate notifications, HMAC-signed | Only when `[notifications]` webhooks are set | code |
 | LAN clients to the hub; mDNS | 8765 TCP (TLS), 5353 UDP | Device access and `_vibey._tcp` advertisement | Only on a declared LAN (`[hub] lan = true` and `--host`) | observed / code |
@@ -197,7 +197,7 @@ worked: `vibey --version`, `migrate`, `doctor`, `new`, `work` on the sovereign g
 provider (against a model-free stub), `answer`, `worker --once`, `status`, `projects`,
 `gates`, `engines`, `cost`, `budget`, `serve`, and `hub pair`.
 What needs the internet: installing packages, pulling models, the paid engines, the
-triaged-delivery bridge, webhooks, `--azure az`, the operator and the opt-in integrations.
+triaged-delivery bridge, webhooks, `--cloud cli`, the operator and the opt-in integrations.
 
 ## Clients
 

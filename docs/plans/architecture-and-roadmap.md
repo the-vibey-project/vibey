@@ -49,7 +49,7 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > back to ① and the visual-ready guard's media evidence are built); the `container`
 > and `vm` isolation levels of §11 (both are wired for loop-engine sessions and unit-tested against fakes, `container` also for their gate commands, and `vibey doctor` probes a real daemon; neither level has been run against a real Docker daemon or a real hypervisor); per-tool-invocation spans (§13).
 > Live Azure mutation exists but is off unless a worker is started with
-> `--azure az` (§15). The engine failover of
+> `--cloud cli` (§15). The engine failover of
 > [ADR-0070](../architecture/decisions/0070-failover-to-the-sovereign-engine-and-handback-on-a-recorded-probe.md)
 > is wired into the worker (`bootstrap.py` composes its guard, prober and coordinator,
 > #2002). One part is not built: starting an ULTRA run (ULTRA is a selection-level effort
@@ -1487,9 +1487,9 @@ deployment choice and asks again.
 **Status (2026-09-15).** The stage set, its guards, the ④–⑥ job kinds, the
 `vibey deploy status|inspect|plan|cancel|rollback` commands, IaC and ARM
 `what-if` evaluation, and an `az`-backed Azure adapter are implemented. The
-worker defaults to an in-memory Azure client (`vibey worker --azure memory`), so
+worker defaults to an in-memory Azure client (`vibey worker --cloud memory`), so
 no cloud resource is touched unless an operator starts a worker with
-`--azure az`, which also requires a logged-in Azure CLI. `[deploy] enabled`
+`--cloud cli`, which also requires the declared target's CLI to be logged in. `[deploy] enabled`
 defaults to `false`.
 
 ---
@@ -1673,7 +1673,7 @@ Detail, with test-first task breakdowns, in
 | **M7** | Phase ③ REVIEW + loop-backs + deployment choice | Full delivery loop plus explicit local-complete versus deployment-opt-in routing | done |
 | **M8** | TUI, cost reporting, OTel, notifications | `vibey watch` usable for an overnight run | done: runtime recording and OTLP export (per-tool-invocation spans and media metrics remain open) |
 | **M9** | Isolation levels (container), security hardening, threat-model review | Container mode passes egress allow-list test | partial: `container` is wired for loop-engine sessions behind the egress gate, with a validated allow-list and fail-closed networks, all unit-tested; `vibey doctor` probes a real daemon but none has been run in CI, and not against a real Docker daemon. Gate commands run in the container too. DESIGN/decompose sessions and the preflight probes run in the container too (not at `vm`). Open: `git diff HEAD` still runs on the host, CLI-login credentials do not cross into the container, and `vm` has a runtime that has only run against fakes |
-| **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--azure az` |
+| **M10** | Optional Phases ④–⑥: Azure deployment stage set | An explicit opt-in can deploy durably in ⑤ and reach a verified demo or actionable human gate in ⑥; an opt-out finishes locally without cloud work | done; in-memory Azure client unless `--cloud cli` |
 
 The table stops at M10, where the original plan stopped. Work beyond it is tracked in the
 decision records (§20), in `docs/runbooks/expansion/` and in `docs/continuation/`. As of

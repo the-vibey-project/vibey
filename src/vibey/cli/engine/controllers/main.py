@@ -24,6 +24,9 @@ from vibey.application.engine.services.design_acceptance_service import DesignAc
 from vibey.application.engine.services.design_auto_accept import DesignAutoAccept
 from vibey.application.engine.services.doctor_checks import DoctorChecks
 from vibey.application.engine.services.gate_auto_answer_sweep import GateAutoAnswerSweep
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
+)
 from vibey.application.engine.services.interfaces.design_auto_accept_interface import (
     DesignAutoAcceptInterface,
 )
@@ -104,6 +107,7 @@ from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.constraint import Constraint
 from vibey.domain.engine.models.constraint_kind import ConstraintKind
 from vibey.domain.engine.models.default_scope import DefaultScope
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
@@ -848,6 +852,16 @@ kept under this name for the same reason as `_database_security_section`."""
         "Ollama). Default: claudeloop, the Claude Code CLI. "
         "An explicit value always wins; 'qwenloop' is read as gptossloop (ADR-0064)."
     )
+
+    @staticmethod
+    def _declared_deploy(project: ProjectRecord) -> DeployConfig:
+        """The project's stored `[deploy]`; the repository's vibey.toml answers for a project
+        that stored none, as those created before 3.0.0 did."""
+        stored = project.config.get("deploy")
+        if stored is None:
+            path = project.repo_path / "vibey.toml"
+            stored = ConfigLoader.load_runtime_config_from_path(path).get("deploy", {})
+        return DeployConfig.from_mapping({"deploy": stored})
 
     @staticmethod
     def _resolve_provider(explicit: str | None) -> str:
@@ -2523,15 +2537,24 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 ),
             ),
         ] = None,
+        cloud: Annotated[
+            str | None,
+            typer.Option(
+                "--cloud",
+                help="Cloud client for the deploy stage set: 'memory' (default; touches no "
+                "real infrastructure) or 'cli' (the [deploy].target provider's own CLI, "
+                "`openstack` or `az`, which mutates real resources on consented deploys)",
+            ),
+        ] = None,
         azure: Annotated[
-            str,
+            str | None,
             typer.Option(
                 "--azure",
-                help="Azure client for the deploy stage set: 'memory' (safe default, "
-                "no real infrastructure) or 'az' (the real Azure CLI; requires "
-                "`az login` and mutates real resources on consented deploys)",
+                hidden=True,
+                help="Deprecated alias of --cloud: 'az' is --cloud cli for a project whose "
+                "[deploy].target is 'azure'",
             ),
-        ] = "memory",
+        ] = None,
         all_projects: Annotated[
             bool,
             typer.Option(
@@ -2706,9 +2729,16 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         ) not in (Main._PROVIDERS):
             typer.echo(Main._UNKNOWN_PROVIDER)
             raise typer.Exit(2)
-        if azure not in ("memory", "az"):
+        if azure is not None and azure not in ("memory", "az"):
             typer.echo("--azure must be 'memory' or 'az'")
             raise typer.Exit(2)
+        if cloud is not None and azure is not None:
+            typer.echo("--azure is a deprecated alias of --cloud; pass only --cloud")
+            raise typer.Exit(2)
+        if cloud is not None and cloud not in ("memory", "cli"):
+            typer.echo("--cloud must be 'memory' or 'cli'")
+            raise typer.Exit(2)
+        cloud_mode = cloud if cloud is not None else ("cli" if azure == "az" else "memory")
         if all_projects and (project_opt is not None or wait_for_project is not None):
             typer.echo("--all-projects serves every project: drop --project and --wait-for-project")
             raise typer.Exit(Errors.EXIT_USAGE)
@@ -2765,19 +2795,6 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     f"--accept-spec-json {accept_spec_json}: cannot be read as a spec ({exc!r})"
                 )
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
-        azure_client = None
-        if azure == "az":
-            from vibey.infrastructure.engine.services.az_cli_client_adapter import (
-                AzCliClientAdapter,
-            )
-
-            login_check = subprocess.run(  # nosec B603 B607 - fixed argv, never shell=True
-                ["az", "account", "show", "-o", "none"], capture_output=True, text=True
-            )
-            if login_check.returncode != 0:
-                typer.echo("--azure az requires a logged-in Azure CLI: run `az login` first")
-                raise typer.Exit(1)
-            azure_client = AzCliClientAdapter()
 
         async def run_worker() -> None:
             from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
@@ -2928,6 +2945,26 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         )
                         raise typer.Exit(1)
 
+                    # Which cloud is the project's reviewed declaration (ADR-0042), never a
+                    # flag, so it is settled per project before anything is built for it.
+                    deploy = Main._declared_deploy(project)
+                    cloud_client: CloudClientPortInterface | None = None
+                    if cloud_mode == "cli":
+                        if azure == "az" and deploy.target != "azure":
+                            typer.echo(
+                                '--azure az requires [deploy].target = "azure"; this project\'s '
+                                f"target is {deploy.target!r} -- use --cloud cli"
+                            )
+                            raise typer.Exit(Errors.EXIT_USAGE)
+                        cloud_clients = CliComposition.current().cloud_clients
+                        cloud_client = await cloud_clients.select(deploy.target)
+                        if cloud_client is None:
+                            typer.echo(
+                                f"--cloud cli with [deploy].target = {deploy.target!r} requires "
+                                f"{cloud_clients.login_hint(deploy.target)}"
+                            )
+                            raise typer.Exit(1)
+
                     design_provider: DesignProviderInterface
                     decomposer: WorkPlanProducerInterface
                     if provider == "claudeloop":
@@ -3063,7 +3100,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             owner=f"worker-{os.getpid()}-{i}",
                             engine_adapters=adapters,
                             allow_list=allow_list,
-                            azure_client=azure_client,
+                            azure_client=cloud_client,
+                            deploy=deploy,
                             sabbath=sabbath,
                         )
                         for i in range(count)
@@ -3081,7 +3119,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         typer.echo(f"serving project={served.name} ({served.project_id})")
                         try:
                             return await loops_for(served, count)
-                        except (typer.Exit, ValueError) as exc:
+                        except (typer.Exit, ValueError, ConfigError) as exc:
                             # typer.Exit's reason was said as it was raised; a malformed
                             # project config (a forbidden `engine_environment`) is said here.
                             reason = "" if isinstance(exc, typer.Exit) else f" ({exc})"
@@ -3107,6 +3145,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # last one it happened to serve.
                     remind_scope: UUID | None = None
                     target = "all projects"
+                    # Each project has its own target, so none is named for the worker.
+                    deploy_note = ""
                 else:
 
                     async def _resolve_project() -> ProjectRecord | None:
@@ -3128,6 +3168,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         typer.echo("no projects found; create one with `vibey new` first")
                         raise typer.Exit(1)
                     loops = await loops_for(project, None)
+                    deploy_note = f"deploy_target={Main._declared_deploy(project).target} "
                     runs = [
                         functools.partial(loop_.run_once, project.project_id) for loop_ in loops
                     ]
@@ -3145,7 +3186,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                 typer.echo(
                     f"worker started: {target} "
-                    f"engines={engines_opt or 'all'} parallelism={count} provider={provider}"
+                    f"engines={engines_opt or 'all'} parallelism={count} provider={provider} "
+                    f"{deploy_note}cloud={cloud_mode}"
                 )
                 # A worker killed outright could not remove its containers and networks: remove
                 # those whose owner process is gone (a live worker's are never touched).
