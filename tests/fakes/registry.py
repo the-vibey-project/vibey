@@ -11,6 +11,7 @@ import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 
 from tests.fakes.engines import (
@@ -196,11 +197,15 @@ from vibey.infrastructure.engine.services.interfaces.process_group_killer_interf
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
+    SurfaceCallerScopeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 
 
 class ExemptReason(StrEnum):
@@ -271,6 +276,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=AddressResolverInterface, build=StaticResolver),
     FakeRegistration(port=PinnedConnectionFactoryInterface, build=InMemoryPinnedConnections),
     FakeRegistration(port=SocketConnectorInterface, build=InMemoryRedis),
+    FakeRegistration(
+        port=SurfaceCallerScopeInterface, build=partial(SurfaceCallerScope, process="test:0")
+    ),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -313,6 +321,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    SurfaceCallerScopeInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
