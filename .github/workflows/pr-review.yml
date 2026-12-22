@@ -1194,11 +1194,11 @@ jobs:
           plugin_marketplaces: |
             ${{ github.workspace }}/automation/.
           plugins: |
-            quality-engineering@vibey-skills
-            security-principles@vibey-skills
-            engineering-process@vibey-skills
-            software-architecture@vibey-skills
-            writing-craft@vibey-skills
+            quality-engineering@vibey
+            security-principles@vibey
+            engineering-process@vibey
+            software-architecture@vibey
+            writing-craft@vibey
           # The review schemas are rendered, not written here: `vibey-gh install` fills both
           # `--json-schema` placeholders below from `ReviewContract.json_schema()` in
           # vibey_gh/review_contract.py, the same table that splits the review into the half
@@ -1740,11 +1740,11 @@ jobs:
           plugin_marketplaces: |
             ${{ github.workspace }}/automation/.
           plugins: |
-            quality-engineering@vibey-skills
-            security-principles@vibey-skills
-            engineering-process@vibey-skills
-            software-architecture@vibey-skills
-            writing-craft@vibey-skills
+            quality-engineering@vibey
+            security-principles@vibey
+            engineering-process@vibey
+            software-architecture@vibey
+            writing-craft@vibey
           claude_args: |
             --model claude-sonnet-5
             --max-turns 120
@@ -2382,11 +2382,11 @@ jobs:
           plugin_marketplaces: |
             ${{ github.workspace }}/automation/.
           plugins: |
-            quality-engineering@vibey-skills
-            security-principles@vibey-skills
-            engineering-process@vibey-skills
-            software-architecture@vibey-skills
-            writing-craft@vibey-skills
+            quality-engineering@vibey
+            security-principles@vibey
+            engineering-process@vibey
+            software-architecture@vibey
+            writing-craft@vibey
           claude_args: |
             --model claude-sonnet-5
             --max-turns 80
