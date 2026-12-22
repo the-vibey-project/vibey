@@ -1156,7 +1156,7 @@ jobs:
       incomplete: ${{ steps.result.outputs.incomplete }}
       # Whether the model returned an answer at all, however the later steps fared. An
       # answer that could not be saved is not the same thing as no answer.
-      answered: ${{ steps.result.outputs.answered }}
+      answered: ${{ steps.answer.outputs.answered }}
     steps:
       # Decided before the model runs, because it chooses the schema the model is held
       # to, and decided ONCE, so the schema, the prompt and the composition cannot disagree.
@@ -1398,6 +1398,16 @@ jobs:
             comments for actionable findings. Return pass=true only when every required
             boolean is true and there are zero actionable findings. Do not approve, merge,
             push, edit, or resolve comments.
+      # Recorded straight after the model call, before anything that can fail: an answer
+      # that is later lost is not the same thing as no answer, and no weaker reviewer may
+      # stand in for it.
+      - name: Record whether the model answered
+        id: answer
+        if: always()
+        env:
+          STRUCTURED: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          if [ -n "$STRUCTURED" ]; then echo "answered=true" >> "$GITHUB_OUTPUT"; fi
       - name: Remove credential-free Claude git context
         if: always()
         run: |
@@ -1440,9 +1450,6 @@ jobs:
           # spelt out here. With the whole review from one reviewer it is the old rule
           # exactly: every documentation judgment true and no findings. With the halves
           # split it is both halves passing, and it records which lane carried which field.
-          # Said before anything that can fail: the fallback must never mistake an answer
-          # that was not saved for no answer.
-          if [ -n "$STRUCTURED" ]; then echo "answered=true" >> "$GITHUB_OUTPUT"; fi
           envelope=$(cd automation && vibey-gh pr-automation combine --paid "$STRUCTURED" --half "$HALF" \
             --sovereign "$SOVEREIGN" --head-sha "$HEAD_SHA")
           (cd automation && vibey-gh pr-automation record-review --pr "$PR" --input "$(jq -c .verdict <<<"$envelope")")
@@ -2677,6 +2684,7 @@ jobs:
           REASON: ${{ needs.evaluate.outputs.reason }}
           REVIEW_PASSED: ${{ needs.review.outputs.passed }}
           REVIEW_RESULT: ${{ needs.review.result }}
+          REVIEW_ANSWERED: ${{ needs.review.outputs.answered }}
           REVIEW_HALF: ${{ needs.review.outputs.half }}
           REVIEW_HALVES: ${{ needs.review.outputs.halves }}
           PAID_MODEL: __VIBEY_GH_MODEL__
@@ -2716,6 +2724,8 @@ jobs:
           PR_AF_LOCAL_NOTE: ' pr-af, on a local model, found nothing blocking; a local model may block the gate but does not pass it alone, so the verdict above is the fallback.'
         run: |
           set -euo pipefail
+          # A paid answer was lost: no local pass stands in for it.
+          [ "${REVIEW_ANSWERED:-}${REVIEW_PASSED}${REVIEW_INCOMPLETE:-}" != true ] || SOVEREIGN_PASSED=
           conclusion=failure
           title="PR review: ${STATE}"
           summary="${REASON}."

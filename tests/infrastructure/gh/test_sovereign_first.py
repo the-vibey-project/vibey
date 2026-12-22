@@ -930,6 +930,11 @@ class _Workflow:
                 missing = set(schema["required"]) - set(paid)
                 assert not missing, f"the stubbed answer does not fit its schema: {missing}"
                 job_steps["claude"] = {"outputs": {"structured_output": json.dumps(paid)}}
+                completed, said = self._bash(
+                    self._step("review", id="answer"), {**context, "steps": job_steps}, {}
+                )
+                assert completed.returncode == 0, completed.stderr
+                job_steps["answer"] = {"outputs": said}
                 completed, outputs = self._bash(
                     self._step("review", id="result"),
                     {**context, "steps": job_steps},
@@ -2646,3 +2651,29 @@ def test_a_paid_review_of_the_whole_change_is_handed_the_exact_diff(tmp_path):
     assert "> change.diff" in steps[wrote]["run"]
     run = workflow.run(heartbeat=True, credits=True, paid=_paid_full())
     assert "change.diff" in run.prompt
+
+
+def test_an_answer_is_recorded_before_anything_that_can_fail(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs["review"]["steps"]
+    at = {step.get("id") or step.get("name"): i for i, step in enumerate(steps)}
+
+    assert at["claude"] + 1 == at["answer"]
+    assert steps[at["answer"]]["if"] == "always()"
+    assert workflow.jobs["review"]["outputs"]["answered"] == "${{ steps.answer.outputs.answered }}"
+
+
+def test_the_local_reserve_does_not_replace_an_unsaved_paid_answer_either(tmp_path):
+    """The older order: the local lane ran first and waits in reserve. A paid answer that
+    failed the head and was then lost must not let that reserve turn the gate green."""
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_wider(tests_current=False),
+        record_fails=True,
+    )
+
+    assert run.gate["conclusion"] != "success"
