@@ -19,6 +19,7 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
     JobRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
@@ -34,11 +35,13 @@ class DeploySynthesizeHandler(DeploySynthesizeHandlerInterface):
         clock: ClockInterface,
         jobs: JobRepositoryInterface | None = None,
         spec_store: DeploymentSpecStoreInterface | None = None,
+        deploy: DeployConfig | None = None,
     ) -> None:
         self._ledger = ledger
         self._clock = clock
         self._jobs = jobs
         self._spec_store = spec_store
+        self._deploy = deploy if deploy is not None else DeployConfig()
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
         if job.kind != "deploy.synthesize":
@@ -57,7 +60,7 @@ class DeploySynthesizeHandler(DeploySynthesizeHandlerInterface):
                     if isinstance(answer, Mapping):
                         answers = answer
             spec = DeployDesignHandler.build_deployment_spec(
-                project_id=job.project_id, cycle=job.cycle, answers=answers
+                project_id=job.project_id, cycle=job.cycle, answers=answers, deploy=self._deploy
             )
             errors = spec.validate()
             if errors:

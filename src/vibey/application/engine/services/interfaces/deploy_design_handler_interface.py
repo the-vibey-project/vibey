@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from vibey.domain.engine.models.deploy_config import DeployConfig
     from vibey.domain.engine.services.interfaces.deployment_spec_interface import (
         DeploymentSpecInterface,
     )
@@ -17,7 +18,11 @@ if TYPE_CHECKING:
 class DeployDesignHandlerInterface(Protocol):
     @staticmethod
     def build_deployment_spec(
-        *, project_id: UUID, cycle: int, answers: Mapping[str, object]
+        *,
+        project_id: UUID,
+        cycle: int,
+        answers: Mapping[str, object],
+        deploy: DeployConfig | None = None,
     ) -> DeploymentSpecInterface:
         """Synthesizes the DeploymentSpec from the elicitation answers."""
         ...

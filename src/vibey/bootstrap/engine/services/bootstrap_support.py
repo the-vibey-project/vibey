@@ -206,6 +206,7 @@ from vibey.capabilities.runners.services.sidecar_lock import SidecarLock
 from vibey.capabilities.runners.services.snapshot_document_store import SnapshotDocumentStore
 from vibey.domain.engine.models.build_config import BuildConfig
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
@@ -870,6 +871,7 @@ limit, not a policy limit -- about 1.4 million years."""
         allow_list: frozenset[EngineId] | None = None,
         azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
+        deploy: DeployConfig | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -911,6 +913,7 @@ limit, not a policy limit -- about 1.4 million years."""
             for engine_id, adapter in adapters.items()
         }
         azure = azure_client if azure_client is not None else InMemoryAzureClientAdapter()
+        deploy_config = deploy if deploy is not None else DeployConfig.from_mapping(project.config)
         clock = resources.clock
         notifications = getattr(resources, "notifications", None)
         telemetry_enabled = BootstrapSupport._telemetry_enabled(project.config)
@@ -1211,6 +1214,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 jobs=resources.jobs,
                 spec_store=deploy_state,
+                deploy=deploy_config,
             ),
             "deploy.spec": DeployAcceptanceHandler(
                 ledger=deploy_design_ledger,

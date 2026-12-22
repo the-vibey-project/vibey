@@ -657,3 +657,18 @@ def test_empty_amqp_env_value_is_unset() -> None:
         {"VIBEY_BUS_AMQP_URL": "", "VIBEY_QUEUE_BACKEND": "  ", "VIBEY_BUS_PREFIX": ""},
     )
     assert data == {"bus": {"amqp_url": "amqp://file/"}, "queue": {"backend": "rabbitmq"}}
+
+
+def test_the_deploy_table_is_stored_for_project_creation(tmp_path: Path) -> None:
+    path = tmp_path / "vibey.toml"
+    path.write_text('[deploy]\ntarget = "azure"\n')
+
+    assert ConfigLoader.load_runtime_config_from_path(path) == {"deploy": {"target": "azure"}}
+
+
+def test_a_deploy_target_without_an_adapter_is_refused_before_persistence(tmp_path: Path) -> None:
+    path = tmp_path / "vibey.toml"
+    path.write_text('[deploy]\ntarget = "aws"\n')
+
+    with pytest.raises(ConfigError, match=re.escape("deploy.target")):
+        ConfigLoader.load_runtime_config_from_path(path)
