@@ -14,6 +14,10 @@ from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.services.interfaces.cli_composition_interface import (
     CliCompositionInterface,
 )
+from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
+from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
+    CloudClientSelectorInterface,
+)
 
 
 class CliComposition(CliCompositionInterface):
@@ -31,8 +35,14 @@ class CliComposition(CliCompositionInterface):
         self,
         *,
         open_app: Callable[[], AbstractAsyncContextManager[AppResources]] | None = None,
+        cloud_clients: CloudClientSelectorInterface | None = None,
     ) -> None:
         self._open_app = open_app
+        self._cloud_clients = cloud_clients if cloud_clients is not None else CloudClientSelector()
+
+    @property
+    def cloud_clients(self) -> CloudClientSelectorInterface:
+        return self._cloud_clients
 
     def open_app(self) -> AbstractAsyncContextManager[AppResources]:
         # Looked up here rather than bound at construction, so this is today's build_app.

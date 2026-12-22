@@ -11,9 +11,9 @@ you consent, but no real-Azure run is proven yet.
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** For anyone weighing an agent that deploys. Rehearse with the
 > default in-memory adapter, then opt in at review, consent in writing, and run
-> `vibey worker --azure az` after `az login`. The rehearsal takes minutes. Afterwards you know
-> exactly what vibey would change, and it holds no key to change it with. Azure is the only
-> working cloud; OpenStack and AWS are not built.
+> `vibey worker --cloud cli` after `az login`. The rehearsal takes minutes. Afterwards you know
+> exactly what vibey would change, and it holds no key to change it with. This walkthrough uses
+> Azure; declare `target = "azure"` under `[deploy]`, because the default target is OpenStack.
 
 ## The lesson: the locksmith who keeps no key
 
@@ -40,7 +40,7 @@ or what it will cost.
 ## Steps
 
 **1. Rehearse with nothing real.** A worker deploys to an in-memory adapter by default
-(`vibey worker --azure memory`). Run the whole path this way first
+(`vibey worker --cloud memory`). Run the whole path this way first
 ([`vibey worker`](../../reference/cli.md#vibey-worker)).
 
 **2. Opt in at the end of review.** After you accept a review, vibey asks whether to deploy.
@@ -75,7 +75,7 @@ that digest again before it runs.
 
 ```bash
 az login
-vibey worker --azure az
+vibey worker --cloud cli
 vibey deploy status      # phase, endpoints and verification state
 ```
 
@@ -138,7 +138,7 @@ real subscription.
 
 | You see | It means | Do this |
 |---|---|---|
-| The worker exits before claiming work with `--azure az` | `az account show` failed | `az login`, then start it again |
+| The worker exits before claiming work with `--cloud cli` | `az account show` failed | `az login`, then start it again |
 | A real deploy refuses `default-tenant` | You accepted the placeholders | Answer step 3 with real identifiers |
 | A mutation is refused for consent | No consent, or the scope changed after it | Re-run step 4 for the scope you mean |
 

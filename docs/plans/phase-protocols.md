@@ -1061,7 +1061,7 @@ On success it ledgers an `ArtifactProduced` `deployment_verification` event
 `failure_class` is currently always `policy_denial`, transitions to
 `DEPLOY_REVIEW`, enqueues `deploy.triage`, and fails the job as `WORK`. No
 autonomous retry, backoff, recovery, or engine rotation happens in this phase.
-The Azure adapter is chosen with `vibey worker --azure`.
+The cloud CLI adapter follows `[deploy].target` and is switched on with `vibey worker --cloud cli`.
 
 ### Planned, not implemented
 

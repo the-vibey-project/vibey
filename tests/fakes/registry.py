@@ -68,6 +68,7 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 )
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
 from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
 from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
@@ -78,6 +79,9 @@ from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecre
 from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
+from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
+    CloudClientSelectorInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
@@ -105,6 +109,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=JobWakeupOpenerInterface,
         build=lambda: InMemoryJobWakeupOpener(InMemoryJobReadyNotifier()),
     ),
+    FakeRegistration(
+        port=CloudClientSelectorInterface,
+        build=CloudClientSelector,
+        note="the real selector is its own fake: it holds a class map and runs nothing until "
+        "select(); tests script its executor= seam",
+    ),
     FakeRegistration(port=HumanGateRepositoryInterface, build=FakeHumanGateRepository),
     FakeRegistration(port=EngineHealthRepositoryInterface, build=FakeEngineHealthRepository),
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
@@ -126,6 +136,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 DRIVER_SEAMS: tuple[type, ...] = (
     CommandExecutorInterface,
     JobWakeupOpenerInterface,
+    CloudClientSelectorInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {

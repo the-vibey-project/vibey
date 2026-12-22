@@ -927,3 +927,10 @@ class = "vibey.infrastructure.engine.models.open_stack_cli_error.OpenStackCliErr
 title = "The OpenStack CLI failed"
 cause = "An `openstack` command exited with an error. The exception holds the command and the CLI's stderr."
 fix = "Read the stderr in the message, check that `openstack token issue` succeeds for the clouds.yaml entry the deployment names, and retry."
+
+[[error]]
+code = "E0117"
+class = "vibey.domain.engine.models.unknown_cloud_target.UnknownCloudTarget"
+title = "No cloud CLI adapter for the declared deploy target"
+cause = "The `[deploy].target` names a cloud that no CLI adapter is registered for."
+fix = "Set `[deploy].target` to `openstack` or `azure`, or run with `--cloud memory`."

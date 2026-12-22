@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,9 +17,15 @@ import pytest
 from click.testing import Result
 from typer.testing import CliRunner
 
+from tests.fakes.cloud_cli import ScriptedCloudCli
 from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
+from vibey.application.engine.contracts.startup_preflight_report import StartupPreflightReport
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
@@ -30,11 +36,15 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
     PostgresEngineHealthRepository,
 )
+from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
+from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
+from vibey.infrastructure.engine.services.open_stack_cli_adapter import OpenStackCliAdapter
 
 pytestmark = pytest.mark.integration
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
@@ -2596,42 +2606,26 @@ def test_worker_rejects_unknown_azure_mode() -> None:
     assert "memory" in res.output and "az" in res.output
 
 
-def test_worker_azure_az_requires_a_logged_in_cli() -> None:
-    from unittest.mock import patch
+def test_worker_azure_az_requires_a_logged_in_cli(tmp_path: Path) -> None:
+    _seed_cloud_project(tmp_path, {"deploy": {"target": "azure"}})
+    wired = _CloudWorker({"az": CommandResult(1, "", "Please run 'az login' to setup account.")})
 
-    class _NotLoggedIn:
-        returncode = 1
-        stdout = ""
-        stderr = "Please run 'az login'"
+    res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
 
-    with patch("vibey.cli.engine.controllers.main.subprocess.run", return_value=_NotLoggedIn()):
-        res = runner.invoke(Main.app, ["worker", "--azure", "az"])
-    assert res.exit_code == 1
+    assert res.exit_code == 1, res.output
     assert "az login" in res.output
+    assert wired.cli.calls == [AzCliClientAdapter.PREFLIGHT_ARGV]
 
 
-@pytest.mark.usefixtures("_fast_engine_preflight")
 def test_worker_azure_az_builds_the_real_adapter_when_logged_in(tmp_path: Path) -> None:
-    from unittest.mock import patch
+    _seed_cloud_project(tmp_path, {"deploy": {"target": "azure"}})
+    wired = _CloudWorker({"az": CommandResult(0, "", "")})
 
-    async def seed() -> None:
-        async with BootstrapSupport.build_app() as resources:
-            await resources.projects.create("az-proj", tmp_path, max_cycles=1, config={})
+    res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
 
-    asyncio.run(seed())
-
-    class _LoggedIn:
-        returncode = 0
-        stdout = ""
-        stderr = ""
-
-    wired = _ComposedWithFakeWakeup()
-    with (
-        patch("vibey.cli.engine.controllers.main.subprocess.run", return_value=_LoggedIn()),
-    ):
-        res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
-    assert wired.wakeup.opened == wired.wakeup.closed == 1
     assert res.exit_code == 0, res.output
+    assert "deploy_target=azure cloud=cli" in res.output
+    assert wired.cli.calls == [AzCliClientAdapter.PREFLIGHT_ARGV]
 
 
 def test_worker_without_wait_still_exits_when_no_project_exists() -> None:
@@ -3414,3 +3408,175 @@ def _run_worker_with_acceptances(tmp_path: Path, sweep: AsyncMock, *args: str) -
         result = runner.invoke(Main.app, ["worker", *args], obj=wired.composition)
         assert wired.wakeup.opened == wired.wakeup.closed == 1
         return result
+
+
+class _NothingToSweep:
+    """The startup sweep with nothing to report: these tests are about the cloud client."""
+
+    async def run(
+        self, *, project_id: UUID, adapters: Mapping[EngineId, EngineAdapterInterface]
+    ) -> StartupPreflightReport:
+        return StartupPreflightReport(
+            ineligible_engines=(),
+            feasibility=FeasibilityAssessment(
+                status="feasible",
+                blocked_at=None,
+                first_repair=None,
+                confidence=1.0,
+                required=0,
+                required_measured=0,
+            ),
+        )
+
+
+class _CloudWorker(_ComposedWithFakeWakeup):
+    """The fake wakeup, a sweep with nothing to probe, and a scripted cloud CLI."""
+
+    def __init__(self, answers: Mapping[str, CommandResult | BaseException] | None = None) -> None:
+        super().__init__()
+        self.cli = ScriptedCloudCli(answers)
+        self.composition = CliComposition(
+            open_app=self.open_app, cloud_clients=CloudClientSelector(executor=self.cli)
+        )
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with super().open_app() as resources:
+            yield dataclasses.replace(resources, conductor_preflight=_NothingToSweep())
+
+
+def _seed_cloud_project(
+    tmp_path: Path, config: dict[str, object], *, name: str = "cloud-proj"
+) -> None:
+    async def seed() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create(name, tmp_path, max_cycles=1, config=config)
+
+    asyncio.run(seed())
+
+
+@pytest.mark.parametrize(
+    ("argv", "said"),
+    [
+        (["--cloud", "gcp"], "--cloud must be 'memory' or 'cli'"),
+        (["--cloud", "cli", "--azure", "az"], "pass only --cloud"),
+    ],
+)
+def test_worker_refuses_bad_cloud_flags(argv: list[str], said: str) -> None:
+    res = runner.invoke(Main.app, ["worker", *argv])
+
+    assert res.exit_code == 2, res.output
+    assert said in res.output
+
+
+def test_worker_help_offers_cloud_and_hides_the_azure_alias() -> None:
+    res = runner.invoke(Main.app, ["worker", "--help"], env={"COLUMNS": "200"})
+
+    assert res.exit_code == 0
+    assert "--cloud" in res.output
+    assert "--azure" not in res.output
+
+
+def test_worker_azure_az_refuses_a_project_targeting_openstack(tmp_path: Path) -> None:
+    _seed_cloud_project(tmp_path, {})
+    wired = _CloudWorker()
+
+    res = runner.invoke(Main.app, ["worker", "--azure", "az", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 2, res.output
+    assert 'target = "azure"' in res.output and "'openstack'" in res.output
+    assert wired.cli.calls == []
+
+
+def test_worker_cloud_cli_preflights_openstack_for_the_default_target(tmp_path: Path) -> None:
+    _seed_cloud_project(tmp_path, {})
+    wired = _CloudWorker({"openstack": CommandResult(0, "proj-1\n", "")})
+
+    res = runner.invoke(Main.app, ["worker", "--cloud", "cli", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert "deploy_target=openstack cloud=cli" in res.output
+    assert wired.cli.calls == [OpenStackCliAdapter.PREFLIGHT_ARGV]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        CommandResult(1, "", "Missing value auth-url"),
+        FileNotFoundError(2, "No such file or directory", "openstack"),
+    ],
+    ids=["no-credentials", "no-cli"],
+)
+def test_worker_cloud_cli_refuses_an_openstack_it_cannot_reach(
+    tmp_path: Path, answer: CommandResult | BaseException
+) -> None:
+    _seed_cloud_project(tmp_path, {})
+    wired = _CloudWorker({"openstack": answer})
+
+    res = runner.invoke(Main.app, ["worker", "--cloud", "cli", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 1, res.output
+    assert "--cloud cli with [deploy].target = 'openstack' requires OpenStack" in res.output
+
+
+@pytest.mark.parametrize(
+    ("stored", "target"),
+    [({}, "azure"), ({"deploy": {"target": "openstack"}}, "openstack")],
+    ids=["repository-answers", "stored-wins"],
+)
+def test_worker_takes_the_stored_deploy_table_over_the_repositorys(
+    tmp_path: Path, stored: dict[str, object], target: str
+) -> None:
+    (tmp_path / "vibey.toml").write_text('[deploy]\ntarget = "azure"\n', encoding="utf-8")
+    _seed_cloud_project(tmp_path, stored)
+    wired = _CloudWorker()
+
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert f"deploy_target={target} cloud=memory" in res.output
+    assert wired.cli.calls == []
+
+
+def test_worker_refuses_an_invalid_deploy_declaration(tmp_path: Path) -> None:
+    (tmp_path / "vibey.toml").write_text('[deploy]\ntarget = "aws"\n', encoding="utf-8")
+    _seed_cloud_project(tmp_path, {})
+
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=_CloudWorker().composition)
+
+    assert res.exit_code == 3, res.output
+    assert "deploy.target" in res.output
+
+
+@pytest.mark.parametrize("flag", [["--cloud", "cli"], ["--azure", "az"]], ids=["cloud", "azure"])
+def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cannot(
+    tmp_path: Path, flag: list[str]
+) -> None:
+    refused_target = "azure" if flag[0] == "--cloud" else "openstack"
+
+    async def seed() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            project = await resources.projects.create(
+                "stuck", tmp_path, max_cycles=1, config={"deploy": {"target": refused_target}}
+            )
+            await resources.jobs.enqueue(
+                EnqueueRequest(
+                    project_id=project.project_id,
+                    cycle=project.cycle,
+                    phase=Phase.INTAKE,
+                    kind="test.work",
+                    idempotency_key=Job.idempotency_key(project.project_id, 1, "t", "stuck"),
+                    requirement={},
+                )
+            )
+
+    asyncio.run(seed())
+    wired = _CloudWorker({"az": CommandResult(1, "", "Please run 'az login'")})
+
+    res = runner.invoke(
+        Main.app, ["worker", "--all-projects", "--once", *flag], obj=wired.composition
+    )
+
+    assert res.exit_code == 0, res.output
+    assert "project stuck refused: its jobs stay queued" in res.output
+    assert "no ready job" in res.output
