@@ -93,7 +93,7 @@ from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 
-pytestmark = [pytest.mark.system, pytest.mark.real_acp_user_config]
+pytestmark = [pytest.mark.system, pytest.mark.real_acp_user_config, pytest.mark.integration]
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 
 SENTENCE: Final = "use vibey to build me a mobile app for ordering pizza online"

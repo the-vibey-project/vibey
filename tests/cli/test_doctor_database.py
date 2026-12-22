@@ -24,15 +24,18 @@ from vibey.infrastructure.engine.models.local_auth_finding import LocalAuthFindi
 from vibey.infrastructure.engine.repositories.local_auth_probe import LocalAuthProbe
 from vibey.infrastructure.engine.services.database_security_checks import DatabaseSecurityChecks
 
+pytestmark = pytest.mark.integration
+
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 split_only = pytest.mark.skipif(not ROLES.split, reason="the suite runs as one role")
-OWNER_DSN = os.environ["VIBEY_TEST_DATABASE_URL"]
 
 
 @pytest.fixture(autouse=True)
 def _migrated() -> None:
-    asyncio.run(ROLES.restore(OWNER_DSN, BootstrapSupport.migrations_dir()))
+    asyncio.run(
+        ROLES.restore(os.environ["VIBEY_TEST_DATABASE_URL"], BootstrapSupport.migrations_dir())
+    )
 
 
 def _probe_says(verdict: AuthVerdict, detail: str = "stub") -> object:
@@ -48,7 +51,7 @@ def _probe_says(verdict: AuthVerdict, detail: str = "stub") -> object:
 def test_migrate_reconciles_the_application_role_and_reports_the_guard_in_force(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
 
     res = runner.invoke(Main.app, ["migrate"])
 
@@ -70,7 +73,7 @@ def test_migrate_needs_the_owners_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_migrate_without_an_application_dsn_says_nothing_was_checked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
 
     res = runner.invoke(Main.app, ["migrate"])
@@ -82,8 +85,8 @@ def test_migrate_without_an_application_dsn_says_nothing_was_checked(
 def test_migrate_fails_while_the_application_still_connects_as_the_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", OWNER_DSN)
-    monkeypatch.setenv("VIBEY_PG_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
+    monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
 
     res = runner.invoke(Main.app, ["migrate"])
 
@@ -108,7 +111,7 @@ def test_the_section_passes_for_the_application_role(capsys: pytest.CaptureFixtu
 def test_the_section_fails_for_the_owner(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("VIBEY_PG_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
     with _probe_says(AuthVerdict.PASS):
         assert asyncio.run(Main._database_security_section()) is False
 
@@ -194,7 +197,7 @@ def test_a_check_is_marked_pass_fail_or_unknown() -> None:
 def test_the_worker_says_on_stderr_when_the_guard_is_not_in_force(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("VIBEY_PG_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
 
     res = runner.invoke(Main.app, ["worker", "--once"])
 
@@ -234,7 +237,7 @@ def test_migrate_reports_a_refusal_without_a_traceback(monkeypatch: pytest.Monke
     async def refuse(self: object, owner: object, **kwargs: object) -> None:
         raise OwnerCannotCreateRole("vibey_app")
 
-    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
     monkeypatch.setattr(DatabaseRoleReconciler, "reconcile", refuse)
 
     res = runner.invoke(Main.app, ["migrate"])
@@ -257,7 +260,7 @@ def test_migrate_refuses_an_install_that_carries_no_migrations(
     async def never(self: object, **kwargs: object) -> None:
         raise AssertionError("an install with no migrations must not reach the database")
 
-    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", OWNER_DSN)
+    monkeypatch.setenv("VIBEY_PG_MIGRATE_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
     monkeypatch.setattr(
         MigrationCatalog, "packaged", classmethod(lambda cls: MigrationCatalog(tmp_path))
     )

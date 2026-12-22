@@ -268,6 +268,7 @@ def test_a_postgres_install_that_failed_still_prints_a_document_saying_so(monkey
 # ---------------------------------------------------------------------------- cluster doctor
 
 
+@pytest.mark.integration
 def test_cluster_doctor_prints_its_checks_as_findings():
     fake = [
         type("C", (), {"mark": "PASS", "name": "database", "detail": "connected", "ok": True})(),
