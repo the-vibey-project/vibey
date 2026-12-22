@@ -465,6 +465,11 @@ surfaces:
     authSecret: "infisical-auth-secret-key-32chars"
     projectId: "vibey"
     environment: "dev"
+    # How long the first start may take before liveness can restart the pod:
+    # periodSeconds x failureThreshold, kept under the rollout's 600s deadline.
+    startupProbe:
+      periodSeconds: 10
+      failureThreshold: 54
     resources:
       requests:
         cpu: 100m
