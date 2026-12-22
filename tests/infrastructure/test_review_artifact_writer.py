@@ -5,8 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from vibey.application.engine.contracts.project_record import ProjectRecord
-from vibey.domain.engine.models.phase import Phase
+from tests.fakes.projects import InMemoryProjectRepository
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
@@ -14,28 +13,11 @@ from vibey.infrastructure.engine.services.file_review_artifact_writer import (
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeProjectRepo:
-    def __init__(self, project: ProjectRecord | None = None) -> None:
-        self.project = project
-
-    async def get(self, project_id: object) -> ProjectRecord | None:
-        return self.project
-
-
 async def test_file_review_artifact_writer(tmp_path: Path) -> None:
-    project_id = uuid4()
-    proj = ProjectRecord(
-        project_id=project_id,
-        name="test-proj",
-        repo_path=tmp_path,
-        phase=Phase.REVIEW,
-        cycle=1,
-        max_cycles=5,
-        config={},
-        created_at=NOW,
-        updated_at=NOW,
-    )
-    writer = FileReviewArtifactWriter(FakeProjectRepo(proj))
+    projects = InMemoryProjectRepository()
+    proj = await projects.create("test-proj", tmp_path, max_cycles=5, config={})
+    project_id = proj.project_id
+    writer = FileReviewArtifactWriter(projects)
     written = await writer.write_review_artifacts(
         project_id,
         1,
@@ -55,19 +37,10 @@ async def test_file_review_artifact_writer(tmp_path: Path) -> None:
 
 
 async def test_file_review_artifact_writer_cycle_isolation(tmp_path: Path) -> None:
-    project_id = uuid4()
-    proj = ProjectRecord(
-        project_id=project_id,
-        name="test-proj",
-        repo_path=tmp_path,
-        phase=Phase.REVIEW,
-        cycle=1,
-        max_cycles=5,
-        config={},
-        created_at=NOW,
-        updated_at=NOW,
-    )
-    writer = FileReviewArtifactWriter(FakeProjectRepo(proj))
+    projects = InMemoryProjectRepository()
+    proj = await projects.create("test-proj", tmp_path, max_cycles=5, config={})
+    project_id = proj.project_id
+    writer = FileReviewArtifactWriter(projects)
 
     # Write cycle 1
     await writer.write_review_artifacts(
@@ -96,7 +69,7 @@ async def test_file_review_artifact_writer_cycle_isolation(tmp_path: Path) -> No
 
 
 async def test_file_review_artifact_writer_unknown_project(tmp_path: Path) -> None:
-    writer = FileReviewArtifactWriter(FakeProjectRepo(None))
+    writer = FileReviewArtifactWriter(InMemoryProjectRepository())
     with pytest.raises(LookupError):
         await writer.write_review_artifacts(uuid4(), 1, {"DEMO.md": "# Demo"})
 

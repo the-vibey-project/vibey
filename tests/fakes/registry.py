@@ -27,6 +27,7 @@ from tests.fakes.observability import (
     RecordingLogger,
     RecordingNotificationSink,
 )
+from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.queue import (
     FakeHumanGateRepository,
     FakeJobHandlerFactory,
@@ -91,6 +92,15 @@ from vibey.application.engine.services.interfaces.notification_sink_interface im
 )
 from vibey.application.engine.services.interfaces.preflight_health_service_interface import (
     PreflightHealthServiceInterface,
+)
+from vibey.application.engine.services.interfaces.project_repository_interface import (
+    ProjectRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.project_store_interface import (
+    ProjectStoreInterface,
+)
+from vibey.application.engine.services.interfaces.project_transitioner_interface import (
+    ProjectTransitionerInterface,
 )
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
@@ -183,6 +193,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=HumanGateRepositoryInterface, build=FakeHumanGateRepository),
     FakeRegistration(port=EngineHealthRepositoryInterface, build=FakeEngineHealthRepository),
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
+    FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
+    FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
+    FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
     FakeRegistration(
         port=EngineAdapterInterface,
         build=_scripted_engine,
@@ -492,8 +505,6 @@ PENDING: Mapping[str, str] = {
     "engine.ProjectLifecycleInterface": "fakes-root-stragglers",
     "engine.ProjectLookupInterface": "fakes-root-stragglers",
     "engine.ProjectReaderInterface": "fakes-root-stragglers",
-    "engine.ProjectStoreInterface": "fakes-projects",
-    "engine.ProjectTransitionerInterface": "fakes-projects",
     "engine.PublisherInterface": "fakes-root-stragglers",
     "engine.QueueReapStoreInterface": "fakes-root-stragglers",
     "engine.RemoteWorkflowForgeInterface": "fakes-root-stragglers",
