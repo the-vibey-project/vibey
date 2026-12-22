@@ -14,6 +14,7 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 
+from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
@@ -63,8 +64,17 @@ from vibey.application.engine.services.interfaces.cache_port_interface import Ca
 from vibey.application.engine.services.interfaces.clock_interface import (
     ClockInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
+    CloudClientPortInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
+)
+from vibey.application.engine.services.interfaces.deployment_consent_store_interface import (
+    DeploymentConsentStoreInterface,
+)
+from vibey.application.engine.services.interfaces.deployment_spec_store_interface import (
+    DeploymentSpecStoreInterface,
 )
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
@@ -279,6 +289,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=SurfaceCallerScopeInterface, build=partial(SurfaceCallerScope, process="test:0")
     ),
+    FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
+    FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -542,11 +555,8 @@ PENDING: Mapping[str, str] = {
     "engine.CheckoutLocatorInterface": "fakes-root-stragglers",
     "engine.CheckoutViewInterface": "fakes-root-stragglers",
     "engine.ClientChannelInterface": "fakes-root-stragglers",
-    "engine.CloudClientPortInterface": "fakes-deploy",
     "engine.ContextualResearchProviderInterface": "fakes-root-stragglers",
     "engine.DependencyInstallerInterface": "fakes-root-stragglers",
-    "engine.DeploymentConsentStoreInterface": "fakes-deploy",
-    "engine.DeploymentSpecStoreInterface": "fakes-deploy",
     "engine.DesignAcceptorInterface": "fakes-root-stragglers",
     "engine.DesignProviderInterface": "fakes-design",
     "engine.DesignQuestionProviderInterface": "fakes-design",

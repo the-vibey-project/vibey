@@ -92,5 +92,13 @@ class LedgerViews:
         return PostgresReviewLedger(ledger)
 
     @staticmethod
+    def deploy_design(ledger: InMemoryLedgerRepository) -> PostgresReviewLedger:
+        return PostgresReviewLedger(ledger, phase=Phase.DEPLOY_DESIGN)
+
+    @staticmethod
+    def deploy_execute(ledger: InMemoryLedgerRepository) -> PostgresReviewLedger:
+        return PostgresReviewLedger(ledger, phase=Phase.DEPLOY_EXECUTE)
+
+    @staticmethod
     def deploy_review(ledger: InMemoryLedgerRepository) -> PostgresReviewLedger:
         return PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW)

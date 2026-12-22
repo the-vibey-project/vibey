@@ -47,7 +47,6 @@ from tests.application.replay.harness import (
     jobs_content,
 )
 from tests.application.test_deploy_design_and_acceptance import _valid_spec
-from tests.application.test_deploy_execute_handler import FakeAzureClient
 from tests.application.test_deploy_execute_handler import _sample_spec as _execute_spec
 from tests.application.test_deploy_review_routing import FakeAzureClient as RouteAzure
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
@@ -63,6 +62,7 @@ from tests.application.test_review_demo_handler import (
 from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
+from tests.fakes.deploy import FaultyCloudClient
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.automated_finding import AutomatedFinding
@@ -408,7 +408,7 @@ def _deploy_execute(*, fails: bool, replay_is_noop: bool) -> Callable[[Path], Re
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
         projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE, replay_is_noop=replay_is_noop)
-        azure = FakeAzureClient(fail_at_step=DeployStep.APPLY if fails else None)
+        azure = FaultyCloudClient(fail_at=DeployStep.APPLY if fails else None)
         graph = CallBatches(
             lambda: azure.steps_run,
             expected_first=[DeployStep.DISCOVER, DeployStep.APPLY]

@@ -1,131 +1,44 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 
 from tests.application.fakes import FakeJobRepository, make_job
+from tests.fakes.deploy import FaultyCloudClient
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.system import FakeClock
-from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
-from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
-from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
 from vibey.application.engine.models.deploy_step import DeployStep
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.domain.engine.models.cost_boundary import CostBoundary
-from vibey.domain.engine.models.engine_id import EngineId
-from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
-from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
 from vibey.domain.engine.models.topology_config import TopologyConfig
 from vibey.domain.engine.models.verification_contract import VerificationContract
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
-from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.job import Job
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeDeployLedger:
-    def __init__(self) -> None:
-        self.events: list[LedgerEvent] = []
-
-    async def all_for_project(self, project_id: UUID) -> Sequence[LedgerEvent]:
-        return [e for e in self.events if e.project_id == project_id]
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        seq = len(self.events) + 1
-        self.events.append(
-            LedgerEvent(
-                event_id=uuid4(),
-                project_id=project_id,
-                cycle=cycle,
-                phase=Phase.DEPLOY_EXECUTE,
-                seq=seq,
-                kind=kind,
-                engine_id=EngineId.CLAUDELOOP,
-                job_id=job_id,
-                causation_id=None,
-                correlation_id=uuid4(),
-                provenance=Provenance.TRUSTED,
-                produced_at=NOW,
-                payload=dict(payload),
-                digest=Ledger.digest_event(payload),
-            )
-        )
+async def _project_in(projects: InMemoryProjectRepository, phase: Phase) -> UUID:
+    record = await projects.create("demo", Path("/repo/demo"), max_cycles=3, config={})
+    await projects.transition(record.project_id, expected=Phase.INTAKE, to=phase)
+    return record.project_id
 
 
-class FakeProjectTransitioner:
-    def __init__(self) -> None:
-        self.transitions: list[tuple[UUID, Phase, Phase]] = []
-
-    async def transition(
-        self, project_id: UUID, *, expected: Phase, to: Phase, cycle: int | None = None
-    ) -> Any:
-        self.transitions.append((project_id, expected, to))
-
-
-class FakeAzureClient:
-    def __init__(
-        self,
-        *,
-        fail_at_step: DeployStep | None = None,
-        failure_type: str = "error",
-    ) -> None:
-        self.fail_at_step = fail_at_step
-        self.failure_type = failure_type
-        self.steps_run: list[DeployStep] = []
-
-    async def discover_environment(self, scope: AzureTargetScope) -> AzureDiscoveryResult:
-        self.steps_run.append(DeployStep.DISCOVER)
-        return AzureDiscoveryResult(
-            tenant_id=scope.tenant_id,
-            subscription_id=scope.subscription_id,
-            resource_group=scope.resource_group,
-            location=scope.region,
-            existing_resources=(),
-            policies=(),
-        )
-
-    async def execute_plan(
-        self, spec: DeploymentSpec, consent: DeploymentConsent
-    ) -> AzureExecutionResult:
-        self.steps_run.append(DeployStep.APPLY)
-        if self.fail_at_step == DeployStep.APPLY:
-            raise RuntimeError(f"Azure Apply Failure: {self.failure_type}")
-        return AzureExecutionResult(
-            deployment_id=f"dep-{spec.spec_id}",
-            provisioning_state="Succeeded",
-            outputs={"endpoint": f"https://{spec.spec_id}.azurecontainerapps.io"},
-            applied_at=NOW,
-        )
-
-    async def get_resource_status(
-        self, scope: AzureTargetScope, resource_id: str
-    ) -> AzureResourceStatus:
-        self.steps_run.append(DeployStep.VERIFY)
-        if self.fail_at_step == DeployStep.VERIFY:
-            return AzureResourceStatus(resource_id, "Failed", "Degraded")
-        return AzureResourceStatus(resource_id, "Succeeded", "Healthy")
-
-    async def delete_resource(
-        self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
-    ) -> None:
-        pass
+async def _phase_of(projects: InMemoryProjectRepository, job: Job) -> Phase:
+    record = await projects.get(job.project_id)
+    assert record is not None
+    return record.phase
 
 
 def _sample_spec() -> DeploymentSpec:
@@ -149,10 +62,11 @@ def _sample_spec() -> DeploymentSpec:
 
 @pytest.mark.asyncio
 async def test_deploy_execute_clean_run_to_review() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_execute(InMemoryLedgerRepository(None))
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
-    client = FakeAzureClient()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_EXECUTE)
+    client = FaultyCloudClient()
     spec = _sample_spec()
     consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
 
@@ -166,7 +80,7 @@ async def test_deploy_execute_clean_run_to_review() -> None:
         consent_provider=lambda _pid: consent,
     )
 
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -180,9 +94,7 @@ async def test_deploy_execute_clean_run_to_review() -> None:
     outcome = await handler.handle(job)
     assert isinstance(outcome, Success)
     assert outcome.result.get("status") == "verified"
-    assert len(projects.transitions) == 1
-    assert projects.transitions[0][1] == Phase.DEPLOY_EXECUTE
-    assert projects.transitions[0][2] == Phase.DEPLOY_REVIEW
+    assert (await _phase_of(projects, job)) is Phase.DEPLOY_REVIEW
     # Enqueued deploy.demo for Phase 6
     enqueued = list(jobs._jobs.values())
     assert any(j.kind == "deploy.demo" for j in enqueued)
@@ -190,10 +102,11 @@ async def test_deploy_execute_clean_run_to_review() -> None:
 
 @pytest.mark.asyncio
 async def test_deploy_execute_failure_pauses_to_review_triage() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_execute(InMemoryLedgerRepository(None))
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
-    client = FakeAzureClient(fail_at_step=DeployStep.APPLY, failure_type="policy_denial")
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_EXECUTE)
+    client = FaultyCloudClient(fail_at=DeployStep.APPLY, failure=RuntimeError("policy_denial"))
     spec = _sample_spec()
     consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
 
@@ -207,7 +120,7 @@ async def test_deploy_execute_failure_pauses_to_review_triage() -> None:
         consent_provider=lambda _pid: consent,
     )
 
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -221,18 +134,18 @@ async def test_deploy_execute_failure_pauses_to_review_triage() -> None:
     outcome = await handler.handle(job)
     assert isinstance(outcome, Failure)
     # Transition to DEPLOY_REVIEW for triage
-    assert len(projects.transitions) == 1
-    assert projects.transitions[0][2] == Phase.DEPLOY_REVIEW
+    assert (await _phase_of(projects, job)) is Phase.DEPLOY_REVIEW
     enqueued = list(jobs._jobs.values())
     assert any(j.kind == "deploy.triage" for j in enqueued)
 
 
 @pytest.mark.asyncio
 async def test_deploy_execute_edge_cases() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_execute(InMemoryLedgerRepository(None))
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
-    client = FakeAzureClient()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_EXECUTE)
+    client = FaultyCloudClient()
     spec = _sample_spec()
     consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
 
@@ -246,7 +159,7 @@ async def test_deploy_execute_edge_cases() -> None:
         spec_provider=lambda _pid: spec,
         consent_provider=lambda _pid: consent,
     )
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     wrong_job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -292,7 +205,7 @@ async def test_deploy_execute_edge_cases() -> None:
     assert isinstance(await handler_no_consent.handle(job), Failure)
 
     # Verification failure
-    client_verify_fail = FakeAzureClient(fail_at_step=DeployStep.VERIFY)
+    client_verify_fail = FaultyCloudClient(degrade_at_verify=True)
     handler_verify_fail = DeployExecuteHandler(
         ledger=ledger,
         jobs=jobs,
@@ -309,9 +222,9 @@ async def test_deploy_execute_edge_cases() -> None:
 @pytest.mark.asyncio
 async def test_deploy_execute_skips_transition_without_transition_method() -> None:
     """Success path with projects=object() covers hasattr False at line 107."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_execute(InMemoryLedgerRepository(None))
     jobs = FakeJobRepository()
-    client = FakeAzureClient()
+    client = FaultyCloudClient()
     spec = _sample_spec()
     consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
 
@@ -346,9 +259,9 @@ async def test_deploy_execute_skips_transition_without_transition_method() -> No
 @pytest.mark.asyncio
 async def test_deploy_execute_failure_skips_transition_without_transition_method() -> None:
     """Failure path with projects=object() covers hasattr False at line 150."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_execute(InMemoryLedgerRepository(None))
     jobs = FakeJobRepository()
-    client = FakeAzureClient(fail_at_step=DeployStep.APPLY, failure_type="policy_denial")
+    client = FaultyCloudClient(fail_at=DeployStep.APPLY, failure=RuntimeError("policy_denial"))
     spec = _sample_spec()
     consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
 
