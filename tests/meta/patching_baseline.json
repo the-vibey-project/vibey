@@ -1119,11 +1119,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/notify/test_publishers.py": {
-    "setattr": 11,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/qwenloop/test_cli.py": {
     "setattr": 121,
     "patch": 0,

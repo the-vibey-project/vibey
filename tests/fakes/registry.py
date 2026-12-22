@@ -46,6 +46,7 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
+from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.success import Success
@@ -168,6 +169,9 @@ from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecre
 from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
+from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
+    AddressResolverInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
     CloudClientSelectorInterface,
 )
@@ -183,8 +187,14 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
+    PinnedConnectionFactoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
+    SocketConnectorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
@@ -258,6 +268,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=ProcessGroupKillerInterface, build=RecordingProcessGroupKiller),
     FakeRegistration(port=UrlOpenerInterface, build=InMemoryHttpServer),
     FakeRegistration(port=OllamaTransportInterface, build=lambda: ScriptedOllamaTransport({})),
+    FakeRegistration(port=AddressResolverInterface, build=StaticResolver),
+    FakeRegistration(port=PinnedConnectionFactoryInterface, build=InMemoryPinnedConnections),
+    FakeRegistration(port=SocketConnectorInterface, build=InMemoryRedis),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -300,6 +313,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AddressResolverInterface,
+    PinnedConnectionFactoryInterface,
+    SocketConnectorInterface,
     UrlOpenerInterface,
     OllamaTransportInterface,
     ExecutableLocatorInterface,
