@@ -48,7 +48,7 @@ from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
 )
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
-pytestmark = pytest.mark.system
+pytestmark = [pytest.mark.system, pytest.mark.integration]
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 START = datetime.now(UTC)
 

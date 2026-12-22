@@ -42,6 +42,8 @@ from vibey.cli.engine.services.interfaces.project_target_interface import Projec
 from vibey.cli.engine.services.project_target import ProjectTarget
 from vibey.domain.engine.models.event_kind import EventKind
 
+pytestmark = pytest.mark.integration
+
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 
 ENGINE_KEYS = {

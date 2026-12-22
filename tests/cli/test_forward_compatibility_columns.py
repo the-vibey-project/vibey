@@ -12,6 +12,8 @@ from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
 from vibey.domain.engine.models.wrong_phase import WrongPhase
 
+pytestmark = pytest.mark.integration
+
 runner = CliRunner()
 
 

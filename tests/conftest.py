@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Root test configuration — per-worker database via PostgreSQL template pattern.
 
-Session startup creates ``vibey_test_template`` (migrated once, reused across
+A session that selected an ``integration`` test creates ``vibey_test_template`` (migrated once, reused across
 sessions; ``VIBEY_TEST_TEMPLATE_DB`` renames it) and clones it into
 ``vibey_test_<worker_id>`` for this process.
 ``VIBEY_TEST_DATABASE_URL`` is repointed so every downstream fixture and test
@@ -78,90 +78,153 @@ _MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 # would otherwise leak schema into each other's clones. Name it per checkout
 # with VIBEY_TEST_TEMPLATE_DB; the default is the name it has always had.
 _TEMPLATE_DB = os.environ.get("VIBEY_TEST_TEMPLATE_DB", "vibey_test_template")
-_BASE_DSN: str | None = None
 _ROLES = TestDatabaseRoles.from_environ(os.environ)
-# This process's hold on its database (tests/db_reaper.py): taken before the database
-# exists, released after it is dropped. A killed session's hold ends with its connection,
-# which is how the reaper tells a leaked database from one in use. The database's mark names
-# this process too, so a hold that ends while the process lives gives nothing away.
-_HOLD: TestDatabaseHold | None = None
-# The reap of other, dead sessions' databases, run beside this session by its controller.
-_REAP: BackgroundReap | None = None
 
 
-def _resolve_base_dsn() -> str:
-    return os.environ.get(
-        "_VIBEY_TEST_BASE_DSN",
-        os.environ.get(
-            "VIBEY_TEST_DATABASE_URL",
-            f"postgresql://{getpass.getuser()}@localhost:5432/vibey_test",
-        ),
-    )
+class WorkerDatabase:
+    """This process's own database: built only when a selected test needs one (#400)."""
 
+    def __init__(self) -> None:
+        self._base_dsn: str | None = None
+        # The hold on the database (tests/db_reaper.py): taken before the database exists,
+        # released after it is dropped. A killed session's hold ends with its connection,
+        # which is how the reaper tells a leaked database from one in use. The database's mark
+        # names this process too, so a hold that ends while the process lives gives nothing away.
+        self._hold: TestDatabaseHold | None = None
+        # The reap of other, dead sessions' databases, run beside this session.
+        self._reap: BackgroundReap | None = None
+        # Drawn once per process, so setup and teardown name the same database; the
+        # pid says whose it was if a crashed run leaves it behind.
+        self._local_run_id = f"{os.getpid()}_{os.urandom(4).hex()}"
 
-def _replace_dbname(dsn: str, dbname: str) -> str:
-    base, _ = dsn.rsplit("/", 1)
-    return f"{base}/{dbname}"
+    @staticmethod
+    def resolve_base_dsn() -> str:
+        return os.environ.get(
+            "_VIBEY_TEST_BASE_DSN",
+            os.environ.get(
+                "VIBEY_TEST_DATABASE_URL",
+                f"postgresql://{getpass.getuser()}@localhost:5432/vibey_test",
+            ),
+        )
 
+    @staticmethod
+    def replace_dbname(dsn: str, dbname: str) -> str:
+        base, _ = dsn.rsplit("/", 1)
+        return f"{base}/{dbname}"
 
-def _worker_id() -> str:
-    return os.environ.get("PYTEST_XDIST_WORKER", "main")
+    def setup(self) -> None:
+        """Clone this process's database and point the environment at it."""
+        base_dsn = self.resolve_base_dsn()
+        self._base_dsn = base_dsn
+        # Once per session (a serial run, or the first xdist worker -- the controller collects
+        # nothing, so it never gets here), clear what killed sessions left on this server. In
+        # the background, so no run waits for it; VIBEY_TEST_REAP=0 turns it off and
+        # VIBEY_TEST_REAP_LIMIT caps one session's drops.
+        first = os.environ.get("PYTEST_XDIST_WORKER", "gw0") == "gw0"
+        if first and os.environ.get("VIBEY_TEST_REAP", "1") != "0":
+            self._reap = BackgroundReap(
+                TestDatabaseReaper(base_dsn),
+                limit=int(os.environ.get("VIBEY_TEST_REAP_LIMIT", "200")),
+            )
+            self._reap.start()
+        worker_dsn = asyncio.run(self._setup(base_dsn))
+        os.environ["VIBEY_TEST_DATABASE_URL"] = worker_dsn
+        # Some integration tests exercise the application entry point directly, whose
+        # production settings are VIBEY_PG_URL (the application role) and
+        # VIBEY_PG_MIGRATE_URL (the owner). Point both at this process's isolated database
+        # so those tests cannot fall through to an unset configuration or a shared one.
+        # The owner's DSN is never exported: only `vibey migrate` reads VIBEY_PG_MIGRATE_URL,
+        # and the tests that run it set it for that one call.
+        app_dsn = _ROLES.app_dsn(worker_dsn)
+        os.environ["VIBEY_TEST_APP_DATABASE_URL"] = app_dsn
+        os.environ["VIBEY_PG_URL"] = app_dsn
 
+    def teardown(self) -> None:
+        """Drop the database if one was built, and report what the reaper did."""
+        if self._base_dsn is not None:
+            with contextlib.suppress(Exception):
+                asyncio.run(self._teardown(self._base_dsn))
+        if self._reap is not None:
+            report = self._reap.finish()
+            if report is not None and (report.dropped or report.errors):
+                print(report.line(), file=sys.stderr)
 
-# Drawn once per process, so _setup and _teardown name the same database; the
-# pid says whose it was if a crashed run leaves it behind.
-_LOCAL_RUN_ID = f"{os.getpid()}_{os.urandom(4).hex()}"
+    def _worker_db_name(self) -> str:
+        # xdist hands each worker a per-run id. A serial (-n 0) run gets none, and the old
+        # fixed fallback named every such process, in every checkout on the server,
+        # vibey_test_main_main -- which each run's startup terminated and dropped from under
+        # whichever run was using it.
+        worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+        run_id = os.environ.get("PYTEST_XDIST_TESTRUNUID") or self._local_run_id
+        return f"vibey_test_{worker}_{run_id}"
 
+    async def _setup(self, base_dsn: str) -> str:
+        """Create template (if needed) and per-worker clone; return worker DSN."""
+        admin_dsn = self.replace_dbname(base_dsn, "postgres")
+        wdb = self._worker_db_name()
 
-def _worker_db_name() -> str:
-    # xdist hands each worker a per-run id. A serial (-n 0) run and the xdist
-    # controller get none, and the old fixed fallback named every such process,
-    # in every checkout on the server, vibey_test_main_main -- which each run's
-    # startup terminated and dropped from under whichever run was using it.
-    run_id = os.environ.get("PYTEST_XDIST_TESTRUNUID") or _LOCAL_RUN_ID
-    return f"vibey_test_{_worker_id()}_{run_id}"
-
-
-async def _setup(base_dsn: str) -> str:
-    """Create template (if needed) and per-worker clone; return worker DSN."""
-    admin_dsn = _replace_dbname(base_dsn, "postgres")
-    wdb = _worker_db_name()
-
-    conn = await asyncpg.connect(admin_dsn)
-    try:
-        # Serialise template creation + clone so no process connects to the
-        # template while another clones from it.
-        await conn.execute("SELECT pg_advisory_lock(hashtext($1))", _TEMPLATE_DB)
+        conn = await asyncpg.connect(admin_dsn)
         try:
-            exists = await conn.fetchval(
-                "SELECT 1 FROM pg_database WHERE datname = $1",
-                _TEMPLATE_DB,
-            )
-            if not exists:
-                await conn.execute(f'CREATE DATABASE "{_TEMPLATE_DB}"')
-
-            tmpl_conn = await asyncpg.connect(
-                _replace_dbname(base_dsn, _TEMPLATE_DB),
-            )
+            # Serialise template creation + clone so no process connects to the
+            # template while another clones from it.
+            await conn.execute("SELECT pg_advisory_lock(hashtext($1))", _TEMPLATE_DB)
             try:
-                migrations = Migrator.discover_migrations(_MIGRATIONS_DIR)
-                await Migrator.apply_migrations(tmpl_conn, migrations)
-                # Roles are cluster-wide; grants live in the database, so the clone
-                # below inherits them from the template.
-                await _ROLES.ensure(conn)
-                await _ROLES.grant(tmpl_conn)
-            finally:
-                await tmpl_conn.close()
+                exists = await conn.fetchval(
+                    "SELECT 1 FROM pg_database WHERE datname = $1",
+                    _TEMPLATE_DB,
+                )
+                if not exists:
+                    await conn.execute(f'CREATE DATABASE "{_TEMPLATE_DB}"')
 
-            # The hold comes first, so this database never exists unheld while its session
-            # is alive. The mark names this process and machine, so a hold that ends while the
-            # process lives still gives nothing away: the reaper keeps the database until the
-            # process is gone.
-            mark = HoldMark.this_process().text()  # before anything exists, so it cannot fail after
-            global _HOLD
-            _HOLD = TestDatabaseHold(base_dsn, wdb)
-            _HOLD.start()
-            # Drop-if-exists handles crashed prior runs (AC-14).
+                tmpl_conn = await asyncpg.connect(
+                    self.replace_dbname(base_dsn, _TEMPLATE_DB),
+                )
+                try:
+                    migrations = Migrator.discover_migrations(_MIGRATIONS_DIR)
+                    await Migrator.apply_migrations(tmpl_conn, migrations)
+                    # Roles are cluster-wide; grants live in the database, so the clone
+                    # below inherits them from the template.
+                    await _ROLES.ensure(conn)
+                    await _ROLES.grant(tmpl_conn)
+                finally:
+                    await tmpl_conn.close()
+
+                # The hold comes first, so this database never exists unheld while its session
+                # is alive. The mark names this process and machine, so a hold that ends while the
+                # process lives still gives nothing away: the reaper keeps the database until the
+                # process is gone.
+                mark = (
+                    HoldMark.this_process().text()
+                )  # before anything exists, so it cannot fail after
+                self._hold = TestDatabaseHold(base_dsn, wdb)
+                self._hold.start()
+                # Drop-if-exists handles crashed prior runs (AC-14).
+                await conn.execute(
+                    "SELECT pg_terminate_backend(pid) "
+                    "FROM pg_stat_activity "
+                    "WHERE datname = $1 AND pid <> pg_backend_pid()",
+                    wdb,
+                )
+                await conn.execute(f'DROP DATABASE IF EXISTS "{wdb}"')
+                await conn.execute(
+                    f'CREATE DATABASE "{wdb}" TEMPLATE "{_TEMPLATE_DB}"',
+                )
+                await conn.execute(f"COMMENT ON DATABASE \"{wdb}\" IS '{mark}'")
+            finally:
+                await conn.execute(
+                    "SELECT pg_advisory_unlock(hashtext($1))",
+                    _TEMPLATE_DB,
+                )
+        finally:
+            await conn.close()
+
+        return self.replace_dbname(base_dsn, wdb)
+
+    async def _teardown(self, base_dsn: str) -> None:
+        wdb = self._worker_db_name()
+        admin_dsn = self.replace_dbname(base_dsn, "postgres")
+        conn = await asyncpg.connect(admin_dsn)
+        try:
             await conn.execute(
                 "SELECT pg_terminate_backend(pid) "
                 "FROM pg_stat_activity "
@@ -169,37 +232,13 @@ async def _setup(base_dsn: str) -> str:
                 wdb,
             )
             await conn.execute(f'DROP DATABASE IF EXISTS "{wdb}"')
-            await conn.execute(
-                f'CREATE DATABASE "{wdb}" TEMPLATE "{_TEMPLATE_DB}"',
-            )
-            await conn.execute(f"COMMENT ON DATABASE \"{wdb}\" IS '{mark}'")
         finally:
-            await conn.execute(
-                "SELECT pg_advisory_unlock(hashtext($1))",
-                _TEMPLATE_DB,
-            )
-    finally:
-        await conn.close()
-
-    return _replace_dbname(base_dsn, wdb)
+            await conn.close()
+            if self._hold is not None:
+                self._hold.release()
 
 
-async def _teardown(base_dsn: str) -> None:
-    wdb = _worker_db_name()
-    admin_dsn = _replace_dbname(base_dsn, "postgres")
-    conn = await asyncpg.connect(admin_dsn)
-    try:
-        await conn.execute(
-            "SELECT pg_terminate_backend(pid) "
-            "FROM pg_stat_activity "
-            "WHERE datname = $1 AND pid <> pg_backend_pid()",
-            wdb,
-        )
-        await conn.execute(f'DROP DATABASE IF EXISTS "{wdb}"')
-    finally:
-        await conn.close()
-        if _HOLD is not None:
-            _HOLD.release()
+WORKER_DATABASE = WorkerDatabase()
 
 
 # Where SIGUSR1 sends this process's stacks. Kept open for the life of the process: the
@@ -289,7 +328,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
     can connect (`XdistWorkerBudget`, above). Replaces the flat `--maxprocesses=8` addopts cap."""
     from xdist.plugin import pytest_xdist_auto_num_workers as cores
 
-    admin = _replace_dbname(_resolve_base_dsn(), "postgres")
+    admin = WorkerDatabase.replace_dbname(WorkerDatabase.resolve_base_dsn(), "postgres")
     return XdistWorkerBudget(admin, cores(config)).limit()
 
 
@@ -300,7 +339,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    global _BASE_DSN
     config.addinivalue_line(
         "markers",
         "real_acp_user_config: runs the real BootstrapSupport.acp_user_config, not the hermetic one",
@@ -308,7 +346,7 @@ def pytest_configure(config: pytest.Config) -> None:
     # Before any test module is imported, so that nothing this process starts, or snapshots, can
     # reach the repository whose hook started the suite (tests/support/git_environment.py).
     InheritedGitEnvironment(os.environ).remove()
-    # Early, so a hang in the database setup below is as legible as one in a test.
+    # Early, so a hang in the database setup is as legible as one in a test.
     _arm_stack_dump()
     # Typer reads this once, when typer.rich_utils is first imported, and a CliRunner(env=...)
     # sets it only for the length of one call. Whichever test in a worker rendered help or an
@@ -317,29 +355,19 @@ def pytest_configure(config: pytest.Config) -> None:
     # and broke plain substring checks on --help. Set it for the whole process instead, in
     # every worker, before any test can import it.
     os.environ.setdefault("_TYPER_FORCE_DISABLE_TERMINAL", "1")
-    _BASE_DSN = _resolve_base_dsn()
-    os.environ["_VIBEY_TEST_BASE_DSN"] = _BASE_DSN
-    # Once per session (the controller, or a serial run; never each xdist worker), clear
-    # what killed sessions left on this server. In the background, so no run waits for it;
-    # VIBEY_TEST_REAP=0 turns it off and VIBEY_TEST_REAP_LIMIT caps one session's drops.
-    global _REAP
-    if "PYTEST_XDIST_WORKER" not in os.environ and os.environ.get("VIBEY_TEST_REAP", "1") != "0":
-        _REAP = BackgroundReap(
-            TestDatabaseReaper(_BASE_DSN), limit=int(os.environ.get("VIBEY_TEST_REAP_LIMIT", "200"))
-        )
-        _REAP.start()
-    worker_dsn = asyncio.run(_setup(_BASE_DSN))
-    os.environ["VIBEY_TEST_DATABASE_URL"] = worker_dsn
-    # Some integration tests exercise the application entry point directly, whose
-    # production settings are VIBEY_PG_URL (the application role) and
-    # VIBEY_PG_MIGRATE_URL (the owner). Point both at this worker's isolated database
-    # so those tests cannot fall through to an unset configuration or a shared one.
-    # The owner's DSN is never exported: only `vibey migrate` reads VIBEY_PG_MIGRATE_URL,
-    # and the tests that run it set it for that one call.
-    app_dsn = _ROLES.app_dsn(worker_dsn)
-    os.environ["VIBEY_TEST_APP_DATABASE_URL"] = app_dsn
-    os.environ["VIBEY_PG_URL"] = app_dsn
+    # Nothing is connected here (#400). The base DSN is recorded for the workers this process
+    # starts, and no ambient application DSN survives: a run that builds no database must not
+    # leave a test pointed at the developer's own.
+    os.environ["_VIBEY_TEST_BASE_DSN"] = WorkerDatabase.resolve_base_dsn()
+    os.environ.pop("VIBEY_PG_URL", None)
     os.environ.pop("VIBEY_PG_MIGRATE_URL", None)
+
+
+# Module-level: pytest resolves conftest hooks by name at module scope (as
+# src/vibey_tools/gh/test/conftest.py:32-33 says).
+def pytest_collection_finish(session: pytest.Session) -> None:
+    if any(item.get_closest_marker("integration") is not None for item in session.items):
+        WORKER_DATABASE.setup()
 
 
 @pytest.fixture
@@ -622,10 +650,4 @@ def _no_container_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    if _BASE_DSN is not None:
-        with contextlib.suppress(Exception):
-            asyncio.run(_teardown(_BASE_DSN))
-    if _REAP is not None:
-        report = _REAP.finish()
-        if report is not None and (report.dropped or report.errors):
-            print(report.line(), file=sys.stderr)
+    WORKER_DATABASE.teardown()

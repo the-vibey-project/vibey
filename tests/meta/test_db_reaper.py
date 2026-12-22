@@ -293,6 +293,7 @@ def test_a_session_started_beside_this_one_under_a_shared_ancestor_is_seen() -> 
 # --- the reaper against the real server -----------------------------------------------------
 
 
+@pytest.mark.integration
 def test_a_marked_database_no_session_holds_is_dropped(staging: _Staging) -> None:
     name = staging.create(_worker_name(), marked=True)
     report = staging.reap(running=True)
@@ -300,6 +301,7 @@ def test_a_marked_database_no_session_holds_is_dropped(staging: _Staging) -> Non
     assert not staging.exists(name)
 
 
+@pytest.mark.integration
 def test_a_database_a_live_session_holds_is_kept(staging: _Staging) -> None:
     name = _worker_name()
     hold = TestDatabaseHold(_base_dsn(), name)
@@ -314,6 +316,7 @@ def test_a_database_a_live_session_holds_is_kept(staging: _Staging) -> None:
     assert staging.reap(running=False).dropped == [name]  # type: ignore[attr-defined]
 
 
+@pytest.mark.integration
 def test_an_unmarked_database_is_kept_until_no_other_session_runs(staging: _Staging) -> None:
     name = staging.create(_worker_name(), marked=False)
     assert staging.reap(running=True).dropped == []  # type: ignore[attr-defined]
@@ -321,6 +324,7 @@ def test_an_unmarked_database_is_kept_until_no_other_session_runs(staging: _Stag
     assert staging.reap(running=False).dropped == [name]  # type: ignore[attr-defined]
 
 
+@pytest.mark.integration
 def test_a_database_with_an_open_connection_is_kept(staging: _Staging) -> None:
     name = staging.create(_worker_name(), marked=True)
     base, _ = _base_dsn().rsplit("/", 1)
@@ -339,18 +343,21 @@ def test_a_database_with_an_open_connection_is_kept(staging: _Staging) -> None:
     assert staging.exists(name)
 
 
+@pytest.mark.integration
 def test_a_serial_runs_database_is_kept_while_its_creator_lives(staging: _Staging) -> None:
     name = staging.create(f"vibeyreap_test_main_{os.getpid()}_{os.urandom(4).hex()}", marked=True)
     assert staging.reap(running=False, alive=True).dropped == []  # type: ignore[attr-defined]
     assert staging.reap(running=False, alive=False).dropped == [name]  # type: ignore[attr-defined]
 
 
+@pytest.mark.integration
 def test_a_dry_run_names_what_would_go_and_drops_nothing(staging: _Staging) -> None:
     name = staging.create(_worker_name(), marked=True)
     assert staging.reap(running=False, dry_run=True).dropped == [name]  # type: ignore[attr-defined]
     assert staging.exists(name)
 
 
+@pytest.mark.integration
 def test_the_limit_caps_one_runs_drops(staging: _Staging) -> None:
     for _ in range(3):
         staging.create(_worker_name(), marked=True)
@@ -359,12 +366,14 @@ def test_the_limit_caps_one_runs_drops(staging: _Staging) -> None:
     assert report.kept == {"over this run's limit": 1}  # type: ignore[attr-defined]
 
 
+@pytest.mark.integration
 def test_a_name_outside_the_pattern_is_never_a_candidate(staging: _Staging) -> None:
     name = staging.create(f"vibeyreap_test_template_{uuid.uuid4().hex[:8]}", marked=True)
     assert staging.reap(running=False).dropped == []  # type: ignore[attr-defined]
     assert staging.exists(name)
 
 
+@pytest.mark.integration
 def test_a_database_whose_creator_lives_here_is_kept_whatever_its_lock_says(
     staging: _Staging,
 ) -> None:
@@ -375,6 +384,7 @@ def test_a_database_whose_creator_lives_here_is_kept_whatever_its_lock_says(
     assert report.kept == {f"kept: its creator, pid {os.getpid()}, is alive": 1}
 
 
+@pytest.mark.integration
 def test_a_database_whose_creator_has_exited_is_dropped(staging: _Staging) -> None:
     """(b) The mark names a process that has exited, and its lock is free."""
     child = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -384,6 +394,7 @@ def test_a_database_whose_creator_has_exited_is_dropped(staging: _Staging) -> No
     assert staging.reap(running=True, alive=pid_alive).dropped == [name]
 
 
+@pytest.mark.integration
 def test_a_mark_from_another_machine_follows_the_lock_alone(staging: _Staging) -> None:
     """(c) The pid is alive here, but it was issued on another machine, so it names nothing."""
     name = staging.create(
@@ -392,6 +403,7 @@ def test_a_mark_from_another_machine_follows_the_lock_alone(staging: _Staging) -
     assert staging.reap(running=True, alive=pid_alive).dropped == [name]
 
 
+@pytest.mark.integration
 def test_the_first_mark_follows_the_lock_alone(staging: _Staging) -> None:
     """(d) A v1 mark names no process: held, it is kept; released, it is dropped."""
     name = _worker_name()
@@ -405,6 +417,7 @@ def test_the_first_mark_follows_the_lock_alone(staging: _Staging) -> None:
     assert staging.reap(running=True, alive=True).dropped == [name]
 
 
+@pytest.mark.integration
 def test_a_hold_that_ends_while_its_session_lives_gives_nothing_away(staging: _Staging) -> None:
     """(e) The incident of 2026-09-24: a session's hold ended while the session still ran, and
     another session's reaper dropped its databases. Now the mark keeps them."""
@@ -421,12 +434,14 @@ def test_a_hold_that_ends_while_its_session_lives_gives_nothing_away(staging: _S
     assert staging.exists(name)
 
 
+@pytest.mark.integration
 def test_a_pid_too_large_for_os_kill_in_a_name_never_stops_the_reap(staging: _Staging) -> None:
     """A name's pid past 2**31-1 would overflow os.kill; it names no process instead."""
     name = staging.create("vibeyreap_test_main_99999999999_abcdef12", marked=True)
     assert staging.reap(running=True, alive=pid_alive).dropped == [name]
 
 
+@pytest.mark.integration
 def test_a_database_whose_mark_cannot_be_read_is_kept(staging: _Staging) -> None:
     name = staging.create(_worker_name(), mark="vibey-test-hold:v2 pid=unknown host=nowhere")
     report = staging.reap(running=False)
@@ -438,6 +453,7 @@ def test_a_database_whose_mark_cannot_be_read_is_kept(staging: _Staging) -> None
 # --- the harness -------------------------------------------------------------------------
 
 
+@pytest.mark.integration
 def test_this_sessions_own_database_is_marked_and_held() -> None:
     """conftest.py took the hold before creating this worker's database, and marked it with
     this process, on this machine, as its creator."""
@@ -466,6 +482,7 @@ def test_this_sessions_own_database_is_marked_and_held() -> None:
     assert not free, "a live session's database must be held"
 
 
+@pytest.mark.integration
 def test_a_test_that_patches_asyncio_sleep_never_reaches_the_hold() -> None:
     """The worker's `--wait-for-project` test patches `asyncio.sleep` through
     `vibey.cli.engine.controllers.main.asyncio`, which is the module itself, to create a project. The hold's
