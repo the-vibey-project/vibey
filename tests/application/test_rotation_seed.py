@@ -7,10 +7,10 @@ from uuid import UUID, uuid4
 
 from tests.application.fakes import make_job
 from tests.application.test_wind_down import (
-    _FakeLedgerReader,
     _ledger_events,
     _RecordingLedgerWriter,
 )
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.services.rotation_seed_service import RotationSeedService
 from vibey.domain.engine.models.engine_id import EngineId
 
@@ -23,7 +23,9 @@ def _job(project_id: UUID, assigned: str | None):  # type: ignore[no-untyped-def
 def _service(project_id: UUID, *, question_text: str = "cap retries at 5?"):  # type: ignore[no-untyped-def]
     writer = _RecordingLedgerWriter()
     events = _ledger_events(project_id, question_text=question_text)
-    service = RotationSeedService(ledger=_FakeLedgerReader(events), write_ledger=writer)
+    service = RotationSeedService(
+        ledger=InMemoryLedgerRepository(stored=events), write_ledger=writer
+    )
     return service, writer
 
 
@@ -87,7 +89,7 @@ async def test_only_this_cycles_build_events_are_handed_off(tmp_path: Path) -> N
     other_cycle = replace(events[0], cycle=2, seq=99)
     writer = _RecordingLedgerWriter()
     service = RotationSeedService(
-        ledger=_FakeLedgerReader((*events, other_cycle)), write_ledger=writer
+        ledger=InMemoryLedgerRepository(stored=(*events, other_cycle)), write_ledger=writer
     )
 
     seed = await service.seed(

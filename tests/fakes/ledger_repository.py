@@ -72,13 +72,36 @@ class InMemoryLedgerRepository:
     """Per-project, append-only lists of events. ``_events`` is the event table: the
     machine reads it directly, the way it reads PostgreSQL's ``event`` rows. ``projects``
     is the project table: a test adds the projects it writes to, as it would insert a
-    ``project`` row."""
+    ``project`` row. ``projects=None`` is for a test with no project table to mirror, and
+    accepts any project. ``stored`` are rows already on the ledger (one a newer vibey
+    wrote, or a damaged one), read back exactly as given."""
 
-    def __init__(self, projects: Iterable[UUID] = ()) -> None:
-        self.projects: set[UUID] = set(projects)
+    def __init__(
+        self, projects: Iterable[UUID] | None = (), *, stored: Iterable[LedgerEvent] = ()
+    ) -> None:
+        self._any_project = projects is None
+        self.projects: set[UUID] = set(projects or ())
         self._events: dict[UUID, list[LedgerEvent]] = {}
+        self._appended: list[LedgerEvent] = []
+        self._failure: BaseException | None = None
+        for event in stored:
+            self.projects.add(event.project_id)
+            self._events.setdefault(event.project_id, []).append(event)
+            self._appended.append(event)
+
+    @property
+    def events(self) -> tuple[LedgerEvent, ...]:
+        """Every project's events, in the order they reached the ledger."""
+        return tuple(self._copy(event) for event in self._appended)
+
+    def fail_next_append(self, exc: BaseException) -> None:
+        """The next ``append`` raises ``exc`` and stores nothing."""
+        self._failure = exc
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
+        if self._failure is not None:
+            failure, self._failure = self._failure, None
+            raise failure
         # ConnectionEventAppender.append: redact, then digest what will be stored --
         # never the draft's own digest, which was taken before redaction.
         payload = CredentialRedactor.redact_payload(draft.payload)
@@ -89,7 +112,7 @@ class InMemoryLedgerRepository:
         # PostgreSQL then casts the argument (`$11::jsonb`) before append_event's body
         # runs, so jsonb's refusals come before the foreign key's; none claims a seq.
         self._as_jsonb(stored)
-        if draft.project_id not in self.projects:
+        if not self._any_project and draft.project_id not in self.projects:
             raise asyncpg.ForeignKeyViolationError(
                 'insert or update on table "event_seq" violates foreign key constraint '
                 '"event_seq_project_id_fkey"'
@@ -104,7 +127,7 @@ class InMemoryLedgerRepository:
             # append_event: the per-project `event_seq` counter, 1 first, one per append.
             # A failed append rolls the counter back with its transaction and no event
             # is ever removed, so the counter is always the number of events plus one.
-            seq=len(rows) + 1,
+            seq=max((row.seq for row in rows), default=0) + 1,
             kind=draft.kind,
             engine_id=draft.engine_id,
             job_id=draft.job_id,
@@ -120,6 +143,7 @@ class InMemoryLedgerRepository:
             digest=digest,
         )
         rows.append(event)
+        self._appended.append(event)
         # append reads the row back; the caller gets a copy, never the stored event.
         return self._copy(event)
 

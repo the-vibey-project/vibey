@@ -18,18 +18,18 @@ from vibey.domain.engine.services.interfaces.delivery_correlation_interface impo
 )
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_review_ledger_interface import (
     PostgresReviewLedgerInterface,
-)
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
 )
 
 
 class PostgresReviewLedger(PostgresReviewLedgerInterface):
     def __init__(
         self,
-        ledger: PostgresLedgerRepository,
+        ledger: PostgresLedgerRepositoryInterface,
         *,
         phase: Phase = Phase.REVIEW,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),

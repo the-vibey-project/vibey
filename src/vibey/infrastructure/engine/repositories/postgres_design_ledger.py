@@ -17,15 +17,15 @@ from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDra
 from vibey.infrastructure.engine.repositories.interfaces.postgres_design_ledger_interface import (
     PostgresDesignLedgerInterface,
 )
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
 )
 
 
 class PostgresDesignLedger(PostgresDesignLedgerInterface):
     def __init__(
         self,
-        ledger: PostgresLedgerRepository,
+        ledger: PostgresLedgerRepositoryInterface,
         *,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
     ) -> None:

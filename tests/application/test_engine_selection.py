@@ -14,6 +14,8 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.engine_failover_reaction import EngineFailoverReaction
 from vibey.application.engine.contracts.engine_probe_outcome import EngineProbeOutcome
@@ -1162,14 +1164,13 @@ async def test_the_selecting_provider_satisfies_the_engine_provider_protocol() -
 # ── SpendMeteringLedger: per-job spend, by the brake's own rule (#209) ──────────
 
 
-class _RecordingLedger:
-    def __init__(self, *, fail: bool = False) -> None:
+class _ForwardedCalls:
+    """What the meter passed on, including events the real view would not ledger."""
+
+    def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
-        self._fail = fail
 
     async def record(self, **kwargs: object) -> None:
-        if self._fail:
-            raise RuntimeError("ledger append failed")
         self.calls.append(kwargs)
 
 
@@ -1192,7 +1193,7 @@ async def _record(ledger: BuildLedgerInterface, event: EngineEvent, **overrides:
 
 
 async def test_the_meter_forwards_every_event_unchanged_and_in_order() -> None:
-    inner = _RecordingLedger()
+    inner = _ForwardedCalls()
     meter = SpendMeteringLedger(inner)
     events = [
         _engine_event("SessionSeeded", seed_digest="x"),
@@ -1236,7 +1237,7 @@ async def test_the_meter_forwards_every_event_unchanged_and_in_order() -> None:
 
 
 async def test_the_meter_sums_spend_by_the_one_ledger_spend_rule() -> None:
-    meter = SpendMeteringLedger(_RecordingLedger())
+    meter = SpendMeteringLedger(LedgerViews.build(InMemoryLedgerRepository(None)))
 
     for event in (
         _engine_event("TurnCompleted", cost_usd=0.25),
@@ -1256,7 +1257,7 @@ async def test_the_meter_sums_spend_by_the_one_ledger_spend_rule() -> None:
 async def test_the_meter_records_cost_spend_telemetry() -> None:
     project_id = uuid4()
     metrics = TelemetryMetrics()
-    meter = SpendMeteringLedger(_RecordingLedger(), metrics=metrics)
+    meter = SpendMeteringLedger(LedgerViews.build(InMemoryLedgerRepository(None)), metrics=metrics)
 
     await meter.record(
         project_id=project_id,
@@ -1271,7 +1272,9 @@ async def test_the_meter_records_cost_spend_telemetry() -> None:
 
 
 async def test_the_meter_never_counts_an_event_the_ledger_refused() -> None:
-    meter = SpendMeteringLedger(_RecordingLedger(fail=True))
+    ledger = InMemoryLedgerRepository(None)
+    ledger.fail_next_append(RuntimeError("ledger append failed"))
+    meter = SpendMeteringLedger(LedgerViews.build(ledger))
 
     with pytest.raises(RuntimeError, match="append failed"):
         await _record(meter, _engine_event("TurnCompleted", cost_usd=1.0))
@@ -1287,7 +1290,9 @@ async def test_the_meters_spend_rule_is_a_constructor_argument() -> None:
         def spend_of_payload(self, kind: str, payload: object) -> PhaseSpend | None:
             return PhaseSpend(dollars=1.5)
 
-    meter = SpendMeteringLedger(_RecordingLedger(), spend_rule=FlatRule())
+    meter = SpendMeteringLedger(
+        LedgerViews.build(InMemoryLedgerRepository(None)), spend_rule=FlatRule()
+    )
 
     await _record(meter, _engine_event("SessionSeeded"))
 

@@ -12,6 +12,8 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
+from tests.fakes.ledger import InMemoryHandoffStore
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.stop_summary import StopSummary
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
@@ -19,7 +21,6 @@ from vibey.application.engine.services.engine_health_service import EngineHealth
 from vibey.application.engine.services.engine_selector import EngineSelector
 from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
 from vibey.application.engine.services.wind_down_orchestrator import WindDownOrchestrator
-from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
@@ -95,23 +96,6 @@ def _ledger_events(project_id: UUID, *, question_text: str) -> tuple[LedgerEvent
     )
 
 
-class _FakeLedgerReader:
-    def __init__(self, events: tuple[LedgerEvent, ...]) -> None:
-        self._events = events
-
-    async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return self._events
-
-
-class _FakeHandoffStore:
-    def __init__(self) -> None:
-        self.envelopes: list[HandoffEnvelope] = []
-
-    async def record(self, envelope: HandoffEnvelope) -> UUID:
-        self.envelopes.append(envelope)
-        return envelope.handoff_id
-
-
 class _RecordingLedgerWriter:
     def __init__(self) -> None:
         self.calls: list[tuple[int, Path]] = []
@@ -136,7 +120,7 @@ async def _orchestrator(
     *,
     tracer: TelemetryTracer | None = None,
     metrics: TelemetryMetrics | None = None,
-) -> tuple[WindDownOrchestrator, _FakeHandoffStore, FakeJobRepository, _RecordingLedgerWriter]:
+) -> tuple[WindDownOrchestrator, InMemoryHandoffStore, FakeJobRepository, _RecordingLedgerWriter]:
     health_repo = FakeEngineHealthRepository()
     for engine_id in (EngineId.CLAUDELOOP, EngineId.CODEXLOOP):
         await health_repo.upsert(_healthy_record(project_id, engine_id))
@@ -145,11 +129,11 @@ async def _orchestrator(
         cursor_repository=FakeRotationCursorRepository(),
         descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
-    handoffs = _FakeHandoffStore()
+    handoffs = InMemoryHandoffStore()
     jobs = FakeJobRepository()
     writer = _RecordingLedgerWriter()
     orchestrator = WindDownOrchestrator(
-        ledger=_FakeLedgerReader(events),
+        ledger=InMemoryLedgerRepository(stored=events),
         handoff_service=RotationHandoffService(selector),
         handoffs=handoffs,
         jobs=jobs,
@@ -406,7 +390,7 @@ def _given_event(project_id: UUID, seq: int, job_id: UUID, digests: object) -> L
 
 async def _wind_down_with(
     tmp_path: Path, project_id: UUID, extra: tuple[LedgerEvent, ...], job: object
-) -> tuple[object, FakeJobRepository, _FakeHandoffStore]:
+) -> tuple[object, FakeJobRepository, InMemoryHandoffStore]:
     events = _ledger_events(project_id, question_text="cap retries at 5?") + extra
     orchestrator, handoffs, jobs, _ = await _orchestrator(project_id, events)
     outcome = await orchestrator.execute(
