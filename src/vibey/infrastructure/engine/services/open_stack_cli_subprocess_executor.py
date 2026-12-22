@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from collections.abc import Iterable
 from pathlib import PurePath
 
@@ -35,16 +36,20 @@ class OpenStackCliSubprocessExecutor(OpenStackCliSubprocessExecutorInterface):
     async def execute(self, argv: tuple[str, ...]) -> CommandResult:
         if not argv or PurePath(argv[0]).name != "openstack":
             raise ValueError(f"the openstack executor runs openstack only, not {argv[:1]!r}")
-        process = await asyncio.create_subprocess_exec(
-            *argv,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=self._environment.build(),
-        )
-        try:
-            stdout, stderr = await process.communicate()
-        except asyncio.CancelledError:
-            process.terminate()
-            await process.wait()
-            raise
-        return CommandResult(process.returncode or 0, stdout.decode(), stderr.decode())
+        # `openstack` reads clouds.yaml and secure.yaml from its working directory before the
+        # operator's own, so it gets an empty private one, never wherever the worker stands.
+        with tempfile.TemporaryDirectory(prefix="vibey-openstack-") as directory:
+            process = await asyncio.create_subprocess_exec(
+                *argv,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=self._environment.build(),
+                cwd=directory,
+            )
+            try:
+                stdout, stderr = await process.communicate()
+            except asyncio.CancelledError:
+                process.terminate()
+                await process.wait()
+                raise
+            return CommandResult(process.returncode or 0, stdout.decode(), stderr.decode())

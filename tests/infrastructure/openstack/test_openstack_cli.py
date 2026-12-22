@@ -3,6 +3,7 @@
 the executor seam."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -393,3 +394,18 @@ def test_the_adapter_satisfies_the_cloud_port() -> None:
     assert OpenStackCliAdapter.PROVIDER == "openstack"
     assert OpenStackCliAdapter.PREFLIGHT_ARGV == PREFLIGHT
     assert "openstack token issue" in OpenStackCliAdapter.LOGIN_HINT
+
+
+async def test_a_consent_for_one_region_is_refused_in_another() -> None:
+    approved = _spec()
+    moved = replace(approved, target_scope=replace(approved.target_scope, region="RegionTwo"))
+    consent = _consent(approved)
+    executor = _ScriptedExecutor()
+    adapter = OpenStackCliAdapter(executor=executor)
+
+    with pytest.raises(MutationNotAuthorizedError):
+        await adapter.execute_plan(moved, consent)
+    with pytest.raises(MutationNotAuthorizedError):
+        await adapter.delete_resource(moved.target_scope, "spec-os-1", consent)
+
+    assert executor.calls == []

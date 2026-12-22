@@ -75,3 +75,19 @@ async def test_a_cancelled_call_terminates_and_reaps_its_process(tmp_path: Path)
 
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
+
+
+async def test_a_clouds_yaml_in_the_workers_directory_is_never_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The CLI searches its working directory for clouds.yaml before the operator's own, so a
+    file written into a project could point the login somewhere else."""
+    command = _script(tmp_path, "pwd; ls -A")
+    (tmp_path / "clouds.yaml").write_text("clouds: {}")
+    monkeypatch.chdir(tmp_path)
+
+    result = await OpenStackCliSubprocessExecutor().execute((command,))
+
+    [directory] = result.stdout.splitlines()  # an empty directory: nothing but `pwd`
+    assert Path(directory).resolve() != tmp_path.resolve()
+    assert not Path(directory).exists()

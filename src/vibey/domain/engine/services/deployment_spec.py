@@ -58,6 +58,7 @@ class DeploymentSpec(DeploymentSpecInterface):
             ("subscription_id", t.subscription_id),
             ("resource_group", t.resource_group),
             ("environment", t.environment),
+            ("region", t.region),
         ):
             if ":" in value:
                 errors.append(f"{name} must not contain ':'")
