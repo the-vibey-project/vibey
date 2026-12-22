@@ -6,6 +6,6 @@
 # zizmor audits this repository's .github/ only: the managed templates under src/vibey/infrastructure/gh/templates/workflows/ and the gh tenant's rendered copy under .github/workflows/ are not audited directly (the repository root's rendered copies of the same templates are).
 
 [zizmor]
-count = 64
+count = 63
 version = "1.32.0"
-measured = "2026-12-19"
+measured = "2026-12-22"

@@ -2689,3 +2689,16 @@ def test_the_fallback_refuses_a_lane_it_can_no_longer_copy():
     with pytest.raises(ValueError, match="has no 'name: Sovereign diff review'"):
         Action.with_sovereign_fallback(workflow)
     assert Action.with_sovereign_fallback("jobs:\n  gate:\n") == "jobs:\n  gate:\n"
+
+
+@pytest.mark.parametrize("job", ["review-sovereign", "review-sovereign-fallback"])
+def test_a_local_lane_leaves_no_token_on_disk_and_can_still_fetch_a_large_diff(tmp_path, job):
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs[job]["steps"]
+    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    diff = next(s for s in steps if s.get("id") == "diff")
+
+    assert checkout["with"]["persist-credentials"] is False
+    fetches = [line for line in diff["run"].splitlines() if " fetch " in line]
+    assert fetches and all('"${as_job[@]}"' in line for line in fetches)
+    assert "credential.helper=!gh auth git-credential" in diff["run"]

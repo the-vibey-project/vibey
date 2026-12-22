@@ -477,6 +477,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: automation
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -547,10 +548,12 @@ jobs:
           base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
           # The evaluated head, never whatever the head is now: the diff is of that head.
           head_sha="$HEAD_SHA"
-          git -C automation fetch --quiet origin "$base_sha" "$head_sha"
+          # The checkout keeps no token on disk; only these fetches are handed the job's.
+          as_job=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
+          git -C automation "${as_job[@]}" fetch --quiet origin "$base_sha" "$head_sha"
           if ! merge_base=$(git -C automation merge-base "$base_sha" "$head_sha" 2>/dev/null); then
             # The trusted checkout is shallow; deepen until the histories connect.
-            git -C automation fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation fetch --quiet --deepen=2000 origin
+            git -C automation "${as_job[@]}" fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation "${as_job[@]}" fetch --quiet --deepen=2000 origin
             merge_base=$(git -C automation merge-base "$base_sha" "$head_sha")
           fi
           git -C automation diff "$merge_base" "$head_sha" > "${RUNNER_TEMP}/pr.diff"
@@ -2709,6 +2712,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: automation
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -2779,10 +2783,12 @@ jobs:
           base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
           # The evaluated head, never whatever the head is now: the diff is of that head.
           head_sha="$HEAD_SHA"
-          git -C automation fetch --quiet origin "$base_sha" "$head_sha"
+          # The checkout keeps no token on disk; only these fetches are handed the job's.
+          as_job=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
+          git -C automation "${as_job[@]}" fetch --quiet origin "$base_sha" "$head_sha"
           if ! merge_base=$(git -C automation merge-base "$base_sha" "$head_sha" 2>/dev/null); then
             # The trusted checkout is shallow; deepen until the histories connect.
-            git -C automation fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation fetch --quiet --deepen=2000 origin
+            git -C automation "${as_job[@]}" fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation "${as_job[@]}" fetch --quiet --deepen=2000 origin
             merge_base=$(git -C automation merge-base "$base_sha" "$head_sha")
           fi
           git -C automation diff "$merge_base" "$head_sha" > "${RUNNER_TEMP}/pr.diff"
