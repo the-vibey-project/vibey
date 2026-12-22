@@ -1,11 +1,15 @@
 # Changelog
 
 Every release of the vibey engine, newest first. The engine publishes to PyPI as
-[`vibey-engine`](https://pypi.org/project/vibey-engine/) and the apps as `krypton-app`
-([ADR-0069](docs/architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md));
-earlier releases were published as `vibey`. Releases are tagged `vibey-v<version>`
-(`vibey-v0.1.0` through `vibey-v0.4.0` exist). Headings carry the release commit's date, and
+[`vibey-engine`](https://pypi.org/project/vibey-engine/); earlier releases were published as
+`vibey`. Releases are tagged `vibey-v<version>`. Headings carry the release commit's date, and
 0.2.0 through 0.6.0 were reconstructed from the release commits on 2026-09-15 (ADR-0028).
+
+**Version numbers below 1.0 have been used twice.** The entries from 0.3.0 to 0.8.0 dated August
+and September 2026 belong to the first numbering. The count later reached 4.6.0 and was restarted
+at 0.3.0 on 2026-11-13, so the tags that exist today, `vibey-v0.1.0` through `vibey-v0.4.0`, do not
+all name the releases described under the same numbers here: `vibey-v0.3.0` and `vibey-v0.4.0`
+were cut in November 2026, and no tags remain for 0.5.0 to 0.8.0.
 
 The design behind these releases is written up as a research paper —
 [PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf) ·
