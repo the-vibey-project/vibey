@@ -76,6 +76,7 @@ jobs:
       sovereign_lane: ${{ steps.lane.outputs.sovereign_lane }}
       sovereign_carries: ${{ steps.lane.outputs.sovereign_carries }}
       sovereign_whole: ${{ steps.lane.outputs.sovereign_whole }}
+      sovereign_fallback: ${{ steps.lane.outputs.sovereign_fallback }}
       human_reason: ${{ steps.lane.outputs.human_reason }}
       human_retry: ${{ steps.lane.outputs.human_retry }}
       # The same decision in `vibey.infrastructure.gh.services.review_outcome`'s closed vocabulary, for the gate's
@@ -250,6 +251,9 @@ jobs:
           ENABLED: __VIBEY_GH_FALLBACK_ENABLED__
           TRUSTED_ONLY: __VIBEY_GH_FALLBACK_TRUSTED_ONLY__
           PR_AF_DEFAULT: __VIBEY_GH_PR_AF_DEFAULT__
+          PAID_FIRST: __VIBEY_GH_PAID_FIRST__
+          PAID_CREDENTIAL: __VIBEY_GH_PAID_CREDENTIAL__
+          PAID_TRUSTED_ONLY: __VIBEY_GH_PAID_TRUSTED_ONLY__
           READY: ${{ steps.sovereign.outputs.ready }}
           PROBE_REASON: ${{ steps.sovereign.outputs.reason }}
           TRUSTED: ${{ steps.evaluate.outputs.trusted }}
@@ -301,6 +305,21 @@ jobs:
             fi
             lane=$whole
           fi
+          # The paid reviewer asked first (`[pr_automation] paid_review_first`): where it
+          # will run for this head and has its credential, the local lane is not offered.
+          # On a subscription token it runs only for a trusted author's head in this
+          # repository, so every other head keeps the local lane.
+          fallback=false
+          if [ "$PAID_FIRST" = true ] && [ "$PAID_CREDENTIAL" = true ]; then
+            if [ "$PAID_TRUSTED_ONLY" != true ] ||
+              { [ "$TRUSTED" = true ] && [ "$HEAD_REPO" = "$REPO" ]; }; then
+              # The lane set aside here runs after the paid review if that gives no verdict.
+              fallback=$lane
+              lane=false
+              carries=false
+              lane_code=paid_first
+            fi
+          fi
           if [ "$PAID_REVIEW" != true ]; then
             decision=none
             [ "$whole" != true ] || decision=sovereign_whole
@@ -321,6 +340,7 @@ jobs:
             echo "sovereign_lane=$lane"
             echo "sovereign_carries=$carries"
             echo "sovereign_whole=$whole"
+            echo "sovereign_fallback=$fallback"
             echo "human_reason=$human_reason"
             echo "human_retry=$human_retry"
             echo "lane_decision=$decision"
@@ -457,6 +477,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: automation
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
@@ -527,10 +548,12 @@ jobs:
           base_sha=$(gh pr view "$PR" --repo "$REPO" --json baseRefOid -q .baseRefOid)
           # The evaluated head, never whatever the head is now: the diff is of that head.
           head_sha="$HEAD_SHA"
-          git -C automation fetch --quiet origin "$base_sha" "$head_sha"
+          # The checkout keeps no token on disk; only these fetches are handed the job's.
+          as_job=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
+          git -C automation "${as_job[@]}" fetch --quiet origin "$base_sha" "$head_sha"
           if ! merge_base=$(git -C automation merge-base "$base_sha" "$head_sha" 2>/dev/null); then
             # The trusted checkout is shallow; deepen until the histories connect.
-            git -C automation fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation fetch --quiet --deepen=2000 origin
+            git -C automation "${as_job[@]}" fetch --quiet --unshallow origin 2>/dev/null ||               git -C automation "${as_job[@]}" fetch --quiet --deepen=2000 origin
             merge_base=$(git -C automation merge-base "$base_sha" "$head_sha")
           fi
           git -C automation diff "$merge_base" "$head_sha" > "${RUNNER_TEMP}/pr.diff"
@@ -1131,9 +1154,13 @@ jobs:
       # The API's own refusal, when it refused: "the paid review was refused by the API:
       # <what it said>". The gate reports it instead of a bare job result.
       refusal: ${{ steps.why.outputs.refusal }}
+      why_code: ${{ steps.why.outputs.why_code }}
       # Why the answer was not a verdict (a failure with no finding, or a placeholder
       # summary), empty for a real one. Such an answer is retried, never judged.
       incomplete: ${{ steps.result.outputs.incomplete }}
+      # Whether the model returned an answer at all, however the later steps fared. An
+      # answer that could not be saved is not the same thing as no answer.
+      answered: ${{ steps.answer.outputs.answered }}
     steps:
       # Decided before the model runs, because it chooses the schema the model is held
       # to, and decided ONCE, so the schema, the prompt and the composition cannot disagree.
@@ -1165,6 +1192,21 @@ jobs:
           ref: ${{ needs.evaluate.outputs.head_sha }}
           path: target
           persist-credentials: false
+      # The reviewer reads files and runs nothing, so a checkout alone never tells it which
+      # lines moved. Written outside target/, where the pull request cannot place it. A diff
+      # that cannot be fetched fails the job: no verdict, rather than a review of nothing.
+      - name: Write the change under review
+        id: diff
+        if: steps.half.outputs.half == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ needs.evaluate.outputs.base_ref }}
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/compare/${BASE_REF}...${HEAD_SHA}" \
+            -H "Accept: application/vnd.github.v3.diff" > change.diff
       - name: Create credential-free Claude git context
         run: |
           set -euo pipefail
@@ -1353,14 +1395,23 @@ jobs:
             A heading, file, or keyword by itself is never proof of completeness. Flag
             vague, stale, circular, implementation-first, unexplained, or missing content.
 
-            When trusted=${{ needs.evaluate.outputs.trusted }} is false, additionally
-            review correctness, security, data-loss risk, architecture boundaries, test
-            quality, and maintainability. Use the installed skills. When the diff touches
+            ${{ steps.half.outputs.half == 'full' && 'Also review correctness, security, data-loss risk, architecture boundaries, test quality, and maintainability of the change. Read change.diff, the exact diff of this head against its base: nothing else reviews its code.' || '' }}
+            Use the installed skills. When the diff touches
             docs/paper.md, apply the reviewer rubric of the journal-publishability-criteria
             skill and report each unmet criterion as a finding. Post precise inline
             comments for actionable findings. Return pass=true only when every required
             boolean is true and there are zero actionable findings. Do not approve, merge,
             push, edit, or resolve comments.
+      # Recorded straight after the model call, before anything that can fail: an answer
+      # that is later lost is not the same thing as no answer, and no weaker reviewer may
+      # stand in for it.
+      - name: Record whether the model answered
+        id: answer
+        if: always()
+        env:
+          STRUCTURED: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          if [ -n "$STRUCTURED" ]; then echo "answered=true" >> "$GITHUB_OUTPUT"; fi
       - name: Remove credential-free Claude git context
         if: always()
         run: |
@@ -1482,6 +1533,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -1970,6 +2029,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -2547,6 +2614,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -2637,6 +2712,7 @@ jobs:
           REASON: ${{ needs.evaluate.outputs.reason }}
           REVIEW_PASSED: ${{ needs.review.outputs.passed }}
           REVIEW_RESULT: ${{ needs.review.result }}
+          REVIEW_ANSWERED: ${{ needs.review.outputs.answered }}
           REVIEW_HALF: ${{ needs.review.outputs.half }}
           REVIEW_HALVES: ${{ needs.review.outputs.halves }}
           PAID_MODEL: __VIBEY_GH_MODEL__
@@ -2646,6 +2722,7 @@ jobs:
           SOVEREIGN_RESULT: ${{ needs.review-sovereign.result }}
           SOVEREIGN_REASON: ${{ needs.review-sovereign.outputs.reason }}
           REVIEW_REFUSAL: ${{ needs.review.outputs.refusal }}
+          REVIEW_WHY: ${{ needs.review.outputs.why_code }}
           REVIEW_INCOMPLETE: ${{ needs.review.outputs.incomplete }}
           REPAIR_REFUSAL: ${{ needs.repair.outputs.refusal }}
           PAID_REVIEW: __VIBEY_GH_PAID_REVIEW__
@@ -2676,6 +2753,8 @@ jobs:
           PR_AF_LOCAL_NOTE: ' pr-af, on a local model, found nothing blocking; a local model may block the gate but does not pass it alone, so the verdict above is the fallback.'
         run: |
           set -euo pipefail
+          # A paid answer was lost: no local pass stands in for it.
+          [ "${REVIEW_ANSWERED:-}${REVIEW_PASSED}${REVIEW_INCOMPLETE:-}" != true ] || SOVEREIGN_PASSED=
           conclusion=failure
           title="PR review: ${STATE}"
           summary="${REASON}."
@@ -2693,6 +2772,7 @@ jobs:
           # A paid call the API refused says so, in its own words, wherever it is read.
           review_said="review job: ${REVIEW_RESULT}"
           [ -z "$REVIEW_REFUSAL" ] || review_said="$REVIEW_REFUSAL"
+          [ -z "${REVIEW_WHY:-}" ] || advice="See the review job log, then rerun."
           [ -z "$REVIEW_INCOMPLETE" ] || review_said="not a verdict (${REVIEW_INCOMPLETE}); reviewed again, within the attempt bound"
           if [ "$STATE" = repair ] && [ -n "$REPAIR_REFUSAL" ]; then
             summary="${summary} ${REPAIR_REFUSAL}."
@@ -2710,12 +2790,8 @@ jobs:
               summary="${summary} ${no_paid_repair}."
             fi
           fi
-          # `$REASON` comes from the evaluation, which only ever describes the SCANS. Once
-          # scans are green it reads "all scans and applicable reviews passed" — true of
-          # the scans, and actively misleading beside a failing conclusion the review
-          # caused. A reader then hunts for a source defect that does not exist. So when
-          # the outcome is decided by the review rather than the scans, the gate reports
-          # the review's outcome instead, and distinguishes findings from no verdict at all.
+          # `$REASON` describes only the SCANS. Where the review decides the outcome, the gate
+          # reports the review's instead, and tells findings apart from no verdict at all.
           if [ "$PAID_REVIEW" != true ] && { [ "$STATE" = ready ] || [ "$STATE" = review ]; }; then
             # No paid review is declared (8.b), so the sovereign lane's whole review is the
             # only automated verdict there can be. Where it did not run, or ran and gave
@@ -2841,9 +2917,9 @@ jobs:
                   summary="Scans passed for this exact head. The primary exact-head review returned no verdict (${review_said}), and the LOCAL FALLBACK model (${SOVEREIGN_MODEL}) declined WITHOUT reporting any finding — which is what it does when the diff is too large to see in full. This is a limit of the fallback reviewer on a change of this size, not a defect claim about the change. Rerun once the primary reviewer is available, or split the pull request."
                 else
                   code=paid_review_no_verdict
-                  [ -z "$REVIEW_REFUSAL" ] || code=paid_review_refused
+                  [ -z "$REVIEW_REFUSAL" ] || code=${REVIEW_WHY:-paid_review_refused}
                   title="PR review: review incomplete"
-                  summary="Scans passed for this exact head, but the exact-head review returned no verdict (${review_said}) and no local fallback verdict was produced either. This is an infrastructure or operator failure rather than a defect in the pull request. Check the review job log for API credit balance, credentials, or model availability, then rerun."
+                  summary="Scans passed for this exact head, but the exact-head review returned no verdict (${review_said}) and no local fallback verdict was produced either. This is an infrastructure or operator failure rather than a defect in the pull request. ${advice:-Check the review job log for API credit balance, credentials, or model availability, then rerun.}"
                 fi
                 ;;
             esac

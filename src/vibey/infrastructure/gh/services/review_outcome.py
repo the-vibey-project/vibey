@@ -100,6 +100,8 @@ class ReviewOutcome(ReviewOutcomeInterface):
 
     UNTRUSTED_AUTHOR = "untrusted_author"
 
+    PAID_FIRST = "paid_first"
+
     LANE_DISABLED = "lane_disabled"
 
     LANE_NOT_READY = "lane_not_ready"
@@ -139,6 +141,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
     RECORD_FAILED = "record_failed"
 
     PAID_REVIEW_REFUSED = "paid_review_refused"
+    PAID_REVIEW_NO_ANSWER = "paid_review_no_answer"
 
     PAID_REVIEW_NO_VERDICT = "paid_review_no_verdict"
 
@@ -156,6 +159,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
         PAID_LANE_DECLARED_OFF: "the work needs a paid lane, and none is declared (8.b)",
         FORK_HEAD: "the head is in a fork, which never reaches the self-hosted sovereign runner",
         UNTRUSTED_AUTHOR: "the author is not trusted, and the sovereign lane reviews trusted authors only",
+        PAID_FIRST: "the repository asks the paid reviewer first, and its credential is defined",
         LANE_DISABLED: "the sovereign lane is switched off ([pr_automation.fallback] enabled = false)",
         LANE_NOT_READY: "the sovereign runner's heartbeat was missing or stale",
         GATE_NOT_REACHED: "the evaluation ran, but the run ended before the gate recorded an outcome",
@@ -176,6 +180,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
         ANSWER_UNUSABLE: "the model's answer was not a verdict at all",
         RECORD_FAILED: "a verdict was produced but could not be recorded as the review",
         PAID_REVIEW_REFUSED: "the paid review call was refused, and no fallback verdict stood in",
+        PAID_REVIEW_NO_ANSWER: "the paid reviewer ran but gave no answer, and no fallback stood in",
         PAID_REVIEW_NO_VERDICT: "the paid review returned no verdict, and no fallback verdict stood in",
         JOB_FAILED: "the review job failed before any reason could be named",
         UNKNOWN: "a reason was expected and none could be read",

@@ -2,7 +2,7 @@
 description: "The documentation home: what vibey is, who it is for, the one-command install, how to let another LLM drive it, and where to go next."
 ---
 
-# vibey — open-source orchestration for AI coding agents
+# AI coding agents stall without a person. vibey keeps them going
 
 AI coding agents can write the code. Getting it delivered still takes a person:
 re-prompting an agent that lost the thread, re-explaining everything after a crash,
