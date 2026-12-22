@@ -29,6 +29,8 @@ from vibey.infrastructure.engine.services.unsupported_topology import Unsupporte
 
 class AzCliClientAdapter(AzCliClientAdapterInterface):
     PROVIDER: ClassVar[str] = "azure"  # the only cloud this adapter may act on
+    PREFLIGHT_ARGV: ClassVar[tuple[str, ...]] = ("az", "account", "show", "-o", "none")
+    LOGIN_HINT: ClassVar[str] = "a logged-in Azure CLI: run `az login` first"
 
     def __init__(
         self,
@@ -43,6 +45,15 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
     def executor(self) -> CommandExecutorInterface:
         """What every `az` call goes through."""
         return self._executor
+
+    async def preflight(self) -> bool:
+        """Whether `az` is installed and logged in, asked before a worker is trusted to real
+        infrastructure. A missing binary reaches here as an OSError and means not ready."""
+        try:
+            result = await self._executor.execute(self.PREFLIGHT_ARGV)
+        except OSError:
+            return False
+        return result.returncode == 0
 
     async def _az_json(self, *args: str) -> Any:
         argv = ("az", *args, "-o", "json")

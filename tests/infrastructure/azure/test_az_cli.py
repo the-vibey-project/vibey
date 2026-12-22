@@ -401,3 +401,40 @@ async def test_the_provider_is_checked_before_consent() -> None:
         await adapter.delete_resource(foreign.target_scope, "res-1", stale)
 
     assert executor.calls == []
+
+
+class _OneAnswer:
+    """A CommandExecutor that answers every argv with one scripted result, or raises it."""
+
+    def __init__(self, answer: CommandResult | BaseException) -> None:
+        self.answer = answer
+        self.calls: list[tuple[str, ...]] = []
+
+    async def execute(self, argv: tuple[str, ...]) -> CommandResult:
+        self.calls.append(argv)
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
+
+
+def test_az_preflight_is_declared_on_the_adapter() -> None:
+    assert AzCliClientAdapter.PROVIDER == "azure"
+    assert AzCliClientAdapter.PREFLIGHT_ARGV == ("az", "account", "show", "-o", "none")
+    assert AzCliClientAdapter.LOGIN_HINT == "a logged-in Azure CLI: run `az login` first"
+
+
+@pytest.mark.parametrize(
+    ("answer", "ready"),
+    [
+        (CommandResult(0, "", ""), True),
+        (CommandResult(1, "", "Please run 'az login' to setup account."), False),
+        (FileNotFoundError(2, "No such file or directory", "az"), False),
+    ],
+)
+async def test_az_preflight_is_ready_only_when_the_account_shows(
+    answer: CommandResult | BaseException, ready: bool
+) -> None:
+    executor = _OneAnswer(answer)
+
+    assert await AzCliClientAdapter(executor=executor).preflight() is ready
+    assert executor.calls == [("az", "account", "show", "-o", "none")]
