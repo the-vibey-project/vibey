@@ -16,6 +16,9 @@ from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.book_stack_docs_adapter_interface import (
     BookStackDocsAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 
 
 class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
@@ -26,14 +29,14 @@ class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
         token_id: str,
         token_secret: str,
         book_id: int = 1,
-        opener: object | None = None,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         self._url = url.rstrip("/")
         self._token_id = token_id
         self._token_secret = token_secret
         self._book_id = book_id
-        self._opener = opener if opener is not None else urllib.request.urlopen
+        self._opener = opener
         self._timeout = timeout
 
     def _headers(self) -> dict[str, str]:
@@ -56,7 +59,7 @@ class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
             f"{self._url}/api/pages", data=payload, headers=self._headers(), method="POST"
         )
         try:
-            with self._opener(req, timeout=self._timeout) as resp:  # type: ignore[operator]
+            with self._opener(req, timeout=self._timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"BookStack API error {exc.code}: {exc.reason}") from exc
@@ -76,7 +79,7 @@ class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
             method="PUT",
         )
         try:
-            with self._opener(req, timeout=self._timeout) as resp:  # type: ignore[operator]
+            with self._opener(req, timeout=self._timeout) as resp:
                 resp.read()
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"BookStack API error {exc.code}: {exc.reason}") from exc

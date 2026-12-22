@@ -14,12 +14,14 @@ import asyncio
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
 
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.kannel_sms_adapter_interface import (
     KannelSmsAdapterInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
 )
 
 
@@ -31,7 +33,7 @@ class KannelSmsAdapter(KannelSmsAdapterInterface, SmsPortInterface):
         username: str,
         password: str,
         sender: str = "vibey",
-        opener: Any = urllib.request.urlopen,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         if timeout <= 0:

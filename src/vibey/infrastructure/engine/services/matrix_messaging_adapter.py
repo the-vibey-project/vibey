@@ -19,6 +19,9 @@ from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.services.interfaces.matrix_messaging_adapter_interface import (
     MatrixMessagingAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
+)
 
 
 class MatrixMessagingAdapter(MatrixMessagingAdapterInterface, MessagingPortInterface):
@@ -27,12 +30,12 @@ class MatrixMessagingAdapter(MatrixMessagingAdapterInterface, MessagingPortInter
         *,
         url: str,
         token: str,
-        opener: object | None = None,
+        opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
         self._url = url.rstrip("/")
         self._token = token
-        self._opener = opener if opener is not None else urllib.request.urlopen
+        self._opener = opener
         self._timeout = timeout
 
     async def send_message(self, channel_id: str, message: str) -> None:
@@ -55,7 +58,7 @@ class MatrixMessagingAdapter(MatrixMessagingAdapterInterface, MessagingPortInter
             method="PUT",
         )
         try:
-            with self._opener(req, timeout=self._timeout) as resp:  # type: ignore[operator]
+            with self._opener(req, timeout=self._timeout) as resp:
                 resp.read()
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Matrix API error {exc.code}: {exc.reason}") from exc
