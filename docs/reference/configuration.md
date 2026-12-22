@@ -2153,7 +2153,39 @@ Settings every sovereign surface adapter shares.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. |
+| `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
+
+The keys below are validated and stored for the queued surface lanes. Nothing reads them
+yet, so changing one has no effect today. The number of lanes per surface and the write
+prefetch are deliberately not keys: both are 1.
+
+| Field | Type | Default | Allowed |
+|---|---|---|---|
+| `transport` | string | `"direct"` | `direct` or `queue` |
+| `read_timeout_seconds` | integer | `5` | 1 to 300 |
+| `write_timeout_seconds` | integer | `30` | 1 to 3600 |
+| `operation_timeout_seconds` | integer | `60` | 1 to 3600; not below `adapter_timeout_seconds` |
+| `send_start_by_seconds` | integer | `86400` | 60 to 2592000 |
+| `sends_await_outcome` | boolean | `false` | |
+| `delivery_limit` | integer | `5` | 1 to 100 |
+| `consumer_timeout_seconds` | integer | `900` | at least 60, and at least `operation_timeout_seconds` x (retries + 1) + the sum of `retry_backoff_seconds` + 60 |
+| `retry_backoff_seconds` | list of integers | `[1, 5, 30]` | up to 10 entries, each 0 to 3600 |
+| `read_prefetch` | integer | `64` | 1 to 1024 |
+| `read_max_length` | integer | `10000` | at least 1 |
+| `write_max_length` | integer | `100000` | at least 1 |
+| `inline_max_bytes` | integer | `8388608` | 1024 to 15728640 |
+| `reconcile_interval_seconds` | integer | `30` | at least 1 |
+| `dead_drain_batch` | integer | `100` | 1 to 10000 |
+| `standby_poll_seconds` | integer | `5` | at least 1 |
+| `drain_grace_seconds` | integer | `30` | at least 0 |
+
+`[surfaces.cache]`, the in-process memo in front of the cache surface:
+
+| Field | Type | Default | Allowed |
+|---|---|---|---|
+| `memo` | boolean | `true` | |
+| `memo_max_entries` | integer | `10000` | 0 to 1000000; 0 disables the memo |
+| `memo_max_value_bytes` | integer | `65536` | at least 0 |
 
 ```toml
 [surfaces]
