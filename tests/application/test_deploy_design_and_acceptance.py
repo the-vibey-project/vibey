@@ -1,8 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -12,6 +11,10 @@ from tests.application.fakes import (
     FakeJobRepository,
     make_job,
 )
+from tests.fakes.deploy import InMemoryDeploymentStateStore
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.models.failure import Failure
@@ -23,66 +26,29 @@ from vibey.application.engine.services.deploy_interview_handler import DeployInt
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.deploy_config import DeployConfig
-from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
-from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
 from vibey.domain.engine.models.topology_config import TopologyConfig
 from vibey.domain.engine.models.verification_contract import VerificationContract
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
-from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.job import Job
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeDeployLedger:
-    def __init__(self) -> None:
-        self.events: list[LedgerEvent] = []
-
-    async def all_for_project(self, project_id: UUID) -> Sequence[LedgerEvent]:
-        return [e for e in self.events if e.project_id == project_id]
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        seq = len(self.events) + 1
-        self.events.append(
-            LedgerEvent(
-                event_id=uuid4(),
-                project_id=project_id,
-                cycle=cycle,
-                phase=Phase.DEPLOY_DESIGN,
-                seq=seq,
-                kind=kind,
-                engine_id=EngineId.CLAUDELOOP,
-                job_id=job_id,
-                causation_id=None,
-                correlation_id=uuid4(),
-                provenance=Provenance.TRUSTED,
-                produced_at=NOW,
-                payload=dict(payload),
-                digest=Ledger.digest_event(payload),
-            )
-        )
+async def _project_in(projects: InMemoryProjectRepository, phase: Phase) -> UUID:
+    record = await projects.create("demo", Path("/repo/demo"), max_cycles=3, config={})
+    await projects.transition(record.project_id, expected=Phase.INTAKE, to=phase)
+    return record.project_id
 
 
-class FakeProjectTransitioner:
-    def __init__(self) -> None:
-        self.transitions: list[tuple[UUID, Phase, Phase]] = []
-
-    async def transition(
-        self, project_id: UUID, *, expected: Phase, to: Phase, cycle: int | None = None
-    ) -> Any:
-        self.transitions.append((project_id, expected, to))
+async def _phase_of(projects: InMemoryProjectRepository, job: Job) -> Phase:
+    record = await projects.get(job.project_id)
+    assert record is not None
+    return record.phase
 
 
 def _valid_spec() -> DeploymentSpec:
@@ -133,7 +99,7 @@ def _valid_spec() -> DeploymentSpec:
 
 @pytest.mark.asyncio
 async def test_deploy_interview_handler_flow() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     clock = FakeClock(NOW)
 
@@ -164,12 +130,14 @@ async def test_deploy_interview_handler_flow() -> None:
 
     outcome2 = await handler.handle(job)
     assert isinstance(outcome2, Success)
-    assert any(e.kind == EventKind.ANSWER_GIVEN for e in ledger.events)
+    assert any(
+        e.kind == EventKind.ANSWER_GIVEN for e in await ledger.all_for_project(job.project_id)
+    )
 
 
 @pytest.mark.asyncio
 async def test_deploy_synthesize_handler() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     clock = FakeClock(NOW)
 
     handler = DeploySynthesizeHandler(ledger=ledger, clock=clock)
@@ -187,15 +155,18 @@ async def test_deploy_synthesize_handler() -> None:
     outcome = await handler.handle(job)
     assert isinstance(outcome, Success)
     assert outcome.result.get("status") == "synthesized"
-    assert any(e.kind == EventKind.ARTIFACT_PRODUCED for e in ledger.events)
+    assert any(
+        e.kind == EventKind.ARTIFACT_PRODUCED for e in await ledger.all_for_project(job.project_id)
+    )
 
 
 @pytest.mark.asyncio
 async def test_deploy_acceptance_handler_success() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_DESIGN)
     clock = FakeClock(NOW)
 
     spec = _valid_spec()
@@ -207,7 +178,7 @@ async def test_deploy_acceptance_handler_success() -> None:
         clock=clock,
         spec_provider=lambda _pid: spec,
     )
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -234,9 +205,7 @@ async def test_deploy_acceptance_handler_success() -> None:
     outcome2 = await handler.handle(job)
     assert isinstance(outcome2, Success)
     assert outcome2.result.get("verdict") == "accepted"
-    assert len(projects.transitions) == 1
-    assert projects.transitions[0][1] == Phase.DEPLOY_DESIGN
-    assert projects.transitions[0][2] == Phase.DEPLOY_EXECUTE
+    assert (await _phase_of(projects, job)) is Phase.DEPLOY_EXECUTE
     assert len(jobs._jobs) == 1
     enqueued_job = next(iter(jobs._jobs.values()))
     assert enqueued_job.kind == "deploy.execute"
@@ -244,10 +213,11 @@ async def test_deploy_acceptance_handler_success() -> None:
 
 @pytest.mark.asyncio
 async def test_deploy_acceptance_handler_rejections() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_DESIGN)
     clock = FakeClock(NOW)
 
     handler = DeployAcceptanceHandler(
@@ -258,7 +228,7 @@ async def test_deploy_acceptance_handler_rejections() -> None:
         clock=clock,
         spec_provider=lambda _pid: None,
     )
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -295,10 +265,11 @@ async def test_deploy_acceptance_handler_rejections() -> None:
 
 @pytest.mark.asyncio
 async def test_deploy_handlers_edge_cases() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_DESIGN)
     clock = FakeClock(NOW)
 
     # Wrong kinds
@@ -323,7 +294,7 @@ async def test_deploy_handlers_edge_cases() -> None:
         spec_provider=lambda _pid: invalid_spec,
     )
 
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     wrong_job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -342,7 +313,7 @@ async def test_deploy_handlers_edge_cases() -> None:
 @pytest.mark.asyncio
 async def test_deploy_acceptance_skips_transition_without_transition_method() -> None:
     """When projects is a plain object without transition, the handler still succeeds."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     clock = FakeClock(NOW)
@@ -387,7 +358,7 @@ async def test_deploy_acceptance_skips_transition_without_transition_method() ->
 @pytest.mark.asyncio
 async def test_deploy_interview_reparks_when_gate_unanswered() -> None:
     """Covers deploy_design_handler.py line 45: gate.answer is None re-parks."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     clock = FakeClock(NOW)
 
@@ -412,10 +383,11 @@ async def test_deploy_interview_reparks_when_gate_unanswered() -> None:
 @pytest.mark.asyncio
 async def test_deploy_acceptance_reparks_when_gate_unanswered() -> None:
     """Covers deploy_acceptance_handler.py line 58: gate.answer is None re-parks."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_DESIGN)
     clock = FakeClock(NOW)
 
     handler = DeployAcceptanceHandler(
@@ -426,7 +398,7 @@ async def test_deploy_acceptance_reparks_when_gate_unanswered() -> None:
         clock=clock,
         spec_provider=lambda _pid: _valid_spec(),
     )
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -446,10 +418,11 @@ async def test_deploy_acceptance_reparks_when_gate_unanswered() -> None:
 @pytest.mark.asyncio
 async def test_deploy_acceptance_invalid_spec_returns_failure() -> None:
     """Covers deploy_acceptance_handler.py line 83: invalid spec validation."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    projects = FakeProjectTransitioner()
+    projects = InMemoryProjectRepository()
+    project_id = await _project_in(projects, Phase.DEPLOY_DESIGN)
     clock = FakeClock(NOW)
 
     invalid_spec = DeploymentSpec(
@@ -470,7 +443,7 @@ async def test_deploy_acceptance_invalid_spec_returns_failure() -> None:
         clock=clock,
         spec_provider=lambda _pid: invalid_spec,
     )
-    base_job = make_job(uuid4())
+    base_job = make_job(project_id)
     job = base_job.__class__(
         **{
             k: getattr(base_job, k)
@@ -499,7 +472,7 @@ async def test_deploy_interview_with_jobs_enqueues_synthesize() -> None:
 
     from tests.application.fakes import FakeJobRepository
 
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=FakeClock(NOW), jobs=jobs)
@@ -526,7 +499,11 @@ async def test_deploy_synthesize_with_jobs_enqueues_spec() -> None:
     from tests.application.fakes import FakeJobRepository
 
     jobs = FakeJobRepository()
-    handler = DeploySynthesizeHandler(ledger=FakeDeployLedger(), clock=FakeClock(NOW), jobs=jobs)
+    handler = DeploySynthesizeHandler(
+        ledger=LedgerViews.deploy_design(InMemoryLedgerRepository(None)),
+        clock=FakeClock(NOW),
+        jobs=jobs,
+    )
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
 
     outcome = await handler.handle(job)
@@ -537,51 +514,16 @@ async def test_deploy_synthesize_with_jobs_enqueues_spec() -> None:
     assert spec_jobs[0].phase is Phase.DEPLOY_DESIGN
 
 
-class FakeSpecStore:
-    def __init__(self) -> None:
-        self.saved: list[object] = []
-
-    async def save_spec(self, project_id, spec):  # type: ignore[no-untyped-def]
-        self.saved.append(spec)
-
-
-class FakeConsentStore:
-    def __init__(self) -> None:
-        self.saved: list[object] = []
-
-    async def save_consent(self, project_id, consent):  # type: ignore[no-untyped-def]
-        self.saved.append(consent)
-
-
 @pytest.mark.asyncio
 async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.models.ledger_event import LedgerEvent
-
     interview_answer = {"environment": "prod", "region": "westeurope", "sku": "dedicated"}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     payload = {"stage": "deploy_elicitation", "answer": interview_answer}
-    ledger.events.append(
-        LedgerEvent(
-            event_id=uuid4(),
-            project_id=job.project_id,
-            seq=1,
-            cycle=1,
-            phase=Phase.DEPLOY_DESIGN,
-            kind=EventKind.ANSWER_GIVEN,
-            engine_id=None,
-            job_id=uuid4(),
-            causation_id=None,
-            correlation_id=uuid4(),
-            provenance=Provenance.TRUSTED,
-            produced_at=datetime(2026, 8, 19, tzinfo=UTC),
-            payload=payload,
-            digest=Ledger.digest_event(payload),
-        )
-    )
-    store = FakeSpecStore()
+    await ledger.append_event(job.project_id, 1, uuid4(), EventKind.ANSWER_GIVEN, payload)
+    store = InMemoryDeploymentStateStore()
     handler = DeploySynthesizeHandler(
         ledger=ledger, clock=FakeClock(NOW), jobs=None, spec_store=store
     )
@@ -589,8 +531,8 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert len(store.saved) == 1
-    spec = store.saved[0]
+    assert len(store.saved_specs) == 1
+    spec = store.saved_specs[0]
     assert spec.target_scope.environment == "prod"
     assert spec.target_scope.region == "westeurope"
     assert spec.topology.sku == "dedicated"
@@ -601,38 +543,19 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
 async def test_synthesize_rejects_answers_that_produce_an_invalid_spec() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.models.ledger_event import LedgerEvent
-
     bad_answer = {"tenant_id": "   "}
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
     payload = {"stage": "deploy_elicitation", "answer": bad_answer}
-    ledger.events.append(
-        LedgerEvent(
-            event_id=uuid4(),
-            project_id=job.project_id,
-            seq=1,
-            cycle=1,
-            phase=Phase.DEPLOY_DESIGN,
-            kind=EventKind.ANSWER_GIVEN,
-            engine_id=None,
-            job_id=uuid4(),
-            causation_id=None,
-            correlation_id=uuid4(),
-            provenance=Provenance.TRUSTED,
-            produced_at=datetime(2026, 8, 19, tzinfo=UTC),
-            payload=payload,
-            digest=Ledger.digest_event(payload),
-        )
-    )
-    store = FakeSpecStore()
+    await ledger.append_event(job.project_id, 1, uuid4(), EventKind.ANSWER_GIVEN, payload)
+    store = InMemoryDeploymentStateStore()
     handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(NOW), spec_store=store)
 
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Failure)
     assert "invalid" in outcome.detail
-    assert store.saved == []
+    assert store.saved_specs == []
 
 
 @pytest.mark.asyncio
@@ -642,10 +565,10 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
     from tests.application.fakes import FakeJobRepository
 
     gates = FakeHumanGateRepository()
-    consent_store = FakeConsentStore()
+    consent_store = InMemoryDeploymentStateStore()
     spec = _valid_spec()
     handler = DeployAcceptanceHandler(
-        ledger=FakeDeployLedger(),
+        ledger=LedgerViews.deploy_design(InMemoryLedgerRepository(None)),
         gates=gates,
         jobs=FakeJobRepository(),
         projects=object(),
@@ -668,8 +591,8 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert len(consent_store.saved) == 1
-    consent = consent_store.saved[0]
+    assert len(consent_store.saved_consents) == 1
+    consent = consent_store.saved_consents[0]
     assert consent.target_scope_digest == spec.scope_digest()
     assert consent.matches_spec(spec) is True
 
@@ -678,44 +601,22 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
 async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None:
     from dataclasses import replace
 
-    from vibey.domain.engine.models.ledger_event import LedgerEvent
-
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
-    ledger = FakeDeployLedger()
-    for seq, payload in enumerate(
-        (
-            {"stage": "design_interview", "answer": {"unrelated": "x"}},
-            {"stage": "deploy_elicitation", "answer": "accept_defaults"},
-        ),
-        start=1,
+    ledger = LedgerViews.deploy_design(InMemoryLedgerRepository(None))
+    for payload in (
+        {"stage": "design_interview", "answer": {"unrelated": "x"}},
+        {"stage": "deploy_elicitation", "answer": "accept_defaults"},
     ):
-        ledger.events.append(
-            LedgerEvent(
-                event_id=uuid4(),
-                project_id=job.project_id,
-                seq=seq,
-                cycle=1,
-                phase=Phase.DEPLOY_DESIGN,
-                kind=EventKind.ANSWER_GIVEN,
-                engine_id=None,
-                job_id=uuid4(),
-                causation_id=None,
-                correlation_id=uuid4(),
-                provenance=Provenance.TRUSTED,
-                produced_at=datetime(2026, 8, 19, tzinfo=UTC),
-                payload=payload,
-                digest=Ledger.digest_event(payload),
-            )
-        )
-    store = FakeSpecStore()
+        await ledger.append_event(job.project_id, 1, uuid4(), EventKind.ANSWER_GIVEN, payload)
+    store = InMemoryDeploymentStateStore()
     handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(NOW), spec_store=store)
 
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert len(store.saved) == 1
+    assert len(store.saved_specs) == 1
     # neither event contributed answers, so the defaults stand
-    assert store.saved[0].target_scope.environment == "dev"
+    assert store.saved_specs[0].target_scope.environment == "dev"
 
 
 def test_the_default_spec_is_sovereign_and_valid() -> None:
@@ -764,15 +665,18 @@ def test_answers_cannot_switch_the_cloud() -> None:
 async def test_the_synthesize_handler_stamps_the_configured_target(
     deploy: DeployConfig | None, expected: tuple[str, str, str]
 ) -> None:
-    store = FakeSpecStore()
+    store = InMemoryDeploymentStateStore()
     handler = DeploySynthesizeHandler(
-        ledger=FakeDeployLedger(), clock=FakeClock(NOW), spec_store=store, deploy=deploy
+        ledger=LedgerViews.deploy_design(InMemoryLedgerRepository(None)),
+        clock=FakeClock(NOW),
+        spec_store=store,
+        deploy=deploy,
     )
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
 
     assert isinstance(await handler.handle(job), Success)
 
-    [spec] = store.saved
+    [spec] = store.saved_specs
     assert isinstance(spec, DeploymentSpec)
     scope = spec.target_scope
     assert (scope.provider, scope.region, spec.topology.iac_provider) == expected
