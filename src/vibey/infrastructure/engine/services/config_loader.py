@@ -114,6 +114,8 @@ it to `record_gap` for that worker."""
         ("bus", "vhost", "VIBEY_BUS_VHOST", str),
         ("queue", "backend", "VIBEY_QUEUE_BACKEND", str),
         ("engines", "invocation", "VIBEY_ENGINE_INVOCATION", str),
+        ("loop_services", "root", "VIBEY_LOOP_SERVICES_ROOT", str),
+        ("loop_services", "state_dir", "VIBEY_LOOP_SERVICES_STATE_DIR", str),
     )
 
     _QUEUE_REAP_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
