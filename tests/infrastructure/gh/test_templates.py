@@ -3704,6 +3704,7 @@ def test_both_review_lanes_write_every_output_they_declare():
             "refusal",
             "incomplete",
             "answered",
+            "why_code",
         },
         # `code` and `parts`: the outcome in `vibey.infrastructure.gh.review_outcome`'s closed vocabulary,
         # and how many parts a diff too large for one request was reviewed in.

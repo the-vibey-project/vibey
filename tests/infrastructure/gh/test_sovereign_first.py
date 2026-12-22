@@ -780,6 +780,7 @@ class _Workflow:
         local_reason: str = "",
         credential: str = "a-token",
         record_fails: bool = False,
+        subtype: str = "success",
     ) -> _Run:
         """`refused` is the text of a paid call the API refused (`is_error` in the execution
         record) and `probe` the readiness probe's own reason. `local_code` and
@@ -906,7 +907,7 @@ class _Workflow:
                             {"type": "system", "subtype": "init"},
                             {
                                 "type": "result",
-                                "subtype": "success",
+                                "subtype": subtype,
                                 "is_error": True,
                                 "duration_ms": 369,
                                 "num_turns": 1,
@@ -2702,3 +2703,27 @@ def test_a_local_lane_leaves_no_token_on_disk_and_can_still_fetch_a_large_diff(t
     fetches = [line for line in diff["run"].splitlines() if " fetch " in line]
     assert fetches and all('"${as_job[@]}"' in line for line in fetches)
     assert "credential.helper=!gh auth git-credential" in diff["run"]
+
+
+@pytest.mark.parametrize("subtype", ["error_max_structured_output_retries", "error_max_turns"])
+def test_a_review_that_ran_and_gave_up_is_not_reported_as_refused(tmp_path, subtype):
+    """Calling it a refusal sends a person to check credit and credentials, which are
+    fine: the model ran, was billed, and stopped without an answer."""
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(heartbeat=False, credits=False, refused="", subtype=subtype)
+
+    summary = run.gate["output"]["summary"] if "output" in run.gate else run.gate["summary"]
+    assert f"ran but returned no answer ({subtype} after 1 turns)" in summary
+    assert "refused" not in summary
+    assert "credit" not in summary
+    assert '"code":"paid_review_no_answer"' in run.gate["text"]
+
+
+def test_a_refused_call_is_still_reported_as_refused(tmp_path):
+    workflow = _Workflow(tmp_path)
+
+    run = workflow.run(heartbeat=False, credits=False, refused="credit balance is too low")
+
+    assert "refused by the API: credit balance is too low" in run.gate["summary"]
+    assert '"code":"paid_review_refused"' in run.gate["text"]

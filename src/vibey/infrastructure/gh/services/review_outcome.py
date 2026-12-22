@@ -141,6 +141,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
     RECORD_FAILED = "record_failed"
 
     PAID_REVIEW_REFUSED = "paid_review_refused"
+    PAID_REVIEW_NO_ANSWER = "paid_review_no_answer"
 
     PAID_REVIEW_NO_VERDICT = "paid_review_no_verdict"
 
@@ -179,6 +180,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
         ANSWER_UNUSABLE: "the model's answer was not a verdict at all",
         RECORD_FAILED: "a verdict was produced but could not be recorded as the review",
         PAID_REVIEW_REFUSED: "the paid review call was refused, and no fallback verdict stood in",
+        PAID_REVIEW_NO_ANSWER: "the paid reviewer ran but gave no answer, and no fallback stood in",
         PAID_REVIEW_NO_VERDICT: "the paid review returned no verdict, and no fallback verdict stood in",
         JOB_FAILED: "the review job failed before any reason could be named",
         UNKNOWN: "a reason was expected and none could be read",

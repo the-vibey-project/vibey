@@ -1154,6 +1154,7 @@ jobs:
       # The API's own refusal, when it refused: "the paid review was refused by the API:
       # <what it said>". The gate reports it instead of a bare job result.
       refusal: ${{ steps.why.outputs.refusal }}
+      why_code: ${{ steps.why.outputs.why_code }}
       # Why the answer was not a verdict (a failure with no finding, or a placeholder
       # summary), empty for a real one. Such an answer is retried, never judged.
       incomplete: ${{ steps.result.outputs.incomplete }}
@@ -1532,6 +1533,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -2020,6 +2029,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -2597,6 +2614,14 @@ jobs:
             said=$(printf '%s' "$reason" | tr '\r\n\t' '   ' | tr -cd "[:alnum:] .,:;!?()/_+='-" \
               | tr -s ' ' | sed 's/^ //; s/ $//' | cut -c1-300) || said=""
             refusal="the paid ${WHAT} was refused by the API: ${said:-no reason given}"
+            # An `error_` subtype is the run's own limit, not the API: the model ran.
+            gave=$(jq -rs "$normalise"' | select(.subtype // "" | startswith("error_"))
+              | "\(.subtype) after \(.num_turns // 0) turns"' "$EXECUTION_FILE" 2>/dev/null \
+              | tr -cd 'a-z0-9_ ') || gave=""
+            if [ -n "$gave" ]; then
+              echo "why_code=paid_review_no_answer" >> "$GITHUB_OUTPUT"
+              refusal="the paid ${WHAT} ran but returned no answer (${gave})"
+            fi
             echo "refusal=${refusal}" >> "$GITHUB_OUTPUT"
             echo "::error::${refusal}"
             exit 1
@@ -2697,6 +2722,7 @@ jobs:
           SOVEREIGN_RESULT: ${{ needs.review-sovereign.result }}
           SOVEREIGN_REASON: ${{ needs.review-sovereign.outputs.reason }}
           REVIEW_REFUSAL: ${{ needs.review.outputs.refusal }}
+          REVIEW_WHY: ${{ needs.review.outputs.why_code }}
           REVIEW_INCOMPLETE: ${{ needs.review.outputs.incomplete }}
           REPAIR_REFUSAL: ${{ needs.repair.outputs.refusal }}
           PAID_REVIEW: __VIBEY_GH_PAID_REVIEW__
@@ -2746,6 +2772,7 @@ jobs:
           # A paid call the API refused says so, in its own words, wherever it is read.
           review_said="review job: ${REVIEW_RESULT}"
           [ -z "$REVIEW_REFUSAL" ] || review_said="$REVIEW_REFUSAL"
+          [ -z "${REVIEW_WHY:-}" ] || advice="See the review job log, then rerun."
           [ -z "$REVIEW_INCOMPLETE" ] || review_said="not a verdict (${REVIEW_INCOMPLETE}); reviewed again, within the attempt bound"
           if [ "$STATE" = repair ] && [ -n "$REPAIR_REFUSAL" ]; then
             summary="${summary} ${REPAIR_REFUSAL}."
@@ -2763,12 +2790,8 @@ jobs:
               summary="${summary} ${no_paid_repair}."
             fi
           fi
-          # `$REASON` comes from the evaluation, which only ever describes the SCANS. Once
-          # scans are green it reads "all scans and applicable reviews passed" — true of
-          # the scans, and actively misleading beside a failing conclusion the review
-          # caused. A reader then hunts for a source defect that does not exist. So when
-          # the outcome is decided by the review rather than the scans, the gate reports
-          # the review's outcome instead, and distinguishes findings from no verdict at all.
+          # `$REASON` describes only the SCANS. Where the review decides the outcome, the gate
+          # reports the review's instead, and tells findings apart from no verdict at all.
           if [ "$PAID_REVIEW" != true ] && { [ "$STATE" = ready ] || [ "$STATE" = review ]; }; then
             # No paid review is declared (8.b), so the sovereign lane's whole review is the
             # only automated verdict there can be. Where it did not run, or ran and gave
@@ -2894,9 +2917,9 @@ jobs:
                   summary="Scans passed for this exact head. The primary exact-head review returned no verdict (${review_said}), and the LOCAL FALLBACK model (${SOVEREIGN_MODEL}) declined WITHOUT reporting any finding — which is what it does when the diff is too large to see in full. This is a limit of the fallback reviewer on a change of this size, not a defect claim about the change. Rerun once the primary reviewer is available, or split the pull request."
                 else
                   code=paid_review_no_verdict
-                  [ -z "$REVIEW_REFUSAL" ] || code=paid_review_refused
+                  [ -z "$REVIEW_REFUSAL" ] || code=${REVIEW_WHY:-paid_review_refused}
                   title="PR review: review incomplete"
-                  summary="Scans passed for this exact head, but the exact-head review returned no verdict (${review_said}) and no local fallback verdict was produced either. This is an infrastructure or operator failure rather than a defect in the pull request. Check the review job log for API credit balance, credentials, or model availability, then rerun."
+                  summary="Scans passed for this exact head, but the exact-head review returned no verdict (${review_said}) and no local fallback verdict was produced either. This is an infrastructure or operator failure rather than a defect in the pull request. ${advice:-Check the review job log for API credit balance, credentials, or model availability, then rerun.}"
                 fi
                 ;;
             esac

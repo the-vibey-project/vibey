@@ -404,7 +404,7 @@ superseding it. Each names the `lane` decision (`sovereign_whole`, `sovereign_ca
 `tooling_unavailable`, `diff_unavailable`, `head_moved`, `documents_unavailable`,
 `empty_diff`, `diff_exceeds_limit`, `diff_exceeds_window`, `chunk_budget_exceeded`,
 `model_unreachable`, `model_timeout`, `model_busy`, `model_refused`, `prompt_truncated`,
-`answer_incomplete`, `answer_unusable`, `record_failed`, `paid_review_refused`,
+`answer_incomplete`, `answer_unusable`, `record_failed`, `paid_review_refused`, `paid_review_no_answer`,
 `paid_review_no_verdict`, `job_failed`, `unknown`. `vibey-gh local-review --outcome FILE`
 writes the lane's own record, which the gate carries as `sovereign_code`. A code outside
 the vocabulary is a malformed record, never a new category. `vibey-gh review-outcomes
