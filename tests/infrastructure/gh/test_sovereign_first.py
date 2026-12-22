@@ -2677,3 +2677,15 @@ def test_the_local_reserve_does_not_replace_an_unsaved_paid_answer_either(tmp_pa
     )
 
     assert run.gate["conclusion"] != "success"
+
+
+def test_the_fallback_refuses_a_lane_it_can_no_longer_copy():
+    """A lane edited so that its condition is gone must fail the render, never produce a
+    second job that runs when the first one does."""
+    from vibey.infrastructure.gh.services.action import Action
+
+    workflow = "jobs:\n  review-sovereign:\n    name: Renamed\n    needs: evaluate\n  gate:\n"
+
+    with pytest.raises(ValueError, match="has no 'name: Sovereign diff review'"):
+        Action.with_sovereign_fallback(workflow)
+    assert Action.with_sovereign_fallback("jobs:\n  gate:\n") == "jobs:\n  gate:\n"
