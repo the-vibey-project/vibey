@@ -12,6 +12,7 @@ from tests.application.fakes import (
     FakeJobRepository,
     make_job,
 )
+from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
@@ -36,11 +37,6 @@ from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
-
-
-class FakeClock:
-    def now(self) -> datetime:
-        return NOW
 
 
 class FakeDeployLedger:
@@ -139,7 +135,7 @@ def _valid_spec() -> DeploymentSpec:
 async def test_deploy_interview_handler_flow() -> None:
     ledger = FakeDeployLedger()
     gates = FakeHumanGateRepository()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=clock)
     base_job = make_job(uuid4())
@@ -174,7 +170,7 @@ async def test_deploy_interview_handler_flow() -> None:
 @pytest.mark.asyncio
 async def test_deploy_synthesize_handler() -> None:
     ledger = FakeDeployLedger()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     handler = DeploySynthesizeHandler(ledger=ledger, clock=clock)
     base_job = make_job(uuid4())
@@ -200,7 +196,7 @@ async def test_deploy_acceptance_handler_success() -> None:
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     projects = FakeProjectTransitioner()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     spec = _valid_spec()
     handler = DeployAcceptanceHandler(
@@ -252,7 +248,7 @@ async def test_deploy_acceptance_handler_rejections() -> None:
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     projects = FakeProjectTransitioner()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     handler = DeployAcceptanceHandler(
         ledger=ledger,
@@ -303,7 +299,7 @@ async def test_deploy_handlers_edge_cases() -> None:
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     projects = FakeProjectTransitioner()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     # Wrong kinds
     interview_handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=clock)
@@ -349,7 +345,7 @@ async def test_deploy_acceptance_skips_transition_without_transition_method() ->
     ledger = FakeDeployLedger()
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     spec = _valid_spec()
     handler = DeployAcceptanceHandler(
@@ -393,7 +389,7 @@ async def test_deploy_interview_reparks_when_gate_unanswered() -> None:
     """Covers deploy_design_handler.py line 45: gate.answer is None re-parks."""
     ledger = FakeDeployLedger()
     gates = FakeHumanGateRepository()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=clock)
     base_job = make_job(uuid4())
@@ -420,7 +416,7 @@ async def test_deploy_acceptance_reparks_when_gate_unanswered() -> None:
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     projects = FakeProjectTransitioner()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     handler = DeployAcceptanceHandler(
         ledger=ledger,
@@ -454,7 +450,7 @@ async def test_deploy_acceptance_invalid_spec_returns_failure() -> None:
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
     projects = FakeProjectTransitioner()
-    clock = FakeClock()
+    clock = FakeClock(NOW)
 
     invalid_spec = DeploymentSpec(
         spec_id="",
@@ -506,7 +502,7 @@ async def test_deploy_interview_with_jobs_enqueues_synthesize() -> None:
     ledger = FakeDeployLedger()
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=FakeClock(), jobs=jobs)
+    handler = DeployInterviewHandler(ledger=ledger, gates=gates, clock=FakeClock(NOW), jobs=jobs)
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.interview")
 
     first = await handler.handle(job)
@@ -530,7 +526,7 @@ async def test_deploy_synthesize_with_jobs_enqueues_spec() -> None:
     from tests.application.fakes import FakeJobRepository
 
     jobs = FakeJobRepository()
-    handler = DeploySynthesizeHandler(ledger=FakeDeployLedger(), clock=FakeClock(), jobs=jobs)
+    handler = DeploySynthesizeHandler(ledger=FakeDeployLedger(), clock=FakeClock(NOW), jobs=jobs)
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
 
     outcome = await handler.handle(job)
@@ -586,7 +582,9 @@ async def test_synthesize_builds_and_persists_a_valid_spec_from_answers() -> Non
         )
     )
     store = FakeSpecStore()
-    handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(), jobs=None, spec_store=store)
+    handler = DeploySynthesizeHandler(
+        ledger=ledger, clock=FakeClock(NOW), jobs=None, spec_store=store
+    )
 
     outcome = await handler.handle(job)
 
@@ -628,7 +626,7 @@ async def test_synthesize_rejects_answers_that_produce_an_invalid_spec() -> None
         )
     )
     store = FakeSpecStore()
-    handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(), spec_store=store)
+    handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(NOW), spec_store=store)
 
     outcome = await handler.handle(job)
 
@@ -651,7 +649,7 @@ async def test_acceptance_persists_the_consent_it_grants() -> None:
         gates=gates,
         jobs=FakeJobRepository(),
         projects=object(),
-        clock=FakeClock(),
+        clock=FakeClock(NOW),
         spec_provider=lambda _pid: spec,
         consent_store=consent_store,
     )
@@ -710,7 +708,7 @@ async def test_synthesize_skips_foreign_stages_and_non_mapping_answers() -> None
             )
         )
     store = FakeSpecStore()
-    handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(), spec_store=store)
+    handler = DeploySynthesizeHandler(ledger=ledger, clock=FakeClock(NOW), spec_store=store)
 
     outcome = await handler.handle(job)
 
@@ -768,7 +766,7 @@ async def test_the_synthesize_handler_stamps_the_configured_target(
 ) -> None:
     store = FakeSpecStore()
     handler = DeploySynthesizeHandler(
-        ledger=FakeDeployLedger(), clock=FakeClock(), spec_store=store, deploy=deploy
+        ledger=FakeDeployLedger(), clock=FakeClock(NOW), spec_store=store, deploy=deploy
     )
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_DESIGN, kind="deploy.synthesize")
 
