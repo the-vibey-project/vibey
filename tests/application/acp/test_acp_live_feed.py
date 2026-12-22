@@ -61,12 +61,10 @@ def plans(channel: FakeChannel) -> list[list[tuple[str, str]]]:
     ]
 
 
-async def run_until(
-    work: Awaitable[None], predicate: Callable[[], bool], spins: int = 2000
-) -> None:
+async def run_until(work: Awaitable[None], predicate: Callable[[], bool]) -> None:
     task = asyncio.ensure_future(work)
     try:
-        await until(predicate, spins)
+        await until(predicate)
     finally:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

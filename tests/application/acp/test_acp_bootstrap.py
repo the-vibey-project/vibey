@@ -889,8 +889,8 @@ async def test_a_cancel_during_an_allowed_install_holds_the_lock_until_it_really
     assert last["status"] == "failed" and "goes on in the background" in str(last)
     assert lock.released == 0  # a second window cannot start a second package-manager run
     postgres.finish.set()
-    await until(lambda: lock.released == 1, spins=100_000)
-    await until(lambda: any("has ended" in t for t in channel.said), spins=100_000)
+    await until(lambda: lock.released == 1)
+    await until(lambda: any("has ended" in t for t in channel.said))
     assert "installed/started" in caplog.text
     assert postgres.installs == 1
 
@@ -911,7 +911,7 @@ async def test_an_install_that_ends_after_the_window_closed_is_only_logged() -> 
 
     await boot.close()
     postgres.finish.set()
-    await until(lambda: lock.released == 1, spins=100_000)
+    await until(lambda: lock.released == 1)
 
     assert not any("has ended" in t for t in channel.said)
 
@@ -1150,7 +1150,7 @@ async def test_an_allowed_install_that_breaks_after_a_cancel_is_logged(
         await installing
 
     postgres.finish.set()
-    await until(lambda: any("it failed" in t for t in channel.said), spins=100_000)
+    await until(lambda: any("it failed" in t for t in channel.said))
 
     assert "the PostgreSQL install allowed over ACP failed" in caplog.text
     assert lock.released == 1
