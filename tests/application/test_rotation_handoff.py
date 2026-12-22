@@ -7,8 +7,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
-from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.application.engine.models.handoff_decision import HandoffDecision
 from vibey.application.engine.models.too_many_wind_downs import TooManyWindDowns
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -22,58 +22,6 @@ from vibey.domain.engine.models.window_exhausted import WindowExhausted
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
-
-
-class FakeEngineHealthRepository:
-    def __init__(self) -> None:
-        self._records: dict[tuple[object, str], EngineHealthRecord] = {}
-
-    async def get(self, project_id: object, engine_id: str) -> EngineHealthRecord | None:
-        return self._records.get((project_id, engine_id))
-
-    async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
-        self._records[(record.project_id, record.engine_id.value)] = record
-        return record
-
-    async def list_for_project(self, project_id: object) -> tuple[EngineHealthRecord, ...]:
-        return tuple(r for (pid, _), r in self._records.items() if pid == project_id)
-
-
-class FakeRotationCursorRepository:
-    def __init__(self) -> None:
-        self._cursors: dict[tuple[object, str], RotationCursor] = {}
-
-    async def get(self, project_id: object, engine_id: EngineId) -> RotationCursor | None:
-        return self._cursors.get((project_id, engine_id.value))
-
-    async def list_for_project(self, project_id: object) -> tuple[RotationCursor, ...]:
-        return tuple(c for (pid, _), c in self._cursors.items() if pid == project_id)
-
-    async def upsert(self, cursor: RotationCursor) -> RotationCursor:
-        self._cursors[(cursor.project_id, cursor.engine_id.value)] = cursor
-        return cursor
-
-    async def update_many(
-        self, project_id: object, cursors: tuple[RotationCursor, ...]
-    ) -> tuple[RotationCursor, ...]:
-        for c in cursors:
-            self._cursors[(c.project_id, c.engine_id.value)] = c
-        return cursors
-
-    async def initialize_for_project(
-        self, project_id: object, engines: tuple[EngineId, ...]
-    ) -> tuple[RotationCursor, ...]:
-        for idx, eid in enumerate(engines):
-            key = (project_id, eid.value)
-            if key not in self._cursors:
-                self._cursors[key] = RotationCursor(
-                    project_id=project_id, engine_id=eid, current=0, order=idx
-                )
-        return tuple(
-            c
-            for (pid, _), c in sorted(self._cursors.items(), key=lambda x: x[1].order)
-            if pid == project_id
-        )
 
 
 def _healthy_record(project_id: object, engine_id: EngineId) -> EngineHealthRecord:

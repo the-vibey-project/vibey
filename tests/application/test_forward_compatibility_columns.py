@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository
+from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
@@ -37,26 +38,6 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 NOW = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
 
 
-class FakeHealthRepo:
-    def __init__(self, records: list[EngineHealthRecord]) -> None:
-        self.records = {r.engine_id: r for r in records}
-        self.upserted: list[EngineHealthRecord] = []
-
-    async def get(self, project_id: UUID, engine_id: str) -> EngineHealthRecord | None:
-        for k, v in self.records.items():
-            if str(k) == engine_id:
-                return v
-        return None
-
-    async def list_for_project(self, project_id: UUID) -> tuple[EngineHealthRecord, ...]:
-        return tuple(self.records.values())
-
-    async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
-        self.records[record.engine_id] = record
-        self.upserted.append(record)
-        return record
-
-
 class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
@@ -83,7 +64,7 @@ async def test_engine_health_service_preserves_unrecognized_circuits() -> None:
         cost_usd_cycle=0.0,
         selected_count=0,
     )
-    repo = FakeHealthRepo([unknown_circuit_record])
+    repo = FakeEngineHealthRepository([unknown_circuit_record])
     service = EngineHealthService(repo)  # type: ignore[arg-type]
 
     preflight = PreflightResult(installed=True, version="1.0", auth_ok=True)
@@ -185,22 +166,12 @@ async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None
         selected_count=0,
     )
 
-    repo = FakeHealthRepo([unknown_engine_record, unknown_circuit_record, valid_record])
+    repo = FakeEngineHealthRepository([unknown_engine_record, unknown_circuit_record, valid_record])
     service = EngineHealthService(repo)  # type: ignore[arg-type]
-
-    class FakeCursorRepo:
-        async def list_for_project(self, pid: UUID):
-            return ()
-
-        async def initialize_for_project(self, pid: UUID, engine_ids):
-            return ()
-
-        async def update_many(self, pid: UUID, cursors):
-            return ()
 
     selector = EngineSelector(
         health_service=service,
-        cursor_repository=FakeCursorRepo(),  # type: ignore[arg-type]
+        cursor_repository=FakeRotationCursorRepository(),
         descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
     )
 

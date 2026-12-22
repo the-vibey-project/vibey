@@ -7,11 +7,19 @@ Every Protocol the application layer declares is in exactly one of `REGISTRY` (i
 this to the source tree: a new port fails there until it is entered here.
 """
 
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 
-from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
+from tests.fakes.engines import (
+    FakeEngineHealthRepository,
+    FakeRotationCursorRepository,
+    RecordingPreflightHealthService,
+    ScriptedFeasibilityEvaluator,
+    StaticEngineProvider,
+)
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -28,6 +36,7 @@ from tests.fakes.queue import (
     ScriptedJobHandler,
 )
 from tests.fakes.system import FakeClock
+from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
@@ -43,8 +52,14 @@ from vibey.application.engine.services.interfaces.config_store_port_interface im
 )
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
 from vibey.application.engine.services.interfaces.engine_health_repository_interface import (
     EngineHealthRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.engine_provider_interface import (
+    EngineProviderInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
@@ -74,8 +89,14 @@ from vibey.application.engine.services.interfaces.messaging_port_interface impor
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
 )
+from vibey.application.engine.services.interfaces.preflight_health_service_interface import (
+    PreflightHealthServiceInterface,
+)
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.run_feasibility_evaluator_interface import (
+    RunFeasibilityEvaluatorInterface,
 )
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
@@ -92,8 +113,12 @@ from vibey.application.engine.services.interfaces.telemetry_tracer_interface imp
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
+from vibey.domain.engine.models.engine_id import EngineId
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
 from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
 from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
 from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
@@ -111,6 +136,7 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
 class ExemptReason(StrEnum):
@@ -124,6 +150,13 @@ class FakeRegistration:
     port: type
     build: Callable[[], object]
     note: str = ""
+
+
+def _scripted_engine() -> ScriptedEngine:
+    return ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.by_engine_id()[EngineId.CLAUDELOOP],
+        base_dir=Path(tempfile.mkdtemp(prefix="vibey-fake-engine-")),
+    )
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
@@ -150,6 +183,29 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=HumanGateRepositoryInterface, build=FakeHumanGateRepository),
     FakeRegistration(port=EngineHealthRepositoryInterface, build=FakeEngineHealthRepository),
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
+    FakeRegistration(
+        port=EngineAdapterInterface,
+        build=_scripted_engine,
+        note="production in-memory adapter",
+    ),
+    FakeRegistration(
+        port=EngineProviderInterface,
+        build=lambda: StaticEngineProvider({EngineId.CLAUDELOOP: _scripted_engine()}),
+    ),
+    FakeRegistration(port=PreflightHealthServiceInterface, build=RecordingPreflightHealthService),
+    FakeRegistration(
+        port=RunFeasibilityEvaluatorInterface,
+        build=lambda: ScriptedFeasibilityEvaluator(
+            FeasibilityAssessment(
+                status="unknown",
+                blocked_at=None,
+                first_repair=None,
+                confidence=0.0,
+                required=0,
+                required_measured=0,
+            )
+        ),
+    ),
     FakeRegistration(port=BlobPortInterface, build=InMemoryBlob),
     FakeRegistration(port=BusPortInterface, build=InMemoryBus),
     FakeRegistration(port=BusInspectorPortInterface, build=InMemoryBus),
@@ -392,10 +448,8 @@ PENDING: Mapping[str, str] = {
     "engine.DoctorProbeInterface": "fakes-root-stragglers",
     "engine.DriverLedgerPortInterface": "fakes-root-stragglers",
     "engine.DriverWorkspacePortInterface": "fakes-root-stragglers",
-    "engine.EngineAdapterInterface": "fakes-engines",
     "engine.EngineDispatchStorePortInterface": "fakes-root-stragglers",
     "engine.EngineProbeWorkspaceInterface": "fakes-root-stragglers",
-    "engine.EngineProviderInterface": "fakes-engines",
     "engine.EnqueuerInterface": "fakes-root-stragglers",
     "engine.FailoverEventStoreInterface": "fakes-root-stragglers",
     "engine.GateLookupInterface": "fakes-root-stragglers",
@@ -431,7 +485,6 @@ PENDING: Mapping[str, str] = {
     "engine.PassInterface": "fakes-root-stragglers",
     "engine.PhaseLedgerInterface": "fakes-ledger",
     "engine.PostgresInstallerInterface": "fakes-root-stragglers",
-    "engine.PreflightHealthServiceInterface": "fakes-engines",
     "engine.PriorityGrantReaderInterface": "fakes-root-stragglers",
     "engine.ProcessPortInterface": "fakes-root-stragglers",
     "engine.ProjectAbandonmentStoreInterface": "fakes-root-stragglers",
@@ -448,7 +501,6 @@ PENDING: Mapping[str, str] = {
     "engine.ResearchProviderInterface": "fakes-design",
     "engine.RetiredWorktreesInterface": "fakes-root-stragglers",
     "engine.ReviewArtifactWriterInterface": "fakes-review-visual",
-    "engine.RunFeasibilityEvaluatorInterface": "fakes-engines",
     "engine.RunFolderWriterInterface": "fakes-root-stragglers",
     "engine.RunInputLedgerInterface": "fakes-root-stragglers",
     "engine.SabbathGateInterface": "fakes-root-stragglers",

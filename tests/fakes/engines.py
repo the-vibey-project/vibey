@@ -1,79 +1,169 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""In-memory fakes for engine health and the rotation cursor."""
+"""In-memory fakes for the engine seams: health, cursors, provider, preflight, feasibility."""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+from uuid import UUID
+
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
+from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.engine_id import EngineId
 
 
 class FakeEngineHealthRepository:
-    """In-memory fake for EngineHealthRepository."""
+    """Implements `EngineHealthRepositoryInterface`, keyed by the stored engine id string."""
 
-    def __init__(self) -> None:
-        from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+    def __init__(self, records: Iterable[EngineHealthRecord] = ()) -> None:
+        self._records = {(r.project_id, r.engine_id.value): r for r in records}
 
-        self._records: dict[tuple[object, str], EngineHealthRecord] = {}
+    async def get(self, project_id: UUID, engine_id: str) -> EngineHealthRecord | None:
+        key = engine_id.value if isinstance(engine_id, EngineId) else engine_id
+        return self._records.get((project_id, key))
 
-    async def get(self, project_id: object, engine_id: str) -> object:
-        return self._records.get((project_id, engine_id))
-
-    async def upsert(self, record: object) -> object:
-        from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
-
-        assert isinstance(record, EngineHealthRecord)
+    async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
         self._records[(record.project_id, record.engine_id.value)] = record
         return record
 
-    async def list_for_project(self, project_id: object) -> tuple[object, ...]:
-        return tuple(r for (pid, _), r in self._records.items() if pid == project_id)
+    async def list_for_project(self, project_id: UUID) -> tuple[EngineHealthRecord, ...]:
+        mine = (r for (pid, _), r in self._records.items() if pid == project_id)
+        return tuple(sorted(mine, key=lambda r: r.engine_id.value))
 
 
 class FakeRotationCursorRepository:
-    """In-memory fake for RotationCursorRepository."""
+    """Implements `RotationCursorRepositoryInterface`."""
 
     def __init__(self) -> None:
-        from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+        self._cursors: dict[tuple[UUID, str], RotationCursor] = {}
 
-        self._cursors: dict[tuple[object, str], RotationCursor] = {}
-
-    async def get(self, project_id: object, engine_id: object) -> object:
-        from vibey.domain.engine.models.engine_id import EngineId
-
-        assert isinstance(engine_id, EngineId)
+    async def get(self, project_id: UUID, engine_id: EngineId) -> RotationCursor | None:
         return self._cursors.get((project_id, engine_id.value))
 
-    async def list_for_project(self, project_id: object) -> tuple[object, ...]:
-        matching = [c for (pid, _), c in self._cursors.items() if pid == project_id]
-        return tuple(sorted(matching, key=lambda c: c.order))
+    async def list_for_project(self, project_id: UUID) -> tuple[RotationCursor, ...]:
+        mine = (c for (pid, _), c in self._cursors.items() if pid == project_id)
+        return tuple(sorted(mine, key=lambda c: c.order))
 
-    async def upsert(self, cursor: object) -> object:
-        from vibey.application.engine.contracts.rotation_cursor import RotationCursor
-
-        assert isinstance(cursor, RotationCursor)
+    async def upsert(self, cursor: RotationCursor) -> RotationCursor:
         self._cursors[(cursor.project_id, cursor.engine_id.value)] = cursor
         return cursor
 
     async def update_many(
-        self, project_id: object, cursors: tuple[object, ...]
-    ) -> tuple[object, ...]:
-        from vibey.application.engine.contracts.rotation_cursor import RotationCursor
-
-        for c in cursors:
-            assert isinstance(c, RotationCursor)
-            self._cursors[(c.project_id, c.engine_id.value)] = c
+        self, project_id: UUID, cursors: tuple[RotationCursor, ...]
+    ) -> tuple[RotationCursor, ...]:
+        for cursor in cursors:
+            await self.upsert(cursor)
         return cursors
 
     async def initialize_for_project(
-        self, project_id: object, engines: tuple[object, ...]
-    ) -> tuple[object, ...]:
-        from vibey.application.engine.contracts.rotation_cursor import RotationCursor
-        from vibey.domain.engine.models.engine_id import EngineId
+        self, project_id: UUID, engines: tuple[EngineId, ...]
+    ) -> tuple[RotationCursor, ...]:
+        for order, engine_id in enumerate(engines):
+            self._cursors.setdefault(
+                (project_id, engine_id.value),
+                RotationCursor(project_id=project_id, engine_id=engine_id, current=0, order=order),
+            )
+        return await self.list_for_project(project_id)
 
-        for idx, eid in enumerate(engines):
-            assert isinstance(eid, EngineId)
-            key = (project_id, eid.value)
-            if key not in self._cursors:
-                self._cursors[key] = RotationCursor(
-                    project_id=project_id, engine_id=eid, current=0, order=idx
-                )
-        return tuple(
-            c
-            for (pid, _), c in sorted(self._cursors.items(), key=lambda x: x[1].order)
-            if pid == project_id
+
+class StaticEngineProvider:
+    """Implements `EngineProviderInterface` over a fixed pool of adapters."""
+
+    def __init__(self, adapters: Mapping[EngineId, EngineAdapterInterface]) -> None:
+        self._adapters = dict(adapters)
+        self.selections: list[tuple[UUID, EngineId]] = []
+
+    @property
+    def pool(self) -> frozenset[EngineId]:
+        return frozenset(self._adapters)
+
+    async def select_for(self, job: JobRecord) -> EngineAdapterInterface:
+        """The job's assigned engine if pooled, else the first pooled one by name."""
+        if not self._adapters:
+            raise LookupError("no engine in the pool")
+        ordered = sorted(self._adapters, key=lambda e: e.value)
+        chosen = next((e for e in ordered if e.value == job.assigned_engine), ordered[0])
+        self.selections.append((job.id, chosen))
+        return self._adapters[chosen]
+
+
+class RecordingPreflightHealthService:
+    """Implements `PreflightHealthServiceInterface`, keeping what it was told.
+
+    Like the real service it never changes a conformance verdict, so seed `records`
+    with the verdicts a test needs.
+    """
+
+    def __init__(
+        self,
+        records: Iterable[EngineHealthRecord] = (),
+        now: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+    ) -> None:
+        self._health = {(r.project_id, r.engine_id.value): r for r in records}
+        self._now = now
+        self.recorded: list[tuple[UUID, EngineId, PreflightResult]] = []
+
+    async def record_preflight(
+        self, project_id: UUID, engine_id: EngineId, preflight: PreflightResult
+    ) -> EngineHealthRecord:
+        self.recorded.append((project_id, engine_id, preflight))
+        key = (project_id, engine_id.value)
+        record = self._health.get(key) or self._new(project_id, engine_id)
+        self._health[key] = replace(
+            record,
+            installed=preflight.installed,
+            version=preflight.version,
+            auth_ok_at=self._now if preflight.auth_ok else record.auth_ok_at,
         )
+        return self._health[key]
+
+    async def list_for_project(self, project_id: UUID) -> tuple[EngineHealthRecord, ...]:
+        mine = (r for (pid, _), r in self._health.items() if pid == project_id)
+        return tuple(sorted(mine, key=lambda r: r.engine_id.value))
+
+    @staticmethod
+    def _new(project_id: UUID, engine_id: EngineId) -> EngineHealthRecord:
+        return EngineHealthRecord(
+            project_id=project_id,
+            engine_id=engine_id,
+            installed=False,
+            version=None,
+            conformance_ok=False,
+            conformance_at=None,
+            auth_ok_at=None,
+            circuit=CircuitState.CLOSED,
+            capacity_state=None,
+            resets_at=None,
+            probe_next_at=None,
+            probe_attempt=0,
+            consecutive_fail=0,
+            ewma_failure=0.0,
+            cost_usd_cycle=0.0,
+            selected_count=0,
+        )
+
+
+class ScriptedFeasibilityEvaluator:
+    """Implements `RunFeasibilityEvaluatorInterface`, always answering `assessment`."""
+
+    def __init__(self, assessment: FeasibilityAssessment) -> None:
+        self._assessment = assessment
+        self.calls: list[dict[str, object]] = []
+
+    def evaluate(
+        self,
+        *,
+        project_id: UUID,
+        preflights: Mapping[EngineId, PreflightResult],
+        health_records: Sequence[EngineHealthRecord],
+    ) -> FeasibilityAssessment:
+        self.calls.append(
+            {"project_id": project_id, "preflights": preflights, "health_records": health_records}
+        )
+        return self._assessment
