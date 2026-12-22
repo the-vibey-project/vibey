@@ -89,6 +89,8 @@ class Config(ConfigInterface):
 
     DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS = 10
 
+    DEFAULT_SURFACE_TRANSPORT = "direct"
+
     DEFAULT_TELEMETRY_MAX_SPANS = 10_000
 
     DEFAULT_TELEMETRY_MAX_SAMPLES = 1_000
@@ -775,12 +777,12 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         from vibey.domain.engine.models.build_config import BuildConfig
         from vibey.domain.engine.models.design_config import DesignConfig
         from vibey.domain.engine.models.queue_config import QueueConfig
-        from vibey.domain.engine.models.surfaces_config import SurfacesConfig
         from vibey.domain.engine.models.vibey_config import VibeyConfig
         from vibey.domain.engine.models.visual_config import VisualConfig
         from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
         from vibey.domain.engine.services.media_config import MediaConfig
         from vibey.domain.engine.services.publish_config import PublishConfig
+        from vibey.domain.engine.services.surfaces_config_parser import SurfacesConfigParser
 
         features = Config._parse_features(data)
         engines = Config._parse_engines(data, features)
@@ -856,7 +858,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             bus=Config._parse_bus(data),
             blob=Config._parse_blob(data),
             siem=Config._parse_siem(data),
-            surfaces=SurfacesConfig.from_table(
+            surfaces=SurfacesConfigParser().parse(
                 Config._optional(data, "surfaces", "surfaces", dict, {}), "surfaces"
             ),
             queue=QueueConfig.from_data(data),
