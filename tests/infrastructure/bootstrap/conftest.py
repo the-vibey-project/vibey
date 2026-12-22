@@ -8,6 +8,7 @@ those fixtures call the test-only resets in their teardown.
 """
 
 import os
+from collections.abc import Iterator
 
 import pytest
 
@@ -17,3 +18,14 @@ import tests.support.plugins.bootstrap  # noqa: F401
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item) -> None:
     os.environ["AZURE_BOOTSTRAP_ALLOW_RESET"] = "1"
+
+
+@pytest.fixture(autouse=True)
+def log_level_stays_with_its_test() -> Iterator[None]:
+    """`LOG_LEVEL` sets the root logger's level, so a value one test leaves behind silences
+    the lines a later test on the same worker asserts."""
+    before = os.environ.pop("LOG_LEVEL", None)
+    yield
+    os.environ.pop("LOG_LEVEL", None)
+    if before is not None:
+        os.environ["LOG_LEVEL"] = before
