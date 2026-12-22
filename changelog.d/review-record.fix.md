@@ -1,0 +1,1 @@
+- A finished pull request review is saved again: the step that records it runs where the repository's settings are, so it reaches GitHub instead of the default forge.

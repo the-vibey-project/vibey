@@ -269,6 +269,9 @@ class Action(ActionInterface):
         wanted = wanted.replace("__VIBEY_GH_RELEASE_BRANCH__", cfg.release_branch)
         wanted = wanted.replace("__VIBEY_GH_MODEL__", cfg.pr_automation.model)
         wanted = wanted.replace(
+            "__VIBEY_GH_REVIEW_MAX_TURNS__", str(cfg.pr_automation.review_max_turns)
+        )
+        wanted = wanted.replace(
             "__VIBEY_GH_REVIEW_SCHEMA__",
             json.dumps(
                 ReviewContract.review_contract().json_schema(), separators=(",", ":")

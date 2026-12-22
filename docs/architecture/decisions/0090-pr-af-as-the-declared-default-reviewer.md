@@ -138,3 +138,13 @@ ends with no verdict and the fallback decides, never a pass. The host venue stil
 reviews (fixed ports 8080 and 8004). Adopters change nothing: both new defaults reproduce the
 first cut exactly.
 
+
+## Amendment 2026-12-22 — Claude reviews, pr-af is off
+
+The operator asked for Claude, signed in with `CLAUDE_CODE_OAUTH_TOKEN`, to be the reviewer.
+This repository now declares `[pr_automation.pr_af] enabled = false`; the paid `review` job,
+already declared, is the reviewer. The pinned reviewer model had been answering pr-af's first
+step with nothing, so no review was produced.
+
+The capability stays in the product until a Claude review has been seen to reach the gate.
+Removing it is a separate change that supersedes this record.

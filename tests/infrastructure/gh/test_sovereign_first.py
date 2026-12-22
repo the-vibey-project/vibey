@@ -717,6 +717,8 @@ class _Workflow:
             path.chmod(0o755)
         self.path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
         (tmp_path / "pr.diff").write_text("+ added a flag\n", encoding="utf-8")
+        # The jobs check the trusted repository out here and run `pr-automation` inside it.
+        (tmp_path / "automation").mkdir()
 
     def _step(self, job: str, *, id: str | None = None, name: str | None = None) -> dict:
         return next(

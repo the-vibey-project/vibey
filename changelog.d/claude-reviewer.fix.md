@@ -1,0 +1,1 @@
+- Pull requests are reviewed by Claude instead of pr-af, and the review's turn limit is set by `[pr_automation] review_max_turns` so a long review is no longer thrown away.

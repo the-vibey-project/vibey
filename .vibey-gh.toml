@@ -597,20 +597,22 @@ normalise_commit_subjects = true
 # heartbeat -- gets no automated pass and is told plainly that it needs a human review.
 # Setting it true is the declaration: the two-lane review returns exactly as it was.
 paid_review = true
+# Claude, signed in with the CLAUDE_CODE_OAUTH_TOKEN secret, is this repository's exact-head
+# reviewer (operator, 2026-12-22). A large pull request has taken 118 turns, and a review
+# over the limit is discarded, so the limit is well above that.
+review_max_turns = 200
 # Repair and conflict resolution call the paid model too, so they are declared the same way,
 # and by the same instruction are not: undeclared, neither job is scheduled, and a failing
 # scan or a merge conflict is reported as needing a human.
 paid_repair = false
 paid_conflict_resolution = false
 
-# Agent-Field pr-af is this repository's DECLARED DEFAULT exact-head reviewer (operator,
-# 2026-10-22). It is a paid counterparty -- its model is served through OpenRouter -- so
-# sub-doctrine 8.b makes it declared-only, which is exactly this table. The sovereign lane
-# still runs beside it as the second opinion, and the gate falls back to that lane whenever
-# pr-af produces no verdict (a missing secret, an unreachable control plane, a spent
-# budget), so infrastructure never becomes a hard stop on every pull request.
+# Agent-Field pr-af is OFF (operator, 2026-12-22: "just use claude"). It was the default from
+# 2026-10-22, reviewing through OpenRouter; the paid Claude review above also reads the whole
+# pull request, so one paid reviewer is enough. The table is kept so turning it back on is one
+# line (ADR-0090).
 #
-# Why a third-party reviewer when the family ships review lanes: those lanes are not yet a
+# Why it was a third-party reviewer when the family ships review lanes: those lanes are not yet a
 # whole-pull-request exact-head reviewer -- the sovereign lane sees the diff only and
 # refuses a diff it cannot see in full. pr-af reviews the whole pull request at its head
 # today. That is a capability gap in ours, not a preference, and it stays declared and
@@ -621,8 +623,8 @@ paid_conflict_resolution = false
 # here. `runs_on` is the hosted venue; set `host_enabled = true` to prefer the operator's
 # own runner while its heartbeat is fresh (the hosted job runs whenever it is not).
 [pr_automation.pr_af]
-enabled = true
-default = true
+enabled = false
+default = false
 repository = "Agent-Field/pr-af"
 ref = "421fbd23bf1c5a2c3916d7046c97b5273958e1f4"
 model = "deepseek/deepseek-v4-flash-0731"

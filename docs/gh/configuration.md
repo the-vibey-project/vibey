@@ -182,6 +182,7 @@ a gate change wearing a dependency's clothes.
 | `ignored_checks` | string list / orchestration checks | Checks excluded from the ordinary rollup. Own checks are always ignored. Also subtracted from `[rulesets.integration] required_checks` to give the gates `automation-bootstrap.yml` waits on. |
 | `max_repair_attempts` | integer / `3` (1–10) | Repair budget per contributor lineage. |
 | `model` | string / `claude-sonnet-5` | Review and repair model. |
+| `review_max_turns` | integer / `100` | The most turns the paid exact-head review may take. A review over the limit is discarded and yields no verdict. |
 | `review_untrusted_authors` | boolean / `true` | Require exact-head outside-author review. |
 | `repair_untrusted_authors` | boolean / `true` | Permit constrained outside-author repairs. |
 | `replace_fork_prs` | boolean / `true` | Repair forks through linked repository-owned PRs. |

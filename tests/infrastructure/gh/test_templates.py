@@ -3870,3 +3870,53 @@ def test_fallback_job_timeout_defaults_to_the_old_literal_and_is_bounded():
     for bad in (9, 351, 30.0, True):
         with pytest.raises(ValueError, match="job_timeout_minutes"):
             PrAutomationFallbackConfig(job_timeout_minutes=bad)
+
+
+def test_the_review_turn_limit_is_read_from_the_config_and_rendered(tmp_path):
+    (tmp_path / ".vibey-gh.toml").write_text("[pr_automation]\nreview_max_turns = 250\n")
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
+
+    text = Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", cfg)
+
+    assert "--max-turns 250" in text
+
+
+@pytest.mark.parametrize("value", [0, -1, "200", True])
+def test_a_review_turn_limit_that_is_not_a_positive_whole_number_is_refused(value):
+    with pytest.raises(ValueError) as refused:
+        PrAutomationConfig(review_max_turns=value)
+
+    assert str(refused.value) == (
+        f"pr_automation.review_max_turns must be a whole number above zero, not {value!r}"
+    )
+
+
+def test_this_repository_is_reviewed_by_claude():
+    cfg = InfrastructureGhConfig.load_config(Path(__file__).resolve().parents[3])
+
+    assert cfg.pr_automation.paid_review is True
+    assert cfg.pr_automation.pr_af.enabled is False
+    assert cfg.pr_automation.review_max_turns == 200
+
+
+@pytest.mark.parametrize("path", WORKFLOW_TEMPLATES, ids=lambda path: path.name)
+def test_pr_automation_runs_where_the_repositorys_config_is(path):
+    """A job with no checkout at its root has no `.vibey-gh.toml` there. `pr-automation`
+    then takes the default forge, which is not this one, and the verdict is lost."""
+    misplaced = []
+    for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items():
+        steps = job.get("steps", [])
+        if any(
+            step.get("uses", "").startswith("actions/checkout@")
+            and "path" not in step.get("with", {})
+            for step in steps
+        ):
+            continue
+        for step in steps:
+            for line in step.get("run", "").splitlines():
+                code = line.strip()
+                call = "vibey-gh pr-automation " in code and not code.startswith("#")
+                if call and "cd automation && vibey-gh pr-automation " not in code:
+                    misplaced.append(f"{name}: {code}")
+
+    assert misplaced == []
