@@ -8,7 +8,7 @@ from uuid import UUID
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.cost_command_interface import CostCommandInterface
 from vibey.cli.engine.services.interfaces.cost_presenter_interface import CostPresenterInterface
 from vibey.cli.engine.services.interfaces.project_target_interface import ProjectTargetInterface
@@ -26,9 +26,7 @@ class CostCommand(CostCommandInterface):
         *,
         presenter: CostPresenterInterface | None = None,
         target: ProjectTargetInterface = ProjectTarget.project_target(),
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.cost import Cost
 

@@ -10,7 +10,7 @@ from vibey.application.engine.services.interfaces.ledger_search_interface import
     LedgerSearchInterface,
 )
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.ledger_search_command_interface import (
     LedgerSearchCommandInterface,
 )
@@ -42,9 +42,7 @@ class LedgerSearchCommand(LedgerSearchCommandInterface):
         kinds: EventKindResolverInterface = LedgerQuery.event_kinds(),
         bounds: TimeBoundParserInterface | None = None,
         presenter: LedgerSearchPresenterInterface | None = None,
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 

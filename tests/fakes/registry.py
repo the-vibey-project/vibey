@@ -12,7 +12,15 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
-from tests.fakes.queue import FakeHumanGateRepository, FakeJobRepository
+from tests.fakes.queue import (
+    FakeHumanGateRepository,
+    FakeJobHandlerFactory,
+    FakeJobRepository,
+    InMemoryJobReadyNotifier,
+    InMemoryJobWakeupOpener,
+    ScriptedJobHandler,
+)
+from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
     BusInspectorPortInterface,
@@ -34,6 +42,15 @@ from vibey.application.engine.services.interfaces.human_gate_repository_interfac
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
+from vibey.application.engine.services.interfaces.job_handler_factory_interface import (
+    JobHandlerFactoryInterface,
+)
+from vibey.application.engine.services.interfaces.job_handler_interface import (
+    JobHandlerInterface,
+)
+from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
+    JobReadyNotifierInterface,
+)
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
@@ -46,6 +63,9 @@ from vibey.application.engine.services.interfaces.rotation_cursor_repository_int
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
+    JobWakeupOpenerInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
@@ -78,6 +98,13 @@ class FakeRegistration:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
+    FakeRegistration(port=JobReadyNotifierInterface, build=InMemoryJobReadyNotifier),
+    FakeRegistration(port=JobHandlerInterface, build=lambda: ScriptedJobHandler(Success())),
+    FakeRegistration(port=JobHandlerFactoryInterface, build=lambda: FakeJobHandlerFactory({})),
+    FakeRegistration(
+        port=JobWakeupOpenerInterface,
+        build=lambda: InMemoryJobWakeupOpener(InMemoryJobReadyNotifier()),
+    ),
     FakeRegistration(port=HumanGateRepositoryInterface, build=FakeHumanGateRepository),
     FakeRegistration(port=EngineHealthRepositoryInterface, build=FakeEngineHealthRepository),
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
@@ -96,7 +123,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
 )
 
-DRIVER_SEAMS: tuple[type, ...] = (CommandExecutorInterface,)
+DRIVER_SEAMS: tuple[type, ...] = (
+    CommandExecutorInterface,
+    JobWakeupOpenerInterface,
+)
 
 EXEMPT: Mapping[str, ExemptReason] = {
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
@@ -338,10 +368,7 @@ PENDING: Mapping[str, str] = {
     "engine.IntegrationBranchInterface": "fakes-build",
     "engine.IntegrationLockInterface": "fakes-build",
     "engine.JobFailureHistoryInterface": "fakes-root-stragglers",
-    "engine.JobHandlerFactoryInterface": "fakes-job-wakeup",
-    "engine.JobHandlerInterface": "fakes-job-wakeup",
     "engine.JobPriorityStoreInterface": "fakes-root-stragglers",
-    "engine.JobReadyNotifierInterface": "fakes-job-wakeup",
     "engine.LedgerRangeReaderInterface": "fakes-root-stragglers",
     "engine.LedgerReaderInterface": "fakes-ledger",
     "engine.LedgerSearchInterface": "fakes-ledger-publication",

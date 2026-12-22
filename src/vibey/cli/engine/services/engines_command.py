@@ -8,7 +8,7 @@ from uuid import UUID
 import typer
 
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.engines_command_interface import EnginesCommandInterface
 from vibey.cli.engine.services.interfaces.engines_presenter_interface import (
     EnginesPresenterInterface,
@@ -28,9 +28,7 @@ class EnginesCommand(EnginesCommandInterface):
         *,
         presenter: EnginesPresenterInterface | None = None,
         target: ProjectTargetInterface = ProjectTarget.project_target(),
-        open_app: Callable[
-            [], AbstractAsyncContextManager[AppResources]
-        ] = BootstrapSupport.build_app,
+        open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = CliComposition.composed,
     ) -> None:
         from vibey.cli.engine.services.engines import Engines
 

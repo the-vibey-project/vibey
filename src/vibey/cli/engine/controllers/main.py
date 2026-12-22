@@ -48,6 +48,7 @@ from vibey.cli.engine.controllers.interfaces.main_interface import MainInterface
 from vibey.cli.engine.services.abandon import Abandon
 from vibey.cli.engine.services.acp_command import AcpCommand
 from vibey.cli.engine.services.budget_support import BudgetSupport
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.command_examples import CommandExamples
 from vibey.cli.engine.services.connect_command import ConnectCommand
 from vibey.cli.engine.services.cost import Cost
@@ -241,6 +242,7 @@ class Main(MainInterface):
     @staticmethod
     @app.callback()
     def main(
+        ctx: typer.Context,
         version: bool = typer.Option(
             False,
             "--version",
@@ -278,6 +280,7 @@ class Main(MainInterface):
     ) -> None:
         """vibey: a queue-based, six-phase conductor for autonomous software delivery."""
         del version
+        CliComposition.bind(ctx)
         if workflows:
             # `run` reads the flag before parsing; reaching here means it was bypassed.
             typer.echo("Error: -w/--workflows is read by the `vibey` command itself", err=True)
@@ -305,7 +308,7 @@ class Main(MainInterface):
     async def _enqueue_design(project_id: UUID, *, priority: bool = False) -> str:
         # The transition-and-enqueue logic lives in the application layer so the
         # Kubernetes operator starts projects through the same path this does.
-        async with BootstrapSupport.build_app() as resources:
+        async with CliComposition.current().open_app() as resources:
             job_id = await ProjectKickoff.enqueue_design_interview(
                 projects=resources.projects,
                 jobs=resources.jobs,
@@ -491,7 +494,7 @@ class Main(MainInterface):
                 interview["default_scope"] = design_default_scope
                 design["interview"] = interview
                 config["design"] = design
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 project = await resources.projects.create(
                     name,
                     repo,
@@ -813,7 +816,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 payload["accept_defaults"] = True
 
         async def submit() -> GateAnswerOutcome:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 return await resources.gate_answers.answer(
                     gate_id, payload, by=by, request_id=request_id
                 )
@@ -876,7 +879,7 @@ kept under this name for the same reason as `_database_security_section`."""
         max_dollars: float,
         ollama_model: str | None = None,
     ) -> bool:
-        async with BootstrapSupport.build_app() as resources:
+        async with CliComposition.current().open_app() as resources:
             project = await resources.projects.get(project_id)
             if project is None:
                 raise UnknownProject(f"unknown project {project_id}")
@@ -1018,7 +1021,7 @@ kept under this name for the same reason as `_database_security_section`."""
         """
 
         async def accept() -> tuple[Path, StoredPhase]:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 project = await resources.projects.get(project_id)
                 if project is None:
                     raise UnknownProject(f"unknown project {project_id}")
@@ -1054,7 +1057,7 @@ kept under this name for the same reason as `_database_security_section`."""
 
     @staticmethod
     async def _settle_visual(project_id: UUID, decision: VisualDecision) -> StoredPhase:
-        async with BootstrapSupport.build_app() as resources:
+        async with CliComposition.current().open_app() as resources:
             settled = await VisualAcceptanceService(
                 projects=resources.projects,
                 ledger=resources.design_ledger,
@@ -1125,7 +1128,7 @@ kept under this name for the same reason as `_database_security_section`."""
         from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
         async def run_dashboard() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1428,7 +1431,7 @@ kept under this name for the same reason as `_database_security_section`."""
         from vibey.tui.engine.controllers.dashboard import Dashboard
 
         async def get_status() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1623,7 +1626,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 typer.echo(note, err=True)
 
         async def show_events() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1675,7 +1678,7 @@ kept under this name for the same reason as `_database_security_section`."""
         """Show deployment status, active phase, live endpoints, and verification state."""
 
         async def show_status() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1721,7 +1724,7 @@ kept under this name for the same reason as `_database_security_section`."""
         """Inspect the active DeploymentSpec, scope digest, and topology configuration."""
 
         async def show_inspect() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1771,7 +1774,7 @@ kept under this name for the same reason as `_database_security_section`."""
         against the real IaC changeset, budget, or destructive-operation checks)."""
 
         async def run_plan() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1805,7 +1808,7 @@ kept under this name for the same reason as `_database_security_section`."""
         resource, ledger event, or job/phase state)."""
 
         async def run_cancel() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -1837,7 +1840,7 @@ kept under this name for the same reason as `_database_security_section`."""
         does not transition any job/phase state)."""
 
         async def run_rollback() -> None:
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 target_id = project_id
                 if target_id is None:
                     latest = await resources.projects.get_latest()
@@ -2148,7 +2151,7 @@ kept under this name for the same reason as `_database_security_section`."""
             # for one engine included.
             engine_environment = EngineEnvironmentPolicy()
             if record:
-                async with BootstrapSupport.build_app() as resources:
+                async with CliComposition.current().open_app() as resources:
                     if record_project is not None:
                         target = await resources.projects.get(record_project)
                     else:
@@ -2203,7 +2206,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         all_ok = False
 
                     if record_project_id is not None:
-                        async with BootstrapSupport.build_app() as resources:
+                        async with CliComposition.current().open_app() as resources:
                             await resources.engine_health_service.update_from_preflight(
                                 record_project_id,
                                 desc.engine_id,
@@ -2212,7 +2215,7 @@ kept under this name for the same reason as `_database_security_section`."""
                             )
                         out.recorded(desc.engine_id.value, "engine_health")
                 elif record_project_id is not None:
-                    async with BootstrapSupport.build_app() as resources:
+                    async with CliComposition.current().open_app() as resources:
                         await resources.engine_health_service.record_preflight(
                             record_project_id, desc.engine_id, preflight
                         )
@@ -2828,7 +2831,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
             typer.echo("sigterm handler registered", err=True)
 
-            async with BootstrapSupport.build_app() as resources:
+            async with CliComposition.current().open_app() as resources:
                 # ADR-0055: a worker whose role could rewrite the ledger says so at every
                 # start, on stderr, and names the fix; it still runs, so an upgrade never
                 # strands an install, and `vibey doctor` fails until the roles are split.
