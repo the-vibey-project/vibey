@@ -15,8 +15,8 @@ class AzCli:
     Reads are `az ... -o json` subprocesses; the deployment path renders the
     spec into an ARM template (arm.py) and submits it with
     `az deployment group create`. `az` must be installed and logged in
-    (`az login`) -- preflight that with `az account show` before trusting a
-    worker to this adapter.
+    (`az login`); `preflight()` runs `az account show -o none` through the
+    injected executor before a worker is trusted to this adapter.
     """
 
     AZ_CLI_ENV_ALLOW: tuple[str, ...] = (
