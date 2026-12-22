@@ -1,9 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""In-memory fakes for application/ports.py, used to unit test worker.py
-without a database (real-DB behavior is covered separately against
-Postgres in tests/infrastructure/db/)."""
+"""In-memory fakes for the queue and its gates, behaving as the PostgreSQL repositories do.
 
-from collections.abc import Mapping, Sequence
+The two repositories share one database; the two fakes share one `InMemoryQueueStore`. What
+SQL reads as `now()` is the store's clock, and what SQL announces with `NOTIFY
+vibey_job_ready` is the store's `notified` list and `on_ready` hook."""
+
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -14,6 +16,7 @@ from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.queue import Queue
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
@@ -23,6 +26,7 @@ from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unknown_gate import UnknownGate
+from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
 
 
@@ -43,12 +47,48 @@ class InMemoryJobWakeupOpener:
         self.closed += 1
 
 
-class FakeJobRepository:
-    def __init__(self, jobs: list[JobRecord] | None = None) -> None:
-        self._jobs: dict[UUID, JobRecord] = {j.id: j for j in (jobs or [])}
-        self.calls: list[str] = []
+class _UtcClock:
+    def now(self) -> datetime:
+        return datetime.now(UTC)
+
+
+class InMemoryQueueStore:
+    """The rows both fakes read and write, standing in for the database."""
+
+    def __init__(
+        self,
+        *,
+        clock: ClockInterface | None = None,
+        jitter: Callable[[], float] | None = None,
+        on_ready: Callable[[UUID], None] | None = None,
+    ) -> None:
+        self.clock: ClockInterface = clock if clock is not None else _UtcClock()
+        # Stands in for SQL's `random()` in the nack backoff.
+        self.jitter: Callable[[], float] = jitter if jitter is not None else lambda: 0.5
+        self.on_ready = on_ready
+        self.jobs: dict[UUID, JobRecord] = {}
         # job id -> the job ids it depends on, as `enqueue_batch` resolved them.
         self.dependencies: dict[UUID, tuple[UUID, ...]] = {}
+        self.gates: dict[UUID, HumanGateRecord] = {}
+        # The project ids announced, standing in for `NOTIFY vibey_job_ready`.
+        self.notified: list[UUID] = []
+
+    def announce(self, project_id: UUID) -> None:
+        self.notified.append(project_id)
+        if self.on_ready is not None:
+            self.on_ready(project_id)
+
+
+class FakeJobRepository:
+    def __init__(
+        self, jobs: list[JobRecord] | None = None, *, store: InMemoryQueueStore | None = None
+    ) -> None:
+        self.store = store if store is not None else InMemoryQueueStore()
+        self.store.jobs.update({j.id: j for j in (jobs or [])})
+        # The store's own dictionaries, so they are changed in place and never reassigned.
+        self._jobs = self.store.jobs
+        self.dependencies = self.store.dependencies
+        self.calls: list[str] = []
         # Jobs a handler test runs without putting them in the queue (`adopt`): they exist for
         # the `job_dependency` foreign key but are not rows the test can list or claim.
         self._adopted: set[UUID] = set()
@@ -94,15 +134,23 @@ class FakeJobRepository:
             records.append(job)
         self._jobs.update(staged)
         self.dependencies.update(staged_dependencies)
+        # One NOTIFY per project per transaction, and none for a replay that inserted nothing.
+        for project_id in dict.fromkeys(job.project_id for job in staged.values()):
+            self.store.announce(project_id)
         return tuple(records)
 
     async def list_for_cycle(
         self, project_id: UUID, *, cycle: int, kind: str
     ) -> tuple[JobRecord, ...]:
         return tuple(
-            job
-            for job in self._jobs.values()
-            if job.project_id == project_id and job.cycle == cycle and job.kind == kind
+            sorted(
+                (
+                    job
+                    for job in self._jobs.values()
+                    if job.project_id == project_id and job.cycle == cycle and job.kind == kind
+                ),
+                key=lambda job: (job.created_at, str(job.id)),
+            )
         )
 
     def _record(self, request: EnqueueRequest) -> JobRecord:
@@ -120,20 +168,20 @@ class FakeJobRepository:
             idempotency_key=request.idempotency_key,
             attempts=0,
             max_attempts=request.max_attempts,
-            run_after=request.run_after or datetime.now(UTC),
+            run_after=request.run_after or self.store.clock.now(),
             lease_owner=None,
             lease_expires_at=None,
             assigned_engine=None,
             last_error=None,
-            created_at=datetime.now(UTC),
-            updated_at=datetime.now(UTC),
+            created_at=self.store.clock.now(),
+            updated_at=self.store.clock.now(),
         )
 
     def _claimable(self) -> list[JobRecord]:
         """What `PostgresJobRepository._CLAIMABLE` admits, in its `_CLAIM_ORDER`: ready, due,
         every dependency succeeded; bumped jobs first (by place), then priority high to low,
         then the earlier due time, then id."""
-        now = datetime.now(UTC)
+        now = self.store.clock.now()
 
         def dependencies_met(job: JobRecord) -> bool:
             return all(
@@ -169,20 +217,26 @@ class FakeJobRepository:
         """What `claim` does to the row it picks: leased to `owner`, one more attempt. For a
         test that must lease a particular job, not whichever the queue would hand out."""
         job = self._jobs[job_id]
-        leased = _with(
+        return self._write(
             job,
             state=JobState.LEASED,
             lease_owner=owner,
-            lease_expires_at=datetime.now(UTC) + lease,
+            lease_expires_at=self.store.clock.now() + lease,
             attempts=job.attempts + 1,
         )
-        self._jobs[job_id] = leased
-        return leased
+
+    def _write(self, job: JobRecord, **changes: object) -> JobRecord:
+        """Every UPDATE the repository makes also sets `updated_at = now()`."""
+        written = _with(job, updated_at=self.store.clock.now(), **changes)
+        self._jobs[job.id] = written
+        return written
 
     def expire_lease(self, job_id: UUID) -> None:
         """The worker died: its lease lapses, so `reap` requeues the job."""
         job = self._jobs[job_id]
-        self._jobs[job_id] = _with(job, lease_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+        self._jobs[job_id] = _with(
+            job, lease_expires_at=self.store.clock.now() - timedelta(seconds=1)
+        )
 
     def rows(self) -> tuple[tuple[JobRecord, tuple[UUID, ...]], ...]:
         """Every row of the queue with the ids it depends on (adopted jobs are not rows)."""
@@ -196,7 +250,7 @@ class FakeJobRepository:
                 job,
                 state=JobState.LEASED,
                 lease_owner="seeded-worker",
-                lease_expires_at=datetime.now(UTC) + timedelta(hours=1),
+                lease_expires_at=self.store.clock.now() + timedelta(hours=1),
             )
 
     def adopt(self, job: JobRecord) -> None:
@@ -206,11 +260,13 @@ class FakeJobRepository:
 
     def make_all_due(self) -> None:
         """Lets the backoff a nack scheduled pass, without a test sleeping through it."""
-        now = datetime.now(UTC)
-        self._jobs = {
-            job_id: _with(job, run_after=min(job.run_after, now))
-            for job_id, job in self._jobs.items()
-        }
+        now = self.store.clock.now()
+        self._jobs.update(
+            {
+                job_id: _with(job, run_after=min(job.run_after, now))
+                for job_id, job in self._jobs.items()
+            }
+        )
 
     async def claimable_projects(self) -> tuple[UUID, ...]:
         self.calls.append("claimable_projects")
@@ -221,7 +277,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.state is not JobState.LEASED:
             return False
-        self._jobs[job_id] = _with(job, lease_expires_at=datetime.now(UTC) + lease)
+        self._write(job, lease_expires_at=self.store.clock.now() + lease)
         return True
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
@@ -229,9 +285,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner:
             return False
-        self._jobs[job_id] = _with(
-            job, state=JobState.SUCCEEDED, lease_owner=None, lease_expires_at=None
-        )
+        self._write(job, state=JobState.SUCCEEDED, lease_owner=None, lease_expires_at=None)
         return True
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
@@ -240,15 +294,14 @@ class FakeJobRepository:
         if job is None or job.lease_owner != owner:
             return False
         state = JobState.FAILED if job.attempts >= job.max_attempts else JobState.READY
-        # Postgres: run_after = now() + least(2^attempts * 2s, 15min) * random(). The fake takes
-        # the ceiling of that range, so it is deterministic and never earlier than the real one.
-        backoff = min(timedelta(seconds=2 * 2**job.attempts), timedelta(minutes=15))
-        self._jobs[job_id] = _with(
+        # Postgres: run_after = now() + least(2^attempts * 2s, 15min) * random().
+        ceiling = min(timedelta(seconds=2 * 2**job.attempts), timedelta(minutes=15))
+        self._write(
             job,
             state=state,
             lease_owner=None,
             lease_expires_at=None,
-            run_after=datetime.now(UTC) + backoff,
+            run_after=self.store.clock.now() + ceiling * self.store.jitter(),
             last_error=dict(error),
         )
         return True
@@ -258,7 +311,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner:
             return False
-        self._jobs[job_id] = _with(
+        self._write(
             job,
             state=JobState.AWAITING_HUMAN,
             lease_owner=None,
@@ -272,7 +325,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.max_attempts >= max_attempts:
             return False
-        self._jobs[job_id] = _with(job, max_attempts=max_attempts)
+        self._write(job, max_attempts=max_attempts)
         return True
 
     async def defer(
@@ -285,9 +338,9 @@ class FakeJobRepository:
     ) -> bool:
         self.calls.append("defer")
         job = self._jobs.get(job_id)
-        if job is None or job.lease_owner != owner:
+        if job is None or job.lease_owner != owner or job.state is not JobState.LEASED:
             return False
-        self._jobs[job_id] = _with(
+        self._write(
             job,
             state=JobState.READY,
             lease_owner=None,
@@ -307,7 +360,7 @@ class FakeJobRepository:
         instant of its own: the store reaps every lease in a transaction of its own, so each
         requeued job's `greatest(run_after, now())` is later than the one before, and the
         next claims hand them out in lapse order rather than by id."""
-        now = datetime.now(UTC)
+        now = self.store.clock.now()
         lapsed = sorted(
             (
                 job
@@ -320,9 +373,9 @@ class FakeJobRepository:
         )
         tick = timedelta(microseconds=1)
         for job in lapsed:
-            now = max(datetime.now(UTC), now + tick)
+            now = max(self.store.clock.now(), now + tick)
             if job.attempts >= job.max_attempts:
-                self._jobs[job.id] = _with(
+                self._write(
                     job,
                     state=JobState.AWAITING_HUMAN,
                     lease_owner=None,
@@ -330,7 +383,7 @@ class FakeJobRepository:
                     attempts=max(job.attempts - 1, 0),
                 )
             else:
-                self._jobs[job.id] = _with(
+                self._write(
                     job,
                     state=JobState.READY,
                     lease_owner=None,
@@ -344,7 +397,7 @@ class FakeJobRepository:
         job = self._jobs.get(job_id)
         if job is None or job.lease_owner != owner or job.state is not JobState.LEASED:
             return False
-        self._jobs[job_id] = _with(job, assigned_engine=engine_id.value)
+        self._write(job, assigned_engine=engine_id.value)
         return True
 
     async def count_unsettled(
@@ -375,10 +428,27 @@ class FakeJobRepository:
 
 
 class FakeHumanGateRepository:
-    def __init__(self) -> None:
-        self.raised: list[HumanGateRecord] = []
+    def __init__(self, *, store: InMemoryQueueStore | None = None) -> None:
+        self.store = store if store is not None else InMemoryQueueStore()
         self.calls: list[str] = []
         self.accounts: dict[UUID, str | None] = {}
+
+    @property
+    def raised(self) -> list[HumanGateRecord]:
+        """Every gate, oldest first. A copy: assign a list to replace the rows."""
+        return sorted(self.store.gates.values(), key=self._age)
+
+    @raised.setter
+    def raised(self, records: list[HumanGateRecord]) -> None:
+        self.store.gates.clear()
+        self.store.gates.update({record.gate_id: record for record in records})
+
+    @staticmethod
+    def _age(record: HumanGateRecord) -> tuple[datetime, str]:
+        return (record.raised_at, str(record.gate_id))
+
+    async def get(self, gate_id: UUID) -> HumanGateRecord | None:
+        return self.store.gates.get(gate_id)
 
     async def raise_gate(
         self, project_id: UUID, job_id: UUID | None, request: HumanGateRequest
@@ -393,12 +463,12 @@ class FakeHumanGateRepository:
             options=request.options,
             default_answer=request.default_answer,
             answer=None,
-            raised_at=datetime.now(UTC),
+            raised_at=self.store.clock.now(),
             timeout_at=request.timeout_at,
             answered_at=None,
             answered_by=None,
         )
-        self.raised.append(record)
+        self.store.gates[record.gate_id] = record
         return record
 
     async def answer(
@@ -431,7 +501,7 @@ class FakeHumanGateRepository:
         """The Postgres repository's compare-and-set, in memory: an open gate is answered
         once; the same request and answer again is a replay; anything else is refused."""
         self.calls.append("answer")
-        existing = next((r for r in self.raised if r.gate_id == gate_id), None)
+        existing = self.store.gates.get(gate_id)
         if existing is None:
             raise UnknownGate(f"no gate {gate_id}")
         if existing.answered_at is not None:
@@ -447,13 +517,32 @@ class FakeHumanGateRepository:
         answered = replace(
             existing,
             answer=dict(answer),
-            answered_at=datetime.now(UTC),
+            answered_at=self.store.clock.now(),
             answered_by=answered_by,
             answer_request_id=request_id,
         )
         self.accounts[gate_id] = account
-        self.raised = [answered if r.gate_id == gate_id else r for r in self.raised]
+        self.store.gates[gate_id] = answered
+        self._release_job(answered)
         return GateAnswerOutcome(record=answered)
+
+    def _release_job(self, gate: HumanGateRecord) -> None:
+        """Answering moves the parked job in the same transaction: cancelled when a defect
+        is abandoned, otherwise ready and announced. A job not parked is left as it is."""
+        if gate.job_id is None:
+            return
+        abandoned = Defect.defect_answers().abandons(gate.kind, gate.answer)
+        job = self.store.jobs.get(gate.job_id)
+        if job is not None and job.state is JobState.AWAITING_HUMAN:
+            now = self.store.clock.now()
+            self.store.jobs[job.id] = _with(
+                job,
+                state=JobState.CANCELLED if abandoned else JobState.READY,
+                run_after=job.run_after if abandoned else max(job.run_after, now),
+                updated_at=now,
+            )
+        if not abandoned:
+            self.store.announce(gate.project_id)
 
     async def latest_for_job(
         self, job_id: UUID, *, include_queue_gates: bool = False
@@ -474,12 +563,7 @@ class FakeHumanGateRepository:
         )
 
     async def open_all(self) -> tuple[HumanGateRecord, ...]:
-        return tuple(
-            sorted(
-                (record for record in self.raised if record.answered_at is None),
-                key=lambda record: (record.raised_at, record.gate_id),
-            )
-        )
+        return tuple(record for record in self.raised if record.answered_at is None)
 
 
 async def handle_leased(handler: JobHandlerInterface, job: JobRecord) -> Queue.Outcome:
@@ -503,6 +587,8 @@ def make_job(
     state: JobState = JobState.READY,
     max_attempts: int = 7,
     attempts: int = 0,
+    run_after: datetime | None = None,
+    priority: int = 0,
 ) -> JobRecord:
     now = datetime.now(UTC)
     return JobRecord(
@@ -512,14 +598,14 @@ def make_job(
         phase=Phase.BUILD,
         kind="build.implement",
         state=state,
-        priority=0,
+        priority=priority,
         work_item_id=None,
         payload={},
         requirement={},
         idempotency_key=f"key-{uuid4()}",
         attempts=attempts,
         max_attempts=max_attempts,
-        run_after=now,
+        run_after=run_after or now,
         lease_owner=None,
         lease_expires_at=None,
         assigned_engine=None,
