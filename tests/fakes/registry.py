@@ -20,6 +20,8 @@ from tests.fakes.engines import (
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -40,6 +42,9 @@ from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.build_ledger_interface import (
+    BuildLedgerInterface,
+)
 from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
     BusInspectorPortInterface,
 )
@@ -50,6 +55,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 )
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
+)
+from vibey.application.engine.services.interfaces.design_ledger_interface import (
+    DesignLedgerInterface,
 )
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
@@ -63,6 +71,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
     EngineProviderInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.handoff_store_interface import (
+    HandoffStoreInterface,
+)
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
     HumanGateRepositoryInterface,
 )
@@ -81,6 +92,9 @@ from vibey.application.engine.services.interfaces.job_ready_notifier_interface i
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_reader_interface import (
+    LedgerReaderInterface,
+)
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
 )
@@ -89,6 +103,9 @@ from vibey.application.engine.services.interfaces.messaging_port_interface impor
 )
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import (
+    PhaseLedgerInterface,
 )
 from vibey.application.engine.services.interfaces.preflight_health_service_interface import (
     PreflightHealthServiceInterface,
@@ -126,6 +143,9 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
+)
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -193,6 +213,18 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=HumanGateRepositoryInterface, build=FakeHumanGateRepository),
     FakeRegistration(port=EngineHealthRepositoryInterface, build=FakeEngineHealthRepository),
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
+    FakeRegistration(port=PostgresLedgerRepositoryInterface, build=InMemoryLedgerRepository),
+    FakeRegistration(port=LedgerReaderInterface, build=InMemoryLedgerRepository),
+    FakeRegistration(port=HandoffStoreInterface, build=InMemoryHandoffStore),
+    FakeRegistration(
+        port=BuildLedgerInterface, build=lambda: LedgerViews.build(InMemoryLedgerRepository())
+    ),
+    FakeRegistration(
+        port=DesignLedgerInterface, build=lambda: LedgerViews.design(InMemoryLedgerRepository())
+    ),
+    FakeRegistration(
+        port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
+    ),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -238,6 +270,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CommandExecutorInterface,
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
+    PostgresLedgerRepositoryInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -440,7 +473,6 @@ PENDING: Mapping[str, str] = {
     "engine.BriefProducerInterface": "fakes-root-stragglers",
     "engine.BudgetSourceInterface": "fakes-build",
     "engine.BuildCheckpointInterface": "fakes-root-stragglers",
-    "engine.BuildLedgerInterface": "fakes-ledger",
     "engine.BuildProvisionerInterface": "fakes-build",
     "engine.BuildWorktreesInterface": "fakes-build",
     "engine.CallerIdentityInterface": "fakes-root-stragglers",
@@ -453,7 +485,6 @@ PENDING: Mapping[str, str] = {
     "engine.DeploymentConsentStoreInterface": "fakes-deploy",
     "engine.DeploymentSpecStoreInterface": "fakes-deploy",
     "engine.DesignAcceptorInterface": "fakes-root-stragglers",
-    "engine.DesignLedgerInterface": "fakes-ledger",
     "engine.DesignProviderInterface": "fakes-design",
     "engine.DesignQuestionProviderInterface": "fakes-design",
     "engine.DesignSpecReaderInterface": "fakes-design",
@@ -468,7 +499,6 @@ PENDING: Mapping[str, str] = {
     "engine.GateLookupInterface": "fakes-root-stragglers",
     "engine.GateNoticeStoreInterface": "fakes-root-stragglers",
     "engine.GateRunnerInterface": "fakes-build",
-    "engine.HandoffStoreInterface": "fakes-ledger",
     "engine.HostConnectorInterface": "fakes-root-stragglers",
     "engine.HubDocumentsInterface": "fakes-root-stragglers",
     "engine.HubLocatorInterface": "fakes-root-stragglers",
@@ -479,7 +509,6 @@ PENDING: Mapping[str, str] = {
     "engine.JobFailureHistoryInterface": "fakes-root-stragglers",
     "engine.JobPriorityStoreInterface": "fakes-root-stragglers",
     "engine.LedgerRangeReaderInterface": "fakes-root-stragglers",
-    "engine.LedgerReaderInterface": "fakes-ledger",
     "engine.LedgerSearchInterface": "fakes-ledger-publication",
     "engine.LedgerShardStoreInterface": "fakes-ledger-publication",
     "engine.LedgerSiteWriterInterface": "fakes-ledger-publication",
@@ -496,7 +525,6 @@ PENDING: Mapping[str, str] = {
     "engine.MediaSpendRecorderInterface": "fakes-root-stragglers",
     "engine.OpenGateReaderInterface": "fakes-root-stragglers",
     "engine.PassInterface": "fakes-root-stragglers",
-    "engine.PhaseLedgerInterface": "fakes-ledger",
     "engine.PostgresInstallerInterface": "fakes-root-stragglers",
     "engine.PriorityGrantReaderInterface": "fakes-root-stragglers",
     "engine.ProcessPortInterface": "fakes-root-stragglers",

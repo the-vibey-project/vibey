@@ -12,14 +12,14 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.repositories.interfaces.postgres_build_ledger_interface import (
     PostgresBuildLedgerInterface,
 )
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
 )
 from vibey.infrastructure.engine.services.tailer import Tailer
 
 
 class PostgresBuildLedger(PostgresBuildLedgerInterface):
-    def __init__(self, ledger: PostgresLedgerRepository) -> None:
+    def __init__(self, ledger: PostgresLedgerRepositoryInterface) -> None:
         self._ledger = ledger
 
     async def record(

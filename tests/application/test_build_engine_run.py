@@ -11,6 +11,8 @@ from uuid import uuid4
 import pytest
 
 from tests.application.fakes import make_job
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.services.run_outcome import RunOutcome
@@ -33,11 +35,6 @@ class _NoExitCodeEngine:
 class _NullLedger:
     async def record(self, **kwargs: object) -> None:
         raise AssertionError("no events to record")
-
-
-class _RecordingLedger:
-    async def record(self, **kwargs: object) -> None:
-        del kwargs
 
 
 class _DiagnosticEngine(_NoExitCodeEngine):
@@ -120,7 +117,7 @@ async def test_event_and_optional_diagnostics_are_retained_and_released() -> Non
 
     outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
     )
@@ -136,7 +133,7 @@ async def test_turn_events_create_child_telemetry_spans() -> None:
 
     await RunOutcome.run_and_record(
         _TurnEngine(),
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
         tracer=tracer,
@@ -185,7 +182,7 @@ async def test_capacity_rejected_without_state_defaults_to_none() -> None:
 
     outcome = await RunOutcome.run_and_record(
         _CapacityNoStateEngine(),  # type: ignore[arg-type]
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
     )
@@ -227,7 +224,7 @@ async def test_a_run_past_its_deadline_is_stopped_and_reported() -> None:
 
     outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
         deadline=timedelta(milliseconds=50),
@@ -244,7 +241,7 @@ async def test_a_failing_stop_is_reported_not_swallowed() -> None:
 
     outcome = await RunOutcome.run_and_record(
         engine,  # type: ignore[arg-type]
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
         deadline=timedelta(milliseconds=50),
@@ -260,7 +257,7 @@ async def test_a_run_inside_its_deadline_is_untouched() -> None:
 
     outcome = await RunOutcome.run_and_record(
         _TurnEngine(),  # type: ignore[arg-type]
-        _RecordingLedger(),
+        LedgerViews.build(InMemoryLedgerRepository(None)),
         job=job,
         handle=_handle(),
         deadline=timedelta(minutes=5),
@@ -282,7 +279,7 @@ async def test_an_engines_own_timeout_is_never_mistaken_for_the_deadline() -> No
     with pytest.raises(TimeoutError, match="own socket"):
         await RunOutcome.run_and_record(
             _OwnTimeoutEngine(),  # type: ignore[arg-type]
-            _RecordingLedger(),
+            LedgerViews.build(InMemoryLedgerRepository(None)),
             job=job,
             handle=_handle(),
             deadline=timedelta(minutes=5),
