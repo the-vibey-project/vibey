@@ -2630,3 +2630,19 @@ def test_a_paid_verdict_that_could_not_be_saved_is_not_replaced_by_a_local_pass(
 
     assert run.jobs["review-sovereign-fallback"]["result"] == "skipped"
     assert run.gate["conclusion"] != "success"
+
+
+def test_a_paid_review_of_the_whole_change_is_handed_the_exact_diff(tmp_path):
+    """Asking for a code review without the change is asking about nothing: the paid
+    reviewer reads files only, and a checkout does not say which lines moved."""
+    workflow = _Workflow(tmp_path, paid_first=True)
+    steps = workflow.jobs["review"]["steps"]
+    wrote = next(i for i, step in enumerate(steps) if step.get("id") == "diff")
+    asked = next(i for i, step in enumerate(steps) if step.get("id") == "claude")
+
+    assert wrote < asked
+    assert steps[wrote]["if"] == "steps.half.outputs.half == 'full'"
+    assert "compare/${BASE_REF}...${HEAD_SHA}" in steps[wrote]["run"]
+    assert "> change.diff" in steps[wrote]["run"]
+    run = workflow.run(heartbeat=True, credits=True, paid=_paid_full())
+    assert "change.diff" in run.prompt

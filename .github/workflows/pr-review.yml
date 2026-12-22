@@ -1188,6 +1188,21 @@ jobs:
           ref: ${{ needs.evaluate.outputs.head_sha }}
           path: target
           persist-credentials: false
+      # The reviewer reads files and runs nothing, so a checkout alone never tells it which
+      # lines moved. Written outside target/, where the pull request cannot place it. A diff
+      # that cannot be fetched fails the job: no verdict, rather than a review of nothing.
+      - name: Write the change under review
+        id: diff
+        if: steps.half.outputs.half == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ needs.evaluate.outputs.base_ref }}
+          HEAD_SHA: ${{ needs.evaluate.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/compare/${BASE_REF}...${HEAD_SHA}" \
+            -H "Accept: application/vnd.github.v3.diff" > change.diff
       - name: Create credential-free Claude git context
         run: |
           set -euo pipefail
@@ -1380,7 +1395,7 @@ jobs:
             A heading, file, or keyword by itself is never proof of completeness. Flag
             vague, stale, circular, implementation-first, unexplained, or missing content.
 
-            ${{ steps.half.outputs.half == 'full' && 'Also review correctness, security, data-loss risk, architecture boundaries, test quality, and maintainability of the change: nothing else reviews its code.' || '' }}
+            ${{ steps.half.outputs.half == 'full' && 'Also review correctness, security, data-loss risk, architecture boundaries, test quality, and maintainability of the change. Read change.diff, the exact diff of this head against its base: nothing else reviews its code.' || '' }}
             Use the installed skills. When the diff touches
             docs/paper.md, apply the reviewer rubric of the journal-publishability-criteria
             skill and report each unmet criterion as a finding. Post precise inline
