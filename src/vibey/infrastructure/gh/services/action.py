@@ -277,7 +277,8 @@ class Action(ActionInterface):
                 "      needs.evaluate.outputs.sovereign_lane == 'true' &&\n",
                 "      always() && !cancelled() && needs.evaluate.result == 'success' &&\n"
                 "      needs.evaluate.outputs.sovereign_fallback == 'true' &&\n"
-                "      needs.review.outputs.passed == '' &&\n",
+                "      needs.review.outputs.passed == '' &&\n"
+                "      needs.review.outputs.answered != 'true' &&\n",
             ),
         ):
             if old not in job:

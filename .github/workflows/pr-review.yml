@@ -1154,6 +1154,9 @@ jobs:
       # Why the answer was not a verdict (a failure with no finding, or a placeholder
       # summary), empty for a real one. Such an answer is retried, never judged.
       incomplete: ${{ steps.result.outputs.incomplete }}
+      # Whether the model returned an answer at all, however the later steps fared. An
+      # answer that could not be saved is not the same thing as no answer.
+      answered: ${{ steps.result.outputs.answered }}
     steps:
       # Decided before the model runs, because it chooses the schema the model is held
       # to, and decided ONCE, so the schema, the prompt and the composition cannot disagree.
@@ -1426,6 +1429,9 @@ jobs:
           # spelt out here. With the whole review from one reviewer it is the old rule
           # exactly: every documentation judgment true and no findings. With the halves
           # split it is both halves passing, and it records which lane carried which field.
+          # Said before anything that can fail: the fallback must never mistake an answer
+          # that was not saved for no answer.
+          if [ -n "$STRUCTURED" ]; then echo "answered=true" >> "$GITHUB_OUTPUT"; fi
           envelope=$(cd automation && vibey-gh pr-automation combine --paid "$STRUCTURED" --half "$HALF" \
             --sovereign "$SOVEREIGN" --head-sha "$HEAD_SHA")
           (cd automation && vibey-gh pr-automation record-review --pr "$PR" --input "$(jq -c .verdict <<<"$envelope")")
@@ -2646,6 +2652,7 @@ jobs:
       always() && !cancelled() && needs.evaluate.result == 'success' &&
       needs.evaluate.outputs.sovereign_fallback == 'true' &&
       needs.review.outputs.passed == '' &&
+      needs.review.outputs.answered != 'true' &&
       (needs.evaluate.outputs.state == 'ready' ||
        needs.evaluate.outputs.state == 'review') &&
       inputs.dry_run != true &&

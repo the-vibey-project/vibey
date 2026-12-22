@@ -613,6 +613,8 @@ log = os.environ["SIM_LOG"]
 with open(log, "a", encoding="utf-8") as handle:
     handle.write(json.dumps(argv) + "\\n")
 if argv[:2] == ["pr-automation", "record-review"]:
+    if os.environ.get("SIM_RECORD_FAILS"):
+        raise SystemExit(1)
     print("{{}}")
     raise SystemExit(0)
 if argv[:1] == ["local-review"]:
@@ -777,6 +779,7 @@ class _Workflow:
         local_code: str = "",
         local_reason: str = "",
         credential: str = "a-token",
+        record_fails: bool = False,
     ) -> _Run:
         """`refused` is the text of a paid call the API refused (`is_error` in the execution
         record) and `probe` the readiness probe's own reason. `local_code` and
@@ -928,11 +931,13 @@ class _Workflow:
                 assert not missing, f"the stubbed answer does not fit its schema: {missing}"
                 job_steps["claude"] = {"outputs": {"structured_output": json.dumps(paid)}}
                 completed, outputs = self._bash(
-                    self._step("review", id="result"), {**context, "steps": job_steps}, {}
+                    self._step("review", id="result"),
+                    {**context, "steps": job_steps},
+                    {"SIM_RECORD_FAILS": "1"} if record_fails else {},
                 )
-                assert completed.returncode == 0, completed.stderr
+                assert (completed.returncode != 0) is record_fails, completed.stderr
                 job_steps["result"] = {"outputs": outputs}
-                result = "success"
+                result = "failure" if record_fails else "success"
             needs["review"] = {
                 "result": result,
                 "outputs": {
@@ -2608,3 +2613,20 @@ def test_claude_reviews_the_code_whenever_it_answers_the_whole_review(
 
     wanted = "review correctness, security, data-loss risk"
     assert (wanted in " ".join(run.prompt.split())) is asked
+
+
+def test_a_paid_verdict_that_could_not_be_saved_is_not_replaced_by_a_local_pass(tmp_path):
+    """The paid reviewer answered. Losing the save must not buy the head a second opinion
+    from a weaker reviewer: a failing answer would turn into a green gate."""
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True,
+        credits=True,
+        local=_local(),
+        paid=_paid_full(**{"pass": False, "tests_current": False}),
+        record_fails=True,
+    )
+
+    assert run.jobs["review-sovereign-fallback"]["result"] == "skipped"
+    assert run.gate["conclusion"] != "success"
