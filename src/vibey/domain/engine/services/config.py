@@ -780,6 +780,9 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         from vibey.domain.engine.models.vibey_config import VibeyConfig
         from vibey.domain.engine.models.visual_config import VisualConfig
         from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
+        from vibey.domain.engine.services.loop_services_config_parser import (
+            LoopServicesConfigParser,
+        )
         from vibey.domain.engine.services.media_config import MediaConfig
         from vibey.domain.engine.services.publish_config import PublishConfig
         from vibey.domain.engine.services.surfaces_config_parser import SurfacesConfigParser
@@ -868,6 +871,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             publish=PublishConfig.from_data(data),
             media=MediaConfig.from_data(data),
             visual=VisualConfig.from_data(data),
+            loop_services=LoopServicesConfigParser().parse(data),
         )
 
     @staticmethod

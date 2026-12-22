@@ -30,6 +30,7 @@ from vibey.domain.engine.models.tracker_config import TrackerConfig
 from vibey.domain.engine.models.visual_config import VisualConfig
 from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
 from vibey.domain.engine.services.features_config import FeaturesConfig
+from vibey.domain.engine.services.loop_services_config import LoopServicesConfig
 from vibey.domain.engine.services.media_config import MediaConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.publish_config import PublishConfig
@@ -68,3 +69,4 @@ class VibeyConfig:
     publish: PublishConfig = field(default_factory=PublishConfig)
     media: MediaConfig = field(default_factory=MediaConfig)
     visual: VisualConfig = field(default_factory=VisualConfig)
+    loop_services: LoopServicesConfig = field(default_factory=LoopServicesConfig)
