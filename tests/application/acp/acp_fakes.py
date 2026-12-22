@@ -7,6 +7,7 @@ check (`tests/cli/test_error_codes_are_complete.py`) when both run in one worker
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -411,10 +412,17 @@ def text(value: str) -> dict[str, Any]:
     return {"type": "text", "text": value}
 
 
-async def until(predicate: Any, spins: int = 1000) -> None:
-    """Yield to the loop until `predicate()` holds; fail loudly if it never does."""
-    for _ in range(spins):
+async def until(predicate: Any, within: float = 10.0) -> None:
+    """Yield to the loop until `predicate()` holds; fail loudly if it never does.
+
+    Bounded by time, not by a count of loop turns: what the predicate waits on may run in a
+    thread (`asyncio.to_thread`), which a busy machine finishes long after 1000 turns."""
+    deadline = time.monotonic() + within
+    spins = 0
+    while time.monotonic() < deadline:
         if predicate():
             return
-        await asyncio.sleep(0)
+        spins += 1
+        # Plain turns first, so loop-only waits cost nothing; then let the threads run.
+        await asyncio.sleep(0 if spins < 1000 else 0.001)
     raise AssertionError("condition never became true")
