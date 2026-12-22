@@ -797,6 +797,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             retain_schedule_backstop=auto.get("retain_schedule_backstop", True),
             normalise_commit_subjects=auto.get("normalise_commit_subjects", True),
             paid_review=auto.get("paid_review", False),
+            paid_review_first=auto.get("paid_review_first", False),
             paid_repair=auto.get("paid_repair", False),
             paid_conflict_resolution=auto.get("paid_conflict_resolution", False),
             plugin_marketplaces=tuple(auto.get("plugin_marketplaces", ())),

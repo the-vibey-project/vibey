@@ -250,6 +250,9 @@ jobs:
           ENABLED: true
           TRUSTED_ONLY: true
           PR_AF_DEFAULT: false
+          PAID_FIRST: true
+          PAID_CREDENTIAL: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          PAID_TRUSTED_ONLY: true
           READY: ${{ steps.sovereign.outputs.ready }}
           PROBE_REASON: ${{ steps.sovereign.outputs.reason }}
           TRUSTED: ${{ steps.evaluate.outputs.trusted }}
@@ -300,6 +303,18 @@ jobs:
               lane_code=""
             fi
             lane=$whole
+          fi
+          # The paid reviewer asked first (`[pr_automation] paid_review_first`): where it
+          # will run for this head and has its credential, the local lane is not offered.
+          # On a subscription token it runs only for a trusted author's head in this
+          # repository, so every other head keeps the local lane.
+          if [ "$PAID_FIRST" = true ] && [ "$PAID_CREDENTIAL" = true ]; then
+            if [ "$PAID_TRUSTED_ONLY" != true ] ||
+              { [ "$TRUSTED" = true ] && [ "$HEAD_REPO" = "$REPO" ]; }; then
+              lane=false
+              carries=false
+              lane_code=paid_first
+            fi
           fi
           if [ "$PAID_REVIEW" != true ]; then
             decision=none

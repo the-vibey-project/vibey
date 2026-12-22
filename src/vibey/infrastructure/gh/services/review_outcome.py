@@ -100,6 +100,8 @@ class ReviewOutcome(ReviewOutcomeInterface):
 
     UNTRUSTED_AUTHOR = "untrusted_author"
 
+    PAID_FIRST = "paid_first"
+
     LANE_DISABLED = "lane_disabled"
 
     LANE_NOT_READY = "lane_not_ready"
@@ -156,6 +158,7 @@ class ReviewOutcome(ReviewOutcomeInterface):
         PAID_LANE_DECLARED_OFF: "the work needs a paid lane, and none is declared (8.b)",
         FORK_HEAD: "the head is in a fork, which never reaches the self-hosted sovereign runner",
         UNTRUSTED_AUTHOR: "the author is not trusted, and the sovereign lane reviews trusted authors only",
+        PAID_FIRST: "the repository asks the paid reviewer first, and its credential is defined",
         LANE_DISABLED: "the sovereign lane is switched off ([pr_automation.fallback] enabled = false)",
         LANE_NOT_READY: "the sovereign runner's heartbeat was missing or stale",
         GATE_NOT_REACHED: "the evaluation ran, but the run ended before the gate recorded an outcome",

@@ -601,6 +601,10 @@ paid_review = true
 # reviewer (operator, 2026-12-22). A large pull request has taken 118 turns, and a review
 # over the limit is discarded, so the limit is well above that.
 review_max_turns = 200
+# Go straight to Claude: with the token defined, the local model's review is skipped
+# (operator, 2026-12-22). It took up to 30 minutes before Claude could start. Without the
+# token the local lane goes first again, as sub-doctrine 8.a has it.
+paid_review_first = true
 # Repair and conflict resolution call the paid model too, so they are declared the same way,
 # and by the same instruction are not: undeclared, neither job is scheduled, and a failing
 # scan or a merge conflict is reported as needing a human.

@@ -361,6 +361,19 @@ class Action(ActionInterface):
             ("__VIBEY_GH_PAID_CONFLICT_RESOLUTION__", cfg.pr_automation.paid_conflict_resolution),
         ):
             wanted = wanted.replace(marker, "true" if declared else "false")
+        # The paid reviewer asked first (`paid_review_first`): whether its credential is
+        # defined, as a bare true or false -- the value never reaches the step. Without both
+        # declarations the secret is not named at all.
+        first = cfg.pr_automation.paid_review and cfg.pr_automation.paid_review_first
+        for marker, value in (
+            ("__VIBEY_GH_PAID_FIRST__", "true" if first else "false"),
+            (
+                "__VIBEY_GH_PAID_CREDENTIAL__",
+                "${{ secrets." + cfg.ai.auth_secret + " != '' }}" if first else "false",
+            ),
+            ("__VIBEY_GH_PAID_TRUSTED_ONLY__", "true" if cfg.ai.auth == "oauth" else "false"),
+        ):
+            wanted = wanted.replace(marker, value)
         # The open-weights repair (#1400): its declaration at the head of its jobs' `if:`, like
         # the paid ones, and the values its job renders -- each already refused by config unless
         # it is one runner label, model names, or a bounded whole number.

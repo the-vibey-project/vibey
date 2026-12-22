@@ -686,7 +686,10 @@ class _Workflow:
         paid_repair: bool | None = None,
         paid_conflict_resolution: bool | None = None,
         enabled: bool = True,
+        paid_first: bool = False,
+        ai_auth: str = "api_key",
     ) -> None:
+        from vibey.infrastructure.gh.models.ai_config import AiConfig
         from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
         from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
             PrAutomationFallbackConfig,
@@ -696,7 +699,9 @@ class _Workflow:
         # all: declared is the world the golden gate was captured in.
         cfg = GhConfig(
             root=tmp_path,
+            ai=AiConfig(auth=ai_auth, auth_secret="PAID_TOKEN"),
             pr_automation=PrAutomationConfig(
+                paid_review_first=paid_first,
                 paid_review=paid_review,
                 paid_repair=paid_review if paid_repair is None else paid_repair,
                 paid_conflict_resolution=(
@@ -771,6 +776,7 @@ class _Workflow:
         probe: str = "",
         local_code: str = "",
         local_reason: str = "",
+        credential: str = "a-token",
     ) -> _Run:
         """`refused` is the text of a paid call the API refused (`is_error` in the execution
         record) and `probe` the readiness probe's own reason. `local_code` and
@@ -785,7 +791,12 @@ class _Workflow:
             "run_id": "99",
             "token": "token",
         }
-        base = {"github": github, "inputs": {}, "secrets": {}, "runner": {"temp": str(self.tmp)}}
+        base = {
+            "github": github,
+            "inputs": {},
+            "secrets": {"PAID_TOKEN": credential},
+            "runner": {"temp": str(self.tmp)},
+        }
 
         # evaluate: the resolution, the scan evaluation, the probe and the branch metadata
         # are canned; the lane decision is the workflow's own step.
@@ -2485,3 +2496,50 @@ def test_a_verdict_reviewed_in_parts_must_name_its_head():
     assert ReviewComposer.review_composer().compose(
         None, half=ReviewComposer.NO_PAID, sovereign=named, head_sha="abc123"
     )
+
+
+# -- the paid reviewer asked first ----------------------------------------
+
+
+@pytest.mark.parametrize("auth", ["api_key", "oauth"])
+def test_paid_first_with_its_credential_skips_the_local_lane(tmp_path, auth):
+    workflow = _Workflow(tmp_path, paid_first=True, ai_auth=auth)
+
+    run = workflow.run(heartbeat=True, credits=True, paid=_paid_full())
+
+    assert run.jobs["review-sovereign"]["result"] == "skipped"
+    assert run.local_calls == []
+    assert run.jobs["review"]["outputs"]["half"] == "full"
+    assert run.schema == ReviewContract.review_contract().json_schema()
+    assert run.gate["conclusion"] == "success"
+    assert (run.lane["lane_decision"], run.lane["lane_code"]) == ("paid_only", "paid_first")
+
+
+def test_paid_first_without_its_credential_keeps_the_local_lane_first(tmp_path):
+    workflow = _Workflow(tmp_path, paid_first=True)
+
+    run = workflow.run(
+        heartbeat=True, credits=True, local=_local(), paid=_paid_wider(), credential=""
+    )
+
+    assert run.lanes == {"sovereign_lane": "true", "sovereign_carries": "true"}
+
+
+@pytest.mark.parametrize("who", [{"trusted": False}, {"same_repo": False}])
+def test_a_subscription_token_is_not_spent_on_an_outsider_so_the_lane_stays(tmp_path, who):
+    """The paid job never runs for them on a subscription token, so skipping the local
+    lane would leave the head with no reviewer at all."""
+    workflow = _Workflow(tmp_path, paid_first=True, ai_auth="oauth")
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local(), paid=_paid_wider(), **who)
+
+    assert run.lane["lane_code"] != "paid_first"
+    assert run.lane["sovereign_lane"] == ("true" if who == {"trusted": False} else "false")
+
+
+def test_paid_first_is_nothing_without_a_declared_paid_review(tmp_path):
+    workflow = _Workflow(tmp_path, paid_review=False, paid_first=True)
+
+    run = workflow.run(heartbeat=True, credits=True, local=_local())
+
+    assert run.lane["lane_decision"] == "sovereign_whole"
