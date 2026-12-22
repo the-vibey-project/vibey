@@ -39,7 +39,7 @@ class ActionInterface(Protocol):
         ...
 
     @staticmethod
-    def installation_notices(cfg: GhConfig | None = ...) -> tuple[str, ...]:
+    def installation_notices() -> tuple[str, ...]:
         """Best-effort secret inventory plus settings the GitHub API cannot infer safely."""
         ...
 

@@ -243,4 +243,5 @@ nav:
           - "0118 — The folder vocabulary": architecture/decisions/0118-the-folder-vocabulary.md
           - "0119 — Nothing but code under src/": architecture/decisions/0119-nothing-but-code-under-src.md
           - "0120 — The gates are a declared ladder, run in parallel": architecture/decisions/0120-the-gates-are-a-declared-ladder.md
+          - "0121 — pr-af is removed; vibey's own lanes review": architecture/decisions/0121-pr-af-is-removed.md
   - Research paper: paper.md

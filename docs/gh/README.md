@@ -573,8 +573,7 @@ Who reviews after scans pass depends on what the repository declares. With no pa
 declared (the default), the sovereign lane reviews a trusted author's same-repository pull
 request in full, and an outside author's or a fork's pull request is told plainly that it needs a
 human review. With `[pr_automation] paid_review = true`, outside authors receive a fresh
-structured paid review. With `[pr_automation.pr_af] enabled = true`, the third-party `pr-af`
-reviewer decides the gate (see [PR review and repair automation](#pr-review-and-repair-automation)).
+structured paid review.
 Findings feed the same bounded repair loop as failed scans when a repair is declared, and wait
 for a person when it is not. Forks are never mutated with privileged credentials; when a fork
 needs edits, automation preserves its exact head in a linked repository-owned replacement PR.
@@ -621,7 +620,6 @@ attempts share the three-attempt repair budget, so an ambiguous merge cannot loo
 | `[pr_automation] paid_repair = true` | no | Failing scans and review findings are handed to the paid model to edit the branch. Undeclared, the repair job is never scheduled and the gate says a person is needed. |
 | `[pr_automation] paid_conflict_resolution = true` | no | A merge conflict is handed to the paid model. Undeclared, a person resolves it. |
 | `[pr_automation.sovereign_repair] enabled = true` | no | A failing review is handed to `gptossloop` on a GitHub-hosted runner with a declared open-weights model (default `gpt-oss:20b`); no paid counterparty is reached. |
-| `[pr_automation.pr_af] enabled = true` | no | The third-party `pr-af` reviewer (ADR-0090), pinned to a commit SHA, decides the gate, through OpenRouter on a hosted runner or on the operator's own runner; the sovereign lane runs beside it as a second opinion. This monorepo declares it on. |
 
 The paid paths use the immutable-pinned Claude Code Action with selected `vibey-skills`.
 The privileged jobs may inspect source and CI logs but may not execute contributor package
@@ -797,9 +795,6 @@ timeout_seconds = 600
 context_paths = ["README.md", "docs/index.md"]
 
 [pr_automation.sovereign_repair]
-enabled = false
-
-[pr_automation.pr_af]
 enabled = false
 
 [ai]
@@ -1157,7 +1152,7 @@ trusted_authors = ["your-login", "dependabot[bot]"]
 | Conventional Commits | Normalizes guarded same-repository topic history and republishes it with an exact-head lease. |
 | CI\* / Provenance / CodeQL / Docs | Validate code, history, security, human docs, agent docs, plugins, and interfaces. |
 | PR evaluate (`pr-evaluate.yml`) | Re-reads the exact head's check rollup after each configured scan completes, publishes `PR evaluate / gate`, and dispatches `PR review` when a review, repair, or conflict resolution is called for. |
-| PR review (`pr-review.yml`) | Runs the exact-head review (sovereign lane, declared paid review, or `pr-af`) and the declared repair and conflict jobs, and publishes `PR review / gate`, which dispatches the merge train. Replaces the old single `PR automation` workflow, whose `PR automation / gate` is now an ignored legacy check. |
+| PR review (`pr-review.yml`) | Runs the exact-head review (sovereign lane or declared paid review) and the declared repair and conflict jobs, and publishes `PR review / gate`, which dispatches the merge train. Replaces the old single `PR automation` workflow, whose `PR automation / gate` is now an ignored legacy check. |
 | Changelog (`changelog.yml`) | On pull requests into the integration branch, refuses a change to a `require_for` path that adds no changelog fragment (unless labelled to skip), a malformed fragment, or a hand edit to an unreleased section (`vibey-gh changelog check`). |
 | Skip markers (`skip-markers.yml`) | Refuses a GitHub skip marker in any commit of a pull request, or in the title and body a squash merge turns into a commit (`vibey-gh skip-marker-check`). |
 | Branch health (`branch-health.yml`) | After each CI run on a push to `develop` or `main`, keeps one tracking issue per permanent branch: opened or updated while red, closed once the tip is green (`vibey-gh branch-health`). |

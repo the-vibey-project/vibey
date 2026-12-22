@@ -274,7 +274,7 @@ class Cli(CliInterface):
         pin = (resolver or FallbackPinResolver()).resolve(cfg)
         for action in Action.install(cfg, fallback_pin=pin):
             print(f"  {action.hook}: {action.outcome}")
-        for notice in Action.installation_notices(cfg):
+        for notice in Action.installation_notices():
             print(f"  notice: {notice}")
         if pin.notice:
             print(f"  notice: {pin.notice}")

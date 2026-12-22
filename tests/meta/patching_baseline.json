@@ -924,16 +924,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_pr_af.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_pr_af_local.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_pr_automation.py": {
     "setattr": 8,
     "patch": 0,

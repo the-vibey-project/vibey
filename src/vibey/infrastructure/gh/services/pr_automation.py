@@ -62,7 +62,8 @@ class PrAutomation(PrAutomationInterface):
         "Resolve merge conflicts",
         "Escalate exhausted repair lineage",
         "Sovereign diff review",
-        # pr-af, the declared default reviewer, on a hosted runner and on the operator's own.
+        # The jobs of the removed pr-af reviewer, kept for the same reason as below: a check
+        # run an earlier version left on a head is still our own.
         "pr-af review (hosted)",
         "pr-af review (host)",
         # Records the sovereign lane's whole review when no paid review is declared (8.b).

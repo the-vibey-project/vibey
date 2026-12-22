@@ -1,6 +1,6 @@
 # 0090 — pr-af is the declared default exact-head reviewer
 
-**Status:** proposed · **Date:** 2026-10-22 · **Cites:** sub-doctrine 8.b; ADR-0018, ADR-0038 · **Related:** ADR-0042, ADR-0064
+**Status:** superseded by [ADR-0121](0121-pr-af-is-removed.md) · **Date:** 2026-10-22 · **Cites:** sub-doctrine 8.b; ADR-0018, ADR-0038 · **Related:** ADR-0042, ADR-0064
 
 ## Context
 

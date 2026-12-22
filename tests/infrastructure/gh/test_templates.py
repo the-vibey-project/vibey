@@ -2829,15 +2829,14 @@ def test_pr_automation_never_assumes_the_adopting_repos_own_package_is_vibey_gh(
     text = (Action.WORKFLOWS / "pr-review.yml").read_text(encoding="utf-8")
     assert "pip install --quiet ./automation" not in text
     checks = re.findall(r'self="automation/__VIBEY_GH_SELF_SOURCE__"', text)
-    # review, repair, resolve-conflict, escalate, review-fallback, record-sovereign, the
-    # open-weights repair's budget check and its publication (#1400), and pr-af's hosted and
-    # host venues.
-    assert len(checks) == 10
+    # review, repair, resolve-conflict, escalate, review-fallback, record-sovereign, and the
+    # open-weights repair's budget check and its publication (#1400).
+    assert len(checks) == 8
     lines = text.splitlines(keepends=True)
     installs = [line for line in lines if line.endswith(Action.FALLBACK_INSTALL)]
-    # the ten guarded installs above, the evaluate job's own, and the open-weights
+    # the eight guarded installs above, the evaluate job's own, and the open-weights
     # runner's own guarded vibey-engine install
-    assert len(installs) == 12
+    assert len(installs) == 10
 
 
 def test_promotion_checks_provenance_without_rewriting_or_reauditing_history():
@@ -3897,7 +3896,6 @@ def test_this_repository_is_reviewed_by_claude():
     cfg = InfrastructureGhConfig.load_config(Path(__file__).resolve().parents[3])
 
     assert cfg.pr_automation.paid_review is True
-    assert cfg.pr_automation.pr_af.enabled is False
     assert cfg.pr_automation.review_max_turns == 200
     assert cfg.pr_automation.paid_review_first is True
 
@@ -3923,3 +3921,24 @@ def test_pr_automation_runs_where_the_repositorys_config_is(path):
                     misplaced.append(f"{name}: {code}")
 
     assert misplaced == []
+
+
+def test_a_config_that_still_enables_pr_af_is_refused(tmp_path):
+    (tmp_path / ".vibey-gh.toml").write_text(
+        "[pr_automation.pr_af]\nenabled = true\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError) as refused:
+        InfrastructureGhConfig.load_config(tmp_path)
+
+    assert "pr-af was removed" in str(refused.value)
+
+
+def test_a_leftover_disabled_pr_af_table_is_ignored(tmp_path):
+    (tmp_path / ".vibey-gh.toml").write_text(
+        "[pr_automation.pr_af]\nenabled = false\n", encoding="utf-8"
+    )
+
+    cfg = InfrastructureGhConfig.load_config(tmp_path)
+
+    assert not hasattr(cfg.pr_automation, "pr_af")

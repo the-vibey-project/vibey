@@ -19,7 +19,7 @@ moves on. Correct one such statement a day, with the evidence that it was wrong.
 
 - **Mode when GitHub runs it daily:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Find one statement in the documentation, the paper or the book that the repository contradicts, and correct it.
-- **Decision records:** 120, the newest 0120 — The gates are a declared ladder, run in parallel.
+- **Decision records:** 121, the newest 0121 — pr-af is removed; vibey's own lanes review.
 - **Lanes it keeps usable:** [Documentation updater](https://github.com/the-vibey-project/vibey/actions/workflows/docs-updater.yml).
 - **Agent skills it relies on:** `.claude/skills/claudeloop-docs/SKILL.md`, `.claude/skills/codexloop-docs/SKILL.md`.
 <!-- END GENERATED continuation:state -->

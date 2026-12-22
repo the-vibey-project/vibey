@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from vibey.infrastructure.gh.models.pr_af_config import PrAfConfig
 from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
 from vibey.infrastructure.gh.models.pr_automation_observability_config import (
     PrAutomationObservabilityConfig,
@@ -83,7 +82,6 @@ class PrAutomationConfig:
     fallback: PrAutomationFallbackConfig = PrAutomationFallbackConfig()
     sovereign_repair: PrAutomationSovereignRepairConfig = PrAutomationSovereignRepairConfig()
     review_canary: ReviewCanaryConfig = ReviewCanaryConfig()
-    pr_af: PrAfConfig = PrAfConfig()
 
     def __post_init__(self) -> None:
         turns = self.review_max_turns
