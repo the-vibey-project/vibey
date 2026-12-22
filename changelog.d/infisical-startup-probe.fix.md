@@ -1,0 +1,1 @@
+- Infisical is no longer restarted in the middle of its database migrations, which left the migration lock held and failed the chart install.

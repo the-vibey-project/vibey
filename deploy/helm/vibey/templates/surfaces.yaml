@@ -649,6 +649,12 @@ spec:
               port: 8080
             initialDelaySeconds: 15
             periodSeconds: 10
+          # The port opens only after the database migrations. Killing the pod during them
+          # leaves the migration lock held, so liveness waits for this probe.
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            {{- toYaml .Values.surfaces.infisical.startupProbe | nindent 12 }}
           livenessProbe:
             tcpSocket:
               port: 8080
