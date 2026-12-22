@@ -28,14 +28,19 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import math
-import os
 import signal
 from collections.abc import Mapping
 
 import structlog
 
+from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
+    ProcessGroupKillerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
     ProcessReaperInterface,
+)
+from vibey.infrastructure.engine.services.process_group_killer import (
+    ProcessGroupKiller,
 )
 
 
@@ -65,7 +70,9 @@ pipes. Every call site can override it: `gates.kill_grace_seconds`,
         grace_seconds: float = DEFAULT_KILL_GRACE_SECONDS,
         event: str = "process_not_reaped",
         context: Mapping[str, object] | None = None,
+        killer: ProcessGroupKillerInterface | None = None,
     ) -> None:
+        self._killer = killer or ProcessGroupKiller()
         # Zero, a negative, NaN or infinity is not a bound. Zero or less gives up
         # before the kill has landed, and NaN or infinity never gives up at all.
         if not math.isfinite(grace_seconds) or grace_seconds <= 0:
@@ -87,7 +94,7 @@ pipes. Every call site can override it: `gates.kill_grace_seconds`,
         # member is a zombie, which the process is between exiting and being reaped.
         # Either way there is nothing left to kill, and the reap below still runs.
         with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
+            self._killer.killpg(process.pid, signal.SIGKILL)
         try:
             await asyncio.wait_for(process.wait(), timeout=self._grace_seconds)
         except TimeoutError:

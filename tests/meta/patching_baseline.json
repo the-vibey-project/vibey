@@ -319,11 +319,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/azure/test_az_cli.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/blob/test_s3_request_signer.py": {
     "setattr": 1,
     "patch": 0,
@@ -719,11 +714,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/container/test_runtime.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/db/test_build_ledger.py": {
     "setattr": 0,
     "patch": 0,
@@ -736,11 +726,6 @@
   },
   "tests/infrastructure/driver/test_probe_directory.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/engines/test_claudeloop_process.py": {
-    "setattr": 4,
     "patch": 0,
     "mock": 0
   },
@@ -1049,11 +1034,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/git/test_clean_env.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/hub/test_hub_adapters.py": {
     "setattr": 11,
     "patch": 0,
@@ -1144,16 +1124,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/process/test_python_env.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/process/test_reaper.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/qwenloop/test_cli.py": {
     "setattr": 121,
     "patch": 0,
@@ -1229,11 +1199,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/test_gate_runner.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/test_host_packages.py": {
     "setattr": 2,
     "patch": 0,
@@ -1252,11 +1217,6 @@
   "tests/infrastructure/test_operator_surface_handlers.py": {
     "setattr": 0,
     "patch": 4,
-    "mock": 0
-  },
-  "tests/infrastructure/test_postgres_local.py": {
-    "setattr": 3,
-    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/test_queue_priority_grant.py": {

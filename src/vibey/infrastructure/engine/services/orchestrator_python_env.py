@@ -8,11 +8,16 @@ separately, and only the gate runner answered it correctly (#212). Now both ask 
 """
 
 import os
-import sys
 from collections.abc import Mapping
 
+from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
+    InterpreterPrefixInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
     OrchestratorPythonEnvInterface,
+)
+from vibey.infrastructure.engine.services.interpreter_prefix import (
+    InterpreterPrefix,
 )
 
 
@@ -24,7 +29,13 @@ class OrchestratorPythonEnv(OrchestratorPythonEnvInterface):
     the life of a worker.
     """
 
-    def __init__(self, environ: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        environ: Mapping[str, str] | None = None,
+        *,
+        interpreter: InterpreterPrefixInterface | None = None,
+    ) -> None:
+        self._interpreter = interpreter or InterpreterPrefix()
         # None means the live process environment, read on every call.
         self._environ = environ
 
@@ -34,7 +45,8 @@ class OrchestratorPythonEnv(OrchestratorPythonEnvInterface):
         # venv strips every PATH entry under it: /usr/bin and /usr/local/bin, and
         # with them git, sh, the engine CLIs and most of what a session or a gate
         # runs.
-        return sys.prefix if sys.prefix != sys.base_prefix else None
+        prefix = self._interpreter.prefix()
+        return prefix if prefix != self._interpreter.base_prefix() else None
 
     def venv_prefixes(self) -> tuple[str | None, ...]:
         environ = os.environ if self._environ is None else self._environ

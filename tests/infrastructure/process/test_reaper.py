@@ -8,7 +8,6 @@ dead."""
 
 import asyncio
 import math
-import os
 import signal
 import sys
 from pathlib import Path
@@ -16,6 +15,7 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
+from tests.fakes.process import RecordingProcessGroupKiller
 from tests.infrastructure.process.escapes import (
     ESCAPE,
     WAIT_HOLDS_THE_PIPES,
@@ -138,20 +138,14 @@ async def test_a_group_that_is_already_gone_is_not_an_error(tmp_path: Path) -> N
     ids=["ESRCH", "EPERM"],
 )
 async def test_esrch_and_eperm_from_the_kill_are_tolerated_and_the_reap_still_runs(
-    monkeypatch: pytest.MonkeyPatch, error: OSError
+    error: OSError,
 ) -> None:
-    killed: list[tuple[int, int]] = []
-
-    def refusing_killpg(pgid: int, sig: int) -> None:
-        killed.append((pgid, sig))
-        raise error
-
+    killer = RecordingProcessGroupKiller(refuse=error)
     process = await _spawn("/bin/sh", "-c", "sleep 0.1")
-    monkeypatch.setattr(os, "killpg", refusing_killpg)
 
-    reaped = await ProcessReaper(grace_seconds=5).kill_and_reap(process)
+    reaped = await ProcessReaper(grace_seconds=5, killer=killer).kill_and_reap(process)
 
-    assert killed == [(process.pid, signal.SIGKILL)]
+    assert killer.calls == [(process.pid, signal.SIGKILL)]
     # The kill was refused, so the process ran to its own end, and was reaped.
     assert reaped is True
     assert process.returncode == 0

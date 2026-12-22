@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.process import ScriptedCommandExecutor
 from vibey.application.engine.models.scope_provider_mismatch_error import (
     ScopeProviderMismatchError,
 )
@@ -92,18 +93,14 @@ def _consent(spec: DeploymentSpec, *, authorized: bool = True) -> DeploymentCons
     )
 
 
-class FakeExecutor:
-    """Canned az responses keyed by subcommand prefix; records every argv."""
-
-    def __init__(self, responses: dict[str, tuple[int, str, str]] | None = None) -> None:
-        self.responses = responses or {}
-        self.calls: list[tuple[str, ...]] = []
-
-    async def execute(self, argv: tuple[str, ...]) -> CommandResult:
-        self.calls.append(argv)
-        key = " ".join(argv[1:3])
-        returncode, stdout, stderr = self.responses.get(key, (0, "{}", ""))
-        return CommandResult(returncode=returncode, stdout=stdout, stderr=stderr)
+def FakeExecutor(
+    responses: dict[str, tuple[int, str, str]] | None = None,
+) -> ScriptedCommandExecutor:
+    """Canned az responses keyed by subcommand; every other call answers `{}`."""
+    return ScriptedCommandExecutor(
+        {("az", *key.split()): CommandResult(*value) for key, value in (responses or {}).items()},
+        default=CommandResult(0, "{}", ""),
+    )
 
 
 # ── the ARM renderer ─────────────────────────────────────────────────────────
@@ -331,32 +328,27 @@ async def test_a_real_az_process_sees_none_of_the_workers_secrets(
     assert not {n for n in names if n.startswith(("VIBEY_", "PG"))}
 
 
-async def test_a_cancelled_az_call_terminates_and_reaps_its_process(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class FakeProcess:
-        returncode = None
-        terminated = False
-        waited = False
+def _program(tmp_path: Path, name: str, body: str) -> str:
+    """A real executable for a test to run: hermetic, and nothing is patched."""
+    path = tmp_path / name
+    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.chmod(0o755)
+    return str(path)
 
-        async def communicate(self) -> tuple[bytes, bytes]:
-            raise asyncio.CancelledError
 
-        def terminate(self) -> None:
-            FakeProcess.terminated = True
+async def test_a_cancelled_az_call_terminates_and_reaps_its_process(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    program = _program(tmp_path, "az", f"echo $$ > '{pid_file}'; exec sleep 30")
+    running = asyncio.create_task(AzCliSubprocessExecutor().execute((program, "account", "show")))
+    while not (pid_file.exists() and pid_file.read_text().strip()):
+        await asyncio.sleep(0.01)
 
-        async def wait(self) -> None:
-            FakeProcess.waited = True
-
-    async def fake_create(*args: object, **kwargs: object) -> FakeProcess:
-        return FakeProcess()
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create)
-
+    running.cancel()
     with pytest.raises(asyncio.CancelledError):
-        await AzCliSubprocessExecutor().execute(("az", "account", "show"))
+        await running
 
-    assert FakeProcess.terminated and FakeProcess.waited
+    with pytest.raises(ProcessLookupError):  # terminated and reaped
+        os.kill(int(pid_file.read_text()), 0)
 
 
 def _foreign() -> DeploymentSpec:

@@ -5,36 +5,31 @@ On a system interpreter, sys.prefix is `/usr`. Treating it as a venv stripped
 /usr/bin from every engine session. The gate runner already guarded against that
 (#212); the engine spawn did not, until both asked this one class."""
 
-import sys
-
 import pytest
 
+from tests.fakes.process import FakeInterpreterPrefix
 from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
     OrchestratorPythonEnvInterface,
 )
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 
+_SYSTEM = FakeInterpreterPrefix("/usr", "/usr")
 _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 
-def test_an_interpreter_running_from_a_venv_is_vibeys(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "prefix", "/repo/.venv")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
-
-    python_env = OrchestratorPythonEnv({"VIRTUAL_ENV": "/activated/.venv"})
+def test_an_interpreter_running_from_a_venv_is_vibeys() -> None:
+    python_env = OrchestratorPythonEnv(
+        {"VIRTUAL_ENV": "/activated/.venv"},
+        interpreter=FakeInterpreterPrefix("/repo/.venv", "/usr"),
+    )
 
     assert python_env.interpreter_venv() == "/repo/.venv"
     assert python_env.venv_prefixes() == ("/activated/.venv", "/repo/.venv")
 
 
-def test_a_system_interpreter_is_not_a_venv_and_keeps_the_system_path(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(sys, "prefix", "/usr")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
-
-    python_env = OrchestratorPythonEnv({})
+def test_a_system_interpreter_is_not_a_venv_and_keeps_the_system_path() -> None:
+    python_env = OrchestratorPythonEnv({}, interpreter=_SYSTEM)
 
     assert python_env.interpreter_venv() is None
     assert python_env.venv_prefixes() == (None, None)
@@ -47,10 +42,8 @@ def test_a_system_interpreter_is_not_a_venv_and_keeps_the_system_path(
 def test_without_an_explicit_environment_it_reads_the_live_one_on_every_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(sys, "prefix", "/usr")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
-    python_env = OrchestratorPythonEnv()
+    python_env = OrchestratorPythonEnv(interpreter=_SYSTEM)
     assert python_env.venv_prefixes() == (None, None)
 
     monkeypatch.setenv("VIRTUAL_ENV", "/later/.venv")

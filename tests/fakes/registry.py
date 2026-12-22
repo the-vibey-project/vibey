@@ -29,6 +29,13 @@ from tests.fakes.observability import (
     RecordingLogger,
     RecordingNotificationSink,
 )
+from tests.fakes.process import (
+    FakeExecutableLocator,
+    FakeInterpreterPrefix,
+    RecordingProcessGroupKiller,
+    ScriptedCommandExecutor,
+    ScriptedSyncCommandRunner,
+)
 from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.queue import (
     FakeHumanGateRepository,
@@ -166,6 +173,18 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
+    ExecutableLocatorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
+    InterpreterPrefixInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
+    ProcessGroupKillerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
+    SyncCommandRunnerInterface,
+)
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
@@ -225,6 +244,13 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
     ),
+    FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
+    FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
+    FakeRegistration(
+        port=InterpreterPrefixInterface, build=lambda: FakeInterpreterPrefix("/venv", "/usr")
+    ),
+    FakeRegistration(port=ProcessGroupKillerInterface, build=RecordingProcessGroupKiller),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectStoreInterface, build=InMemoryProjectRepository),
     FakeRegistration(port=ProjectTransitionerInterface, build=InMemoryProjectRepository),
@@ -267,6 +293,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ExecutableLocatorInterface,
+    SyncCommandRunnerInterface,
+    InterpreterPrefixInterface,
+    ProcessGroupKillerInterface,
     CommandExecutorInterface,
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
@@ -465,7 +495,6 @@ PENDING: Mapping[str, str] = {
     "codexloop.SavePointStoreInterface": "fakes-tenant-codex",
     "codexloop.StateBusInterface": "fakes-tenant-codex",
     "codexloop.ThreadCatalogInterface": "fakes-tenant-codex",
-    "driver.CommandExecutorInterface": "fakes-process-executor",
     "engine.AcpHubPortInterface": "fakes-root-stragglers",
     "engine.AcpSessionRepositoryInterface": "fakes-root-stragglers",
     "engine.AutomatedReviewRunnerInterface": "fakes-review-visual",

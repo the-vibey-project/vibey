@@ -2,13 +2,18 @@
 """Hardened OCI container runtime wrapper for Docker / Podman execution (Milestone 9 task 9.1)."""
 
 import asyncio
-import shutil
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 
 from vibey.infrastructure.engine.models.container_config import ContainerConfig
 from vibey.infrastructure.engine.models.container_network_error import ContainerNetworkError
 from vibey.infrastructure.engine.models.container_result import ContainerResult
+from vibey.infrastructure.engine.services.executable_locator import (
+    ExecutableLocator,
+)
+from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
+    ExecutableLocatorInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.oci_container_executor_interface import (
     OciContainerExecutorInterface,
 )
@@ -20,20 +25,23 @@ class OciContainerExecutor(OciContainerExecutorInterface):
         *,
         runtime_binary: str | None = None,
         runner: Callable[[list[str]], Awaitable[tuple[int, str, str]]] | None = None,
+        locator: ExecutableLocatorInterface | None = None,
     ) -> None:
-        self._runtime_binary = runtime_binary or self.detect_runtime()
+        self._locator = locator or ExecutableLocator()
+        self._runtime_binary = runtime_binary or self.detect_runtime(self._locator)
         self._runner = runner
 
     @staticmethod
-    def detect_runtime() -> str:
+    def detect_runtime(locator: ExecutableLocatorInterface | None = None) -> str:
         """`docker` if it is on PATH, else `podman`, else `docker` (so the error names it)."""
+        which = (locator or ExecutableLocator()).which
         for candidate in ("docker", "podman"):
-            if shutil.which(candidate) is not None:
+            if which(candidate) is not None:
                 return candidate
         return "docker"
 
     def is_available(self) -> bool:
-        return shutil.which(self._runtime_binary) is not None
+        return self._locator.which(self._runtime_binary) is not None
 
     def build_argv(self, config: ContainerConfig, inner_command: Sequence[str]) -> list[str]:
         argv: list[str] = [self._runtime_binary, "run", "--rm"]

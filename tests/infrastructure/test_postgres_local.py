@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.fakes.process import ScriptedSyncCommandRunner
+from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
@@ -566,31 +567,17 @@ def test_interface_matches_service() -> None:
     assert isinstance(PostgresLocalService(which=lambda _name: None), PostgresLocalServiceInterface)
 
 
-def test_subprocess_runner_handles_success_oserror_and_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_subprocess_runner_handles_success_oserror_and_timeout() -> None:
     from vibey.infrastructure.engine.services.postgres import Postgres
 
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_args, **_kwargs: subprocess.CompletedProcess(
-            args=("echo",), returncode=0, stdout="ok", stderr=""
-        ),
+    runner = ScriptedSyncCommandRunner(
+        {("echo",): CommandResult(0, "ok", ""), ("missing",): OSError("missing")}
     )
-    assert Postgres._run_command(("echo",)).stdout == "ok"
+    runner.timeout_on(("slow",))
 
-    def raise_oserror(*_args: object, **_kwargs: object) -> object:
-        raise OSError("missing")
-
-    monkeypatch.setattr(subprocess, "run", raise_oserror)
-    assert Postgres._run_command(("missing",)).returncode == 1
-
-    def raise_timeout(*_args: object, **_kwargs: object) -> object:
-        raise subprocess.TimeoutExpired(cmd="slow", timeout=1)
-
-    monkeypatch.setattr(subprocess, "run", raise_timeout)
-    assert Postgres._run_command(("slow",)).returncode == 1
+    assert Postgres._run_command(("echo",), runner=runner).stdout == "ok"
+    assert Postgres._run_command(("missing",), runner=runner).returncode == 1
+    assert Postgres._run_command(("slow",), runner=runner).returncode == 1
 
 
 def test_a_client_tool_is_found_in_an_unlinked_homebrew_formula_first(tmp_path: Path) -> None:
