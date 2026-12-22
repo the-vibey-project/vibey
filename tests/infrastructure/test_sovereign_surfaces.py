@@ -1083,13 +1083,13 @@ async def test_redis_adapter_connection_failure_raises() -> None:
 
 @pytest.mark.asyncio
 async def test_redis_adapter_garbage_reply_raises() -> None:
-    with pytest.raises(RuntimeError, match="redis"):
+    with pytest.raises(RuntimeError, match="unexpected redis reply"):
         await _redis(InMemoryRedis(garbage_once=True)).get("k")
 
 
 @pytest.mark.asyncio
 async def test_redis_adapter_closed_connection_raises() -> None:
-    with pytest.raises(RuntimeError, match="redis"):
+    with pytest.raises(RuntimeError, match="redis closed the connection"):
         await _redis(InMemoryRedis(hang_up=True)).get("k")
 
 

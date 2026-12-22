@@ -88,3 +88,11 @@ def test_the_pinned_factory_dials_the_address_and_names_the_host() -> None:
 
     assert (plain.host, secure.host) == ("a.test", "a.test")
     assert isinstance(secure, http.client.HTTPSConnection)
+
+
+def test_the_tcp_connector_reaches_a_listener() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        port = listener.getsockname()[1]
+
+        with SocketConnector().connect("127.0.0.1", port, 2) as client:
+            assert client.getpeername() == ("127.0.0.1", port)

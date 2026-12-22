@@ -122,18 +122,11 @@ class InMemoryRedis:
             raise self._refuse
         ours, theirs = socket.socketpair()
         ours.settimeout(timeout)
-        if self._hang_up:
-            theirs.close()
-        else:
-            threading.Thread(target=self._serve, args=(theirs,), daemon=True).start()
+        threading.Thread(target=self._serve, args=(theirs,), daemon=True).start()
         return ours
 
     def _serve(self, peer: socket.socket) -> None:
         with peer, peer.makefile("rwb") as stream:
-            if self._garbage_once:
-                self._garbage_once = False
-                stream.write(b"not a resp reply\n")
-                return
             authed = self._password is None
             while line := stream.readline():
                 parts = []
@@ -142,6 +135,14 @@ class InMemoryRedis:
                     parts.append(stream.read(length).decode())
                     stream.read(2)
                 self.commands.append(parts)
+                # Both faults read the command first: a peer that closed before it arrived
+                # would fail the client's send, not its read.
+                if self._hang_up:
+                    return
+                if self._garbage_once:
+                    self._garbage_once = False
+                    stream.write(b"not a resp reply\n")
+                    return
                 if parts[0].upper() == "AUTH":
                     authed = parts[1:] == [self._password]
                     stream.write(b"+OK\r\n" if authed else b"-ERR invalid password\r\n")
