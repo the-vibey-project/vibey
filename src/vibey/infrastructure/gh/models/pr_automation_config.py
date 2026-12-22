@@ -23,6 +23,9 @@ class PrAutomationConfig:
     ignored_checks: tuple[str, ...] = InfrastructureGhConfig.DEFAULT_IGNORED_CHECKS
     max_repair_attempts: int = 3
     model: str = "claude-sonnet-5"
+    # The most turns the paid exact-head review may take. A review that passes it is thrown
+    # away however well it ended, so a large pull request needs room.
+    review_max_turns: int = 100
     review_untrusted_authors: bool = True
     repair_untrusted_authors: bool = True
     replace_fork_prs: bool = True
@@ -77,6 +80,11 @@ class PrAutomationConfig:
     pr_af: PrAfConfig = PrAfConfig()
 
     def __post_init__(self) -> None:
+        turns = self.review_max_turns
+        if not isinstance(turns, int) or isinstance(turns, bool) or turns < 1:
+            raise ValueError(
+                f"pr_automation.review_max_turns must be a whole number above zero, not {turns!r}"
+            )
         for key in ("paid_review", "paid_repair", "paid_conflict_resolution"):
             value = getattr(self, key)
             if not isinstance(value, bool):

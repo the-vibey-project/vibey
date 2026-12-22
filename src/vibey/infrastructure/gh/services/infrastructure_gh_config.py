@@ -790,6 +790,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             ),
             max_repair_attempts=auto.get("max_repair_attempts", 3),
             model=auto.get("model", "claude-sonnet-5"),
+            review_max_turns=auto.get("review_max_turns", 100),
             review_untrusted_authors=auto.get("review_untrusted_authors", True),
             repair_untrusted_authors=auto.get("repair_untrusted_authors", True),
             replace_fork_prs=auto.get("replace_fork_prs", True),
