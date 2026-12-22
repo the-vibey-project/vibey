@@ -20,7 +20,7 @@ from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 
 PRE_PROVIDER = b"tenant-123:sub-456:rg-vibey-dev:dev"
 AZURE_DIGEST = "a3aca17c2ecbacc58a642eebf46c8698516c80b467e177e1bd5afa8c9cb94fe9"
-OPENSTACK_DIGEST = "57d727a9ffb8ec9eb505422ed834872e36ca66ee3072d0c8e110b69b66b66cb9"
+OPENSTACK_DIGEST = "9cc8ce40fe737112f5baa595433036e239a2307f633678990af14d7ca5d2b74f"
 
 
 def _scope(provider: str) -> AzureTargetScope:
@@ -56,9 +56,9 @@ def test_an_azure_scope_keeps_its_pre_provider_digest() -> None:
     assert _scope("azure").digest() == hashlib.sha256(PRE_PROVIDER).hexdigest()
 
 
-def test_an_openstack_scope_hashes_the_provider_first_form() -> None:
+def test_an_openstack_scope_hashes_the_provider_first_form_with_its_region() -> None:
     assert _scope("openstack").digest() == OPENSTACK_DIGEST
-    assert hashlib.sha256(b"openstack:" + PRE_PROVIDER).hexdigest() == OPENSTACK_DIGEST
+    assert hashlib.sha256(b"openstack:" + PRE_PROVIDER + b":eastus").hexdigest() == OPENSTACK_DIGEST
 
 
 def test_every_provider_has_its_own_digest() -> None:
@@ -89,10 +89,17 @@ def test_a_blank_provider_is_refused(provider: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["provider", "tenant_id", "subscription_id", "resource_group", "environment"]
+    "name", ["provider", "tenant_id", "subscription_id", "resource_group", "environment", "region"]
 )
 def test_a_colon_is_refused_in_every_digested_field(name: str) -> None:
     spec = _spec(replace(_scope("azure"), **{name: "a:b"}))
 
     assert f"{name} must not contain ':'" in spec.validate()
     assert spec.is_valid() is False
+
+
+def test_a_consent_does_not_carry_to_another_region() -> None:
+    """Outside Azure the region picks a different deployment, so it is part of what was approved."""
+    approved = _scope("openstack")
+
+    assert replace(approved, region="westus").digest() != approved.digest()

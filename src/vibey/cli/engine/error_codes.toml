@@ -913,3 +913,17 @@ or by a version whose schema differs. Find what wrote it and compare the
 named field with the request and result schemas. Nothing was run for it.
 Send the request again from a matching version.
 '''
+
+[[error]]
+code = "E0115"
+class = "vibey.infrastructure.engine.models.invalid_stack_name.InvalidStackName"
+title = "A resource group cannot name a Heat stack"
+cause = "The deployment scope's resource group is not a valid Heat stack name. No `openstack` command was run."
+fix = "Use a resource group that starts with a letter and holds only letters, digits, '_', '.' and '-', at most 255 characters, then re-run DEPLOY_DESIGN."
+
+[[error]]
+code = "E0116"
+class = "vibey.infrastructure.engine.models.open_stack_cli_error.OpenStackCliError"
+title = "The OpenStack CLI failed"
+cause = "An `openstack` command exited with an error. The exception holds the command and the CLI's stderr."
+fix = "Read the stderr in the message, check that `openstack token issue` succeeds for the clouds.yaml entry the deployment names, and retry."

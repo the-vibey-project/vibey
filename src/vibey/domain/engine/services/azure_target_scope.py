@@ -15,8 +15,9 @@ class AzureTargetScope(AzureTargetScopeInterface):
     # Consents recorded before the provider joined the digest hash the four-field form
     # `tenant:subscription:resource_group:environment`, and every one of them is an Azure
     # consent: Azure was the only cloud then. An Azure scope keeps that form so those consents
-    # still match; every other provider hashes the provider-first five-field form.
-    # `DeploymentSpec.validate()` forbids ':' in every digested field, so the two cannot collide.
+    # still match; every other provider hashes the provider first and the region last, because
+    # there the region picks a different deployment and a consent must not carry across.
+    # `DeploymentSpec.validate()` forbids ':' in every digested field, so the forms cannot collide.
     LEGACY_DIGEST_PROVIDER: ClassVar[str] = "azure"
 
     tenant_id: str
@@ -35,5 +36,5 @@ class AzureTargetScope(AzureTargetScopeInterface):
             self.environment,
         )
         if self.provider != self.LEGACY_DIGEST_PROVIDER:
-            fields = (self.provider, *fields)
+            fields = (self.provider, *fields, self.region)
         return hashlib.sha256(":".join(fields).encode()).hexdigest()
