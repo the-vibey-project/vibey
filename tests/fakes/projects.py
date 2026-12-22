@@ -1,0 +1,145 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""A project repository in memory that refuses what PostgreSQL refuses."""
+
+import json
+from collections.abc import Mapping
+from dataclasses import replace
+from pathlib import Path
+from typing import Protocol
+from uuid import UUID, uuid4
+
+from tests.fakes.system import FakeClock
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.notification_sink_interface import (
+    NotificationSinkInterface,
+)
+from vibey.domain.engine.models.checkout_held import CheckoutHeld
+from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.phase_transitioned_draft_builder import (
+    PhaseTransitionedDraftBuilder,
+)
+
+
+class LedgerAppender(Protocol):
+    async def append(self, draft: LedgerEventDraft) -> object: ...
+
+
+class InMemoryProjectRepository:
+    """Implements `ProjectRepositoryInterface`, `ProjectStoreInterface` and
+    `ProjectTransitionerInterface`.
+
+    Without a `ledger`, each move's draft lands in `transition_drafts`.
+    """
+
+    def __init__(
+        self,
+        *,
+        clock: ClockInterface | None = None,
+        ledger: LedgerAppender | None = None,
+        notifications: NotificationSinkInterface | None = None,
+    ) -> None:
+        self._clock = clock or FakeClock()
+        self._ledger = ledger
+        self._notifications = notifications
+        self._projects: dict[UUID, ProjectRecord] = {}
+        self.transition_drafts: list[LedgerEventDraft] = []
+        self.calls: list[str] = []
+
+    async def create(
+        self, name: str, repo_path: Path, *, max_cycles: int, config: Mapping[str, object]
+    ) -> ProjectRecord:
+        self.calls.append("create")
+        path = repo_path.resolve()
+        for holder in self._projects.values():
+            if holder.repo_path == path and holder.phase is not Phase.ABANDONED:
+                raise CheckoutHeld(
+                    str(path), holder_id=holder.project_id, holder_phase=holder.phase.value
+                )
+        now = self._clock.now()
+        record = ProjectRecord(
+            project_id=uuid4(),
+            name=name,
+            repo_path=path,
+            phase=Phase.INTAKE,
+            cycle=1,
+            max_cycles=max_cycles,
+            config=json.loads(json.dumps(dict(config))),
+            created_at=now,
+            updated_at=now,
+        )
+        return self._store(record)
+
+    async def get(self, project_id: UUID) -> ProjectRecord | None:
+        self.calls.append("get")
+        return self._projects.get(project_id)
+
+    async def get_latest(self) -> ProjectRecord | None:
+        self.calls.append("get_latest")
+        return next(iter(self._newest_first()), None)
+
+    async def list_all(self) -> tuple[ProjectRecord, ...]:
+        self.calls.append("list_all")
+        return self._newest_first()
+
+    async def transition(
+        self,
+        project_id: UUID,
+        *,
+        expected: Phase,
+        to: Phase,
+        cycle: int | None = None,
+        guard: str | None = None,
+    ) -> ProjectRecord:
+        self.calls.append("transition")
+        current = self._projects.get(project_id)
+        if current is None or current.phase != expected:
+            raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
+        settled = self._store(
+            replace(
+                current,
+                phase=to,
+                cycle=current.cycle if cycle is None else cycle,
+                updated_at=self._clock.now(),
+            )
+        )
+        draft = PhaseTransitionedDraftBuilder().build(settled, expected, guard)
+        if self._ledger is None:
+            self.transition_drafts.append(draft)
+        else:
+            await self._ledger.append(draft)
+        await self._announce(settled, expected)
+        return settled
+
+    def _store(self, record: ProjectRecord) -> ProjectRecord:
+        if not 1 <= record.cycle <= record.max_cycles + 1:
+            raise ValueError(f"cycle {record.cycle} is outside 1..max_cycles+1")
+        self._projects[record.project_id] = record
+        return record
+
+    def _newest_first(self) -> tuple[ProjectRecord, ...]:
+        return tuple(
+            sorted(
+                self._projects.values(),
+                key=lambda p: (p.created_at, str(p.project_id)),
+                reverse=True,
+            )
+        )
+
+    async def _announce(self, settled: ProjectRecord, expected: Phase) -> None:
+        if self._notifications is None:
+            return
+        done = settled.phase is Phase.DONE
+        await self._notifications.notify(
+            project_id=settled.project_id,
+            kind="run_completed" if done else "phase_transitioned",
+            title="Run Completed" if done else "Phase Transitioned",
+            message=(
+                f"Project completed in cycle {settled.cycle}"
+                if done
+                else f"Project entered {settled.phase.value}"
+            ),
+            payload={"from": expected.value, "to": settled.phase.value, "cycle": settled.cycle},
+            config=settled.config,
+        )

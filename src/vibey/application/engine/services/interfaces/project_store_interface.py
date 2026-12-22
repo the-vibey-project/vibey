@@ -17,5 +17,11 @@ class ProjectStoreInterface(Protocol):
     async def get(self, project_id: UUID) -> ProjectRecord | None: ...
 
     async def transition(
-        self, project_id: UUID, *, expected: Phase, to: Phase, guard: str | None = ...
+        self,
+        project_id: UUID,
+        *,
+        expected: Phase,
+        to: Phase,
+        cycle: int | None = ...,
+        guard: str | None = ...,
     ) -> ProjectRecord: ...
