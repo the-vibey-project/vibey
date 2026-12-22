@@ -15,11 +15,10 @@ def _surfaces(table: dict[str, Any]) -> SurfacesConfig:
     return Config.parse_config({"project": {"name": "x"}, "surfaces": table}).surfaces
 
 
-def _refused(table: dict[str, Any], key: str, message: str = "") -> None:
+def _refusal(table: dict[str, Any]) -> ConfigError:
     with pytest.raises(ConfigError) as error:
         _surfaces(table)
-    assert error.value.path == f"surfaces.{key}"
-    assert message in error.value.message
+    return error.value
 
 
 def test_defaults_match_the_adr_table() -> None:
@@ -99,12 +98,14 @@ def test_every_key_is_read_from_the_file() -> None:
 )
 def test_each_key_is_bounded(key: str, bad: object) -> None:
     *table, name = key.split(".")
-    _refused({"cache": {name: bad}} if table else {name: bad}, key)
+    error = _refusal({"cache": {name: bad}} if table else {name: bad})
+
+    assert error.path == f"surfaces.{key}"
 
 
 @pytest.mark.parametrize("key", ["adapter_timeout_seconds", "read_prefetch", "delivery_limit"])
 def test_ints_refuse_booleans(key: str) -> None:
-    _refused({key: True}, key)
+    assert _refusal({key: True}).path == f"surfaces.{key}"
 
 
 def test_the_cache_must_be_a_table() -> None:
@@ -113,35 +114,33 @@ def test_the_cache_must_be_a_table() -> None:
 
 
 def test_adapter_timeout_cannot_exceed_the_operation_timeout() -> None:
-    _refused(
-        {"adapter_timeout_seconds": 90, "operation_timeout_seconds": 60},
-        "adapter_timeout_seconds",
-        "operation_timeout_seconds",
-    )
-    _refused({"operation_timeout_seconds": 5}, "adapter_timeout_seconds")
+    error = _refusal({"adapter_timeout_seconds": 90, "operation_timeout_seconds": 60})
+
+    assert error.path == "surfaces.adapter_timeout_seconds"
+    assert "operation_timeout_seconds" in error.message
+    assert _refusal({"operation_timeout_seconds": 5}).path == "surfaces.adapter_timeout_seconds"
     assert _surfaces({"adapter_timeout_seconds": 60}).adapter_timeout_seconds == 60
 
 
 def test_consumer_timeout_covers_every_retry() -> None:
     backoff = [1, 5, 30, 60]
 
-    _refused(
-        {"retry_backoff_seconds": backoff, "consumer_timeout_seconds": 300},
-        "consumer_timeout_seconds",
-        "456",
-    )
+    error = _refusal({"retry_backoff_seconds": backoff, "consumer_timeout_seconds": 300})
+
+    assert error.path == "surfaces.consumer_timeout_seconds"
+    assert "456" in error.message
     config = _surfaces({"retry_backoff_seconds": backoff, "consumer_timeout_seconds": 456})
     assert config.consumer_timeout_seconds == 456
 
 
 @pytest.mark.parametrize("bad", [5, [1] * 11, [-1], [3601], [True], ["1"]])
 def test_backoff_is_a_short_list_of_bounded_ints(bad: object) -> None:
-    _refused({"retry_backoff_seconds": bad}, "retry_backoff_seconds")
+    assert _refusal({"retry_backoff_seconds": bad}).path == "surfaces.retry_backoff_seconds"
 
 
 @pytest.mark.parametrize("bad", ["amqp", 1])
 def test_transport_is_direct_or_queue(bad: object) -> None:
-    _refused({"transport": bad}, "transport")
+    assert _refusal({"transport": bad}).path == "surfaces.transport"
 
 
 def test_a_cache_table_keeps_the_defaults_it_does_not_name() -> None:
