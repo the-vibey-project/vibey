@@ -849,3 +849,29 @@ async def test_a_close_that_overtakes_the_first_unconfirmed_publish_is_reported(
 
     assert isinstance(published, AmqpNotConnected)
     assert len(connector.connections[0].channels) == 1
+
+
+@pytest.mark.parametrize("kind", [{"exclusive": True}, {"auto_delete": True}, {"durable": False}])
+async def test_a_consumer_declares_a_queue_that_does_not_outlive_a_connection(
+    connector: FakeConnector, kind: dict[str, bool]
+) -> None:
+    client = _client(connector)
+    await client.declare_queue("q", arguments={"x-max-length": 1}, **kind)
+
+    await client.consume("q", prefetch=1, handler=Inbox())
+
+    declaring, consuming = connector.connections[0].channels
+    assert consuming.declared == declaring.declared
+    assert consuming.fetched == []
+
+
+async def test_a_consumer_only_looks_for_a_queue_that_outlives_a_connection(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.declare_queue("q")
+
+    await client.consume("q", prefetch=1, handler=Inbox())
+
+    consuming = connector.connections[0].channels[1]
+    assert consuming.declared == [] and consuming.fetched == [("q", True)]

@@ -9,6 +9,7 @@ connection that another program holds.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 from collections.abc import AsyncIterator
 from urllib.parse import urlsplit, urlunsplit
@@ -413,5 +414,44 @@ async def test_a_cut_connection_loses_the_lease_and_nothing_takes_it_back() -> N
         assert proxy.accepted == 1  # the holder never reconnected
     finally:
         await holder.close()
+        await other.close()
+        await proxy.stop()
+
+
+async def test_a_consumer_of_an_exclusive_queue_survives_a_reconnect() -> None:
+    """The queue goes with the connection, so the reconnect has to declare it again before
+    the consumer asks for it. aio-pika restores channels in no fixed order, so several
+    consumers make it all but certain that one is restored ahead of the publish channel."""
+    proxy = Proxy(URL)
+    await proxy.start()
+    client, other = AmqpClient(AmqpSettings(proxy.url)), AmqpClient(AmqpSettings(URL))
+    got: list[bytes] = []
+
+    async def handler(delivery: AmqpDeliveryInterface) -> None:
+        got.append(delivery.body)
+        await delivery.complete()
+
+    try:
+        names = []
+        for _ in range(8):
+            name = await client.declare_queue("", exclusive=True, auto_delete=True, durable=False)
+            await client.consume(name, prefetch=4, handler=handler)
+            names.append(name)
+
+        proxy.cut()
+        for _ in range(400):
+            await asyncio.sleep(0.05)
+            if proxy.accepted < 2:
+                continue
+            for name in names:
+                if name.encode() not in got:
+                    with contextlib.suppress(AmqpPublishError):
+                        await other.publish("", name, name.encode(), AmqpProperties())
+            if set(got) == {name.encode() for name in names}:
+                break
+
+        assert set(got) == {name.encode() for name in names}
+    finally:
+        await asyncio.wait_for(client.close(), timeout=5)
         await other.close()
         await proxy.stop()

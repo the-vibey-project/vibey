@@ -58,6 +58,8 @@ class AmqpClient(AmqpClientInterface):
         self._unconfirmed: AbstractChannel | None = None
         self._closed = False
         self._declared: dict[str, AbstractQueue] = {}
+        # The declarations a consumer repeats: these queues do not outlive a connection.
+        self._transient: dict[str, dict[str, Any]] = {}
         self._consumers: dict[str, AbstractQueue] = {}
         self._exclusive: set[str] = set()  # queues this client holds alone, or is taking
         self._locks: dict[str, tuple[str, AbstractChannel]] = {}  # by consumer tag
@@ -72,6 +74,7 @@ class AmqpClient(AmqpClientInterface):
             link, self._link = self._link, None
             unconfirmed, self._unconfirmed = self._unconfirmed, None
             self._declared.clear()
+            self._transient.clear()
             self._consumers.clear()
             self._exclusive.clear()
             self._locks.clear()
@@ -116,6 +119,13 @@ class AmqpClient(AmqpClientInterface):
                 f"PRECONDITION_FAILED - queue {name!r} was declared with other arguments"
             ) from exc
         self._declared[queue.name] = queue
+        if exclusive or auto_delete or not durable:
+            self._transient[queue.name] = {
+                "durable": durable,
+                "exclusive": exclusive,
+                "auto_delete": auto_delete,
+                "arguments": table,
+            }
         return queue.name
 
     async def bind(self, queue: str, exchange: str, routing_key: str) -> None:
@@ -306,9 +316,15 @@ class AmqpClient(AmqpClientInterface):
         handler: Callable[[AmqpDeliveryInterface], Awaitable[None]],
     ) -> str:
         try:
-            # ensure=True is a passive declare, which the robust channel remembers. A queue
-            # object got without it is forgotten, and its consumer is gone after a reconnect.
-            source = await channel.get_queue(queue, ensure=True)
+            # The robust channel remembers either call and repeats it after a reconnect; a
+            # queue object got without one is forgotten, and its consumer with it. A queue that
+            # went with the connection is declared again, since looking for it would fail the
+            # whole reconnect, over and over. ensure=True is a passive declare.
+            declaration = self._transient.get(queue)
+            if declaration is None:
+                source = await channel.get_queue(queue, ensure=True)
+            else:
+                source = await channel.declare_queue(queue, **declaration)
         except amqp_exceptions.ChannelNotFoundEntity as exc:
             raise AmqpError(f"NOT_FOUND - no queue {queue!r}") from exc
 
