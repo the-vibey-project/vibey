@@ -227,6 +227,9 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_failure_policy_interface import (
+    SurfaceFailurePolicyInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_topology_interface import (
     SurfaceLaneTopologyInterface,
 )
@@ -239,6 +242,7 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
+from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
 from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
 from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
 
@@ -324,6 +328,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=SurfaceReplyRouterInterface,
         build=partial(SurfaceReplyRouter, InMemoryAmqpClient(), logger=RecordingLogger()),
     ),
+    FakeRegistration(port=SurfaceFailurePolicyInterface, build=SurfaceFailurePolicy),
     FakeRegistration(
         port=SurfaceLaneTopologyInterface,
         build=partial(
@@ -378,6 +383,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceCallerScopeInterface,
     SurfaceReplyRouterInterface,
     SurfaceLaneTopologyInterface,
+    SurfaceFailurePolicyInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
