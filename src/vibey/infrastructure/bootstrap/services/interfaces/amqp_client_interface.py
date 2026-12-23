@@ -62,8 +62,15 @@ class AmqpClientInterface(Protocol):
         *,
         prefetch: int,
         handler: Callable[[AmqpDeliveryInterface], Awaitable[None]],
+        exclusive: bool = False,
     ) -> str:
-        """Push messages to ``handler``, at most ``prefetch`` unsettled; return the consumer tag."""
+        """Push messages to ``handler``, at most ``prefetch`` unsettled; return the consumer tag.
+
+        With ``exclusive``, at most one exclusive consumer of ``queue`` is active across all
+        clients, and ``AmqpExclusiveConsumerRefused`` is raised when the queue already has one
+        or any other consumer. It does not stop a plain consumer added afterwards. A client
+        that loses the queue's lock while disconnected cannot finish reconnecting, and so
+        neither consumes nor publishes, until the lock is free again."""
         ...
 
     async def consumer_count(self, queue: str) -> int | None:

@@ -8,6 +8,9 @@ from collections.abc import Mapping
 import pytest
 
 from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_exclusive_consumer_refused import (
+    AmqpExclusiveConsumerRefused,
+)
 from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
@@ -433,3 +436,49 @@ async def test_queue_depth_of_an_undeclared_queue_is_none() -> None:
     await client.close()
     with pytest.raises(AmqpNotConnected):
         await client.queue_depth("q")
+
+
+async def test_an_exclusive_consumer_refuses_a_second_exclusive_one() -> None:
+    client = InMemoryAmqpClient()
+    await _queue(client, "q")
+    first, late = Inbox(), Inbox()
+    await client.consume("q", prefetch=5, handler=first, exclusive=True)
+
+    with pytest.raises(AmqpExclusiveConsumerRefused) as raised:
+        await client.consume("q", prefetch=5, handler=late, exclusive=True)
+
+    assert raised.value.queue == "q"
+    assert isinstance(raised.value, AmqpError)
+    assert str(raised.value) == (
+        "queue 'q' refused the consumer: it is, or would be, consumed exclusively"
+    )
+    await _send(client, b"1", b"2")
+    assert (first.bodies(), late.bodies()) == ([b"1", b"2"], [])
+
+
+async def test_an_exclusive_consumer_is_refused_beside_a_plain_one() -> None:
+    client = InMemoryAmqpClient()
+    await _queue(client, "q")
+    await client.consume("q", prefetch=1, handler=Inbox())
+
+    with pytest.raises(AmqpExclusiveConsumerRefused):
+        await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_a_plain_consumer_is_accepted_beside_an_exclusive_one_as_the_broker_does() -> None:
+    client = InMemoryAmqpClient()
+    await _queue(client, "q")
+    await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+    assert await client.consume("q", prefetch=1, handler=Inbox())
+
+
+async def test_cancelling_or_closing_the_exclusive_consumer_frees_the_queue() -> None:
+    client = InMemoryAmqpClient()
+    await _queue(client, "q")
+    tag = await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    await client.cancel(tag)
+    tag = await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    await client.simulate_channel_close(tag)
+
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)

@@ -17,6 +17,9 @@ from uuid import uuid4
 import pytest
 
 from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_exclusive_consumer_refused import (
+    AmqpExclusiveConsumerRefused,
+)
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
@@ -42,6 +45,7 @@ class Proxy:
         self._parts = urlsplit(url)
         self._writers: list[asyncio.StreamWriter] = []
         self.url = ""
+        self.accepted = 0
 
     async def start(self) -> None:
         self._server = await asyncio.start_server(self._relay, "127.0.0.1", 0)
@@ -55,6 +59,7 @@ class Proxy:
             self._parts.hostname, self._parts.port or 5672
         )
         self._writers += [writer, up_writer]
+        self.accepted += 1
         await asyncio.gather(self._pipe(reader, up_writer), self._pipe(up_reader, writer))
 
     async def _pipe(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -243,3 +248,90 @@ async def test_queue_depth_against_a_real_broker(client: AmqpClient) -> None:
     assert await _depth_becomes(client, queue, 2) == 2
     await delivery.abandon()
     assert await _depth_becomes(client, queue, 3) == 3
+
+
+async def _exclusive(client: AmqpClient, queue: str, inbox: asyncio.Queue[bytes]) -> str:
+    """Consume `queue` exclusively, waiting out the moment the broker takes to free it."""
+
+    async def keep(delivery: AmqpDeliveryInterface) -> None:
+        await delivery.complete()
+        inbox.put_nowait(delivery.body)
+
+    async with asyncio.timeout(10):
+        while True:
+            try:
+                return await client.consume(queue, prefetch=1, handler=keep, exclusive=True)
+            except AmqpExclusiveConsumerRefused:
+                await asyncio.sleep(0.05)
+
+
+async def test_a_quorum_queue_has_one_exclusive_consumer(client: AmqpClient) -> None:
+    queue = f"vibey.test.exclusive.{uuid4().hex[:8]}"
+    await client.declare_queue(queue, arguments={"x-queue-type": "quorum", **EXPIRES})
+    other = AmqpClient(AmqpSettings(URL))
+    try:
+        tag = await client.consume(queue, prefetch=1, handler=_ignore, exclusive=True)
+        for refused in (other, client):
+            with pytest.raises(AmqpExclusiveConsumerRefused):
+                await refused.consume(queue, prefetch=1, handler=_ignore, exclusive=True)
+        await client.cancel(tag)
+
+        await _exclusive(other, queue, asyncio.Queue())
+    finally:
+        await other.close()
+
+
+async def test_a_plain_consumer_on_a_quorum_queue_refuses_an_exclusive_one(
+    client: AmqpClient,
+) -> None:
+    queue = f"vibey.test.beside.{uuid4().hex[:8]}"
+    await client.declare_queue(queue, arguments={"x-queue-type": "quorum", **EXPIRES})
+    await client.consume(queue, prefetch=1, handler=_ignore)
+    other = AmqpClient(AmqpSettings(URL))
+    try:
+        with pytest.raises(AmqpExclusiveConsumerRefused):
+            await other.consume(queue, prefetch=1, handler=_ignore, exclusive=True)
+    finally:
+        await other.close()
+
+
+async def test_a_consumer_that_lost_its_lock_consumes_nothing_until_it_is_free() -> None:
+    proxy = Proxy(URL)
+    await proxy.start()
+    first = AmqpClient(AmqpSettings(proxy.url, connection_name="vibey-test-lock"))
+    second = AmqpClient(AmqpSettings(URL))
+    direct = AmqpClient(AmqpSettings(URL))
+    queue = f"vibey.test.lost.{uuid4().hex[:8]}"
+    mine: asyncio.Queue[bytes] = asyncio.Queue()
+    held: list[bytes] = []
+
+    async def hold(delivery: AmqpDeliveryInterface) -> None:
+        held.append(delivery.body)  # never settled, so the rest stay ready in the queue
+
+    try:
+        await direct.declare_queue(queue, arguments={"x-queue-type": "quorum", **EXPIRES})
+        await _exclusive(first, queue, mine)
+        connections = proxy.accepted
+
+        proxy.cut()
+        async with asyncio.timeout(10):  # the second takes over before the first is back
+            while await direct.consumer_count(queue):
+                await asyncio.sleep(0.05)
+        await second.consume(queue, prefetch=1, handler=hold, exclusive=True)
+        for body in (b"1", b"2", b"3"):
+            await direct.publish("", queue, body, AmqpProperties())
+
+        async with asyncio.timeout(30):  # the first has tried again, been refused, and retried
+            while proxy.accepted < connections + 2:
+                await asyncio.sleep(0.05)
+        assert mine.empty()  # not one of the waiting messages reached it, even for a moment
+        assert held == [b"1"]
+
+        await second.close()
+        got = [await asyncio.wait_for(mine.get(), 30) for _ in range(3)]
+        assert sorted(got) == [b"1", b"2", b"3"]
+    finally:
+        await first.close()
+        await second.close()
+        await direct.close()
+        await proxy.stop()
