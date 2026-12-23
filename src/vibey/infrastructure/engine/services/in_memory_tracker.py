@@ -16,14 +16,21 @@ class InMemoryTracker(InMemoryTrackerInterface, IssueTrackerPortInterface):
 
     def __init__(self) -> None:
         self.tickets: dict[str, dict[str, str]] = {}
+        self._by_key: dict[str, str] = {}
 
-    async def create_ticket(self, title: str, description: str) -> str:
+    async def create_ticket(
+        self, title: str, description: str, *, idempotency_key: str | None = None
+    ) -> str:
+        if idempotency_key is not None and idempotency_key in self._by_key:
+            return self._by_key[idempotency_key]
         ticket_id = f"TICKET-{len(self.tickets) + 1}"
         self.tickets[ticket_id] = {
             "title": title,
             "description": description,
             "status": "open",
         }
+        if idempotency_key is not None:
+            self._by_key[idempotency_key] = ticket_id
         return ticket_id
 
     async def get_ticket_status(self, ticket_id: str) -> str:
