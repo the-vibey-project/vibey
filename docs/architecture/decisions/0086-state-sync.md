@@ -30,9 +30,11 @@ whatever is on the branch can be read by anyone.
    every table in `TABLES` (`vibey.domain.state_sync`) inside one `REPEATABLE READ`,
    read-only transaction, with `TIME ZONE 'UTC'` and `extra_float_digits = 1`. Each row is
    `to_jsonb(row)` minus its generated columns, keyed by its primary key. The snapshot also
-   carries the migrations the database has applied. Three tables are never synced
+   carries the migrations the database has applied. Some tables are never synced
    (`NOT_SYNCED`): `schema_migration`, which the migrator owns; `event_seq`, which is derived
-   from the ledger it numbers; and `state_sync`, the sync's own watermark.
+   from the ledger it numbers; `state_sync`, the sync's own watermark; `acp_session` and
+   `acp_session_event`; and `surface_operation` and `surface_dead_letter`, which belong to one
+   deployment's surface lanes and broker.
 2. **One canonical encoding.** `CanonicalJson` sorts keys, writes no spaces, escapes to ASCII
    and keeps every number exact: a fraction is read as a `Decimal` and written back as the
    same digits, never through a `float`. Two equal snapshots are equal bytes, so whether

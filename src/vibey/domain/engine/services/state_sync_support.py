@@ -75,7 +75,17 @@ class StateSyncSupport(StateSyncSupportInterface):
     )
 
     NOT_SYNCED: Final[frozenset[str]] = frozenset(
-        {"schema_migration", "event_seq", "state_sync", "acp_session", "acp_session_event"}
+        {
+            "schema_migration",
+            "event_seq",
+            "state_sync",
+            "acp_session",
+            "acp_session_event",
+            # One deployment's lanes and its own broker: an intent record or a parked request
+            # means nothing to another machine, and its payload should not leave this one.
+            "surface_operation",
+            "surface_dead_letter",
+        }
     )
 
     @classmethod

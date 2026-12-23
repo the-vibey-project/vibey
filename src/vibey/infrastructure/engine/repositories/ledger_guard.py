@@ -78,6 +78,9 @@ class LedgerGuard(LedgerGuardInterface):
                     "engine_health": ("SELECT", "INSERT", "UPDATE"),
                     "rotation_cursor": ("SELECT", "INSERT", "UPDATE"),
                     "human_gate": ("SELECT", "INSERT", "UPDATE"),
+                    # The surface lanes (migration 0024): state that is updated, never deleted.
+                    "surface_operation": ("SELECT", "INSERT", "UPDATE"),
+                    "surface_dead_letter": ("SELECT", "INSERT", "UPDATE"),
                     # ACP sessions and their logs (migration 0023): append-only, as the ledger is.
                     "acp_session": ("SELECT", "INSERT"),
                     "acp_session_event": ("SELECT", "INSERT"),
