@@ -175,6 +175,8 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
     JobWakeupOpenerInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
@@ -225,6 +227,9 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_lane_topology_interface import (
+    SurfaceLaneTopologyInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interface import (
     SurfaceReplyRouterInterface,
 )
@@ -234,6 +239,7 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
+from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
 from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
 
 
@@ -318,6 +324,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=SurfaceReplyRouterInterface,
         build=partial(SurfaceReplyRouter, InMemoryAmqpClient(), logger=RecordingLogger()),
     ),
+    FakeRegistration(
+        port=SurfaceLaneTopologyInterface,
+        build=partial(
+            SurfaceLaneTopology, InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
+        ),
+    ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -365,6 +377,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceCallerScopeInterface,
     SurfaceReplyRouterInterface,
+    SurfaceLaneTopologyInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
