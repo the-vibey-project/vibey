@@ -72,7 +72,7 @@ class AmqpClientInterface(Protocol):
 
     async def queue_depth(self, queue: str) -> int | None:
         """How many messages are ready in ``queue``, delivered and unsettled ones excluded, or
-        ``None`` when it does not exist (ADR-0046 §4)."""
+        ``None`` when it does not exist."""
         ...
 
     async def cancel(self, tag: str) -> None:
