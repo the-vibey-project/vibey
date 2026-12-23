@@ -24,6 +24,7 @@ from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
 from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
+from vibey.infrastructure.bootstrap.services.amqp_leases import AmqpLeases
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface import (
     AmqpDeliveryInterface,
 )
@@ -374,3 +375,43 @@ async def test_an_unconfirmed_publish_recovers_after_the_broker_closes_its_chann
         assert await client.queue_depth(queue)
     finally:
         await client.close()
+
+
+async def test_a_second_holder_is_refused_until_the_first_releases() -> None:
+    name = f"vibey-test.{uuid4().hex}.lock"
+    first, second = AmqpLeases(AmqpSettings(URL)), AmqpLeases(AmqpSettings(URL))
+    try:
+        held = await first.acquire_exclusive(name)
+        assert held is not None
+        assert await second.acquire_exclusive(name) is None
+        await held.release()
+        assert await second.acquire_exclusive(name) is not None
+        assert not held.is_lost()
+    finally:
+        await first.close()
+        await second.close()
+
+
+async def test_a_cut_connection_loses_the_lease_and_nothing_takes_it_back() -> None:
+    name = f"vibey-test.{uuid4().hex}.lock"
+    proxy = Proxy(URL)
+    await proxy.start()
+    holder, other = AmqpLeases(AmqpSettings(proxy.url)), AmqpLeases(AmqpSettings(URL))
+    try:
+        held = await holder.acquire_exclusive(name)
+        assert held is not None
+
+        proxy.cut()
+        await asyncio.wait_for(held.wait_lost(), timeout=10)
+
+        successor = None
+        for _ in range(100):
+            if (successor := await other.acquire_exclusive(name)) is not None:
+                break
+            await asyncio.sleep(0.05)
+        assert successor is not None and held.is_lost()
+        assert proxy.accepted == 1  # the holder never reconnected
+    finally:
+        await holder.close()
+        await other.close()
+        await proxy.stop()

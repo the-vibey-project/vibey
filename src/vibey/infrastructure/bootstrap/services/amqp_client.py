@@ -11,7 +11,6 @@ import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import aio_pika
 from aio_pika import exceptions as amqp_exceptions
@@ -349,7 +348,9 @@ class AmqpClient(AmqpClientInterface):
             raise AmqpNotConnected("AmqpClient is closed; call connect() first")
         async with self._opening:
             if self._link is None:
-                connection = await self._connector(self._connection_url())
+                connection = await self._connector(
+                    self._settings.to_connection_url(self._settings.connection_name)
+                )
                 try:
                     channel = await connection.channel(
                         publisher_confirms=True, on_return_raises=True
@@ -359,18 +360,3 @@ class AmqpClient(AmqpClientInterface):
                     raise
                 self._link = (connection, channel)
             return self._link
-
-    def _connection_url(self) -> str:
-        # aiormq reads the heartbeat and the connection name from the URL query; aio-pika
-        # ignores them as keywords when it is given a URL string.
-        parts = urlsplit(self._settings.url)
-        query = [
-            (key, value)
-            for key, value in parse_qsl(parts.query, keep_blank_values=True)
-            if key not in ("name", "heartbeat")
-        ]
-        query += [
-            ("name", self._settings.connection_name),
-            ("heartbeat", str(self._settings.heartbeat_seconds)),
-        ]
-        return urlunsplit(parts._replace(query=urlencode(query)))
