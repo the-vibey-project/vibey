@@ -175,6 +175,7 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
     JobWakeupOpenerInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -224,12 +225,16 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interface import (
+    SurfaceReplyRouterInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
+from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
 
 
 class ExemptReason(StrEnum):
@@ -309,6 +314,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=SurfaceCallerScopeInterface, build=partial(SurfaceCallerScope, process="test:0")
     ),
+    FakeRegistration(
+        port=SurfaceReplyRouterInterface,
+        build=partial(SurfaceReplyRouter, InMemoryAmqpClient(), logger=RecordingLogger()),
+    ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -355,6 +364,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 
 DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceCallerScopeInterface,
+    SurfaceReplyRouterInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
