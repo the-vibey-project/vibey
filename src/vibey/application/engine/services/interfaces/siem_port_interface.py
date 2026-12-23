@@ -16,6 +16,11 @@ class SiemPortInterface(Protocol):
     down must not fail the work that produced the event.
     """
 
-    async def send_event(self, index: str, event: dict[str, object]) -> None:
-        """Ship one audit event to the named index/stream; transport errors raise."""
+    async def send_event(
+        self, index: str, event: dict[str, object], *, idempotency_key: str | None = None
+    ) -> None:
+        """Ship one audit event to the named index/stream; transport errors raise.
+
+        With a key, a repeat of the same key overwrites one document.
+        """
         ...
