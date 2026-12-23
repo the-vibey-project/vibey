@@ -13,6 +13,7 @@ import asyncio
 import base64
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 
@@ -36,6 +37,8 @@ class WazuhSiemAdapter(WazuhSiemAdapterInterface, SiemPortInterface):
         opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
         self._url = url.strip().rstrip("/")
         self._auth: dict[str, str] = {}
         if username is not None and password is not None:
@@ -44,16 +47,22 @@ class WazuhSiemAdapter(WazuhSiemAdapterInterface, SiemPortInterface):
         self._opener = opener
         self._timeout = timeout
 
-    async def send_event(self, index: str, event: dict[str, object]) -> None:
-        await asyncio.to_thread(self._send_sync, index, event)
+    async def send_event(
+        self, index: str, event: dict[str, object], *, idempotency_key: str | None = None
+    ) -> None:
+        await asyncio.to_thread(self._send_sync, index, event, idempotency_key)
 
-    def _send_sync(self, index: str, event: dict[str, object]) -> None:
+    def _send_sync(self, index: str, event: dict[str, object], idempotency_key: str | None) -> None:
         document = {"timestamp": datetime.now(UTC).isoformat(), **event}
+        url, method = f"{self._url}/{index}/_doc", "POST"
+        if idempotency_key is not None:
+            # The indexer's document API: PUT _doc/<id> creates that document or overwrites it.
+            url, method = f"{url}/{urllib.parse.quote(idempotency_key, safe='')}", "PUT"
         req = urllib.request.Request(  # nosec B310 - https-only endpoints are config
-            f"{self._url}/{index}/_doc",
+            url,
             data=json.dumps(document).encode("utf-8"),
             headers={**self._auth, "Content-Type": "application/json"},
-            method="POST",
+            method=method,
         )
         try:
             with self._opener(req, timeout=self._timeout) as resp:

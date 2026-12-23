@@ -9,6 +9,7 @@ are the adapters' declared seams.
 `create_ticket` takes a key too, and there a repeat creates nothing: the tracker keeps the key.
 `create_page` accepts one and promises no more than a create: BookStack has no key to keep.
 `send_message` delivers a key once: Matrix deduplicates the transaction id it becomes.
+`send_event` keeps one document per key: it becomes the Wazuh document id, so a repeat overwrites.
 """
 
 from __future__ import annotations
@@ -28,17 +29,20 @@ from vibey.application.engine.services.interfaces.issue_tracker_port_interface i
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
+from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
 from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
 from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
 
 
 def _in_memory_email() -> tuple[EmailPortInterface, Callable[[], int]]:
@@ -118,6 +122,25 @@ _MESSAGING: dict[str, Callable[[], tuple[MessagingPortInterface, Callable[[], in
     "in-memory": _in_memory_messaging,
     "matrix": _matrix_messaging,
 }
+
+
+def _in_memory_siem() -> tuple[SiemPortInterface, Callable[[], int]]:
+    siem = InMemorySiem()
+    return siem, lambda: len(siem.documents)
+
+
+def _wazuh_siem() -> tuple[SiemPortInterface, Callable[[], int]]:
+    """The indexer keeps one document per id, which is the URL a keyed event is PUT to."""
+    server = InMemoryHttpServer()
+    server.route_prefix("PUT", "https://wazuh.test/", body={"result": "created"})
+    adapter = WazuhSiemAdapter(url="https://wazuh.test", opener=server)
+    return adapter, lambda: len({seen.url for seen in server.requests})
+
+
+_SIEM: dict[str, Callable[[], tuple[SiemPortInterface, Callable[[], int]]]] = {
+    "in-memory": _in_memory_siem,
+    "wazuh": _wazuh_siem,
+}
 _EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
@@ -170,3 +193,12 @@ async def test_messaging_same_key_is_delivered_once(name: str) -> None:
     await port.send_message("!room:test", "hello", idempotency_key="k")
     await port.send_message("!room:test", "hello", idempotency_key="k")
     assert delivered() == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_SIEM))
+async def test_siem_same_key_is_one_document(name: str) -> None:
+    port, documents = _SIEM[name]()
+    await port.send_event("vibey-audit", {"n": 1}, idempotency_key="k")
+    await port.send_event("vibey-audit", {"n": 2}, idempotency_key="k")
+    assert documents() == 1

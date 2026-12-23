@@ -14,6 +14,14 @@ class InMemorySiem(InMemorySiemInterface, SiemPortInterface):
 
     def __init__(self) -> None:
         self.events: list[tuple[str, dict[str, object]]] = []
+        self.documents: dict[tuple[str, str], dict[str, object]] = {}
 
-    async def send_event(self, index: str, event: dict[str, object]) -> None:
+    async def send_event(
+        self, index: str, event: dict[str, object], *, idempotency_key: str | None = None
+    ) -> None:
+        if idempotency_key is not None:
+            repeat = (index, idempotency_key) in self.documents
+            self.documents[(index, idempotency_key)] = dict(event)
+            if repeat:
+                return
         self.events.append((index, dict(event)))
