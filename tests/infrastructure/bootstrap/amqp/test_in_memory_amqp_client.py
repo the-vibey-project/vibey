@@ -405,3 +405,31 @@ def test_both_clients_can_be_asked_for_a_consumer_count() -> None:
         assert isinstance(client, AmqpClientInterface)
         assert callable(client.consumer_count)
     assert "consumer_count" in AmqpClientInterface.__dict__
+
+
+async def test_queue_depth_counts_ready_messages_only() -> None:
+    client = InMemoryAmqpClient()
+    await client.declare_exchange("jobs", "direct")
+    await client.declare_queue("q")
+    await client.bind("q", "jobs", "k")
+    assert await client.queue_depth("q") == 0
+    for body in (b"1", b"2", b"3"):
+        await client.publish("jobs", "k", body, PROPS)
+    assert await client.queue_depth("q") == 3
+    first = await client.get("q")
+    assert first is not None
+    assert await client.queue_depth("q") == 2
+    await first.abandon()
+    assert await client.queue_depth("q") == 3
+    second = await client.get("q")
+    assert second is not None
+    await second.complete()
+    assert await client.queue_depth("q") == 2
+
+
+async def test_queue_depth_of_an_undeclared_queue_is_none() -> None:
+    client = InMemoryAmqpClient()
+    assert await client.queue_depth("q") is None
+    await client.close()
+    with pytest.raises(AmqpNotConnected):
+        await client.queue_depth("q")

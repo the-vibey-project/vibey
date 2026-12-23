@@ -145,6 +145,11 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
             return None
         return sum(consumer.queue == queue for consumer in self._consumers.values())
 
+    async def queue_depth(self, queue: str) -> int | None:
+        self._check_open()
+        # A delivery leaves the queue's list until it is given back, so the list is what is ready.
+        return len(self._queues[queue].messages) if queue in self._queues else None
+
     async def cancel(self, tag: str) -> None:
         self._check_open()
         self._consumers.pop(tag, None)

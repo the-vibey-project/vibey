@@ -182,18 +182,12 @@ class AmqpClient(AmqpClientInterface):
         return tag
 
     async def consumer_count(self, queue: str) -> int | None:
-        connection, _ = await self._open()
-        # Its own channel: the broker closes the one a passive declare fails on.
-        channel = await connection.channel(publisher_confirms=False)
-        try:
-            found = await channel.declare_queue(queue, passive=True)
-            return found.declaration_result.consumer_count
-        except amqp_exceptions.ChannelNotFoundEntity:
-            return None
-        finally:
-            # The broker may have closed it already, and the answer is in hand either way.
-            with contextlib.suppress(Exception):
-                await channel.close()
+        found = await self._look(queue)
+        return None if found is None else found.consumer_count
+
+    async def queue_depth(self, queue: str) -> int | None:
+        found = await self._look(queue)
+        return None if found is None else found.message_count
 
     async def cancel(self, tag: str) -> None:
         await self._open()
@@ -206,6 +200,20 @@ class AmqpClient(AmqpClientInterface):
         source = await channel.get_queue(queue, ensure=False)
         message = await source.get(no_ack=False, fail=False)
         return None if message is None else AmqpDelivery(message)
+
+    async def _look(self, queue: str) -> commands.Queue.DeclareOk | None:
+        """What the broker says about ``queue`` by a passive declare, which changes nothing."""
+        connection, _ = await self._open()
+        # Its own channel: the broker closes the one a passive declare fails on.
+        channel = await connection.channel(publisher_confirms=False)
+        try:
+            return (await channel.declare_queue(queue, passive=True)).declaration_result
+        except amqp_exceptions.ChannelNotFoundEntity:
+            return None
+        finally:
+            # The broker may have closed it already, and the answer is in hand either way.
+            with contextlib.suppress(Exception):
+                await channel.close()
 
     async def _open(self) -> tuple[AbstractRobustConnection, AbstractChannel]:
         """The live connection and publish channel, opened on first use."""
