@@ -32,6 +32,8 @@ class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
         opener: UrlOpenerInterface = urllib.request.urlopen,
         timeout: float = Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS,
     ) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
         self._url = url.rstrip("/")
         self._token_id = token_id
         self._token_secret = token_secret
@@ -46,7 +48,10 @@ class BookStackDocsAdapter(BookStackDocsAdapterInterface, DocsPortInterface):
             "Accept": "application/json",
         }
 
-    async def create_page(self, title: str, content: str) -> str:
+    async def create_page(
+        self, title: str, content: str, *, idempotency_key: str | None = None
+    ) -> str:
+        # The key is not sent: BookStack's page API has no idempotency field.
         return await asyncio.to_thread(self._create_sync, title, content)
 
     def _create_sync(self, title: str, content: str) -> str:

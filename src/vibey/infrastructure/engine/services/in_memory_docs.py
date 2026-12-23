@@ -14,12 +14,16 @@ class InMemoryDocs(InMemoryDocsInterface, DocsPortInterface):
 
     def __init__(self) -> None:
         self.pages: dict[str, dict[str, str]] = {}
+        self.create_keys: dict[str, str | None] = {}
         self._next_id = 1
 
-    async def create_page(self, title: str, content: str) -> str:
+    async def create_page(
+        self, title: str, content: str, *, idempotency_key: str | None = None
+    ) -> str:
         page_id = str(self._next_id)
         self._next_id += 1
         self.pages[page_id] = {"title": title, "content": content}
+        self.create_keys[page_id] = idempotency_key
         return page_id
 
     async def update_page(self, page_id: str, content: str) -> None:
