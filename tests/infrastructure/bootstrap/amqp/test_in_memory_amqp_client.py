@@ -482,3 +482,54 @@ async def test_cancelling_or_closing_the_exclusive_consumer_frees_the_queue() ->
     await client.simulate_channel_close(tag)
 
     assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_default_exchange_routes_by_queue_name() -> None:
+    client = InMemoryAmqpClient()
+    for name in ("q", "other"):
+        await client.declare_queue(name)
+
+    await client.publish("", "q", b"confirmed", AmqpProperties())
+    await client.publish("", "q", b"sent", AmqpProperties(), mandatory=False, confirm=False)
+
+    assert await client.queue_depth("q") == 2
+    assert await client.queue_depth("other") == 0
+    assert client.dropped == []
+    with pytest.raises(AmqpPublishError, match="NO_ROUTE"):
+        await client.publish("", "nope", b"x", AmqpProperties())
+
+
+async def test_unconfirmed_unroutable_publish_is_dropped_not_raised() -> None:
+    client = InMemoryAmqpClient()
+    properties = AmqpProperties(message_id="m")
+
+    await client.publish("", "nope", b"x", properties, mandatory=False, confirm=False)
+
+    assert client.dropped == [("", "nope", b"x", properties)]
+    assert client.published == client.dropped
+
+
+async def test_unconfirmed_publish_to_a_missing_exchange_is_dropped_too() -> None:
+    client = InMemoryAmqpClient()
+
+    await client.publish("gone", "k", b"x", AmqpProperties(), mandatory=False, confirm=False)
+
+    assert client.dropped == [("gone", "k", b"x", AmqpProperties())]
+
+
+async def test_unconfirmed_mandatory_publish_is_refused() -> None:
+    client = InMemoryAmqpClient()
+    await client.declare_queue("q")
+
+    with pytest.raises(ValueError, match="an unconfirmed publish cannot be mandatory"):
+        await client.publish("", "q", b"x", AmqpProperties(), confirm=False)
+
+    assert client.published == [] and client.dropped == []
+    assert await client.queue_depth("q") == 0
+
+
+async def test_the_default_exchange_cannot_be_declared() -> None:
+    client = InMemoryAmqpClient()
+
+    with pytest.raises(AmqpError, match="the default exchange cannot be declared"):
+        await client.declare_exchange("", "direct")

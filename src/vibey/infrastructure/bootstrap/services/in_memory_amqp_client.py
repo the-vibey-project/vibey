@@ -36,6 +36,7 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
 
     def __init__(self) -> None:
         self.published: list[tuple[str, str, bytes, AmqpProperties]] = []
+        self.dropped: list[tuple[str, str, bytes, AmqpProperties]] = []
         self._closed = False
         self._exchanges: dict[str, _AmqpExchangeState] = {}
         self._queues: dict[str, _AmqpQueueState] = {}
@@ -60,6 +61,8 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
 
     async def declare_exchange(self, name: str, kind: str) -> None:
         self._check_open()
+        if not name:
+            raise AmqpError("the default exchange cannot be declared")
         if kind not in ("direct", "topic", "fanout"):
             raise ValueError(f"exchange kind must be direct, topic or fanout, not {kind!r}")
         if self._exchanges.setdefault(name, _AmqpExchangeState(kind)).kind != kind:
@@ -110,16 +113,25 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         properties: AmqpProperties,
         *,
         mandatory: bool = True,
+        confirm: bool = True,
     ) -> None:
+        if mandatory and not confirm:
+            raise ValueError(
+                "an unconfirmed publish cannot be mandatory: a return would arrive after the "
+                "call returned"
+            )
         self._check_open()
-        if exchange and exchange not in self._exchanges:
+        missing = bool(exchange) and exchange not in self._exchanges
+        if missing and confirm:
             raise AmqpPublishError(f"NOT_FOUND - no exchange {exchange!r}")
-        queues = self._route(exchange, routing_key)
+        queues = [] if missing else self._route(exchange, routing_key)
         if not queues and mandatory:
             raise AmqpPublishError(
                 f"NO_ROUTE - {exchange!r} has no queue bound for routing key {routing_key!r}"
             )
         self.published.append((exchange, routing_key, body, properties))
+        if not queues and not confirm:
+            self.dropped.append((exchange, routing_key, body, properties))
         for queue in queues:
             self._queues[queue].messages.append(_StoredAmqpMessage(body, properties, routing_key))
         for queue in queues:
