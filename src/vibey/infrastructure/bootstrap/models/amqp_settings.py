@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,20 @@ class AmqpSettings:
         if not self.url.startswith(("amqp://", "amqps://")):
             # The URL can carry a password, so it is never repeated.
             raise ValueError("AmqpSettings.url must start with amqp:// or amqps://")
+
+    def to_connection_url(self, connection_name: str) -> str:
+        """The URL to connect with, carrying the heartbeat and ``connection_name``.
+
+        aiormq reads both from the URL query; aio-pika ignores them as keywords when it is
+        given a URL string. The result is as secret as ``url``."""
+        parts = urlsplit(self.url)
+        query = [
+            (key, value)
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            if key not in ("name", "heartbeat")
+        ]
+        query += [("name", connection_name), ("heartbeat", str(self.heartbeat_seconds))]
+        return urlunsplit(parts._replace(query=urlencode(query)))
 
     def to_redacted_url(self) -> str:
         """The URL with anything secret replaced by ``***``, safe to log.
