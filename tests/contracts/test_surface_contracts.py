@@ -8,6 +8,7 @@ are the adapters' declared seams.
 
 `create_ticket` takes a key too, and there a repeat creates nothing: the tracker keeps the key.
 `create_page` accepts one and promises no more than a create: BookStack has no key to keep.
+`send_message` delivers a key once: Matrix deduplicates the transaction id it becomes.
 """
 
 from __future__ import annotations
@@ -24,14 +25,19 @@ from vibey.application.engine.services.interfaces.email_port_interface import Em
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
+)
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
 from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
+from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
 from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
 
 
@@ -93,6 +99,25 @@ _DOCS: dict[str, Callable[[], tuple[DocsPortInterface, Callable[[str], str]]]] =
     "in-memory": _in_memory_docs,
     "bookstack": _bookstack_docs,
 }
+
+
+def _in_memory_messaging() -> tuple[MessagingPortInterface, Callable[[], int]]:
+    messaging = InMemoryMessaging()
+    return messaging, lambda: len(messaging.sent)
+
+
+def _matrix_messaging() -> tuple[MessagingPortInterface, Callable[[], int]]:
+    """The homeserver keeps one event per transaction id, which is the last path segment."""
+    server = InMemoryHttpServer()
+    server.route_prefix("PUT", "https://matrix.test/", body={"event_id": "$e"})
+    adapter = MatrixMessagingAdapter(url="https://matrix.test", token="t", opener=server)
+    return adapter, lambda: len({seen.url for seen in server.requests})
+
+
+_MESSAGING: dict[str, Callable[[], tuple[MessagingPortInterface, Callable[[], int]]]] = {
+    "in-memory": _in_memory_messaging,
+    "matrix": _matrix_messaging,
+}
 _EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
@@ -136,3 +161,12 @@ async def test_docs_create_accepts_an_idempotency_key(name: str) -> None:
     page_id = await port.create_page("t", "first", idempotency_key="k")
     await port.update_page(page_id, "second")
     assert page_id and content(page_id) == "second"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_MESSAGING))
+async def test_messaging_same_key_is_delivered_once(name: str) -> None:
+    port, delivered = _MESSAGING[name]()
+    await port.send_message("!room:test", "hello", idempotency_key="k")
+    await port.send_message("!room:test", "hello", idempotency_key="k")
+    assert delivered() == 1
