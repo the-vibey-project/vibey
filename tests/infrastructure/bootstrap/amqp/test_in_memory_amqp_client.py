@@ -11,6 +11,8 @@ from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
 from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
 from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
@@ -361,3 +363,45 @@ async def test_the_client_and_its_deliveries_satisfy_their_interfaces() -> None:
 
     assert isinstance(client, AmqpClientInterface)
     assert isinstance(await _take(client, "q"), AmqpDeliveryInterface)
+
+
+async def test_consumer_count_follows_consume_and_cancel() -> None:
+    client = InMemoryAmqpClient()
+    assert await client.consumer_count("q") is None
+    await client.declare_queue("q")
+    assert await client.consumer_count("q") == 0
+    tag = await client.consume("q", prefetch=1, handler=Inbox())
+    assert await client.consumer_count("q") == 1
+    await client.cancel(tag)
+    assert await client.consumer_count("q") == 0
+    await client.close()
+    with pytest.raises(AmqpNotConnected):
+        await client.consumer_count("q")
+
+
+async def test_the_default_exchange_routes_to_the_queue_the_key_names() -> None:
+    client = InMemoryAmqpClient()
+    await client.declare_queue("q")
+    await client.declare_queue("other")
+    await client.publish("", "q", b"reply", PROPS)
+    delivery = await client.get("q")
+    assert delivery is not None and delivery.body == b"reply"
+    assert await client.get("other") is None
+    with pytest.raises(AmqpPublishError, match="NO_ROUTE"):
+        await client.publish("", "nobody", b"", PROPS)
+    await client.publish("", "nobody", b"", PROPS, mandatory=False)
+
+
+async def test_server_named_queues_are_unique() -> None:
+    client = InMemoryAmqpClient()
+    first = await client.declare_queue("", exclusive=True, auto_delete=True)
+    second = await client.declare_queue("", exclusive=True, auto_delete=True)
+    assert first and second and first != second
+
+
+def test_both_clients_can_be_asked_for_a_consumer_count() -> None:
+    real = AmqpClient(AmqpSettings("amqp://x/"))
+    for client in (real, InMemoryAmqpClient()):
+        assert isinstance(client, AmqpClientInterface)
+        assert callable(client.consumer_count)
+    assert "consumer_count" in AmqpClientInterface.__dict__

@@ -181,6 +181,20 @@ class AmqpClient(AmqpClientInterface):
         self._consumers[tag] = source
         return tag
 
+    async def consumer_count(self, queue: str) -> int | None:
+        connection, _ = await self._open()
+        # Its own channel: the broker closes the one a passive declare fails on.
+        channel = await connection.channel(publisher_confirms=False)
+        try:
+            found = await channel.declare_queue(queue, passive=True)
+            return found.declaration_result.consumer_count
+        except amqp_exceptions.ChannelNotFoundEntity:
+            return None
+        finally:
+            # The broker may have closed it already, and the answer is in hand either way.
+            with contextlib.suppress(Exception):
+                await channel.close()
+
     async def cancel(self, tag: str) -> None:
         await self._open()
         source = self._consumers.pop(tag, None)
