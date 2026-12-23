@@ -54,6 +54,7 @@ from tests.fakes.queue import (
     ScriptedJobHandler,
 )
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
+from tests.fakes.surface_lanes import RecordingSurfaceLaneClient
 from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.success import Success
@@ -233,6 +234,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_executor_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_failure_policy_interface import (
     SurfaceFailurePolicyInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interface import (
+    SurfaceLaneClientInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_topology_interface import (
     SurfaceLaneTopologyInterface,
 )
@@ -333,6 +337,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=partial(SurfaceReplyRouter, InMemoryAmqpClient(), logger=RecordingLogger()),
     ),
     FakeRegistration(port=SurfaceFailurePolicyInterface, build=SurfaceFailurePolicy),
+    FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(
         port=SurfaceExecutorInterface,
         build=partial(
@@ -398,6 +403,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceLaneTopologyInterface,
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
+    SurfaceLaneClientInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
