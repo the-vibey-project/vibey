@@ -237,11 +237,34 @@ flowchart TB
     IRedact --> Redaction
     IAzure -.->|"opt-in, mutates real resources<br/>only with --azure az"| PDeployExecute
 
+    subgraph SurfaceLanes["Surface lanes — one queue and one consumer per sovereign surface (sub-doctrine 8.f).<br/>The pieces below are built but not wired: the composition root still calls the adapters directly"]
+        LaneVocab["domain/engine — SurfaceCatalogue (operations and idempotency classes) ·<br/>SurfaceArgsCodec · SurfaceProtocolCodec · SurfaceQueueNames · SurfacesConfig"]
+        LaneClient["SurfaceLaneClient — caller side<br/>one operation, one message · bounded wait · never calls the backend<br/>carries SurfaceCallerScope (project and job)"]
+        LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
+        LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
+        LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue")]
+        LaneProcess["lane process (the queue consumer) — not built yet"]
+        LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
+        LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
+        LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
+    end
+    LaneClient -.->|not wired| LaneTopology
+    LaneClient -.->|not wired| LaneRouter
+    LaneClient -.->|"publishes a request"| LaneQueues
+    LaneTopology -.->|declares| LaneQueues
+    LaneQueues -.->|replies| LaneRouter
+    LaneQueues -.->|not built| LaneProcess
+    LaneProcess -.->|not built| LaneHandler
+    LaneHandler -.->|not wired| LanePolicy
+    LaneHandler -.->|not wired| LaneAdapters
+    LaneClient --> LaneVocab
+    LaneHandler --> LaneVocab
+
     subgraph Monorepo["one package, vibey-engine — src/vibey/&lt;layer&gt;/&lt;context&gt;/, no uv workspace (ADR-0115)"]
         Runners["contexts claudeloop · codexloop · qwenloop (gptossloop + qwenloop, ADR-0064) · runners<br/>the *loop session runners, each spread over the layers<br/>TurnDispatcherInterface: direct default or correlated RabbitMQ shared turns<br/>(their console scripts ship inside vibey-engine — ADR-0037)"]
         ToolGh["context gh — vibey-gh<br/>provenance · PR automation · merge train · promote ·<br/>release · realign · github-release · release surfaces ·<br/>book · paper · corpus-index · forge-snapshot (ADR-0028)"]
         ToolSkills["context skills — vibey-skills<br/>Agent Skills marketplace + context compiler CLI"]
-        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (no lane consumes it yet)"]
+        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (no lane process takes it yet)"]
         LiveHarness["tests/live — two-mode live harness (ADR-0030)<br/>faked: ScriptedEngine, no subprocess ·<br/>paid: real engine binaries against real models"]
     end
     IEngines -->|spawns| Runners
