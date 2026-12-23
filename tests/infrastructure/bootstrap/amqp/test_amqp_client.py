@@ -81,6 +81,7 @@ class FakeQueue:
         self.cancelled: list[str] = []
         self.got: list[tuple[bool, bool]] = []
         self.waiting: FakeIncomingMessage | None = None
+        self.declaration_result = commands.Queue.DeclareOk(queue=name, consumer_count=3)
 
     async def bind(self, exchange: str, routing_key: str) -> None:
         self.bound.append((exchange, routing_key))
@@ -109,6 +110,7 @@ class FakeChannel:
         self.closed = False
         self.refuse: Exception | None = None
         self.missing = False
+        self.close_failure: Exception | None = None
 
     async def declare_exchange(self, name: str, kind: str, *, durable: bool) -> None:
         if self.refuse is not None:
@@ -119,6 +121,8 @@ class FakeChannel:
         if self.refuse is not None:
             raise self.refuse
         self.declared.append((name, keywords))
+        if keywords.get("passive") and self.missing:
+            raise amqp_exceptions.ChannelNotFoundEntity(f"no queue {name!r}")
         return self.queues.setdefault(name or "amq.gen-x", FakeQueue(name or "amq.gen-x"))
 
     async def get_exchange(self, name: str, *, ensure: bool) -> FakeExchange:
@@ -135,6 +139,8 @@ class FakeChannel:
 
     async def close(self) -> None:
         self.closed = True
+        if self.close_failure is not None:
+            raise self.close_failure
 
 
 class FakeConnection:
@@ -143,12 +149,14 @@ class FakeConnection:
         self.closed = False
         self.channel_failure: Exception | None = None
         self.queues_are_missing = False
+        self.close_failure: Exception | None = None
 
     async def channel(self, **keywords: object) -> FakeChannel:
         if self.channel_failure is not None:
             raise self.channel_failure
         channel = FakeChannel(keywords)
         channel.missing = self.queues_are_missing
+        channel.close_failure = self.close_failure
         self.channels.append(channel)
         return channel
 
@@ -471,3 +479,38 @@ def test_an_incoming_message_with_nothing_set_gets_the_defaults() -> None:
 def test_the_client_and_its_delivery_satisfy_their_interfaces() -> None:
     assert isinstance(AmqpClient(AmqpSettings("amqp://x/")), AmqpClientInterface)
     assert isinstance(AmqpDelivery(FakeIncomingMessage()), AmqpDeliveryInterface)
+
+
+async def test_consumer_count_uses_a_passive_declare_on_its_own_channel(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    assert await client.consumer_count("q") == 3
+    publish, temporary = connector.connections[0].channels
+    assert temporary.declared == [("q", {"passive": True})]
+    assert temporary.closed
+    assert publish.declared == []
+
+
+async def test_consumer_count_of_a_missing_queue_is_none(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].queues_are_missing = True
+    assert await client.consumer_count("gone") is None
+    assert connector.connections[0].channels[-1].closed
+
+
+async def test_consumer_count_closes_an_already_closed_channel_quietly(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].close_failure = amqp_exceptions.ChannelInvalidStateError("closed")
+    assert await client.consumer_count("q") == 3
+
+
+async def test_consumer_count_on_a_closed_client_refuses(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.close()
+    with pytest.raises(AmqpNotConnected):
+        await client.consumer_count("q")

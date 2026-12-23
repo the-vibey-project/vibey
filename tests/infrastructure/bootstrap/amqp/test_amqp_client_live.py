@@ -197,3 +197,22 @@ async def test_a_consumer_is_consuming_again_after_the_connection_drops() -> Non
         await client.close()
         await direct.close()
         await proxy.stop()
+
+
+async def test_consumer_count_against_a_real_broker(client: AmqpClient) -> None:
+    name = f"vibey.test.count.{uuid4().hex[:8]}"
+    assert await client.consumer_count(name) is None
+    await client.declare_queue(name, arguments=EXPIRES)
+    assert await client.consumer_count(name) == 0
+    tag = await client.consume(name, prefetch=1, handler=_ignore)
+    assert await client.consumer_count(name) == 1
+    await client.cancel(tag)
+    assert await client.consumer_count(name) == 0
+
+
+async def test_a_reply_goes_through_the_default_exchange(client: AmqpClient) -> None:
+    queue = await client.declare_queue("", exclusive=True, auto_delete=True)
+    await client.publish("", queue, b"reply", AmqpProperties())
+    delivery = await _get(client, queue)
+    assert delivery is not None and delivery.body == b"reply"
+    assert await delivery.complete() is True

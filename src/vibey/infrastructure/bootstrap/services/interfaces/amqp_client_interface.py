@@ -66,6 +66,10 @@ class AmqpClientInterface(Protocol):
         """Push messages to ``handler``, at most ``prefetch`` unsettled; return the consumer tag."""
         ...
 
+    async def consumer_count(self, queue: str) -> int | None:
+        """How many consumers are active on ``queue``, or ``None`` when it does not exist."""
+        ...
+
     async def cancel(self, tag: str) -> None:
         """Stop pushing to a consumer."""
         ...

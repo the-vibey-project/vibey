@@ -109,7 +109,7 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         mandatory: bool = True,
     ) -> None:
         self._check_open()
-        if exchange not in self._exchanges:
+        if exchange and exchange not in self._exchanges:
             raise AmqpPublishError(f"NOT_FOUND - no exchange {exchange!r}")
         queues = self._route(exchange, routing_key)
         if not queues and mandatory:
@@ -138,6 +138,12 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         self._consumers[tag] = _AmqpConsumerState(queue, prefetch, handler)
         await self._push(queue)
         return tag
+
+    async def consumer_count(self, queue: str) -> int | None:
+        self._check_open()
+        if queue not in self._queues:
+            return None
+        return sum(consumer.queue == queue for consumer in self._consumers.values())
 
     async def cancel(self, tag: str) -> None:
         self._check_open()
@@ -178,6 +184,8 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
 
     def _route(self, exchange: str, routing_key: str) -> list[str]:
         """The queues a message reaches, in binding order, each once."""
+        if not exchange:  # the default exchange: the routing key names the queue
+            return [routing_key] if routing_key in self._queues else []
         state = self._exchanges[exchange]
         words = routing_key.split(".")
         return list(
