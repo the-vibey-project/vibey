@@ -102,6 +102,34 @@ def _fetch(world: World, url: str, settings: WebToolSettings = SETTINGS) -> Any:
     return asyncio.run(fetcher.fetch(_target(url, settings), settings))
 
 
+class DeadlineLoop(asyncio.SelectorEventLoop):
+    """A loop whose clock jumps past the deadline once the fetch's thread says it is reading, so
+    a deadline never races that thread's start on a slow machine."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._passed = False
+
+    def time(self) -> float:
+        return super().time() + (3600 if self._passed else 0)
+
+    def pass_the_deadline(self) -> None:
+        """Called from the fetch's thread."""
+
+        def jump() -> None:
+            self._passed = True
+
+        self.call_soon_threadsafe(jump)
+
+
+def _fetch_past_the_deadline(world: World, url: str, loop: DeadlineLoop) -> Any:
+    """A fetch whose deadline passes when `loop` is told to, never on its own."""
+    settings = WebToolSettings(timeout_seconds=30)
+    fetcher = GuardedPageFetch(resolve=world.resolve, connect=world.connect)
+    with asyncio.Runner(loop_factory=lambda: loop) as runner:
+        return runner.run(fetcher.fetch(_target(url, settings), settings))
+
+
 def _page(body: bytes = b"<title>T</title><p>Hello</p>", kind: str = "text/html") -> Connection:
     return Connection(Response(200, {"Content-Type": f"{kind}; charset=utf-8"}, body))
 
@@ -345,23 +373,26 @@ def test_the_whole_fetch_is_bounded_in_time_and_its_socket_is_shut_when_it_runs_
             self.shut = False
 
         def settimeout(self, value: float) -> None:
-            assert 0 < value <= 0.2
+            assert 0 < value <= 30
 
         def shutdown(self, how: int) -> None:
             assert how == socket.SHUT_RDWR
             self.shut = True
             released.set()
 
+    loop = DeadlineLoop()
+
     class Trickle(Connection):
         def getresponse(self) -> Response:
+            loop.pass_the_deadline()
             released.wait(5)
             raise ConnectionAbortedError("shut")
 
     conn = Trickle()
     conn.sock = Sock()
     world = World([conn])
-    with pytest.raises(WebToolFailed, match="within 0.2s") as raised:
-        _fetch(world, "https://slow.example/", WebToolSettings(timeout_seconds=0.2))
+    with pytest.raises(WebToolFailed, match="within 30s") as raised:
+        _fetch_past_the_deadline(world, "https://slow.example/", loop)
     assert conn.sock.shut
     assert raised.value.hosts == ("slow.example",)
 
@@ -376,8 +407,11 @@ def test_a_socket_that_will_not_shut_still_lets_the_deadline_pass() -> None:
 
     gate = threading.Event()
 
+    loop = DeadlineLoop()
+
     class Stuck(Connection):
         def getresponse(self) -> Response:
+            loop.pass_the_deadline()
             gate.wait(5)
             raise ConnectionAbortedError("released")
 
@@ -389,7 +423,7 @@ def test_a_socket_that_will_not_shut_still_lets_the_deadline_pass() -> None:
     conn.sock = Sock()
     try:
         with pytest.raises(WebToolFailed, match="within"):
-            _fetch(World([conn]), "https://stuck.example/", WebToolSettings(timeout_seconds=0.1))
+            _fetch_past_the_deadline(World([conn]), "https://stuck.example/", loop)
     finally:
         gate.set()
 
@@ -458,8 +492,11 @@ def test_a_deadline_that_passes_while_the_name_is_resolving_has_no_socket_to_shu
 def test_a_connection_with_no_socket_yet_is_closed_when_the_deadline_passes() -> None:
     gate = threading.Event()
 
+    loop = DeadlineLoop()
+
     class Unopened(Connection):
         def getresponse(self) -> Response:
+            loop.pass_the_deadline()
             gate.wait(5)
             raise ConnectionAbortedError("closed")
 
@@ -469,7 +506,7 @@ def test_a_connection_with_no_socket_yet_is_closed_when_the_deadline_passes() ->
 
     conn = Unopened()
     with pytest.raises(WebToolFailed, match="within"):
-        _fetch(World([conn]), "https://unopened.example/", WebToolSettings(timeout_seconds=0.1))
+        _fetch_past_the_deadline(World([conn]), "https://unopened.example/", loop)
     assert conn.closed
 
 
