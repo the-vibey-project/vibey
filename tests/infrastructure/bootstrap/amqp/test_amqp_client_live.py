@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`AmqpClient` against a real RabbitMQ; skipped, saying so, without one.
 
 Set `VIBEY_TEST_AMQP_URL` (for example `amqp://guest:guest@localhost:5672/%2F`). Every queue
