@@ -7,6 +7,7 @@ deduplicate it, so each implementation accepts it and still sends; the surface l
 are the adapters' declared seams.
 
 `create_ticket` takes a key too, and there a repeat creates nothing: the tracker keeps the key.
+`create_page` accepts one and promises no more than a create: BookStack has no key to keep.
 """
 
 from __future__ import annotations
@@ -18,12 +19,15 @@ import pytest
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
+from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
 from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
@@ -68,6 +72,27 @@ _TRACKER: dict[str, Callable[[], IssueTrackerPortInterface]] = {
     "in-memory": InMemoryTracker,
     "plane": _plane_tracker,
 }
+
+
+def _in_memory_docs() -> tuple[DocsPortInterface, Callable[[str], str]]:
+    docs = InMemoryDocs()
+    return docs, lambda page_id: docs.pages[page_id]["content"]
+
+
+def _bookstack_docs() -> tuple[DocsPortInterface, Callable[[str], str]]:
+    server = InMemoryHttpServer()
+    server.route("POST", "https://docs.test/api/pages", body={"id": 7})
+    server.route("PUT", "https://docs.test/api/pages/7", body={"id": 7})
+    adapter = BookStackDocsAdapter(
+        url="https://docs.test", token_id="i", token_secret="s", opener=server
+    )
+    return adapter, lambda page_id: str(server.json(-1)["html"])  # type: ignore[index]
+
+
+_DOCS: dict[str, Callable[[], tuple[DocsPortInterface, Callable[[str], str]]]] = {
+    "in-memory": _in_memory_docs,
+    "bookstack": _bookstack_docs,
+}
 _EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
@@ -102,3 +127,12 @@ async def test_tracker_create_with_the_same_key_returns_one_ticket(name: str) ->
     port = _TRACKER[name]()
     first = await port.create_ticket("t", "d", idempotency_key="k")
     assert await port.create_ticket("t", "d", idempotency_key="k") == first
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_DOCS))
+async def test_docs_create_accepts_an_idempotency_key(name: str) -> None:
+    port, content = _DOCS[name]()
+    page_id = await port.create_page("t", "first", idempotency_key="k")
+    await port.update_page(page_id, "second")
+    assert page_id and content(page_id) == "second"
