@@ -58,10 +58,13 @@ class Provisioner:
         self.probes = 0
         self.after_prepare: SearxngOffer | None = None
         self.gate: threading.Event | None = None
+        self.looking: threading.Event | None = None
         self.taken = ""
 
     def offer(self) -> SearxngOffer:
         self.offers += 1
+        if self.looking is not None:
+            self.looking.wait(5)
         return self.found
 
     def provisioned(self) -> bool:
@@ -641,8 +644,12 @@ async def test_a_look_that_overruns_is_said_once_and_asks_nothing() -> None:
             yield
 
     world = World(step_timeout=expired)
+    # Held until the bound has fired: a thread that finishes first leaves nothing to cancel, so a
+    # zero timeout never fires (seen on 3.14).
+    world.provisioner.looking = threading.Event()
     await world.prompt()
     await world.prompt()
+    world.provisioner.looking.set()
 
     assert world.channel.permission_requests == [] and not world.installed
     assert len([t for t in world.channel.said if "could not check" in t]) == 1
