@@ -11,8 +11,14 @@ from typing import Protocol, runtime_checkable
 class IssueTrackerPortInterface(Protocol):
     """Common protocol for sovereign and paid ticket managers."""
 
-    async def create_ticket(self, title: str, description: str) -> str:
-        """Create a new issue/ticket and return its identifier."""
+    async def create_ticket(
+        self, title: str, description: str, *, idempotency_key: str | None = None
+    ) -> str:
+        """Create a new issue/ticket and return its identifier.
+
+        With a key, a repeat of the same key returns the first ticket's id and creates nothing
+        more.
+        """
         ...
 
     async def get_ticket_status(self, ticket_id: str) -> str:

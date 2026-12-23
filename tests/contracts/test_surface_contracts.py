@@ -5,6 +5,8 @@
 deduplicate it, so each implementation accepts it and still sends; the surface lane guards it
 (ADR-0047 §8). The implementations run without a service: the SMTP relay and the HTTP opener
 are the adapters' declared seams.
+
+`create_ticket` takes a key too, and there a repeat creates nothing: the tracker keeps the key.
 """
 
 from __future__ import annotations
@@ -13,14 +15,20 @@ from collections.abc import Callable
 
 import pytest
 
+from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
+    IssueTrackerPortInterface,
+)
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
+from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
+from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
 
 
 def _in_memory_email() -> tuple[EmailPortInterface, Callable[[], int]]:
@@ -45,6 +53,21 @@ def _kannel_sms() -> tuple[SmsPortInterface, Callable[[], int]]:
     return adapter, lambda: len(opener.timeouts)
 
 
+def _plane_tracker() -> IssueTrackerPortInterface:
+    """Plane answers a repeated external id with 409 and the first item's id."""
+    server = InMemoryHttpServer()
+    url = "https://plane.test/api/v1/workspaces/ws/projects/p1/work-items/"
+    server.route("POST", url, status=201, body={"id": "iss-1"})
+    server.route("POST", url, status=409, body={"id": "iss-1"})
+    return PlaneTrackerAdapter(
+        url="https://plane.test", token="t", workspace_slug="ws", project_id="p1", opener=server
+    )
+
+
+_TRACKER: dict[str, Callable[[], IssueTrackerPortInterface]] = {
+    "in-memory": InMemoryTracker,
+    "plane": _plane_tracker,
+}
 _EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
@@ -71,3 +94,11 @@ async def test_sms_send_accepts_an_idempotency_key(name: str) -> None:
     await port.send_sms("+15550100", "hello", idempotency_key="k")
     await port.send_sms("+15550100", "hello", idempotency_key="k")
     assert sent() == 2  # accepted, not deduplicated: the guard owns that
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_TRACKER))
+async def test_tracker_create_with_the_same_key_returns_one_ticket(name: str) -> None:
+    port = _TRACKER[name]()
+    first = await port.create_ticket("t", "d", idempotency_key="k")
+    assert await port.create_ticket("t", "d", idempotency_key="k") == first
