@@ -81,7 +81,9 @@ class FakeQueue:
         self.cancelled: list[str] = []
         self.got: list[tuple[bool, bool]] = []
         self.waiting: FakeIncomingMessage | None = None
-        self.declaration_result = commands.Queue.DeclareOk(queue=name, consumer_count=3)
+        self.declaration_result = commands.Queue.DeclareOk(
+            queue=name, consumer_count=3, message_count=7
+        )
 
     async def bind(self, exchange: str, routing_key: str) -> None:
         self.bound.append((exchange, routing_key))
@@ -514,3 +516,29 @@ async def test_consumer_count_on_a_closed_client_refuses(connector: FakeConnecto
     await client.close()
     with pytest.raises(AmqpNotConnected):
         await client.consumer_count("q")
+
+
+async def test_queue_depth_uses_a_passive_declare_on_its_own_channel(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    assert await client.queue_depth("q") == 7
+    publish, temporary = connector.connections[0].channels
+    assert temporary.declared == [("q", {"passive": True})]
+    assert temporary.closed
+    assert publish.declared == []
+
+
+async def test_queue_depth_of_a_missing_queue_is_none(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].queues_are_missing = True
+    assert await client.queue_depth("gone") is None
+    assert connector.connections[0].channels[-1].closed
+
+
+async def test_queue_depth_on_a_closed_client_refuses(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.close()
+    with pytest.raises(AmqpNotConnected):
+        await client.queue_depth("q")

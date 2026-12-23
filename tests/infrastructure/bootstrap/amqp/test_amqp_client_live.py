@@ -216,3 +216,30 @@ async def test_a_reply_goes_through_the_default_exchange(client: AmqpClient) -> 
     delivery = await _get(client, queue)
     assert delivery is not None and delivery.body == b"reply"
     assert await delivery.complete() is True
+
+
+async def _depth_becomes(client: AmqpClient, queue: str, expected: int) -> int | None:
+    """What the broker reports once it reaches `expected`, or what it still says after 5s."""
+    depth = None
+    for _ in range(100):
+        if (depth := await client.queue_depth(queue)) == expected:
+            break
+        await asyncio.sleep(0.05)
+    return depth
+
+
+async def test_queue_depth_against_a_real_broker(client: AmqpClient) -> None:
+    suffix = uuid4().hex[:8]
+    queue, key = f"vibey.test.depth.{suffix}", f"d.{suffix}"
+    assert await client.queue_depth(f"vibey.test.absent.{suffix}") is None
+    await client.declare_exchange("vibey.test.amqp.depth", "direct")
+    await client.declare_queue(queue, arguments={"x-queue-type": "quorum", **EXPIRES})
+    await client.bind(queue, "vibey.test.amqp.depth", key)
+    for body in (b"1", b"2", b"3"):
+        await client.publish("vibey.test.amqp.depth", key, body, AmqpProperties())
+    assert await _depth_becomes(client, queue, 3) == 3
+    delivery = await client.get(queue)
+    assert delivery is not None
+    assert await _depth_becomes(client, queue, 2) == 2
+    await delivery.abandon()
+    assert await _depth_becomes(client, queue, 3) == 3
