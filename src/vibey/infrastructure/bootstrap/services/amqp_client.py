@@ -43,7 +43,8 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface 
 
 
 class AmqpClient(AmqpClientInterface):
-    """A robust connection, one confirming publish channel, and a channel per consumer."""
+    """A robust connection, one confirming publish channel, a second without confirms once a
+    publish asks for it, and a channel per consumer."""
 
     def __init__(
         self,
@@ -55,6 +56,7 @@ class AmqpClient(AmqpClientInterface):
         self._connector = connector
         self._link: tuple[AbstractRobustConnection, AbstractChannel] | None = None
         self._opening = asyncio.Lock()
+        self._unconfirmed: AbstractChannel | None = None
         self._closed = False
         self._declared: dict[str, AbstractQueue] = {}
         self._consumers: dict[str, AbstractQueue] = {}
@@ -69,10 +71,13 @@ class AmqpClient(AmqpClientInterface):
         self._closed = True
         async with self._opening:
             link, self._link = self._link, None
+            unconfirmed, self._unconfirmed = self._unconfirmed, None
             self._declared.clear()
             self._consumers.clear()
             self._exclusive.clear()
             self._locks.clear()
+            if unconfirmed is not None:
+                await self._drop(unconfirmed)
             if link is not None:
                 await link[0].close()
 
@@ -128,9 +133,21 @@ class AmqpClient(AmqpClientInterface):
         properties: AmqpProperties,
         *,
         mandatory: bool = True,
+        confirm: bool = True,
     ) -> None:
+        if mandatory and not confirm:
+            raise ValueError(
+                "an unconfirmed publish cannot be mandatory: a return would arrive after the "
+                "call returned"
+            )
         _, channel = await self._open()
-        target = await channel.get_exchange(exchange, ensure=False)
+        if not confirm:
+            channel = await self._unconfirmed_channel()
+        target = (
+            await channel.get_exchange(exchange, ensure=False)
+            if exchange
+            else channel.default_exchange
+        )
         headers: dict[str, Any] = dict(properties.headers)
         message = aio_pika.Message(
             body,
@@ -143,7 +160,8 @@ class AmqpClient(AmqpClientInterface):
             message_id=properties.message_id,
             type=properties.type,
         )
-        refused = f"publish to {exchange!r} with routing key {routing_key!r} was not confirmed"
+        outcome = "confirmed" if confirm else "sent"
+        refused = f"publish to {exchange!r} with routing key {routing_key!r} was not {outcome}"
         try:
             confirmation = await target.publish(
                 message,
@@ -157,7 +175,7 @@ class AmqpClient(AmqpClientInterface):
             TimeoutError,
         ) as exc:
             raise AmqpPublishError(f"{refused}: {type(exc).__name__}") from exc
-        if not isinstance(confirmation, commands.Basic.Ack):
+        if confirm and not isinstance(confirmation, commands.Basic.Ack):
             raise AmqpPublishError(f"{refused}: no Basic.Ack")
 
     async def consume(
@@ -266,6 +284,15 @@ class AmqpClient(AmqpClientInterface):
         with contextlib.suppress(Exception):
             await publisher.queue_delete(self._lock_name(queue))
 
+    async def _unconfirmed_channel(self) -> AbstractChannel:
+        """The publish channel that awaits no confirm, opened on first use."""
+        async with self._opening:
+            if self._link is None:  # closed while this publish waited for the lock
+                raise AmqpNotConnected("AmqpClient is closed; call connect() first")
+            if self._unconfirmed is None:
+                self._unconfirmed = await self._link[0].channel(publisher_confirms=False)
+            return self._unconfirmed
+
     async def _consumer_channel(
         self, connection: AbstractRobustConnection, prefetch: int
     ) -> AbstractChannel:
@@ -295,7 +322,7 @@ class AmqpClient(AmqpClientInterface):
         return tag
 
     async def _drop(self, channel: AbstractChannel) -> None:
-        """Close a consumer's channel; the broker may have closed it already."""
+        """Close a channel of this client's; the broker may have closed it already."""
         with contextlib.suppress(Exception):
             await channel.close()
 

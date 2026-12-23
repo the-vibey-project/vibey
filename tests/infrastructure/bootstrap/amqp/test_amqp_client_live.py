@@ -335,3 +335,42 @@ async def test_a_consumer_that_lost_its_lock_consumes_nothing_until_it_is_free()
         await second.close()
         await direct.close()
         await proxy.stop()
+
+
+async def test_the_default_exchange_reaches_a_queue_by_name() -> None:
+    client = AmqpClient(AmqpSettings(URL))
+    try:
+        queue = await client.declare_queue("", durable=False, exclusive=True)
+        await client.publish("", queue, b"confirmed", AmqpProperties())
+        await client.publish("", queue, b"sent", AmqpProperties(), mandatory=False, confirm=False)
+        for _ in range(200):
+            if await client.queue_depth(queue) == 2:
+                break
+            await asyncio.sleep(0.01)
+        assert await client.queue_depth(queue) == 2
+    finally:
+        await client.close()
+
+
+async def test_an_unconfirmed_publish_recovers_after_the_broker_closes_its_channel() -> None:
+    client = AmqpClient(AmqpSettings(URL))
+    try:
+        queue = await client.declare_queue("", durable=False, exclusive=True)
+        # No such exchange: the broker answers by closing the channel, and nothing raises here.
+        await client.publish(
+            f"gone-{uuid4().hex}", "k", b"lost", AmqpProperties(), mandatory=False, confirm=False
+        )
+        for _ in range(200):
+            await asyncio.sleep(0.05)
+            try:
+                await client.publish(
+                    "", queue, b"after", AmqpProperties(), mandatory=False, confirm=False
+                )
+            except AmqpPublishError:
+                continue
+            await asyncio.sleep(0.05)
+            if await client.queue_depth(queue):
+                break
+        assert await client.queue_depth(queue)
+    finally:
+        await client.close()

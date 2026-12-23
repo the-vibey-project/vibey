@@ -115,6 +115,7 @@ class FakeChannel:
         self.fetched: list[tuple[str, bool]] = []
         self.queues: dict[str, FakeQueue] = {}
         self.exchange = FakeExchange()
+        self.default_exchange = FakeExchange()
         self.prefetch = 0
         self.closed = False
         self.refuse: Exception | None = None
@@ -747,3 +748,104 @@ async def test_closing_the_client_forgets_its_locks(connector: FakeConnector) ->
     await client.connect()
     connector.connections[1].consumers = 0
     assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_unconfirmed_publish_uses_one_extra_channel_without_confirms(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+
+    await asyncio.gather(
+        client.publish("x", "a", b"1", AmqpProperties(), mandatory=False, confirm=False),
+        client.publish("x", "b", b"2", AmqpProperties(), mandatory=False, confirm=False),
+    )
+    await client.publish("x", "c", b"3", AmqpProperties(), mandatory=False, confirm=False)
+
+    main, extra = connector.connections[0].channels
+    assert extra.keywords == {"publisher_confirms": False}
+    assert [(key, mandatory) for _, key, mandatory, _ in extra.exchange.sent] == [
+        ("a", False),
+        ("b", False),
+        ("c", False),
+    ]
+    assert main.exchange.sent == []
+
+
+async def test_an_unconfirmed_publish_does_not_look_for_an_ack(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.publish("x", "a", b"1", AmqpProperties(), mandatory=False, confirm=False)
+    extra = connector.connections[0].channels[1]
+    extra.exchange.answer = None  # what aio-pika returns without publisher confirms
+
+    await client.publish("x", "b", b"2", AmqpProperties(), mandatory=False, confirm=False)
+
+    assert len(extra.exchange.sent) == 2
+
+
+async def test_an_unconfirmed_publish_that_cannot_be_sent_is_a_publish_error(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.publish("x", "a", b"1", AmqpProperties(), mandatory=False, confirm=False)
+    extra = connector.connections[0].channels[1]
+    extra.exchange.answer = amqp_exceptions.ChannelInvalidStateError("closed")
+
+    with pytest.raises(AmqpPublishError, match="was not sent: ChannelInvalidStateError"):
+        await client.publish("x", "b", b"2", AmqpProperties(), mandatory=False, confirm=False)
+
+
+@pytest.mark.parametrize("confirm", [True, False])
+async def test_default_exchange_publish_uses_the_channel_default_exchange(
+    connector: FakeConnector, confirm: bool
+) -> None:
+    client = _client(connector)
+
+    await client.publish("", "q", b"1", AmqpProperties(), mandatory=confirm, confirm=confirm)
+
+    used = connector.connections[0].channels[0 if confirm else 1]
+    assert [key for _, key, _, _ in used.default_exchange.sent] == ["q"]
+    assert used.exchange.sent == []
+
+
+async def test_unconfirmed_mandatory_publish_is_refused_before_connecting(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+
+    with pytest.raises(ValueError, match="an unconfirmed publish cannot be mandatory"):
+        await client.publish("x", "k", b"1", AmqpProperties(), confirm=False)
+
+    assert connector.urls == []
+
+
+@pytest.mark.parametrize("failure", [None, RuntimeError("already closed")])
+async def test_close_closes_the_unconfirmed_channel(
+    connector: FakeConnector, failure: Exception | None
+) -> None:
+    client = _client(connector)
+    await client.publish("x", "a", b"1", AmqpProperties(), mandatory=False, confirm=False)
+    connection = connector.connections[0]
+    connection.channels[1].close_failure = failure
+
+    await client.close()
+
+    assert connection.channels[1].closed and connection.closed
+    await client.connect()
+    await client.publish("x", "b", b"2", AmqpProperties(), mandatory=False, confirm=False)
+    assert len(connector.connections[1].channels) == 2  # opened afresh, not reused
+
+
+async def test_a_close_that_overtakes_the_first_unconfirmed_publish_is_reported(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+
+    _, published, _ = await asyncio.gather(
+        client.connect(),
+        client.publish("x", "a", b"1", AmqpProperties(), mandatory=False, confirm=False),
+        client.close(),
+        return_exceptions=True,
+    )
+
+    assert isinstance(published, AmqpNotConnected)
+    assert len(connector.connections[0].channels) == 1

@@ -52,8 +52,13 @@ class AmqpClientInterface(Protocol):
         properties: AmqpProperties,
         *,
         mandatory: bool = True,
+        confirm: bool = True,
     ) -> None:
-        """Publish one message; a mandatory one that routes nowhere raises."""
+        """Publish one message; a mandatory one that routes nowhere raises.
+
+        ``confirm=False`` returns once the frame is handed to the connection and never reports
+        routing; it requires ``mandatory=False``. ``exchange=""`` is the AMQP default exchange,
+        which routes to the queue named ``routing_key``."""
         ...
 
     async def consume(

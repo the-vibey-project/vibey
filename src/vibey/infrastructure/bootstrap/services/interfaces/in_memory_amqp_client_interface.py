@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 @runtime_checkable
 class InMemoryAmqpClientInterface(AmqpClientInterface, Protocol):
     published: list[tuple[str, str, bytes, AmqpProperties]]
+    dropped: list[tuple[str, str, bytes, AmqpProperties]]
+    """The unconfirmed publishes that reached no queue."""
 
     async def simulate_channel_close(self, tag: str) -> None:
         """Return a consumer's unsettled deliveries to their queue and remove it."""
