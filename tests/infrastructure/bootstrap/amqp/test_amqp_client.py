@@ -83,6 +83,7 @@ class FakeQueue:
         self.bound: list[tuple[str, str]] = []
         self.callback = None
         self.cancelled: list[str] = []
+        self.cancel_failure: Exception | None = None
         self.got: list[tuple[bool, bool]] = []
         self.waiting: FakeIncomingMessage | None = None
         self.declaration_result = commands.Queue.DeclareOk(
@@ -98,6 +99,8 @@ class FakeQueue:
 
     async def cancel(self, tag: str) -> None:
         self.cancelled.append(tag)
+        if self.cancel_failure is not None:
+            raise self.cancel_failure
 
     async def get(self, *, no_ack: bool, fail: bool) -> FakeIncomingMessage | None:
         self.got.append((no_ack, fail))
@@ -121,6 +124,7 @@ class FakeChannel:
         self.locked = False
         self.vanished = False
         self.deleted: list[str] = []
+        self.delete_failure: Exception | None = None
         self.steps: list[str] = []
 
     async def declare_exchange(self, name: str, kind: str, *, durable: bool) -> None:
@@ -152,6 +156,8 @@ class FakeChannel:
         return self.queues.setdefault(name, FakeQueue(name))
 
     async def queue_delete(self, name: str) -> None:
+        if self.delete_failure is not None:
+            raise self.delete_failure
         self.deleted.append(name)
 
     async def set_qos(self, *, prefetch_count: int) -> None:
@@ -687,6 +693,39 @@ async def test_cancelling_an_exclusive_consumer_releases_its_lock(
 
     assert channel.queues["q"].cancelled == [tag]
     assert channel.deleted == ["q.lock"]
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_a_lock_the_consumer_channel_cannot_delete_is_still_released(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    tag = await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    channel = connection.channels[-1]
+    channel.delete_failure = amqp_exceptions.ChannelInvalidStateError("gone")
+
+    await client.cancel(tag)
+
+    assert channel.closed  # so a reconnect cannot declare the lock again with no consumer
+    assert connection.channels[0].deleted == ["q.lock"]  # on the publish channel
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_a_consumer_that_cannot_be_cancelled_still_releases_its_lock(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    tag = await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    channel = connection.channels[-1]
+    channel.queues["q"].cancel_failure = amqp_exceptions.ChannelInvalidStateError("gone")
+
+    with pytest.raises(amqp_exceptions.ChannelInvalidStateError):
+        await client.cancel(tag)
+
+    assert channel.closed  # which ends the consumer the cancel could not
+    assert connection.channels[0].deleted == ["q.lock"]
     assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
 
 

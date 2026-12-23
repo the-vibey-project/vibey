@@ -191,14 +191,15 @@ class AmqpClient(AmqpClientInterface):
     async def cancel(self, tag: str) -> None:
         await self._open()
         source = self._consumers.pop(tag, None)
-        if source is not None:
-            await source.cancel(tag)
         held = self._locks.pop(tag, None)
-        if held is not None:
-            queue, channel = held
-            # Deleted on the channel that declared it, so a reconnect does not declare it again.
-            await channel.queue_delete(self._lock_name(queue))
-            self._exclusive.discard(queue)
+        cancelled = False
+        try:
+            if source is not None:
+                await source.cancel(tag)
+            cancelled = True
+        finally:
+            if held is not None:
+                await self._release(*held, stopped=cancelled)
 
     async def get(self, queue: str) -> AmqpDeliveryInterface | None:
         _, channel = await self._open()
@@ -237,16 +238,33 @@ class AmqpClient(AmqpClientInterface):
             try:
                 tag = await self._start(channel, queue, handler)
             except BaseException:
-                await self._drop(channel)
-                _, publisher = await self._open()
-                with contextlib.suppress(Exception):
-                    await publisher.queue_delete(self._lock_name(queue))
+                await self._abandon_lock(queue, channel)
                 raise
         except BaseException:
             self._exclusive.discard(queue)
             raise
         self._locks[tag] = (queue, channel)
         return tag
+
+    async def _release(self, queue: str, channel: AbstractChannel, *, stopped: bool) -> None:
+        """Give up ``queue``'s lock. This client never goes on refusing a queue it has let go."""
+        try:
+            if stopped:
+                # Deleted on the channel that declared it, so a reconnect does not declare it again.
+                with contextlib.suppress(Exception):
+                    await channel.queue_delete(self._lock_name(queue))
+                    return
+            await self._abandon_lock(queue, channel)
+        finally:
+            self._exclusive.discard(queue)
+
+    async def _abandon_lock(self, queue: str, channel: AbstractChannel) -> None:
+        """Close the lock's channel, which ends its consumer and stops a reconnect restoring
+        either, then delete the lock on the publish channel."""
+        await self._drop(channel)
+        _, publisher = await self._open()
+        with contextlib.suppress(Exception):
+            await publisher.queue_delete(self._lock_name(queue))
 
     async def _consumer_channel(
         self, connection: AbstractRobustConnection, prefetch: int
