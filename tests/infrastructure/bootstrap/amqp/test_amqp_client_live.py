@@ -360,8 +360,8 @@ async def test_an_unconfirmed_publish_recovers_after_the_broker_closes_its_chann
         await client.publish(
             f"gone-{uuid4().hex}", "k", b"lost", AmqpProperties(), mandatory=False, confirm=False
         )
-        for _ in range(100):
-            await asyncio.sleep(0.1)
+        for _ in range(200):
+            await asyncio.sleep(0.05)
             try:
                 await client.publish(
                     "", queue, b"after", AmqpProperties(), mandatory=False, confirm=False
