@@ -1,0 +1,199 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""`AmqpClient` against a real RabbitMQ; skipped, saying so, without one.
+
+Set `VIBEY_TEST_AMQP_URL` (for example `amqp://guest:guest@localhost:5672/%2F`). Every queue
+here expires on its own, and the reconnect test cuts only this module's own proxy, never a
+connection that another program holds.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from urllib.parse import urlsplit, urlunsplit
+from uuid import uuid4
+
+import pytest
+
+from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
+from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface import (
+    AmqpDeliveryInterface,
+)
+
+URL = os.environ.get("VIBEY_TEST_AMQP_URL", "")
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not URL, reason="set VIBEY_TEST_AMQP_URL to run against a real RabbitMQ"),
+]
+
+EXPIRES = {"x-expires": 600000}
+
+
+class Proxy:
+    """A TCP relay to the broker whose connections the test can cut."""
+
+    def __init__(self, url: str) -> None:
+        self._parts = urlsplit(url)
+        self._writers: list[asyncio.StreamWriter] = []
+        self.url = ""
+
+    async def start(self) -> None:
+        self._server = await asyncio.start_server(self._relay, "127.0.0.1", 0)
+        port = self._server.sockets[0].getsockname()[1]
+        userinfo, at, _ = self._parts.netloc.rpartition("@")
+        netloc = f"{userinfo}{at}127.0.0.1:{port}"
+        self.url = urlunsplit(self._parts._replace(netloc=netloc))
+
+    async def _relay(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        up_reader, up_writer = await asyncio.open_connection(
+            self._parts.hostname, self._parts.port or 5672
+        )
+        self._writers += [writer, up_writer]
+        await asyncio.gather(self._pipe(reader, up_writer), self._pipe(up_reader, writer))
+
+    async def _pipe(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            while data := await reader.read(65536):
+                writer.write(data)
+                await writer.drain()
+        except OSError:
+            pass  # the other side was cut
+        finally:
+            writer.close()
+
+    def cut(self) -> None:
+        for writer in self._writers:
+            writer.transport.abort()
+        self._writers.clear()
+
+    async def stop(self) -> None:
+        self._server.close()
+        self.cut()
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[AmqpClient]:
+    client = AmqpClient(AmqpSettings(URL, connection_name="vibey-test"))
+    yield client
+    await client.close()
+
+
+async def _get(client: AmqpClient, queue: str, seconds: float = 5) -> AmqpDeliveryInterface | None:
+    for _ in range(int(seconds / 0.05)):
+        if delivery := await client.get(queue):
+            return delivery
+        await asyncio.sleep(0.05)
+    return None
+
+
+async def test_round_trip_against_a_real_broker(client: AmqpClient) -> None:
+    suffix = uuid4().hex[:8]
+    await client.declare_exchange("vibey.test.amqp", "topic")
+    queue = await client.declare_queue("", exclusive=True, auto_delete=True)
+    await client.bind(queue, "vibey.test.amqp", f"t.{suffix}")
+    properties = AmqpProperties(message_id="m1", type="test")
+    await client.publish("vibey.test.amqp", f"t.{suffix}", b'{"n": 1}', properties)
+
+    delivery = await _get(client, queue)
+
+    assert delivery is not None
+    assert (delivery.body, delivery.properties.message_id) == (b'{"n": 1}', "m1")
+    assert (delivery.routing_key, delivery.delivery_count) == (f"t.{suffix}", 0)
+    assert await delivery.complete() is True
+    assert await delivery.complete() is False
+    with pytest.raises(AmqpPublishError):
+        await client.publish("vibey.test.amqp", f"none.{suffix}", b"", AmqpProperties())
+
+
+async def test_the_client_survives_the_brokers_refusals(client: AmqpClient) -> None:
+    name = f"vibey.test.refusals.{uuid4().hex[:8]}"
+    await client.declare_queue(name, arguments=EXPIRES)
+    with pytest.raises(AmqpError, match="PRECONDITION_FAILED"):
+        await client.declare_queue(name, arguments={"x-expires": 700000})
+    with pytest.raises(AmqpError, match="NOT_FOUND"):
+        await client.consume(f"{name}.missing", prefetch=1, handler=_ignore)
+    assert await client.declare_queue(name, arguments=EXPIRES) == name
+
+
+async def _ignore(delivery: AmqpDeliveryInterface) -> None:
+    await delivery.complete()
+
+
+async def test_quorum_delivery_limit_dead_letters_after_channel_closes(
+    client: AmqpClient,
+) -> None:
+    suffix = uuid4().hex[:8]
+    dead, work = f"vibey.test.dead.{suffix}", f"vibey.test.work.{suffix}"
+    await client.declare_exchange("vibey.test.amqp", "topic")
+    await client.declare_exchange("vibey.test.amqp.dlx", "fanout")
+    await client.declare_queue(dead, arguments=EXPIRES)
+    await client.bind(dead, "vibey.test.amqp.dlx", "")
+    await client.declare_queue(
+        work,
+        arguments={
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 1,
+            "x-dead-letter-exchange": "vibey.test.amqp.dlx",
+            **EXPIRES,
+        },
+    )
+    await client.bind(work, "vibey.test.amqp", f"w.{suffix}")
+    await client.publish("vibey.test.amqp", f"w.{suffix}", b"poison", AmqpProperties())
+
+    found = None
+    for _ in range(3):
+        worker = AmqpClient(AmqpSettings(URL))
+        arrived = asyncio.Event()
+
+        async def hold(delivery: AmqpDeliveryInterface, seen: asyncio.Event = arrived) -> None:
+            seen.set()
+
+        await worker.consume(work, prefetch=1, handler=hold)
+        try:
+            await asyncio.wait_for(arrived.wait(), 10)
+        except TimeoutError:
+            pass  # already buried
+        await worker.close()
+        if found := await _get(client, dead, 2):
+            break
+
+    assert found is not None and found.body == b"poison"
+
+
+async def test_a_consumer_is_consuming_again_after_the_connection_drops() -> None:
+    proxy = Proxy(URL)
+    await proxy.start()
+    client = AmqpClient(AmqpSettings(proxy.url, connection_name="vibey-test-reconnect"))
+    direct = AmqpClient(AmqpSettings(URL))
+    queue = f"vibey.test.reconnect.{uuid4().hex[:8]}"
+    bodies: asyncio.Queue[bytes] = asyncio.Queue()
+
+    async def keep(delivery: AmqpDeliveryInterface) -> None:
+        await delivery.complete()
+        bodies.put_nowait(delivery.body)
+
+    try:
+        await client.declare_exchange("vibey.test.amqp", "topic")
+        await client.declare_queue(queue, arguments=EXPIRES)
+        await client.bind(queue, "vibey.test.amqp", queue)
+        await client.consume(queue, prefetch=1, handler=keep)
+        await direct.publish("vibey.test.amqp", queue, b"before", AmqpProperties())
+        assert await asyncio.wait_for(bodies.get(), 10) == b"before"
+
+        proxy.cut()
+        await direct.publish("vibey.test.amqp", queue, b"after", AmqpProperties())
+
+        # An ack cut in flight makes the broker send "before" again: at-least-once.
+        async with asyncio.timeout(30):
+            while await bodies.get() != b"after":
+                pass
+    finally:
+        await client.close()
+        await direct.close()
+        await proxy.stop()

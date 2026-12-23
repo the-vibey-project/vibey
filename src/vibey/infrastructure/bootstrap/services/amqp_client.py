@@ -1,0 +1,226 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""The AMQP client every queue, loop and surface lane shares: aio-pika behind the contract.
+
+ADR-0044 §14. `InMemoryAmqpClient` is the network-free double, and words its refusals the
+same way.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+import aio_pika
+from aio_pika import exceptions as amqp_exceptions
+from aio_pika.abc import (
+    AbstractChannel,
+    AbstractIncomingMessage,
+    AbstractQueue,
+    AbstractRobustConnection,
+)
+from pamqp import commands
+
+from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
+from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
+from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_delivery import AmqpDelivery
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface import (
+    AmqpDeliveryInterface,
+)
+
+
+class AmqpClient(AmqpClientInterface):
+    """A robust connection, one confirming publish channel, and a channel per consumer."""
+
+    def __init__(
+        self,
+        settings: AmqpSettings,
+        *,
+        connector: Callable[[str], Awaitable[AbstractRobustConnection]] = aio_pika.connect_robust,
+    ) -> None:
+        self._settings = settings
+        self._connector = connector
+        self._link: tuple[AbstractRobustConnection, AbstractChannel] | None = None
+        self._opening = asyncio.Lock()
+        self._closed = False
+        self._declared: dict[str, AbstractQueue] = {}
+        self._consumers: dict[str, AbstractQueue] = {}
+
+    async def connect(self) -> None:
+        self._closed = False
+        await self._open()
+
+    async def close(self) -> None:
+        self._closed = True
+        async with self._opening:
+            link, self._link = self._link, None
+            self._declared.clear()
+            self._consumers.clear()
+            if link is not None:
+                await link[0].close()
+
+    async def declare_exchange(self, name: str, kind: str) -> None:
+        if kind not in ("direct", "topic", "fanout"):
+            raise ValueError(f"exchange kind must be direct, topic or fanout, not {kind!r}")
+        _, channel = await self._open()
+        try:
+            await channel.declare_exchange(name, kind, durable=True)
+        except amqp_exceptions.ChannelPreconditionFailed as exc:
+            raise AmqpError(
+                f"PRECONDITION_FAILED - exchange {name!r} was declared with other arguments"
+            ) from exc
+
+    async def declare_queue(
+        self,
+        name: str,
+        *,
+        arguments: Mapping[str, object] | None = None,
+        durable: bool = True,
+        exclusive: bool = False,
+        auto_delete: bool = False,
+    ) -> str:
+        _, channel = await self._open()
+        # aio-pika types field tables narrowly; the contract takes any value the broker may.
+        table: dict[str, Any] | None = dict(arguments) if arguments is not None else None
+        try:
+            queue = await channel.declare_queue(
+                name,
+                durable=durable,
+                exclusive=exclusive,
+                auto_delete=auto_delete,
+                arguments=table,
+            )
+        except amqp_exceptions.ChannelPreconditionFailed as exc:
+            raise AmqpError(
+                f"PRECONDITION_FAILED - queue {name!r} was declared with other arguments"
+            ) from exc
+        self._declared[queue.name] = queue
+        return queue.name
+
+    async def bind(self, queue: str, exchange: str, routing_key: str) -> None:
+        _, channel = await self._open()
+        # A binding made through the declared queue is made again after a reconnect.
+        target = self._declared.get(queue) or await channel.get_queue(queue, ensure=False)
+        await target.bind(exchange, routing_key=routing_key)
+
+    async def publish(
+        self,
+        exchange: str,
+        routing_key: str,
+        body: bytes,
+        properties: AmqpProperties,
+        *,
+        mandatory: bool = True,
+    ) -> None:
+        _, channel = await self._open()
+        target = await channel.get_exchange(exchange, ensure=False)
+        headers: dict[str, Any] = dict(properties.headers)
+        message = aio_pika.Message(
+            body,
+            headers=headers,
+            content_type=properties.content_type,
+            delivery_mode=properties.delivery_mode,
+            priority=properties.priority,
+            correlation_id=properties.correlation_id,
+            reply_to=properties.reply_to,
+            message_id=properties.message_id,
+            type=properties.type,
+        )
+        refused = f"publish to {exchange!r} with routing key {routing_key!r} was not confirmed"
+        try:
+            confirmation = await target.publish(
+                message,
+                routing_key,
+                mandatory=mandatory,
+                timeout=self._settings.publish_timeout_seconds,
+            )
+        except (
+            amqp_exceptions.AMQPError,
+            amqp_exceptions.ChannelInvalidStateError,
+            TimeoutError,
+        ) as exc:
+            raise AmqpPublishError(f"{refused}: {type(exc).__name__}") from exc
+        if not isinstance(confirmation, commands.Basic.Ack):
+            raise AmqpPublishError(f"{refused}: no Basic.Ack")
+
+    async def consume(
+        self,
+        queue: str,
+        *,
+        prefetch: int,
+        handler: Callable[[AmqpDeliveryInterface], Awaitable[None]],
+    ) -> str:
+        if prefetch < 1:
+            raise ValueError("prefetch must be at least 1")
+        connection, _ = await self._open()
+        channel = await connection.channel(publisher_confirms=False)
+        await channel.set_qos(prefetch_count=prefetch)
+        try:
+            # ensure=True is a passive declare, which the robust channel remembers. A queue
+            # object got without it is forgotten, and its consumer is gone after a reconnect.
+            source = await channel.get_queue(queue, ensure=True)
+        except amqp_exceptions.ChannelNotFoundEntity as exc:
+            with contextlib.suppress(amqp_exceptions.ChannelInvalidStateError):
+                await channel.close()
+            raise AmqpError(f"NOT_FOUND - no queue {queue!r}") from exc
+
+        async def push(message: AbstractIncomingMessage) -> None:
+            Heartbeat.record_consumer_iteration()
+            await handler(AmqpDelivery(message))
+
+        tag = await source.consume(push)
+        self._consumers[tag] = source
+        return tag
+
+    async def cancel(self, tag: str) -> None:
+        await self._open()
+        source = self._consumers.pop(tag, None)
+        if source is not None:
+            await source.cancel(tag)
+
+    async def get(self, queue: str) -> AmqpDeliveryInterface | None:
+        _, channel = await self._open()
+        source = await channel.get_queue(queue, ensure=False)
+        message = await source.get(no_ack=False, fail=False)
+        return None if message is None else AmqpDelivery(message)
+
+    async def _open(self) -> tuple[AbstractRobustConnection, AbstractChannel]:
+        """The live connection and publish channel, opened on first use."""
+        if self._closed:
+            raise AmqpNotConnected("AmqpClient is closed; call connect() first")
+        async with self._opening:
+            if self._link is None:
+                connection = await self._connector(self._connection_url())
+                try:
+                    channel = await connection.channel(
+                        publisher_confirms=True, on_return_raises=True
+                    )
+                except BaseException:
+                    await connection.close()
+                    raise
+                self._link = (connection, channel)
+            return self._link
+
+    def _connection_url(self) -> str:
+        # aiormq reads the heartbeat and the connection name from the URL query; aio-pika
+        # ignores them as keywords when it is given a URL string.
+        parts = urlsplit(self._settings.url)
+        query = [
+            (key, value)
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            if key not in ("name", "heartbeat")
+        ]
+        query += [
+            ("name", self._settings.connection_name),
+            ("heartbeat", str(self._settings.heartbeat_seconds)),
+        ]
+        return urlunsplit(parts._replace(query=urlencode(query)))

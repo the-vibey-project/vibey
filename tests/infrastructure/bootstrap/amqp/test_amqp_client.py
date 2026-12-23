@@ -1,0 +1,473 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""`AmqpClient` and `AmqpDelivery` against a fake aio-pika connection: no broker."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from aio_pika import exceptions as amqp_exceptions
+from pamqp import commands
+
+from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
+from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
+from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
+from vibey.infrastructure.bootstrap.services.amqp_delivery import AmqpDelivery
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface import (
+    AmqpDeliveryInterface,
+)
+
+
+class FakeIncomingMessage:
+    def __init__(self, **values: object) -> None:
+        self.body = b"{}"
+        self.headers: dict[str, object] | None = {}
+        self.routing_key: str | None = "k"
+        self.redelivered: bool | None = False
+        self.message_id: str | None = "m"
+        self.correlation_id: str | None = "c"
+        self.reply_to: str | None = "r"
+        self.type: str | None = "t"
+        self.content_type: str | None = "text/plain"
+        self.delivery_mode: int | None = 1
+        self.priority: int | None = 3
+        self.calls: list[str] = []
+        self.processed = False
+        self.failure: Exception | None = None
+        self.__dict__.update(values)
+
+    def _settle(self, call: str) -> None:
+        if self.failure is not None:
+            raise self.failure
+        self.calls.append(call)
+        self.processed = True
+
+    async def ack(self) -> None:
+        self._settle("ack")
+
+    async def nack(self, requeue: bool = True) -> None:
+        self._settle(f"nack requeue={requeue}")
+
+    async def reject(self, requeue: bool = False) -> None:
+        self._settle(f"reject requeue={requeue}")
+
+
+class FakeExchange:
+    def __init__(self) -> None:
+        self.sent: list[tuple[object, str, bool, float]] = []
+        self.answer: object = commands.Basic.Ack(delivery_tag=1)
+
+    async def publish(
+        self, message: object, routing_key: str, *, mandatory: bool, timeout: float
+    ) -> object:
+        self.sent.append((message, routing_key, mandatory, timeout))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+class FakeQueue:
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.bound: list[tuple[str, str]] = []
+        self.callback = None
+        self.cancelled: list[str] = []
+        self.got: list[tuple[bool, bool]] = []
+        self.waiting: FakeIncomingMessage | None = None
+
+    async def bind(self, exchange: str, routing_key: str) -> None:
+        self.bound.append((exchange, routing_key))
+
+    async def consume(self, callback: object) -> str:
+        self.callback = callback
+        return f"ctag-{id(self)}"
+
+    async def cancel(self, tag: str) -> None:
+        self.cancelled.append(tag)
+
+    async def get(self, *, no_ack: bool, fail: bool) -> FakeIncomingMessage | None:
+        self.got.append((no_ack, fail))
+        return self.waiting
+
+
+class FakeChannel:
+    def __init__(self, keywords: dict[str, object]) -> None:
+        self.keywords = keywords
+        self.exchanges: list[tuple[str, str, bool]] = []
+        self.declared: list[tuple[str, dict[str, object]]] = []
+        self.fetched: list[tuple[str, bool]] = []
+        self.queues: dict[str, FakeQueue] = {}
+        self.exchange = FakeExchange()
+        self.prefetch = 0
+        self.closed = False
+        self.refuse: Exception | None = None
+        self.missing = False
+
+    async def declare_exchange(self, name: str, kind: str, *, durable: bool) -> None:
+        if self.refuse is not None:
+            raise self.refuse
+        self.exchanges.append((name, kind, durable))
+
+    async def declare_queue(self, name: str, **keywords: object) -> FakeQueue:
+        if self.refuse is not None:
+            raise self.refuse
+        self.declared.append((name, keywords))
+        return self.queues.setdefault(name or "amq.gen-x", FakeQueue(name or "amq.gen-x"))
+
+    async def get_exchange(self, name: str, *, ensure: bool) -> FakeExchange:
+        return self.exchange
+
+    async def get_queue(self, name: str, *, ensure: bool) -> FakeQueue:
+        self.fetched.append((name, ensure))
+        if ensure and self.missing:
+            raise amqp_exceptions.ChannelNotFoundEntity(f"no queue {name!r}")
+        return self.queues.setdefault(name, FakeQueue(name))
+
+    async def set_qos(self, *, prefetch_count: int) -> None:
+        self.prefetch = prefetch_count
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.channels: list[FakeChannel] = []
+        self.closed = False
+        self.channel_failure: Exception | None = None
+        self.queues_are_missing = False
+
+    async def channel(self, **keywords: object) -> FakeChannel:
+        if self.channel_failure is not None:
+            raise self.channel_failure
+        channel = FakeChannel(keywords)
+        channel.missing = self.queues_are_missing
+        self.channels.append(channel)
+        return channel
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class FakeConnector:
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+        self.connections: list[FakeConnection] = []
+        self.channel_failure: Exception | None = None
+
+    async def __call__(self, url: str) -> FakeConnection:
+        self.urls.append(url)
+        await asyncio.sleep(0)  # a real connect yields, so two first calls can race
+        connection = FakeConnection()
+        connection.channel_failure = self.channel_failure
+        self.connections.append(connection)
+        return connection
+
+
+def _client(
+    connector: FakeConnector, url: str = "amqp://vibey:s3cret@broker:5672/%2F"
+) -> AmqpClient:
+    return AmqpClient(AmqpSettings(url), connector=connector)
+
+
+class Inbox:
+    def __init__(self) -> None:
+        self.deliveries: list[AmqpDeliveryInterface] = []
+
+    async def __call__(self, delivery: AmqpDeliveryInterface) -> None:
+        self.deliveries.append(delivery)
+
+
+@pytest.fixture
+def connector() -> FakeConnector:
+    return FakeConnector()
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "amqp://vibey:s3cret@broker:5672/%2F",
+            "amqp://vibey:s3cret@broker:5672/%2F?name=vibey&heartbeat=60",
+        ),
+        ("amqp://b/?heartbeat=5&x=1", "amqp://b/?x=1&name=vibey&heartbeat=60"),
+    ],
+)
+async def test_connect_names_the_connection_and_heartbeat_in_the_url(
+    connector: FakeConnector, url: str, expected: str
+) -> None:
+    client = _client(connector, url)
+    await client.connect()
+    await client.connect()
+    assert connector.urls == [expected]
+    assert connector.connections[0].channels[0].keywords == {
+        "publisher_confirms": True,
+        "on_return_raises": True,
+    }
+
+
+async def test_two_first_calls_open_one_connection(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await asyncio.gather(client.connect(), client.connect())
+    assert len(connector.connections) == 1
+
+
+async def test_a_first_call_connects_lazily_and_a_closed_client_refuses(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.declare_exchange("jobs", "topic")
+    await client.close()
+    assert connector.connections[0].closed
+    with pytest.raises(AmqpNotConnected, match="call connect"):
+        await client.publish("jobs", "k", b"", AmqpProperties())
+    await client.connect()
+    await client.publish("jobs", "k", b"", AmqpProperties())
+    assert len(connector.connections) == 2
+
+
+async def test_closing_a_never_opened_client_marks_it_closed(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.close()
+    with pytest.raises(AmqpNotConnected):
+        await client.get("q")
+    assert connector.urls == []
+
+
+async def test_a_connection_whose_channel_fails_is_closed_again(
+    connector: FakeConnector,
+) -> None:
+    connector.channel_failure = amqp_exceptions.AMQPError("no channel")
+    client = _client(connector)
+    with pytest.raises(amqp_exceptions.AMQPError):
+        await client.connect()
+    assert connector.connections[0].closed
+    connector.channel_failure = None
+    await client.connect()
+    assert len(connector.connections) == 2
+
+
+async def test_declares_and_binds_map_to_the_channel(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.declare_exchange("vibey.jobs", "topic")
+    name = await client.declare_queue("", arguments={"x-queue-type": "quorum"}, exclusive=True)
+    await client.bind(name, "vibey.jobs", "job.p")
+    await client.bind("elsewhere", "vibey.jobs", "job.q")
+    channel = connector.connections[0].channels[0]
+    assert channel.exchanges == [("vibey.jobs", "topic", True)]
+    assert name == "amq.gen-x"
+    assert channel.declared == [
+        (
+            "",
+            {
+                "durable": True,
+                "exclusive": True,
+                "auto_delete": False,
+                "arguments": {"x-queue-type": "quorum"},
+            },
+        )
+    ]
+    # A queue declared here is bound through its own object, so a reconnect rebinds it.
+    assert channel.fetched == [("elsewhere", False)]
+    assert channel.queues[name].bound == [("vibey.jobs", "job.p")]
+    assert channel.queues["elsewhere"].bound == [("vibey.jobs", "job.q")]
+
+
+async def test_a_queue_declared_without_arguments_passes_none(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.declare_queue("q")
+    assert connector.connections[0].channels[0].declared[0][1]["arguments"] is None
+
+
+async def test_an_unknown_exchange_kind_is_refused(connector: FakeConnector) -> None:
+    with pytest.raises(ValueError, match="direct, topic or fanout"):
+        await _client(connector).declare_exchange("x", "headers")
+
+
+@pytest.mark.parametrize("what", ["exchange", "queue"])
+async def test_a_redeclare_with_other_arguments_is_an_amqp_error(
+    connector: FakeConnector, what: str
+) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].channels[0].refuse = amqp_exceptions.ChannelPreconditionFailed(
+        "PRECONDITION_FAILED"
+    )
+    with pytest.raises(AmqpError) as caught:
+        if what == "exchange":
+            await client.declare_exchange("x", "fanout")
+        else:
+            await client.declare_queue("x")
+    assert (
+        str(caught.value) == f"PRECONDITION_FAILED - {what} 'x' was declared with other arguments"
+    )
+
+
+async def test_publish_waits_for_the_confirm(connector: FakeConnector) -> None:
+    client = _client(connector)
+    properties = AmqpProperties(message_id="m1", type="test", headers={"h": "v"})
+    await client.publish("jobs", "k", b"body", properties)
+    exchange = connector.connections[0].channels[0].exchange
+    message, routing_key, mandatory, timeout = exchange.sent[0]
+    assert (routing_key, mandatory, timeout) == ("k", True, 10.0)
+    assert message.body == b"body"
+    assert message.content_type == "application/json"
+    assert message.delivery_mode == 2
+    assert (message.message_id, message.type, message.headers) == ("m1", "test", {"h": "v"})
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (amqp_exceptions.DeliveryError(None, commands.Basic.Nack(delivery_tag=1)), "DeliveryError"),
+        (amqp_exceptions.ChannelInvalidStateError("gone"), "ChannelInvalidStateError"),
+        (TimeoutError(), "TimeoutError"),
+        (None, "no Basic.Ack"),
+    ],
+)
+async def test_publish_raises_when_the_broker_does_not_confirm(
+    connector: FakeConnector, answer: object, reason: str
+) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].channels[0].exchange.answer = answer
+    with pytest.raises(AmqpPublishError) as caught:
+        await client.publish("jobs", "nowhere", b"", AmqpProperties())
+    assert str(caught.value) == (
+        f"publish to 'jobs' with routing key 'nowhere' was not confirmed: {reason}"
+    )
+
+
+async def test_consume_opens_a_channel_per_consumer_with_its_prefetch(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    inbox = Inbox()
+    await client.consume("a", prefetch=4, handler=inbox)
+    await client.consume("b", prefetch=1, handler=inbox)
+    _, first, second = connector.connections[0].channels
+    assert (first.keywords, first.prefetch) == ({"publisher_confirms": False}, 4)
+    assert (second.keywords, second.prefetch) == ({"publisher_confirms": False}, 1)
+    # ensure=True registers the queue with the channel, so a reconnect consumes again.
+    assert first.fetched == [("a", True)]
+
+    Heartbeat.reset_state()
+    await first.queues["a"].callback(FakeIncomingMessage(body=b"one"))
+    assert [type(d) for d in inbox.deliveries] == [AmqpDelivery]
+    assert inbox.deliveries[0].body == b"one"
+    assert Heartbeat.metrics_snapshot()["last_consumer_iteration_age_seconds"] is not None
+
+
+async def test_a_prefetch_below_one_opens_no_channel(connector: FakeConnector) -> None:
+    client = _client(connector)
+    with pytest.raises(ValueError, match="at least 1"):
+        await client.consume("a", prefetch=0, handler=Inbox())
+    assert connector.urls == []
+
+
+async def test_consuming_a_missing_queue_closes_the_channel_and_names_it(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    await client.connect()
+    connector.connections[0].queues_are_missing = True
+    with pytest.raises(AmqpError, match="NOT_FOUND - no queue 'gone'"):
+        await client.consume("gone", prefetch=1, handler=Inbox())
+    assert connector.connections[0].channels[-1].closed
+
+
+async def test_cancel_stops_one_consumer(connector: FakeConnector) -> None:
+    client = _client(connector)
+    tag = await client.consume("a", prefetch=1, handler=Inbox())
+    await client.cancel("nope")
+    await client.cancel(tag)
+    await client.cancel(tag)
+    assert connector.connections[0].channels[1].queues["a"].cancelled == [tag]
+
+
+async def test_get_maps_to_basic_get_without_auto_ack(connector: FakeConnector) -> None:
+    client = _client(connector)
+    assert await client.get("q") is None
+    queue = connector.connections[0].channels[0].queues["q"]
+    queue.waiting = FakeIncomingMessage(body=b"head")
+    delivery = await client.get("q")
+    assert delivery is not None and delivery.body == b"head"
+    assert queue.got == [(False, False), (False, False)]
+
+
+@pytest.mark.parametrize(
+    ("settle", "call"),
+    [
+        ("complete", "ack"),
+        ("abandon", "nack requeue=True"),
+        ("dead_letter", "reject requeue=False"),
+    ],
+)
+async def test_settles_map_to_ack_nack_and_reject(settle: str, call: str) -> None:
+    message = FakeIncomingMessage()
+    delivery = AmqpDelivery(message)
+    Heartbeat.reset_state()
+    assert await getattr(delivery, settle)() is True
+    assert await getattr(delivery, settle)() is False
+    assert message.calls == [call]
+    assert Heartbeat.metrics_snapshot()["last_sb_settle_age_seconds"] is not None
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        amqp_exceptions.ChannelInvalidStateError("closed"),
+        amqp_exceptions.MessageProcessError("done", None),
+    ],
+)
+async def test_a_settle_the_broker_can_no_longer_take_returns_false(failure: Exception) -> None:
+    Heartbeat.reset_state()
+    assert await AmqpDelivery(FakeIncomingMessage(failure=failure)).complete() is False
+    assert Heartbeat.metrics_snapshot()["last_sb_settle_age_seconds"] is None
+
+
+def test_the_delivery_reads_its_properties_and_count() -> None:
+    delivery = AmqpDelivery(FakeIncomingMessage(headers={"x-delivery-count": 3}, redelivered=True))
+    assert (delivery.delivery_count, delivery.redelivered, delivery.routing_key) == (3, True, "k")
+    assert delivery.properties == AmqpProperties(
+        message_id="m",
+        correlation_id="c",
+        reply_to="r",
+        type="t",
+        content_type="text/plain",
+        delivery_mode=1,
+        priority=3,
+        headers={"x-delivery-count": 3},
+    )
+
+
+def test_an_incoming_message_with_nothing_set_gets_the_defaults() -> None:
+    delivery = AmqpDelivery(
+        FakeIncomingMessage(
+            headers=None,
+            content_type=None,
+            delivery_mode=None,
+            routing_key=None,
+            redelivered=None,
+        )
+    )
+    assert (delivery.delivery_count, delivery.routing_key, delivery.redelivered) == (0, "", False)
+    assert delivery.properties.content_type == "application/json"
+    assert delivery.properties.delivery_mode == 2
+    assert delivery.properties.headers == {}
+
+
+def test_the_client_and_its_delivery_satisfy_their_interfaces() -> None:
+    assert isinstance(AmqpClient(AmqpSettings("amqp://x/")), AmqpClientInterface)
+    assert isinstance(AmqpDelivery(FakeIncomingMessage()), AmqpDeliveryInterface)
