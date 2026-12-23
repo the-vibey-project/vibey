@@ -7,9 +7,13 @@ import asyncio
 
 import pytest
 from aio_pika import exceptions as amqp_exceptions
+from aiormq.exceptions import ChannelLockedResource
 from pamqp import commands
 
 from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_exclusive_consumer_refused import (
+    AmqpExclusiveConsumerRefused,
+)
 from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
@@ -74,7 +78,7 @@ class FakeExchange:
 
 
 class FakeQueue:
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, consumers: int = 3) -> None:
         self.name = name
         self.bound: list[tuple[str, str]] = []
         self.callback = None
@@ -82,7 +86,7 @@ class FakeQueue:
         self.got: list[tuple[bool, bool]] = []
         self.waiting: FakeIncomingMessage | None = None
         self.declaration_result = commands.Queue.DeclareOk(
-            queue=name, consumer_count=3, message_count=7
+            queue=name, consumer_count=consumers, message_count=7
         )
 
     async def bind(self, exchange: str, routing_key: str) -> None:
@@ -113,6 +117,11 @@ class FakeChannel:
         self.refuse: Exception | None = None
         self.missing = False
         self.close_failure: Exception | None = None
+        self.consumers = 3
+        self.locked = False
+        self.vanished = False
+        self.deleted: list[str] = []
+        self.steps: list[str] = []
 
     async def declare_exchange(self, name: str, kind: str, *, durable: bool) -> None:
         if self.refuse is not None:
@@ -125,16 +134,25 @@ class FakeChannel:
         self.declared.append((name, keywords))
         if keywords.get("passive") and self.missing:
             raise amqp_exceptions.ChannelNotFoundEntity(f"no queue {name!r}")
-        return self.queues.setdefault(name or "amq.gen-x", FakeQueue(name or "amq.gen-x"))
+        if keywords.get("exclusive"):
+            if self.locked:
+                raise ChannelLockedResource("RESOURCE_LOCKED")
+            self.steps.append(f"lock {name}")
+        name = name or "amq.gen-x"
+        return self.queues.setdefault(name, FakeQueue(name, self.consumers))
 
     async def get_exchange(self, name: str, *, ensure: bool) -> FakeExchange:
         return self.exchange
 
     async def get_queue(self, name: str, *, ensure: bool) -> FakeQueue:
         self.fetched.append((name, ensure))
-        if ensure and self.missing:
+        self.steps.append(f"fetch {name}")
+        if ensure and (self.missing or self.vanished):
             raise amqp_exceptions.ChannelNotFoundEntity(f"no queue {name!r}")
         return self.queues.setdefault(name, FakeQueue(name))
+
+    async def queue_delete(self, name: str) -> None:
+        self.deleted.append(name)
 
     async def set_qos(self, *, prefetch_count: int) -> None:
         self.prefetch = prefetch_count
@@ -152,6 +170,9 @@ class FakeConnection:
         self.channel_failure: Exception | None = None
         self.queues_are_missing = False
         self.close_failure: Exception | None = None
+        self.consumers = 3
+        self.locked = False
+        self.vanished = False
 
     async def channel(self, **keywords: object) -> FakeChannel:
         if self.channel_failure is not None:
@@ -159,6 +180,9 @@ class FakeConnection:
         channel = FakeChannel(keywords)
         channel.missing = self.queues_are_missing
         channel.close_failure = self.close_failure
+        channel.consumers = self.consumers
+        channel.locked = self.locked
+        channel.vanished = self.vanished
         self.channels.append(channel)
         return channel
 
@@ -542,3 +566,145 @@ async def test_queue_depth_on_a_closed_client_refuses(connector: FakeConnector) 
     await client.close()
     with pytest.raises(AmqpNotConnected):
         await client.queue_depth("q")
+
+
+async def _unconsumed(client: AmqpClient, connector: FakeConnector) -> FakeConnection:
+    """A connected client whose broker reports no consumer on any queue."""
+    await client.connect()
+    connection = connector.connections[0]
+    connection.consumers = 0
+    return connection
+
+
+async def test_an_exclusive_consumer_takes_the_lock_before_it_fetches_the_queue(
+    connector: FakeConnector,
+) -> None:
+    # The order matters after a reconnect: a refused lock must stop the consumer being restored.
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+
+    await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+    channel = connection.channels[-1]
+    assert channel.steps == ["lock q.lock", "fetch q"]
+    assert channel.declared[0] == ("q.lock", {"exclusive": True})
+    assert channel.queues["q"].callback is not None
+
+
+async def test_a_plain_consumer_takes_no_lock(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.consume("q", prefetch=1, handler=Inbox())
+
+    assert connector.connections[0].channels[-1].declared == []
+
+
+async def test_a_held_lock_refuses_the_consumer_and_names_the_queue(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    connection.locked = True
+
+    with pytest.raises(AmqpExclusiveConsumerRefused) as raised:
+        await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+    assert raised.value.queue == "q"
+    assert isinstance(raised.value.__cause__, ChannelLockedResource)
+    assert connection.channels[-1].closed
+    assert connection.channels[-1].fetched == []
+
+    connection.locked = False  # the refusal left nothing behind in this client
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_a_queue_that_has_a_consumer_refuses_an_exclusive_one(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+
+    with pytest.raises(AmqpExclusiveConsumerRefused):
+        await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+    assert [c.declared for c in connector.connections[0].channels[1:]] == [
+        [("q", {"passive": True})]
+    ]
+
+
+async def test_one_client_is_refused_the_second_exclusive_consumer(
+    connector: FakeConnector,
+) -> None:
+    # The broker lets one connection declare its own exclusive queue again, so the client must not.
+    client = _client(connector)
+    await _unconsumed(client, connector)
+
+    outcomes = await asyncio.gather(
+        client.consume("q", prefetch=1, handler=Inbox(), exclusive=True),
+        client.consume("q", prefetch=1, handler=Inbox(), exclusive=True),
+        return_exceptions=True,
+    )
+
+    assert [type(o) for o in outcomes] == [str, AmqpExclusiveConsumerRefused]
+
+
+async def test_consuming_a_missing_queue_exclusively_takes_no_lock(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    connection.queues_are_missing = True
+
+    with pytest.raises(AmqpError, match="NOT_FOUND"):
+        await client.consume("gone", prefetch=1, handler=Inbox(), exclusive=True)
+
+    assert all("lock gone.lock" not in c.steps for c in connection.channels)
+
+
+async def test_a_consume_that_fails_after_the_lock_gives_the_lock_back(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    connection.vanished = True  # deleted between the look and the fetch
+
+    with pytest.raises(AmqpError, match="NOT_FOUND"):
+        await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+    assert connection.channels[-1].closed
+    assert connection.channels[0].deleted == ["q.lock"]  # on the publish channel
+    connection.vanished = False
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_cancelling_an_exclusive_consumer_releases_its_lock(
+    connector: FakeConnector,
+) -> None:
+    client = _client(connector)
+    connection = await _unconsumed(client, connector)
+    tag = await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    channel = connection.channels[-1]
+
+    await client.cancel(tag)
+
+    assert channel.queues["q"].cancelled == [tag]
+    assert channel.deleted == ["q.lock"]
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+
+
+async def test_cancelling_a_plain_consumer_deletes_no_queue(connector: FakeConnector) -> None:
+    client = _client(connector)
+    tag = await client.consume("q", prefetch=1, handler=Inbox())
+
+    await client.cancel(tag)
+
+    assert connector.connections[0].channels[-1].deleted == []
+
+
+async def test_closing_the_client_forgets_its_locks(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await _unconsumed(client, connector)
+    await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)
+    await client.close()
+
+    await client.connect()
+    connector.connections[1].consumers = 0
+    assert await client.consume("q", prefetch=1, handler=Inbox(), exclusive=True)

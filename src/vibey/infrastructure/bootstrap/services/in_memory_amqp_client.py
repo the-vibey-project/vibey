@@ -15,6 +15,9 @@ from vibey.infrastructure.bootstrap.models._amqp_exchange_state import _AmqpExch
 from vibey.infrastructure.bootstrap.models._amqp_queue_state import _AmqpQueueState
 from vibey.infrastructure.bootstrap.models._stored_amqp_message import _StoredAmqpMessage
 from vibey.infrastructure.bootstrap.models.amqp_error import AmqpError
+from vibey.infrastructure.bootstrap.models.amqp_exclusive_consumer_refused import (
+    AmqpExclusiveConsumerRefused,
+)
 from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
@@ -128,11 +131,15 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         *,
         prefetch: int,
         handler: Callable[[AmqpDeliveryInterface], Awaitable[None]],
+        exclusive: bool = False,
     ) -> str:
         self._check_open()
         if prefetch < 1:
             raise ValueError("prefetch must be at least 1")
         self._queue(queue)
+        # A plain consumer is accepted beside an exclusive one, as a quorum queue accepts it.
+        if exclusive and any(held.queue == queue for held in self._consumers.values()):
+            raise AmqpExclusiveConsumerRefused(queue)
         self._tags += 1
         tag = f"ctag-{self._tags}"
         self._consumers[tag] = _AmqpConsumerState(queue, prefetch, handler)
