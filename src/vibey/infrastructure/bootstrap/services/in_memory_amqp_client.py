@@ -32,7 +32,8 @@ from vibey.infrastructure.bootstrap.services.interfaces.in_memory_amqp_client_in
 
 
 class InMemoryAmqpClient(InMemoryAmqpClientInterface):
-    """Routing, prefetch, redelivery and dead-lettering with no network."""
+    """Routing, prefetch, redelivery, dead-lettering, length limits and single-active consumers
+    with no network."""
 
     def __init__(self) -> None:
         self.published: list[tuple[str, str, bytes, AmqpProperties]] = []
@@ -83,6 +84,7 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         if not name:
             self._named_queues += 1
             name = f"amq.gen-{self._named_queues}"
+        self._check_arguments(name, arguments or {})
         wanted = _AmqpQueueState(dict(arguments or {}), durable, exclusive, auto_delete)
         have = self._queues.setdefault(name, wanted)
         if (have.arguments, have.durable, have.exclusive, have.auto_delete) != (
@@ -132,10 +134,23 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         self.published.append((exchange, routing_key, body, properties))
         if not queues and not confirm:
             self.dropped.append((exchange, routing_key, body, properties))
-        for queue in queues:
-            self._queues[queue].messages.append(_StoredAmqpMessage(body, properties, routing_key))
+        full = [
+            queue
+            for queue in queues
+            if not self._enqueue(queue, _StoredAmqpMessage(body, properties, routing_key))
+        ]
         for queue in queues:
             await self._push(queue)
+            await self._trim(queue)
+        if not full:
+            return
+        if not confirm:
+            self.dropped.extend((exchange, routing_key, body, properties) for _ in full)
+            return
+        limit = self._queues[full[0]].arguments["x-max-length"]
+        raise AmqpPublishError(
+            f"queue {full[0]!r} is full (x-max-length={limit}, x-overflow=reject-publish)"
+        )
 
     async def consume(
         self,
@@ -171,7 +186,9 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
 
     async def cancel(self, tag: str) -> None:
         self._check_open()
-        self._consumers.pop(tag, None)
+        consumer = self._consumers.pop(tag, None)
+        if consumer is not None and self._single_active(consumer.queue):
+            await self._push(consumer.queue)  # the next in line takes over
 
     async def get(self, queue: str) -> AmqpDeliveryInterface | None:
         self._check_open()
@@ -205,6 +222,47 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         if name not in self._queues:
             raise AmqpError(f"NOT_FOUND - no queue {name!r}")
         return self._queues[name]
+
+    def _check_arguments(self, name: str, arguments: Mapping[str, object]) -> None:
+        """Refuse at declare what the broker refuses, and the one overflow not modelled."""
+        overflow = arguments.get("x-overflow", "drop-head")
+        if overflow not in ("drop-head", "reject-publish"):
+            raise AmqpError(f"unsupported x-overflow {overflow!r}")
+        limit = arguments.get("x-max-length", 0)
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+            raise AmqpError(f"PRECONDITION_FAILED - invalid x-max-length for queue {name!r}")
+        if not isinstance(arguments.get("x-single-active-consumer", False), bool):
+            raise AmqpError(
+                f"PRECONDITION_FAILED - invalid x-single-active-consumer for queue {name!r}"
+            )
+
+    def _single_active(self, queue: str) -> bool:
+        return self._queues[queue].arguments.get("x-single-active-consumer") is True
+
+    def _enqueue(self, queue: str, message: _StoredAmqpMessage) -> bool:
+        """Add a new message to a queue, unless it is a full ``reject-publish`` one."""
+        state = self._queues[queue]
+        limit = state.arguments.get("x-max-length")
+        if (
+            state.arguments.get("x-overflow") == "reject-publish"
+            and isinstance(limit, int)
+            and len(state.messages) >= limit
+        ):
+            return False
+        state.messages.append(message)
+        return True
+
+    async def _trim(self, queue: str, trimmed: frozenset[str] = frozenset()) -> None:
+        """Dead-letter the oldest ready messages of a ``drop-head`` queue that is over length.
+
+        Called after a push, so a message a free consumer could take is not dropped. ``trimmed``
+        holds the queues already overflowing in this chain, which ends a dead-letter cycle."""
+        state = self._queues[queue]
+        limit = state.arguments.get("x-max-length")
+        if state.arguments.get("x-overflow") == "reject-publish" or not isinstance(limit, int):
+            return
+        while len(state.messages) > limit:
+            await self._bury(queue, state.messages.popleft(), trimmed | {queue})
 
     def _route(self, exchange: str, routing_key: str) -> list[str]:
         """The queues a message reaches, in binding order, each once."""
@@ -242,12 +300,11 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
 
     def _free_consumer(self, queue: str) -> str | None:
         held = [tag for _, _, tag in self._unsettled.values()]
+        tags = [tag for tag, consumer in self._consumers.items() if consumer.queue == queue]
+        if self._single_active(queue):
+            tags = tags[:1]  # the earliest still registered; the others wait their turn
         return next(
-            (
-                tag
-                for tag, consumer in self._consumers.items()
-                if consumer.queue == queue and held.count(tag) < consumer.prefetch
-            ),
+            (tag for tag in tags if held.count(tag) < self._consumers[tag].prefetch),
             None,
         )
 
@@ -291,16 +348,24 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         for message in spent:
             await self._bury(queue, message)
         await self._push(queue)
+        await self._trim(queue)
 
-    async def _bury(self, queue: str, message: _StoredAmqpMessage) -> None:
+    async def _bury(
+        self, queue: str, message: _StoredAmqpMessage, trimmed: frozenset[str] = frozenset()
+    ) -> None:
         """Send a message to its queue's dead-letter exchange as a fresh one, or drop it."""
         exchange = self._queues[queue].arguments.get("x-dead-letter-exchange")
         if not isinstance(exchange, str) or exchange not in self._exchanges:
             return
-        targets = self._route(exchange, message.routing_key)
-        for target in targets:
-            self._queues[target].messages.append(
-                _StoredAmqpMessage(message.body, message.properties, message.routing_key)
+        targets = [t for t in self._route(exchange, message.routing_key) if t not in trimmed]
+        taken = [
+            target
+            for target in targets
+            if self._enqueue(
+                target,
+                _StoredAmqpMessage(message.body, message.properties, message.routing_key),
             )
-        for target in targets:
+        ]
+        for target in taken:
             await self._push(target)
+            await self._trim(target, trimmed)
