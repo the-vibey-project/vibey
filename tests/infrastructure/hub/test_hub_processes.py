@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The operating-system calls the hub commands make (#1186)."""
 
+import contextlib
 import os
 import signal
 import sys
@@ -62,7 +63,10 @@ def test_spawn_runs_the_program_detached_in_its_folder_with_its_output_in_the_lo
         [sys.executable, "-c", "import os; print('hub says hi in', os.getcwd())"], log, cwd=folder
     )
     assert pid > 0
-    os.waitpid(pid, 0)  # it has ended, so its output is all there: no polling
+    # Wait for it to end, so its output is all there: no polling. `spawn` drops its Popen, so any
+    # later Popen in this worker may collect the child first; it has ended in that case too.
+    with contextlib.suppress(ChildProcessError):
+        os.waitpid(pid, 0)
     assert f"hub says hi in {os.path.realpath(folder)}" in log.read_text()
     assert (tmp_path / "state").stat().st_mode & 0o077 == 0
     assert folder.stat().st_mode & 0o777 == 0o700
