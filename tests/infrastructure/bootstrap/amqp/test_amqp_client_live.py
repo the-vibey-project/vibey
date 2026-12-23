@@ -85,10 +85,10 @@ async def client() -> AsyncIterator[AmqpClient]:
 
 
 async def _get(client: AmqpClient, queue: str, seconds: float = 5) -> AmqpDeliveryInterface | None:
-    for _ in range(int(seconds / 0.1)):
+    for _ in range(int(seconds / 0.05)):
         if delivery := await client.get(queue):
             return delivery
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.05)
     return None
 
 
