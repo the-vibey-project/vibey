@@ -8,13 +8,14 @@ doctor too, and one that cannot be checked is reported UNKNOWN, never PASS."""
 
 import asyncio
 import os
+from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from typer.testing import CliRunner
 
-from tests.db_roles import TestDatabaseRoles
+from tests.db_roles import ClusterParameterAclLock, TestDatabaseRoles
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
@@ -32,10 +33,14 @@ split_only = pytest.mark.skipif(not ROLES.split, reason="the suite runs as one r
 
 
 @pytest.fixture(autouse=True)
-def _migrated() -> None:
-    asyncio.run(
-        ROLES.restore(os.environ["VIBEY_TEST_DATABASE_URL"], BootstrapSupport.migrations_dir())
-    )
+async def _migrated() -> AsyncIterator[None]:
+    # Held for the whole test, not just the restore: `vibey migrate` revokes a parameter
+    # privilege from the role every worker shares, under whatever another test just granted.
+    async with ClusterParameterAclLock.held():
+        await ROLES.restore(
+            os.environ["VIBEY_TEST_DATABASE_URL"], BootstrapSupport.migrations_dir()
+        )
+        yield
 
 
 def _probe_says(verdict: AuthVerdict, detail: str = "stub") -> object:
