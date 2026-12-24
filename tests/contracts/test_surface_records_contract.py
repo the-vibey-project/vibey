@@ -135,6 +135,20 @@ async def test_finish_done_keeps_the_result_and_other_states_do_not(stores: Stor
     assert (failed.result, failed.detail) == (None, "x" * 2000)
 
 
+async def test_a_finish_that_expects_a_state_leaves_any_other_alone(stores: Stores) -> None:
+    await _start(stores, "op-1")
+    finish = stores.operations.finish
+    started, done = SurfaceOperationState.STARTED, SurfaceOperationState.DONE
+
+    assert await finish(surface="docs", op_id="op-1", state=done, result="7", expected=started)
+    assert not await finish(
+        surface="docs", op_id="op-1", state=SurfaceOperationState.PARKED, expected=started
+    )
+
+    found = await stores.operations.get("docs", "op-1")
+    assert (found.state, found.result) == (done, "7")
+
+
 async def test_restart_moves_failed_and_parked_only(stores: Stores) -> None:
     for op_id, state in (
         ("failed", SurfaceOperationState.FAILED),
