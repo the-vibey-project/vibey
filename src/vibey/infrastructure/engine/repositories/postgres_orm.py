@@ -1,10 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Async SQLModel session access for vibey's PostgreSQL schema.
+"""The one way vibey reaches PostgreSQL: connections, transactions and sessions.
 
-This adapter is deliberately separate from the existing asyncpg repositories:
-the queue and append-only ledger keep driver-level SQL where their locking and
-transaction contracts are explicit. New read/write adapters can use this
-session factory and the Pydantic-backed models in :mod:`orm_models`.
+Repositories move onto this seam lane by lane; until each has, it keeps its own
+asyncpg pool.
 """
 
 from __future__ import annotations
@@ -13,37 +11,63 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
-    create_async_engine,
 )
 
-from vibey.infrastructure.engine.services.interfaces.postgres_orm_interface import (
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
+from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
+    AsyncEngineFactoryInterface,
+)
+from vibey.infrastructure.engine.models.unsupported_database_url import UnsupportedDatabaseUrl
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
 
 
 class PostgresOrm(PostgresOrmInterface):
-    """Own an async SQLAlchemy session factory for the mapped schema.
+    """Own the async engine for the mapped schema.
 
     ``PostgresOrm`` does not run migrations or call ``SQLModel.metadata.create_all``.
     ``build_app`` remains the only composition path for the checked, forward-only
-    migration runner; this object is an additional typed persistence seam.
+    migration runner.
     """
 
-    @staticmethod
-    def _asyncpg_url(dsn: str) -> str:
-        """Normalize PostgreSQL URLs for SQLAlchemy's asyncpg dialect."""
-        if dsn.startswith("postgres://"):
-            return "postgresql+asyncpg://" + dsn.removeprefix("postgres://")
-        if dsn.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + dsn.removeprefix("postgresql://")
-        return dsn
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+        self._sessions = async_sessionmaker(engine, expire_on_commit=False)
 
-    def __init__(self, dsn: str, *, echo: bool = False) -> None:
-        self._engine = create_async_engine(PostgresOrm._asyncpg_url(dsn), echo=echo)
-        self._sessions = async_sessionmaker(self._engine, expire_on_commit=False)
+    @classmethod
+    def from_dsn(
+        cls,
+        dsn: str,
+        *,
+        echo: bool = False,
+        pool_size: int = 10,
+        max_overflow: int = 0,
+        engines: AsyncEngineFactoryInterface | None = None,
+    ) -> PostgresOrm:
+        factory = AsyncEngineFactory() if engines is None else engines
+        if not factory.url(dsn).startswith("postgresql+asyncpg://"):
+            raise UnsupportedDatabaseUrl(dsn)
+        return cls(factory.create(dsn, echo=echo, pool_size=pool_size, max_overflow=max_overflow))
+
+    @asynccontextmanager
+    async def connect(self) -> AsyncIterator[AsyncConnection]:
+        async with self._engine.connect() as conn:
+            yield conn
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[AsyncConnection]:
+        async with self._engine.begin() as conn:
+            yield conn
+
+    @asynccontextmanager
+    async def autocommit(self) -> AsyncIterator[AsyncConnection]:
+        async with self._engine.connect() as conn:
+            yield await conn.execution_options(isolation_level="AUTOCOMMIT")
 
     @property
     def engine(self) -> AsyncEngine:
