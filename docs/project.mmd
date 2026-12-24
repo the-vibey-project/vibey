@@ -59,7 +59,7 @@ flowchart TB
 
     subgraph Infrastructure["infrastructure/ — adapters, all I/O"]
         IDb[("PostgreSQL<br/>queue (FOR UPDATE SKIP LOCKED) + ledger + repositories")]
-        IDbMods["db/ — 27 modules: job · job_priority · ledger · ledger_search · project ·<br/>handoff · human_gate · engine_health · rotation_cursor · design_spec ·<br/>visual_inventory repositories · build/design/review ledgers · failover_store ·<br/>project_budget_store · queue_reap_store · ultra_control_store · ledger_guard ·<br/>local_auth · passwordless_reach · database_setup · orm · orm_models ·<br/>notifier.py (LISTEN/NOTIFY) · migrator.py (migrations 0001–0020) ·<br/>advisory_lock.py (integration lock, ADR-0029)"]
+        IDbMods["db/ — 27 modules: job · job_priority · ledger · ledger_search · project ·<br/>handoff · human_gate · engine_health · rotation_cursor · design_spec ·<br/>visual_inventory repositories · build/design/review ledgers · failover_store ·<br/>project_budget_store · queue_reap_store · ultra_control_store · ledger_guard ·<br/>local_auth · passwordless_reach · database_setup · orm · orm_models ·<br/>notifier.py (LISTEN/NOTIFY) · migrator.py (the numbered, checksummed SQL in db/migrations/) ·<br/>advisory_lock.py (integration lock, ADR-0029)"]
         IEngines["engines/ — LoopProcessAdapter × 2 (paid tier)<br/>claudeloop · codexloop<br/>+ local tier, preferred first (ADR-0038): gptossloop · qwenloop · claudeloop-local (all opt-in, ADR-0107)<br/>(features.* / VIBEY_FEATURE_* via LocalEngineSettings) — added when on"]
         IDesignProviders["engines/ DESIGN + decompose providers<br/>GptossloopDesignProvider · GptossloopWorkPlanProducer (sovereign, opt-in — ADR-0027, ADR-0064, ADR-0107;<br/>one OllamaChatClient calling the local Ollama chat API directly, not the gptossloop binary) ·<br/>ClaudeLoopDesignProvider · ClaudeLoop decompose ·<br/>Scripted Design / Decompose / Visual providers<br/>selected by vibey work / worker --provider claudeloop (default), gptossloop, scripted"]
         IEngineInternals["engines/ internals — argv.py · classify.py · tailer.py ·<br/>loop_events.py · plan_writer.py · design_json.py (shared decoders) · ollama_chat.py · descriptors.py"]
@@ -247,6 +247,7 @@ flowchart TB
         LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
         LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
         LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
+        LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>no repository reads or writes them yet")]
     end
     LaneClient -.->|not wired| LaneTopology
     LaneClient -.->|not wired| LaneRouter
@@ -257,6 +258,7 @@ flowchart TB
     LaneProcess -.->|not built| LaneHandler
     LaneHandler -.->|not wired| LanePolicy
     LaneHandler -.->|not wired| LaneAdapters
+    LaneProcess -.->|not built| LaneTables
     LaneClient --> LaneVocab
     LaneHandler --> LaneVocab
 
