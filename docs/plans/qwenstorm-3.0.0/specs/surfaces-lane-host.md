@@ -120,3 +120,14 @@ In the new `src/vibey/infrastructure/surface_lanes/host.py`:
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #972. `SurfaceLaneHost` is in `src/vibey/infrastructure/engine/services/surface_lane_host.py`.
+
+- The exit codes are `SurfaceLaneHost.EXIT_OK` and `EXIT_LEASE_LOST`, not module constants (ADR-0117).
+- `settings` is `SurfacesConfig`; there is no `SurfacesConfigInterface`.
+- A delivery whose handling raises is logged `surface.lane.delivery_failed` and abandoned, so an
+  unsettled write cannot stop the write queue.
+- A standby stops waiting as soon as `stop` is set, not at the end of its poll.
+- Nothing builds or starts a host yet (`surfaces-composition`, `surfaces-cli-serve-ping`).
