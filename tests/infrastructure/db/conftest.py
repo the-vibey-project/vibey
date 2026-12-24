@@ -10,7 +10,9 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
+from tests.infrastructure.db.migrated_database import MigratedDatabase
 from tests.infrastructure.db.query_counter import QueryCounter
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 
@@ -78,24 +80,30 @@ async def owner_pool(pg_pool: asyncpg.Pool) -> asyncpg.Pool:
 
 
 @pytest_asyncio.fixture
-async def migrated_pool(owner_pool: asyncpg.Pool, database_url: str) -> AsyncIterator[asyncpg.Pool]:
+async def migrated_pool(
+    owner_pool: asyncpg.Pool, database_url: str
+) -> AsyncIterator[MigratedDatabase]:
     """The migrated schema, as the application role -- the grants production runs
     under (ADR-0055) -- so a repository query that needs an undeclared privilege
-    fails here."""
+    fails here. Both an asyncpg pool and the ORM seam."""
     roles = TestDatabaseRoles.from_environ(os.environ)
-    if not roles.split:
-        yield owner_pool
-        return
-    pool = await asyncpg.create_pool(roles.app_dsn(database_url), min_size=1, max_size=10)
+    dsn = roles.app_dsn(database_url) if roles.split else database_url
+    # Unsplit, the owner's pool is the application's, and its fixture closes it.
+    pool = owner_pool
+    if roles.split:
+        pool = await asyncpg.create_pool(dsn, min_size=1, max_size=10)
     assert pool is not None
+    engine = AsyncEngineFactory().create(dsn, pool_size=5, max_overflow=5)
     try:
-        yield pool
+        yield MigratedDatabase(pool, engine)
     finally:
-        await pool.close()
+        await engine.dispose()
+        if roles.split:
+            await pool.close()
 
 
 @pytest_asyncio.fixture
-async def project_id(migrated_pool: asyncpg.Pool) -> UUID:
+async def project_id(migrated_pool: MigratedDatabase) -> UUID:
     async with migrated_pool.acquire() as conn:
         pid = await conn.fetchval(
             "INSERT INTO project (name, repo_path, config) VALUES ($1, $2, $3::jsonb) RETURNING id",

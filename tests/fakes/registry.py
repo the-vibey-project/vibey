@@ -37,6 +37,7 @@ from tests.fakes.observability import (
     RecordingLogger,
     RecordingNotificationSink,
 )
+from tests.fakes.orm import FakeOrm
 from tests.fakes.process import (
     FakeExecutableLocator,
     FakeInterpreterPrefix,
@@ -183,6 +184,9 @@ from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCac
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -338,6 +342,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=SurfaceFailurePolicyInterface, build=SurfaceFailurePolicy),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
+    FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
     FakeRegistration(
         port=SurfaceExecutorInterface,
         build=partial(
@@ -404,6 +409,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
     SurfaceLaneClientInterface,
+    PostgresOrmInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
