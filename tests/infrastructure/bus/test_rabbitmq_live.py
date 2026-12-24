@@ -134,7 +134,7 @@ async def test_finding_2_a_single_mixed_policy_is_caught_as_not_in_force(broker:
     """The old shape -- `apply-to: queues` with both keys -- is exactly what the queue check
     must refuse to call verified."""
     _declare(broker, "vibey.cq")
-    quorum, classic = POLICY.documents()
+    quorum, classic, _ = POLICY.documents()
     broker.api.request(
         "PUT",
         f"policies/{broker.api.vhost}/vibey-reap",
@@ -261,3 +261,16 @@ def test_an_unreachable_broker_is_named_without_its_password() -> None:
         api.request("GET", "overview")
     assert "s3cretpw" not in str(caught.value)
     assert not isinstance(caught.value, RabbitMqApiError)
+
+
+async def test_a_dead_letter_queue_keeps_what_it_is_handed_back(broker: Broker) -> None:
+    """The reap policy's `delivery-limit` would override the queue's own `-1`."""
+    _declare(broker, "vibey.surface.email.dead", quorum=True, **{"x-delivery-limit": -1})
+    _declare(broker, "vibey.jobs.q", quorum=True)
+    outcome = await broker.inspector.apply_policy(POLICY)
+    assert outcome.verified, outcome.detail
+    queue = broker.settled("vibey.surface.email.dead", "policy", "vibey-reap-dead")
+    assert queue == "vibey-reap-dead"
+    assert broker.queue("vibey.surface.email.dead")["effective_policy_definition"] == {
+        "consumer-timeout": 21_600_000
+    }

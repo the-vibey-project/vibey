@@ -242,7 +242,7 @@ flowchart TB
         LaneClient["SurfaceLaneClient — caller side<br/>one operation, one message · bounded wait · never calls the backend<br/>carries SurfaceCallerScope (project and job)"]
         LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
-        LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue")]
+        LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue (no delivery limit)")]
         LaneProcess["lane process (the queue consumer) — not built yet"]
         LaneGuard["SurfaceGuardedExecutor<br/>intent before the effect · replay from the record · park, never repeat"]
         LaneRecorder["SurfaceLedgerRecorder<br/>one redacted event per project operation · park · requeue"]

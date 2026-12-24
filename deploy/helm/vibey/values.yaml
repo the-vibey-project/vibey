@@ -57,7 +57,8 @@ worker:
     deadLetterPeekLimit: 100
     ownedQueuePattern: "^vibey\\."
     deadLetterQueuePattern: "(\\.dlq|\\.dead)$"
-    # The quorum-queue policy; the classic-queue one is this name plus "-classic".
+    # The quorum-queue policy; the classic-queue one is this name plus "-classic", and the
+    # one for quorum dead-letter queues, which carries no delivery limit, plus "-dead".
     policyName: vibey-reap
     policyPriority: 0
     # At least the longest job lease (two hours for BUILD), with room.

@@ -3,6 +3,7 @@
 (ADR-0056). Pure, so the clock is an argument and a property test can drive it."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -457,7 +458,7 @@ def test_the_policies_are_one_per_queue_type() -> None:
     """#1108 review finding 2: on RabbitMQ 4.3.6 a policy holding `delivery-limit` does not
     attach to a classic queue at all, so classic queues never got their consumer-timeout.
     Quorum queues get both keys; classic queues get `consumer-timeout` alone."""
-    quorum, classic = _policy(priority=3).documents()
+    quorum, classic, _ = _policy(priority=3).documents()
     assert (quorum.name, quorum.apply_to) == ("vibey-reap", "quorum_queues")
     assert quorum.body() == {
         "pattern": r"^vibey\.",
@@ -472,6 +473,28 @@ def test_the_policies_are_one_per_queue_type() -> None:
     assert policy.expected_for("quorum") == policy.documents()[0]
     assert policy.expected_for("classic") == policy.documents()[1]
     assert policy.expected_for("stream") is None
+    assert policy.expected_for("quorum", "vibey.jobs.dead") == policy.documents()[2]
+    assert policy.expected_for("classic", "vibey.jobs.dead") == policy.documents()[1]
+    assert policy.expected_for("quorum", "vibey.jobs.p") == policy.documents()[0]
+
+
+def test_a_dead_letter_queue_gets_no_delivery_limit() -> None:
+    """A policy's `delivery-limit` overrides a queue's own `-1`, and a dead-letter queue has
+    nowhere to send what it gives up on, so the limit would delete evidence."""
+    dead = _policy(priority=3).documents()[2]
+    assert (dead.name, dead.apply_to, dead.priority) == ("vibey-reap-dead", "quorum_queues", 4)
+    assert dead.definition == {"consumer-timeout": 21_600_000}
+    for queue in ("vibey.surface.email.dead", "vibey.jobs.p1.dlq"):
+        assert re.search(dead.pattern, queue), queue
+    for queue in ("vibey.jobs.p1", "celery.dead", "vibey.dead.letters"):
+        assert not re.search(dead.pattern, queue), queue
+    ct = {"consumer-timeout": 21_600_000}
+    buried = QueueAttachment("vibey.q.dead", "quorum", "vibey-reap-dead", ct)
+    assert _policy().attachment_gaps([buried]) == ()
+    wrong = QueueAttachment("vibey.q.dead", "quorum", "vibey-reap", ct)
+    assert _policy().attachment_gaps([wrong]) == (
+        "vibey.q.dead (quorum): carries 'vibey-reap', not 'vibey-reap-dead'",
+    )
 
 
 def test_a_policy_read_back_matches_only_itself() -> None:

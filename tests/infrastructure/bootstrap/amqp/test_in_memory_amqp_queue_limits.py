@@ -278,3 +278,30 @@ async def test_single_active_consumer_fails_over_on_channel_close() -> None:
 
     assert second.bodies() == [b"1", b"2"]
     assert [delivery.delivery_count for delivery in second.deliveries] == [1, 0]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "handed_out"),
+    [
+        ({"x-queue-type": "quorum"}, 21),  # RabbitMQ's default limit is 20
+        ({"x-queue-type": "quorum", "x-delivery-limit": -1}, 30),
+        ({"x-queue-type": "quorum", "x-delivery-limit": 2}, 3),
+        ({}, 30),  # a classic queue has no delivery limit
+    ],
+)
+async def test_an_abandoned_delivery_counts_toward_the_queues_limit(
+    arguments: dict[str, object], handed_out: int
+) -> None:
+    client = InMemoryAmqpClient()
+    await client.declare_queue("work", arguments=arguments)
+    await client.publish("", "work", b"x", AmqpProperties())
+
+    seen = 0
+    for _ in range(30):
+        delivery = await client.get("work")
+        if delivery is None:
+            break
+        seen += 1
+        await delivery.abandon()
+
+    assert seen == handed_out

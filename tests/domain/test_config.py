@@ -543,6 +543,12 @@ def test_queue_reap_defaults_are_the_declared_ones() -> None:
             "priority": 0,
             "apply-to": "classic_queues",
         },
+        {
+            "pattern": r"^(?=.*(?:(\.dlq|\.dead)$))(?=.*(?:^vibey\.))",
+            "definition": {"consumer-timeout": 21_600_000},
+            "priority": 1,
+            "apply-to": "quorum_queues",
+        },
     ]
     assert policy.is_dead_letter("vibey.jobs.dead")
 
@@ -572,9 +578,10 @@ def test_queue_reap_reads_every_key() -> None:
     policy = reap.broker_policy()
     assert policy.owns("mine.q") and not policy.owns("vibey.q")
     assert policy.is_dead_letter("x.parked")
-    quorum, classic = policy.documents()
+    quorum, classic, dead = policy.documents()
     assert quorum.definition == {"consumer-timeout": 7_200_000, "delivery-limit": 3}
     assert (quorum.name, classic.name, quorum.priority) == ("mine", "mine-classic", 4)
+    assert (dead.name, dead.priority) == ("mine-dead", 5)
 
 
 @pytest.mark.parametrize(

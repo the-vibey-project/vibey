@@ -24,7 +24,7 @@ class AmqpDeliveryInterface(Protocol):
         ...
 
     async def abandon(self) -> bool:
-        """basic.nack(requeue=True): give the message back."""
+        """basic.reject(requeue=True): give the message back, counted toward its limit."""
         ...
 
     async def dead_letter(self) -> bool:

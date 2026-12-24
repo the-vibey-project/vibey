@@ -338,11 +338,13 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         """Return messages to the head in order, burying those past the delivery limit."""
         state = self._queues[queue]
         limit = state.arguments.get("x-delivery-limit")
+        if limit is None and state.arguments.get("x-queue-type") == "quorum":
+            limit = 20  # RabbitMQ 4's default for a quorum queue
         kept: list[_StoredAmqpMessage] = []
         spent: list[_StoredAmqpMessage] = []
         for message in messages:
             message.count += 1
-            over = isinstance(limit, int) and message.count > limit
+            over = isinstance(limit, int) and limit >= 0 and message.count > limit
             (spent if over else kept).append(message)
         state.messages.extendleft(reversed(kept))
         for message in spent:

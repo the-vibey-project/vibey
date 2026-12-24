@@ -455,3 +455,30 @@ async def test_a_consumer_of_an_exclusive_queue_survives_a_reconnect() -> None:
         await asyncio.wait_for(client.close(), timeout=5)
         await other.close()
         await proxy.stop()
+
+
+async def test_abandoning_reaches_the_delivery_limit(client: AmqpClient) -> None:
+    """RabbitMQ 4.3 counts a rejected requeue toward the limit, and not a nacked one."""
+    name = f"vibey-test-limit-{uuid4().hex[:8]}"
+    await client.declare_exchange(f"{name}.dlx", "fanout")
+    await client.declare_queue(f"{name}.dead", arguments={"x-queue-type": "quorum"})
+    await client.bind(f"{name}.dead", f"{name}.dlx", "")
+    await client.declare_queue(
+        name,
+        arguments={
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 2,
+            "x-dead-letter-exchange": f"{name}.dlx",
+        },
+    )
+    await client.publish("", name, b"x", AmqpProperties())
+
+    handed_out = 0
+    while handed_out < 6 and (delivery := await _get(client, name, seconds=1)):
+        handed_out += 1
+        await delivery.abandon()
+
+    assert handed_out == 3
+    buried = await _get(client, f"{name}.dead")
+    assert buried is not None
+    await buried.complete()

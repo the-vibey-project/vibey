@@ -451,7 +451,8 @@ async def test_get_maps_to_basic_get_without_auto_ack(connector: FakeConnector) 
     ("settle", "call"),
     [
         ("complete", "ack"),
-        ("abandon", "nack requeue=True"),
+        # Not nack: RabbitMQ 4.3 does not count a nack toward the delivery limit.
+        ("abandon", "reject requeue=True"),
         ("dead_letter", "reject requeue=False"),
     ],
 )

@@ -243,9 +243,10 @@ async def test_a_peek_trusts_what_it_read_over_a_stale_count() -> None:
     assert peek.items[0].origin_queue == "q"
 
 
-QUORUM, CLASSIC = POLICY.documents()
+QUORUM, CLASSIC, DEAD = POLICY.documents()
 QUORUM_PATH = "policies/%2F/vibey-reap"
 CLASSIC_PATH = "policies/%2F/vibey-reap-classic"
+DEAD_PATH = "policies/%2F/vibey-reap-dead"
 ATTACH_PATH = "queues/%2F?columns=name,type,policy,effective_policy_definition"
 IN_FORCE = [
     {
@@ -269,12 +270,13 @@ async def test_policies_already_in_force_are_not_written_again() -> None:
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: IN_FORCE,
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
     assert outcome.verified and outcome.detail == "in force on every owned queue"
-    assert [method for method, _, _ in broker.sent] == ["GET", "GET", "GET"]
+    assert [method for method, _, _ in broker.sent] == ["GET", "GET", "GET", "GET"]
 
 
 async def test_missing_policies_are_written_read_back_and_checked_on_the_queues() -> None:
@@ -285,6 +287,7 @@ async def test_missing_policies_are_written_read_back_and_checked_on_the_queues(
             ("GET", QUORUM_PATH): lambda _: next(quorum_reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: next(classic_reads),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("PUT", CLASSIC_PATH): lambda body: None,
             ("GET", ATTACH_PATH): lambda _: IN_FORCE,
         }
@@ -312,6 +315,7 @@ async def test_a_policy_read_back_but_on_no_queue_is_not_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: next(reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: next(classic_reads),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("PUT", CLASSIC_PATH): lambda body: None,
             ("GET", ATTACH_PATH): lambda _: unattached,
         }
@@ -334,6 +338,7 @@ async def test_a_write_that_settles_within_the_window_is_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: next(reads),
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: next(views),
         }
     )
@@ -348,6 +353,7 @@ async def test_an_unwritten_policy_with_a_gap_is_reported_without_waiting() -> N
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: [
                 {
                     "name": "vibey.jobs.p",
@@ -371,6 +377,7 @@ async def test_a_policy_that_reads_back_wrong_is_not_verified() -> None:
             ("GET", QUORUM_PATH): lambda _: drifted,
             ("PUT", QUORUM_PATH): lambda body: None,
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
@@ -384,6 +391,7 @@ async def test_a_refused_policy_write_is_reported_not_raised() -> None:
             ("GET", QUORUM_PATH): lambda _: _http_error(404),
             ("PUT", QUORUM_PATH): lambda body: _http_error(401),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
         }
     )
     outcome = await _inspector(broker).apply_policy(POLICY)
@@ -402,6 +410,7 @@ async def test_an_empty_queue_list_leaves_nothing_to_judge() -> None:
         {
             ("GET", QUORUM_PATH): lambda _: QUORUM.body(),
             ("GET", CLASSIC_PATH): lambda _: CLASSIC.body(),
+            ("GET", DEAD_PATH): lambda _: DEAD.body(),
             ("GET", ATTACH_PATH): lambda _: None,
         }
     )
