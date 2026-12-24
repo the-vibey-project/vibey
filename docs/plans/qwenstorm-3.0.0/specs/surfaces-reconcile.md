@@ -118,3 +118,19 @@ In the new `src/vibey/infrastructure/surface_lanes/reconcile.py`, `class Surface
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #971. The requirements above are kept as written; the paths they name predate the
+current layout. The reconciler is `SurfaceDeadLetterReconciler` in
+`src/vibey/infrastructure/engine/services/surface_dead_letter_reconciler.py`. Differences:
+
+- The park and the ledger entry also run when a message is a redelivery, not only when its row
+  is new. Otherwise a park that failed after the insert was skipped on the retry, as the row
+  was then a duplicate.
+- Evidence that cannot be decoded is recorded as `malformed`. Abandoning it would have blocked
+  the queue for good.
+- The integration test loses the holder's channel. On RabbitMQ 4.3.6 an explicit requeue does
+  not count toward `x-delivery-limit`; a closed channel does, with `x-death` reason
+  `delivery_limit`. The in-memory broker counts both.
+- `DeadLetterArguments` redacts for both this class and the dispatcher.

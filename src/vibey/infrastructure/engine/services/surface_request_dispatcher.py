@@ -35,7 +35,6 @@ from vibey.domain.engine.services.interfaces.surface_request_redactor_interface 
 )
 from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
 from vibey.domain.engine.services.surface_protocol_codec import SurfaceProtocolCodec
-from vibey.domain.engine.services.surface_request_redactor import SurfaceRequestRedactor
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
     AmqpClientInterface,
@@ -44,6 +43,7 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_delivery_interface 
     AmqpDeliveryInterface,
 )
 from vibey.infrastructure.engine.models.operation_outcome import OperationOutcome
+from vibey.infrastructure.engine.services.dead_letter_arguments import DeadLetterArguments
 from vibey.infrastructure.engine.services.interfaces.surface_executor_interface import (
     SurfaceExecutorInterface,
 )
@@ -101,7 +101,7 @@ class SurfaceRequestDispatcher(SurfaceRequestDispatcherInterface):
         self._backend = backend
         self._started_at = started_at
         self._codec = codec or SurfaceProtocolCodec()
-        self._redactor = redactor or SurfaceRequestRedactor()
+        self._arguments = DeadLetterArguments(redactor, self._catalogue)
         # Every delivery of a request that is executing, the first one first.
         self._active: dict[str, list[AmqpDeliveryInterface]] = {}
 
@@ -235,7 +235,7 @@ class SurfaceRequestDispatcher(SurfaceRequestDispatcherInterface):
         # An unknown outcome is kept even when a caller waits: only a person may grant it.
         if delivery.properties.reply_to and reason is not DeadLetterReason.OUTCOME_UNKNOWN:
             return True
-        args, retained = self._redacted(request)
+        args, retained = self._arguments.of(request)
         dead = SurfaceDeadLetter(
             surface=request.surface,
             operation=request.operation,
@@ -265,15 +265,6 @@ class SurfaceRequestDispatcher(SurfaceRequestDispatcherInterface):
             )
             return False
         return True
-
-    def _redacted(self, request: SurfaceRequest) -> tuple[dict[str, object], bool]:
-        spec = self._catalogue.get(request.surface, request.operation)
-        try:
-            redacted = self._redactor.for_dead_letter(spec, request.args)
-        except (KeyError, TypeError, ValueError):
-            # Arguments that do not fit the operation cannot be redacted one by one.
-            return {"digest": self._redactor.digest(dict(request.args))}, False
-        return dict(redacted.args), redacted.retained
 
     def _named(self, request: SurfaceRequest) -> dict[str, str]:
         return {
