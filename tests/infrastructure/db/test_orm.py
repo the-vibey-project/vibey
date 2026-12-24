@@ -9,12 +9,13 @@ import asyncpg
 import pytest
 from sqlmodel import SQLModel, select
 
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
 from vibey.infrastructure.engine.models.project_orm import ProjectOrm
-from vibey.infrastructure.engine.repositories.orm_models import OrmModels
-from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
-from vibey.infrastructure.engine.services.interfaces.postgres_orm_interface import (
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.orm_models import OrmModels
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 EXPECTED_TABLE_NAMES = frozenset(
     {
@@ -47,7 +48,7 @@ EXPECTED_TABLE_NAMES = frozenset(
     ],
 )
 def test_postgres_dsn_is_normalized_for_asyncpg(dsn: str, expected: str) -> None:
-    assert PostgresOrm._asyncpg_url(dsn) == expected
+    assert AsyncEngineFactory().url(dsn) == expected
 
 
 def test_every_migrated_relation_has_a_pydantic_orm_model() -> None:
@@ -67,7 +68,7 @@ async def test_orm_session_round_trips_a_project(
     # The ORM projection is a tool for the schema's owner, not an application path:
     # it maps every relation, including those the application role has no grant on.
     del owner_pool
-    orm = PostgresOrm(database_url)
+    orm = PostgresOrm.from_dsn(database_url)
     assert isinstance(orm, PostgresOrmInterface)
     assert orm.engine.url.drivername == "postgresql+asyncpg"
     project = ProjectOrm(

@@ -934,3 +934,10 @@ class = "vibey.domain.engine.models.unknown_cloud_target.UnknownCloudTarget"
 title = "No cloud CLI adapter for the declared deploy target"
 cause = "The `[deploy].target` names a cloud that no CLI adapter is registered for."
 fix = "Set `[deploy].target` to `openstack` or `azure`, or run with `--cloud memory`."
+
+[[error]]
+code = "E0118"
+class = "vibey.infrastructure.engine.models.unsupported_database_url.UnsupportedDatabaseUrl"
+title = "The database URL is not a PostgreSQL one"
+cause = "The database seam was given a URL whose scheme is not PostgreSQL. The message names only the scheme, never the rest of the URL."
+fix = "Use a `postgresql://` or `postgres://` URL. vibey runs on PostgreSQL only (ADR-0002)."
