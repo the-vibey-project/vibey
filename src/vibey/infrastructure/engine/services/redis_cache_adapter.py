@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import urllib.parse
 from typing import Any
 
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
@@ -15,6 +14,7 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
     SocketConnectorInterface,
 )
 from vibey.infrastructure.engine.services.redis import Redis
+from vibey.infrastructure.engine.services.redis_url_parser import RedisUrlParser
 from vibey.infrastructure.engine.services.socket_connector import SocketConnector
 
 
@@ -23,13 +23,11 @@ class RedisCacheAdapter(RedisCacheAdapterInterface, CachePortInterface):
         self, *, url: str, timeout: int = 5, connector: SocketConnectorInterface | None = None
     ) -> None:
         self._connector = connector or SocketConnector()
-        parts = urllib.parse.urlsplit(url.strip())
-        if parts.scheme != "redis" or not parts.hostname:
-            raise ValueError(f"cache url must be a redis:// URL with a host, got {url!r}")
-        self._host = parts.hostname
-        self._port = parts.port or 6379
-        self._password = urllib.parse.unquote(parts.password) if parts.password else None
-        self._db = int(parts.path.lstrip("/") or 0) if parts.path else 0
+        parsed = RedisUrlParser().parse(url)
+        self._host = parsed.host
+        self._port = parsed.port
+        self._password = parsed.password
+        self._db = parsed.db
         self._timeout = timeout
 
     def _roundtrip(self, *parts: bytes) -> Any:

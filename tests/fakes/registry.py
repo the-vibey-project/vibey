@@ -239,6 +239,9 @@ from vibey.infrastructure.engine.services.interfaces.process_group_killer_interf
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
+    StreamConnectorInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
 )
@@ -352,6 +355,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=PinnedConnectionFactoryInterface, build=InMemoryPinnedConnections),
     FakeRegistration(port=SocketConnectorInterface, build=InMemoryRedis),
     FakeRegistration(
+        port=StreamConnectorInterface, build=lambda: InMemoryRedis().stream_connector()
+    ),
+    FakeRegistration(
         port=SurfaceCallerScopeInterface, build=partial(SurfaceCallerScope, process="test:0")
     ),
     FakeRegistration(
@@ -462,6 +468,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
+    StreamConnectorInterface,
     UrlOpenerInterface,
     OllamaTransportInterface,
     ExecutableLocatorInterface,
