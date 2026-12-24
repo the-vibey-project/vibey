@@ -249,12 +249,15 @@ flowchart TB
         LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
         LaneCache["CacheLaneHandler (engine)<br/>reads of one loop turn share one GET + PTTL pipeline · memo never outlives PTTL<br/>writes invalidate before and after · built, no lane process runs it"]
         LaneMeter["SurfaceLaneMeter<br/>each operation logged without values · per interval: throughput, percentiles,<br/>queue depth and consumers · built, no lane process feeds it"]
+        LaneDispatch["SurfaceRequestDispatcher · one delivery<br/>execute → reply → dead-letter what nobody would see → ledger and measure → ack<br/>built, no lane process consumes with it"]
         LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
         LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
         LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>PostgresSurfaceOperationRepository records intents and results, PostgresSurfaceDeadLetterRepository<br/>writes and answers dead letters; only the guard calls the first, and it is not wired")]
     end
     LaneCache -.->|writes go through| LaneHandler
     LaneMeter -.->|reads queue state, not wired| LaneQueues
+    LaneDispatch -.->|would execute on| LaneHandler
+    LaneDispatch -.->|feeds| LaneMeter
     LaneClient -.->|not wired| LaneTopology
     LaneClient -.->|not wired| LaneRouter
     LaneClient -.->|"publishes a request"| LaneQueues

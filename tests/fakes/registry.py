@@ -277,6 +277,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_ledger_recorder_int
 from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interface import (
     SurfaceReplyRouterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_request_dispatcher_interface import (
+    SurfaceRequestDispatcherInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
@@ -291,6 +294,9 @@ from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLa
 from vibey.infrastructure.engine.services.surface_ledger_recorder import SurfaceLedgerRecorder
 from vibey.infrastructure.engine.services.surface_operation_handler import SurfaceOperationHandler
 from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
+from vibey.infrastructure.engine.services.surface_request_dispatcher import (
+    SurfaceRequestDispatcher,
+)
 
 
 class ExemptReason(StrEnum):
@@ -418,6 +424,37 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=SurfaceRequestDispatcherInterface,
+        build=partial(
+            SurfaceRequestDispatcher,
+            surface=SurfaceName.TRACKER,
+            client=InMemoryAmqpClient(),
+            names=SurfaceQueueNames(),
+            executor=SurfaceOperationHandler(
+                adapter=InMemoryTracker(), settings=SurfacesConfig(), clock=FakeClock()
+            ),
+            guarded=None,
+            recorder=SurfaceLedgerRecorder(
+                ledger=InMemoryLedgerRepository(None),
+                projects=InMemoryProjectRepository(),
+                clock=FakeClock(),
+                logger=RecordingLogger(),
+            ),
+            meter=SurfaceLaneMeter(
+                surface=SurfaceName.TRACKER,
+                instance="fake",
+                logger=RecordingLogger(),
+                clock=FakeClock(),
+                latency=RecordingLatencyRecorder(),
+            ),
+            clock=FakeClock(),
+            logger=RecordingLogger(),
+            instance="fake",
+            backend="memory",
+            started_at=FakeClock().now(),
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceGuardedExecutorInterface,
         build=partial(
             SurfaceGuardedExecutor,
@@ -497,6 +534,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CacheLaneHandlerInterface,
     LatencyRecorderInterface,
     SurfaceLaneMeterInterface,
+    SurfaceRequestDispatcherInterface,
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,
