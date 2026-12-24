@@ -245,6 +245,7 @@ flowchart TB
         LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue")]
         LaneProcess["lane process (the queue consumer) — not built yet"]
         LaneGuard["SurfaceGuardedExecutor<br/>intent before the effect · replay from the record · park, never repeat"]
+        LaneRecorder["SurfaceLedgerRecorder<br/>one redacted event per project operation · park · requeue"]
         LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
         LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
         LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
@@ -260,6 +261,7 @@ flowchart TB
     LaneProcess -.->|not built| LaneHandler
     LaneGuard -.->|not wired| LaneHandler
     LaneGuard -.->|not wired| LaneTables
+    LaneProcess -.->|not built| LaneRecorder
     LaneHandler -.->|not wired| LanePolicy
     LaneHandler -.->|not wired| LaneAdapters
     LaneProcess -.->|not built| LaneTables

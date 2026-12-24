@@ -202,6 +202,10 @@ summary with its assumptions beside it."""
             # The operator's provider accounts, repository and engine rotation.
             EventKind.CAPACITY_REJECTED,
             EventKind.SAVEPOINT_CREATED,
+            # What the operator's surfaces were asked to do, and by whom.
+            EventKind.SURFACE_OPERATION_RECORDED,
+            EventKind.SURFACE_OPERATION_PARKED,
+            EventKind.SURFACE_OPERATION_REQUEUED,
             EventKind.HANDOFF_INITIATED,
             EventKind.HANDOFF_ACCEPTED,
             # Money: raw spend, and the caps the operator sets on it with the account that

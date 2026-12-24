@@ -257,6 +257,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interfa
 from vibey.infrastructure.engine.services.interfaces.surface_lane_topology_interface import (
     SurfaceLaneTopologyInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_ledger_recorder_interface import (
+    SurfaceLedgerRecorderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interface import (
     SurfaceReplyRouterInterface,
 )
@@ -269,6 +272,7 @@ from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCal
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
 from vibey.infrastructure.engine.services.surface_guarded_executor import SurfaceGuardedExecutor
 from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
+from vibey.infrastructure.engine.services.surface_ledger_recorder import SurfaceLedgerRecorder
 from vibey.infrastructure.engine.services.surface_operation_handler import SurfaceOperationHandler
 from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
 
@@ -384,6 +388,16 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=SurfaceLedgerRecorderInterface,
+        build=partial(
+            SurfaceLedgerRecorder,
+            ledger=InMemoryLedgerRepository(None),
+            projects=InMemoryProjectRepository(),
+            clock=FakeClock(),
+            logger=RecordingLogger(),
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceLaneTopologyInterface,
         build=partial(
             SurfaceLaneTopology, InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
@@ -441,6 +455,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceExecutorInterface,
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
+    SurfaceLedgerRecorderInterface,
     PostgresOrmInterface,
     PostgresSurfaceOperationRepositoryInterface,
     PostgresSurfaceDeadLetterRepositoryInterface,
