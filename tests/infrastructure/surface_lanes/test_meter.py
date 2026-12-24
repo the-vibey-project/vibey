@@ -142,7 +142,7 @@ async def test_flush_reports_throughput_latency_depth_and_consumers() -> None:
     async def ignore(_: object) -> None:
         return None
 
-    await client.consume("q.read", ignore, prefetch=1)
+    await client.consume("q.read", prefetch=1, handler=ignore)
     for n in range(1, 11):
         status = ReplyStatus.ERROR if n == 10 else ReplyStatus.OK
         lane.observe(wait_ms=n, service_ms=n * 10, status=status)
