@@ -43,6 +43,8 @@ class PostgresSurfaceOperationRepositoryInterface(Protocol):
         state: SurfaceOperationState,
         result: object = None,
         detail: str = "",
+        expected: SurfaceOperationState | None = None,
     ) -> bool:
-        """Record how it ended; False when there is no such operation."""
+        """Record how it ended; False when there is no such operation, or when it is
+        not in the `expected` state."""
         ...

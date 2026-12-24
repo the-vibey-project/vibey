@@ -91,12 +91,13 @@ class InMemorySurfaceOperationRepository:
         state: SurfaceOperationState,
         result: object = None,
         detail: str = "",
+        expected: SurfaceOperationState | None = None,
     ) -> bool:
         self._fail_if_told()
         if state is SurfaceOperationState.STARTED:
             raise ValueError("an operation is started with start() or restart(), not finish()")
         row = self._rows.get((surface, op_id))
-        if row is None:
+        if row is None or (expected is not None and row.state is not expected):
             return False
         done = state is SurfaceOperationState.DONE
         self._rows[(surface, op_id)] = replace(

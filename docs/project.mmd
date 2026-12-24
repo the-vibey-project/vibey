@@ -244,10 +244,11 @@ flowchart TB
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
         LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue")]
         LaneProcess["lane process (the queue consumer) — not built yet"]
+        LaneGuard["SurfaceGuardedExecutor<br/>intent before the effect · replay from the record · park, never repeat"]
         LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
         LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
         LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
-        LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>PostgresSurfaceOperationRepository records intents and results, PostgresSurfaceDeadLetterRepository<br/>writes and answers dead letters; nothing calls either yet")]
+        LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>PostgresSurfaceOperationRepository records intents and results, PostgresSurfaceDeadLetterRepository<br/>writes and answers dead letters; only the guard calls the first, and it is not wired")]
     end
     LaneClient -.->|not wired| LaneTopology
     LaneClient -.->|not wired| LaneRouter
@@ -255,7 +256,10 @@ flowchart TB
     LaneTopology -.->|declares| LaneQueues
     LaneQueues -.->|replies| LaneRouter
     LaneQueues -.->|not built| LaneProcess
+    LaneProcess -.->|not built| LaneGuard
     LaneProcess -.->|not built| LaneHandler
+    LaneGuard -.->|not wired| LaneHandler
+    LaneGuard -.->|not wired| LaneTables
     LaneHandler -.->|not wired| LanePolicy
     LaneHandler -.->|not wired| LaneAdapters
     LaneProcess -.->|not built| LaneTables

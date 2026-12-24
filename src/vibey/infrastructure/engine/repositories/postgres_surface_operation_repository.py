@@ -97,12 +97,14 @@ class PostgresSurfaceOperationRepository(PostgresSurfaceOperationRepositoryInter
         state: SurfaceOperationState,
         result: object = None,
         detail: str = "",
+        expected: SurfaceOperationState | None = None,
     ) -> bool:
         if state is SurfaceOperationState.STARTED:
             raise ValueError("an operation is started with start() or restart(), not finish()")
+        only = () if expected is None else (self._ops.c["state"] == expected.value,)
         statement = (
             update(self._ops)
-            .where(*self._named(surface, op_id))
+            .where(*self._named(surface, op_id), *only)
             .values(
                 state=state.value,
                 # `null()`, not None: None would store the JSON value `null`.

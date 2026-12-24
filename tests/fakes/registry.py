@@ -248,6 +248,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_executor_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_failure_policy_interface import (
     SurfaceFailurePolicyInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_guarded_executor_interface import (
+    SurfaceGuardedExecutorInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interface import (
     SurfaceLaneClientInterface,
 )
@@ -264,6 +267,7 @@ from vibey.infrastructure.engine.services.interfaces.url_opener_interface import
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
+from vibey.infrastructure.engine.services.surface_guarded_executor import SurfaceGuardedExecutor
 from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
 from vibey.infrastructure.engine.services.surface_operation_handler import SurfaceOperationHandler
 from vibey.infrastructure.engine.services.surface_reply_router import SurfaceReplyRouter
@@ -369,6 +373,17 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=SurfaceGuardedExecutorInterface,
+        build=partial(
+            SurfaceGuardedExecutor,
+            operations=InMemorySurfaceOperationRepository(),
+            handler=SurfaceOperationHandler(
+                adapter=InMemoryDocs(), settings=SurfacesConfig(), clock=FakeClock()
+            ),
+            instance="fake",
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceLaneTopologyInterface,
         build=partial(
             SurfaceLaneTopology, InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
@@ -424,6 +439,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceLaneTopologyInterface,
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
+    SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     PostgresOrmInterface,
     PostgresSurfaceOperationRepositoryInterface,
