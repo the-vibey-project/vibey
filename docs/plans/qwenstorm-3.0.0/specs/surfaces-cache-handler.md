@@ -117,3 +117,19 @@ In the new `src/vibey/infrastructure/surface_lanes/cache_handler.py`, `class Cac
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #933. The requirements above are kept as written; the paths they name predate the
+current layout. The handler is `CacheLaneHandler` in
+`src/vibey/infrastructure/engine/services/cache_lane_handler.py`; tests are
+`tests/infrastructure/surface_lanes/test_cache_handler.py`. Differences:
+
+- A write bumps the generation and drops the key **after** it runs as well as before. With
+  only the earlier bump, a read made while a write was backing off would be memoized and
+  survive the write.
+- A written value is memoized only when no other write overlapped it.
+- `reset_stats` does not reset `generation`: rewinding it would let a read in flight see an
+  unchanged counter.
+- The time a read or write took is taken off the TTL the memo is given.
+- A malformed request is answered `rejected`, as `SurfaceOperationHandler` answers one.
