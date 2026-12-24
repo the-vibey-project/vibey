@@ -6,6 +6,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from vibey.domain.engine.models.surface_name import SurfaceName
+from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
+    LatencyRecorderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interface import (
     SurfaceLaneClientInterface,
 )
@@ -41,3 +44,13 @@ class RecordingSurfaceLaneClient(SurfaceLaneClientInterface):
 
     async def close(self) -> None:
         self.closed = True
+
+
+class RecordingLatencyRecorder(LatencyRecorderInterface):
+    """Keeps each `(operation, seconds, error)` it is given."""
+
+    def __init__(self) -> None:
+        self.recorded: list[tuple[str, float, bool]] = []
+
+    def record(self, operation: str, seconds: float, *, error: bool) -> None:
+        self.recorded.append((operation, seconds, error))

@@ -55,7 +55,7 @@ from tests.fakes.queue import (
     ScriptedJobHandler,
 )
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
-from tests.fakes.surface_lanes import RecordingSurfaceLaneClient
+from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
     InMemorySurfaceDeadLetterRepository,
     InMemorySurfaceOperationRepository,
@@ -181,6 +181,7 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
     JobWakeupOpenerInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
@@ -231,6 +232,9 @@ from vibey.infrastructure.engine.services.interfaces.executable_locator_interfac
 from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
     InterpreterPrefixInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
+    LatencyRecorderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
 )
@@ -261,6 +265,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_guarded_executor_in
 from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interface import (
     SurfaceLaneClientInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_lane_meter_interface import (
+    SurfaceLaneMeterInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_topology_interface import (
     SurfaceLaneTopologyInterface,
 )
@@ -279,6 +286,7 @@ from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
 from vibey.infrastructure.engine.services.surface_guarded_executor import SurfaceGuardedExecutor
+from vibey.infrastructure.engine.services.surface_lane_meter import SurfaceLaneMeter
 from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
 from vibey.infrastructure.engine.services.surface_ledger_recorder import SurfaceLedgerRecorder
 from vibey.infrastructure.engine.services.surface_operation_handler import SurfaceOperationHandler
@@ -397,6 +405,18 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             clock=FakeClock(),
         ),
     ),
+    FakeRegistration(port=LatencyRecorderInterface, build=RecordingLatencyRecorder),
+    FakeRegistration(
+        port=SurfaceLaneMeterInterface,
+        build=partial(
+            SurfaceLaneMeter,
+            surface=SurfaceName.CACHE,
+            instance="fake",
+            logger=RecordingLogger(),
+            clock=FakeClock(),
+            latency=RecordingLatencyRecorder(),
+        ),
+    ),
     FakeRegistration(
         port=SurfaceGuardedExecutorInterface,
         build=partial(
@@ -475,6 +495,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
     CacheLaneHandlerInterface,
+    LatencyRecorderInterface,
+    SurfaceLaneMeterInterface,
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,
