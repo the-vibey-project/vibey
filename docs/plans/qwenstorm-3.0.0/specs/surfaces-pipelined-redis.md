@@ -126,3 +126,17 @@ connector, so the pipelined client is tested with no server. ADR-0047 lane S13. 
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #921. The requirements above are kept as written; the paths they name predate the
+current layout. The client is
+`src/vibey/infrastructure/engine/services/pipelined_redis_cache.py`, beside
+`redis_cache_adapter.py`, with its connector and interfaces in the same context. Tests are
+under `tests/infrastructure/cache/`. Differences:
+
+- `connector` defaults to `None` and builds an `AsyncioStreamConnector`; there is no
+  `ASYNCIO_STREAMS` module constant (ADR-0117).
+- Both adapters parse the URL through `models/redis_url.py`.
+- A cancelled exchange also drops the connection, and so does a refused `AUTH` or `SELECT`.
+- RESP commands are encoded by the existing `Redis._encode`.
