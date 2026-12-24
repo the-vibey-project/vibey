@@ -56,6 +56,10 @@ from tests.fakes.queue import (
 )
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingSurfaceLaneClient
+from tests.fakes.surface_records import (
+    InMemorySurfaceDeadLetterRepository,
+    InMemorySurfaceOperationRepository,
+)
 from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.success import Success
@@ -187,6 +191,12 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_reposit
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_letter_repository_interface import (
+    PostgresSurfaceDeadLetterRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
+    PostgresSurfaceOperationRepositoryInterface,
 )
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -344,6 +354,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
     FakeRegistration(
+        port=PostgresSurfaceOperationRepositoryInterface, build=InMemorySurfaceOperationRepository
+    ),
+    FakeRegistration(
+        port=PostgresSurfaceDeadLetterRepositoryInterface, build=InMemorySurfaceDeadLetterRepository
+    ),
+    FakeRegistration(
         port=SurfaceExecutorInterface,
         build=partial(
             SurfaceOperationHandler,
@@ -410,6 +426,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceExecutorInterface,
     SurfaceLaneClientInterface,
     PostgresOrmInterface,
+    PostgresSurfaceOperationRepositoryInterface,
+    PostgresSurfaceDeadLetterRepositoryInterface,
     AddressResolverInterface,
     PinnedConnectionFactoryInterface,
     SocketConnectorInterface,
