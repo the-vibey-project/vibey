@@ -12,6 +12,8 @@ import pytest
 import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
+from tests.infrastructure.db.migrated_database import MigratedDatabase
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 
@@ -43,7 +45,7 @@ def database_url() -> str:
 
 
 @pytest_asyncio.fixture
-async def migrated_pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
+async def migrated_pool(database_url: str) -> AsyncIterator[MigratedDatabase]:
     """Migrated as the owner; handed out as the application role (ADR-0055)."""
     roles = TestDatabaseRoles.from_environ(os.environ)
     owner = await asyncpg.connect(database_url)
@@ -54,16 +56,19 @@ async def migrated_pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
         await roles.grant(owner)
     finally:
         await owner.close()
-    pool = await asyncpg.create_pool(roles.app_dsn(database_url), min_size=1, max_size=5)
+    dsn = roles.app_dsn(database_url)
+    pool = await asyncpg.create_pool(dsn, min_size=1, max_size=5)
     assert pool is not None
+    engine = AsyncEngineFactory().create(dsn, pool_size=5, max_overflow=5)
     try:
-        yield pool
+        yield MigratedDatabase(pool, engine)
     finally:
         await pool.close()
+        await engine.dispose()
 
 
 @pytest_asyncio.fixture
-async def project_id(migrated_pool: asyncpg.Pool) -> UUID:
+async def project_id(migrated_pool: MigratedDatabase) -> UUID:
     async with migrated_pool.acquire() as conn:
         pid = await conn.fetchval(
             "INSERT INTO project (name, repo_path, config) VALUES ($1, $2, $3::jsonb) RETURNING id",
