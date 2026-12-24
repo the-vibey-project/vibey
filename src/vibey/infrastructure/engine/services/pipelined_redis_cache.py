@@ -83,9 +83,8 @@ class PipelinedRedisCache(PipelinedRedisCacheInterface):
     async def _pipeline(self, commands: Sequence[tuple[bytes, ...]]) -> list[object]:
         async with self._guard():
             try:
-                if self._streams is None:
-                    await self._open()
-                replies = await self._exchange(commands)
+                streams = self._streams or await self._open()
+                replies = await self._exchange(streams, commands)
             except (OSError, EOFError, ValueError, asyncio.LimitOverrunError) as exc:
                 self._drop()
                 raise RedisError(f"redis pipeline failed: {exc}") from exc
@@ -97,8 +96,9 @@ class PipelinedRedisCache(PipelinedRedisCacheInterface):
                 raise reply
         return replies
 
-    async def _open(self) -> None:
-        self._streams = await self._connector.open(
+    async def _open(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+        # Kept before the handshake, so a failed one is dropped like any other fault.
+        streams = self._streams = await self._connector.open(
             self._url.host, self._url.port, timeout=self._timeout
         )
         handshake: list[tuple[bytes, ...]] = []
@@ -106,16 +106,19 @@ class PipelinedRedisCache(PipelinedRedisCacheInterface):
             handshake.append((b"AUTH", self._url.password.encode()))
         if self._url.db:
             handshake.append((b"SELECT", str(self._url.db).encode()))
-        if not handshake:
-            return
-        for reply in await self._exchange(handshake):
-            if isinstance(reply, RedisError):
-                # A connection that failed its handshake is not one to keep.
-                raise reply
+        if handshake:
+            for reply in await self._exchange(streams, handshake):
+                if isinstance(reply, RedisError):
+                    # A connection that failed its handshake is not one to keep.
+                    raise reply
+        return streams
 
-    async def _exchange(self, commands: Sequence[tuple[bytes, ...]]) -> list[object]:
-        assert self._streams is not None
-        reader, writer = self._streams
+    async def _exchange(
+        self,
+        streams: tuple[asyncio.StreamReader, asyncio.StreamWriter],
+        commands: Sequence[tuple[bytes, ...]],
+    ) -> list[object]:
+        reader, writer = streams
 
         async def round_trip() -> list[object]:
             writer.write(b"".join(Redis._encode(*command) for command in commands))
