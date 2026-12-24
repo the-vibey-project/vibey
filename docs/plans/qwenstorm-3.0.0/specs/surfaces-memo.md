@@ -95,3 +95,11 @@ It also reports hits, misses and evictions, so the cache lane's measurements (su
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+The requirements above are kept as the lane was given them, in the layout of that time.
+The code is in the bootstrap context (ADR-0115), not in a `vibey_bootstrap` tenant:
+- `src/vibey/infrastructure/bootstrap/services/bounded_ttl_memo.py` (`BoundedTtlMemo`)
+- `src/vibey/infrastructure/bootstrap/services/interfaces/bounded_ttl_memo_interface.py`
+- `src/vibey/infrastructure/bootstrap/models/memo_stats.py` (`MemoStats`)
+- `tests/infrastructure/bootstrap/memo/test_bounded_ttl_memo.py`
