@@ -10,7 +10,6 @@ import pytest
 from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.infrastructure.engine.models.redis_error import RedisError
-from vibey.infrastructure.engine.services.asyncio_stream_connector import AsyncioStreamConnector
 from vibey.infrastructure.engine.services.interfaces.pipelined_redis_cache_interface import (
     PipelinedRedisCacheInterface,
 )
@@ -18,6 +17,7 @@ from vibey.infrastructure.engine.services.interfaces.stream_connector_interface 
     StreamConnectorInterface,
 )
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
+from vibey.infrastructure.engine.services.stream_connector import StreamConnector
 
 URL = "redis://:pw@cache:6380/3"
 
@@ -236,7 +236,7 @@ def test_the_client_satisfies_the_cache_port() -> None:
 
     assert isinstance(cache, CachePortInterface)
     assert isinstance(cache, PipelinedRedisCacheInterface)
-    assert isinstance(AsyncioStreamConnector(), StreamConnectorInterface)
+    assert isinstance(StreamConnector(), StreamConnectorInterface)
 
 
 async def test_the_default_connector_reaches_a_listener() -> None:
@@ -244,7 +244,7 @@ async def test_the_default_connector_reaches_a_listener() -> None:
     async with server:
         port = server.sockets[0].getsockname()[1]
 
-        _reader, writer = await AsyncioStreamConnector().open("127.0.0.1", port, timeout=2)
+        _reader, writer = await StreamConnector().open("127.0.0.1", port, timeout=2)
 
         assert writer.get_extra_info("peername") == ("127.0.0.1", port)
         writer.close()

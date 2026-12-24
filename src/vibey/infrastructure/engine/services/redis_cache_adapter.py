@@ -6,7 +6,6 @@ from typing import Any
 
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.infrastructure.engine.models.redis_error import RedisError
-from vibey.infrastructure.engine.models.redis_url import RedisUrl
 from vibey.infrastructure.engine.services._resp_reader import _RespReader
 from vibey.infrastructure.engine.services.interfaces.redis_cache_adapter_interface import (
     RedisCacheAdapterInterface,
@@ -15,6 +14,7 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
     SocketConnectorInterface,
 )
 from vibey.infrastructure.engine.services.redis import Redis
+from vibey.infrastructure.engine.services.redis_url_parser import RedisUrlParser
 from vibey.infrastructure.engine.services.socket_connector import SocketConnector
 
 
@@ -23,7 +23,7 @@ class RedisCacheAdapter(RedisCacheAdapterInterface, CachePortInterface):
         self, *, url: str, timeout: int = 5, connector: SocketConnectorInterface | None = None
     ) -> None:
         self._connector = connector or SocketConnector()
-        parsed = RedisUrl.parse(url)
+        parsed = RedisUrlParser().parse(url)
         self._host = parsed.host
         self._port = parsed.port
         self._password = parsed.password

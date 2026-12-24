@@ -1,0 +1,15 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Read a cache URL."""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from vibey.infrastructure.engine.models.redis_url import RedisUrl
+
+
+@runtime_checkable
+class RedisUrlParserInterface(Protocol):
+    def parse(self, url: str) -> RedisUrl:
+        """The server a redis:// URL names, or `ValueError`."""
+        ...

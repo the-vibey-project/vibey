@@ -13,8 +13,6 @@ import contextlib
 from collections.abc import Sequence
 
 from vibey.infrastructure.engine.models.redis_error import RedisError
-from vibey.infrastructure.engine.models.redis_url import RedisUrl
-from vibey.infrastructure.engine.services.asyncio_stream_connector import AsyncioStreamConnector
 from vibey.infrastructure.engine.services.interfaces.pipelined_redis_cache_interface import (
     PipelinedRedisCacheInterface,
 )
@@ -22,6 +20,8 @@ from vibey.infrastructure.engine.services.interfaces.stream_connector_interface 
     StreamConnectorInterface,
 )
 from vibey.infrastructure.engine.services.redis import Redis
+from vibey.infrastructure.engine.services.redis_url_parser import RedisUrlParser
+from vibey.infrastructure.engine.services.stream_connector import StreamConnector
 
 
 class PipelinedRedisCache(PipelinedRedisCacheInterface):
@@ -32,11 +32,11 @@ class PipelinedRedisCache(PipelinedRedisCacheInterface):
         timeout: float = 5.0,
         connector: StreamConnectorInterface | None = None,
     ) -> None:
-        self._url = RedisUrl.parse(url)
+        self._url = RedisUrlParser().parse(url)
         if timeout <= 0:
             raise ValueError("timeout must be positive")
         self._timeout = timeout
-        self._connector = connector or AsyncioStreamConnector()
+        self._connector = connector or StreamConnector()
         self._lock: asyncio.Lock | None = None
         self._streams: tuple[asyncio.StreamReader, asyncio.StreamWriter] | None = None
 

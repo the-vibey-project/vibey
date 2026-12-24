@@ -135,8 +135,9 @@ current layout. The client is
 `redis_cache_adapter.py`, with its connector and interfaces in the same context. Tests are
 under `tests/infrastructure/cache/`. Differences:
 
-- `connector` defaults to `None` and builds an `AsyncioStreamConnector`; there is no
+- `connector` defaults to `None` and builds a `StreamConnector` (the issue's
+  `AsyncioStreamConnector`, renamed to pair with its interface); there is no
   `ASYNCIO_STREAMS` module constant (ADR-0117).
-- Both adapters parse the URL through `models/redis_url.py`.
+- Both adapters parse the URL through `services/redis_url_parser.py`.
 - A cancelled exchange also drops the connection, and so does a refused `AUTH` or `SELECT`.
 - RESP commands are encoded by the existing `Redis._encode`.

@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The TCP implementation of `StreamConnectorInterface`."""
+"""The asyncio TCP implementation of `StreamConnectorInterface`."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from vibey.infrastructure.engine.services.interfaces.stream_connector_interface 
 )
 
 
-class AsyncioStreamConnector(StreamConnectorInterface):
+class StreamConnector(StreamConnectorInterface):
     async def open(
         self, host: str, port: int, *, timeout: float
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
