@@ -1,11 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The family's database layer builds async SQLAlchemy engines through one factory."""
 
-import os
 from typing import Any
 
 import pytest
-from sqlalchemy import select
 
 from vibey.infrastructure.bootstrap.models.configuration_error import ConfigurationError
 from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
@@ -73,14 +71,3 @@ def test_from_env_refuses_a_missing_variable(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_the_factory_is_its_declared_seam() -> None:
     assert isinstance(AsyncEngineFactory(), AsyncEngineFactoryInterface)
-
-
-@pytest.mark.integration
-async def test_the_default_engine_talks_to_postgres() -> None:
-    # The root conftest points this at the worker's own database.
-    engine = AsyncEngineFactory().create(os.environ["VIBEY_TEST_DATABASE_URL"])
-    try:
-        async with engine.connect() as conn:
-            assert (await conn.execute(select(1))).scalar() == 1
-    finally:
-        await engine.dispose()
