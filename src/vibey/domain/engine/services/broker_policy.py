@@ -26,6 +26,10 @@ class BrokerPolicy(BrokerPolicyInterface):
     with no policy, so its ``consumer-timeout`` never applied either. So quorum queues get
     ``name`` (both keys, ``apply-to: quorum_queues``) and classic queues get
     ``<name>-classic`` (``consumer-timeout`` only, ``apply-to: classic_queues``).
+
+    **And one for quorum dead-letter queues**, ``<name>-dead``, without ``delivery-limit``
+    and one priority higher. A policy's limit overrides a queue's own ``-1``, and a
+    dead-letter queue has nowhere to send what it gives up on, so the limit deletes it.
     """
 
     name: str
@@ -77,7 +81,8 @@ class BrokerPolicy(BrokerPolicyInterface):
         return re.search(self.dead_letter_pattern, queue) is not None
 
     def documents(self) -> tuple["PolicyDocument", ...]:
-        """The policies, quorum first: what the broker is told, and read back against."""
+        """The policies, quorum, classic, dead-letter: what the broker is told and read
+        back against."""
         return (
             PolicyDocument(
                 name=self.name,
@@ -96,12 +101,23 @@ class BrokerPolicy(BrokerPolicyInterface):
                 definition={"consumer-timeout": self.consumer_timeout_ms},
                 priority=self.priority,
             ),
+            PolicyDocument(
+                name=f"{self.name}-dead",
+                # Both patterns, each matched anywhere in the name as `owns` and
+                # `is_dead_letter` match them.
+                pattern=f"^(?=.*(?:{self.dead_letter_pattern}))(?=.*(?:{self.pattern}))",
+                apply_to="quorum_queues",
+                definition={"consumer-timeout": self.consumer_timeout_ms},
+                priority=self.priority + 1,
+            ),
         )
 
-    def expected_for(self, kind: str) -> "PolicyDocument | None":
+    def expected_for(self, kind: str, queue: str = "") -> "PolicyDocument | None":
         """The policy a queue of this type should carry; None for a type no policy of
         vibey's applies to (a stream)."""
-        quorum, classic = self.documents()
+        quorum, classic, dead = self.documents()
+        if kind == "quorum" and queue and self.is_dead_letter(queue):
+            return dead
         return {"quorum": quorum, "classic": classic}.get(kind)
 
     def attachment_gaps(self, queues: Iterable[QueueAttachment]) -> tuple[str, ...]:
@@ -114,7 +130,7 @@ class BrokerPolicy(BrokerPolicyInterface):
                 continue
             if queue.kind == "stream":
                 continue
-            expected = self.expected_for(queue.kind)
+            expected = self.expected_for(queue.kind, queue.queue)
             if expected is None:
                 gaps.append(f"{queue.queue}: queue type {queue.kind or 'unknown'!r} not judged")
                 continue

@@ -95,7 +95,10 @@ def test_read_arguments_are_exact() -> None:
     topology = _topology(InMemoryAmqpClient())
 
     assert topology.read_arguments(SurfaceName.CACHE) == READ
-    assert topology.dead_arguments() == {"x-queue-type": "quorum"}
+    assert topology.dead_arguments() == {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": -1,  # evidence is never dropped for being handed out too often
+    }
 
 
 async def test_declare_creates_every_object_once() -> None:
@@ -114,7 +117,7 @@ async def test_declare_creates_every_object_once() -> None:
         ("binding", write, request, "cache"),
         ("queue", read, READ, True),
         ("binding", read, request, "cache.read"),
-        ("queue", buried, {"x-queue-type": "quorum"}, True),
+        ("queue", buried, {"x-queue-type": "quorum", "x-delivery-limit": -1}, True),
         ("binding", buried, dead, "cache"),
         ("binding", buried, dead, "cache.read"),
     ]

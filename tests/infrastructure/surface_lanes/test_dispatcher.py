@@ -330,6 +330,20 @@ async def test_a_refused_evidence_publish_abandons_the_delivery() -> None:
     assert lane.dispatcher.active() == 0
 
 
+async def test_a_persistent_refusal_stops_at_the_delivery_limit() -> None:
+    lane = await Lane(executor=Scripted(_failed()), client=RefusingDeadLetters()).open()
+    queue = NAMES.write_queue(lane.surface)
+    delivery: AmqpDeliveryInterface | None = await lane.deliver(lane.request(), reply_to=None)
+    handled = 0
+    while delivery is not None and handled < 20:
+        await lane.dispatcher.handle(delivery)
+        handled += 1
+        delivery = await lane.client.get(queue)
+
+    assert handled == SurfacesConfig().delivery_limit + 1
+    assert len(await lane.dead()) == 1  # the broker buried it: never retried forever
+
+
 async def test_a_redelivery_while_active_starts_nothing() -> None:
     executor = Scripted(OperationOutcome(ReplyStatus.OK, result="T-1"))
     executor.release = asyncio.Event()

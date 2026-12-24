@@ -159,9 +159,10 @@ async def test_a_policy_is_kept_and_read_back() -> None:
     policy = QueueReapConfig().broker_policy()
     outcome = await bus.apply_policy(policy)
     assert outcome.verified
-    quorum, classic = policy.documents()
+    quorum, classic, dead = policy.documents()
     assert bus.policy(quorum.name) == quorum.body()
     assert bus.policy(classic.name) == classic.body()
+    assert bus.policy(dead.name) == dead.body()
     assert bus.policy("other") is None
 
 

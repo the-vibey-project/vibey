@@ -58,7 +58,9 @@ class SurfaceLaneTopology(SurfaceLaneTopologyInterface):
         }
 
     def dead_arguments(self) -> dict[str, object]:
-        return {"x-queue-type": "quorum"}
+        # Unlimited: this queue has no dead-letter exchange, so the default limit of 20
+        # would delete evidence that could not be written down yet.
+        return {"x-queue-type": "quorum", "x-delivery-limit": -1}
 
     async def declare(self, surface: SurfaceName) -> None:
         if surface in self._declared:

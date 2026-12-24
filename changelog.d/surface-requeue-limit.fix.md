@@ -1,0 +1,1 @@
+An abandoned AMQP delivery counts toward its queue's delivery limit again on RabbitMQ 4.3, so it is no longer redelivered forever. Dead-letter queues carry no delivery limit: surface dead queues declare `-1`, and the reaper adds a `<name>-dead` policy so its own limit does not override that.

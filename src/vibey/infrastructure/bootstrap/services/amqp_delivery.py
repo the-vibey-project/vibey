@@ -43,7 +43,9 @@ class AmqpDelivery(AmqpDeliveryInterface):
         return await self._settle(self._message.ack)
 
     async def abandon(self) -> bool:
-        return await self._settle(partial(self._message.nack, requeue=True))
+        # Not nack: from RabbitMQ 4.3 a nacked requeue does not count toward the delivery
+        # limit, so a message abandoned that way is redelivered forever.
+        return await self._settle(partial(self._message.reject, requeue=True))
 
     async def dead_letter(self) -> bool:
         return await self._settle(partial(self._message.reject, requeue=False))
