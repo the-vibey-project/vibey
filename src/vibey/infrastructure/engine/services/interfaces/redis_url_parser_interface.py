@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from vibey.infrastructure.engine.models.redis_url import RedisUrl
+if TYPE_CHECKING:
+    from vibey.infrastructure.engine.models.redis_url import RedisUrl
 
 
 @runtime_checkable
