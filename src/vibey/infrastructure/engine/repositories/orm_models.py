@@ -122,6 +122,10 @@ class OrmModels(OrmModelsInterface):
         from vibey.infrastructure.engine.models.open_item_orm import OpenItemOrm
         from vibey.infrastructure.engine.models.project_orm import ProjectOrm
         from vibey.infrastructure.engine.models.schema_migration_orm import SchemaMigrationOrm
+        from vibey.infrastructure.engine.models.surface_dead_letter_orm import (
+            SurfaceDeadLetterOrm,
+        )
+        from vibey.infrastructure.engine.models.surface_operation_orm import SurfaceOperationOrm
         from vibey.infrastructure.engine.models.work_item_orm import WorkItemOrm
 
         return (
@@ -139,6 +143,8 @@ class OrmModels(OrmModelsInterface):
             ArtifactOrm,
             BudgetLedgerOrm,
             SchemaMigrationOrm,
+            SurfaceOperationOrm,
+            SurfaceDeadLetterOrm,
         )
 
     @classmethod

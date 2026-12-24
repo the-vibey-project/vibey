@@ -7,7 +7,9 @@ from pathlib import Path
 import asyncpg
 import pytest
 import pytest_asyncio
+from sqlalchemy import CheckConstraint, UniqueConstraint
 
+from vibey.domain.engine.models.dead_letter_reason import DeadLetterReason
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
 )
@@ -18,6 +20,7 @@ from vibey.infrastructure.engine.models.migration_inside_transaction import (
 from vibey.infrastructure.engine.models.migration_lock_timeout import MigrationLockTimeout
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.repositories.orm_models import OrmModels
 from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 from vibey.infrastructure.engine.services.interfaces.migrator_interface import MigratorInterface
 
@@ -419,3 +422,69 @@ def test_an_unusable_wait_fails_loudly_rather_than_falling_back(raw: str) -> Non
 def test_the_constructor_refuses_a_negative_wait() -> None:
     with pytest.raises(InvalidMigrationLockTimeout):
         PostgresMigrator(lock_timeout_seconds=-0.5)
+
+
+async def test_surface_lanes_migration_adds_both_tables_and_their_checks(
+    pg_conn: asyncpg.Connection,
+) -> None:
+    await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
+
+    operation = (
+        "INSERT INTO surface_operation "
+        "(surface, op_id, operation, request_digest, state, request_id, instance, attempts, detail) "
+        "VALUES ('email', $1, 'send_email', 'd', $2, 'r', 'lane-1', $3, $4)"
+    )
+    letter = (
+        "INSERT INTO surface_dead_letter "
+        "(surface, operation, op_id, request_id, dedupe_key, reason, instance, dead_lettered_at, "
+        "request, retained, attempts, detail, answered_at, answered_by) "
+        "VALUES ('email', 'send_email', 'o', 'r', $1, $2, 'lane-1', now(), '{}', true, $3, $4, "
+        "CASE WHEN $5 THEN now() END, $6)"
+    )
+    for number, state in enumerate(("started", "done", "failed", "parked")):
+        await pg_conn.execute(operation, f"op-{number}", state, 1, "")
+    for reason in DeadLetterReason:  # every reason the lane can give has a row it can write
+        await pg_conn.execute(letter, reason.value, reason.value, 0, "", False, None)
+    await pg_conn.execute(letter, "answered", "failed", 0, "", True, "adam")
+
+    for constraint, statement, values in (
+        ("surface_operation_pkey", operation, ("op-0", "done", 1, "")),
+        ("surface_operation_state", operation, ("x", "bogus", 1, "")),
+        ("surface_operation_attempts", operation, ("x", "done", 0, "")),
+        ("surface_operation_detail_bounded", operation, ("x", "done", 1, "d" * 2001)),
+        ("surface_dead_letter_dedupe", letter, ("failed", "failed", 0, "", False, None)),
+        ("surface_dead_letter_reason", letter, ("x", "nope", 0, "", False, None)),
+        ("surface_dead_letter_counts", letter, ("x", "failed", -1, "", False, None)),
+        ("surface_dead_letter_detail_bounded", letter, ("x", "failed", 0, "d" * 2001, False, None)),
+        ("surface_dead_letter_answer", letter, ("x", "failed", 0, "", True, None)),
+        ("surface_dead_letter_answer", letter, ("x", "failed", 0, "", False, "adam")),
+    ):
+        with pytest.raises(asyncpg.IntegrityConstraintViolationError) as refused:
+            await pg_conn.execute(statement, *values)
+        assert refused.value.constraint_name == constraint
+
+    index = await pg_conn.fetchval(
+        "SELECT indexdef FROM pg_indexes WHERE indexname = 'surface_dead_letter_open'"
+    )
+    assert "dead_lettered_at DESC" in index and "WHERE (answered_at IS NULL)" in index
+
+
+async def test_the_surface_lane_models_declare_the_migrated_constraints(
+    pg_conn: asyncpg.Connection,
+) -> None:
+    await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
+    models = {model.__tablename__: model for model in OrmModels.orm_table_models()}
+
+    for name in ("surface_operation", "surface_dead_letter"):
+        table = models[name].__table__  # type: ignore[attr-defined]
+        migrated = await pg_conn.fetch(
+            "SELECT conname FROM pg_constraint "
+            "WHERE conrelid = $1::regclass AND contype IN ('c', 'u')",
+            name,
+        )
+        declared = {
+            constraint.name
+            for constraint in table.constraints
+            if isinstance(constraint, CheckConstraint | UniqueConstraint)
+        }
+        assert {row["conname"] for row in migrated} == declared
