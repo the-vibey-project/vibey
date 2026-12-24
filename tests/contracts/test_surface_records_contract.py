@@ -1,8 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Contract: the in-memory surface stores behave like the PostgreSQL ones.
 
-The tests use only the interfaces. `tests/fakes/test_surface_records.py` runs the
-same functions on the fakes alone, with no PostgreSQL.
+The tests use only the interfaces.
 """
 
 from dataclasses import fields
@@ -12,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 
+from tests.contracts.conftest import backends
 from tests.fakes.surface_records import (
     InMemorySurfaceDeadLetterRepository,
     InMemorySurfaceOperationRepository,
@@ -33,7 +33,7 @@ class Stores(NamedTuple):
     dead: Any
 
 
-@pytest.fixture(params=["memory", "postgres"])
+@pytest.fixture(params=backends())
 def stores(request: pytest.FixtureRequest) -> Stores:
     if request.param == "memory":
         return Stores(InMemorySurfaceOperationRepository(), InMemorySurfaceDeadLetterRepository())

@@ -16,6 +16,8 @@ from vibey.application.engine.services.interfaces.engine_adapter_interface impor
 )
 from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.services.circuit import Circuit
+from vibey.domain.engine.services.engine import Engine
 
 
 class FakeEngineHealthRepository:
@@ -29,6 +31,12 @@ class FakeEngineHealthRepository:
         return self._records.get((project_id, key))
 
     async def upsert(self, record: EngineHealthRecord) -> EngineHealthRecord:
+        # Writers stay strict, as PostgreSQL's does: an unknown row is read (seed it
+        # through the constructor) and never written.
+        if Circuit.CIRCUIT_STATE_PARSER.known(str(record.circuit)) is None:
+            raise ValueError(f"refusing to write unknown circuit {record.circuit!s}")
+        if Engine.engine_id_parser().known(str(record.engine_id)) is None:
+            raise ValueError(f"refusing to write health for unknown engine {record.engine_id}")
         self._records[(record.project_id, record.engine_id.value)] = record
         return record
 

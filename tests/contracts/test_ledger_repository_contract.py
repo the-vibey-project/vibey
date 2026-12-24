@@ -29,6 +29,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
+from tests.contracts.conftest import backends
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.ledger_repository import InMemoryLedgerRepository, LedgerRepository
 from vibey.domain.engine.models.engine_id import EngineId
@@ -87,9 +88,9 @@ class NewProject:
         return UUID(str(pid))
 
 
-@pytest.fixture(params=["fake", "postgres"])
+@pytest.fixture(params=backends())
 def ledger(request: pytest.FixtureRequest) -> Ledger:
-    if request.param == "fake":
+    if request.param == "memory":
         fake = InMemoryLedgerRepository()
         return Ledger(fake, NewProject(fake))
     pool: asyncpg.Pool = request.getfixturevalue("migrated_pool")

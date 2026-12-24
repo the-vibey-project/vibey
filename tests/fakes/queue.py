@@ -6,6 +6,7 @@ SQL reads as `now()` is the store's clock, and what SQL announces with `NOTIFY
 vibey_job_ready` is the store's `notified` list and `on_ready` hook."""
 
 import asyncio
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -566,14 +567,20 @@ class FakeHumanGateRepository:
         request_id: str,
     ) -> GateAnswerOutcome:
         """The Postgres repository's compare-and-set, in memory: an open gate is answered
-        once; the same request and answer again is a replay; anything else is refused."""
+        once; the same request and answer again is a replay; anything else is refused.
+
+        The answer is kept and compared as the JSON column has it, so a tuple is a
+        list, and `True` is not `1`."""
         self.calls.append("answer")
+        given = json.loads(json.dumps(dict(answer)))
         existing = self.store.gates.get(gate_id)
         if existing is None:
             raise UnknownGate(f"no gate {gate_id}")
         if existing.answered_at is not None:
             same_request = existing.answer_request_id == request_id
-            if same_request and existing.answer == dict(answer):
+            if same_request and json.dumps(existing.answer, sort_keys=True) == json.dumps(
+                given, sort_keys=True
+            ):
                 return GateAnswerOutcome(record=existing, replayed=True)
             raise GateAlreadyAnswered(
                 gate_id,
@@ -583,7 +590,7 @@ class FakeHumanGateRepository:
             )
         answered = replace(
             existing,
-            answer=dict(answer),
+            answer=given,
             answered_at=self.store.clock.now(),
             answered_by=answered_by,
             answer_request_id=request_id,

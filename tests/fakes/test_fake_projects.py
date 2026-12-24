@@ -13,7 +13,6 @@ from tests.fakes.system import FakeClock
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
-from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.repositories.postgres_project_repository import (
     PostgresProjectRepository,
@@ -38,33 +37,9 @@ async def test_create_defaults_match_the_schema(tmp_path: Path) -> None:
     assert await projects.get(uuid4()) is None
 
 
-async def test_create_refuses_a_checkout_a_live_project_holds(tmp_path: Path) -> None:
-    projects = InMemoryProjectRepository()
-    holder = await _project(projects, tmp_path)
-
-    with pytest.raises(CheckoutHeld) as refused:
-        await _project(projects, tmp_path)
-
-    assert (refused.value.holder_id, refused.value.holder_phase) == (holder.project_id, "intake")
-    await projects.transition(holder.project_id, expected=Phase.INTAKE, to=Phase.ABANDONED)
-    assert (await _project(projects, tmp_path)).project_id != holder.project_id
-
-
 async def test_create_refuses_a_cycle_bound_below_the_first_cycle(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="max_cycles"):
         await InMemoryProjectRepository().create("p", tmp_path, max_cycles=-1, config={})
-
-
-async def test_get_latest_is_the_newest_project(tmp_path: Path) -> None:
-    clock = FakeClock()
-    projects = InMemoryProjectRepository(clock=clock)
-    assert await projects.get_latest() is None
-    old = await _project(projects, tmp_path / "a")
-    clock.advance(timedelta(seconds=1))
-    new = await _project(projects, tmp_path / "b")
-
-    assert await projects.get_latest() == new
-    assert await projects.list_all() == (new, old)
 
 
 async def test_transition_compare_and_sets_and_ledgers_the_move(tmp_path: Path) -> None:
@@ -81,19 +56,6 @@ async def test_transition_compare_and_sets_and_ledgers_the_move(tmp_path: Path) 
     (draft,) = projects.transition_drafts
     assert draft.payload == {"from": "intake", "to": "design", "cycle": 2, "guard": "g"}
     assert draft.produced_at == moved.updated_at
-
-
-async def test_a_replayed_transition_raises_and_ledgers_nothing(tmp_path: Path) -> None:
-    projects = InMemoryProjectRepository()
-    record = await _project(projects, tmp_path)
-    await projects.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
-
-    with pytest.raises(ValueError, match="is not in expected phase 'intake'"):
-        await projects.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
-    with pytest.raises(ValueError, match="is not in expected phase"):
-        await projects.transition(uuid4(), expected=Phase.INTAKE, to=Phase.DESIGN)
-
-    assert len(projects.transition_drafts) == 1
 
 
 async def test_a_cycle_past_the_bound_changes_nothing(tmp_path: Path) -> None:

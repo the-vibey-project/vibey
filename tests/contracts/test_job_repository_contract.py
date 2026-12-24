@@ -25,8 +25,10 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+import pytest_asyncio
 
 from tests.application.fakes import FakeJobRepository
+from tests.contracts.conftest import backends
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.job_repository_interface import (
@@ -52,9 +54,9 @@ class Queue:
     new_project: Callable[[], Awaitable[UUID]]
 
 
-@pytest.fixture(params=["fake", "postgres"])
+@pytest.fixture(params=backends())
 def queue(request: pytest.FixtureRequest) -> Queue:
-    if request.param == "fake":
+    if request.param == "memory":
         fake = FakeJobRepository()
 
         async def fake_priority(job_id: UUID, priority: int) -> None:
@@ -96,6 +98,12 @@ def queue(request: pytest.FixtureRequest) -> Queue:
         return UUID(str(pid))
 
     return Queue(PostgresJobRepository(pool), pg_priority, pg_bump, pg_project)
+
+
+@pytest_asyncio.fixture
+async def project_id(queue: Queue) -> UUID:
+    """A project of the backend under test, so the fake asks no database for one."""
+    return await queue.new_project()
 
 
 def req(project_id: UUID, key: str, **overrides: object) -> EnqueueRequest:

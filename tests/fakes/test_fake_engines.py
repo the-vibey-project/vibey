@@ -11,7 +11,6 @@ import pytest
 
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
-    FakeRotationCursorRepository,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
@@ -39,21 +38,6 @@ def _job(assigned: str | None) -> SimpleNamespace:
     return SimpleNamespace(id=uuid4(), assigned_engine=assigned)
 
 
-async def test_health_repository_round_trips_and_lists_sorted() -> None:
-    project = uuid4()
-    service = EngineHealthService(FakeEngineHealthRepository())
-    codex = await service.get_or_create(project, EngineId.CODEXLOOP)
-    claude = await service.get_or_create(project, EngineId.CLAUDELOOP)
-    repository = FakeEngineHealthRepository([codex])
-
-    await repository.upsert(claude)
-
-    assert await repository.get(project, EngineId.CODEXLOOP) == codex
-    assert await repository.get(project, "claudeloop") == claude
-    assert await repository.get(uuid4(), "claudeloop") is None
-    assert await repository.list_for_project(project) == (claude, codex)
-
-
 async def test_health_repository_keeps_an_engine_id_it_does_not_know() -> None:
     project = uuid4()
     service = EngineHealthService(FakeEngineHealthRepository())
@@ -63,19 +47,6 @@ async def test_health_repository_keeps_an_engine_id_it_does_not_know() -> None:
 
     assert await repository.get(project, "newloop") == newer
     assert await repository.list_for_project(project) == (known, newer)
-
-
-async def test_cursor_repository_initialize_is_idempotent() -> None:
-    project = uuid4()
-    repository = FakeRotationCursorRepository()
-    engines = (EngineId.CLAUDELOOP, EngineId.CODEXLOOP)
-
-    first = await repository.initialize_for_project(project, engines)
-    moved = await repository.update_many(project, (replace(first[0], current=7),))
-    second = await repository.initialize_for_project(project, engines)
-
-    assert [c.engine_id for c in first] == list(engines)
-    assert second == (moved[0], first[1])
 
 
 async def test_static_provider_honours_the_assigned_engine(tmp_path: Path) -> None:

@@ -1,38 +1,17 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The surface-store contract on the fakes alone, plus their fault injection."""
+"""What only the in-memory surface stores have: fault injection and an injected clock."""
 
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.contracts.test_surface_records_contract import (
-    Stores,
-    _entry,
-    _start,
-    test_a_dead_letter_is_recorded_once_per_dedupe_key,
-    test_answering_is_once_and_keeps_the_evidence,
-    test_finish_done_keeps_the_result_and_other_states_do_not,
-    test_limits_and_empty_answerer_are_refused,
-    test_recent_orders_newest_first_and_hides_answered,
-    test_restart_moves_failed_and_parked_only,
-    test_start_is_won_once,
-)
+from tests.contracts.test_surface_records_contract import Stores, _entry, _start
 from tests.fakes.surface_records import (
     InMemorySurfaceDeadLetterRepository,
     InMemorySurfaceOperationRepository,
 )
 from tests.fakes.system import FakeClock
 from vibey.infrastructure.engine.models.surface_operation_state import SurfaceOperationState
-
-__all__ = [
-    "test_a_dead_letter_is_recorded_once_per_dedupe_key",
-    "test_answering_is_once_and_keeps_the_evidence",
-    "test_finish_done_keeps_the_result_and_other_states_do_not",
-    "test_limits_and_empty_answerer_are_refused",
-    "test_recent_orders_newest_first_and_hides_answered",
-    "test_restart_moves_failed_and_parked_only",
-    "test_start_is_won_once",
-]
 
 
 @pytest.fixture
