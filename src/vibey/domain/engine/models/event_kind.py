@@ -50,6 +50,12 @@ class EventKind(StrEnum):
     # A derived, append-only delivery forecast. It is not spend itself: the payload
     # carries measured usage, planned usage and the material/calculus basis.
     DELIVERY_ESTIMATE_RECORDED = "DeliveryEstimateRecorded"
+    # One surface operation's outcome and its measurement (7.c, 8.g).
+    SURFACE_OPERATION_RECORDED = "SurfaceOperationRecorded"
+    # A surface request set aside for a person.
+    SURFACE_OPERATION_PARKED = "SurfaceOperationParked"
+    # A person granted a parked surface operation.
+    SURFACE_OPERATION_REQUEUED = "SurfaceOperationRequeued"
     # An iteration's CDD distance and trajectory (ADR-0039).
     TRAJECTORY_RECORDED = "TrajectoryRecorded"
     # Queue priority (ADR-0054): who moved which jobs ahead, or back, and who was
