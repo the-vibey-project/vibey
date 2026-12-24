@@ -2007,6 +2007,9 @@ metadata:
     app.kubernetes.io/component: plane-api
 spec:
   replicas: 1
+  # The port opens only after the migrator has run, and on a cold cluster that waits on
+  # image pulls and PostgreSQL first: the default ten minutes can end before it does.
+  progressDeadlineSeconds: 1200
   selector:
     matchLabels:
       app.kubernetes.io/name: vibey
@@ -2080,6 +2083,13 @@ spec:
               value: "http://vibey-vibey-plane-web:80"
           ports:
             - containerPort: 8000
+          # Until the port opens the entrypoint is only waiting for migrations. A restart
+          # would wait again from the start, so liveness waits for this probe.
+          startupProbe:
+            tcpSocket:
+              port: 8000
+            failureThreshold: 100
+            periodSeconds: 10
           readinessProbe:
             tcpSocket:
               port: 8000
