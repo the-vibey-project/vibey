@@ -253,6 +253,9 @@ from vibey.infrastructure.engine.services.interfaces.stream_connector_interface 
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_dead_letter_reconciler_interface import (
+    SurfaceDeadLetterReconcilerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_executor_interface import (
     SurfaceExecutorInterface,
 )
@@ -287,6 +290,9 @@ from vibey.infrastructure.engine.services.interfaces.url_opener_interface import
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
+from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
+    SurfaceDeadLetterReconciler,
+)
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
 from vibey.infrastructure.engine.services.surface_guarded_executor import SurfaceGuardedExecutor
 from vibey.infrastructure.engine.services.surface_lane_meter import SurfaceLaneMeter
@@ -455,6 +461,27 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=SurfaceDeadLetterReconcilerInterface,
+        build=partial(
+            SurfaceDeadLetterReconciler,
+            surface=SurfaceName.EMAIL,
+            client=InMemoryAmqpClient(),
+            names=SurfaceQueueNames(),
+            dead_letters=InMemorySurfaceDeadLetterRepository(),
+            operations=InMemorySurfaceOperationRepository(),
+            recorder=SurfaceLedgerRecorder(
+                ledger=InMemoryLedgerRepository(None),
+                projects=InMemoryProjectRepository(),
+                clock=FakeClock(),
+                logger=RecordingLogger(),
+            ),
+            settings=SurfacesConfig(),
+            clock=FakeClock(),
+            logger=RecordingLogger(),
+            instance="fake",
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceGuardedExecutorInterface,
         build=partial(
             SurfaceGuardedExecutor,
@@ -535,6 +562,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     LatencyRecorderInterface,
     SurfaceLaneMeterInterface,
     SurfaceRequestDispatcherInterface,
+    SurfaceDeadLetterReconcilerInterface,
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,
