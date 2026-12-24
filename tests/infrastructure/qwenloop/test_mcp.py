@@ -445,13 +445,14 @@ async def test_the_second_death_leaves_the_server_unavailable_for_the_run_withou
     starts = tmp_path / "starts"
     tools = SandboxTools(tmp_path, mcp=_discovered(tmp_path, opened, "exit", starts=starts))
     died = rf"MCP server 'fake' \(stdio, exited with code 0\) {_GONE}"
+    deaths = []
     for _ in range(2):
         called = await tools.execute("mcp_call", {"server": "fake", "tool": "echo"})
         assert re.fullmatch(died, str(called["error"])), called
-    last = called["error"]
+        deaths.append(called["error"])
     for name in ("mcp_call", "mcp_list"):
         assert await tools.execute(name, {"server": "fake", "tool": "echo"}) == {
-            "error": f"MCP server 'fake' is unavailable for the rest of this run: {last}"
+            "error": f"MCP server 'fake' is unavailable for the rest of this run: {deaths[0]}"
         }
     assert starts.read_text().count("started") == 2
 
