@@ -123,11 +123,17 @@ class SurfaceLaneHost(SurfaceLaneHostInterface):
         await self._cancel(consumers)
         left = await self._drain()
         await self._tick()
-        try:
-            await lease.release()
-        except Exception as error:  # noqa: BLE001 -- the broker frees it when we disconnect
-            self._failed("surface.lane.release_failed", error)
-        self._logger.info("surface.lane.stopped", **self._who(), in_flight_left=left)
+        # Unfinished work keeps the lease: it has no fencing token, so a successor admitted now
+        # would write beside it. The broker frees it, and redelivers that work, when this
+        # process's connection closes.
+        if not left:
+            try:
+                await lease.release()
+            except Exception as error:  # noqa: BLE001 -- the broker frees it when we disconnect
+                self._failed("surface.lane.release_failed", error)
+        self._logger.info(
+            "surface.lane.stopped", **self._who(), in_flight_left=left, lease_released=not left
+        )
         return self.EXIT_OK
 
     async def _acquire(self, stop: asyncio.Event) -> AmqpLeaseInterface | None:

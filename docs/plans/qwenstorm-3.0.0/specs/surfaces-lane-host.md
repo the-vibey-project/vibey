@@ -130,4 +130,7 @@ Issue #972. `SurfaceLaneHost` is in `src/vibey/infrastructure/engine/services/su
 - A delivery whose handling raises is logged `surface.lane.delivery_failed` and abandoned, so an
   unsettled write cannot stop the write queue.
 - A standby stops waiting as soon as `stop` is set, not at the end of its poll.
+- Unlike step 5, the lease is **not** released while any work is unfinished: with no fencing
+  token a successor would write beside it. The broker frees it when the connection closes, so
+  the command that runs a host must exit promptly once `run` returns.
 - Nothing builds or starts a host yet (`surfaces-composition`, `surfaces-cli-serve-ping`).

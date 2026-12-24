@@ -325,7 +325,7 @@ async def test_stop_drains_in_flight_work_and_releases() -> None:
     assert lane.leases.holder(NAMES.lock_queue(SurfaceName.CACHE)) is None
     assert await lane.consumers() == (0, 0)
     (stopped,) = lane.lines("surface.lane.stopped")
-    assert stopped.fields["in_flight_left"] == 0
+    assert (stopped.fields["in_flight_left"], stopped.fields["lease_released"]) == (0, True)
     assert lane.lines("surface.lane.measured")  # the last tick
 
 
@@ -339,8 +339,12 @@ async def test_the_drain_is_bounded_by_the_grace() -> None:
     lane.stop.set()
 
     assert await running == 0
-    assert lane.lines("surface.lane.stopped")[0].fields["in_flight_left"] == 1
+    (stopped,) = lane.lines("surface.lane.stopped")
+    assert (stopped.fields["in_flight_left"], stopped.fields["lease_released"]) == (1, False)
     assert not executor.done
+    # Still held: a successor must not write beside the write that is still running. The
+    # broker frees it, and redelivers the message, when this process's connection closes.
+    assert lane.leases.holder(NAMES.lock_queue(lane.surface)) is not None
 
 
 async def test_each_tick_reconciles_and_measures() -> None:
