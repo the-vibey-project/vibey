@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import signal
 import sys
 from pathlib import Path
@@ -91,8 +92,12 @@ async def test_a_server_that_exits_at_start_is_unavailable_with_its_exit_code() 
     session = _session(transport)
     with pytest.raises(McpUnavailable) as caught:
         await session.start()
-    assert str(caught.value) == (
-        "MCP server 'fake' (stdio, exited with code 3) closed its stream during initialize"
+    # An exited server is noticed by the failed write or by the closed stream, whichever is
+    # first; `test_mcp_session` pins each on its own.
+    assert re.fullmatch(
+        r"MCP server 'fake' \(stdio, exited with code 3\) "
+        r"(closed its stream during initialize|could not be written to: \w+)",
+        str(caught.value),
     )
     assert not session.alive
 
