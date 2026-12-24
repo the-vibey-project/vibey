@@ -266,7 +266,7 @@ flowchart TB
         Runners["contexts claudeloop · codexloop · qwenloop (gptossloop + qwenloop, ADR-0064) · runners<br/>the *loop session runners, each spread over the layers<br/>TurnDispatcherInterface: direct default or correlated RabbitMQ shared turns<br/>(their console scripts ship inside vibey-engine — ADR-0037)"]
         ToolGh["context gh — vibey-gh<br/>provenance · PR automation · merge train · promote ·<br/>release · realign · github-release · release surfaces ·<br/>book · paper · corpus-index · forge-snapshot (ADR-0028)"]
         ToolSkills["context skills — vibey-skills<br/>Agent Skills marketplace + context compiler CLI"]
-        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (no lane process takes it yet)"]
+        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (no lane process takes it yet)<br/>AsyncEngineFactory: async SQLAlchemy engines (PostgresOrm does not use it yet)"]
         LiveHarness["tests/live — two-mode live harness (ADR-0030)<br/>faked: ScriptedEngine, no subprocess ·<br/>paid: real engine binaries against real models"]
     end
     IEngines -->|spawns| Runners
