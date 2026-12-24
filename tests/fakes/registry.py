@@ -198,6 +198,7 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_l
 from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
     PostgresSurfaceOperationRepositoryInterface,
 )
+from vibey.infrastructure.engine.services.cache_lane_handler import CacheLaneHandler
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -214,6 +215,9 @@ from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
+    CacheLaneHandlerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
     CloudClientSelectorInterface,
@@ -270,6 +274,7 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
     SyncCommandRunnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
+from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
@@ -383,6 +388,16 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=CacheLaneHandlerInterface,
+        build=lambda: CacheLaneHandler(
+            cache=PipelinedRedisCache(
+                url="redis://fake", connector=InMemoryRedis().stream_connector()
+            ),
+            settings=SurfacesConfig(),
+            clock=FakeClock(),
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceGuardedExecutorInterface,
         build=partial(
             SurfaceGuardedExecutor,
@@ -459,6 +474,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceLaneTopologyInterface,
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
+    CacheLaneHandlerInterface,
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,

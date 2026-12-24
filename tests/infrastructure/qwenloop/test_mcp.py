@@ -395,22 +395,24 @@ async def test_a_tool_error_answer_is_an_error_and_chatter_is_ignored(
     }
 
 
+# A server that has already exited is noticed by whichever comes first: the write that fails or
+# the read that finds its stream closed. Both say so truthfully, and `test_mcp_session` pins each.
+_GONE = r"(closed its stream during initialize|could not be written to: \w+)"
+
+
 @pytest.mark.parametrize(
-    ("case", "fragment"),
+    ("case", "pattern"),
     [
-        (
-            "exit",
-            "MCP server 'fake' (stdio, exited with code 0) closed its stream during initialize",
-        ),
-        ("hang", "did not answer initialize within 0.2s"),
-        ("error", "MCP server 'fake' (stdio) answered tools/call with error -32000: exploded"),
-        ("launcher-78", "MCP server 'fake' (stdio, exited with code 78) closed its stream"),
-        ("launcher-127", "MCP server 'fake' (stdio, exited with code 127) closed its stream"),
-        ("unknown", "unknown MCP server 'nope'; configured: fake"),
+        ("exit", rf"MCP server 'fake' \(stdio, exited with code 0\) {_GONE}"),
+        ("hang", r"did not answer initialize within 0\.2s"),
+        ("error", r"MCP server 'fake' \(stdio\) answered tools/call with error -32000: exploded"),
+        ("launcher-78", rf"MCP server 'fake' \(stdio, exited with code 78\) {_GONE}"),
+        ("launcher-127", rf"MCP server 'fake' \(stdio, exited with code 127\) {_GONE}"),
+        ("unknown", r"unknown MCP server 'nope'; configured: fake"),
     ],
 )
 async def test_every_mcp_failure_is_a_tool_error_never_an_exception(
-    tmp_path: Path, opened: list[McpGateway], case: str, fragment: str
+    tmp_path: Path, opened: list[McpGateway], case: str, pattern: str
 ) -> None:
     """R6: whatever goes wrong reaches the model as an error it can work around."""
     server = "fake"
@@ -429,7 +431,7 @@ async def test_every_mcp_failure_is_a_tool_error_never_an_exception(
     tools = SandboxTools(tmp_path, mcp=gateway)
     tool = "boom" if case == "error" else "echo"
     called = await tools.execute("mcp_call", {"server": server, "tool": tool})
-    assert fragment in str(called["error"])
+    assert re.search(pattern, str(called["error"])), called["error"]
     listed = await tools.execute("mcp_list", {"server": server})
     if case == "error":
         assert listed["tools"] == [{"name": "echo", "description": "Echo."}]
@@ -442,14 +444,15 @@ async def test_the_second_death_leaves_the_server_unavailable_for_the_run_withou
 ) -> None:
     starts = tmp_path / "starts"
     tools = SandboxTools(tmp_path, mcp=_discovered(tmp_path, opened, "exit", starts=starts))
-    first = "MCP server 'fake' (stdio, exited with code 0) closed its stream during initialize"
+    died = rf"MCP server 'fake' \(stdio, exited with code 0\) {_GONE}"
+    deaths = []
     for _ in range(2):
-        assert await tools.execute("mcp_call", {"server": "fake", "tool": "echo"}) == {
-            "error": first
-        }
+        called = await tools.execute("mcp_call", {"server": "fake", "tool": "echo"})
+        assert re.fullmatch(died, str(called["error"])), called
+        deaths.append(called["error"])
     for name in ("mcp_call", "mcp_list"):
         assert await tools.execute(name, {"server": "fake", "tool": "echo"}) == {
-            "error": f"MCP server 'fake' is unavailable for the rest of this run: {first}"
+            "error": f"MCP server 'fake' is unavailable for the rest of this run: {deaths[0]}"
         }
     assert starts.read_text().count("started") == 2
 
