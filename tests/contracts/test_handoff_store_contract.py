@@ -1,12 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Contract test: InMemoryHandoffStore behaves like PostgresHandoffRepository."""
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import asyncpg
 import pytest
 
+from tests.contracts.conftest import NewProject
 from tests.fakes.ledger import InMemoryHandoffStore
+from tests.infrastructure.db.migrated_database import MigratedDatabase
 from tests.infrastructure.db.test_handoff_repository import _envelope
 from vibey.infrastructure.engine.repositories.interfaces.postgres_handoff_repository_interface import (
     PostgresHandoffRepositoryInterface,
@@ -16,18 +18,17 @@ from vibey.infrastructure.engine.repositories.postgres_handoff_repository import
 )
 
 
-@pytest.fixture(params=["fake", "postgres"])
-def store(
-    request: pytest.FixtureRequest, migrated_pool: asyncpg.Pool
-) -> PostgresHandoffRepositoryInterface:
-    if request.param == "fake":
+@pytest.fixture
+def store(database: MigratedDatabase | None) -> PostgresHandoffRepositoryInterface:
+    if database is None:
         return InMemoryHandoffStore()
-    return PostgresHandoffRepository(migrated_pool)
+    return PostgresHandoffRepository(database)
 
 
 async def test_a_recorded_handoff_reads_back(
-    store: PostgresHandoffRepositoryInterface, project_id: UUID
+    store: PostgresHandoffRepositoryInterface, new_project: NewProject
 ) -> None:
+    project_id = await new_project()
     envelope = _envelope(project_id)
 
     handoff_id = await store.record(envelope)
@@ -44,8 +45,9 @@ async def test_a_recorded_handoff_reads_back(
 
 
 async def test_a_handoff_id_is_recorded_once(
-    store: PostgresHandoffRepositoryInterface, project_id: UUID
+    store: PostgresHandoffRepositoryInterface, new_project: NewProject
 ) -> None:
+    project_id = await new_project()
     envelope = _envelope(project_id)
     await store.record(envelope)
 

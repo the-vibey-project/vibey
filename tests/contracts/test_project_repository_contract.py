@@ -1,28 +1,36 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Contract test: InMemoryProjectRepository behaves like PostgresProjectRepository."""
 
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
-import asyncpg
 import pytest
 
+from tests.contracts.conftest import backends
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.system import FakeClock
+from tests.infrastructure.db.migrated_database import MigratedDatabase
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
 from vibey.domain.engine.models.checkout_held import CheckoutHeld
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
+)
 from vibey.infrastructure.engine.repositories.postgres_project_repository import (
     PostgresProjectRepository,
 )
 
 
-@pytest.fixture(params=["fake", "postgres"])
-def repo(request: pytest.FixtureRequest, migrated_pool: asyncpg.Pool) -> ProjectRepositoryInterface:
-    if request.param == "fake":
+@pytest.fixture(params=backends())
+def repo(request: pytest.FixtureRequest) -> ProjectRepositoryInterface:
+    if request.param == "memory":
         return InMemoryProjectRepository()
-    return PostgresProjectRepository(migrated_pool)
+    return PostgresProjectRepository(request.getfixturevalue("migrated_pool"))
 
 
 async def test_a_new_project_round_trips(repo: ProjectRepositoryInterface, tmp_path: Path) -> None:
@@ -62,3 +70,44 @@ async def test_transition_compare_and_sets(
     with pytest.raises(ValueError, match="is not in expected phase 'intake'"):
         await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
     assert await repo.get(record.project_id) == moved
+
+
+async def test_create_starts_at_intake_and_the_latest_is_the_newest(
+    database: MigratedDatabase | None, tmp_path: Path
+) -> None:
+    # PostgreSQL's clock moves by itself; the fake's stands still until told.
+    clock = FakeClock()
+    repo: ProjectRepositoryInterface = (
+        InMemoryProjectRepository(clock=clock)
+        if database is None
+        else PostgresProjectRepository(database)
+    )
+    assert await repo.get_latest() is None
+    old = await repo.create("p", tmp_path / "a" / "..", max_cycles=5, config={})
+    clock.advance(timedelta(seconds=1))
+    new = await repo.create("q", tmp_path / "b", max_cycles=5, config={})
+
+    assert (old.phase, old.cycle, old.max_cycles) == (Phase.INTAKE, 1, 5)
+    assert old.repo_path == tmp_path.resolve()
+    assert old.created_at == old.updated_at
+    assert await repo.get_latest() == new
+    assert await repo.list_all() == (new, old)
+
+
+async def test_a_move_is_ledgered_once_and_a_replay_appends_nothing(
+    database: MigratedDatabase | None, tmp_path: Path
+) -> None:
+    if database is None:
+        ledger: object = InMemoryLedgerRepository(None)
+        repo: ProjectRepositoryInterface = InMemoryProjectRepository(ledger=ledger)  # type: ignore[arg-type]
+    else:
+        ledger = PostgresLedgerRepository(database)
+        repo = PostgresProjectRepository(database)
+    record = await repo.create("p", tmp_path, max_cycles=5, config={})
+
+    await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+    with pytest.raises(ValueError, match="expected phase"):
+        await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+
+    events = await ledger.all_for_project(record.project_id)  # type: ignore[attr-defined]
+    assert [event.kind for event in events] == [EventKind.PHASE_TRANSITIONED]

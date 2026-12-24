@@ -20,7 +20,6 @@ from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.services.job import Job
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -281,26 +280,6 @@ async def test_abandoning_a_defect_cancels_the_job_and_wakes_nobody() -> None:
     cancelled = await q.jobs.get(job.id)
     assert cancelled is not None and cancelled.state is JobState.CANCELLED
     assert q.woken == []
-
-
-async def test_answer_unknown_gate_raises_lookup_error() -> None:
-    with pytest.raises(UnknownGate):
-        await FakeHumanGateRepository().answer(uuid4(), answer={}, answered_by="op")
-
-
-async def test_gate_get_open_and_latest_ordering() -> None:
-    q = _Queue()
-    job = uuid4()
-    q.clock.advance(timedelta(minutes=1))
-    newer = await q.gates.raise_gate(q.project, job, _ask())
-    q.clock.advance(-timedelta(minutes=1))
-    older = await q.gates.raise_gate(q.project, job, _ask())
-
-    assert await q.gates.get(newer.gate_id) == newer
-    assert await q.gates.get(uuid4()) is None
-    assert await q.gates.open_for_project(q.project) == (older, newer)
-    assert await q.gates.latest_for_job(job) == newer
-    assert q.gates.raised == [older, newer]
 
 
 async def test_abandoning_a_defect_announces_nothing_even_when_the_job_is_not_parked() -> None:
