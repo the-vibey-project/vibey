@@ -525,7 +525,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
                 started_at=FakeClock().now(),
             ),
             reconciler=SurfaceDeadLetterReconciler(
-                surface=SurfaceName.EMAIL,
+                surface=SurfaceName.TRACKER,
                 client=InMemoryAmqpClient(),
                 names=SurfaceQueueNames(),
                 dead_letters=InMemorySurfaceDeadLetterRepository(),

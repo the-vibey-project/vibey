@@ -2,6 +2,7 @@
 import asyncio
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -24,15 +25,21 @@ def _program(tmp_path: Path, name: str, body: str) -> str:
 async def test_cancelled_error_terminates_and_reaps_subprocess(tmp_path: Path) -> None:
     pid_file = tmp_path / "pid"
     program = _program(tmp_path, "git", f"echo $$ > '{pid_file}'; exec sleep 30")
-    running = asyncio.create_task(CleanGitEnvSubprocessExecutor().execute((program, "status")))
-    # Both, or the cancel can land while the spawn is still in progress: a busy parent sees the
-    # child's pid file before `create_subprocess_exec` returns, and the lines under test never run.
-    while not (
-        pid_file.exists()
-        and pid_file.read_text().strip()
-        and getattr(running.get_coro().cr_await, "__name__", "") == "communicate"
-    ):
-        await asyncio.sleep(0.01)
+    spawned = asyncio.Event()
+
+    async def spawn(*argv: str, **options: Any) -> asyncio.subprocess.Process:
+        process = await asyncio.create_subprocess_exec(*argv, **options)
+        spawned.set()
+        return process
+
+    executor = CleanGitEnvSubprocessExecutor(spawn=spawn)
+    running = asyncio.create_task(executor.execute((program, "status")))
+    # The waiter resumes only once `execute` has suspended again, which after the spawn is
+    # inside `communicate()`: a cancel from here on lands in the lines under test.
+    async with asyncio.timeout(10):
+        await spawned.wait()
+        while not (pid_file.exists() and pid_file.read_text().strip()):
+            await asyncio.sleep(0.01)
 
     running.cancel()
     with pytest.raises(asyncio.CancelledError):
