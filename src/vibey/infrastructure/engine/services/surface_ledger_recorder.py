@@ -8,7 +8,6 @@ already happened, and failing its delivery would run it again.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from datetime import datetime
 from uuid import UUID
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -43,6 +42,7 @@ from vibey.infrastructure.engine.models.operation_outcome import OperationOutcom
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
+from vibey.infrastructure.engine.services.elapsed_milliseconds import ElapsedMilliseconds
 from vibey.infrastructure.engine.services.interfaces.surface_ledger_recorder_interface import (
     SurfaceLedgerRecorderInterface,
 )
@@ -88,8 +88,10 @@ class SurfaceLedgerRecorder(SurfaceLedgerRecorderInterface):
                 "args": args,
                 "result": result,
                 "redactions": self._listed(redactions),
-                "wait_ms": self._milliseconds(request.requested_at, outcome.started_at),
-                "service_ms": self._milliseconds(outcome.started_at, outcome.finished_at),
+                "wait_ms": ElapsedMilliseconds().between(request.requested_at, outcome.started_at),
+                "service_ms": ElapsedMilliseconds().between(
+                    outcome.started_at, outcome.finished_at
+                ),
             }
 
         return await self._write(
@@ -236,8 +238,3 @@ class SurfaceLedgerRecorder(SurfaceLedgerRecorderInterface):
 
     def _listed(self, redactions: list[Redaction]) -> list[dict[str, str]]:
         return [{"path": each.path, "class": each.kind.value} for each in redactions]
-
-    def _milliseconds(self, start: datetime | None, end: datetime | None) -> int | None:
-        if start is None or end is None:
-            return None
-        return round((end - start).total_seconds() * 1000)

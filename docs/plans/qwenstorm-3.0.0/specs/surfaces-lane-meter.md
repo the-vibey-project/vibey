@@ -132,3 +132,19 @@ In the new `src/vibey/infrastructure/surface_lanes/meter.py`:
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
+
+## Where it landed
+
+Issue #969. The requirements above are kept as written; the paths they name predate the
+current layout. The meter is `SurfaceLaneMeter` in
+`src/vibey/infrastructure/engine/services/surface_lane_meter.py`; tests are
+`tests/infrastructure/surface_lanes/test_meter.py`. Differences:
+
+- There is no `inspect_queue`. The queue state landed as `queue_depth` and `consumer_count`
+  (#2201, #2202), and the meter calls those; the precondition above is superseded.
+- `FamilyLatencyRecorder` is `LatencyRecorder`, to pair with its interface, and there is no
+  `FAMILY_LATENCY` module constant.
+- `wait_ms` and `service_ms` come from `ElapsedMilliseconds`, which the ledger recorder now
+  uses too.
+- A queue that cannot be inspected is also logged as `surface.lane.queue_uninspectable`, with
+  the error's type only. An interval of no time has `throughput_per_second` `None`.
