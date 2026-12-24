@@ -298,6 +298,14 @@ surfaces:
         repository: makeplane/plane-frontend
         tag: latest
         digest: "sha256:30734d16d457d2e2f942debeba0bb4721ff70388f970257cfd7f11e02082aaa5"
+    api:
+      # How long the API Deployment may take to become ready before the rollout fails.
+      progressDeadlineSeconds: 1200
+      # How long it may take to open its port before it is restarted. Keep
+      # periodSeconds * failureThreshold under progressDeadlineSeconds.
+      startupProbe:
+        periodSeconds: 10
+        failureThreshold: 100
     workspaceSlug: "vibey"
     projectId: "00000000-0000-0000-0000-000000000000"
     secretKey: "plane-insecure-secret-key-change-in-prod"
