@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 from pathlib import Path
 
@@ -298,6 +299,9 @@ def test_an_unreadable_or_unparseable_config_is_one_line_for_that_client(
         codex.write_bytes(content)
     else:
         codex.write_text(content)
+    # Finalize earlier tests' garbage now: a finalizer run at the parser's recursion limit
+    # cannot report its error, and CPython prints that failure into this test's stderr.
+    gc.collect()
     with pytest.raises(typer.Exit):
         ConnectCommand(installer=installer).run(
             clients=["codex", "cursor"], yes=True, dry_run=False, list_clients=False
