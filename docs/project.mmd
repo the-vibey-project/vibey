@@ -243,6 +243,7 @@ flowchart TB
         LaneQueuedRecords["QueuedTracker · QueuedDocs · QueuedConfigStore<br/>the same ports, each method one lane call<br/>built, the composition root does not choose them"]
         LaneQueuedStores["QueuedSecrets · QueuedFiles · QueuedBlob · QueuedCache<br/>the same ports, each method one lane call · bytes travel as base64<br/>built, the composition root does not choose them"]
         LaneQueuedSends["QueuedEmail · QueuedSms · QueuedMessaging · QueuedSiem<br/>one-way sends: returns once the broker holds it, a later failure is a dead letter<br/>built, the composition root does not choose them"]
+        DirectFactory["DirectSurfaceFactory<br/>each lane surface's sovereign adapter when configured, else its in-memory twin<br/>build_app uses it · the bus is chosen apart"]
         LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
         LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue (no delivery limit)")]

@@ -205,6 +205,7 @@ from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
 from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
+from vibey.infrastructure.engine.services.direct_surface_factory import DirectSurfaceFactory
 from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
 from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
@@ -226,6 +227,9 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 )
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
+    DirectSurfaceFactoryInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
@@ -486,6 +490,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=QueuedSmsInterface,
         build=partial(QueuedSms, RecordingSurfaceLaneClient()),
     ),
+    FakeRegistration(port=DirectSurfaceFactoryInterface, build=partial(DirectSurfaceFactory, None)),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
     FakeRegistration(
@@ -719,6 +724,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 DRIVER_SEAMS: tuple[type, ...] = (
     QueuedBlobInterface,
     QueuedCacheInterface,
+    DirectSurfaceFactoryInterface,
     QueuedConfigStoreInterface,
     QueuedDocsInterface,
     QueuedEmailInterface,

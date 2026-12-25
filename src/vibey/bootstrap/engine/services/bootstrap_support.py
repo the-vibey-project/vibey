@@ -72,7 +72,6 @@ from vibey.application.engine.services.interfaces.acp_keep_alive_interface impor
 from vibey.application.engine.services.interfaces.acp_prompt_turn_interface import (
     AcpPromptTurnInterface,
 )
-from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bootstrap_lock_interface import (
     BootstrapLockInterface,
 )
@@ -80,7 +79,6 @@ from vibey.application.engine.services.interfaces.bus_inspector_port_interface i
     BusInspectorPortInterface,
 )
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
-from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.client_channel_interface import (
     ClientChannelInterface,
 )
@@ -88,30 +86,18 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
-from vibey.application.engine.services.interfaces.config_store_port_interface import (
-    ConfigStorePortInterface,
-)
 from vibey.application.engine.services.interfaces.design_provider_interface import (
     DesignProviderInterface,
 )
-from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.doctor_probe_interface import DoctorProbeInterface
-from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
-from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
     HostConnectorInterface,
 )
 from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
-from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
-    IssueTrackerPortInterface,
-)
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
-from vibey.application.engine.services.interfaces.messaging_port_interface import (
-    MessagingPortInterface,
-)
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
@@ -122,15 +108,12 @@ from vibey.application.engine.services.interfaces.sabbath_gate_interface import 
 from vibey.application.engine.services.interfaces.searxng_provisioner_interface import (
     SearxngProvisionerInterface,
 )
-from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.service_loader_interface import (
     ServiceLoaderInterface,
 )
 from vibey.application.engine.services.interfaces.service_units_interface import (
     ServiceUnitsInterface,
 )
-from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
-from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
@@ -329,7 +312,6 @@ from vibey.infrastructure.engine.services.acp_hub_client import AcpHubClient
 from vibey.infrastructure.engine.services.acp_postgres_installer import AcpPostgresInstaller
 from vibey.infrastructure.engine.services.acp_service_units import AcpServiceUnits
 from vibey.infrastructure.engine.services.agent_surface_provisioner import AgentSurfaceProvisioner
-from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
 from vibey.infrastructure.engine.services.bootstrap_lock import BootstrapLock
 from vibey.infrastructure.engine.services.bounded_hub_starter import BoundedHubStarter
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
@@ -339,12 +321,14 @@ from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.direct_surface_factory import (
+    DirectSurfaceFactory,
+)
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
 from vibey.infrastructure.engine.services.folder_case import FolderCase
-from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
 from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
 from vibey.infrastructure.engine.services.git_hub_publisher import GitHubPublisher
 from vibey.infrastructure.engine.services.git_marketplace_fetcher import GitMarketplaceFetcher
@@ -355,13 +339,6 @@ from vibey.infrastructure.engine.services.hub_gateway import HubGateway
 from vibey.infrastructure.engine.services.in_memory_azure_client_adapter import (
     InMemoryAzureClientAdapter,
 )
-from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
-from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
-from vibey.infrastructure.engine.services.in_memory_files import InMemoryFiles
-from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
-from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecrets
-from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
-from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.integration_branch import IntegrationBranch
 from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface import (
     HubGatewayInterface,
@@ -379,7 +356,6 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
 )
-from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
@@ -387,13 +363,9 @@ from vibey.infrastructure.engine.services.local_endpoint_environment import Loca
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
-from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
-from vibey.infrastructure.engine.services.nextcloud_files_adapter import NextcloudFilesAdapter
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
-from vibey.infrastructure.engine.services.open_bao_secrets_adapter import OpenBaoSecretsAdapter
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
-from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
 from vibey.infrastructure.engine.services.postgres import Postgres
 from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.project_checkout_locator import ProjectCheckoutLocator
@@ -1390,144 +1362,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 if resolved_config is not None
                 else Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
             )
-            if (
-                resolved_config
-                and resolved_config.tracker.url
-                and resolved_config.tracker.token
-                and resolved_config.tracker.workspace_slug
-                and resolved_config.tracker.project_id
-            ):
-                tracker_port: IssueTrackerPortInterface = PlaneTrackerAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.tracker.url,
-                    token=resolved_config.tracker.token,
-                    workspace_slug=resolved_config.tracker.workspace_slug,
-                    project_id=resolved_config.tracker.project_id,
-                )
-            else:
-                tracker_port = InMemoryTracker()
-
-            if (
-                resolved_config
-                and resolved_config.docs.url
-                and resolved_config.docs.token_id
-                and resolved_config.docs.token_secret
-            ):
-                docs_port: DocsPortInterface = BookStackDocsAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.docs.url,
-                    token_id=resolved_config.docs.token_id,
-                    token_secret=resolved_config.docs.token_secret,
-                    book_id=resolved_config.docs.book_id or 1,
-                )
-            else:
-                docs_port = InMemoryDocs()
-
-            if resolved_config and resolved_config.secrets.url and resolved_config.secrets.token:
-                secrets_port: SecretsPortInterface = OpenBaoSecretsAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.secrets.url,
-                    token=resolved_config.secrets.token,
-                )
-            else:
-                secrets_port = InMemorySecrets()
-
-            if (
-                resolved_config
-                and resolved_config.files.url
-                and resolved_config.files.user
-                and resolved_config.files.password
-            ):
-                files_port: FilesPortInterface = NextcloudFilesAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.files.url,
-                    user=resolved_config.files.user,
-                    password=resolved_config.files.password,
-                )
-            else:
-                files_port = InMemoryFiles()
-
-            if (
-                resolved_config
-                and resolved_config.email.smtp_host
-                and resolved_config.email.smtp_port
-            ):
-                email_port: EmailPortInterface = ForwardEmailAdapter(
-                    timeout=adapter_timeout,
-                    smtp_host=resolved_config.email.smtp_host,
-                    smtp_port=resolved_config.email.smtp_port,
-                    username=resolved_config.email.username,
-                    password=resolved_config.email.password,
-                    from_email=resolved_config.email.from_email,
-                )
-            else:
-                email_port = InMemoryEmail()
-
-            if (
-                resolved_config
-                and resolved_config.sms.url
-                and resolved_config.sms.username
-                and resolved_config.sms.password
-            ):
-                sms_port: SmsPortInterface = KannelSmsAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.sms.url,
-                    username=resolved_config.sms.username,
-                    password=resolved_config.sms.password,
-                    sender=resolved_config.sms.sender or "vibey",
-                )
-            else:
-                sms_port = InMemorySms()
-
-            if (
-                resolved_config
-                and resolved_config.messaging.url
-                and resolved_config.messaging.token
-            ):
-                messaging_port: MessagingPortInterface = MatrixMessagingAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.messaging.url,
-                    token=resolved_config.messaging.token,
-                )
-            else:
-                messaging_port = InMemoryMessaging()
-
-            if (
-                resolved_config
-                and resolved_config.config_store.url
-                and resolved_config.config_store.token
-                and resolved_config.config_store.project_id
-            ):
-                from vibey.infrastructure.engine.services.infisical_config_store_adapter import (
-                    InfisicalConfigStoreAdapter,
-                )
-
-                config_store_port: ConfigStorePortInterface = InfisicalConfigStoreAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.config_store.url,
-                    token=resolved_config.config_store.token,
-                    project_id=resolved_config.config_store.project_id,
-                    environment=resolved_config.config_store.environment,
-                )
-            else:
-                from vibey.infrastructure.engine.repositories.in_memory_config_store import (
-                    InMemoryConfigStore,
-                )
-
-                config_store_port = InMemoryConfigStore()
-
-            if resolved_config and resolved_config.cache.url:
-                from vibey.infrastructure.engine.services.redis_cache_adapter import (
-                    RedisCacheAdapter,
-                )
-
-                cache_port: CachePortInterface = RedisCacheAdapter(
-                    url=resolved_config.cache.url, timeout=adapter_timeout
-                )
-            else:
-                from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
-
-                cache_port = InMemoryCache()
+            direct = DirectSurfaceFactory(resolved_config).all()
 
             # With no vibey.toml -- a cluster pod, whose working directory is the worktrees
             # volume -- the bus and the reaper's thresholds come from the environment alone,
@@ -1613,47 +1448,11 @@ limit, not a policy limit -- about 1.4 million years."""
 
                 bus_port = InMemoryBus()
 
-            if (
-                resolved_config
-                and resolved_config.blob.url
-                and resolved_config.blob.access_key
-                and resolved_config.blob.secret_key
-            ):
-                from vibey.infrastructure.engine.services.garage_blob_adapter import (
-                    GarageBlobAdapter,
-                )
-
-                blob_port: BlobPortInterface = GarageBlobAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.blob.url,
-                    access_key=resolved_config.blob.access_key,
-                    secret_key=resolved_config.blob.secret_key,
-                    region=resolved_config.blob.region,
-                )
-            else:
-                from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
-
-                blob_port = InMemoryBlob()
-
-            if resolved_config and resolved_config.siem.url:
-                from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
-
-                siem_port: SiemPortInterface = WazuhSiemAdapter(
-                    timeout=adapter_timeout,
-                    url=resolved_config.siem.url,
-                    username=resolved_config.siem.username,
-                    password=resolved_config.siem.password,
-                )
-            else:
-                from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
-
-                siem_port = InMemorySiem()
-
             notifications = NotificationService(
-                messaging=messaging_port,
+                messaging=direct.messaging,
                 messaging_room=resolved_config.messaging.room_id if resolved_config else None,
-                email=email_port,
-                sms=sms_port,
+                email=direct.email,
+                sms=direct.sms,
             )
             projects = PostgresProjectRepository(
                 pool,
@@ -1736,18 +1535,18 @@ limit, not a policy limit -- about 1.4 million years."""
                 notifications=notifications,
                 telemetry_tracer=telemetry_tracer,
                 telemetry_metrics=telemetry_metrics,
-                tracker=tracker_port,
-                docs=docs_port,
-                secrets=secrets_port,
-                files=files_port,
-                email=email_port,
-                sms=sms_port,
-                messaging=messaging_port,
-                config_store=config_store_port,
-                cache=cache_port,
+                tracker=direct.tracker,
+                docs=direct.docs,
+                secrets=direct.secrets,
+                files=direct.files,
+                email=direct.email,
+                sms=direct.sms,
+                messaging=direct.messaging,
+                config_store=direct.config_store,
+                cache=direct.cache,
                 bus=bus_port,
-                blob=blob_port,
-                siem=siem_port,
+                blob=direct.blob,
+                siem=direct.siem,
                 queue_priority=QueuePriorityService(
                     projects=projects,
                     jobs=jobs,
