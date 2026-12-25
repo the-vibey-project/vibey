@@ -6,7 +6,7 @@ fake that drifts from its adapter fails here.
 """
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,6 +18,7 @@ import pytest_asyncio
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.app import InMemoryResourcesFactory
 from tests.fakes.observability import RecordingNotificationSink
+from tests.fakes.system import FakeClock
 from tests.infrastructure.db.migrated_database import MigratedDatabase
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -46,12 +47,28 @@ from vibey.domain.engine.services.reap_verdict import ReapVerdict
 from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 
 
+@pytest.fixture
+def memory_clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def tick(database: MigratedDatabase | None, memory_clock: FakeClock) -> Callable[[], None]:
+    """Lets time pass: PostgreSQL's `now()` moves by itself, the fakes' clock is told to."""
+
+    def pass_time() -> None:
+        if database is None:
+            memory_clock.advance(timedelta(seconds=1))
+
+    return pass_time
+
+
 @pytest_asyncio.fixture
 async def stores(
-    database: MigratedDatabase | None, database_url: str
+    database: MigratedDatabase | None, database_url: str, memory_clock: FakeClock
 ) -> AsyncIterator[Persistence]:
     if database is None:
-        factory = InMemoryResourcesFactory()
+        factory = InMemoryResourcesFactory(memory_clock)
         url = "memory://"
     else:
         factory = PostgresResourcesFactory(database_url=lambda: database_url)
@@ -96,7 +113,7 @@ async def _kinds(stores: Persistence, project: ProjectRecord) -> list[EventKind]
 
 
 async def test_a_bump_reorders_the_queue_and_is_recorded(
-    stores: Persistence, tmp_path: Path
+    stores: Persistence, tmp_path: Path, tick: Callable[[], None]
 ) -> None:
     project, job = await _leased(stores, tmp_path)
     await _enqueue(stores, project, "middle")
@@ -107,37 +124,49 @@ async def test_a_bump_reorders_the_queue_and_is_recorded(
         phase=Phase.INTAKE,
         requested_by="adam",
     )
+    tick()
     change = await stores.job_priorities.bump(later.id, context=context, at=datetime.now(UTC))
 
     listed = await stores.job_priorities.queue(project.project_id)
     assert [m.job_id for m in change.moved] == [later.id]
     assert [entry.job.id for entry in listed][:2] == [job.id, later.id]
+    bumped = await stores.jobs.get(later.id)
+    assert bumped is not None and bumped.updated_at > later.updated_at
+    tick()
     undone = await stores.job_priorities.unbump(later.id, context=context, at=datetime.now(UTC))
     assert [m.job_id for m in undone.moved] == [later.id]
+    unbumped = await stores.jobs.get(later.id)
+    assert unbumped is not None and unbumped.updated_at > bumped.updated_at
     assert len(await _kinds(stores, project)) == 2
 
 
 async def test_abandoning_cancels_the_jobs_and_records_the_move(
-    stores: Persistence, tmp_path: Path
+    stores: Persistence, tmp_path: Path, tick: Callable[[], None]
 ) -> None:
     project, job = await _leased(stores, tmp_path)
     preview = await stores.abandonments.preview(project.project_id)
     said = {"reason": "done", "by": "adam", "account": "adam"}
+    tick()
     report = await stores.abandonments.abandon(project.project_id, **said)
 
     assert not preview.written and report.written
     held = await stores.jobs.get(job.id)
     assert held is not None and held.state is JobState.CANCELLED
+    assert held.updated_at > job.updated_at
     assert not (await stores.abandonments.abandon(project.project_id, **said)).written
 
 
-async def test_caps_are_set_and_cleared_on_the_project(stores: Persistence, tmp_path: Path) -> None:
+async def test_caps_are_set_and_cleared_on_the_project(
+    stores: Persistence, tmp_path: Path, tick: Callable[[], None]
+) -> None:
     project = await _project(stores, tmp_path)
     said = {"by": "adam", "account": "adam", "at": datetime.now(UTC)}
     field = CapField.MAX_CYCLE_TURNS
+    tick()
     await stores.budgets.apply(project.project_id, CapRequest(set_to={field: 4}), **said)
     held = await stores.projects.get(project.project_id)
     assert held is not None and held.config[field.value] == 4
+    assert held.updated_at > project.updated_at
 
     cleared = CapRequest(set_to={}, clear=frozenset({field}))
     outcome = await stores.budgets.apply(project.project_id, cleared, **said)
@@ -207,14 +236,18 @@ async def test_dispatch_measures_the_shared_queue_and_ledger(
     assert sessions == ()
 
 
-async def test_the_reaper_requeues_an_expired_lease(stores: Persistence, tmp_path: Path) -> None:
+async def test_the_reaper_requeues_an_expired_lease(
+    stores: Persistence, tmp_path: Path, tick: Callable[[], None]
+) -> None:
     project, job = await _leased(stores, tmp_path, lease=timedelta(hours=-24))
     assert [v.subject for v in await stores.queue_reap_store.preview_leases()] == [str(job.id)]
+    tick()
     reaped = await stores.queue_reap_store.reap_leases()
 
     held = await stores.jobs.get(job.id)
     assert [v.subject for v in reaped] == [str(job.id)]
     assert held is not None and held.state is JobState.READY
+    assert held.updated_at > job.updated_at
     assert EventKind.QUEUE_REAPED in await _kinds(stores, project)
     assert [p for p, _ in await stores.queue_reap_store.ready_depths()] == [project.project_id]
 

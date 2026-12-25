@@ -145,7 +145,9 @@ class InMemoryProjectBudgetStore:
                 config.pop(change.field.value, None)
             else:
                 config[change.field.value] = change.new
-        settled = self._events.projects.write(replace(project, config=config))
+        settled = self._events.projects.write(
+            replace(project, config=config, updated_at=self._events.clock.now())
+        )
         for change in changes:
             await self._events.ledger.append(
                 BudgetCapDraftBuilder().build(settled, change, by=by, account=account, at=at)
@@ -206,7 +208,11 @@ class InMemoryProjectAbandonmentStore:
         jobs = self._unsettled(project_id)
         for job in jobs:
             self._queue.jobs[job.id] = replace(
-                job, state=JobState.CANCELLED, lease_owner=None, lease_expires_at=None
+                job,
+                state=JobState.CANCELLED,
+                lease_owner=None,
+                lease_expires_at=None,
+                updated_at=now,
             )
         settled = await self._events.projects.transition(
             project_id, expected=left, to=Phase.ABANDONED, guard=policy.guard
@@ -372,7 +378,9 @@ class InMemoryJobPriorityStore:
         }
 
     def _set(self, job_id: UUID, **changes: Any) -> None:
-        self._queue.jobs[job_id] = replace(self._queue.jobs[job_id], **changes)
+        self._queue.jobs[job_id] = replace(
+            self._queue.jobs[job_id], updated_at=self._queue.clock.now(), **changes
+        )
 
     def _clear(
         self, ids: tuple[UUID, ...], snapshot: Mapping[UUID, QueuedJob]

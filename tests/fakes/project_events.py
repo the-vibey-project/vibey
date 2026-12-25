@@ -24,11 +24,14 @@ class ProjectEvents:
     """The project table and the ledger the operations fakes share."""
 
     def __init__(
-        self, projects: InMemoryProjectRepository, ledger: InMemoryLedgerRepository
+        self,
+        projects: InMemoryProjectRepository,
+        ledger: InMemoryLedgerRepository,
+        clock: FakeClock,
     ) -> None:
         self.projects = projects
         self.ledger = ledger
-        self.clock = FakeClock()
+        self.clock = clock
 
     async def require(self, project_id: UUID) -> ProjectRecord:
         project = await self.projects.get(project_id)

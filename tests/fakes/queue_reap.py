@@ -58,6 +58,7 @@ class InMemoryQueueReapStore:
                     job,
                     state=JobState.READY,
                     lease_owner=None,
+                    updated_at=now,
                     lease_expires_at=None,
                     run_after=max(job.run_after, now),
                 )
@@ -66,6 +67,7 @@ class InMemoryQueueReapStore:
                     job,
                     state=JobState.AWAITING_HUMAN,
                     lease_owner=None,
+                    updated_at=now,
                     lease_expires_at=None,
                     attempts=max(job.attempts - 1, 0),
                 )

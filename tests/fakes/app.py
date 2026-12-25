@@ -36,6 +36,7 @@ from tests.fakes.queue import (
     InMemoryQueueStore,
 )
 from tests.fakes.queue_reap import InMemoryQueueReapStore
+from tests.fakes.system import FakeClock
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
 )
@@ -54,13 +55,15 @@ from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerG
 class InMemoryResourcesFactory:
     """Implements `ResourcesFactoryInterface`: one persistence, kept for the factory's life."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: FakeClock | None = None) -> None:
+        self.clock = clock or FakeClock()
+        """The one clock every store stamps its rows with."""
         self._persistence: Persistence | None = None
 
     @classmethod
     def wired(cls) -> Persistence:
         """A fresh persistence outside any app, for a test of one store."""
-        return cls._wire(RecordingNotificationSink(), ReapThresholds())
+        return cls._wire(RecordingNotificationSink(), ReapThresholds(), FakeClock())
 
     @property
     def persistence(self) -> Persistence:
@@ -79,20 +82,24 @@ class InMemoryResourcesFactory:
         if url is not None and not url.startswith("memory:"):
             raise ValueError(f"this factory keeps everything in memory; it cannot open {url!r}")
         if self._persistence is None:
-            self._persistence = self._wire(notifications, reap_thresholds)
+            self._persistence = self._wire(notifications, reap_thresholds, self.clock)
         yield self._persistence
 
     @staticmethod
     def _wire(
-        notifications: NotificationSinkInterface, reap_thresholds: ReapThresholds
+        notifications: NotificationSinkInterface,
+        reap_thresholds: ReapThresholds,
+        clock: FakeClock,
     ) -> Persistence:
         notifier = InMemoryJobReadyNotifier()
-        queue = InMemoryQueueStore(on_ready=notifier.notify)
+        queue = InMemoryQueueStore(clock=clock, on_ready=notifier.notify)
         ledger = InMemoryLedgerRepository(projects=None)
-        projects = InMemoryProjectRepository(ledger=ledger, notifications=notifications)
+        projects = InMemoryProjectRepository(
+            clock=clock, ledger=ledger, notifications=notifications
+        )
         jobs = FakeJobRepository(store=queue)
         gates = FakeHumanGateRepository(store=queue)
-        events = ProjectEvents(projects, ledger)
+        events = ProjectEvents(projects, ledger, clock)
         return Persistence(
             projects=projects,
             jobs=jobs,
