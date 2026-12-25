@@ -20,13 +20,14 @@ import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.application.test_build_implement_handler import (
-    FakeProvisioner,
-    FakeWorktrees,
     FixedClock,
     _RecordingWindDown,
     _wind_down_script,
 )
-from tests.application.test_build_implement_inputs import _World as _InputsWorld
+from tests.application.test_build_implement_inputs import (
+    _World as _InputsWorld,
+)
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.prepared_capabilities import PreparedCapabilities
 from vibey.application.engine.contracts.prune_report import PruneReport
@@ -165,8 +166,8 @@ class _Harness:
         engine.log = self.log  # type: ignore[attr-defined]
         self.engine = engine
         self.handler = BuildImplementHandler(
-            worktrees=FakeWorktrees(tmp_path / "worktrees"),
-            provisioner=FakeProvisioner(),
+            worktrees=InMemoryWorktrees(tmp_path / "worktrees"),
+            provisioner=RecordingProvisioner(),
             engine=engine,
             ledger=self.ledger,
             jobs=FakeJobRepository(),
@@ -346,8 +347,8 @@ async def test_without_a_capability_service_a_claudeloop_run_is_as_before(
     engine = _Engine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine")
     engine.log = []
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path / "worktrees"),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path / "worktrees"),
+        provisioner=RecordingProvisioner(),
         engine=engine,
         ledger=_Ledger([]),
         jobs=FakeJobRepository(),

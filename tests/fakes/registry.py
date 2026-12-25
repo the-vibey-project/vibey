@@ -14,6 +14,14 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 
+from tests.fakes.build import (
+    InMemoryIntegrationBranch,
+    InMemoryIntegrationLock,
+    InMemoryWorktrees,
+    RecordingProvisioner,
+    ScriptedGateRunner,
+    ScriptedSkillsContext,
+)
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
@@ -69,10 +77,20 @@ from tests.fakes.surface_records import (
 )
 from tests.fakes.system import FakeClock
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
+from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.budget_source_interface import (
+    BudgetSourceInterface,
+)
 from vibey.application.engine.services.interfaces.build_ledger_interface import (
     BuildLedgerInterface,
+)
+from vibey.application.engine.services.interfaces.build_provisioner_interface import (
+    BuildProvisionerInterface,
+)
+from vibey.application.engine.services.interfaces.build_worktrees_interface import (
+    BuildWorktreesInterface,
 )
 from vibey.application.engine.services.interfaces.bus_inspector_port_interface import (
     BusInspectorPortInterface,
@@ -124,11 +142,20 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
     EngineProviderInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.gate_runner_interface import (
+    GateRunnerInterface,
+)
 from vibey.application.engine.services.interfaces.handoff_store_interface import (
     HandoffStoreInterface,
 )
 from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
     HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.integration_branch_interface import (
+    IntegrationBranchInterface,
+)
+from vibey.application.engine.services.interfaces.integration_lock_interface import (
+    IntegrationLockInterface,
 )
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
@@ -192,6 +219,9 @@ from vibey.application.engine.services.interfaces.run_feasibility_evaluator_inte
 )
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
+from vibey.application.engine.services.interfaces.skills_context_compiler_interface import (
+    SkillsContextCompilerInterface,
+)
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.application.engine.services.interfaces.spec_synthesizer_interface import (
     SpecSynthesizerInterface,
@@ -205,6 +235,13 @@ from vibey.application.engine.services.interfaces.telemetry_span_interface impor
 from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
     TelemetryTracerInterface,
 )
+from vibey.application.engine.services.interfaces.verify_worktrees_interface import (
+    VerifyWorktreesInterface,
+)
+from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
+    WorkPlanProducerInterface,
+)
+from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
@@ -380,6 +417,9 @@ from vibey.infrastructure.engine.services.queued_sms import QueuedSms
 from vibey.infrastructure.engine.services.queued_tracker import QueuedTracker
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
+    ScriptedWorkPlanProducer,
+)
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
     SurfaceDeadLetterReconciler,
@@ -761,6 +801,28 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=SpecSynthesizerInterface,
         build=partial(ScriptedSpecSynthesizer, DesignSpec("", (), (), (), (), "")),
     ),
+    FakeRegistration(
+        port=BudgetSourceInterface,
+        build=partial(LedgerBudgetSource, InMemoryLedgerRepository(None)),
+    ),
+    FakeRegistration(port=BuildProvisionerInterface, build=RecordingProvisioner),
+    FakeRegistration(
+        port=BuildWorktreesInterface, build=partial(InMemoryWorktrees, Path("worktrees"))
+    ),
+    FakeRegistration(
+        port=VerifyWorktreesInterface, build=partial(InMemoryWorktrees, Path("worktrees"))
+    ),
+    FakeRegistration(port=GateRunnerInterface, build=ScriptedGateRunner),
+    FakeRegistration(
+        port=IntegrationBranchInterface,
+        build=partial(InMemoryIntegrationBranch, Path("worktrees")),
+    ),
+    FakeRegistration(port=IntegrationLockInterface, build=InMemoryIntegrationLock),
+    FakeRegistration(
+        port=SkillsContextCompilerInterface,
+        build=partial(ScriptedSkillsContext, SkillsContextResult("off", "ok", "", {})),
+    ),
+    FakeRegistration(port=WorkPlanProducerInterface, build=ScriptedWorkPlanProducer),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -1051,10 +1113,7 @@ PENDING: Mapping[str, str] = {
     "engine.AutomatedReviewRunnerInterface": "fakes-review-visual",
     "engine.BootstrapLockInterface": "fakes-root-stragglers",
     "engine.BriefProducerInterface": "fakes-root-stragglers",
-    "engine.BudgetSourceInterface": "fakes-build",
     "engine.BuildCheckpointInterface": "fakes-root-stragglers",
-    "engine.BuildProvisionerInterface": "fakes-build",
-    "engine.BuildWorktreesInterface": "fakes-build",
     "engine.CallerIdentityInterface": "fakes-root-stragglers",
     "engine.CheckoutLocatorInterface": "fakes-root-stragglers",
     "engine.CheckoutViewInterface": "fakes-root-stragglers",
@@ -1070,14 +1129,11 @@ PENDING: Mapping[str, str] = {
     "engine.FailoverEventStoreInterface": "fakes-root-stragglers",
     "engine.GateLookupInterface": "fakes-root-stragglers",
     "engine.GateNoticeStoreInterface": "fakes-root-stragglers",
-    "engine.GateRunnerInterface": "fakes-build",
     "engine.HostConnectorInterface": "fakes-root-stragglers",
     "engine.HubDocumentsInterface": "fakes-root-stragglers",
     "engine.HubLocatorInterface": "fakes-root-stragglers",
     "engine.HubProbesInterface": "fakes-root-stragglers",
     "engine.InputStoreInterface": "fakes-root-stragglers",
-    "engine.IntegrationBranchInterface": "fakes-build",
-    "engine.IntegrationLockInterface": "fakes-build",
     "engine.JobFailureHistoryInterface": "fakes-root-stragglers",
     "engine.JobPriorityStoreInterface": "fakes-root-stragglers",
     "engine.LedgerRangeReaderInterface": "fakes-root-stragglers",
@@ -1118,20 +1174,17 @@ PENDING: Mapping[str, str] = {
     "engine.SessionPrincipalRegistryInterface": "fakes-root-stragglers",
     "engine.SessionTokenFilesInterface": "fakes-root-stragglers",
     "engine.SessionTokenSourceInterface": "fakes-root-stragglers",
-    "engine.SkillsContextCompilerInterface": "fakes-build",
     "engine.StateCipherInterface": "fakes-root-stragglers",
     "engine.StateRemoteInterface": "fakes-root-stragglers",
     "engine.StateStoreInterface": "fakes-root-stragglers",
     "engine.TrustedTableReaderInterface": "fakes-root-stragglers",
     "engine.UltraControlStoreInterface": "fakes-root-stragglers",
-    "engine.VerifyWorktreesInterface": "fakes-build",
     "engine.VibeySkillsContextCompilerInterface": "fakes-root-stragglers",
     "engine.VisualInventoryProducerInterface": "fakes-review-visual",
     "engine.VisualInventoryRepositoryInterface": "fakes-review-visual",
     "engine.WebAuditPortInterface": "fakes-root-stragglers",
     "engine.WebFetchPortInterface": "fakes-root-stragglers",
     "engine.WebSearchPortInterface": "fakes-root-stragglers",
-    "engine.WorkPlanProducerInterface": "fakes-build",
     "qwenloop.ClockInterface": "fakes-tenant-qwen-1",
     "qwenloop.HostPlatformInterface": "fakes-tenant-qwen-1",
     "qwenloop.InferenceServerInterface": "fakes-tenant-qwen-1",

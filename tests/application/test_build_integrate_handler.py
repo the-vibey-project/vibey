@@ -5,7 +5,11 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.contracts.engine_event import EngineEvent
+from tests.fakes.build import InMemoryIntegrationBranch, InMemoryIntegrationLock, ScriptedGateRunner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.merge_outcome import MergeOutcome
@@ -14,6 +18,7 @@ from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
+from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import Job
 
 
@@ -22,43 +27,17 @@ class FixedClock:
         return datetime(2026, 8, 14, tzinfo=UTC)
 
 
-class FakeIntegration:
-    def __init__(self, *, merge_outcome: MergeOutcome, path: Path) -> None:
-        self._merge_outcome = merge_outcome
-        self._path = path
-        self.merged: list[str] = []
-
-    async def ensure(self) -> Path:
-        return self._path
-
-    async def merge_item(self, item_id: str) -> MergeOutcome:
-        self.merged.append(item_id)
-        return self._merge_outcome
+def _projects(project_id: UUID, phase: Phase) -> InMemoryProjectRepository:
+    now = FixedClock().now()
+    record = ProjectRecord(project_id, "p", Path("."), phase, 1, 3, {}, now, now)
+    return InMemoryProjectRepository(stored=[record])
 
 
-class FakeGateRunner:
-    def __init__(self, *, returncode: int = 0, stderr: str = "") -> None:
-        self.returncode = returncode
-        self.stderr = stderr
-        self.calls: list[tuple[str, ...]] = []
-
-    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
-        self.calls.append(argv)
-        return GateResult(self.returncode, "", self.stderr)
-
-
-class FakeLedger:
-    def __init__(self) -> None:
-        self.recorded: list[EngineEvent] = []
-        self.correlation_ids: list[UUID] = []
-        self.causation_ids: list[UUID | None] = []
-
-    async def record(  # type: ignore[no-untyped-def]
-        self, *, project_id, cycle, job_id, engine_id, correlation_id, event, causation_id=None
-    ):
-        self.recorded.append(event)
-        self.correlation_ids.append(correlation_id)
-        self.causation_ids.append(causation_id)
+def _echoing(*commands: str) -> ScriptedGateRunner:
+    """Gates that pass, each saying which command it was."""
+    return ScriptedGateRunner(
+        {tuple(c.split()): GateResult(0, f"{c}: 3 passed", "") for c in commands}
+    )
 
 
 def _job(**overrides: object):  # type: ignore[no-untyped-def]
@@ -72,12 +51,12 @@ def _job(**overrides: object):  # type: ignore[no-untyped-def]
 
 
 async def test_successful_integrate_merges_and_runs_gates(tmp_path: Path) -> None:
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
-    gates = FakeGateRunner()
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    gates = ScriptedGateRunner()
     handler = BuildIntegrateHandler(
         integration=integration,
         gates=gates,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -87,14 +66,7 @@ async def test_successful_integrate_merges_and_runs_gates(tmp_path: Path) -> Non
     assert isinstance(outcome, Success)
     assert outcome.result == {"work_item_id": "item-1"}
     assert integration.merged == ["item-1"]
-    assert gates.calls == [("true",)]
-
-
-class ForeignIntegration(FakeIntegration):
-    """An integration whose item branch another project created."""
-
-    async def merge_item(self, item_id: str) -> MergeOutcome:
-        raise ForeignBranchRefused(f"vibey/x/1/{item_id}", "p", "it records project q")
+    assert gates.argvs == [("true",)]
 
 
 async def test_a_foreign_branch_parks_for_a_person_at_once_and_merges_nothing(
@@ -102,15 +74,15 @@ async def test_a_foreign_branch_parks_for_a_person_at_once_and_merges_nothing(
 ) -> None:
     """No retry changes whose a branch is: the job parks with the precise reason instead of
     burning its attempts, and nothing is merged, gated, or recorded as a finding."""
-    gates = FakeGateRunner()
-    ledger = FakeLedger()
+    gates = ScriptedGateRunner()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
-        integration=ForeignIntegration(
-            merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path
+        integration=InMemoryIntegrationBranch(
+            tmp_path, refuse=ForeignBranchRefused("vibey/x/1/item-1", "p", "it records project q")
         ),
         gates=gates,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -121,17 +93,17 @@ async def test_a_foreign_branch_parks_for_a_person_at_once_and_merges_nothing(
     assert outcome.request.kind == Job.FOREIGN_BRANCH_GATE_KIND
     assert "refusing branch 'vibey/x/1/item-1'" in outcome.request.prompt
     assert "it records project q" in outcome.request.prompt
-    assert gates.calls == []
-    assert ledger.recorded == []
+    assert gates.argvs == []
+    assert not ledger.events
     assert jobs._jobs == {}
 
 
 async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> None:
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
     handler = BuildIntegrateHandler(
         integration=integration,
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -149,15 +121,15 @@ async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> No
 async def test_merge_conflict_raises_a_finding_and_repairs_without_failing_other_items(
     tmp_path: Path,
 ) -> None:
-    integration = FakeIntegration(
-        merge_outcome=MergeOutcome(ok=False, detail="CONFLICT in src/foo.py"), path=tmp_path
+    integration = InMemoryIntegrationBranch(
+        tmp_path, default=MergeOutcome(ok=False, detail="CONFLICT in src/foo.py")
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
         integration=integration,
-        gates=FakeGateRunner(),
-        ledger=ledger,
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -170,8 +142,8 @@ async def test_merge_conflict_raises_a_finding_and_repairs_without_failing_other
     assert "merge conflict" in outcome.detail
     assert "CONFLICT in src/foo.py" in outcome.detail
 
-    assert len(ledger.recorded) == 1
-    finding = ledger.recorded[0]
+    assert len(ledger.events) == 1
+    finding = ledger.events[0]
     assert finding.kind == "FindingRaised"
     assert finding.payload["severity"] == "high"
     assert "CONFLICT in src/foo.py" in str(finding.payload["text"])
@@ -184,12 +156,16 @@ async def test_merge_conflict_raises_a_finding_and_repairs_without_failing_other
 
 
 async def test_gate_failure_after_merge_raises_a_finding_and_repairs(tmp_path: Path) -> None:
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
-    gates = FakeGateRunner(returncode=1, stderr="integration test failed")
-    ledger = FakeLedger()
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    gates = ScriptedGateRunner(default=GateResult(1, "", "integration test failed"))
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
-        integration=integration, gates=gates, ledger=ledger, jobs=jobs, clock=FixedClock()
+        integration=integration,
+        gates=gates,
+        ledger=LedgerViews.build(ledger),
+        jobs=jobs,
+        clock=FixedClock(),
     )
 
     job = _job()
@@ -198,54 +174,22 @@ async def test_gate_failure_after_merge_raises_a_finding_and_repairs(tmp_path: P
     assert isinstance(outcome, Failure)
     assert outcome.failure_class is FailureClass.WORK
     assert "gate failed after merging" in outcome.detail
-    assert len(ledger.recorded) == 1
-    assert ledger.recorded[0].kind == "FindingRaised"
+    assert len(ledger.events) == 1
+    assert ledger.events[0].kind == "FindingRaised"
 
     repair = await jobs.claim(job.project_id, owner="t", lease=timedelta(seconds=5))
     assert repair is not None
     assert repair.kind == "build.implement"
 
 
-class FakeTransitioner:
-    def __init__(self, *, raises: bool = False) -> None:
-        self.calls: list[tuple[object, object]] = []
-        self._raises = raises
-
-    async def transition(self, project_id, *, expected, to, cycle=None):  # type: ignore[no-untyped-def]
-        self.calls.append((expected, to))
-        if self._raises:
-            raise ValueError("not in expected phase")
-
-
 async def test_last_integrate_transitions_to_review_and_enqueues_demo(tmp_path: Path) -> None:
-    jobs = FakeJobRepository()
-    projects = FakeTransitioner()
-    handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(True, ""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
-        jobs=jobs,
-        clock=FixedClock(),
-        projects=projects,
-    )
-
-    outcome = await handler.handle(_job())
-
-    assert isinstance(outcome, Success)
-    assert projects.calls == [("build", "review")]
-    demo_jobs = [j for j in jobs._jobs.values() if j.kind == "review.demo"]
-    assert len(demo_jobs) == 1
-
-
-async def test_integrate_with_unsettled_siblings_does_not_enter_review(tmp_path: Path) -> None:
     job = _job()
-    sibling = replace(make_job(job.project_id), kind="build.implement")
-    jobs = FakeJobRepository([sibling])
-    projects = FakeTransitioner()
+    jobs = FakeJobRepository()
+    projects = _projects(job.project_id, Phase.BUILD)
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(True, ""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(True, "")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         projects=projects,
@@ -254,25 +198,48 @@ async def test_integrate_with_unsettled_siblings_does_not_enter_review(tmp_path:
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert projects.calls == []
+    assert (await projects.get(job.project_id)).phase is Phase.REVIEW
+    demo_jobs = [j for j in jobs._jobs.values() if j.kind == "review.demo"]
+    assert len(demo_jobs) == 1
+
+
+async def test_integrate_with_unsettled_siblings_does_not_enter_review(tmp_path: Path) -> None:
+    job = _job()
+    sibling = replace(make_job(job.project_id), kind="build.implement")
+    jobs = FakeJobRepository([sibling])
+    projects = _projects(job.project_id, Phase.BUILD)
+    handler = BuildIntegrateHandler(
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(True, "")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        projects=projects,
+    )
+
+    outcome = await handler.handle(job)
+
+    assert isinstance(outcome, Success)
+    assert (await projects.get(job.project_id)).phase is Phase.BUILD
     assert not any(j.kind == "review.demo" for j in jobs._jobs.values())
 
 
 async def test_integrate_review_bridge_tolerates_cas_miss(tmp_path: Path) -> None:
     """A replay whose transition already happened must still (idempotently)
     enqueue review.demo and settle as success -- never poison the job."""
+    job = _job()
     jobs = FakeJobRepository()
-    projects = FakeTransitioner(raises=True)
+    projects = _projects(job.project_id, Phase.REVIEW)
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(True, ""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(True, "")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         projects=projects,
     )
 
-    outcome = await handler.handle(_job())
+    outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
     assert any(j.kind == "review.demo" for j in jobs._jobs.values())
@@ -281,49 +248,38 @@ async def test_integrate_review_bridge_tolerates_cas_miss(tmp_path: Path) -> Non
 # ── the integration lock ─────────────────────────────────────────────────────
 
 
-class FakeIntegrationLock:
-    def __init__(self, *, available: bool = True) -> None:
-        self.available = available
-        self.calls: list[str] = []
-
-    async def try_acquire(self, project_id, cycle):  # type: ignore[no-untyped-def]
-        self.calls.append("try_acquire")
-        return self.available
-
-    async def release(self, project_id, cycle):  # type: ignore[no-untyped-def]
-        self.calls.append("release")
-
-
 async def test_lock_contention_defers_instead_of_merging(tmp_path: Path) -> None:
     from vibey.application.engine.models.defer import Defer
 
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
-    lock = FakeIntegrationLock(available=False)
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    lock = InMemoryIntegrationLock()
+    job = _job()
+    lock.contend(job.project_id, job.cycle)
     handler = BuildIntegrateHandler(
         integration=integration,
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         lock=lock,  # type: ignore[arg-type]
     )
 
-    outcome = await handler.handle(_job())
+    outcome = await handler.handle(job)
 
     assert isinstance(outcome, Defer)
     assert outcome.retry_at == FixedClock().now() + timedelta(seconds=30)
     assert "held by another worker" in outcome.detail
     assert integration.merged == []
-    assert lock.calls == ["try_acquire"]
+    assert lock.acquired == [] and lock.released == []
 
 
 async def test_lock_is_released_after_a_successful_merge(tmp_path: Path) -> None:
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path)
-    lock = FakeIntegrationLock()
+    integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
+    lock = InMemoryIntegrationLock()
     handler = BuildIntegrateHandler(
         integration=integration,
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         lock=lock,  # type: ignore[arg-type]
@@ -332,18 +288,18 @@ async def test_lock_is_released_after_a_successful_merge(tmp_path: Path) -> None
     outcome = await handler.handle(_job())
 
     assert isinstance(outcome, Success)
-    assert lock.calls == ["try_acquire", "release"]
+    assert len(lock.released) == 1 and lock.acquired == lock.released
 
 
 async def test_lock_is_released_even_when_the_merge_conflicts(tmp_path: Path) -> None:
-    integration = FakeIntegration(
-        merge_outcome=MergeOutcome(ok=False, detail="conflict in app.py"), path=tmp_path
+    integration = InMemoryIntegrationBranch(
+        tmp_path, default=MergeOutcome(ok=False, detail="conflict in app.py")
     )
-    lock = FakeIntegrationLock()
+    lock = InMemoryIntegrationLock()
     handler = BuildIntegrateHandler(
         integration=integration,
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         lock=lock,  # type: ignore[arg-type]
@@ -352,15 +308,15 @@ async def test_lock_is_released_even_when_the_merge_conflicts(tmp_path: Path) ->
     outcome = await handler.handle(_job())
 
     assert isinstance(outcome, Failure)
-    assert lock.calls == ["try_acquire", "release"]
+    assert len(lock.released) == 1 and lock.acquired == lock.released
 
 
 async def test_kind_and_item_guards_never_touch_the_lock(tmp_path: Path) -> None:
-    lock = FakeIntegrationLock()
+    lock = InMemoryIntegrationLock()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         lock=lock,  # type: ignore[arg-type]
@@ -369,7 +325,7 @@ async def test_kind_and_item_guards_never_touch_the_lock(tmp_path: Path) -> None
     await handler.handle(replace(make_job(uuid4()), kind="build.verify"))
     await handler.handle(replace(make_job(uuid4()), kind="build.integrate", work_item_id=None))
 
-    assert lock.calls == []
+    assert lock.acquired == []
 
 
 async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Path) -> None:
@@ -418,11 +374,11 @@ async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Pat
         _event(EventKind.FINDING_RAISED, "f_integrate_item-1_44444444", cycle=2),
         _event(EventKind.DECISION_RECORDED, "f_integrate_item-1_55555555"),
     ]
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=ledger,
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         ledger_reader=_Reader(events),  # type: ignore[arg-type]
@@ -431,7 +387,7 @@ async def test_success_resolves_this_items_open_integrate_findings(tmp_path: Pat
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    resolutions = [e for e in ledger.recorded if e.kind == "FindingResolved"]
+    resolutions = [e for e in ledger.events if e.kind == "FindingResolved"]
     assert [e.payload["finding_id"] for e in resolutions] == ["f_integrate_item-1_22222222"]
     assert "integrates cleanly" in str(resolutions[0].payload["resolution"])
 
@@ -476,12 +432,11 @@ class _EventReader:
 
 def _repairing_handler(tmp_path: Path, *, merge_ok: bool, events, jobs=None, ledger=None):  # type: ignore[no-untyped-def]
     return BuildIntegrateHandler(
-        integration=FakeIntegration(
-            merge_outcome=MergeOutcome(ok=merge_ok, detail="conflict in greet.py"),
-            path=tmp_path,
+        integration=InMemoryIntegrationBranch(
+            tmp_path, default=MergeOutcome(ok=merge_ok, detail="conflict in greet.py")
         ),
-        gates=FakeGateRunner(),
-        ledger=ledger if ledger is not None else FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(ledger if ledger is not None else InMemoryLedgerRepository(None)),
         jobs=jobs if jobs is not None else FakeJobRepository(),
         clock=FixedClock(),
         ledger_reader=_EventReader(events),  # type: ignore[arg-type]
@@ -495,7 +450,7 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
     storm of paid sessions."""
     from vibey.application.engine.models.defer import Defer
 
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = _repairing_handler(tmp_path, merge_ok=False, events=[], jobs=jobs, ledger=ledger)
 
@@ -504,7 +459,7 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
 
     assert isinstance(outcome, Defer)
     assert "repair enqueued" in outcome.detail
-    (raised,) = [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    (raised,) = [e for e in ledger.events if e.kind == "FindingRaised"]
     finding_id = str(raised.payload["finding_id"])
     repair = next(iter(jobs._jobs.values()))
     assert repair.kind == "build.implement"
@@ -532,7 +487,7 @@ async def test_integrate_failure_with_repair_in_flight_only_defers(tmp_path: Pat
             EventKind.DECISION_RECORDED, "f_integrate_item-1_dddd4444", cycle=job.cycle
         ),
     ]
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = _repairing_handler(tmp_path, merge_ok=False, events=events, jobs=jobs, ledger=ledger)
 
@@ -540,7 +495,7 @@ async def test_integrate_failure_with_repair_in_flight_only_defers(tmp_path: Pat
 
     assert isinstance(outcome, Defer)
     assert "in flight" in outcome.detail
-    assert ledger.recorded == []
+    assert not ledger.events
     assert jobs._jobs == {}
 
 
@@ -567,9 +522,9 @@ async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Pat
 
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr="tests exploded"),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "tests exploded")),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         ledger_reader=_EventReader([]),  # type: ignore[arg-type]
@@ -589,11 +544,11 @@ async def test_without_a_ledger_reader_the_original_failure_path_stands(
 ) -> None:
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(
-            merge_outcome=MergeOutcome(ok=False, detail="conflict"), path=tmp_path
+        integration=InMemoryIntegrationBranch(
+            tmp_path, default=MergeOutcome(ok=False, detail="conflict")
         ),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -622,11 +577,11 @@ async def test_an_answered_gate_grants_integrate_repair_rounds_too(tmp_path: Pat
 
     def _handler():  # type: ignore[no-untyped-def]
         return BuildIntegrateHandler(
-            integration=FakeIntegration(
-                merge_outcome=MergeOutcome(ok=False, detail="conflict"), path=tmp_path
+            integration=InMemoryIntegrationBranch(
+                tmp_path, default=MergeOutcome(ok=False, detail="conflict")
             ),
-            gates=FakeGateRunner(),
-            ledger=FakeLedger(),
+            gates=ScriptedGateRunner(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
             ledger_reader=_EventReader(history),  # type: ignore[arg-type]
@@ -653,20 +608,15 @@ async def test_an_answered_gate_grants_integrate_repair_rounds_too(tmp_path: Pat
 # ── the evidence REVIEW shows (sub-doctrine 10.f) ───────────────────────────
 
 
-class _OutputGateRunner:
-    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
-        return GateResult(0, f"{' '.join(argv)}: 3 passed", "")
-
-
 async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_path: Path) -> None:
     from vibey.domain.engine.models.item_evidence import ItemEvidence
     from vibey.domain.engine.services.integration_evidence import IntegrationEvidence
 
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=_OutputGateRunner(),
-        ledger=ledger,
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=_echoing("pytest tests/", "ruff check ."),
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -675,7 +625,7 @@ async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_pat
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    (artifact,) = [e for e in ledger.recorded if e.kind == "ArtifactProduced"]
+    (artifact,) = [e for e in ledger.events if e.kind == "ArtifactProduced"]
     assert artifact.payload["artifact_type"] == IntegrationEvidence.GATE_RESULTS_ARTIFACT_TYPE
     item = ItemEvidence.from_payload(artifact.payload)
     assert item is not None
@@ -691,12 +641,12 @@ async def test_an_integrate_with_no_commands_records_the_item_unmeasured(tmp_pat
     """No verification command is not a pass: REVIEW must be able to see the gap."""
     from vibey.domain.engine.models.item_evidence import ItemEvidence
 
-    ledger = FakeLedger()
-    gates = FakeGateRunner()
+    ledger = InMemoryLedgerRepository(None)
+    gates = ScriptedGateRunner()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
         gates=gates,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -704,8 +654,8 @@ async def test_an_integrate_with_no_commands_records_the_item_unmeasured(tmp_pat
     outcome = await handler.handle(_job(payload={}))
 
     assert isinstance(outcome, Success)
-    assert gates.calls == []
-    (artifact,) = [e for e in ledger.recorded if e.kind == "ArtifactProduced"]
+    assert gates.argvs == []
+    (artifact,) = [e for e in ledger.events if e.kind == "ArtifactProduced"]
     item = ItemEvidence.from_payload(artifact.payload)
     assert item is not None
     assert not item.measured
@@ -713,18 +663,18 @@ async def test_an_integrate_with_no_commands_records_the_item_unmeasured(tmp_pat
 
 async def test_a_failing_gate_records_no_evidence(tmp_path: Path) -> None:
     """Only a clean integration is evidence; a failure is a finding and a repair."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr="boom"),
-        ledger=ledger,
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "boom")),
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
 
     await handler.handle(_job())
 
-    assert [e for e in ledger.recorded if e.kind == "ArtifactProduced"] == []
+    assert [e for e in ledger.events if e.kind == "ArtifactProduced"] == []
 
 
 # ── retiring an integrated item's worktree (disk grew without bound) ────────
@@ -745,9 +695,9 @@ async def test_a_cleanly_integrated_items_worktree_is_retired(tmp_path: Path) ->
     """Every work item kept a full checkout forever; nothing ever removed one."""
     worktrees = _Worktrees()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         worktrees=worktrees,
@@ -763,11 +713,9 @@ async def test_a_cleanly_integrated_items_worktree_is_retired(tmp_path: Path) ->
 async def test_a_failed_integration_keeps_the_worktree_for_its_repair(tmp_path: Path) -> None:
     worktrees = _Worktrees()
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(
-            merge_outcome=MergeOutcome(ok=False, detail="x"), path=tmp_path
-        ),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=False, detail="x")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         worktrees=worktrees,
@@ -784,9 +732,9 @@ async def test_a_worktree_that_cannot_be_removed_never_fails_the_integration(
     """Housekeeping must not send a clean integration round the retry ladder -- and
     must not fail silently either: the job's result says what happened."""
     handler = BuildIntegrateHandler(
-        integration=FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=tmp_path),
-        gates=FakeGateRunner(),
-        ledger=FakeLedger(),
+        integration=InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail="")),
+        gates=ScriptedGateRunner(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         worktrees=_Worktrees(fails=True),
@@ -813,9 +761,9 @@ def _integrate_raised(cycle: int, finding_id: str, text: str, *, at=None):  # ty
 
 async def _recorded_failure(tmp_path: Path) -> str:
     """The text this handler records for a failed integration, so the tests need not guess it."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     await _repairing_handler(tmp_path, merge_ok=False, events=[], ledger=ledger).handle(_job())
-    (raised,) = [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    (raised,) = [e for e in ledger.events if e.kind == "FindingRaised"]
     return str(raised.payload["text"])
 
 
@@ -835,7 +783,7 @@ async def test_an_integration_two_repairs_left_failing_the_same_way_parks(tmp_pa
 
     job = _job()
     text = await _recorded_failure(tmp_path)
-    ledger, jobs = FakeLedger(), FakeJobRepository()
+    ledger, jobs = InMemoryLedgerRepository(None), FakeJobRepository()
     handler = _repairing_handler(
         tmp_path, merge_ok=False, events=_unchanged(job, text), jobs=jobs, ledger=ledger
     )
@@ -846,7 +794,7 @@ async def test_an_integration_two_repairs_left_failing_the_same_way_parks(tmp_pa
     assert outcome.request.kind == "repair_not_converging"
     assert "failed integration the same way 3 times running" in outcome.request.prompt
     assert "conflict in greet.py" in outcome.request.prompt
-    assert not [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    assert not [e for e in ledger.events if e.kind == "FindingRaised"]
     assert jobs._jobs == {}
 
 
@@ -882,11 +830,11 @@ async def test_an_answer_resets_the_integration_count_too(tmp_path: Path) -> Non
 
     def handler():  # type: ignore[no-untyped-def]
         return BuildIntegrateHandler(
-            integration=FakeIntegration(
-                merge_outcome=MergeOutcome(ok=False, detail="conflict in greet.py"), path=tmp_path
+            integration=InMemoryIntegrationBranch(
+                tmp_path, default=MergeOutcome(ok=False, detail="conflict in greet.py")
             ),
-            gates=FakeGateRunner(),
-            ledger=FakeLedger(),
+            gates=ScriptedGateRunner(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
             ledger_reader=_EventReader(history),  # type: ignore[arg-type]

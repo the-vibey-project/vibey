@@ -10,12 +10,12 @@ from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased
 from tests.application.test_build_implement_handler import (
-    FakeLedger,
-    FakeProvisioner,
-    FakeWorktrees,
     FixedClock,
     _job,
 )
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
@@ -100,17 +100,17 @@ def _handler(
     reader: EventsReader | None,
     budget: BudgetLedger | None = CAPPED,
     checkpoint: FakeCheckpoint | None = None,
-) -> tuple[BuildImplementHandler, RecordingEngine, FakeLedger, FakeJobRepository]:
+) -> tuple[BuildImplementHandler, RecordingEngine, InMemoryLedgerRepository, FakeJobRepository]:
     engine = RecordingEngine(
         descriptor=ClaudeloopLocalDescriptors.QWENLOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
         budget_source=FixedBudget(budget) if budget is not None else None,
@@ -131,7 +131,7 @@ async def test_an_active_run_passes_at_ultra_past_the_ladder_and_enqueues_the_ne
 
     assert isinstance(outcome, Success)
     assert engine.efforts == [Effort.ULTRA]
-    passes = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    passes = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert len(passes) == 1 and passes[0].payload["pass"] == 2
     kinds = [job.kind for job in jobs._jobs.values()]
     assert kinds == ["build.verify", "build.implement"]
@@ -176,7 +176,7 @@ async def test_no_budget_source_is_uncapped_so_it_needs_the_declaration(tmp_path
 async def test_a_first_pass_after_start_is_pass_one(tmp_path: Path) -> None:
     handler, _, ledger, jobs = _handler(tmp_path, EventsReader(STARTED))
     await handle_leased(handler, _job(payload={"title": "t"}))
-    passes = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    passes = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert passes[0].payload["pass"] == 1
     assert list(jobs._jobs.values())[-1].payload[Ultra.ULTRA_PAYLOAD_KEY] == 2
 
@@ -187,7 +187,7 @@ async def test_without_a_run_the_ladder_decides_as_before(tmp_path: Path) -> Non
     assert isinstance(outcome, Success) and "verify_job_id" not in outcome.result
     assert engine.efforts == [Effort.LOW]
     assert [job.kind for job in jobs._jobs.values()] == ["build.verify"]
-    assert not any(e.kind == EventKind.ULTRA_PASS_COMPLETED.value for e in ledger.recorded)
+    assert not any(e.kind == EventKind.ULTRA_PASS_COMPLETED.value for e in ledger.events)
 
 
 async def test_an_ultra_pass_skips_forced_rotation(tmp_path: Path) -> None:
@@ -205,10 +205,10 @@ async def test_a_failed_pass_enqueues_no_next_pass(tmp_path: Path) -> None:
     )
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         budget_source=FixedBudget(CAPPED),
@@ -240,5 +240,5 @@ async def test_done_is_a_checkpoint_committed_before_the_next_pass(tmp_path: Pat
     handler, _, ledger, _ = _handler(tmp_path, EventsReader(STARTED), checkpoint=checkpoint)
     await handle_leased(handler, _job(payload={Ultra.ULTRA_PAYLOAD_KEY: 4}))
     assert checkpoint.commits == [(tmp_path / "item-1", "chore(ultra): pass 4 of item-1")]
-    [done] = [e for e in ledger.recorded if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
+    [done] = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert done.payload["commit"] == "c0ffee"
