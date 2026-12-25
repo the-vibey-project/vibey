@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
+import asyncpg
 import pytest
 import structlog
 from sqlalchemy import select
@@ -21,6 +22,7 @@ from tests.application.fakes import (
     InMemoryJobWakeupOpener,
     make_job,
 )
+from tests.db_roles import TestDatabaseRoles
 from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
@@ -153,7 +155,25 @@ async def test_postgres_factory_says_when_no_pool_was_made() -> None:
             pass
 
 
+@pytest.fixture
+async def _a_freshly_migrated_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`build_app` runs as the application role, which cannot migrate; CI's shard order can
+    hand it an empty schema, so the test lays its own."""
+    owner = os.environ["VIBEY_TEST_DATABASE_URL"]
+    conn = await asyncpg.connect(owner)
+    try:
+        await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
+        await conn.execute("CREATE SCHEMA public")
+    finally:
+        await conn.close()
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
+    monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
+
+
 @pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
 async def test_build_app_hands_out_the_orm_seam() -> None:
     async with BootstrapSupport.build_app() as resources:
         assert isinstance(resources.orm, PostgresOrmInterface)
@@ -162,6 +182,7 @@ async def test_build_app_hands_out_the_orm_seam() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
 async def test_the_orm_seam_opens_on_the_apps_database_and_is_disposed_with_it() -> None:
     orm = FakeOrm()
     opened: list[str] = []
