@@ -69,6 +69,7 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
+from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
@@ -76,9 +77,13 @@ from tests.fakes.surface_records import (
     InMemorySurfaceOperationRepository,
 )
 from tests.fakes.system import FakeClock
+from tests.fakes.visual import InMemoryVisualInventoryRepository
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.automated_review_runner_interface import (
+    AutomatedReviewRunnerInterface,
+)
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.budget_source_interface import (
     BudgetSourceInterface,
@@ -211,6 +216,9 @@ from vibey.application.engine.services.interfaces.project_transitioner_interface
 from vibey.application.engine.services.interfaces.research_provider_interface import (
     ResearchProviderInterface,
 )
+from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
+    ReviewArtifactWriterInterface,
+)
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
@@ -237,6 +245,12 @@ from vibey.application.engine.services.interfaces.telemetry_tracer_interface imp
 )
 from vibey.application.engine.services.interfaces.verify_worktrees_interface import (
     VerifyWorktreesInterface,
+)
+from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
+    VisualInventoryProducerInterface,
+)
+from vibey.application.engine.services.interfaces.visual_inventory_repository_interface import (
+    VisualInventoryRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
     WorkPlanProducerInterface,
@@ -417,6 +431,7 @@ from vibey.infrastructure.engine.services.queued_sms import QueuedSms
 from vibey.infrastructure.engine.services.queued_tracker import QueuedTracker
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
@@ -823,6 +838,15 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=partial(ScriptedSkillsContext, SkillsContextResult("off", "ok", "", {})),
     ),
     FakeRegistration(port=WorkPlanProducerInterface, build=ScriptedWorkPlanProducer),
+    FakeRegistration(port=AutomatedReviewRunnerInterface, build=ScriptedAutomatedReviewRunner),
+    FakeRegistration(
+        port=ReviewArtifactWriterInterface,
+        build=partial(InMemoryReviewArtifactWriter, InMemoryProjectRepository()),
+    ),
+    FakeRegistration(port=VisualInventoryProducerInterface, build=ScriptedVisualProvider),
+    FakeRegistration(
+        port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
+    ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -1110,7 +1134,6 @@ PENDING: Mapping[str, str] = {
     "codexloop.ThreadCatalogInterface": "fakes-tenant-codex",
     "engine.AcpHubPortInterface": "fakes-root-stragglers",
     "engine.AcpSessionRepositoryInterface": "fakes-root-stragglers",
-    "engine.AutomatedReviewRunnerInterface": "fakes-review-visual",
     "engine.BootstrapLockInterface": "fakes-root-stragglers",
     "engine.BriefProducerInterface": "fakes-root-stragglers",
     "engine.BuildCheckpointInterface": "fakes-root-stragglers",
@@ -1163,7 +1186,6 @@ PENDING: Mapping[str, str] = {
     "engine.RemoteWorkflowForgeInterface": "fakes-root-stragglers",
     "engine.RepositoryTelemetryInterface": "fakes-root-stragglers",
     "engine.RetiredWorktreesInterface": "fakes-root-stragglers",
-    "engine.ReviewArtifactWriterInterface": "fakes-review-visual",
     "engine.RunFolderWriterInterface": "fakes-root-stragglers",
     "engine.RunInputLedgerInterface": "fakes-root-stragglers",
     "engine.SabbathGateInterface": "fakes-root-stragglers",
@@ -1180,8 +1202,6 @@ PENDING: Mapping[str, str] = {
     "engine.TrustedTableReaderInterface": "fakes-root-stragglers",
     "engine.UltraControlStoreInterface": "fakes-root-stragglers",
     "engine.VibeySkillsContextCompilerInterface": "fakes-root-stragglers",
-    "engine.VisualInventoryProducerInterface": "fakes-review-visual",
-    "engine.VisualInventoryRepositoryInterface": "fakes-review-visual",
     "engine.WebAuditPortInterface": "fakes-root-stragglers",
     "engine.WebFetchPortInterface": "fakes-root-stragglers",
     "engine.WebSearchPortInterface": "fakes-root-stragglers",
