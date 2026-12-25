@@ -1,0 +1,1 @@
+Tests can now build the whole app in memory: `InMemoryApp` composes the production `build_app` over `InMemoryResourcesFactory`, and `test_operator_stores_contract.py` holds the new store fakes to their PostgreSQL adapters.

@@ -151,14 +151,18 @@ saying that `AppResources` fields are now typed by ports.
   - Change existing files with `edit_file` or a checked replacement, and never rewrite an
     existing test file (`EDITING-RULES.md`).
 
-## Where it landed (first part)
+## Where it landed
 
 Issue #425, in two pull requests. The first adds the seam: `PostgresResourcesFactory`,
 `Persistence` and the port-typed `AppResources`, and the CLI no longer reaches the pool.
 The factory is also given telemetry and the reap thresholds, so `build_app` resolves the
 configuration before it opens persistence. `ledger` is typed by
-`PostgresLedgerRepositoryInterface`, the port that declares its methods. The second part,
-the in-memory factory and app, is still open.
+`PostgresLedgerRepositoryInterface`, the port that declares its methods.
+
+The second adds `tests/fakes/app.py`: `InMemoryResourcesFactory` and `InMemoryApp`, which
+run the production `build_app` with no server. The stores this needed had no fakes, so it
+adds them, each held to its PostgreSQL adapter by
+`tests/contracts/test_operator_stores_contract.py`.
 
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
