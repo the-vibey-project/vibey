@@ -185,6 +185,7 @@ from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -268,6 +269,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_guarded_executor_in
 from vibey.infrastructure.engine.services.interfaces.surface_lane_client_interface import (
     SurfaceLaneClientInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_lane_host_interface import (
+    SurfaceLaneHostInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_meter_interface import (
     SurfaceLaneMeterInterface,
 )
@@ -295,6 +299,7 @@ from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import 
 )
 from vibey.infrastructure.engine.services.surface_failure_policy import SurfaceFailurePolicy
 from vibey.infrastructure.engine.services.surface_guarded_executor import SurfaceGuardedExecutor
+from vibey.infrastructure.engine.services.surface_lane_host import SurfaceLaneHost
 from vibey.infrastructure.engine.services.surface_lane_meter import SurfaceLaneMeter
 from vibey.infrastructure.engine.services.surface_lane_topology import SurfaceLaneTopology
 from vibey.infrastructure.engine.services.surface_ledger_recorder import SurfaceLedgerRecorder
@@ -482,6 +487,74 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         ),
     ),
     FakeRegistration(
+        port=SurfaceLaneHostInterface,
+        build=partial(
+            SurfaceLaneHost,
+            surface=SurfaceName.TRACKER,
+            client=InMemoryAmqpClient(),
+            leases=InMemoryAmqpLeases(),
+            topology=SurfaceLaneTopology(
+                InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
+            ),
+            names=SurfaceQueueNames(),
+            dispatcher=SurfaceRequestDispatcher(
+                surface=SurfaceName.TRACKER,
+                client=InMemoryAmqpClient(),
+                names=SurfaceQueueNames(),
+                executor=SurfaceOperationHandler(
+                    adapter=InMemoryTracker(), settings=SurfacesConfig(), clock=FakeClock()
+                ),
+                guarded=None,
+                recorder=SurfaceLedgerRecorder(
+                    ledger=InMemoryLedgerRepository(None),
+                    projects=InMemoryProjectRepository(),
+                    clock=FakeClock(),
+                    logger=RecordingLogger(),
+                ),
+                meter=SurfaceLaneMeter(
+                    surface=SurfaceName.TRACKER,
+                    instance="fake",
+                    logger=RecordingLogger(),
+                    clock=FakeClock(),
+                    latency=RecordingLatencyRecorder(),
+                ),
+                clock=FakeClock(),
+                logger=RecordingLogger(),
+                instance="fake",
+                backend="memory",
+                started_at=FakeClock().now(),
+            ),
+            reconciler=SurfaceDeadLetterReconciler(
+                surface=SurfaceName.TRACKER,
+                client=InMemoryAmqpClient(),
+                names=SurfaceQueueNames(),
+                dead_letters=InMemorySurfaceDeadLetterRepository(),
+                operations=InMemorySurfaceOperationRepository(),
+                recorder=SurfaceLedgerRecorder(
+                    ledger=InMemoryLedgerRepository(None),
+                    projects=InMemoryProjectRepository(),
+                    clock=FakeClock(),
+                    logger=RecordingLogger(),
+                ),
+                settings=SurfacesConfig(),
+                clock=FakeClock(),
+                logger=RecordingLogger(),
+                instance="fake",
+            ),
+            meter=SurfaceLaneMeter(
+                surface=SurfaceName.TRACKER,
+                instance="fake",
+                logger=RecordingLogger(),
+                clock=FakeClock(),
+                latency=RecordingLatencyRecorder(),
+            ),
+            settings=SurfacesConfig(),
+            logger=RecordingLogger(),
+            backend="InMemoryTracker",
+            instance="fake",
+        ),
+    ),
+    FakeRegistration(
         port=SurfaceGuardedExecutorInterface,
         build=partial(
             SurfaceGuardedExecutor,
@@ -556,6 +629,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceCallerScopeInterface,
     SurfaceReplyRouterInterface,
     SurfaceLaneTopologyInterface,
+    SurfaceLaneHostInterface,
     SurfaceFailurePolicyInterface,
     SurfaceExecutorInterface,
     CacheLaneHandlerInterface,

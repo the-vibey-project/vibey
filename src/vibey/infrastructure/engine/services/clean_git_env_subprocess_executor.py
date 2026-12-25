@@ -59,7 +59,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import PurePath
 
 from vibey.infrastructure.engine.models.command_result import CommandResult
@@ -90,9 +90,17 @@ class CleanGitEnvSubprocessExecutor(CleanGitEnvSubprocessExecutorInterface):
 
     GIT_ENVIRONMENT_OVERLAY: Mapping[str, str] = {"GIT_CONFIG_NOSYSTEM": "1"}
 
-    __slots__ = ("_environment",)
+    __slots__ = ("_environment", "_spawn")
 
-    def __init__(self, environment: ChildEnvironmentInterface | None = None) -> None:
+    def __init__(
+        self,
+        environment: ChildEnvironmentInterface | None = None,
+        *,
+        spawn: Callable[
+            ..., Awaitable[asyncio.subprocess.Process]
+        ] = asyncio.create_subprocess_exec,
+    ) -> None:
+        self._spawn = spawn
         self._environment = (
             ChildEnvironment(
                 ChildEnvironment.system_environment(),
@@ -111,7 +119,7 @@ class CleanGitEnvSubprocessExecutor(CleanGitEnvSubprocessExecutorInterface):
         return (argv[0], *CleanGitEnvSubprocessExecutor.NEUTRALISING_OPTIONS, *argv[1:])
 
     async def execute(self, argv: tuple[str, ...]) -> CommandResult:
-        process = await asyncio.create_subprocess_exec(
+        process = await self._spawn(
             *self.neutralised(argv),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
