@@ -73,6 +73,10 @@ class InMemoryProjectRepository:
         )
         return self._store(record)
 
+    def write(self, record: ProjectRecord) -> ProjectRecord:
+        """Writes a row over itself, as an UPDATE would; `projects`' constraints apply."""
+        return self._store(record)
+
     async def get(self, project_id: UUID) -> ProjectRecord | None:
         self.calls.append("get")
         return self._projects.get(project_id)

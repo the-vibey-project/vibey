@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.fakes.app import InMemoryApp
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
@@ -568,30 +569,11 @@ class _InForcePreparer:
 
 @pytest.mark.asyncio
 async def test_build_app_defaults_to_in_memory_surfaces() -> None:
-    mock_pool = _mock_pool()
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
-        ) as migrator_cls,
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
-            new=_InForcePreparer,
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
-        patch(
-            "vibey.infrastructure.engine.services.config_loader.ConfigLoader.load_config_from_path",
-            side_effect=FileNotFoundError,
-        ),
+    with patch(
+        "vibey.infrastructure.engine.services.config_loader.ConfigLoader.load_config_from_path",
+        side_effect=FileNotFoundError,
     ):
-        migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app() as resources:
+        async with InMemoryApp().open_app() as resources:
             assert isinstance(resources.tracker, InMemoryTracker)
             assert isinstance(resources.docs, InMemoryDocs)
             assert isinstance(resources.secrets, InMemorySecrets)
@@ -627,10 +609,6 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
         InfisicalConfigStoreAdapter,
     )
 
-    mock_pool = _mock_pool()
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-
     cfg = VibeyConfig(
         project=ProjectConfig(name="demo"),
         tracker=TrackerConfig(
@@ -649,35 +627,20 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
         siem=SiemConfig(url="http://siem:9200"),
     )
 
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
-        ) as migrator_cls,
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
-            new=_InForcePreparer,
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app(config=cfg) as resources:
-            assert isinstance(resources.tracker, PlaneTrackerAdapter)
-            assert isinstance(resources.docs, BookStackDocsAdapter)
-            assert isinstance(resources.secrets, OpenBaoSecretsAdapter)
-            assert isinstance(resources.files, NextcloudFilesAdapter)
-            assert isinstance(resources.email, ForwardEmailAdapter)
-            assert isinstance(resources.sms, KannelSmsAdapter)
-            assert isinstance(resources.messaging, MatrixMessagingAdapter)
-            assert isinstance(resources.config_store, InfisicalConfigStoreAdapter)
-            assert isinstance(resources.cache, RedisCacheAdapter)
-            assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
-            assert isinstance(resources.blob, GarageBlobAdapter)
-            assert isinstance(resources.siem, WazuhSiemAdapter)
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+    async with InMemoryApp(config=cfg).open_app() as resources:
+        assert isinstance(resources.tracker, PlaneTrackerAdapter)
+        assert isinstance(resources.docs, BookStackDocsAdapter)
+        assert isinstance(resources.secrets, OpenBaoSecretsAdapter)
+        assert isinstance(resources.files, NextcloudFilesAdapter)
+        assert isinstance(resources.email, ForwardEmailAdapter)
+        assert isinstance(resources.sms, KannelSmsAdapter)
+        assert isinstance(resources.messaging, MatrixMessagingAdapter)
+        assert isinstance(resources.config_store, InfisicalConfigStoreAdapter)
+        assert isinstance(resources.cache, RedisCacheAdapter)
+        assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
+        assert isinstance(resources.blob, GarageBlobAdapter)
+        assert isinstance(resources.siem, WazuhSiemAdapter)
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 @pytest.mark.asyncio

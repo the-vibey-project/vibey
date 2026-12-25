@@ -13,6 +13,15 @@ _HERE = Path(__file__).resolve().parent
 
 CONTRACTS: dict[str, str] = {
     "EngineHealthRepositoryInterface": "test_engine_health_contract.py",
+    "AcpSessionRepositoryInterface": "test_operator_stores_contract.py",
+    "GateNoticeStoreInterface": "test_operator_stores_contract.py",
+    "JobPriorityStoreInterface": "test_operator_stores_contract.py",
+    "ProjectAbandonmentStoreInterface": "test_operator_stores_contract.py",
+    "ProjectBudgetStoreInterface": "test_operator_stores_contract.py",
+    "QueueReapStoreInterface": "test_operator_stores_contract.py",
+    "UltraControlStoreInterface": "test_operator_stores_contract.py",
+    "EngineDispatchStorePortInterface": "test_operator_stores_contract.py",
+    "FailoverEventStoreInterface": "test_operator_stores_contract.py",
     "HandoffStoreInterface": "test_handoff_store_contract.py",
     "HumanGateRepositoryInterface": "test_human_gate_contract.py",
     "JobRepositoryInterface": "test_job_repository_contract.py",

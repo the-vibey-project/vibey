@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from vibey.domain.engine.models.reap_thresholds import ReapThresholds
 
 
+@runtime_checkable
 class ResourcesFactoryInterface(Protocol):
     """Opens the persistence behind one app, and closes it on exit."""
 

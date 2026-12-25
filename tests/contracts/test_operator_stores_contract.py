@@ -1,0 +1,276 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""The stores behind `build_app` answer the same in memory as on PostgreSQL (#425).
+
+Each scenario opens one `Persistence` from a resources factory, `[memory, postgres]`, so a
+fake that drifts from its adapter fails here.
+"""
+
+import os
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+
+from tests.db_roles import TestDatabaseRoles
+from tests.fakes.app import InMemoryResourcesFactory
+from tests.fakes.observability import RecordingNotificationSink
+from tests.infrastructure.db.migrated_database import MigratedDatabase
+from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.bootstrap.engine.models.persistence import Persistence
+from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
+from vibey.domain.engine.contracts.cap_request import CapRequest
+from vibey.domain.engine.models.acp_session_limit_reached import AcpSessionLimitReached
+from vibey.domain.engine.models.cap_field import CapField
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.priority_context import PriorityContext
+from vibey.domain.engine.models.reap_action import ReapAction
+from vibey.domain.engine.models.reap_condition import ReapCondition
+from vibey.domain.engine.models.reap_source import ReapSource
+from vibey.domain.engine.models.reap_thresholds import ReapThresholds
+from vibey.domain.engine.models.session_event_conflict import SessionEventConflict
+from vibey.domain.engine.models.unknown_project import UnknownProject
+from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
+from vibey.domain.engine.services.dead_letter import DeadLetter
+from vibey.domain.engine.services.failure_signature import FailureSignature
+from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.domain.engine.services.reap_verdict import ReapVerdict
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+
+
+@pytest_asyncio.fixture
+async def stores(
+    database: MigratedDatabase | None, database_url: str
+) -> AsyncIterator[Persistence]:
+    if database is None:
+        factory = InMemoryResourcesFactory()
+        url = "memory://"
+    else:
+        factory = PostgresResourcesFactory(database_url=lambda: database_url)
+        url = TestDatabaseRoles.from_environ(os.environ).app_dsn(database_url)
+    async with factory.open(
+        url,
+        notifications=RecordingNotificationSink(),
+        telemetry=TelemetryMetrics(),
+        reap_thresholds=ReapThresholds(),
+    ) as persistence:
+        yield persistence
+
+
+async def _project(stores: Persistence, tmp_path: Path) -> ProjectRecord:
+    return await stores.projects.create("demo", tmp_path, max_cycles=3, config={})
+
+
+async def _enqueue(stores: Persistence, project: ProjectRecord, key: str) -> JobRecord:
+    return await stores.jobs.enqueue(
+        EnqueueRequest(
+            project_id=project.project_id,
+            cycle=1,
+            phase=Phase.INTAKE,
+            kind="intake",
+            idempotency_key=key,
+        )
+    )
+
+
+async def _leased(
+    stores: Persistence, tmp_path: Path, *, lease: timedelta = timedelta(minutes=1)
+) -> tuple[ProjectRecord, JobRecord]:
+    project = await _project(stores, tmp_path)
+    await _enqueue(stores, project, "k")
+    job = await stores.jobs.claim(project.project_id, owner="w", lease=lease)
+    assert job is not None
+    return project, job
+
+
+async def _kinds(stores: Persistence, project: ProjectRecord) -> list[EventKind]:
+    return [e.kind for e in await stores.ledger.all_for_project(project.project_id)]
+
+
+async def test_a_bump_reorders_the_queue_and_is_recorded(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project, job = await _leased(stores, tmp_path)
+    await _enqueue(stores, project, "middle")
+    later = await _enqueue(stores, project, "later")
+    context = PriorityContext(
+        project_id=project.project_id,
+        cycle=1,
+        phase=Phase.INTAKE,
+        requested_by="adam",
+    )
+    change = await stores.job_priorities.bump(later.id, context=context, at=datetime.now(UTC))
+
+    listed = await stores.job_priorities.queue(project.project_id)
+    assert [m.job_id for m in change.moved] == [later.id]
+    assert [entry.job.id for entry in listed][:2] == [job.id, later.id]
+    undone = await stores.job_priorities.unbump(later.id, context=context, at=datetime.now(UTC))
+    assert [m.job_id for m in undone.moved] == [later.id]
+    assert len(await _kinds(stores, project)) == 2
+
+
+async def test_abandoning_cancels_the_jobs_and_records_the_move(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project, job = await _leased(stores, tmp_path)
+    preview = await stores.abandonments.preview(project.project_id)
+    said = {"reason": "done", "by": "adam", "account": "adam"}
+    report = await stores.abandonments.abandon(project.project_id, **said)
+
+    assert not preview.written and report.written
+    held = await stores.jobs.get(job.id)
+    assert held is not None and held.state is JobState.CANCELLED
+    assert not (await stores.abandonments.abandon(project.project_id, **said)).written
+
+
+async def test_caps_are_set_and_cleared_on_the_project(stores: Persistence, tmp_path: Path) -> None:
+    project = await _project(stores, tmp_path)
+    said = {"by": "adam", "account": "adam", "at": datetime.now(UTC)}
+    field = CapField.MAX_CYCLE_TURNS
+    await stores.budgets.apply(project.project_id, CapRequest(set_to={field: 4}), **said)
+    held = await stores.projects.get(project.project_id)
+    assert held is not None and held.config[field.value] == 4
+
+    cleared = CapRequest(set_to={}, clear=frozenset({field}))
+    outcome = await stores.budgets.apply(project.project_id, cleared, **said)
+    assert field.value not in outcome.project.config
+    again = await stores.budgets.apply(project.project_id, cleared, **said)
+    assert again.changes == ()
+
+
+async def test_notices_and_failures_are_recorded_once(stores: Persistence, tmp_path: Path) -> None:
+    project, job = await _leased(stores, tmp_path)
+    notice = GateNotice(
+        project_id=project.project_id, gate_id=uuid4(), gate_kind="question", job_id=None, notice=1
+    )
+    assert await stores.gate_notice_store.record(notice)
+    assert not await stores.gate_notice_store.record(notice)
+    assert await stores.gate_notice_store.recorded(project.project_id) == {
+        notice.gate_id: frozenset({1})
+    }
+
+    signature = FailureSignature(failure_class="X", digest="d", excerpt="e")
+    await stores.job_failures.record(job, signature, detail="boom")
+    assert await stores.job_failures.recent(job, limit=5) == (signature,)
+
+
+async def test_ultra_and_failover_records_reach_the_ledger(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _project(stores, tmp_path)
+    for store, kind in (
+        (stores.ultra_controls, EventKind.ULTRA_STARTED),
+        (stores.failover_store, EventKind.ENGINE_FAILED_OVER),
+    ):
+        await store.record(project.project_id, kind, {}, at=datetime.now(UTC))
+        assert (await _kinds(stores, project))[-1] is kind
+        with pytest.raises(ValueError, match="is not"):
+            await store.record(
+                project.project_id, EventKind.GATE_NOTIFIED, {}, at=datetime.now(UTC)
+            )
+
+
+async def test_dispatch_measures_the_shared_queue_and_ledger(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project, job = await _leased(stores, tmp_path)
+    store = stores.engine_dispatch_store
+    await stores.jobs.assign_engine(job.id, owner="w", engine_id=EngineId.CLAUDELOOP)
+    now = datetime.now(UTC)
+    long_ago = now - timedelta(days=1)
+
+    assert await store.in_flight(excluding=uuid4()) == {EngineId.CLAUDELOOP: 1}
+    assert await store.record_slot_wait(job, payload={"attempt": 1}, at=now) == now
+    assert await store.record_slot_wait(job, payload={"attempt": 1}, at=long_ago) == now
+
+    async def reserve() -> bool:
+        return await store.reserve_overflow(
+            job, engine_id=EngineId.CLAUDELOOP, payload={}, cap=1, since=long_ago, at=now
+        )
+
+    assert await reserve()
+    assert not await reserve()
+    assert await store.latest_measurement(project.project_id) is None
+    await store.record_measurement(project.project_id, payload={"n": 1}, at=now)
+    assert await store.latest_measurement(project.project_id) == {"n": 1}
+    sessions = await store.local_sessions(
+        project.project_id, [EngineId.CODEXLOOP], since=long_ago, until=now
+    )
+    assert sessions == ()
+
+
+async def test_the_reaper_requeues_an_expired_lease(stores: Persistence, tmp_path: Path) -> None:
+    project, job = await _leased(stores, tmp_path, lease=timedelta(hours=-24))
+    assert [v.subject for v in await stores.queue_reap_store.preview_leases()] == [str(job.id)]
+    reaped = await stores.queue_reap_store.reap_leases()
+
+    held = await stores.jobs.get(job.id)
+    assert [v.subject for v in reaped] == [str(job.id)]
+    assert held is not None and held.state is JobState.READY
+    assert EventKind.QUEUE_REAPED in await _kinds(stores, project)
+    assert [p for p, _ in await stores.queue_reap_store.ready_depths()] == [project.project_id]
+
+
+async def test_a_dead_letter_is_parked_once_and_a_sighting_cleared(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    project = await _project(stores, tmp_path)
+    store = stores.queue_reap_store
+    item = DeadLetter(queue="q.dead", origin_queue="q", reason="rejected", body="not json")
+    verdict = ReapVerdict(
+        subject="i",
+        queue="q",
+        condition=ReapCondition.STALE_READY,
+        measured=2.0,
+        threshold=1.0,
+        unit="seconds",
+        action=ReapAction.SURFACE,
+        source=ReapSource.BROKER,
+    )
+    parked = replace(verdict, action=ReapAction.PARK)
+    assert await store.park_dead_letter(project.project_id, item, parked, origin_owned=True)
+    assert not await store.park_dead_letter(project.project_id, item, parked, origin_owned=True)
+    assert await store.parked_count("q.dead") == 1
+    assert await store.record_sighting(project.project_id, verdict)
+    assert not await store.record_sighting(project.project_id, verdict)
+    assert len(await store.open_sightings()) == 1
+    assert await store.record_cleared(project.project_id, verdict)
+    assert not await store.record_cleared(project.project_id, verdict)
+
+
+async def test_acp_events_are_kept_once_and_bounded(stores: Persistence) -> None:
+    store = stores.acp_session_repository
+    assert await store.create("s", "/w", "me", limit=1)
+    assert not await store.create("t", "/w", "me", limit=1)
+    assert await store.append("s", 1, "title", {"title": "Hi"}, limit=1)
+    assert await store.append("s", 1, "title", {"title": "Hi"}, limit=1)
+    assert (await store.summary("s")).title == {"title": "Hi"}
+    assert [r.title for r in await store.list("me", cwd=None, cursor=None, limit=5)] == ["Hi"]
+    assert await store.owner("s") == ("me", "/w")
+    assert len(await store.events_after("s", 0, 5)) == 1
+    with pytest.raises(SessionEventConflict):
+        await store.append("s", 1, "title", {"title": "Other"}, limit=1)
+    with pytest.raises(AcpSessionLimitReached):
+        await store.append("s", 2, "title", {}, limit=1)
+
+
+async def test_web_use_and_pairing_are_recorded_under_projects(
+    stores: Persistence, tmp_path: Path
+) -> None:
+    now = datetime.now(UTC)
+    with pytest.raises(WebToolUnavailable):
+        await stores.web_audit.ready(None)
+    project = await _project(stores, tmp_path)
+    await stores.web_audit.ready(project.project_id)
+    assert await stores.web_audit.record(EventKind.WEB_SEARCHED, {}, now, None) == 1
+    assert await stores.pairing_ledger.record(EventKind.HUB_DEVICE_PAIRED, {}, now) == 1
+    with pytest.raises(UnknownProject):
+        await stores.web_audit.ready(uuid4())

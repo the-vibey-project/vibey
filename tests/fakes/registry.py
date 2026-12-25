@@ -14,6 +14,7 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 
+from tests.fakes.app import InMemoryResourcesFactory
 from tests.fakes.build import (
     InMemoryIntegrationBranch,
     InMemoryIntegrationLock,
@@ -38,6 +39,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
+from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import (
     InMemoryLedgerSearch,
@@ -81,6 +83,9 @@ from tests.fakes.visual import InMemoryVisualInventoryRepository
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.interfaces.acp_session_repository_interface import (
+    AcpSessionRepositoryInterface,
+)
 from vibey.application.engine.services.interfaces.automated_review_runner_interface import (
     AutomatedReviewRunnerInterface,
 )
@@ -140,13 +145,22 @@ from vibey.application.engine.services.interfaces.email_port_interface import Em
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.engine_dispatch_store_port_interface import (
+    EngineDispatchStorePortInterface,
+)
 from vibey.application.engine.services.interfaces.engine_health_repository_interface import (
     EngineHealthRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
     EngineProviderInterface,
 )
+from vibey.application.engine.services.interfaces.failover_event_store_interface import (
+    FailoverEventStoreInterface,
+)
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
+    GateNoticeStoreInterface,
+)
 from vibey.application.engine.services.interfaces.gate_runner_interface import (
     GateRunnerInterface,
 )
@@ -165,11 +179,17 @@ from vibey.application.engine.services.interfaces.integration_lock_interface imp
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
+from vibey.application.engine.services.interfaces.job_failure_history_interface import (
+    JobFailureHistoryInterface,
+)
 from vibey.application.engine.services.interfaces.job_handler_factory_interface import (
     JobHandlerFactoryInterface,
 )
 from vibey.application.engine.services.interfaces.job_handler_interface import (
     JobHandlerInterface,
+)
+from vibey.application.engine.services.interfaces.job_priority_store_interface import (
+    JobPriorityStoreInterface,
 )
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
@@ -204,6 +224,12 @@ from vibey.application.engine.services.interfaces.phase_ledger_interface import 
 from vibey.application.engine.services.interfaces.preflight_health_service_interface import (
     PreflightHealthServiceInterface,
 )
+from vibey.application.engine.services.interfaces.project_abandonment_store_interface import (
+    ProjectAbandonmentStoreInterface,
+)
+from vibey.application.engine.services.interfaces.project_budget_store_interface import (
+    ProjectBudgetStoreInterface,
+)
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
@@ -212,6 +238,9 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 )
 from vibey.application.engine.services.interfaces.project_transitioner_interface import (
     ProjectTransitionerInterface,
+)
+from vibey.application.engine.services.interfaces.queue_reap_store_interface import (
+    QueueReapStoreInterface,
 )
 from vibey.application.engine.services.interfaces.research_provider_interface import (
     ResearchProviderInterface,
@@ -243,6 +272,9 @@ from vibey.application.engine.services.interfaces.telemetry_span_interface impor
 from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
     TelemetryTracerInterface,
 )
+from vibey.application.engine.services.interfaces.ultra_control_store_interface import (
+    UltraControlStoreInterface,
+)
 from vibey.application.engine.services.interfaces.verify_worktrees_interface import (
     VerifyWorktreesInterface,
 )
@@ -252,12 +284,18 @@ from vibey.application.engine.services.interfaces.visual_inventory_producer_inte
 from vibey.application.engine.services.interfaces.visual_inventory_repository_interface import (
     VisualInventoryRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.web_audit_port_interface import (
+    WebAuditPortInterface,
+)
 from vibey.application.engine.services.interfaces.work_plan_producer_interface import (
     WorkPlanProducerInterface,
 )
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
+)
+from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
+    ResourcesFactoryInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.surface_name import SurfaceName
@@ -322,6 +360,9 @@ from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
+    PairingLedgerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
     PinnedConnectionFactoryInterface,
@@ -478,6 +519,48 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=GateNoticeStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().gate_notice_store,
+    ),
+    FakeRegistration(
+        port=JobFailureHistoryInterface, build=lambda: InMemoryResourcesFactory.wired().job_failures
+    ),
+    FakeRegistration(
+        port=JobPriorityStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().job_priorities,
+    ),
+    FakeRegistration(
+        port=ProjectBudgetStoreInterface, build=lambda: InMemoryResourcesFactory.wired().budgets
+    ),
+    FakeRegistration(
+        port=ProjectAbandonmentStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().abandonments,
+    ),
+    FakeRegistration(
+        port=UltraControlStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().ultra_controls,
+    ),
+    FakeRegistration(
+        port=QueueReapStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().queue_reap_store,
+    ),
+    FakeRegistration(
+        port=EngineDispatchStorePortInterface,
+        build=lambda: InMemoryResourcesFactory.wired().engine_dispatch_store,
+    ),
+    FakeRegistration(
+        port=FailoverEventStoreInterface,
+        build=lambda: InMemoryResourcesFactory.wired().failover_store,
+    ),
+    FakeRegistration(
+        port=PairingLedgerInterface, build=lambda: InMemoryResourcesFactory.wired().pairing_ledger
+    ),
+    FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
+    FakeRegistration(
+        port=WebAuditPortInterface, build=lambda: InMemoryResourcesFactory.wired().web_audit
+    ),
+    FakeRegistration(port=ResourcesFactoryInterface, build=InMemoryResourcesFactory),
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
     FakeRegistration(port=ClockInterface, build=FakeClock),
     FakeRegistration(port=LoggerInterface, build=RecordingLogger),
@@ -892,6 +975,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
     QueuedBlobInterface,
@@ -1133,7 +1217,6 @@ PENDING: Mapping[str, str] = {
     "codexloop.StateBusInterface": "fakes-tenant-codex",
     "codexloop.ThreadCatalogInterface": "fakes-tenant-codex",
     "engine.AcpHubPortInterface": "fakes-root-stragglers",
-    "engine.AcpSessionRepositoryInterface": "fakes-root-stragglers",
     "engine.BootstrapLockInterface": "fakes-root-stragglers",
     "engine.BriefProducerInterface": "fakes-root-stragglers",
     "engine.BuildCheckpointInterface": "fakes-root-stragglers",
@@ -1146,19 +1229,14 @@ PENDING: Mapping[str, str] = {
     "engine.DoctorProbeInterface": "fakes-root-stragglers",
     "engine.DriverLedgerPortInterface": "fakes-root-stragglers",
     "engine.DriverWorkspacePortInterface": "fakes-root-stragglers",
-    "engine.EngineDispatchStorePortInterface": "fakes-root-stragglers",
     "engine.EngineProbeWorkspaceInterface": "fakes-root-stragglers",
     "engine.EnqueuerInterface": "fakes-root-stragglers",
-    "engine.FailoverEventStoreInterface": "fakes-root-stragglers",
     "engine.GateLookupInterface": "fakes-root-stragglers",
-    "engine.GateNoticeStoreInterface": "fakes-root-stragglers",
     "engine.HostConnectorInterface": "fakes-root-stragglers",
     "engine.HubDocumentsInterface": "fakes-root-stragglers",
     "engine.HubLocatorInterface": "fakes-root-stragglers",
     "engine.HubProbesInterface": "fakes-root-stragglers",
     "engine.InputStoreInterface": "fakes-root-stragglers",
-    "engine.JobFailureHistoryInterface": "fakes-root-stragglers",
-    "engine.JobPriorityStoreInterface": "fakes-root-stragglers",
     "engine.LedgerRangeReaderInterface": "fakes-root-stragglers",
     "engine.LoopCapabilitiesInterface": "fakes-root-stragglers",
     "engine.LoopMarketplacesInterface": "fakes-root-stragglers",
@@ -1176,13 +1254,10 @@ PENDING: Mapping[str, str] = {
     "engine.PostgresInstallerInterface": "fakes-root-stragglers",
     "engine.PriorityGrantReaderInterface": "fakes-root-stragglers",
     "engine.ProcessPortInterface": "fakes-root-stragglers",
-    "engine.ProjectAbandonmentStoreInterface": "fakes-root-stragglers",
-    "engine.ProjectBudgetStoreInterface": "fakes-root-stragglers",
     "engine.ProjectLifecycleInterface": "fakes-root-stragglers",
     "engine.ProjectLookupInterface": "fakes-root-stragglers",
     "engine.ProjectReaderInterface": "fakes-root-stragglers",
     "engine.PublisherInterface": "fakes-root-stragglers",
-    "engine.QueueReapStoreInterface": "fakes-root-stragglers",
     "engine.RemoteWorkflowForgeInterface": "fakes-root-stragglers",
     "engine.RepositoryTelemetryInterface": "fakes-root-stragglers",
     "engine.RetiredWorktreesInterface": "fakes-root-stragglers",
@@ -1200,9 +1275,7 @@ PENDING: Mapping[str, str] = {
     "engine.StateRemoteInterface": "fakes-root-stragglers",
     "engine.StateStoreInterface": "fakes-root-stragglers",
     "engine.TrustedTableReaderInterface": "fakes-root-stragglers",
-    "engine.UltraControlStoreInterface": "fakes-root-stragglers",
     "engine.VibeySkillsContextCompilerInterface": "fakes-root-stragglers",
-    "engine.WebAuditPortInterface": "fakes-root-stragglers",
     "engine.WebFetchPortInterface": "fakes-root-stragglers",
     "engine.WebSearchPortInterface": "fakes-root-stragglers",
     "qwenloop.ClockInterface": "fakes-tenant-qwen-1",
