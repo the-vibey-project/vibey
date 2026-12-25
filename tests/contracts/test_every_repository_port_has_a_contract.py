@@ -30,6 +30,7 @@ WITHOUT_POSTGRESQL = frozenset(
         "DeploymentConsentStoreInterface",
         "DeploymentSpecStoreInterface",
         "LedgerShardStoreInterface",
+        "QueuedConfigStoreInterface",  # carried by the configuration lane
     }
 )
 

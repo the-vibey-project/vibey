@@ -245,6 +245,15 @@ from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_i
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.queued_config_store_interface import (
+    QueuedConfigStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.queued_docs_interface import (
+    QueuedDocsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
+    QueuedTrackerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
@@ -287,11 +296,17 @@ from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interf
 from vibey.infrastructure.engine.services.interfaces.surface_request_dispatcher_interface import (
     SurfaceRequestDispatcherInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_text_answer_interface import (
+    SurfaceTextAnswerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
+from vibey.infrastructure.engine.services.queued_config_store import QueuedConfigStore
+from vibey.infrastructure.engine.services.queued_docs import QueuedDocs
+from vibey.infrastructure.engine.services.queued_tracker import QueuedTracker
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
@@ -308,6 +323,7 @@ from vibey.infrastructure.engine.services.surface_reply_router import SurfaceRep
 from vibey.infrastructure.engine.services.surface_request_dispatcher import (
     SurfaceRequestDispatcher,
 )
+from vibey.infrastructure.engine.services.surface_text_answer import SurfaceTextAnswer
 
 
 class ExemptReason(StrEnum):
@@ -395,6 +411,17 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=partial(SurfaceReplyRouter, InMemoryAmqpClient(), logger=RecordingLogger()),
     ),
     FakeRegistration(port=SurfaceFailurePolicyInterface, build=SurfaceFailurePolicy),
+    FakeRegistration(
+        port=QueuedTrackerInterface, build=partial(QueuedTracker, RecordingSurfaceLaneClient())
+    ),
+    FakeRegistration(
+        port=QueuedDocsInterface, build=partial(QueuedDocs, RecordingSurfaceLaneClient())
+    ),
+    FakeRegistration(
+        port=QueuedConfigStoreInterface,
+        build=partial(QueuedConfigStore, RecordingSurfaceLaneClient()),
+    ),
+    FakeRegistration(port=SurfaceTextAnswerInterface, build=SurfaceTextAnswer),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
     FakeRegistration(
@@ -626,6 +653,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    QueuedConfigStoreInterface,
+    QueuedDocsInterface,
+    QueuedTrackerInterface,
+    SurfaceTextAnswerInterface,
     SurfaceCallerScopeInterface,
     SurfaceReplyRouterInterface,
     SurfaceLaneTopologyInterface,
