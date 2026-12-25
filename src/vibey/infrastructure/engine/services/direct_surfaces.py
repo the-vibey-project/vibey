@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from vibey.infrastructure.engine.services.interfaces.direct_surfaces_interface import (
     DirectSurfacesInterface,
@@ -62,4 +62,4 @@ class DirectSurfaces(DirectSurfacesInterface):
     siem: SiemPortInterface
 
     def get(self, surface: SurfaceName) -> object:
-        return getattr(self, surface.config_table)
+        return cast("object", getattr(self, surface.config_table))

@@ -8,7 +8,7 @@ twin. The bus is not here: it has no lane, and `build_app` chooses it.
 from __future__ import annotations
 
 import urllib.request
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
@@ -260,7 +260,7 @@ class DirectSurfaceFactory(DirectSurfaceFactoryInterface):
         return InMemorySiem()
 
     def build(self, surface: SurfaceName) -> object:
-        return getattr(self, surface.config_table)()
+        return cast("object", getattr(self, surface.config_table)())
 
     def all(self) -> DirectSurfaces:
         return DirectSurfaces(
