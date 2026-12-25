@@ -23,11 +23,11 @@ from vibey.domain.engine.services.input_ledger import InputLedger
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_run_input_ledger_interface import (
     PostgresRunInputLedgerInterface,
-)
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
 )
 from vibey.infrastructure.engine.services.tailer import Tailer
 
@@ -42,7 +42,7 @@ was never written. A repair rewrites an object and adds no row, so it is not one
 
     def __init__(
         self,
-        ledger: PostgresLedgerRepository,
+        ledger: PostgresLedgerRepositoryInterface,
         *,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
     ) -> None:

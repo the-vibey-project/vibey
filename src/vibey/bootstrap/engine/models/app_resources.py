@@ -5,7 +5,11 @@ from dataclasses import dataclass, field
 
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.acp_session_repository_interface import (
+    AcpSessionRepositoryInterface,
+)
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -15,6 +19,12 @@ from vibey.application.engine.services.interfaces.conductor_preflight_interface 
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
+from vibey.application.engine.services.interfaces.design_ledger_interface import (
+    DesignLedgerInterface,
+)
+from vibey.application.engine.services.interfaces.design_spec_repository_interface import (
+    DesignSpecRepositoryInterface,
+)
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
@@ -22,6 +32,9 @@ from vibey.application.engine.services.interfaces.engine_adapter_interface impor
 )
 from vibey.application.engine.services.interfaces.engine_dispatch_store_port_interface import (
     EngineDispatchStorePortInterface,
+)
+from vibey.application.engine.services.interfaces.engine_health_repository_interface import (
+    EngineHealthRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.failover_event_store_interface import (
     FailoverEventStoreInterface,
@@ -39,6 +52,15 @@ from vibey.application.engine.services.interfaces.gate_reminder_interface import
 from vibey.application.engine.services.interfaces.gate_timeout_sweep_interface import (
     GateTimeoutSweepInterface,
 )
+from vibey.application.engine.services.interfaces.handoff_store_interface import (
+    HandoffStoreInterface,
+)
+from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
+    HumanGateRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.integration_lock_interface import (
+    IntegrationLockInterface,
+)
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
@@ -48,24 +70,40 @@ from vibey.application.engine.services.interfaces.job_failure_history_interface 
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_search_interface import (
+    LedgerSearchInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
+from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
 from vibey.application.engine.services.interfaces.project_abandonment_interface import (
     ProjectAbandonmentInterface,
 )
 from vibey.application.engine.services.interfaces.project_budget_service_interface import (
     ProjectBudgetServiceInterface,
 )
+from vibey.application.engine.services.interfaces.project_repository_interface import (
+    ProjectRepositoryInterface,
+)
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
 from vibey.application.engine.services.interfaces.queue_reaper_interface import QueueReaperInterface
+from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
+    RotationCursorRepositoryInterface,
+)
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.application.engine.services.interfaces.ultra_control_service_interface import (
     UltraControlServiceInterface,
+)
+from vibey.application.engine.services.interfaces.visual_inventory_repository_interface import (
+    VisualInventoryRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.web_audit_port_interface import (
+    WebAuditPortInterface,
 )
 from vibey.application.engine.services.rotation_handoff_service import RotationHandoffService
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
@@ -81,34 +119,14 @@ from vibey.domain.engine.models.queue_defect_config import (
 from vibey.domain.engine.services.interfaces.queue_reap_config_interface import (
     QueueReapConfigInterface,
 )
-from vibey.infrastructure.engine.repositories.file_design_spec_repository import (
-    FileDesignSpecRepository,
+from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_interface import (
+    LedgerGuardStatusInterface,
 )
-from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
-    FileVisualInventoryRepository,
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
 )
-from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
-from vibey.infrastructure.engine.repositories.postgres_advisory_lock import PostgresAdvisoryLock
-from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
-from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
-    PostgresHandoffRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
-    PostgresHumanGateRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_project_repository import (
-    PostgresProjectRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
-from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
-    PostgresRotationCursorRepository,
+from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
+    PairingLedgerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
@@ -120,26 +138,26 @@ from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTrace
 
 @dataclass(frozen=True, slots=True)
 class AppResources:
-    projects: PostgresProjectRepository
+    projects: ProjectRepositoryInterface
     jobs: JobRepositoryInterface
-    gates: PostgresHumanGateRepository
-    ledger: PostgresLedgerRepository
-    design_ledger: PostgresDesignLedger
-    design_specs: FileDesignSpecRepository
-    visual_inventories: FileVisualInventoryRepository
+    gates: HumanGateRepositoryInterface
+    ledger: PostgresLedgerRepositoryInterface
+    design_ledger: DesignLedgerInterface
+    design_specs: DesignSpecRepositoryInterface
+    visual_inventories: VisualInventoryRepositoryInterface
     # Phase-specific ledger adapters over the one append-only event log.
-    build_ledger: PostgresBuildLedger
-    review_ledger: PostgresReviewLedger
-    deploy_review_ledger: PostgresReviewLedger
+    build_ledger: BuildLedgerInterface
+    review_ledger: PhaseLedgerInterface
+    deploy_review_ledger: PhaseLedgerInterface
     # Rotation infrastructure (Phase E1)
-    engine_health_repo: PostgresEngineHealthRepository
-    rotation_cursors: PostgresRotationCursorRepository
+    engine_health_repo: EngineHealthRepositoryInterface
+    rotation_cursors: RotationCursorRepositoryInterface
     engine_health_service: EngineHealthService
     conductor_preflight: ConductorPreflightInterface
     engine_selector: EngineSelector
     rotation_handoff: RotationHandoffService
     engine_adapters: Mapping[EngineId, EngineAdapterInterface]
-    handoffs: PostgresHandoffRepository
+    handoffs: HandoffStoreInterface
     clock: ClockInterface
     notifications: NotificationService
     telemetry_tracer: TelemetryTracer
@@ -190,10 +208,16 @@ class AppResources:
     queue_defect: QueueDefectConfig
     # Opens and closes the job-ready wakeup `vibey worker` waits on, so the CLI names no backend.
     wakeup: JobWakeupOpenerInterface
-    integration_lock: PostgresAdvisoryLock | None = None
+    # Search over the ledger (`vibey ledger search`, the hub).
+    ledger_search: LedgerSearchInterface
+    # The hub's own stores: paired devices, ACP sessions and what its web tools fetched.
+    pairing_ledger: PairingLedgerInterface
+    acp_session_repository: AcpSessionRepositoryInterface
+    web_audit: WebAuditPortInterface
+    integration_lock: IntegrationLockInterface | None = None
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.
-    ledger_guard: LedgerGuardStatus | None = None
+    ledger_guard: LedgerGuardStatusInterface | None = None
     # `[design.research]` as resolved, like `[queue.defect]`: what a research job does when
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.

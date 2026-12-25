@@ -574,9 +574,11 @@ async def test_build_app_defaults_to_in_memory_surfaces() -> None:
 
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(
@@ -649,9 +651,11 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
 
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=mock_pool)),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(
@@ -690,9 +694,11 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
     migrator.apply = AsyncMock()
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(
@@ -1390,9 +1396,11 @@ async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str
     migrator.apply = AsyncMock()
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(

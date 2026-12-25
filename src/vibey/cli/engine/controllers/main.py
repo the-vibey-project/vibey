@@ -133,8 +133,8 @@ from vibey.domain.engine.services.sovereign_model import SovereignModel
 from vibey.infrastructure.engine.models.ollama_pull import OllamaPull
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
 )
 from vibey.infrastructure.engine.repositories.postgres_reachability import PostgresReachability
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
@@ -323,7 +323,7 @@ class Main(MainInterface):
 
     @staticmethod
     def _build_spend_recorder(
-        ledger: PostgresLedgerRepository, project_id: UUID, cycle: int, phase: Phase
+        ledger: PostgresLedgerRepositoryInterface, project_id: UUID, cycle: int, phase: Phase
     ) -> ClaudeloopProcess.SpendRecorder:
         """Record a live run's spend where the budget brake can see it.
 
@@ -1133,9 +1133,6 @@ kept under this name for the same reason as `_database_security_section`."""
             )
             Main.status(project_id, as_json=False)
             return
-        from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-            PostgresEngineHealthRepository,
-        )
         from vibey.tui.engine.controllers.dashboard import Dashboard
         from vibey.tui.engine.models.dashboard_state import DashboardState
         from vibey.tui.engine.services.vibey_dashboard_app import VibeyDashboardApp
@@ -1163,7 +1160,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     replay_app = VibeyReplayApp(states=states, playback_speed_hz=speed)
                     await replay_app.run_async()
                 else:
-                    health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+                    health_repo = resources.engine_health_repo
                     initial_state = await Dashboard.fetch_dashboard_state(
                         projects=resources.projects,
                         jobs=resources.jobs,
@@ -1439,9 +1436,6 @@ kept under this name for the same reason as `_database_security_section`."""
         as_json: Annotated[bool, typer.Option("--json", help="Output status as JSON")] = False,
     ) -> None:
         """Show status of the project, queue, and engine circuits."""
-        from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-            PostgresEngineHealthRepository,
-        )
         from vibey.tui.engine.controllers.dashboard import Dashboard
 
         async def get_status() -> None:
@@ -1454,7 +1448,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         raise typer.Exit(1)
                     target_id = latest.project_id
 
-                health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+                health_repo = resources.engine_health_repo
                 state = await Dashboard.fetch_dashboard_state(
                     projects=resources.projects,
                     jobs=resources.jobs,

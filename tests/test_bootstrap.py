@@ -1,13 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import ast
+import dataclasses
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
-import asyncpg
 import pytest
 import structlog
 
@@ -22,9 +24,11 @@ from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.bootstrap.engine.models.persistence import Persistence
 from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
+from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
@@ -89,9 +93,7 @@ async def test_a_bad_migration_lock_wait_fails_the_start_before_touching_the_dat
             pass
 
 
-async def test_build_app_rejects_a_postgres_server_below_the_support_floor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_postgres_factory_rejects_a_server_below_the_floor_and_closes_the_pool() -> None:
     class Connection:
         async def fetchval(self, _query: str) -> str:
             return "130023"
@@ -117,13 +119,63 @@ async def test_build_app_rejects_a_postgres_server_below_the_support_floor(
     async def create_pool(*_args: object, **_kwargs: object) -> Pool:
         return pool
 
-    monkeypatch.setattr(asyncpg, "create_pool", create_pool)
+    factory = PostgresResourcesFactory(
+        database_url=BootstrapSupport.database_url,
+        pool_factory=create_pool,  # type: ignore[arg-type]
+    )
 
     with pytest.raises(UnsupportedPostgresVersion):
-        async with BootstrapSupport.build_app(url="postgresql://old/db"):
+        async with BootstrapSupport.build_app(url="postgresql://old/db", resources_factory=factory):
             pass
 
     assert pool.closed is True
+
+
+async def test_postgres_factory_says_when_no_pool_was_made() -> None:
+    async def create_pool(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    factory = PostgresResourcesFactory(
+        database_url=lambda: "postgresql://nobody@127.0.0.1:1/nothing",
+        pool_factory=create_pool,  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(RuntimeError, match="did not create a pool"):
+        async with BootstrapSupport.build_app(resources_factory=factory):
+            pass
+
+
+class SentinelResourcesFactory:
+    """Hands build_app one stand-in per store and records how it was opened."""
+
+    def __init__(self) -> None:
+        self.persistence = Persistence(
+            **{field.name: object() for field in dataclasses.fields(Persistence)}
+        )
+        self.opened: list[tuple[str | None, set[str]]] = []
+        self.closed = False
+
+    @asynccontextmanager
+    async def open(self, url: str | None, **composed: object) -> AsyncIterator[Persistence]:
+        self.opened.append((url, set(composed)))
+        try:
+            yield self.persistence
+        finally:
+            self.closed = True
+
+
+async def test_build_app_composes_over_an_injected_resources_factory() -> None:
+    factory = SentinelResourcesFactory()
+    persistence = factory.persistence
+
+    async with BootstrapSupport.build_app(url="memory://", resources_factory=factory) as app:
+        assert factory.opened == [("memory://", {"notifications", "telemetry", "reap_thresholds"})]
+        for field in dataclasses.fields(Persistence):
+            if hasattr(app, field.name):
+                assert getattr(app, field.name) is getattr(persistence, field.name), field.name
+        assert factory.closed is False
+
+    assert factory.closed is True
 
 
 def test_every_composed_worker_is_given_the_structured_logger() -> None:

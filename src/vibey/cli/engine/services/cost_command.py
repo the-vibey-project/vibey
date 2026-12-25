@@ -13,9 +13,6 @@ from vibey.cli.engine.services.interfaces.cost_command_interface import CostComm
 from vibey.cli.engine.services.interfaces.cost_presenter_interface import CostPresenterInterface
 from vibey.cli.engine.services.interfaces.project_target_interface import ProjectTargetInterface
 from vibey.cli.engine.services.project_target import ProjectTarget
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
 
 
 class CostCommand(CostCommandInterface):
@@ -47,7 +44,7 @@ class CostCommand(CostCommandInterface):
             # before every BUILD session, read through the one budget reader `vibey budget`
             # shows.
             budget = await resources.project_budgets.show(project.project_id)
-            health = PostgresEngineHealthRepository(resources.ledger._pool)
+            health = resources.engine_health_repo
             records = await health.list_for_project(project.project_id)
         if as_json:
             typer.echo(self._presenter.cost_json(budget, records))

@@ -76,7 +76,6 @@ from vibey.infrastructure.engine.controllers.local_token_authenticator import (
     LocalTokenAuthenticator,
 )
 from vibey.infrastructure.engine.controllers.mdns_advertiser import MdnsAdvertiser
-from vibey.infrastructure.engine.controllers.postgres_web_audit import PostgresWebAudit
 from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
 from vibey.infrastructure.engine.controllers.server import Server
 from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
@@ -89,13 +88,6 @@ from vibey.infrastructure.engine.models.hub_tls import HubTls
 from vibey.infrastructure.engine.models.lane_engine import LaneEngine
 from vibey.infrastructure.engine.models.serving_record import ServingRecord
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
-from vibey.infrastructure.engine.repositories.postgres_acp_session_repository import (
-    PostgresAcpSessionRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
-    PostgresLedgerSearchRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_pairing_ledger import PostgresPairingLedger
 from vibey.infrastructure.engine.services.acp_settings_loader import AcpSettingsLoader
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -175,11 +167,13 @@ class ServeCommand(ServeCommandInterface):
         devices: Callable[[Path], DeviceRegistryInterface] = DeviceRegistry,
         certificate: Callable[[Path], HubCertificateInterface] = HubCertificate,
         advertiser: MdnsAdvertiserInterface | None = None,
-        pairing_ledger: Callable[[asyncpg.Pool], PairingLedgerInterface] = (PostgresPairingLedger),
+        pairing_ledger: Callable[[AppResources], PairingLedgerInterface] = (
+            lambda resources: resources.pairing_ledger
+        ),
         lock: Callable[[Path], ServeLockInterface] = ServeLock,
-        acp_sessions: Callable[[asyncpg.Pool, AcpSettings], AcpSessionServiceInterface] = (
-            lambda pool, acp: AcpSessionService(
-                PostgresAcpSessionRepository(pool),
+        acp_sessions: Callable[[AppResources, AcpSettings], AcpSessionServiceInterface] = (
+            lambda resources, acp: AcpSessionService(
+                resources.acp_session_repository,
                 HubScopeSupport.hub_scopes(),
                 sessions_max=acp.sessions_max,
                 session_events_max=acp.session_events_max,
@@ -189,13 +183,13 @@ class ServeCommand(ServeCommandInterface):
         web_settings: WebToolSettingsLoaderInterface = WebToolSettingsLoader.web_settings(),
         user_config: Callable[[], Path] | None = None,
         hub_inputs: Callable[[AppResources], HubInputsServiceInterface] | None = None,
-        web_tools: Callable[[asyncpg.Pool, WebToolSettings, Path], WebToolsServiceInterface] = (
+        web_tools: Callable[[AppResources, WebToolSettings, Path], WebToolsServiceInterface] = (
             # The hub's state folder holds the session registry the worker writes: the hub
             # forgets an ended session's counters by it (SP-LOOPS Phase 6, Task 7).
-            lambda pool, settings, state_dir: WebToolsService(
+            lambda resources, settings, state_dir: WebToolsService(
                 search=HubWebSearch(),
                 fetch=GuardedPageFetch(),
-                audit=PostgresWebAudit(pool),
+                audit=resources.web_audit,
                 settings=settings,
                 session_registry=SessionRegistry(state_dir),
             )
@@ -380,7 +374,7 @@ class ServeCommand(ServeCommandInterface):
                 gate_answers=resources.gate_answers,
                 budgets=resources.project_budgets,
                 queue=resources.queue_priority,
-                ledger=PostgresLedgerSearchRepository(resources.ledger._pool),
+                ledger=resources.ledger_search,
                 ledger_range=resources.ledger,
                 documents=CliHubDocuments(),
                 probes=probes,
@@ -388,7 +382,7 @@ class ServeCommand(ServeCommandInterface):
             )
             pairing = HubPairing(
                 registry,
-                self._pairing_ledger(resources.ledger._pool),
+                self._pairing_ledger(resources),
                 clock=self._now,
                 fingerprint=tls.fingerprint if tls is not None else "",
                 address=(bound, listen),
@@ -402,8 +396,8 @@ class ServeCommand(ServeCommandInterface):
                 pairing=pairing,
                 workflows=self.workflows(os.environ),
                 runs=runs,
-                acp_sessions=self._acp_sessions(resources.ledger._pool, acp),
-                web=self._web_tools(resources.ledger._pool, web, settings.state_dir),
+                acp_sessions=self._acp_sessions(resources, acp),
+                web=self._web_tools(resources, web, settings.state_dir),
                 inputs=self._hub_inputs(resources),
             )
             scheme = "https" if tls is not None else "http"

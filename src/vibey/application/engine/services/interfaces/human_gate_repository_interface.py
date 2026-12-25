@@ -62,6 +62,8 @@ class HumanGateRepositoryInterface(Protocol):
         """
         ...
 
+    async def get(self, gate_id: UUID) -> HumanGateRecord | None: ...
+
     async def open_for_project(self, project_id: UUID) -> tuple[HumanGateRecord, ...]:
         """Gates raised for this project and not yet answered, oldest first.
 
