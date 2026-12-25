@@ -34,6 +34,7 @@ from vibey.domain.engine.services.loop_services_config import LoopServicesConfig
 from vibey.domain.engine.services.media_config import MediaConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.publish_config import PublishConfig
+from vibey.domain.engine.services.test_harness_config import TestHarnessConfig
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,3 +71,4 @@ class VibeyConfig:
     media: MediaConfig = field(default_factory=MediaConfig)
     visual: VisualConfig = field(default_factory=VisualConfig)
     loop_services: LoopServicesConfig = field(default_factory=LoopServicesConfig)
+    test_harness: TestHarnessConfig = field(default_factory=TestHarnessConfig)
