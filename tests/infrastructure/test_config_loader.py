@@ -672,3 +672,58 @@ def test_a_deploy_target_without_an_adapter_is_refused_before_persistence(tmp_pa
 
     with pytest.raises(ConfigError, match=re.escape("deploy.target")):
         ConfigLoader.load_runtime_config_from_path(path)
+
+
+_SURFACE_KEYS = {
+    "VIBEY_SURFACES_TRANSPORT": ("transport", "queue", "queue"),
+    "VIBEY_SURFACES_READ_TIMEOUT_SECONDS": ("read_timeout_seconds", "6", 6),
+    "VIBEY_SURFACES_WRITE_TIMEOUT_SECONDS": ("write_timeout_seconds", "31", 31),
+    "VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS": ("operation_timeout_seconds", "61", 61),
+    "VIBEY_SURFACES_DELIVERY_LIMIT": ("delivery_limit", "7", 7),
+    "VIBEY_SURFACES_READ_PREFETCH": ("read_prefetch", "32", 32),
+    "VIBEY_SURFACES_INLINE_MAX_BYTES": ("inline_max_bytes", "2048", 2048),
+}
+
+
+def test_surfaces_env_overrides_win_over_the_file() -> None:
+    data: dict[str, object] = {"surfaces": {"transport": "direct", "read_prefetch": 8}}
+
+    ConfigLoader.apply_env_overrides(
+        data, {variable: raw for variable, (_, raw, _value) in _SURFACE_KEYS.items()}
+    )
+
+    assert data["surfaces"] == {key: value for key, _raw, value in _SURFACE_KEYS.values()}
+
+
+def test_a_dotted_table_nests() -> None:
+    environ = {"VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES": "7"}
+
+    assert ConfigLoader.apply_env_overrides({}, environ) == {
+        "surfaces": {"cache": {"memo_max_entries": 7}}
+    }
+
+
+@pytest.mark.parametrize("data", [{"surfaces": "x"}, {"surfaces": {"cache": 3}}])
+def test_a_non_table_level_is_refused_by_its_dotted_name(data: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match=r"^surfaces\.cache must be a table$"):
+        ConfigLoader.apply_env_overrides(data, {"VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES": "7"})
+
+
+@pytest.mark.parametrize(
+    "variable",
+    [
+        *[v for v in _SURFACE_KEYS if v != "VIBEY_SURFACES_TRANSPORT"],
+        "VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES",
+    ],
+)
+def test_surfaces_integer_variables_must_be_integers(variable: str) -> None:
+    with pytest.raises(ValueError, match=f"{variable} must be an integer"):
+        ConfigLoader.apply_env_overrides({}, {variable: "many"})
+
+
+def test_an_empty_surfaces_variable_is_unset() -> None:
+    data: dict[str, object] = {"surfaces": {"transport": "direct"}}
+
+    ConfigLoader.apply_env_overrides(data, {"VIBEY_SURFACES_TRANSPORT": "  "})
+
+    assert data == {"surfaces": {"transport": "direct"}}

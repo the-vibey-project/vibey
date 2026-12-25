@@ -396,7 +396,7 @@ Every operational surface key except two can be set or overridden by an environm
 `[bus] hybrid_concurrency` have no variable: set them in `./vibey.toml`. An environment variable
 always takes precedence over the corresponding key in `vibey.toml`. An empty or whitespace-only
 value counts as unset. An integer variable (`VIBEY_DOCS_BOOK_ID`, `VIBEY_EMAIL_SMTP_PORT`,
-`VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`) that is not an integer fails the start, naming the
+`VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS` and the other integer `VIBEY_SURFACES_*` variables) that is not an integer fails the start, naming the
 variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 
 | Variable | Target Table & Key | Description |
@@ -444,6 +444,14 @@ variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 | `VIBEY_SIEM_PASSWORD` | `[siem].password` | Wazuh indexer password |
 | `VIBEY_SIEM_INDEX` | `[siem].index` | Wazuh index name |
 | `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS` | `[surfaces].adapter_timeout_seconds` | Seconds each surface adapter waits on one network call |
+| `VIBEY_SURFACES_TRANSPORT` | `[surfaces].transport` | `direct` or `queue` |
+| `VIBEY_SURFACES_READ_TIMEOUT_SECONDS` | `[surfaces].read_timeout_seconds` | Read timeout of a queued surface call |
+| `VIBEY_SURFACES_WRITE_TIMEOUT_SECONDS` | `[surfaces].write_timeout_seconds` | Write timeout of a queued surface call |
+| `VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS` | `[surfaces].operation_timeout_seconds` | Bound on one lane operation |
+| `VIBEY_SURFACES_DELIVERY_LIMIT` | `[surfaces].delivery_limit` | Deliveries before a lane message is dead-lettered |
+| `VIBEY_SURFACES_READ_PREFETCH` | `[surfaces].read_prefetch` | Reads a lane takes at once |
+| `VIBEY_SURFACES_INLINE_MAX_BYTES` | `[surfaces].inline_max_bytes` | Largest payload sent inline |
+| `VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES` | `[surfaces.cache].memo_max_entries` | Entries in the cache surface's in-process memo |
 
 The queue reaper's keys have the same overlay, and the same precedence
 ([`[queue.reap]`](#queuereap)). A boolean takes `1`, `true`, `yes` or `on` and `0`, `false`,

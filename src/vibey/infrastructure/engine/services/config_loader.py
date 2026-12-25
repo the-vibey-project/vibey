@@ -116,6 +116,19 @@ it to `record_gap` for that worker."""
         ("engines", "invocation", "VIBEY_ENGINE_INVOCATION", str),
         ("loop_services", "root", "VIBEY_LOOP_SERVICES_ROOT", str),
         ("loop_services", "state_dir", "VIBEY_LOOP_SERVICES_STATE_DIR", str),
+        ("surfaces", "transport", "VIBEY_SURFACES_TRANSPORT", str),
+        ("surfaces", "read_timeout_seconds", "VIBEY_SURFACES_READ_TIMEOUT_SECONDS", int),
+        ("surfaces", "write_timeout_seconds", "VIBEY_SURFACES_WRITE_TIMEOUT_SECONDS", int),
+        ("surfaces", "operation_timeout_seconds", "VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS", int),
+        ("surfaces", "delivery_limit", "VIBEY_SURFACES_DELIVERY_LIMIT", int),
+        ("surfaces", "read_prefetch", "VIBEY_SURFACES_READ_PREFETCH", int),
+        ("surfaces", "inline_max_bytes", "VIBEY_SURFACES_INLINE_MAX_BYTES", int),
+        (
+            "surfaces.cache",
+            "memo_max_entries",
+            "VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES",
+            int,
+        ),
     )
 
     _QUEUE_REAP_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (

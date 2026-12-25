@@ -78,5 +78,13 @@ Append to `tests/infrastructure/test_config_loader.py`:
   - Substitute only at a declared seam (`environ=`); never `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`.
   - The default run needs no service.
 
+## Where it landed
+
+Issue #912. The rows are at the end of `_SURFACE_ENV_VARS` in
+`src/vibey/infrastructure/engine/services/config_loader.py`, after
+`VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which was already there. Dotted tables were already
+nested. A non-table level is still reported by the whole table name (`surfaces.cache`), because an
+existing test fixes that message for `queue.reap`. `docs/reference/configuration.md` lists the variables.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
