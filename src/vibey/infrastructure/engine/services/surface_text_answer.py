@@ -18,3 +18,10 @@ class SurfaceTextAnswer(SurfaceTextAnswerInterface):
         if isinstance(result, str):
             return result
         raise RuntimeError(f"{surface.value}.{operation} answered {type(result).__name__}, not str")
+
+    def optional(self, surface: SurfaceName, operation: str, result: object) -> str | None:
+        if result is None or isinstance(result, str):
+            return result
+        raise RuntimeError(
+            f"{surface.value}.{operation} answered {type(result).__name__}, not str | None"
+        )
