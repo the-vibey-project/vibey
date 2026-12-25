@@ -44,7 +44,7 @@ import copy
 import math
 import shlex
 import shutil
-from collections.abc import Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
@@ -89,7 +89,11 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
         env_allow: Iterable[str] = (),
         launcher: EngineLauncherInterface | None = None,
         python_env: OrchestratorPythonEnvInterface | None = None,
+        spawn: Callable[
+            ..., Awaitable[asyncio.subprocess.Process]
+        ] = asyncio.create_subprocess_exec,
     ) -> None:
+        self._spawn = spawn
         self._launcher = launcher
         self._timeout_seconds = self._positive("timeout_seconds", timeout_seconds)
         self._kill_grace_seconds = self._positive("kill_grace_seconds", kill_grace_seconds)
@@ -192,15 +196,25 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
                 )
             else:
                 argv_to_run = argv
-            process = await asyncio.create_subprocess_exec(
-                *argv_to_run,
-                cwd=str(cwd),
-                stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env=env,
-                start_new_session=True,
+            spawning = asyncio.ensure_future(
+                self._spawn(
+                    *argv_to_run,
+                    cwd=str(cwd),
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=env,
+                    start_new_session=True,
+                )
             )
+            try:
+                # Shielded: a cancel must not abandon a child that may already be running.
+                process = await asyncio.shield(spawning)
+            except asyncio.CancelledError:
+                with suppress(Exception):
+                    await self._reaper.kill_and_reap(await spawning)
+                await self._remove_container(run_id, contained)
+                raise
         except (FileNotFoundError, NotADirectoryError, PermissionError) as exc:
             # The gate COMMAND is broken (engine wrote `python` on a box
             # that only has `python3`, greeter4 live finding #3) -- that is

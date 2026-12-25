@@ -8,6 +8,7 @@ import contextlib
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -95,6 +96,35 @@ async def test_cancellation_removes_the_container_and_reraises(tmp_path: Path) -
         await task
     assert task.cancelled()
     assert launcher.killed == [launcher.wrapped[0][1]]
+
+
+async def test_a_cancel_during_the_spawn_still_kills_the_group_and_the_container(
+    tmp_path: Path,
+) -> None:
+    # The child is running before `create_subprocess_exec` returns. A cancel in that window
+    # must still reach it: the handle is waited for, never abandoned.
+    spawned: list[asyncio.subprocess.Process] = []
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def held(*argv: str, **kwargs: Any) -> asyncio.subprocess.Process:
+        spawned.append(await asyncio.create_subprocess_exec(*argv, **kwargs))
+        started.set()
+        await release.wait()
+        return spawned[0]
+
+    launcher = Launcher([sys.executable, "-c", "import time; time.sleep(60)"])
+    runner = SubprocessGateRunner(kill_grace_seconds=1, spawn=held).with_launcher(
+        launcher  # type: ignore[arg-type]
+    )
+    task = asyncio.ensure_future(runner.run(("slow",), cwd=tmp_path))
+    await started.wait()
+    task.cancel()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert launcher.killed == [launcher.wrapped[0][1]]
+    assert spawned[0].returncode is not None
 
 
 async def test_a_container_runtime_that_cannot_start_is_a_failing_gate(tmp_path: Path) -> None:
