@@ -29,9 +29,11 @@ flowchart TB
 
     subgraph Bootstrap["bootstrap.py — the sole composition root"]
         AppResources["AppResources<br/>wires every Protocol port in<br/>application/interfaces/ to one concrete adapter"]
+        Resources["ResourcesFactoryInterface<br/>PostgresResourcesFactory: the pool, the schema check, every store"]
         DirectFactory["DirectSurfaceFactory<br/>each lane surface's sovereign adapter when configured, else its in-memory twin<br/>build_app uses it · the bus is chosen apart"]
     end
     CLI --> AppResources
+    AppResources -->|"its stores, typed by ports"| Resources
     AppResources -->|"the eleven lane surfaces' adapters"| DirectFactory
 
     subgraph Domain["domain/ — pure stdlib, no I/O (import-linter enforced)"]
