@@ -52,20 +52,20 @@ from tests.application.test_deploy_review_routing import FakeAzureClient as Rout
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
 from tests.application.test_design_synthesis_handler import spec as _synthesized_spec
 from tests.application.test_review_demo_handler import (
-    FakeReviewArtifactWriter,
-    FakeSpecRepository,
-    _FixedReviewer,
     _notes_spec,
 )
 from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
-from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
+from tests.application.test_visual_handler import inventory
 from tests.fakes.deploy import FaultyCloudClient
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
     ScriptedResearchProvider,
     ScriptedSpecSynthesizer,
 )
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.visual import InMemoryVisualInventoryRepository, ScriptedInventoryProducer
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.automated_finding import AutomatedFinding
@@ -222,12 +222,16 @@ class LastWrite:
         self.value = consent
 
 
-class SpecBook(FakeSpecRepository):
-    """Specs by cycle, last write wins (``save`` overwrites the cycle's file)."""
+class SpecBook:
+    """Reads the accepted spec; keeps specs by cycle, last write wins (``save`` overwrites the
+    cycle's file)."""
 
     def __init__(self, spec: object) -> None:
-        super().__init__(spec)  # type: ignore[arg-type]
+        self.spec = spec
         self.saved: dict[int, object] = {}
+
+    async def load(self, project_id: UUID, cycle: int) -> object:
+        return self.spec
 
     async def save(self, project_id: UUID, cycle: int, spec: object) -> None:
         self.saved[cycle] = spec
@@ -744,7 +748,10 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
         )
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.REVIEW)
-        artifacts = FakeReviewArtifactWriter()
+        project = ProjectRecord(job.project_id, "p", scratch, Phase.REVIEW, 1, 3, {}, NOW, NOW)
+        artifacts = InMemoryReviewArtifactWriter(InMemoryProjectRepository(stored=[project]))
+        specs = InMemoryDesignSpecRepository()
+        specs.specs[(job.project_id, job.cycle)] = _notes_spec()
         found = (
             AutomatedFinding(
                 category="security", text="a secret in the diff", severity=Severity.HIGH
@@ -753,12 +760,14 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
 
         def handler() -> ReviewDemoHandler:
             return ReviewDemoHandler(
-                specs=FakeSpecRepository(_notes_spec()),
+                specs=specs,
                 ledger=ledger,
                 artifacts=artifacts,
                 jobs=jobs,
                 clock=_Clock(),
-                automated_reviewer=_FixedReviewer(found) if reviewer else None,
+                automated_reviewer=ScriptedAutomatedReviewRunner(default=found)
+                if reviewer
+                else None,
             )
 
         return ReplayRig(
@@ -770,7 +779,7 @@ def _review_demo(*, reviewer: bool) -> Callable[[Path], ReplayRig]:
                 "ledger": ledger.after_delivery(),
                 "jobs": jobs_content(jobs, job.id),
                 # The same paths are written again with the same content: an overwrite.
-                "artifacts": dict(artifacts.written),
+                "artifacts": artifacts.files,
                 "executable": sorted(set(artifacts.executables)),
             },
         )
@@ -949,12 +958,12 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
     job = _job("visual.inventory", Phase.VISUAL_DESIGN)
     jobs = FakeJobRepository([job])
     ledger = DesignEntries()
-    inventories = FakeInventories()
+    inventories = InMemoryVisualInventoryRepository()
 
     def handler() -> VisualInventoryHandler:
         return VisualInventoryHandler(
             ledger=ledger,
-            producer=FakeProducer(inventory()),
+            producer=ScriptedInventoryProducer(inventory()),
             inventories=inventories,
             jobs=jobs,
         )
@@ -967,7 +976,7 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
         snapshot=lambda: {
             "ledger": ledger.after_delivery(),
             "jobs": jobs_content(jobs, job.id),
-            "inventory": inventories.value,
+            "inventory": inventories.inventories.get((job.project_id, job.cycle)),
         },
     )
 
@@ -975,8 +984,8 @@ def _visual_inventory(scratch: Path) -> ReplayRig:
 def _visual_plan(scratch: Path) -> ReplayRig:
     job = _job("visual.plan", Phase.VISUAL_DESIGN)
     jobs = FakeJobRepository([job])
-    inventories = FakeInventories()
-    inventories.value = inventory()
+    inventories = InMemoryVisualInventoryRepository()
+    inventories.inventories[(job.project_id, job.cycle)] = inventory()
 
     def handler() -> VisualPlanHandler:
         return VisualPlanHandler(inventories=inventories)
@@ -986,7 +995,10 @@ def _visual_plan(scratch: Path) -> ReplayRig:
         job=job,
         jobs=jobs,
         redeliver=handler,
-        snapshot=lambda: {"inventory": inventories.value, "published": inventories.published},
+        snapshot=lambda: {
+            "inventory": inventories.inventories.get((job.project_id, job.cycle)),
+            "published": bool(inventories.published),
+        },
     )
 
 

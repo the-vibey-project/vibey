@@ -1,10 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from dataclasses import replace
 from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from tests.application.fakes import FakeJobRepository, make_job
-from vibey.application.engine.models.design_event import DesignEvent
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.visual import InMemoryVisualInventoryRepository, ScriptedInventoryProducer
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.visual_inventory_handler import VisualInventoryHandler
@@ -32,56 +34,28 @@ def inventory() -> VisualInventory:
     )
 
 
-class FakeLedger:
-    async def append(self, *args):  # type: ignore[no-untyped-def]
-        return None
-
-    async def all_for_project(self, project_id: UUID) -> tuple[DesignEvent, ...]:
-        return ()
-
-
-class FakeProducer:
-    def __init__(self, result: VisualInventory) -> None:
-        self.result = result
-
-    async def inventory(self, events):  # type: ignore[no-untyped-def]
-        return self.result
-
-
-class FakeInventories:
-    def __init__(self) -> None:
-        self.value: VisualInventory | None = None
-        self.published = False
-
-    async def save(self, project_id: UUID, cycle: int, value: VisualInventory) -> None:
-        self.value = value
-
-    async def load(self, project_id: UUID, cycle: int) -> VisualInventory | None:
-        return self.value
-
-    async def publish(self, project_id: UUID, cycle: int, value: VisualInventory) -> None:
-        self.published = True
-
-
 async def test_inventory_handler_saves_a_complete_inventory_and_enqueues_the_plan() -> None:
     job = replace(make_job(uuid4()), kind="visual.inventory")
-    inventories = FakeInventories()
+    inventories = InMemoryVisualInventoryRepository()
     jobs = FakeJobRepository()
     outcome = await VisualInventoryHandler(
-        ledger=FakeLedger(), producer=FakeProducer(inventory()), inventories=inventories, jobs=jobs
+        ledger=LedgerViews.design(InMemoryLedgerRepository(None)),
+        producer=ScriptedInventoryProducer(inventory()),
+        inventories=inventories,
+        jobs=jobs,
     ).handle(job)
     assert isinstance(outcome, Success)
-    assert inventories.value == inventory()
+    assert await inventories.load(job.project_id, job.cycle) == inventory()
     claimed = await jobs.claim(job.project_id, owner="test", lease=timedelta(seconds=5))
     assert claimed is not None
     assert claimed.kind == "visual.plan"
 
 
 async def test_inventory_handler_rejects_wrong_kind_and_incomplete_result() -> None:
-    inventories = FakeInventories()
+    inventories = InMemoryVisualInventoryRepository()
     handler = VisualInventoryHandler(
-        ledger=FakeLedger(),
-        producer=FakeProducer(VisualInventory(())),
+        ledger=LedgerViews.design(InMemoryLedgerRepository(None)),
+        producer=ScriptedInventoryProducer(VisualInventory(())),
         inventories=inventories,
         jobs=FakeJobRepository(),
     )
@@ -95,15 +69,15 @@ async def test_inventory_handler_rejects_wrong_kind_and_incomplete_result() -> N
 
 async def test_plan_handler_publishes_saved_inventory() -> None:
     job = replace(make_job(uuid4()), kind="visual.plan")
-    inventories = FakeInventories()
-    inventories.value = inventory()
+    inventories = InMemoryVisualInventoryRepository()
+    await inventories.save(job.project_id, job.cycle, inventory())
     outcome = await VisualPlanHandler(inventories=inventories).handle(job)
     assert isinstance(outcome, Success)
-    assert inventories.published
+    assert inventories.published == [(job.project_id, job.cycle, inventory())]
 
 
 async def test_plan_handler_rejects_wrong_kind_and_missing_inventory() -> None:
-    handler = VisualPlanHandler(inventories=FakeInventories())
+    handler = VisualPlanHandler(inventories=InMemoryVisualInventoryRepository())
     assert await handler.handle(make_job(uuid4())) == Failure(
         FailureClass.VIBEY, "expected visual.plan job"
     )
@@ -117,13 +91,14 @@ async def test_plan_handler_queues_the_media_jobs_when_given_a_fanout() -> None:
 
     project = uuid4()
     jobs = FakeJobRepository()
-    inventories = FakeInventories()
-    inventories.value = inventory()
+    inventories = InMemoryVisualInventoryRepository()
+    job = replace(make_job(project), kind="visual.plan")
+    await inventories.save(project, job.cycle, inventory())
     handler = VisualPlanHandler(
         inventories=inventories,
         media=MediaPlanFanout(projects=FakeProjects(project), jobs=jobs),
     )
-    outcome = await handler.handle(replace(make_job(project), kind="visual.plan"))
+    outcome = await handler.handle(job)
     assert isinstance(outcome, Success)
     assert outcome.result == {"surfaces": 1, "media_assets": 1}
     assert [j.kind for j in jobs._jobs.values()] == ["visual.media.prompt"]

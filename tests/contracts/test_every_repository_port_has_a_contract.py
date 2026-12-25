@@ -32,6 +32,7 @@ WITHOUT_POSTGRESQL = frozenset(
         "DesignSpecRepositoryInterface",  # spec files in the project's checkout
         "LedgerShardStoreInterface",
         "QueuedConfigStoreInterface",  # carried by the configuration lane
+        "VisualInventoryRepositoryInterface",  # inventory files in the project's checkout
     }
 )
 

@@ -1,22 +1,23 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
+
+import pytest
 
 from tests.application.fakes import FakeJobRepository
+from tests.fakes.design import InMemoryDesignSpecRepository
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
-from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
-    DesignSpecReaderInterface,
-)
-from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
-from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
-    ReviewArtifactWriterInterface,
-)
 from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.effort import Effort
@@ -39,49 +40,27 @@ class FixedClock(ClockInterface):
         return NOW
 
 
-class FakeSpecRepository(DesignSpecReaderInterface):
-    def __init__(self, spec: DesignSpec | None = None) -> None:
-        self.spec = spec
-
-    async def load(self, project_id: UUID, cycle: int) -> DesignSpec | None:
-        return self.spec
+PROJECT = uuid4()
 
 
-class FakeReviewLedger(PhaseLedgerInterface):
-    def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
-        self._events: list[LedgerEvent] = list(events)
-        self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
-
-    async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return tuple(self._events)
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        self.appended.append((kind, payload))
+@pytest.fixture
+def artifacts(tmp_path: Path) -> InMemoryReviewArtifactWriter:
+    project = ProjectRecord(PROJECT, "p", tmp_path, Phase.REVIEW, 1, 3, {}, NOW, NOW)
+    return InMemoryReviewArtifactWriter(InMemoryProjectRepository(stored=[project]))
 
 
-class FakeReviewArtifactWriter(ReviewArtifactWriterInterface):
-    def __init__(self) -> None:
-        self.written: dict[str, str] = {}
-        self.executables: list[str] = []
+def _specs(spec: DesignSpec | None = None) -> InMemoryDesignSpecRepository:
+    specs = InMemoryDesignSpecRepository()
+    if spec is not None:
+        specs.specs[(PROJECT, 1)] = spec
+    return specs
 
-    async def write_review_artifacts(
-        self,
-        project_id: UUID,
-        cycle: int,
-        artifacts: Mapping[str, str],
-        *,
-        executable: Sequence[str] = (),
-    ) -> Mapping[str, Path]:
-        self.written.update(artifacts)
-        self.executables.extend(executable)
-        return {k: Path(f"/mock/.vibey/runs/{cycle}/review/{k}") for k in artifacts}
+
+def _appended(
+    ledger: InMemoryLedgerRepository, *, since: int = 0
+) -> list[tuple[EventKind, Mapping[str, object]]]:
+    """What the handler wrote, past the `since` events the test seeded."""
+    return [(event.kind, event.payload) for event in ledger.events[since:]]
 
 
 def _make_job(
@@ -94,7 +73,7 @@ def _make_job(
     now = NOW
     return JobRecord(
         id=uuid4(),
-        project_id=uuid4(),
+        project_id=PROJECT,
         cycle=1,
         phase=phase,
         kind=kind,
@@ -116,11 +95,13 @@ def _make_job(
     )
 
 
-async def test_review_demo_handler_rejects_wrong_kind() -> None:
+async def test_review_demo_handler_rejects_wrong_kind(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(),
-        ledger=FakeReviewLedger(),
-        artifacts=FakeReviewArtifactWriter(),
+        specs=_specs(),
+        ledger=LedgerViews.review(InMemoryLedgerRepository(None)),
+        artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -129,11 +110,13 @@ async def test_review_demo_handler_rejects_wrong_kind() -> None:
     assert outcome.failure_class == FailureClass.VIBEY
 
 
-async def test_review_demo_handler_fails_when_spec_missing() -> None:
+async def test_review_demo_handler_fails_when_spec_missing(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=None),
-        ledger=FakeReviewLedger(),
-        artifacts=FakeReviewArtifactWriter(),
+        specs=_specs(None),
+        ledger=LedgerViews.review(InMemoryLedgerRepository(None)),
+        artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -143,7 +126,9 @@ async def test_review_demo_handler_fails_when_spec_missing() -> None:
     assert "no accepted design spec" in outcome.detail
 
 
-async def test_review_demo_handler_generates_all_artifacts_and_enqueues_collect() -> None:
+async def test_review_demo_handler_generates_all_artifacts_and_enqueues_collect(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     spec = DesignSpec(
         objective="Deliver notes app",
         constraints=(),
@@ -163,7 +148,7 @@ async def test_review_demo_handler_generates_all_artifacts_and_enqueues_collect(
     events = (
         LedgerEvent(
             event_id=uuid4(),
-            project_id=uuid4(),
+            project_id=PROJECT,
             cycle=1,
             phase=Phase.DESIGN,
             seq=1,
@@ -178,40 +163,41 @@ async def test_review_demo_handler_generates_all_artifacts_and_enqueues_collect(
             digest="abc",
         ),
     )
-    specs = FakeSpecRepository(spec=spec)
-    ledger = FakeReviewLedger(events=events)
-    artifacts = FakeReviewArtifactWriter()
+    specs = _specs(spec)
+    job = _make_job()
+    seeded = (*events, _gate_results_event(job, "wi-1", ("pytest tests/", 0, "3 passed")))
+    ledger = InMemoryLedgerRepository(None, stored=seeded)
     jobs = FakeJobRepository()
 
     handler = ReviewDemoHandler(
         specs=specs,
-        ledger=ledger,
+        ledger=LedgerViews.review(ledger),
         artifacts=artifacts,
         jobs=jobs,
         clock=FixedClock(),
     )
 
-    job = _make_job()
-    ledger._events.append(_gate_results_event(job, "wi-1", ("pytest tests/", 0, "3 passed")))
     outcome = await handler.handle(job)
 
     assert isinstance(outcome, Success)
-    assert "DEMO.md" in artifacts.written
-    assert "run-it.sh" in artifacts.written
-    assert "walkthrough.md" in artifacts.written
-    assert "deltas.md" in artifacts.written
-    assert "evidence/test-report.xml" in artifacts.written
-    assert "evidence/coverage.json" in artifacts.written
+    assert "DEMO.md" in artifacts.files
+    assert "run-it.sh" in artifacts.files
+    assert "walkthrough.md" in artifacts.files
+    assert "deltas.md" in artifacts.files
+    assert "evidence/test-report.xml" in artifacts.files
+    assert "evidence/coverage.json" in artifacts.files
 
     # Deltas contains the assumption from ledger
-    assert "a-1" in artifacts.written["deltas.md"]
-    assert "Local sqlite storage" in artifacts.written["deltas.md"]
+    assert "a-1" in artifacts.files["deltas.md"]
+    assert "Local sqlite storage" in artifacts.files["deltas.md"]
 
     # run-it.sh marked executable
     assert "run-it.sh" in artifacts.executables
 
     # ARTIFACT_PRODUCED ledger event recorded
-    assert any(kind == EventKind.ARTIFACT_PRODUCED for kind, _ in ledger.appended)
+    assert any(
+        kind == EventKind.ARTIFACT_PRODUCED for kind, _ in _appended(ledger, since=len(seeded))
+    )
 
     # review.collect job enqueued
     enqueued = list(jobs._jobs.values())
@@ -219,14 +205,6 @@ async def test_review_demo_handler_generates_all_artifacts_and_enqueues_collect(
     assert collect_job is not None
     assert collect_job.phase == Phase.REVIEW
     assert collect_job.requirement.get("effort") == "high"
-
-
-class _FixedReviewer:
-    def __init__(self, findings: tuple = ()) -> None:  # type: ignore[type-arg]
-        self.findings = findings
-
-    async def run_automated_reviews(self, project_id: UUID, cycle: int):  # type: ignore[no-untyped-def]
-        return self.findings
 
 
 def _finding_ledger_event(
@@ -237,7 +215,7 @@ def _finding_ledger_event(
         payload["automated"] = True
     return LedgerEvent(
         event_id=uuid4(),
-        project_id=uuid4(),
+        project_id=PROJECT,
         cycle=1,
         phase=Phase.REVIEW,
         seq=1,
@@ -253,7 +231,9 @@ def _finding_ledger_event(
     )
 
 
-async def test_fresh_scan_supersedes_stale_automated_findings() -> None:
+async def test_fresh_scan_supersedes_stale_automated_findings(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     """A stale worktree's dead-code finding looped an accepted review
     back into BUILD live: anything still true is re-raised by the fresh
     scan, so everything older is superseded. User findings are never
@@ -272,21 +252,23 @@ async def test_fresh_scan_supersedes_stale_automated_findings() -> None:
         _finding_ledger_event(EventKind.FINDING_RESOLVED, "f_code_1_fixed222"),
         _finding_ledger_event(EventKind.FINDING_RAISED, "f_user_1_human333", automated=False),
     )
-    ledger = FakeReviewLedger(events=events)
+    ledger = InMemoryLedgerRepository(None, stored=events)
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=spec),
-        ledger=ledger,
-        artifacts=FakeReviewArtifactWriter(),
+        specs=_specs(spec),
+        ledger=LedgerViews.review(ledger),
+        artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
-        automated_reviewer=_FixedReviewer(),
+        automated_reviewer=ScriptedAutomatedReviewRunner(),
     )
 
     outcome = await handler.handle(_make_job())
 
     assert isinstance(outcome, Success)
     resolutions = [
-        payload for kind, payload in ledger.appended if kind is EventKind.FINDING_RESOLVED
+        payload
+        for kind, payload in _appended(ledger, since=len(events))
+        if kind is EventKind.FINDING_RESOLVED
     ]
     assert [p["finding_id"] for p in resolutions] == ["f_code_1_stale111"]
     assert "superseded" in str(resolutions[0]["resolution"])
@@ -338,22 +320,24 @@ def _notes_spec() -> DesignSpec:
     )
 
 
-async def test_the_reviewer_sees_exactly_what_the_integration_gates_did() -> None:
+async def test_the_reviewer_sees_exactly_what_the_integration_gates_did(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     """review.demo was enqueued with no payload and showed a hard-coded
     "0 failures" report and 100% green coverage on every REVIEW."""
     job = _make_job()
-    ledger = FakeReviewLedger(
-        events=(
+    ledger = InMemoryLedgerRepository(
+        None,
+        stored=(
             _gate_results_event(job, "wi-1", ("pytest tests/", 0, "3 passed")),
             _gate_results_event(job, "wi-2", ("ruff check .", 0, "(no output)")),
             # Another cycle's record never counts.
             _gate_results_event(job, "wi-9", ("make", 0, ""), cycle=job.cycle + 1),
-        )
+        ),
     )
-    artifacts = FakeReviewArtifactWriter()
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=_notes_spec()),
-        ledger=ledger,
+        specs=_specs(_notes_spec()),
+        ledger=LedgerViews.review(ledger),
         artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -363,27 +347,29 @@ async def test_the_reviewer_sees_exactly_what_the_integration_gates_did() -> Non
 
     assert isinstance(outcome, Success)
     assert outcome.result["evidence_measured"] is True
-    report = artifacts.written["evidence/test-report.xml"]
+    report = artifacts.files["evidence/test-report.xml"]
     assert 'name="pytest tests/"' in report
     assert 'name="ruff check ."' in report
     assert "wi-9" not in report
     assert 'tests="2" failures="0" skipped="0"' in report
-    coverage = json.loads(artifacts.written["evidence/coverage.json"])
+    coverage = json.loads(artifacts.files["evidence/coverage.json"])
     assert coverage["measured"] is False
     assert (
-        "2 integration gate run(s) across 2 work item(s); 0 failed."
-        in (artifacts.written["DEMO.md"])
+        "2 integration gate run(s) across 2 work item(s); 0 failed." in (artifacts.files["DEMO.md"])
     )
 
 
-async def test_a_payload_can_no_longer_supply_its_own_evidence() -> None:
+async def test_a_payload_can_no_longer_supply_its_own_evidence(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     """Evidence comes from the ledger only: a job payload is not a measurement."""
     job = _make_job(payload={"test_report": "<xml>passed</xml>", "coverage": '{"coverage": 100}'})
-    ledger = FakeReviewLedger(events=(_gate_results_event(job, "wi-1", ("pytest", 0, "ok")),))
-    artifacts = FakeReviewArtifactWriter()
+    ledger = InMemoryLedgerRepository(
+        None, stored=(_gate_results_event(job, "wi-1", ("pytest", 0, "ok")),)
+    )
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=_notes_spec()),
-        ledger=ledger,
+        specs=_specs(_notes_spec()),
+        ledger=LedgerViews.review(ledger),
         artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -391,17 +377,18 @@ async def test_a_payload_can_no_longer_supply_its_own_evidence() -> None:
 
     await handler.handle(job)
 
-    assert "<xml>passed</xml>" not in artifacts.written["evidence/test-report.xml"]
-    assert '"coverage": 100' not in artifacts.written["evidence/coverage.json"]
+    assert "<xml>passed</xml>" not in artifacts.files["evidence/test-report.xml"]
+    assert '"coverage": 100' not in artifacts.files["evidence/coverage.json"]
 
 
-async def test_a_cycle_with_no_record_reaches_the_reviewer_marked_unmeasured() -> None:
+async def test_a_cycle_with_no_record_reaches_the_reviewer_marked_unmeasured(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     """No integrate record is not a pass: every artifact says nothing was measured."""
     job = _make_job()
-    artifacts = FakeReviewArtifactWriter()
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=_notes_spec()),
-        ledger=FakeReviewLedger(),
+        specs=_specs(_notes_spec()),
+        ledger=LedgerViews.review(InMemoryLedgerRepository(None)),
         artifacts=artifacts,
         jobs=FakeJobRepository(),
         clock=FixedClock(),
@@ -411,22 +398,26 @@ async def test_a_cycle_with_no_record_reaches_the_reviewer_marked_unmeasured() -
 
     assert isinstance(outcome, Success)
     assert outcome.result["evidence_measured"] is False
-    report = artifacts.written["evidence/test-report.xml"]
+    report = artifacts.files["evidence/test-report.xml"]
     assert 'tests="0" failures="0"' in report
     assert "no integration gate evidence was recorded" in report
-    assert "Unmeasured" in artifacts.written["DEMO.md"]
-    assert "Verified by gate suite" not in artifacts.written["DEMO.md"]
+    assert "Unmeasured" in artifacts.files["DEMO.md"]
+    assert "Verified by gate suite" not in artifacts.files["DEMO.md"]
 
 
-async def test_an_item_that_ran_no_command_is_named_unmeasured() -> None:
+async def test_an_item_that_ran_no_command_is_named_unmeasured(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
     job = _make_job()
-    artifacts = FakeReviewArtifactWriter()
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepository(spec=_notes_spec()),
-        ledger=FakeReviewLedger(
-            events=(
-                _gate_results_event(job, "wi-1", ("pytest", 0, "ok")),
-                _gate_results_event(job, "wi-2"),
+        specs=_specs(_notes_spec()),
+        ledger=LedgerViews.review(
+            InMemoryLedgerRepository(
+                None,
+                stored=(
+                    _gate_results_event(job, "wi-1", ("pytest", 0, "ok")),
+                    _gate_results_event(job, "wi-2"),
+                ),
             )
         ),
         artifacts=artifacts,
@@ -438,5 +429,5 @@ async def test_an_item_that_ran_no_command_is_named_unmeasured() -> None:
 
     assert isinstance(outcome, Success)
     assert outcome.result["evidence_measured"] is False
-    assert 'skipped="1"' in artifacts.written["evidence/test-report.xml"]
-    assert "no verification commands ran for: wi-2" in artifacts.written["DEMO.md"]
+    assert 'skipped="1"' in artifacts.files["evidence/test-report.xml"]
+    assert "no verification commands ran for: wi-2" in artifacts.files["DEMO.md"]

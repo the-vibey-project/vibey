@@ -5,9 +5,9 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.build import ScriptedGateRunner
 from tests.fakes.projects import InMemoryProjectRepository
 from vibey.application.engine.models.gate_result import GateResult
-from vibey.application.engine.services.interfaces.gate_runner_interface import GateRunnerInterface
 from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.severity import Severity
 from vibey.infrastructure.engine.services.interfaces.configurable_automated_review_runner_interface import (
@@ -20,31 +20,12 @@ from vibey.infrastructure.engine.services.subprocess_automated_review_runner imp
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeGateRunner(GateRunnerInterface):
-    def __init__(self, outcomes: dict[tuple[str, ...], GateResult] | None = None) -> None:
-        self.outcomes = outcomes or {}
-
-    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
-        return self.outcomes.get(argv, GateResult(0, "ok", ""))
-
-
-class RecordingGateRunner(GateRunnerInterface):
-    """Records every argv it is asked to run, so a test can assert on absence."""
-
-    def __init__(self) -> None:
-        self.argvs: list[tuple[str, ...]] = []
-
-    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
-        self.argvs.append(argv)
-        return GateResult(0, "ok", "")
-
-
 async def test_subprocess_automated_review_runner_clean(tmp_path: Path) -> None:
     projects = InMemoryProjectRepository()
     proj = await projects.create("p1", tmp_path, max_cycles=5, config={})
     runner = SubprocessAutomatedReviewRunner(
         projects=projects,
-        gates=FakeGateRunner(),
+        gates=ScriptedGateRunner(),
     )
     findings = await runner.run_automated_reviews(proj.project_id, 1)
     assert len(findings) == 0
@@ -57,8 +38,8 @@ async def test_subprocess_automated_review_runner_detects_security_and_code_find
     proj = await projects.create("p1", tmp_path, max_cycles=5, config={})
     sec_cmd = ("bandit", "-q", "-r", "src")
     code_cmd = ("ruff", "check", ".")
-    gates = FakeGateRunner(
-        outcomes={
+    gates = ScriptedGateRunner(
+        {
             sec_cmd: GateResult(1, "", "B101: assert used"),
             code_cmd: GateResult(1, "E501: line too long", ""),
         }
@@ -86,14 +67,14 @@ async def test_subprocess_automated_review_runner_detects_security_and_code_find
 async def test_subprocess_automated_review_runner_unknown_project() -> None:
     runner = SubprocessAutomatedReviewRunner(
         projects=InMemoryProjectRepository(),
-        gates=FakeGateRunner(),
+        gates=ScriptedGateRunner(),
     )
     with pytest.raises(LookupError):
         await runner.run_automated_reviews(uuid4(), 1)
 
     runner_invalid = SubprocessAutomatedReviewRunner(
         projects=object(),
-        gates=FakeGateRunner(),
+        gates=ScriptedGateRunner(),
     )
     with pytest.raises(LookupError):
         await runner_invalid.run_automated_reviews(uuid4(), 1)
@@ -124,7 +105,7 @@ async def test_an_unconfigured_project_runs_no_security_command_at_all(
     fake records every argv it is asked for, and no security tool appears."""
     projects = InMemoryProjectRepository()
     proj = await projects.create("p1", tmp_path, max_cycles=5, config={})
-    gates = RecordingGateRunner()
+    gates = ScriptedGateRunner()
     runner = SubprocessAutomatedReviewRunner.from_config(
         proj.config, projects=projects, gates=gates
     )
@@ -138,14 +119,14 @@ def test_the_runner_satisfies_its_declared_construction_interface() -> None:
     `infrastructure/build/interfaces/` rather than only implied by the call in
     bootstrap."""
     runner = SubprocessAutomatedReviewRunner.from_config(
-        {}, projects=InMemoryProjectRepository(), gates=FakeGateRunner()
+        {}, projects=InMemoryProjectRepository(), gates=ScriptedGateRunner()
     )
     assert isinstance(runner, ConfigurableAutomatedReviewRunnerInterface)
 
 
 def _runner(config: dict[str, object]) -> SubprocessAutomatedReviewRunner:
     return SubprocessAutomatedReviewRunner.from_config(
-        config, projects=InMemoryProjectRepository(), gates=FakeGateRunner()
+        config, projects=InMemoryProjectRepository(), gates=ScriptedGateRunner()
     )
 
 
@@ -230,8 +211,8 @@ async def test_configured_security_command_is_the_one_that_runs(tmp_path: Path) 
         max_cycles=5,
         config={"review": {"security_commands": [["semgrep", "--error"]]}},
     )
-    gates = FakeGateRunner(
-        outcomes={("semgrep", "--error"): GateResult(1, "", "B105 hardcoded password")}
+    gates = ScriptedGateRunner(
+        {("semgrep", "--error"): GateResult(1, "", "B105 hardcoded password")}
     )
     runner = SubprocessAutomatedReviewRunner.from_config(
         proj.config, projects=projects, gates=gates
