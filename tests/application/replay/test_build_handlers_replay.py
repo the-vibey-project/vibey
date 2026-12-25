@@ -30,7 +30,9 @@ from tests.application.test_build_integrate_handler import FakeGateRunner as Int
 from tests.application.test_build_integrate_handler import FakeIntegration, FakeTransitioner
 from tests.application.test_build_verify_handler import FakeGateRunner as VerifyGates
 from tests.application.test_build_verify_handler import FakeWorktrees as VerifyWorktrees
-from tests.application.test_design_handler import FakeDesignLedger, ScriptedQuestionProvider
+from tests.fakes.design import ScriptedQuestionProvider
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
@@ -81,12 +83,12 @@ def _decompose(scratch: Path) -> ReplayRig:
 def _design_handler_factory(
     jobs: FakeJobRepository,
     gates: FakeHumanGateRepository,
-    ledger: FakeDesignLedger,
+    ledger: InMemoryLedgerRepository,
     interviewer: EngineId,
 ):  # type: ignore[no-untyped-def]
     def handler() -> DesignInterviewHandler:
         return DesignInterviewHandler(
-            ledger=ledger,
+            ledger=LedgerViews.design(ledger),
             jobs=jobs,
             gates=gates,
             questions=ScriptedQuestionProvider(),
@@ -104,7 +106,7 @@ def _design_interview(scratch: Path) -> ReplayRig:
     job = replace(make_job(project_id), phase=Phase.DESIGN, kind="design.interview")
     jobs = FakeJobRepository([job])
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = _design_handler_factory(jobs, gates, ledger, EngineId.CLAUDELOOP)
 
     async def answer_every_stage() -> None:
@@ -137,7 +139,7 @@ def _design_question_batch(scratch: Path) -> ReplayRig:
     """The first delivery asks stage one and parks; the redelivery must not ask it again."""
     job = replace(make_job(uuid4()), phase=Phase.DESIGN, kind="design.interview")
     jobs = FakeJobRepository([job])
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = _design_handler_factory(jobs, FakeHumanGateRepository(), ledger, EngineId.CODEXLOOP)
 
     return ReplayRig(

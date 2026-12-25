@@ -119,5 +119,13 @@ Do not push. Commit locally with the Title as the subject.
   - Change existing files with `edit_file` or a checked replacement, and never rewrite an
     existing test file (`EDITING-RULES.md`).
 
+## Where it landed
+
+Issue #409. The fakes are in `tests/fakes/design.py`. The file repositories take
+`ProjectRepositoryInterface` (the tree's name for `ProjectStore`), and tests read the design
+ledger through `LedgerViews.design` over `InMemoryLedgerRepository`. Also added, so that no
+design handler test keeps a private double: `ScriptedContextualResearchProvider` and
+`InMemoryLedgerRepository.fail_next_read`.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

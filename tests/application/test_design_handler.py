@@ -4,6 +4,9 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
+from tests.fakes.design import ScriptedQuestionProvider
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.design_question import DesignQuestion
 from vibey.application.engine.models.park import Park
@@ -16,46 +19,35 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 
+TWO_QUESTIONS = (
+    DesignQuestion("q-a", "Question A?", "def-a", blocking=True),
+    DesignQuestion("q-b", "Question B?", "def-b", blocking=False),
+)
+
 
 class FixedClock:
     def now(self) -> datetime:
         return datetime(2026, 8, 14, tzinfo=UTC)
 
 
-class FakeDesignLedger:
-    def __init__(self) -> None:
-        self.events: list[DesignEvent] = []
-        self.engines: list[EngineId | None] = []
-
-    async def append(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        engine_id: EngineId | None,
-        event: DesignEvent,
-    ) -> None:
-        self.events.append(event)
-        self.engines.append(engine_id)
-
-    async def all_for_project(self, project_id: UUID) -> tuple[DesignEvent, ...]:
-        return tuple(self.events)
-
-
-class ScriptedQuestionProvider:
-    async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
-        number = Design.DESIGN_STAGES.index(stage) + 1
-        return QuestionBatch(
-            stage,
-            (
-                DesignQuestion(
-                    f"q-{number}",
-                    f"Stage {number}?",
-                    f"default-{number}",
-                    blocking=number == 1,
+def _numbered() -> ScriptedQuestionProvider:
+    """One question per stage, numbered; only the first stage's blocks."""
+    return ScriptedQuestionProvider(
+        {
+            stage: QuestionBatch(
+                stage,
+                (
+                    DesignQuestion(
+                        f"q-{number}",
+                        f"Stage {number}?",
+                        f"default-{number}",
+                        blocking=number == 1,
+                    ),
                 ),
-            ),
-        )
+            )
+            for number, stage in enumerate(Design.DESIGN_STAGES, start=1)
+        }
+    )
 
 
 async def test_scripted_user_completes_all_seven_stages_and_enqueues_design_jobs() -> None:
@@ -72,12 +64,12 @@ async def test_scripted_user_completes_all_seven_stages_and_enqueues_design_jobs
     )
     jobs = FakeJobRepository()
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=jobs,
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_numbered(),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )
@@ -107,12 +99,12 @@ async def test_scripted_user_completes_all_seven_stages_and_enqueues_design_jobs
 async def test_replay_does_not_duplicate_an_open_question_batch() -> None:
     project_id = uuid4()
     job = make_job(project_id)
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=FakeHumanGateRepository(),
-        questions=ScriptedQuestionProvider(),
+        questions=_numbered(),
         clock=FixedClock(),
         interviewer=EngineId.CODEXLOOP,
     )
@@ -126,13 +118,13 @@ async def test_replay_does_not_duplicate_an_open_question_batch() -> None:
 async def test_nonblocking_default_is_recorded_when_batch_answer_omits_it() -> None:
     project_id = uuid4()
     job = make_job(project_id)
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     gates = FakeHumanGateRepository()
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_numbered(),
         clock=FixedClock(),
         interviewer=EngineId.CODEXLOOP,
     )
@@ -152,13 +144,13 @@ async def test_nonblocking_default_is_recorded_when_batch_answer_omits_it() -> N
 async def test_blocking_question_reparks_when_answer_payload_is_missing() -> None:
     project_id = uuid4()
     job = make_job(project_id)
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     gates = FakeHumanGateRepository()
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_numbered(),
         clock=FixedClock(),
         interviewer=EngineId.QWENLOOP,
     )
@@ -169,17 +161,6 @@ async def test_blocking_question_reparks_when_answer_payload_is_missing() -> Non
     replay = await handler.handle(job)
     assert isinstance(replay, Park)
     assert "q-1" in replay.request.prompt
-
-
-class TwoQuestionProvider:
-    async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
-        return QuestionBatch(
-            stage,
-            (
-                DesignQuestion("q-a", "Question A?", "def-a", blocking=True),
-                DesignQuestion("q-b", "Question B?", "def-b", blocking=False),
-            ),
-        )
 
 
 async def test_replay_skips_already_answered_and_already_assumed_items() -> None:
@@ -197,14 +178,14 @@ async def test_replay_skips_already_answered_and_already_assumed_items() -> None
         phase=Phase.DESIGN,
         kind="design.interview",
     )
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     gates = FakeHumanGateRepository()
     now = FixedClock().now()
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
-        questions=TwoQuestionProvider(),
+        questions=_batches(*TWO_QUESTIONS, rest=TWO_QUESTIONS),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )
@@ -219,21 +200,30 @@ async def test_replay_skips_already_answered_and_already_assumed_items() -> None
 
     # Step 3: pre-seed ledger with ANSWER_GIVEN for q-a and ASSUMPTION_STATED for q-b
     # simulating a prior handler run that already committed these events
-    ledger.events.append(
+    view = LedgerViews.design(ledger)
+    await view.append(
+        project_id,
+        job.cycle,
+        job.id,
+        None,
         DesignEvent(
             kind=EventKind.ANSWER_GIVEN,
             provenance=Provenance.TRUSTED,
             produced_at=now,
             payload={"item_id": "q-a", "answer": "yes"},
-        )
+        ),
     )
-    ledger.events.append(
+    await view.append(
+        project_id,
+        job.cycle,
+        job.id,
+        None,
         DesignEvent(
             kind=EventKind.ASSUMPTION_STATED,
             provenance=Provenance.TRUSTED,
             produced_at=now,
             payload={"item_id": "q-b", "text": "def-b", "question": "Question B?"},
-        )
+        ),
     )
 
     # Step 4: replay — handler should skip already-answered q-a and already-assumed q-b
@@ -262,13 +252,13 @@ async def test_accept_defaults_answers_everything_including_blocking_questions()
     takes every default, blocking included, with no keys at all."""
     project_id = uuid4()
     job = make_job(project_id)
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     gates = FakeHumanGateRepository()
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
-        questions=TwoQuestionProvider(),
+        questions=_batches(*TWO_QUESTIONS, rest=TWO_QUESTIONS),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )
@@ -300,13 +290,13 @@ async def test_accept_defaults_answers_everything_including_blocking_questions()
 async def test_accept_defaults_keeps_explicit_answers_over_defaults() -> None:
     project_id = uuid4()
     job = make_job(project_id)
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     gates = FakeHumanGateRepository()
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
-        questions=TwoQuestionProvider(),
+        questions=_batches(*TWO_QUESTIONS, rest=TWO_QUESTIONS),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )
@@ -350,12 +340,12 @@ async def test_an_interview_no_engine_ran_names_none_and_excludes_none() -> None
     )
     jobs = FakeJobRepository()
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=jobs,
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_numbered(),
         clock=FixedClock(),
         interviewer=None,
     )
@@ -371,7 +361,7 @@ async def test_an_interview_no_engine_ran_names_none_and_excludes_none() -> None
         )
 
     assert isinstance(await handler.handle(job), Success)
-    assert set(ledger.engines) == {None}
+    assert set([event.engine_id for event in ledger.events]) == {None}
     synth = next(record for record in jobs._jobs.values() if record.kind == "design.synthesize")
     assert synth.requirement["excluded"] == []
 
@@ -379,28 +369,27 @@ async def test_an_interview_no_engine_ran_names_none_and_excludes_none() -> None
 # ── a stage with nothing left to ask is settled, not asked again ─────────────
 
 
-class QuietQuestionProvider:
-    """Asks one question at the first stage and has nothing to ask at any other."""
-
-    def __init__(self) -> None:
-        self.calls: list[object] = []
-
-    async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
-        self.calls.append(stage)
-        if stage is Design.DESIGN_STAGES[0]:
-            return QuestionBatch(
-                stage, (DesignQuestion("q-1", "Stage 1?", "default-1", blocking=False),)
-            )
-        return QuestionBatch(stage, ())
+def _batches(
+    *first: DesignQuestion, rest: tuple[DesignQuestion, ...] = ()
+) -> ScriptedQuestionProvider:
+    """A script for every stage: `first` at the first one, `rest` at all the others."""
+    return ScriptedQuestionProvider(
+        {
+            stage: QuestionBatch(stage, first if stage is Design.DESIGN_STAGES[0] else rest)
+            for stage in Design.DESIGN_STAGES
+        }
+    )
 
 
 def _design_job(project_id: UUID):  # type: ignore[no-untyped-def]
     return replace(make_job(project_id), phase=Phase.DESIGN, kind="design.interview")
 
 
-def _quiet_handler(provider: object, ledger: FakeDesignLedger, gates: FakeHumanGateRepository):  # type: ignore[no-untyped-def]
+def _quiet_handler(
+    provider: object, ledger: InMemoryLedgerRepository, gates: FakeHumanGateRepository
+):  # type: ignore[no-untyped-def]
     return DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
         questions=provider,  # type: ignore[arg-type]
@@ -412,8 +401,8 @@ def _quiet_handler(provider: object, ledger: FakeDesignLedger, gates: FakeHumanG
 async def test_a_stage_with_nothing_to_ask_is_recorded_as_settled_with_no_gate() -> None:
     project_id = uuid4()
     job = _design_job(project_id)
-    provider = QuietQuestionProvider()
-    ledger, gates = FakeDesignLedger(), FakeHumanGateRepository()
+    provider = _batches(DesignQuestion("q-1", "Stage 1?", "default-1", blocking=False))
+    ledger, gates = InMemoryLedgerRepository(None), FakeHumanGateRepository()
     handler = _quiet_handler(provider, ledger, gates)
 
     first = await handler.handle(job)
@@ -436,31 +425,27 @@ async def test_a_stage_with_nothing_to_ask_is_recorded_as_settled_with_no_gate()
 async def test_a_settled_stage_is_not_asked_about_again_on_replay() -> None:
     project_id = uuid4()
     job = _design_job(project_id)
-    provider = QuietQuestionProvider()
-    ledger, gates = FakeDesignLedger(), FakeHumanGateRepository()
+    provider = _batches(DesignQuestion("q-1", "Stage 1?", "default-1", blocking=False))
+    ledger, gates = InMemoryLedgerRepository(None), FakeHumanGateRepository()
     handler = _quiet_handler(provider, ledger, gates)
     first = await handler.handle(job)
     assert isinstance(first, Park)
     raised = await gates.raise_gate(project_id, job.id, first.request)
     await gates.answer(raised.gate_id, answer={"answers": {"q-1": "yes"}}, answered_by="user")
     await handler.handle(job)
-    asked = len(provider.calls)
+    asked = len(provider.asked)
 
     again = await handler.handle(job)
 
     assert isinstance(again, Success)
-    assert len(provider.calls) == asked  # without the record, every replay asked them all again
+    assert len(provider.asked) == asked  # without the record, every replay asked them all again
     assert asked == len(Design.DESIGN_STAGES)  # once per stage, ever
 
 
 async def test_an_interview_with_nothing_to_ask_anywhere_finishes_without_a_gate() -> None:
-    class Silent:
-        async def batch(self, stage, prior_events):  # type: ignore[no-untyped-def]
-            return QuestionBatch(stage, ())
-
     job = _design_job(uuid4())
-    ledger = FakeDesignLedger()
-    handler = _quiet_handler(Silent(), ledger, FakeHumanGateRepository())
+    ledger = InMemoryLedgerRepository(None)
+    handler = _quiet_handler(_batches(), ledger, FakeHumanGateRepository())
 
     outcome = await handler.handle(job)
 

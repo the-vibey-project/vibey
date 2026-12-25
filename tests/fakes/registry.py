@@ -15,6 +15,13 @@ from functools import partial
 from pathlib import Path
 
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
+from tests.fakes.design import (
+    InMemoryDesignSpecRepository,
+    ScriptedContextualResearchProvider,
+    ScriptedQuestionProvider,
+    ScriptedResearchProvider,
+    ScriptedSpecSynthesizer,
+)
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
@@ -81,6 +88,9 @@ from vibey.application.engine.services.interfaces.cloud_client_port_interface im
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
+from vibey.application.engine.services.interfaces.contextual_research_provider_interface import (
+    ContextualResearchProviderInterface,
+)
 from vibey.application.engine.services.interfaces.deployment_consent_store_interface import (
     DeploymentConsentStoreInterface,
 )
@@ -89,6 +99,18 @@ from vibey.application.engine.services.interfaces.deployment_spec_store_interfac
 )
 from vibey.application.engine.services.interfaces.design_ledger_interface import (
     DesignLedgerInterface,
+)
+from vibey.application.engine.services.interfaces.design_provider_interface import (
+    DesignProviderInterface,
+)
+from vibey.application.engine.services.interfaces.design_question_provider_interface import (
+    DesignQuestionProviderInterface,
+)
+from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
+    DesignSpecReaderInterface,
+)
+from vibey.application.engine.services.interfaces.design_spec_repository_interface import (
+    DesignSpecRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
@@ -159,6 +181,9 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.project_transitioner_interface import (
     ProjectTransitionerInterface,
 )
+from vibey.application.engine.services.interfaces.research_provider_interface import (
+    ResearchProviderInterface,
+)
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
@@ -168,6 +193,9 @@ from vibey.application.engine.services.interfaces.run_feasibility_evaluator_inte
 from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.application.engine.services.interfaces.spec_synthesizer_interface import (
+    SpecSynthesizerInterface,
+)
 from vibey.application.engine.services.interfaces.telemetry_metrics_interface import (
     TelemetryMetricsInterface,
 )
@@ -183,6 +211,7 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
@@ -349,6 +378,7 @@ from vibey.infrastructure.engine.services.queued_secrets import QueuedSecrets
 from vibey.infrastructure.engine.services.queued_siem import QueuedSiem
 from vibey.infrastructure.engine.services.queued_sms import QueuedSms
 from vibey.infrastructure.engine.services.queued_tracker import QueuedTracker
+from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
@@ -719,6 +749,18 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             clock=FakeClock(),
         ),
     ),
+    FakeRegistration(port=DesignProviderInterface, build=ScriptedDesignProvider),
+    FakeRegistration(port=DesignQuestionProviderInterface, build=ScriptedQuestionProvider),
+    FakeRegistration(port=DesignSpecReaderInterface, build=InMemoryDesignSpecRepository),
+    FakeRegistration(port=DesignSpecRepositoryInterface, build=InMemoryDesignSpecRepository),
+    FakeRegistration(port=ResearchProviderInterface, build=ScriptedResearchProvider),
+    FakeRegistration(
+        port=ContextualResearchProviderInterface, build=ScriptedContextualResearchProvider
+    ),
+    FakeRegistration(
+        port=SpecSynthesizerInterface,
+        build=partial(ScriptedSpecSynthesizer, DesignSpec("", (), (), (), (), "")),
+    ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -1017,13 +1059,8 @@ PENDING: Mapping[str, str] = {
     "engine.CheckoutLocatorInterface": "fakes-root-stragglers",
     "engine.CheckoutViewInterface": "fakes-root-stragglers",
     "engine.ClientChannelInterface": "fakes-root-stragglers",
-    "engine.ContextualResearchProviderInterface": "fakes-root-stragglers",
     "engine.DependencyInstallerInterface": "fakes-root-stragglers",
     "engine.DesignAcceptorInterface": "fakes-root-stragglers",
-    "engine.DesignProviderInterface": "fakes-design",
-    "engine.DesignQuestionProviderInterface": "fakes-design",
-    "engine.DesignSpecReaderInterface": "fakes-design",
-    "engine.DesignSpecRepositoryInterface": "fakes-design",
     "engine.DoctorProbeInterface": "fakes-root-stragglers",
     "engine.DriverLedgerPortInterface": "fakes-root-stragglers",
     "engine.DriverWorkspacePortInterface": "fakes-root-stragglers",
@@ -1069,7 +1106,6 @@ PENDING: Mapping[str, str] = {
     "engine.QueueReapStoreInterface": "fakes-root-stragglers",
     "engine.RemoteWorkflowForgeInterface": "fakes-root-stragglers",
     "engine.RepositoryTelemetryInterface": "fakes-root-stragglers",
-    "engine.ResearchProviderInterface": "fakes-design",
     "engine.RetiredWorktreesInterface": "fakes-root-stragglers",
     "engine.ReviewArtifactWriterInterface": "fakes-review-visual",
     "engine.RunFolderWriterInterface": "fakes-root-stragglers",
@@ -1083,7 +1119,6 @@ PENDING: Mapping[str, str] = {
     "engine.SessionTokenFilesInterface": "fakes-root-stragglers",
     "engine.SessionTokenSourceInterface": "fakes-root-stragglers",
     "engine.SkillsContextCompilerInterface": "fakes-build",
-    "engine.SpecSynthesizerInterface": "fakes-design",
     "engine.StateCipherInterface": "fakes-root-stragglers",
     "engine.StateRemoteInterface": "fakes-root-stragglers",
     "engine.StateStoreInterface": "fakes-root-stragglers",

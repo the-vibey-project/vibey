@@ -8,6 +8,9 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import UUID
 
+from vibey.application.engine.services.interfaces.project_repository_interface import (
+    ProjectRepositoryInterface,
+)
 from vibey.application.engine.services.visual_spec import VisualSpec
 from vibey.domain.engine.models.media_manifest_entry import MediaManifestEntry
 from vibey.domain.engine.models.media_modality import MediaModality
@@ -16,9 +19,6 @@ from vibey.domain.engine.models.surface_action import SurfaceAction
 from vibey.domain.engine.services.visual_inventory import VisualInventory
 from vibey.infrastructure.engine.repositories.interfaces.file_visual_inventory_repository_interface import (
     FileVisualInventoryRepositoryInterface,
-)
-from vibey.infrastructure.engine.repositories.postgres_project_repository import (
-    PostgresProjectRepository,
 )
 
 
@@ -30,7 +30,7 @@ class FileVisualInventoryRepository(FileVisualInventoryRepositoryInterface):
         for name, content in artifacts.items():
             (context_dir / name).write_text(content)
 
-    def __init__(self, projects: PostgresProjectRepository) -> None:
+    def __init__(self, projects: ProjectRepositoryInterface) -> None:
         self._projects = projects
 
     async def _path(self, project_id: UUID, cycle: int) -> Path:

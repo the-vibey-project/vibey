@@ -15,7 +15,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from tests.application.test_design_handler import FakeDesignLedger, FixedClock
+from tests.application.test_design_handler import FixedClock
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
@@ -79,27 +81,31 @@ class FakeProjects:
         raise NotImplementedError
 
 
-def _seeded_ledger() -> FakeDesignLedger:
-    ledger = FakeDesignLedger()
-    ledger.events.append(
+async def _seeded_ledger(job: JobRecord) -> InMemoryLedgerRepository:
+    ledger = InMemoryLedgerRepository(None)
+    await LedgerViews.design(ledger).append(
+        job.project_id,
+        job.cycle,
+        job.id,
+        None,
         DesignEvent(
             kind=EventKind.TRANSCRIPT_RECORDED,
             provenance=Provenance.UNTRUSTED,
             produced_at=NOW,
             payload={"text": INTAKE, "source": "github-issue"},
-        )
+        ),
     )
     return ledger
 
 
 def _handler(
-    ledger: FakeDesignLedger,
+    ledger: InMemoryLedgerRepository,
     gates: FakeHumanGateRepository,
     *,
     projects: FakeProjects | None = None,
 ) -> DesignInterviewHandler:
     return DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=FakeJobRepository(),
         gates=gates,
         questions=WideningProvider(),
@@ -109,7 +115,7 @@ def _handler(
     )
 
 
-def _asked(ledger: FakeDesignLedger) -> dict[str, Mapping[str, object]]:
+def _asked(ledger: InMemoryLedgerRepository) -> dict[str, Mapping[str, object]]:
     return {
         str(event.payload["item_id"]): event.payload
         for event in ledger.events
@@ -117,7 +123,7 @@ def _asked(ledger: FakeDesignLedger) -> dict[str, Mapping[str, object]]:
     }
 
 
-def _answers(ledger: FakeDesignLedger) -> dict[str, object]:
+def _answers(ledger: InMemoryLedgerRepository) -> dict[str, object]:
     return {
         str(event.payload["item_id"]): event.payload["answer"]
         for event in ledger.events
@@ -138,7 +144,7 @@ async def _accept_defaults(
 
 async def test_accepting_defaults_takes_the_narrowed_default_and_keeps_the_models() -> None:
     job = make_job(uuid4())
-    ledger, gates = _seeded_ledger(), FakeHumanGateRepository()
+    ledger, gates = await _seeded_ledger(job), FakeHumanGateRepository()
 
     first = await _accept_defaults(_handler(ledger, gates), gates, job)
 
@@ -159,7 +165,7 @@ async def test_accepting_defaults_takes_the_narrowed_default_and_keeps_the_model
 
 async def test_a_reparked_gate_is_rebuilt_from_the_ledger_with_the_narrowing() -> None:
     job = make_job(uuid4())
-    ledger, gates = _seeded_ledger(), FakeHumanGateRepository()
+    ledger, gates = await _seeded_ledger(job), FakeHumanGateRepository()
     handler = _handler(ledger, gates)
 
     await handler.handle(job)
@@ -172,7 +178,7 @@ async def test_a_reparked_gate_is_rebuilt_from_the_ledger_with_the_narrowing() -
 
 async def test_a_project_that_declares_the_model_scope_keeps_the_models_default() -> None:
     job = make_job(uuid4())
-    ledger, gates = _seeded_ledger(), FakeHumanGateRepository()
+    ledger, gates = await _seeded_ledger(job), FakeHumanGateRepository()
     projects = FakeProjects(job.project_id, {"design": {"interview": {"default_scope": "model"}}})
 
     await _accept_defaults(_handler(ledger, gates, projects=projects), gates, job)
@@ -184,7 +190,7 @@ async def test_a_project_that_declares_the_model_scope_keeps_the_models_default(
 @pytest.mark.parametrize("config", [{}, None], ids=["nothing-declared", "no-project-row"])
 async def test_an_undeclared_scope_is_narrowest(config: Mapping[str, object] | None) -> None:
     job = make_job(uuid4())
-    ledger, gates = _seeded_ledger(), FakeHumanGateRepository()
+    ledger, gates = await _seeded_ledger(job), FakeHumanGateRepository()
     projects = FakeProjects(job.project_id, config)
 
     await _accept_defaults(_handler(ledger, gates, projects=projects), gates, job)
@@ -194,7 +200,7 @@ async def test_an_undeclared_scope_is_narrowest(config: Mapping[str, object] | N
 
 async def test_a_malformed_stored_scope_fails_the_job_rather_than_reading_as_narrowest() -> None:
     job = make_job(uuid4())
-    ledger, gates = _seeded_ledger(), FakeHumanGateRepository()
+    ledger, gates = await _seeded_ledger(job), FakeHumanGateRepository()
     projects = FakeProjects(job.project_id, {"design": {"interview": {"default_scope": "wide"}}})
 
     with pytest.raises(ConfigError):
