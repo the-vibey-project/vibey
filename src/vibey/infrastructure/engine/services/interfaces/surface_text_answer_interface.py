@@ -14,3 +14,7 @@ class SurfaceTextAnswerInterface(Protocol):
     def of(self, surface: SurfaceName, operation: str, result: object) -> str:
         """``result`` when it is text; a `RuntimeError` naming the operation when not."""
         ...
+
+    def optional(self, surface: SurfaceName, operation: str, result: object) -> str | None:
+        """As `of`, but an absent answer is also allowed and stays `None`."""
+        ...

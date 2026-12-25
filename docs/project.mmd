@@ -241,6 +241,7 @@ flowchart TB
         LaneVocab["domain/engine — SurfaceCatalogue (operations and idempotency classes) ·<br/>SurfaceArgsCodec · SurfaceProtocolCodec · SurfaceQueueNames · SurfacesConfig"]
         LaneClient["SurfaceLaneClient — caller side<br/>one operation, one message · bounded wait · never calls the backend<br/>carries SurfaceCallerScope (project and job)"]
         LaneQueuedRecords["QueuedTracker · QueuedDocs · QueuedConfigStore<br/>the same ports, each method one lane call<br/>built, the composition root does not choose them"]
+        LaneQueuedStores["QueuedSecrets · QueuedFiles · QueuedBlob · QueuedCache<br/>the same ports, each method one lane call · bytes travel as base64<br/>built, the composition root does not choose them"]
         LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
         LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue (no delivery limit)")]
@@ -267,6 +268,7 @@ flowchart TB
     LaneDispatch -.->|feeds| LaneMeter
     LanePark -.->|would drain the dead queue of| LaneQueues
     LaneQueuedRecords -.->|calls| LaneClient
+    LaneQueuedStores -.->|calls| LaneClient
     LaneClient -.->|not wired| LaneTopology
     LaneClient -.->|not wired| LaneRouter
     LaneClient -.->|"publishes a request"| LaneQueues
