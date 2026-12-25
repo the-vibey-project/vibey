@@ -90,7 +90,9 @@ def test_the_mapping_is_one_the_lane_accepts(
     # The recording client takes any names; the catalogue is what a real lane holds.
     spec = SurfaceCatalogue().get(surface, method)
 
-    SurfaceArgsCodec().to_wire(spec, arguments)
+    wire = SurfaceArgsCodec().to_wire(spec, arguments)
+
+    assert set(wire) == set(arguments)
 
 
 async def test_a_cache_miss_is_none() -> None:
