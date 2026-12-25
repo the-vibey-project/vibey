@@ -324,6 +324,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_reply_router_interf
 from vibey.infrastructure.engine.services.interfaces.surface_request_dispatcher_interface import (
     SurfaceRequestDispatcherInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_requeuer_interface import (
+    SurfaceRequeuerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_text_answer_interface import (
     SurfaceTextAnswerInterface,
 )
@@ -362,6 +365,7 @@ from vibey.infrastructure.engine.services.surface_reply_router import SurfaceRep
 from vibey.infrastructure.engine.services.surface_request_dispatcher import (
     SurfaceRequestDispatcher,
 )
+from vibey.infrastructure.engine.services.surface_requeuer import SurfaceRequeuer
 from vibey.infrastructure.engine.services.surface_text_answer import SurfaceTextAnswer
 from vibey.infrastructure.engine.services.surface_transport_selector import (
     SurfaceTransportSelector,
@@ -695,6 +699,26 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             SurfaceLaneTopology, InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
         ),
     ),
+    FakeRegistration(
+        port=SurfaceRequeuerInterface,
+        build=partial(
+            SurfaceRequeuer,
+            dead_letters=InMemorySurfaceDeadLetterRepository(),
+            client=InMemoryAmqpClient(),
+            topology=SurfaceLaneTopology(
+                InMemoryAmqpClient(), SurfaceQueueNames(), SurfacesConfig()
+            ),
+            names=SurfaceQueueNames(),
+            settings=SurfacesConfig(),
+            recorder=SurfaceLedgerRecorder(
+                ledger=InMemoryLedgerRepository(None),
+                projects=InMemoryProjectRepository(),
+                clock=FakeClock(),
+                logger=RecordingLogger(),
+            ),
+            clock=FakeClock(),
+        ),
+    ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
@@ -740,6 +764,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
     QueuedBlobInterface,
     QueuedCacheInterface,

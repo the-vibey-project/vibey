@@ -941,3 +941,12 @@ class = "vibey.infrastructure.engine.models.unsupported_database_url.Unsupported
 title = "The database URL is not a PostgreSQL one"
 cause = "The database seam was given a URL whose scheme is not PostgreSQL. The message names only the scheme, never the rest of the URL."
 fix = "Use a `postgresql://` or `postgres://` URL. vibey runs on PostgreSQL only (ADR-0002)."
+
+[[error]]
+code = "E0119"
+class = "vibey.domain.engine.models.requeue_refused.RequeueRefused"
+title = "A parked surface operation could not be granted"
+cause = "The dead letter is unknown, already answered, did not keep its request, is not a valid request, or the bus refused the grant."
+fix = '''
+Read the message: it names the reason. A request that carried a secret or bytes can only be repeated by the caller that made it.
+'''
