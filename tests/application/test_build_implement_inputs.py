@@ -19,11 +19,11 @@ import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.application.test_build_implement_handler import (
-    FakeLedger,
-    FakeProvisioner,
-    FakeWorktrees,
     FixedClock,
 )
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -130,12 +130,12 @@ class _World:
         engine = _PromptEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=self.tmp / "engine"
         )
-        worktrees = FakeWorktrees(self.tmp / "worktrees")
+        worktrees = InMemoryWorktrees(self.tmp / "worktrees")
         handler = BuildImplementHandler(
             worktrees=worktrees,
-            provisioner=FakeProvisioner(),
+            provisioner=RecordingProvisioner(),
             engine=engine,
-            ledger=FakeLedger(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
             inputs=inputs,

@@ -2,10 +2,12 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.engine.contracts.engine_event import EngineEvent
+from tests.fakes.build import InMemoryWorktrees, ScriptedGateRunner
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_result import GateResult
@@ -20,42 +22,9 @@ from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 
 
-class FakeWorktrees:
-    def __init__(self, path: Path) -> None:
-        self._path = path
-
-    def path_for(self, item_id: str) -> Path:
-        return self._path
-
-
-class FakeGateRunner:
-    def __init__(self, *, returncode: int = 0, stderr: str = "") -> None:
-        self.returncode = returncode
-        self.stderr = stderr
-        self.calls: list[tuple[str, ...]] = []
-
-    async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
-        self.calls.append(argv)
-        return GateResult(self.returncode, "", self.stderr)
-
-
 class FixedClock:
     def now(self) -> datetime:
         return datetime(2026, 8, 19, tzinfo=UTC)
-
-
-class FakeLedger:
-    def __init__(self) -> None:
-        self.recorded: list[EngineEvent] = []
-        self.correlation_ids: list[UUID] = []
-        self.causation_ids: list[UUID | None] = []
-
-    async def record(  # type: ignore[no-untyped-def]
-        self, *, project_id, cycle, job_id, engine_id, correlation_id, event, causation_id=None
-    ):
-        self.recorded.append(event)
-        self.correlation_ids.append(correlation_id)
-        self.causation_ids.append(causation_id)
 
 
 def _job(**overrides: object):  # type: ignore[no-untyped-def]
@@ -75,14 +44,14 @@ async def test_successful_verify_runs_gates_reviews_the_diff_and_enqueues_integr
     reviewer = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    gates = FakeGateRunner()
-    ledger = FakeLedger()
+    gates = ScriptedGateRunner()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
+        worktrees=InMemoryWorktrees(tmp_path),
         gates=gates,
         reviewer=reviewer,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -97,9 +66,9 @@ async def test_successful_verify_runs_gates_reviews_the_diff_and_enqueues_integr
         "gates_run": 1,
         "independent_review": True,
     }
-    assert gates.calls[0] == ("pytest",)
-    assert gates.calls[-1] == ("git", "diff", "HEAD")
-    assert any(event.kind == "VerdictRendered" for event in ledger.recorded)
+    assert gates.argvs[0] == ("pytest",)
+    assert gates.argvs[-1] == ("git", "diff", "HEAD")
+    assert any(event.kind == "VerdictRendered" for event in ledger.events)
 
     # The follow-up depends on this job, which is still leased, so it is not claimable
     # yet (as in Postgres); read it back by its kind.
@@ -114,10 +83,10 @@ async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> No
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -137,10 +106,10 @@ async def test_rejects_a_reviewer_that_matches_the_implementer(tmp_path: Path) -
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -156,15 +125,15 @@ async def test_a_one_engine_pool_verifies_its_own_work_and_says_so(tmp_path: Pat
     else to review, and refusing meant BUILD never finished. The review is
     allowed -- and the weakened independence goes into the ledger as a
     decision and into the job result, so nobody has to guess."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
         independence=VerifyIndependencePolicy(
@@ -182,14 +151,14 @@ async def test_a_one_engine_pool_verifies_its_own_work_and_says_so(tmp_path: Pat
         "gates_run": 1,
         "independent_review": False,
     }
-    (decision,) = [e for e in ledger.recorded if e.kind == "DecisionRecorded"]
+    (decision,) = [e for e in ledger.events if e.kind == "DecisionRecorded"]
     # Derived from the work item, not minted: a replayed verify job
     # restates this decision instead of growing a new one per attempt.
     assert decision.payload["decision_id"] == "d_verify_independence_item-1"
     assert decision.payload["independent_review"] is False
     assert decision.payload["pool"] == ["claudeloop"]
     assert "claudeloop" in str(decision.payload["title"])
-    assert decision.at == datetime(2026, 8, 19, tzinfo=UTC)
+    assert decision.produced_at == datetime(2026, 8, 19, tzinfo=UTC)
     # The work still went all the way through.
     # The follow-up depends on this job, which is still leased, so it is not claimable
     # yet (as in Postgres); read it back by its kind.
@@ -200,14 +169,14 @@ async def test_a_one_engine_pool_verifies_its_own_work_and_says_so(tmp_path: Pat
 
 async def test_a_pool_with_a_second_engine_still_rejects_a_self_review(tmp_path: Path) -> None:
     """The independence rule is untouched wherever it can be honored."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         independence=VerifyIndependencePolicy(
@@ -220,20 +189,20 @@ async def test_a_pool_with_a_second_engine_still_rejects_a_self_review(tmp_path:
     )
 
     assert outcome == Failure(FailureClass.VIBEY, "verifier must differ from the implementer")
-    assert ledger.recorded == []
+    assert not ledger.events
 
 
 async def test_a_rotated_reviewer_records_no_waiver(tmp_path: Path) -> None:
     """A solo-pool policy must not make every verify look non-independent:
     the waiver only ever fires when the reviewer *is* the implementer."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         independence=VerifyIndependencePolicy(
@@ -245,19 +214,19 @@ async def test_a_rotated_reviewer_records_no_waiver(tmp_path: Path) -> None:
 
     assert isinstance(outcome, Success)
     assert outcome.result["independent_review"] is True
-    assert [e for e in ledger.recorded if e.kind == "DecisionRecorded"] == []
+    assert [e for e in ledger.events if e.kind == "DecisionRecorded"] == []
 
 
 async def test_a_failing_gate_command_fails_as_work(tmp_path: Path) -> None:
     reviewer = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    gates = FakeGateRunner(returncode=1, stderr="assertion failed")
+    gates = ScriptedGateRunner(default=GateResult(1, "", "assertion failed"))
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
+        worktrees=InMemoryWorktrees(tmp_path),
         gates=gates,
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -268,7 +237,7 @@ async def test_a_failing_gate_command_fails_as_work(tmp_path: Path) -> None:
     assert outcome.failure_class is FailureClass.WORK
     assert "pytest" in outcome.detail
     assert "assertion failed" in outcome.detail
-    assert gates.calls == [("pytest",)]  # git diff never runs after a gate failure
+    assert gates.argvs == [("pytest",)]  # git diff never runs after a gate failure
 
 
 async def test_no_criteria_checked_fails_as_work(tmp_path: Path) -> None:
@@ -276,10 +245,10 @@ async def test_no_criteria_checked_fails_as_work(tmp_path: Path) -> None:
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -300,10 +269,10 @@ async def test_reviewer_rejection_fails_as_work(tmp_path: Path) -> None:
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -323,10 +292,10 @@ async def test_reviewer_rejection_with_exit_code_uses_engine_attribution(tmp_pat
         exit_code_script=[137],
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -359,10 +328,10 @@ async def test_a_reviewer_whose_backend_is_misconfigured_parks_rather_than_rejec
         exit_code_script=[78],
     )
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -452,15 +421,15 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
     from datetime import datetime as _dt
     from datetime import timedelta as _td
 
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr="warning only"),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "warning only")),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
         repair=_repair_policy([]),
@@ -474,7 +443,7 @@ async def test_first_gate_failure_raises_a_finding_and_enqueues_a_repair(tmp_pat
     assert outcome.retry_at == _dt(2026, 8, 19, tzinfo=_UTC) + _td(minutes=10)
     assert "repair" in outcome.detail
 
-    (raised,) = [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    (raised,) = [e for e in ledger.events if e.kind == "FindingRaised"]
     finding_id = str(raised.payload["finding_id"])
     assert finding_id.startswith("f_verify_item-1_")
 
@@ -491,15 +460,15 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
 
     job = _job()
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "")),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
         repair=_repair_policy([open_finding]),
@@ -509,7 +478,7 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
 
     assert isinstance(outcome, Defer)
     assert "in flight" in outcome.detail
-    assert ledger.recorded == []
+    assert not ledger.events
     assert jobs._jobs == {}
 
 
@@ -524,12 +493,12 @@ async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
         history.append(_finding_event(job.cycle, EventKind.FINDING_RAISED, fid))
         history.append(_finding_event(job.cycle, EventKind.FINDING_RESOLVED, fid))
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "")),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         repair=_repair_policy(history),
@@ -555,14 +524,14 @@ async def test_success_resolves_this_items_open_findings(tmp_path: Path) -> None
         # A non-finding event that happens to carry a matching id is noise.
         _finding_event(job.cycle, EventKind.DECISION_RECORDED, "f_verify_item-1_55555555"),
     ]
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         repair=_repair_policy(events),
@@ -571,7 +540,7 @@ async def test_success_resolves_this_items_open_findings(tmp_path: Path) -> None
     outcome = await handle_leased(handler, job)
 
     assert isinstance(outcome, Success)
-    resolutions = [e for e in ledger.recorded if e.kind == "FindingResolved"]
+    resolutions = [e for e in ledger.events if e.kind == "FindingResolved"]
     assert [e.payload["finding_id"] for e in resolutions] == ["f_verify_item-1_22222222"]
 
 
@@ -579,12 +548,12 @@ async def test_without_a_repair_policy_gate_failure_stays_a_plain_failure(
     tmp_path: Path,
 ) -> None:
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr="boom"),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "boom")),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -631,12 +600,12 @@ async def test_an_answered_gate_can_grant_more_repair_rounds(tmp_path: Path) -> 
 
     def _handler_with(policy):  # type: ignore[no-untyped-def]
         return BuildVerifyHandler(
-            worktrees=FakeWorktrees(tmp_path),
-            gates=FakeGateRunner(returncode=1),
+            worktrees=InMemoryWorktrees(tmp_path),
+            gates=ScriptedGateRunner(default=GateResult(1, "", "")),
             reviewer=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
             ),
-            ledger=FakeLedger(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
             repair=policy,
@@ -667,14 +636,14 @@ async def test_a_failing_gate_on_a_solo_pool_records_no_waiver(tmp_path: Path) -
     not a verification; if the decision were written before the gates ran it
     would say `item-1` "was verified by its own implementer" forever, with no
     way to take it back."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr="assertion failed"),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "assertion failed")),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         independence=VerifyIndependencePolicy(
@@ -688,7 +657,7 @@ async def test_a_failing_gate_on_a_solo_pool_records_no_waiver(tmp_path: Path) -
 
     assert isinstance(outcome, Failure)
     assert outcome.failure_class is FailureClass.WORK
-    assert [e for e in ledger.recorded if e.kind == "DecisionRecorded"] == []
+    assert [e for e in ledger.events if e.kind == "DecisionRecorded"] == []
 
 
 async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path: Path) -> None:
@@ -698,16 +667,16 @@ async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path:
     ledger must stay empty here too. This is the path the failing-gate test
     cannot reach -- it returns before the review ever runs."""
     now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "engine",
             script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         independence=VerifyIndependencePolicy(
@@ -720,7 +689,7 @@ async def test_a_rejected_self_review_on_a_solo_pool_records_no_waiver(tmp_path:
     )
 
     assert outcome == Failure(FailureClass.WORK, "diff review did not approve this work item")
-    assert [e for e in ledger.recorded if e.kind == "DecisionRecorded"] == []
+    assert [e for e in ledger.events if e.kind == "DecisionRecorded"] == []
 
 
 def test_granted_max_rounds_parses_both_forms_and_rejects_junk() -> None:
@@ -777,17 +746,17 @@ async def test_a_capacity_rejected_review_defers_as_capacity_not_a_work_failure(
     failure or -- with a completing verdict beside it -- passed the item. It
     must be a capacity Defer (refunded attempt, circuit opened) and nothing
     downstream of an approval may happen."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -803,7 +772,7 @@ async def test_a_capacity_rejected_review_defers_as_capacity_not_a_work_failure(
         capacity_state="CreditsExhausted",
     )
     # The rejection itself is still on the record; only the approval is not.
-    assert any(event.kind == "CapacityRejected" for event in ledger.recorded)
+    assert any(event.kind == "CapacityRejected" for event in ledger.events)
     # No build.integrate: the item was never approved.
     assert jobs._jobs == {}
 
@@ -819,17 +788,17 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
 
     job = _job(requirement={"implementer_engine_id": "claudeloop"})
     open_finding = _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111")
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
         repair=_repair_policy([open_finding]),
@@ -843,7 +812,7 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
     assert isinstance(outcome, Defer)
     assert outcome.capacity is True
     assert "claudeloop" in outcome.detail
-    kinds = [event.kind for event in ledger.recorded]
+    kinds = [event.kind for event in ledger.events]
     assert "DecisionRecorded" not in kinds
     assert "FindingResolved" not in kinds
     assert jobs._jobs == {}
@@ -851,14 +820,14 @@ async def test_a_capacity_rejected_self_review_writes_no_waiver_and_resolves_not
 
 async def test_the_capacity_backoff_is_configurable(tmp_path: Path) -> None:
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
             base_dir=tmp_path / "engine",
             script=_capacity_rejected_review(),
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         capacity_backoff=timedelta(minutes=17),
@@ -875,15 +844,17 @@ async def test_the_capacity_backoff_is_configurable(tmp_path: Path) -> None:
 async def test_a_review_past_its_wall_clock_limit_fails_as_the_reviewers(tmp_path: Path) -> None:
     from datetime import timedelta
 
-    from tests.application.test_build_implement_handler import _HangingEngine
+    from tests.application.test_build_implement_handler import (
+        _HangingEngine,
+    )
 
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=_HangingEngine(
             descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         run_deadline=timedelta(milliseconds=50),
@@ -934,12 +905,12 @@ def _handler_for(tmp_path: Path, history: list, *, stderr: str, gates=None, ledg
             return datetime(2026, 8, 19, tzinfo=UTC)
 
     return BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(returncode=1, stderr=stderr),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", stderr)),
         reviewer=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
         ),
-        ledger=ledger if ledger is not None else FakeLedger(),
+        ledger=LedgerViews.build(ledger if ledger is not None else InMemoryLedgerRepository(None)),
         jobs=jobs if jobs is not None else FakeJobRepository(),
         clock=FixedClock(),
         repair=VerifyRepairPolicy(
@@ -954,9 +925,9 @@ def _handler_for(tmp_path: Path, history: list, *, stderr: str, gates=None, ledg
 
 async def _failure_text(tmp_path: Path, stderr: str) -> str:
     """The text this handler records for a gate failure, so the tests need not guess it."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     await handle_leased(_handler_for(tmp_path, [], stderr=stderr, ledger=ledger), _job())
-    (raised,) = [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    (raised,) = [e for e in ledger.events if e.kind == "FindingRaised"]
     return str(raised.payload["text"])
 
 
@@ -978,7 +949,7 @@ async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_a
 
     job = _job()
     text = await _failure_text(tmp_path, NEXT_MISSING)
-    ledger, jobs = FakeLedger(), FakeJobRepository()
+    ledger, jobs = InMemoryLedgerRepository(None), FakeJobRepository()
     handler = _handler_for(
         tmp_path, _unchanged_history(job, text), stderr=NEXT_MISSING, ledger=ledger, jobs=jobs
     )
@@ -990,7 +961,7 @@ async def test_a_failure_two_repairs_left_unchanged_parks_instead_of_repairing_a
     assert "failed verification the same way 3 times running" in outcome.request.prompt
     assert "Could not find the Next.js package" in outcome.request.prompt
     # The third identical repair was not started.
-    assert not [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    assert not [e for e in ledger.events if e.kind == "FindingRaised"]
     assert jobs._jobs == {}
 
 
@@ -1003,13 +974,13 @@ async def test_a_failure_that_keeps_changing_is_still_repaired(tmp_path: Path) -
         _raised_with_text(job.cycle, "f_verify_item-1_00000009", "lint: 3 errors"),
         _resolved(job.cycle, "f_verify_item-1_00000009"),
     ]
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = _handler_for(tmp_path, history, stderr=NEXT_MISSING, ledger=ledger)
 
     outcome = await handle_leased(handler, job)
 
     assert isinstance(outcome, Defer) and "repair" in outcome.detail
-    assert [e for e in ledger.recorded if e.kind == "FindingRaised"]
+    assert [e for e in ledger.events if e.kind == "FindingRaised"]
 
 
 async def test_one_unchanged_repair_is_not_yet_a_reason_to_stop(tmp_path: Path) -> None:
@@ -1080,10 +1051,10 @@ async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     )
     jobs = FakeJobRepository()
     handler = BuildVerifyHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        gates=FakeGateRunner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
         reviewer=reviewer,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
         isolation=IsolationLevel.CONTAINER,

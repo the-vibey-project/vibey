@@ -2,7 +2,7 @@
 """A project repository in memory that refuses what PostgreSQL refuses."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
@@ -39,11 +39,13 @@ class InMemoryProjectRepository:
         clock: ClockInterface | None = None,
         ledger: LedgerAppender | None = None,
         notifications: NotificationSinkInterface | None = None,
+        stored: Iterable[ProjectRecord] = (),
     ) -> None:
         self._clock = clock or FakeClock()
         self._ledger = ledger
         self._notifications = notifications
-        self._projects: dict[UUID, ProjectRecord] = {}
+        # `stored` are rows already in the table, read back exactly as given.
+        self._projects: dict[UUID, ProjectRecord] = {row.project_id: row for row in stored}
         self.transition_drafts: list[LedgerEventDraft] = []
         self.calls: list[str] = []
 

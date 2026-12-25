@@ -126,5 +126,14 @@ Do not push. Commit locally with the Title as the subject.
   - Change existing files with `edit_file` or a checked replacement, and never rewrite an
     existing test file (`EDITING-RULES.md`).
 
+## Where it landed
+
+Issue #410. The fakes are in `tests/fakes/build.py`. `ProvisionSpec` names no files, so
+`RecordingProvisioner` writes the same router block the real provisioner does, without its git
+call. `InMemoryWorktrees.create` keeps an existing directory, where the real manager wipes and
+recreates it. `InMemoryProjectRepository` gained `stored=` so a test can seed a project in a
+phase. Replay ledgers and engine-selection meters that implement the build ledger port itself
+stay as they were.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

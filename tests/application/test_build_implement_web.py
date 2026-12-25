@@ -24,12 +24,11 @@ from tests.application.test_build_implement_capabilities import (
     _Ledger,
 )
 from tests.application.test_build_implement_handler import (
-    FakeProvisioner,
-    FakeWorktrees,
     FixedClock,
     _RecordingWindDown,
     _wind_down_script,
 )
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner
 from vibey.application.engine.contracts.run_handle import RunHandle
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.contracts.run_web_access import RunWebAccess
@@ -105,8 +104,8 @@ class _Harness:
         self.engine = engine
         self.web = _Web(self.log, hub=hub) if web is None else web
         self.handler = BuildImplementHandler(
-            worktrees=FakeWorktrees(tmp_path / "worktrees"),
-            provisioner=FakeProvisioner(),
+            worktrees=InMemoryWorktrees(tmp_path / "worktrees"),
+            provisioner=RecordingProvisioner(),
             engine=engine,
             ledger=self.ledger,
             jobs=FakeJobRepository(),
@@ -226,8 +225,8 @@ async def test_without_a_web_service_the_run_spec_says_nothing(tmp_path: Path) -
     engine = _Engine(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine")
     engine.log = []
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path / "worktrees"),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path / "worktrees"),
+        provisioner=RecordingProvisioner(),
         engine=engine,
         ledger=_Ledger([]),
         jobs=FakeJobRepository(),

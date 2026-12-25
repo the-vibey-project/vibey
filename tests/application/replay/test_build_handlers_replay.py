@@ -24,15 +24,27 @@ from tests.application.replay.harness import (
     assert_replay_is_idempotent,
     jobs_content,
 )
-from tests.application.test_build_decompose_handler import Decomposer, Specs, _item, spec
-from tests.application.test_build_implement_handler import FakeProvisioner, FakeWorktrees
-from tests.application.test_build_integrate_handler import FakeGateRunner as IntegrateGates
-from tests.application.test_build_integrate_handler import FakeIntegration, FakeTransitioner
-from tests.application.test_build_verify_handler import FakeGateRunner as VerifyGates
-from tests.application.test_build_verify_handler import FakeWorktrees as VerifyWorktrees
+from tests.application.test_build_decompose_handler import (
+    Decomposer,
+    Specs,
+    _item,
+    spec,
+)
+from tests.application.test_build_verify_handler import (
+    InMemoryWorktrees as VerifyWorktrees,
+)
+from tests.fakes.build import (
+    InMemoryIntegrationBranch,
+    InMemoryWorktrees,
+    RecordingProvisioner,
+    ScriptedGateRunner,
+)
 from tests.fakes.design import ScriptedQuestionProvider
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
@@ -158,7 +170,7 @@ def _implement(scratch: Path) -> ReplayRig:
     """A redelivery arrives as attempt 2, which the handler's effort ladder and cost
     projection branch on (``job.attempts``)."""
     ledger = ContentLedger()
-    worktrees = FakeWorktrees(scratch)
+    worktrees = InMemoryWorktrees(scratch)
     job = replace(
         make_job(uuid4()),
         kind="build.implement",
@@ -170,7 +182,7 @@ def _implement(scratch: Path) -> ReplayRig:
     def handler() -> BuildImplementHandler:
         return BuildImplementHandler(
             worktrees=worktrees,
-            provisioner=FakeProvisioner(),
+            provisioner=RecordingProvisioner(),
             engine=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
             ),
@@ -193,8 +205,7 @@ def _integrate(scratch: Path) -> ReplayRig:
     """The last integrate of the cycle: it records gate evidence, moves the project to
     REVIEW and enqueues the review entry."""
     ledger = ContentLedger()
-    transitioner = FakeTransitioner()
-    integration = FakeIntegration(merge_outcome=MergeOutcome(ok=True, detail=""), path=scratch)
+    integration = InMemoryIntegrationBranch(scratch, default=MergeOutcome(ok=True, detail=""))
     job = replace(
         make_job(uuid4()),
         kind="build.integrate",
@@ -202,15 +213,19 @@ def _integrate(scratch: Path) -> ReplayRig:
         payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
     )
     jobs = FakeJobRepository([job])
+    now = _Clock().now()
+    projects = InMemoryProjectRepository(
+        stored=[ProjectRecord(job.project_id, "p", scratch, Phase.BUILD, 1, 3, {}, now, now)]
+    )
 
     def handler() -> BuildIntegrateHandler:
         return BuildIntegrateHandler(
             integration=integration,
-            gates=IntegrateGates(),
+            gates=ScriptedGateRunner(),
             ledger=ledger,
             jobs=jobs,
             clock=_Clock(),
-            projects=transitioner,
+            projects=projects,
         )
 
     merges = CallBatches(lambda: integration.merged, expected_first=["item-1"])
@@ -250,7 +265,7 @@ def _verify(scratch: Path) -> ReplayRig:
     def handler() -> BuildVerifyHandler:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
-            gates=VerifyGates(),
+            gates=ScriptedGateRunner(),
             reviewer=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
             ),
@@ -318,14 +333,14 @@ def _integrate_failing(*, wired_like_production: bool) -> Callable[[Path], Repla
             payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
         )
         jobs = FakeJobRepository([job])
-        integration = FakeIntegration(
-            merge_outcome=MergeOutcome(ok=False, detail="conflict in greet.py"), path=scratch
+        integration = InMemoryIntegrationBranch(
+            scratch, default=MergeOutcome(ok=False, detail="conflict in greet.py")
         )
 
         def handler() -> BuildIntegrateHandler:
             return BuildIntegrateHandler(
                 integration=integration,
-                gates=IntegrateGates(),
+                gates=ScriptedGateRunner(),
                 ledger=ledger,
                 jobs=jobs,
                 clock=_Clock(),
@@ -365,7 +380,7 @@ def _verify_failing(scratch: Path) -> ReplayRig:
     def handler() -> BuildVerifyHandler:
         return BuildVerifyHandler(
             worktrees=VerifyWorktrees(scratch),
-            gates=VerifyGates(returncode=1, stderr="assert 1 == 2"),
+            gates=ScriptedGateRunner(default=GateResult(1, "", "assert 1 == 2")),
             reviewer=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=scratch / "engine"
             ),

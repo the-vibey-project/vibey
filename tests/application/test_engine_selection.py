@@ -14,6 +14,7 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner, ScriptedGateRunner
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.engine_event import EngineEvent
@@ -1097,12 +1098,11 @@ async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
     ran out must have its circuit opened, or the next claim selects the
     same exhausted engine for the same verify job again."""
     from tests.application.test_build_verify_handler import (
-        FakeGateRunner,
-        FakeLedger,
-        FakeWorktrees,
         _capacity_rejected_review,
     )
-    from tests.application.test_build_verify_handler import _job as _verify_job
+    from tests.application.test_build_verify_handler import (
+        _job as _verify_job,
+    )
     from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
     from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
         ClaudeloopLocalDescriptors,
@@ -1115,14 +1115,14 @@ async def test_a_capacity_rejected_diff_review_opens_the_reviewers_circuit(
     health = EngineHealthService(repo)
     handler = RotationRecordingHandler(
         inner=BuildVerifyHandler(
-            worktrees=FakeWorktrees(tmp_path),
-            gates=FakeGateRunner(),
+            worktrees=InMemoryWorktrees(tmp_path),
+            gates=ScriptedGateRunner(),
             reviewer=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
                 base_dir=tmp_path / "engine",
                 script=_capacity_rejected_review(),
             ),
-            ledger=FakeLedger(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=FakeJobRepository(),
             clock=FixedClock(),
         ),
@@ -1394,11 +1394,8 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
     its TurnCompleted, BuildImplementHandler writes through the meter, and the
     wrapper charges it -- where it used to read $0.00 forever (#209)."""
     from tests.application.test_build_implement_handler import (
-        FakeLedger,
-        FakeProvisioner,
-        FakeWorktrees,
+        _job as _implement_item,
     )
-    from tests.application.test_build_implement_handler import _job as _implement_item
     from vibey.application.engine.services.build_implement_handler import BuildImplementHandler
     from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
         ClaudeloopLocalDescriptors,
@@ -1409,13 +1406,13 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
     project_id = uuid4()
     await repo.upsert(_healthy_record(project_id, EngineId.CLAUDELOOP))
     health = EngineHealthService(repo)
-    ledger = FakeLedger()
-    meter = SpendMeteringLedger(ledger)
+    ledger = InMemoryLedgerRepository(None)
+    meter = SpendMeteringLedger(LedgerViews.build(ledger))
     jobs = FakeJobRepository()
     handler = RotationRecordingHandler(
         inner=BuildImplementHandler(
-            worktrees=FakeWorktrees(tmp_path),
-            provisioner=FakeProvisioner(),
+            worktrees=InMemoryWorktrees(tmp_path),
+            provisioner=RecordingProvisioner(),
             engine=ScriptedEngine(
                 descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
             ),
@@ -1434,7 +1431,7 @@ async def test_a_real_implement_run_charges_its_engine_through_the_meter(
     outcome = await handler.handle(item)
 
     assert isinstance(outcome, Success)
-    assert any(event.kind == "TurnCompleted" for event in ledger.recorded)
+    assert any(event.kind == "TurnCompleted" for event in ledger.events)
     record = await health.get_or_create(project_id, EngineId.CLAUDELOOP)
     assert record.cost_usd_cycle == pytest.approx(0.01)
 

@@ -7,7 +7,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeJobRepository, handle_leased, make_job
-from vibey.application.engine.contracts.engine_event import EngineEvent
+from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner, ScriptedSkillsContext
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
@@ -20,7 +22,6 @@ from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.models.job_state import JobState
-from vibey.domain.engine.models.provision_spec import ProvisionSpec
 from vibey.domain.engine.services.job import Job
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -33,39 +34,18 @@ class FixedClock:
         return datetime(2026, 8, 14, tzinfo=UTC)
 
 
-class FakeWorktrees:
-    def __init__(self, tmp_path: Path) -> None:
-        self.tmp_path = tmp_path
-        self.created: list[str] = []
-
-    async def create(self, item_id: str, *, base_ref: str = "HEAD") -> Path:
-        self.created.append(item_id)
-        path = self.tmp_path / item_id
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-
-
-class FakeProvisioner:
-    def __init__(self) -> None:
-        self.calls: list[Path] = []
-
-    async def provision(self, worktree_path: Path, spec: ProvisionSpec) -> tuple[Path, ...]:
-        self.calls.append(worktree_path)
-        return ()
-
-
-class FakeLedger:
-    def __init__(self) -> None:
-        self.recorded: list[EngineEvent] = []
-        self.correlation_ids: list[UUID] = []
-        self.causation_ids: list[UUID | None] = []
-
-    async def record(  # type: ignore[no-untyped-def]
-        self, *, project_id, cycle, job_id, engine_id, correlation_id, event, causation_id=None
-    ):
-        self.recorded.append(event)
-        self.correlation_ids.append(correlation_id)
-        self.causation_ids.append(causation_id)
+def _packet(mode: str, status: str = "ok") -> SkillsContextResult:
+    return SkillsContextResult(
+        mode=mode,
+        status=status,
+        markdown="# Vibey Skills Context Packet\n\nRetrieved guidance.\n",
+        provenance={
+            "mode": mode,
+            "status": status,
+            "skills_release": "2.17.0",
+            "query_sha256": "query",
+        },
+    )
 
 
 def _job(**overrides: object):  # type: ignore[no-untyped-def]
@@ -74,15 +54,15 @@ def _job(**overrides: object):  # type: ignore[no-untyped-def]
 
 
 def _handler(
-    tmp_path: Path, *, engine: ScriptedEngine, ledger: FakeLedger
-) -> tuple[BuildImplementHandler, FakeWorktrees, FakeProvisioner]:
-    worktrees = FakeWorktrees(tmp_path)
-    provisioner = FakeProvisioner()
+    tmp_path: Path, *, engine: ScriptedEngine, ledger: InMemoryLedgerRepository
+) -> tuple[BuildImplementHandler, InMemoryWorktrees, RecordingProvisioner]:
+    worktrees = InMemoryWorktrees(tmp_path)
+    provisioner = RecordingProvisioner()
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=provisioner,
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -93,15 +73,15 @@ async def test_successful_run_provisions_and_records_events_and_succeeds(tmp_pat
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
-    worktrees = FakeWorktrees(tmp_path)
-    provisioner = FakeProvisioner()
+    ledger = InMemoryLedgerRepository(None)
+    worktrees = InMemoryWorktrees(tmp_path)
+    provisioner = RecordingProvisioner()
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=provisioner,
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -112,11 +92,11 @@ async def test_successful_run_provisions_and_records_events_and_succeeds(tmp_pat
 
     assert isinstance(outcome, Success)
     assert outcome.result["work_item_id"] == "item-1"
-    assert worktrees.created == ["item-1"]
-    assert provisioner.calls == [tmp_path / "item-1"]
-    assert any(event.kind == "VerdictRendered" for event in ledger.recorded)
+    assert worktrees.created == [("item-1", "HEAD")]
+    assert [path for path, _ in provisioner.calls] == [tmp_path / "item-1"]
+    assert any(event.kind == "VerdictRendered" for event in ledger.events)
     # A plain implement (not a repair) resolves nothing.
-    assert not any(event.kind == "FindingResolved" for event in ledger.recorded)
+    assert not any(event.kind == "FindingResolved" for event in ledger.events)
 
     # The follow-up depends on this job, which is still leased, so it is not claimable
     # yet (as in Postgres); read it back by its kind.
@@ -137,7 +117,7 @@ async def test_completed_repair_resolves_its_finding_so_reverify_can_count_round
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
     job = _job(
@@ -150,17 +130,10 @@ async def test_completed_repair_resolves_its_finding_so_reverify_can_count_round
     outcome = await handle_leased(handler, job)
 
     assert isinstance(outcome, Success)
-    resolved = [event for event in ledger.recorded if event.kind == "FindingResolved"]
+    resolved = [event for event in ledger.events if event.kind == "FindingResolved"]
     assert len(resolved) == 1
     assert resolved[0].payload["finding_id"] == "f_verify_item-1_deadbeef"
     assert "awaiting re-verification" in str(resolved[0].payload["resolution"])
-
-
-class ForeignWorktrees(FakeWorktrees):
-    """A repository where the item's branch, or its base, is another project's."""
-
-    async def create(self, item_id: str, *, base_ref: str = "HEAD") -> Path:
-        raise ForeignBranchRefused("vibey/1/ws", "p", "it records no creating project")
 
 
 async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
@@ -172,14 +145,17 @@ async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
-    provisioner = FakeProvisioner()
+    ledger = InMemoryLedgerRepository(None)
+    provisioner = RecordingProvisioner()
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=ForeignWorktrees(tmp_path),
+        worktrees=InMemoryWorktrees(
+            tmp_path,
+            refuse=ForeignBranchRefused("vibey/1/ws", "p", "it records no creating project"),
+        ),
         provisioner=provisioner,
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -191,7 +167,7 @@ async def test_a_foreign_branch_parks_for_a_person_before_any_engine_session(
     assert "refusing branch 'vibey/1/ws'" in outcome.request.prompt
     assert "records no creating project" in outcome.request.prompt
     assert provisioner.calls == []
-    assert ledger.recorded == []
+    assert not ledger.events
     assert jobs._jobs == {}
 
 
@@ -199,7 +175,9 @@ async def test_rejects_wrong_kind_and_missing_work_item_id() -> None:
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=Path("/tmp/unused")
     )
-    handler, _, _ = _handler(Path("/tmp/unused"), engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(
+        Path("/tmp/unused"), engine=engine, ledger=InMemoryLedgerRepository(None)
+    )
 
     wrong_kind = replace(make_job(uuid4()), kind="build.decompose")
     assert await handle_leased(handler, wrong_kind) == Failure(
@@ -215,7 +193,7 @@ async def test_escalation_ladder_exhausted_parks_for_a_human_gate(tmp_path: Path
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job(attempts=8))
 
@@ -238,7 +216,7 @@ async def test_capacity_rejected_event_defers_the_job(tmp_path: Path) -> None:
             },
         ],
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
     outcome = await handle_leased(handler, _job())
@@ -246,7 +224,7 @@ async def test_capacity_rejected_event_defers_the_job(tmp_path: Path) -> None:
     assert isinstance(outcome, Defer)
     assert outcome.retry_at == FixedClock().now() + timedelta(minutes=5)
     assert "capacity rejection" in outcome.detail
-    assert any(event.kind == "CapacityRejected" for event in ledger.recorded)
+    assert any(event.kind == "CapacityRejected" for event in ledger.events)
 
 
 @pytest.mark.parametrize("attempt", [3, 5])
@@ -257,7 +235,7 @@ async def test_forced_rotation_rejects_same_engine(tmp_path: Path, attempt: int)
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     job = _job(
         attempts=attempt,
@@ -276,7 +254,7 @@ async def test_forced_rotation_allows_different_engine(tmp_path: Path, attempt: 
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
     job = _job(
@@ -294,7 +272,7 @@ async def test_no_forced_rotation_at_non_crossing_attempts(tmp_path: Path, attem
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler, _, _ = _handler(tmp_path, engine=engine, ledger=ledger)
 
     job = _job(
@@ -327,13 +305,13 @@ async def test_budget_exceeded_parks_before_escalation(tmp_path: Path) -> None:
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.50, max_turns=None, max_dollars=10.0)
-    worktrees = FakeWorktrees(tmp_path)
-    provisioner = FakeProvisioner()
+    worktrees = InMemoryWorktrees(tmp_path)
+    provisioner = RecordingProvisioner()
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=provisioner,
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         budget_source=FixedBudgetSource(budget),
@@ -364,13 +342,13 @@ async def test_budget_at_exact_cap_is_allowed(tmp_path: Path) -> None:
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.00, max_turns=None, max_dollars=10.0)
-    worktrees = FakeWorktrees(tmp_path)
-    provisioner = FakeProvisioner()
+    worktrees = InMemoryWorktrees(tmp_path)
+    provisioner = RecordingProvisioner()
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=provisioner,
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         budget_source=FixedBudgetSource(budget),
@@ -390,7 +368,7 @@ async def test_no_budget_source_skips_check(tmp_path: Path) -> None:
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     job = _job(
         attempts=2,
@@ -417,13 +395,13 @@ async def test_non_numeric_projected_cost_skips_budget_check(tmp_path: Path) -> 
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     budget = BudgetLedgerDC(turns_spent=0, dollars_spent=9.50, max_turns=None, max_dollars=10.0)
-    worktrees = FakeWorktrees(tmp_path)
-    provisioner = FakeProvisioner()
+    worktrees = InMemoryWorktrees(tmp_path)
+    provisioner = RecordingProvisioner()
     handler = BuildImplementHandler(
         worktrees=worktrees,
         provisioner=provisioner,
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         budget_source=FixedBudgetSource(budget),
@@ -444,7 +422,7 @@ async def test_run_without_a_completion_verdict_fails_as_work(tmp_path: Path) ->
         base_dir=tmp_path / "engine",
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job())
 
@@ -474,7 +452,7 @@ async def test_an_incomplete_run_is_attributed_by_the_engine_from_its_exit_code(
         script=[{"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}}],
         exit_code_script=[exit_code],
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job())
 
@@ -522,10 +500,10 @@ async def test_exit_75_with_an_orchestrator_stops_and_delegates(tmp_path: Path) 
     )
     wind_down = _RecordingWindDown()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         wind_down=wind_down,  # type: ignore[arg-type]
@@ -550,7 +528,7 @@ async def test_exit_75_without_an_orchestrator_keeps_the_old_failure_path(
         script=_wind_down_script(),
         exit_code_script=[75],
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job())
 
@@ -568,10 +546,10 @@ async def test_normal_exit_with_an_orchestrator_never_winds_down(tmp_path: Path)
     )
     wind_down = _RecordingWindDown()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         wind_down=wind_down,  # type: ignore[arg-type]
@@ -587,7 +565,7 @@ async def test_seed_prompt_in_the_payload_reaches_the_engine_verbatim(tmp_path: 
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
     seed = "Objective: resume the relay.\nNext action: close [q-77]."
 
     outcome = await handle_leased(handler, _job(payload={"title": "ignored", "seed_prompt": seed}))
@@ -600,28 +578,6 @@ async def test_seed_prompt_in_the_payload_reaches_the_engine_verbatim(tmp_path: 
     assert "Implement work item" in BuildImplementHandler._render_prompt(
         "item-1", {"seed_prompt": ""}
     )
-
-
-class _FakeSkillsContext:
-    def __init__(self, *, mode: str, status: str = "ok") -> None:
-        self.mode = mode
-        self.status = status
-        self.calls = 0
-
-    async def compile(self, *, job: object, worktree_path: Path) -> SkillsContextResult:
-        del job, worktree_path
-        self.calls += 1
-        return SkillsContextResult(
-            mode=self.mode,
-            status=self.status,
-            markdown="# Vibey Skills Context Packet\n\nRetrieved guidance.\n",
-            provenance={
-                "mode": self.mode,
-                "status": self.status,
-                "skills_release": "2.17.0",
-                "query_sha256": "query",
-            },
-        )
 
 
 class _PromptCapturingEngine(ScriptedEngine):
@@ -639,13 +595,13 @@ async def test_skills_context_shadow_and_inject_modes(
     engine = _PromptCapturingEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
-    context = _FakeSkillsContext(mode=mode)
+    ledger = InMemoryLedgerRepository(None)
+    context = ScriptedSkillsContext(_packet(mode))
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         skills_context=context,
@@ -655,7 +611,7 @@ async def test_skills_context_shadow_and_inject_modes(
 
     assert isinstance(outcome, Success)
     assert ("Retrieved guidance." in engine.prompt) is contains_context
-    artifacts = [event for event in ledger.recorded if event.kind == "ArtifactProduced"]
+    artifacts = [event for event in ledger.events if event.kind == "ArtifactProduced"]
     assert len(artifacts) == 1
     assert artifacts[0].payload["mode"] == mode
     assert artifacts[0].payload["skills_release"] == "2.17.0"
@@ -665,12 +621,12 @@ async def test_skills_context_never_mutates_a_wind_down_seed(tmp_path: Path) -> 
     engine = _PromptCapturingEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    context = _FakeSkillsContext(mode="inject")
+    context = ScriptedSkillsContext(_packet("inject"))
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         skills_context=context,
@@ -681,7 +637,7 @@ async def test_skills_context_never_mutates_a_wind_down_seed(tmp_path: Path) -> 
 
     assert isinstance(outcome, Success)
     assert engine.prompt == seed
-    assert context.calls == 0
+    assert context.calls == []
 
 
 class _FakeRotationSeed:
@@ -697,10 +653,10 @@ class _FakeRotationSeed:
 
 def _rotating_handler(tmp_path: Path, engine, rotation, ledger=None):  # type: ignore[no-untyped-def]
     return BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=ledger or FakeLedger(),
+        ledger=LedgerViews.build(ledger or InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         rotation_seed=rotation,
@@ -713,7 +669,7 @@ async def test_an_engine_taking_a_job_over_is_handed_the_gated_brief_before_the_
     engine = _PromptCapturingEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     rotation = _FakeRotationSeed(
         RotationSeed(
             prompt="Objective: resume.\nNext action: close [q-77].",
@@ -732,7 +688,7 @@ async def test_an_engine_taking_a_job_over_is_handed_the_gated_brief_before_the_
     assert rotation.calls == [("codexloop", EngineId.CLAUDELOOP)]
     assert engine.prompt.startswith("Objective: resume.\nNext action: close [q-77].\n\n")
     assert "Implement work item item-1: do the thing" in engine.prompt
-    [artifact] = [e for e in ledger.recorded if e.kind == "ArtifactProduced"]
+    [artifact] = [e for e in ledger.events if e.kind == "ArtifactProduced"]
     assert artifact.payload == {
         "artifact_type": "vibey_rotation_seed",
         "from_engine": "codexloop",
@@ -858,10 +814,10 @@ async def test_an_answered_gate_extends_the_exhausted_ladder_at_top_effort(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         human_gates=gates,  # type: ignore[arg-type]
@@ -893,7 +849,7 @@ async def test_exhausted_ladder_without_gates_parks_as_before(tmp_path: Path) ->
     engine = ScriptedEngine(
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job(attempts=9))
 
@@ -923,10 +879,10 @@ async def test_an_exhausted_cycle_budget_parks_before_any_session(tmp_path: Path
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         budget_source=_FixedBudgetSource(budget),  # type: ignore[arg-type]
@@ -955,10 +911,10 @@ async def test_a_budget_grant_raises_the_cap_and_the_session_runs(tmp_path: Path
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         budget_source=_FixedBudgetSource(budget),  # type: ignore[arg-type]
@@ -1003,10 +959,10 @@ async def test_exit_78_parks_for_a_human_instead_of_failing_into_a_retry(tmp_pat
     )
     jobs = FakeJobRepository()
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -1030,7 +986,7 @@ async def test_a_completed_run_is_complete_whatever_its_exit_code(tmp_path: Path
         base_dir=tmp_path / "engine",
         exit_code_script=[78],
     )
-    handler, _, _ = _handler(tmp_path, engine=engine, ledger=FakeLedger())
+    handler, _, _ = _handler(tmp_path, engine=engine, ledger=InMemoryLedgerRepository(None))
 
     outcome = await handle_leased(handler, _job(payload={"title": "t"}))
 
@@ -1055,12 +1011,12 @@ async def test_a_requeued_defect_runs_the_exhausted_ladder_at_top_effort(tmp_pat
             return await super().start(spec)
 
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=_SpyEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         human_gates=gates,  # type: ignore[arg-type]
@@ -1104,10 +1060,10 @@ async def test_a_session_past_its_wall_clock_limit_fails_as_the_engines(tmp_path
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         run_deadline=timedelta(milliseconds=50),
@@ -1166,17 +1122,17 @@ def _dependent(project_id: UUID, depends_on: object):  # type: ignore[no-untyped
 async def test_a_dependent_waits_until_its_dependency_is_integrated(tmp_path: Path) -> None:
     """c4 started on the bare base because ws's verify and integrate jobs were last in the
     queue; it then searched 55 turns for code that was not there."""
-    ledger = FakeLedger()
+    ledger = InMemoryLedgerRepository(None)
     project = uuid4()
     jobs = FakeJobRepository([_integrate_job(project, "ws", JobState.READY)])
-    worktrees = FakeWorktrees(tmp_path)
+    worktrees = InMemoryWorktrees(tmp_path)
     handler = BuildImplementHandler(
         worktrees=worktrees,
-        provisioner=FakeProvisioner(),
+        provisioner=RecordingProvisioner(),
         engine=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=ledger,
+        ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -1187,7 +1143,7 @@ async def test_a_dependent_waits_until_its_dependency_is_integrated(tmp_path: Pa
     assert outcome.capacity is False  # not an engine signal: no circuit may open on it
     assert outcome.retry_at == FixedClock().now() + timedelta(seconds=5)
     assert "waiting for ws to be integrated" in outcome.detail
-    assert worktrees.created == [] and ledger.recorded == []  # nothing was started
+    assert worktrees.created == [] and not ledger.events  # nothing was started
 
 
 async def test_a_dependent_runs_once_every_dependency_is_integrated(tmp_path: Path) -> None:
@@ -1198,14 +1154,14 @@ async def test_a_dependent_runs_once_every_dependency_is_integrated(tmp_path: Pa
             _integrate_job(project, "c7", JobState.SUCCEEDED),
         ]
     )
-    worktrees = FakeWorktrees(tmp_path)
+    worktrees = InMemoryWorktrees(tmp_path)
     handler = BuildImplementHandler(
         worktrees=worktrees,
-        provisioner=FakeProvisioner(),
+        provisioner=RecordingProvisioner(),
         engine=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -1213,19 +1169,19 @@ async def test_a_dependent_runs_once_every_dependency_is_integrated(tmp_path: Pa
     outcome = await handle_leased(handler, _dependent(project, ["ws", "c7"]))
 
     assert isinstance(outcome, Success)
-    assert worktrees.created == ["c8"]
+    assert worktrees.created == [("c8", "HEAD")]
 
 
 async def test_the_wait_names_only_the_dependencies_still_to_integrate(tmp_path: Path) -> None:
     project = uuid4()
     jobs = FakeJobRepository([_integrate_job(project, "ws", JobState.SUCCEEDED)])
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
     )
@@ -1241,12 +1197,12 @@ async def test_a_job_without_a_list_of_dependencies_does_not_wait(
     tmp_path: Path, depends_on: object
 ) -> None:
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=ScriptedEngine(
             descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
         ),
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
     )
@@ -1315,10 +1271,10 @@ async def _prompt_for(tmp_path: Path, payload: dict[str, object], *, specs=None)
         descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
     )
     handler = BuildImplementHandler(
-        worktrees=FakeWorktrees(tmp_path),
-        provisioner=FakeProvisioner(),
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
         engine=engine,
-        ledger=FakeLedger(),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
         specs=specs,
@@ -1395,10 +1351,10 @@ async def test_the_session_asks_for_the_isolation_the_project_configured(tmp_pat
         )
         jobs = FakeJobRepository()
         handler = BuildImplementHandler(
-            worktrees=FakeWorktrees(tmp_path / f"w-{level}"),
-            provisioner=FakeProvisioner(),
+            worktrees=InMemoryWorktrees(tmp_path / f"w-{level}"),
+            provisioner=RecordingProvisioner(),
             engine=engine,
-            ledger=FakeLedger(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
             jobs=jobs,
             clock=FixedClock(),
             isolation=level,
