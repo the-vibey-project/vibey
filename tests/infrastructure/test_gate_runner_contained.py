@@ -127,6 +127,65 @@ async def test_a_cancel_during_the_spawn_still_kills_the_group_and_the_container
     assert spawned[0].returncode is not None
 
 
+async def test_a_second_cancel_during_the_spawn_recovery_still_cleans_up(tmp_path: Path) -> None:
+    spawned: list[asyncio.subprocess.Process] = []
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def held(*argv: str, **kwargs: Any) -> asyncio.subprocess.Process:
+        spawned.append(await asyncio.create_subprocess_exec(*argv, **kwargs))
+        started.set()
+        await release.wait()
+        return spawned[0]
+
+    launcher = Launcher([sys.executable, "-c", "import time; time.sleep(60)"])
+    runner = SubprocessGateRunner(kill_grace_seconds=1, spawn=held).with_launcher(
+        launcher  # type: ignore[arg-type]
+    )
+    task = asyncio.ensure_future(runner.run(("slow",), cwd=tmp_path))
+    await started.wait()
+    task.cancel()
+    await asyncio.sleep(0)  # the runner is now recovering, waiting for the handle
+    task.cancel()
+    await asyncio.sleep(0)
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert launcher.killed == [launcher.wrapped[0][1]]
+    assert spawned[0].returncode is not None
+
+
+@pytest.mark.parametrize("how", ["cancel", "timeout"])
+async def test_a_cancel_during_the_removal_does_not_abandon_it(tmp_path: Path, how: str) -> None:
+    removing, release = asyncio.Event(), asyncio.Event()
+
+    class Slow(Launcher):
+        async def kill(self, run_id: str) -> None:
+            removing.set()
+            await release.wait()
+            await super().kill(run_id)
+
+    launcher = Slow([sys.executable, "-c", "import time; time.sleep(60)"])
+    timeout = 0.2 if how == "timeout" else 60
+    task = asyncio.ensure_future(
+        _runner(launcher, timeout_seconds=timeout, kill_grace_seconds=1).run(
+            ("slow",), cwd=tmp_path
+        )
+    )
+    if how == "cancel":
+        while not launcher.wrapped:
+            await asyncio.sleep(0.002)
+        task.cancel()
+    await removing.wait()
+    task.cancel()
+    await asyncio.sleep(0)
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert launcher.killed == [launcher.wrapped[0][1]]
+
+
 async def test_a_container_runtime_that_cannot_start_is_a_failing_gate(tmp_path: Path) -> None:
     launcher = Launcher(["/nonexistent/boxrun", "run"])
     result = await _runner(launcher).run(("pytest",), cwd=tmp_path)

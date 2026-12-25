@@ -181,6 +181,31 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             with suppress(Exception):
                 await self._launcher.kill(run_id)
 
+    async def _discard(
+        self, child: asyncio.Future[asyncio.subprocess.Process], run_id: str, contained: bool
+    ) -> None:
+        """Kill the gate and remove its container, however many cancels arrive meanwhile.
+
+        The cleanup is waited for, not abandoned, and the cancel is raised once it is done."""
+        cleanup = asyncio.ensure_future(self._dispose(child, run_id, contained))
+        cancelled: asyncio.CancelledError | None = None
+        while not cleanup.done():
+            try:
+                await asyncio.shield(cleanup)
+            except asyncio.CancelledError as exc:
+                cancelled = exc
+        if cancelled is not None:
+            raise cancelled
+
+    async def _dispose(
+        self, child: asyncio.Future[asyncio.subprocess.Process], run_id: str, contained: bool
+    ) -> None:
+        try:
+            with suppress(OSError):  # a spawn that failed left nothing to kill
+                await self._reaper.kill_and_reap(await child)
+        finally:
+            await self._remove_container(run_id, contained)
+
     async def run(self, argv: tuple[str, ...], *, cwd: Path) -> GateResult:
         run_id = f"gate-{uuid4().hex[:12]}"
         env = self._environment.build()
@@ -211,9 +236,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
                 # Shielded: a cancel must not abandon a child that may already be running.
                 process = await asyncio.shield(spawning)
             except asyncio.CancelledError:
-                with suppress(Exception):
-                    await self._reaper.kill_and_reap(await spawning)
-                await self._remove_container(run_id, contained)
+                await self._discard(spawning, run_id, contained)
                 raise
         except (FileNotFoundError, NotADirectoryError, PermissionError) as exc:
             # The gate COMMAND is broken (engine wrote `python` on a box
@@ -231,8 +254,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
                 process.communicate(), timeout=self._timeout_seconds
             )
         except TimeoutError:
-            await self._reaper.kill_and_reap(process)
-            await self._remove_container(run_id, contained)
+            await self._discard(spawning, run_id, contained)
             return GateResult(
                 SubprocessGateRunner._EXIT_TIMED_OUT,
                 "",
@@ -243,8 +265,7 @@ real gitdir, which a container does not have. Exact argv, so a gate cannot pass 
             # Cancelled (Ctrl-C on the worker, event-loop shutdown, any caller
             # that cancels the handler) or anything else: a gate never outlives
             # the task that ran it.
-            await self._reaper.kill_and_reap(process)
-            await self._remove_container(run_id, contained)
+            await self._discard(spawning, run_id, contained)
             raise
         return GateResult(
             process.returncode or 0,
