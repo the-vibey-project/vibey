@@ -257,11 +257,23 @@ from vibey.infrastructure.engine.services.interfaces.queued_config_store_interfa
 from vibey.infrastructure.engine.services.interfaces.queued_docs_interface import (
     QueuedDocsInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.queued_email_interface import (
+    QueuedEmailInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.queued_files_interface import (
     QueuedFilesInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.queued_messaging_interface import (
+    QueuedMessagingInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.queued_secrets_interface import (
     QueuedSecretsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.queued_siem_interface import (
+    QueuedSiemInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.queued_sms_interface import (
+    QueuedSmsInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
     QueuedTrackerInterface,
@@ -320,8 +332,12 @@ from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
 from vibey.infrastructure.engine.services.queued_config_store import QueuedConfigStore
 from vibey.infrastructure.engine.services.queued_docs import QueuedDocs
+from vibey.infrastructure.engine.services.queued_email import QueuedEmail
 from vibey.infrastructure.engine.services.queued_files import QueuedFiles
+from vibey.infrastructure.engine.services.queued_messaging import QueuedMessaging
 from vibey.infrastructure.engine.services.queued_secrets import QueuedSecrets
+from vibey.infrastructure.engine.services.queued_siem import QueuedSiem
+from vibey.infrastructure.engine.services.queued_sms import QueuedSms
 from vibey.infrastructure.engine.services.queued_tracker import QueuedTracker
 from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
@@ -453,6 +469,22 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=QueuedSecretsInterface,
         build=partial(QueuedSecrets, RecordingSurfaceLaneClient()),
+    ),
+    FakeRegistration(
+        port=QueuedEmailInterface,
+        build=partial(QueuedEmail, RecordingSurfaceLaneClient()),
+    ),
+    FakeRegistration(
+        port=QueuedMessagingInterface,
+        build=partial(QueuedMessaging, RecordingSurfaceLaneClient()),
+    ),
+    FakeRegistration(
+        port=QueuedSiemInterface,
+        build=partial(QueuedSiem, RecordingSurfaceLaneClient()),
+    ),
+    FakeRegistration(
+        port=QueuedSmsInterface,
+        build=partial(QueuedSms, RecordingSurfaceLaneClient()),
     ),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
@@ -689,8 +721,12 @@ DRIVER_SEAMS: tuple[type, ...] = (
     QueuedCacheInterface,
     QueuedConfigStoreInterface,
     QueuedDocsInterface,
+    QueuedEmailInterface,
     QueuedFilesInterface,
+    QueuedMessagingInterface,
     QueuedSecretsInterface,
+    QueuedSiemInterface,
+    QueuedSmsInterface,
     QueuedTrackerInterface,
     SurfaceTextAnswerInterface,
     SurfaceCallerScopeInterface,
