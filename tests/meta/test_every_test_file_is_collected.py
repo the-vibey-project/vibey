@@ -65,6 +65,12 @@ FIXTURES: tuple[tuple[str, str], ...] = (
         " tests live in tests/domain/",
     ),
     (
+        "src/vibey/infrastructure/engine/*/test_harness*.py",
+        "the test harness's own infrastructure (its settings, their interface and the error it"
+        " raises): library code that carries the harness's `Test*` vocabulary, not suites. Their"
+        " tests live in tests/infrastructure/",
+    ),
+    (
         "src/vibey/infrastructure/gh/models/failing_test.py",
         "the `FailingTest` model (a failing test named in a PR's checks): a value class that is"
         " named after what it holds, not a suite",
