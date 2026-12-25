@@ -1,9 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from vibey.application.engine.models.design_event import DesignEvent
+from tests.fakes.design import ScriptedQuestionProvider
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.design_question import DesignQuestion
 from vibey.application.engine.models.design_stage import DesignStage
 from vibey.application.engine.models.park import Park
@@ -20,32 +22,24 @@ class FixedClock:
         return datetime(2026, 8, 15, tzinfo=UTC)
 
 
-class FakeDesignLedger:
-    def __init__(self) -> None:
-        self.events: list[DesignEvent] = []
-
-    async def append(
-        self, project_id: UUID, cycle: int, job_id: UUID, engine_id: EngineId, event: DesignEvent
-    ) -> None:
-        self.events.append(event)
-
-    async def all_for_project(self, project_id: UUID) -> tuple[DesignEvent, ...]:
-        return tuple(self.events)
-
-
-class ScriptedQuestionProvider:
-    async def batch(self, stage: DesignStage, prior_events: object) -> QuestionBatch:
-        return QuestionBatch(
-            stage,
-            (
-                DesignQuestion(
-                    f"q-{stage.value}",
-                    f"Question for {stage.value}?",
-                    "default-answer",
-                    blocking=False,
+def _questions() -> ScriptedQuestionProvider:
+    """One non-blocking question per stage, named for the stage."""
+    return ScriptedQuestionProvider(
+        {
+            stage: QuestionBatch(
+                stage,
+                (
+                    DesignQuestion(
+                        f"q-{stage.value}",
+                        f"Question for {stage.value}?",
+                        "default-answer",
+                        blocking=False,
+                    ),
                 ),
-            ),
-        )
+            )
+            for stage in DesignStage
+        }
+    )
 
 
 def test_stages_for_cycle() -> None:
@@ -75,12 +69,12 @@ async def test_reentrant_design_interview_runs_scoped_stages() -> None:
     )
     jobs = FakeJobRepository()
     gates = FakeHumanGateRepository()
-    ledger = FakeDesignLedger()
+    ledger = InMemoryLedgerRepository(None)
     handler = DesignInterviewHandler(
-        ledger=ledger,
+        ledger=LedgerViews.design(ledger),
         jobs=jobs,
         gates=gates,
-        questions=ScriptedQuestionProvider(),
+        questions=_questions(),
         clock=FixedClock(),
         interviewer=EngineId.CLAUDELOOP,
     )

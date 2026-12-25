@@ -84,6 +84,7 @@ class InMemoryLedgerRepository:
         self._events: dict[UUID, list[LedgerEvent]] = {}
         self._appended: list[LedgerEvent] = []
         self._failure: BaseException | None = None
+        self._read_failure: BaseException | None = None
         for event in stored:
             self.projects.add(event.project_id)
             self._events.setdefault(event.project_id, []).append(event)
@@ -97,6 +98,10 @@ class InMemoryLedgerRepository:
     def fail_next_append(self, exc: BaseException) -> None:
         """The next ``append`` raises ``exc`` and stores nothing."""
         self._failure = exc
+
+    def fail_next_read(self, exc: BaseException) -> None:
+        """The next ``all_for_project`` raises ``exc``."""
+        self._read_failure = exc
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
         if self._failure is not None:
@@ -158,6 +163,9 @@ class InMemoryLedgerRepository:
         )
 
     async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
+        if self._read_failure is not None:
+            failure, self._read_failure = self._read_failure, None
+            raise failure
         # `WHERE project_id = $1 ORDER BY seq`.
         return tuple(self._copy(event) for event in self._ordered(project_id))
 

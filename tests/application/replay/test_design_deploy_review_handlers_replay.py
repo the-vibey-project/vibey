@@ -50,8 +50,6 @@ from tests.application.test_deploy_design_and_acceptance import _valid_spec
 from tests.application.test_deploy_execute_handler import _sample_spec as _execute_spec
 from tests.application.test_deploy_review_routing import FakeAzureClient as RouteAzure
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
-from tests.application.test_design_research_handler import FixedResearcher, RefusingResearcher
-from tests.application.test_design_synthesis_handler import FakeSpecs, FakeSynthesizer
 from tests.application.test_design_synthesis_handler import spec as _synthesized_spec
 from tests.application.test_review_demo_handler import (
     FakeReviewArtifactWriter,
@@ -63,6 +61,11 @@ from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import FakeInventories, FakeProducer, inventory
 from tests.fakes.deploy import FaultyCloudClient
+from tests.fakes.design import (
+    InMemoryDesignSpecRepository,
+    ScriptedResearchProvider,
+    ScriptedSpecSynthesizer,
+)
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.automated_finding import AutomatedFinding
@@ -99,6 +102,9 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
 from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.models.sovereign_research_unavailable import (
+    SovereignResearchUnavailable,
+)
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.domain.engine.services.research_gap import ResearchGap
@@ -607,7 +613,13 @@ def _design_research(*, gap: bool) -> Callable[[Path], ReplayRig]:
         job = _job("design.research", Phase.DESIGN, payload={"topic": "prior-art"})
         jobs = FakeJobRepository([job])
         ledger = DesignEntries()
-        researcher: Any = RefusingResearcher("prior-art.md") if gap else FixedResearcher()
+        researcher: Any = ScriptedResearchProvider(
+            fail_with=SovereignResearchUnavailable(
+                "prior-art", "no web", evidence_name="prior-art.md"
+            )
+            if gap
+            else None
+        )
 
         def handler() -> DesignResearchHandler:
             return DesignResearchHandler(
@@ -644,11 +656,11 @@ def _design_synthesize(scratch: Path) -> ReplayRig:
         ResearchGap("prior-art", "no web"), now=NOW, cycle=1
     )
     ledger = DesignEntries(seeded=[gap])
-    specs = FakeSpecs()
+    specs = InMemoryDesignSpecRepository()
 
     def handler() -> DesignSynthesizeHandler:
         return DesignSynthesizeHandler(
-            ledger=ledger, synthesizer=FakeSynthesizer(_synthesized_spec()), specs=specs
+            ledger=ledger, synthesizer=ScriptedSpecSynthesizer(_synthesized_spec()), specs=specs
         )
 
     return ReplayRig(
@@ -659,7 +671,7 @@ def _design_synthesize(scratch: Path) -> ReplayRig:
         snapshot=lambda: {
             "ledger": ledger.after_delivery(),
             "jobs": jobs_content(jobs, job.id),
-            "spec": specs.value,
+            "spec": specs.specs.get((job.project_id, job.cycle)),
         },
     )
 
@@ -667,8 +679,8 @@ def _design_synthesize(scratch: Path) -> ReplayRig:
 def _design_spec(scratch: Path) -> ReplayRig:
     job = _job("design.spec", Phase.DESIGN)
     jobs = FakeJobRepository([job])
-    specs = FakeSpecs()
-    specs.value = _synthesized_spec()
+    specs = InMemoryDesignSpecRepository()
+    specs.specs[(job.project_id, job.cycle)] = _synthesized_spec()
 
     def handler() -> DesignSpecHandler:
         return DesignSpecHandler(specs=specs)
@@ -678,7 +690,11 @@ def _design_spec(scratch: Path) -> ReplayRig:
         job=job,
         jobs=jobs,
         redeliver=handler,
-        snapshot=lambda: {"spec": specs.value, "published": specs.published},
+        snapshot=lambda: {
+            "spec": specs.specs.get((job.project_id, job.cycle)),
+            # Publishing overwrites, as the files do: what matters is what is published.
+            "published": {(project, cycle): spec for project, cycle, spec in specs.published},
+        },
     )
 
 

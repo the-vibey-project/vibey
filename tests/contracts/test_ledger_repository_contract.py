@@ -141,7 +141,7 @@ def test_the_repository_is_the_declared_interface_and_only_appends(ledger: Ledge
         name
         for name in dir(ledger.repo)
         if not name.startswith("_") and callable(getattr(ledger.repo, name))
-    } - {"fail_next_append"}  # the fake's fault injection, which writes nothing
+    } - {"fail_next_append", "fail_next_read"}  # the fake's fault injection, which writes nothing
     assert public == LEDGER_METHODS
 
 

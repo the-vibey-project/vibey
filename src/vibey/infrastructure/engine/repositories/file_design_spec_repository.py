@@ -7,6 +7,9 @@ from pathlib import Path
 from uuid import UUID
 
 from vibey.application.engine.services.design_spec_support import DesignSpecSupport
+from vibey.application.engine.services.interfaces.project_repository_interface import (
+    ProjectRepositoryInterface,
+)
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.constraint import Constraint
 from vibey.domain.engine.models.constraint_kind import ConstraintKind
@@ -16,14 +19,11 @@ from vibey.domain.engine.services.research_gap import ResearchGap
 from vibey.infrastructure.engine.repositories.interfaces.file_design_spec_repository_interface import (
     FileDesignSpecRepositoryInterface,
 )
-from vibey.infrastructure.engine.repositories.postgres_project_repository import (
-    PostgresProjectRepository,
-)
 from vibey.infrastructure.engine.services.context_writer import ContextWriter
 
 
 class FileDesignSpecRepository(FileDesignSpecRepositoryInterface):
-    def __init__(self, projects: PostgresProjectRepository) -> None:
+    def __init__(self, projects: ProjectRepositoryInterface) -> None:
         self._projects = projects
 
     async def _path(self, project_id: UUID, cycle: int) -> Path:
