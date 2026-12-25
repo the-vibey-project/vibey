@@ -8,14 +8,13 @@ import logging
 import os
 import platform
 import sys
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 from uuid import uuid4
 
-import asyncpg
 import httpx
 from platformdirs import user_cache_path, user_config_path, user_state_path
 
@@ -167,13 +166,15 @@ from vibey.application.engine.services.worker_loop import WorkerLoop
 from vibey.bootstrap.engine.models.acp_machine import AcpMachine
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.models.database_not_configured import DatabaseNotConfigured
-from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
 from vibey.bootstrap.engine.services._closure_factory import _ClosureFactory
 from vibey.bootstrap.engine.services.engine_failover_seams import EngineFailoverSeams
 from vibey.bootstrap.engine.services.interfaces.bootstrap_support_interface import (
     BootstrapSupportInterface,
 )
-from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
+from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
+    ResourcesFactoryInterface,
+)
+from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.bootstrap.engine.services.worker_gate_seams import WorkerGateSeams
 from vibey.bootstrap.skills.services.skill import Skill
@@ -227,11 +228,9 @@ from vibey.infrastructure.engine.controllers.secrets_session_token_source import
 )
 from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
 from vibey.infrastructure.engine.controllers.settings_support import SettingsSupport
-from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
 from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
-from vibey.infrastructure.engine.models.postgres_failover_store import PostgresFailoverStore
 from vibey.infrastructure.engine.models.supervisor_support import SupervisorSupport
 from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
     FileDeploymentStateRepository,
@@ -250,61 +249,12 @@ from vibey.infrastructure.engine.repositories.hash_addressed_input_store import 
     HashAddressedInputStore,
 )
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
-from vibey.infrastructure.engine.repositories.ledger_guard_inspector import LedgerGuardInspector
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
-from vibey.infrastructure.engine.repositories.postgres_advisory_lock import PostgresAdvisoryLock
-from vibey.infrastructure.engine.repositories.postgres_build_ledger import PostgresBuildLedger
-from vibey.infrastructure.engine.repositories.postgres_design_ledger import PostgresDesignLedger
-from vibey.infrastructure.engine.repositories.postgres_engine_dispatch_store import (
-    PostgresEngineDispatchStore,
-)
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_gate_notice_store import (
-    PostgresGateNoticeStore,
-)
-from vibey.infrastructure.engine.repositories.postgres_handoff_repository import (
-    PostgresHandoffRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
-    PostgresHumanGateRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_job_failure_history import (
-    PostgresJobFailureHistory,
-)
-from vibey.infrastructure.engine.repositories.postgres_job_priority_store import (
-    PostgresJobPriorityStore,
-)
-from vibey.infrastructure.engine.repositories.postgres_job_repository import PostgresJobRepository
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
-from vibey.infrastructure.engine.repositories.postgres_project_abandonment_store import (
-    PostgresProjectAbandonmentStore,
-)
-from vibey.infrastructure.engine.repositories.postgres_project_budget_store import (
-    PostgresProjectBudgetStore,
-)
-from vibey.infrastructure.engine.repositories.postgres_project_repository import (
-    PostgresProjectRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
-    PostgresQueueReapStore,
-)
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
-from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
-    PostgresRotationCursorRepository,
-)
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
 )
-from vibey.infrastructure.engine.repositories.postgres_ultra_control_store import (
-    PostgresUltraControlStore,
-)
-from vibey.infrastructure.engine.repositories.schema_preparer import SchemaPreparer
 from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
@@ -346,10 +296,6 @@ from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface impor
 from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
-from vibey.infrastructure.engine.services.interfaces.migrator_interface import MigratorInterface
-from vibey.infrastructure.engine.services.interfaces.schema_preparer_interface import (
-    SchemaPreparerInterface,
-)
 from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface import (
     SearxngServeInterface,
 )
@@ -366,7 +312,6 @@ from vibey.infrastructure.engine.services.loop_process_adapter import LoopProces
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
-from vibey.infrastructure.engine.services.postgres import Postgres
 from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.project_checkout_locator import ProjectCheckoutLocator
 from vibey.infrastructure.engine.services.project_priority_grant_reader import (
@@ -1299,35 +1244,18 @@ limit, not a policy limit -- about 1.4 million years."""
     @staticmethod
     @asynccontextmanager
     async def build_app(
-        *, url: str | None = None, config: VibeyConfig | None = None
+        *,
+        url: str | None = None,
+        config: VibeyConfig | None = None,
+        resources_factory: ResourcesFactoryInterface | None = None,
     ) -> AsyncIterator[AppResources]:
-        # Read before the pool opens, so a bad VIBEY_MIGRATION_LOCK_TIMEOUT_SECONDS
-        # fails the start before anything touches the database.
-        migrator: MigratorInterface = PostgresMigrator.from_environ(os.environ)
-        # The application role's DSN only: build_app never reads the owner's (ADR-0055).
-        endpoints = DatabaseEndpoints(app_url=url or BootstrapSupport.database_url())
-        pool = await asyncpg.create_pool(endpoints.app_url, min_size=1, max_size=10)
-        if pool is None:
-            raise RuntimeError("asyncpg did not create a pool")
+        factory = resources_factory or PostgresResourcesFactory(
+            database_url=BootstrapSupport.database_url
+        )
+        bus_recompute: Callable[[], Coroutine[Any, Any, None]] | None = None
         bus_recomputer_task: asyncio.Task[None] | None = None
         telemetry_exporter: TelemetryExporterInterface | None = None
         try:
-            async with pool.acquire() as conn:
-                server_version_num = await conn.fetchval("SHOW server_version_num")
-                server_version = Postgres.parse_postgres_server_version(server_version_num)
-                if server_version is None or not server_version.supported:
-                    raise UnsupportedPostgresVersion(server_version_num)
-                # Migrate when this role may (a single-DSN install), else verify; then ask, as the application, whether it could rewrite the
-                # ledger (ADR-0055). A single-DSN install still starts -- an upgrade never
-                # strands one -- but the worker says so at every start (not every CLI
-                # command, whose stdout may be JSON), and `vibey doctor` fails on it.
-                preparer: SchemaPreparerInterface = SchemaPreparer(
-                    migrator=migrator, inspector=LedgerGuardInspector()
-                )
-                guard = await preparer.prepare(
-                    conn, endpoints, MigrationCatalog.packaged().migrations()
-                )
-
             resolved_config = config
             vibey_toml = Path("vibey.toml")
             skipped_toml = False
@@ -1436,7 +1364,9 @@ limit, not a policy limit -- about 1.4 million years."""
                             await recomputer.run_once_if_due()
                         await asyncio.sleep(WeeklyBusDispatchRecomputer.WEEK_SECONDS)
 
-                bus_recomputer_task = asyncio.create_task(recompute_weekly())
+                # Started once persistence is open: a start that fails on the database
+                # never touches the broker.
+                bus_recompute = recompute_weekly
                 bus_inspector = RabbitMqBusInspector(
                     url=bus_settings.url,
                     username=bus_settings.username,
@@ -1454,150 +1384,157 @@ limit, not a policy limit -- about 1.4 million years."""
                 email=direct.email,
                 sms=direct.sms,
             )
-            projects = PostgresProjectRepository(
-                pool,
+            async with factory.open(
+                url,
                 notifications=notifications,
-            )
-            ledger = PostgresLedgerRepository(pool, telemetry=telemetry_metrics)
+                telemetry=telemetry_metrics,
+                reap_thresholds=reap_settings.thresholds(),
+            ) as store:
+                if bus_recompute is not None:
+                    bus_recomputer_task = asyncio.create_task(bus_recompute())
+                projects, ledger, jobs, gates = (
+                    store.projects,
+                    store.ledger,
+                    store.jobs,
+                    store.gates,
+                )
+                engine_health_repo = store.engine_health_repo
+                rotation_cursors = store.rotation_cursors
+                gate_notice_store = store.gate_notice_store
+                engine_health_service = EngineHealthService(engine_health_repo)
+                conductor_preflight = ConductorPreflight(
+                    health=engine_health_service,
+                    feasibility=VibeyGhFeasibilityAdapter(),
+                )
+                engine_selector = EngineSelector(
+                    health_service=engine_health_service,
+                    cursor_repository=rotation_cursors,
+                    descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+                )
+                rotation_handoff = RotationHandoffService(engine_selector)
 
-            # Build rotation infrastructure (Phase E1)
-            engine_health_repo = PostgresEngineHealthRepository(pool)
-            rotation_cursors = PostgresRotationCursorRepository(pool)
-            engine_health_service = EngineHealthService(engine_health_repo)
-            conductor_preflight = ConductorPreflight(
-                health=engine_health_service,
-                feasibility=VibeyGhFeasibilityAdapter(),
-            )
-            engine_selector = EngineSelector(
-                health_service=engine_health_service,
-                cursor_repository=rotation_cursors,
-                descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
-            )
-            rotation_handoff = RotationHandoffService(engine_selector)
+                # Build engine adapters
+                engine_adapters = {
+                    desc.engine_id: LoopProcessAdapter(descriptor=desc)
+                    for desc in ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS
+                }
 
-            # Build engine adapters
-            engine_adapters = {
-                desc.engine_id: LoopProcessAdapter(descriptor=desc)
-                for desc in ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS
-            }
-
-            jobs = PostgresJobRepository(
-                pool, reap_thresholds=reap_settings.thresholds(), telemetry=telemetry_metrics
-            )
-            clock = SystemClock()
-            queue_reaper = QueueReaper(
-                store=PostgresQueueReapStore(pool, thresholds=reap_settings.thresholds()),
-                bus=bus_inspector,
-                config=reap_settings,
-                clock=clock,
-                logger=StructlogAppLogger(owner="queue-reaper"),
-            )
-            gates = PostgresHumanGateRepository(pool, telemetry=telemetry_metrics)
-            gate_notice_store = PostgresGateNoticeStore(pool)
-            notice_settings = (
-                resolved_config.notifications
-                if resolved_config is not None
-                else NotificationsConfig()
-            )
-            gate_reminder = GateReminder(
-                gates=gates,
-                projects=projects,
-                store=gate_notice_store,
-                notices=GateNoticeService(
-                    sink=notifications,
+                clock = SystemClock()
+                queue_reaper = QueueReaper(
+                    store=store.queue_reap_store,
+                    bus=bus_inspector,
+                    config=reap_settings,
+                    clock=clock,
+                    logger=StructlogAppLogger(owner="queue-reaper"),
+                )
+                notice_settings = (
+                    resolved_config.notifications
+                    if resolved_config is not None
+                    else NotificationsConfig()
+                )
+                gate_reminder = GateReminder(
+                    gates=gates,
+                    projects=projects,
                     store=gate_notice_store,
+                    notices=GateNoticeService(
+                        sink=notifications,
+                        store=gate_notice_store,
+                        logger=StructlogAppLogger(owner="gate-reminder"),
+                    ),
+                    clock=clock,
                     logger=StructlogAppLogger(owner="gate-reminder"),
-                ),
-                clock=clock,
-                logger=StructlogAppLogger(owner="gate-reminder"),
-                interval_seconds=notice_settings.sweep_interval_seconds,
-            )
-            yield AppResources(
-                projects=projects,
-                jobs=jobs,
-                gates=gates,
-                ledger=ledger,
-                design_ledger=PostgresDesignLedger(ledger),
-                design_specs=FileDesignSpecRepository(projects),
-                visual_inventories=FileVisualInventoryRepository(projects),
-                build_ledger=PostgresBuildLedger(ledger),
-                review_ledger=PostgresReviewLedger(ledger),
-                deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
-                engine_health_repo=engine_health_repo,
-                rotation_cursors=rotation_cursors,
-                engine_health_service=engine_health_service,
-                conductor_preflight=conductor_preflight,
-                engine_selector=engine_selector,
-                rotation_handoff=rotation_handoff,
-                engine_adapters=engine_adapters,
-                handoffs=PostgresHandoffRepository(pool),
-                clock=clock,
-                notifications=notifications,
-                telemetry_tracer=telemetry_tracer,
-                telemetry_metrics=telemetry_metrics,
-                tracker=direct.tracker,
-                docs=direct.docs,
-                secrets=direct.secrets,
-                files=direct.files,
-                email=direct.email,
-                sms=direct.sms,
-                messaging=direct.messaging,
-                config_store=direct.config_store,
-                cache=direct.cache,
-                bus=bus_port,
-                blob=direct.blob,
-                siem=direct.siem,
-                queue_priority=QueuePriorityService(
+                    interval_seconds=notice_settings.sweep_interval_seconds,
+                )
+                yield AppResources(
                     projects=projects,
                     jobs=jobs,
-                    store=PostgresJobPriorityStore(pool),
-                    grants=ProjectPriorityGrantReader(),
-                    caller=ProcessCaller(),
-                    clock=clock,
-                ),
-                project_budgets=ProjectBudgetService(
-                    projects=projects,
-                    ledger=ledger,
-                    store=PostgresProjectBudgetStore(pool),
                     gates=gates,
-                    caller=ProcessCaller(),
-                    clock=clock,
-                ),
-                project_abandonment=ProjectAbandonment(
-                    store=PostgresProjectAbandonmentStore(pool, projects=projects),
-                    caller=ProcessCaller(),
-                ),
-                ultra=UltraControlService(
-                    projects=projects,
                     ledger=ledger,
-                    store=PostgresUltraControlStore(pool),
-                    caller=ProcessCaller(),
+                    design_ledger=store.design_ledger,
+                    design_specs=FileDesignSpecRepository(projects),
+                    visual_inventories=FileVisualInventoryRepository(projects),
+                    build_ledger=store.build_ledger,
+                    review_ledger=store.review_ledger,
+                    deploy_review_ledger=store.deploy_review_ledger,
+                    engine_health_repo=engine_health_repo,
+                    rotation_cursors=rotation_cursors,
+                    engine_health_service=engine_health_service,
+                    conductor_preflight=conductor_preflight,
+                    engine_selector=engine_selector,
+                    rotation_handoff=rotation_handoff,
+                    engine_adapters=engine_adapters,
+                    handoffs=store.handoffs,
                     clock=clock,
-                    device=platform.node() or "unknown host",
-                ),
-                gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
-                wakeup=JobWakeupOpener(endpoints.app_url),
-                integration_lock=PostgresAdvisoryLock(pool),
-                ledger_guard=guard,
-                queue_reaper=queue_reaper,
-                queue_reap=reap_settings,
-                gate_notice_store=gate_notice_store,
-                job_failures=PostgresJobFailureHistory(pool),
-                gate_reminder=gate_reminder,
-                gate_timeouts=GateTimeoutSweep(
-                    gates=gates,
-                    projects=projects,
-                    answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
-                    clock=clock,
-                    logger=StructlogAppLogger(owner="gate-timeout"),
-                    interval_seconds=notice_settings.sweep_interval_seconds,
-                ),
-                queue_defect=defect_settings,
-                design_research=design_research_settings,
-                engine_dispatch_store=PostgresEngineDispatchStore(pool),
-                failover_store=PostgresFailoverStore(pool),
-                telemetry_exporter=telemetry_exporter,
-            )
+                    notifications=notifications,
+                    telemetry_tracer=telemetry_tracer,
+                    telemetry_metrics=telemetry_metrics,
+                    tracker=direct.tracker,
+                    docs=direct.docs,
+                    secrets=direct.secrets,
+                    files=direct.files,
+                    email=direct.email,
+                    sms=direct.sms,
+                    messaging=direct.messaging,
+                    config_store=direct.config_store,
+                    cache=direct.cache,
+                    bus=bus_port,
+                    blob=direct.blob,
+                    siem=direct.siem,
+                    queue_priority=QueuePriorityService(
+                        projects=projects,
+                        jobs=jobs,
+                        store=store.job_priorities,
+                        grants=ProjectPriorityGrantReader(),
+                        caller=ProcessCaller(),
+                        clock=clock,
+                    ),
+                    project_budgets=ProjectBudgetService(
+                        projects=projects,
+                        ledger=ledger,
+                        store=store.budgets,
+                        gates=gates,
+                        caller=ProcessCaller(),
+                        clock=clock,
+                    ),
+                    project_abandonment=ProjectAbandonment(
+                        store=store.abandonments,
+                        caller=ProcessCaller(),
+                    ),
+                    ultra=UltraControlService(
+                        projects=projects,
+                        ledger=ledger,
+                        store=store.ultra_controls,
+                        caller=ProcessCaller(),
+                        clock=clock,
+                        device=platform.node() or "unknown host",
+                    ),
+                    gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
+                    wakeup=store.wakeup,
+                    integration_lock=store.integration_lock,
+                    ledger_guard=store.ledger_guard,
+                    ledger_search=store.ledger_search,
+                    pairing_ledger=store.pairing_ledger,
+                    acp_session_repository=store.acp_session_repository,
+                    web_audit=store.web_audit,
+                    queue_reaper=queue_reaper,
+                    queue_reap=reap_settings,
+                    gate_notice_store=gate_notice_store,
+                    job_failures=store.job_failures,
+                    gate_reminder=gate_reminder,
+                    gate_timeouts=GateTimeoutSweep(
+                        gates=gates,
+                        projects=projects,
+                        answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
+                        clock=clock,
+                        logger=StructlogAppLogger(owner="gate-timeout"),
+                        interval_seconds=notice_settings.sweep_interval_seconds,
+                    ),
+                    queue_defect=defect_settings,
+                    design_research=design_research_settings,
+                    engine_dispatch_store=store.engine_dispatch_store,
+                    failover_store=store.failover_store,
+                    telemetry_exporter=telemetry_exporter,
+                )
         finally:
             if telemetry_exporter is not None:
                 # Flush what the batching processor and periodic reader still hold: the last
@@ -1607,7 +1544,6 @@ limit, not a policy limit -- about 1.4 million years."""
                 bus_recomputer_task.cancel()
                 with suppress(asyncio.CancelledError):
                     await bus_recomputer_task
-            await pool.close()
 
     @staticmethod
     def acp_user_config() -> Path:

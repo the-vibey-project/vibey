@@ -12,6 +12,9 @@ from vibey.application.engine.services.interfaces.engine_health_repository_inter
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.project_repository_interface import (
+    ProjectRepositoryInterface,
+)
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -19,11 +22,8 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import StoredJobState
 from vibey.domain.engine.services.phase_support import StoredPhase
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
-from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-    PostgresLedgerRepository,
-)
-from vibey.infrastructure.engine.repositories.postgres_project_repository import (
-    PostgresProjectRepository,
+from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
+    PostgresLedgerRepositoryInterface,
 )
 from vibey.tui.engine.controllers.interfaces.dashboard_interface import DashboardInterface
 from vibey.tui.engine.models.dashboard_state import DashboardState
@@ -79,10 +79,10 @@ class Dashboard(DashboardInterface):
     @staticmethod
     async def fetch_dashboard_state(
         *,
-        projects: PostgresProjectRepository,
+        projects: ProjectRepositoryInterface,
         jobs: JobRepositoryInterface,
         health: EngineHealthRepositoryInterface,
-        ledger: PostgresLedgerRepository,
+        ledger: PostgresLedgerRepositoryInterface,
         project_id: UUID,
     ) -> DashboardState:
         project = await projects.get(project_id)

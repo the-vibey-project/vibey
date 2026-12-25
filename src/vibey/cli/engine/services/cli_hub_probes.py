@@ -15,9 +15,6 @@ from vibey.cli.engine.services.status_presenter import StatusPresenter
 from vibey.infrastructure.engine.controllers.exposure_support import ExposureSupport
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.repositories.local_token_store import LocalTokenStore
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
 from vibey.infrastructure.engine.services.interfaces.hub_exposure_check_interface import (
     HubExposureCheckInterface,
 )
@@ -62,7 +59,7 @@ class CliHubProbes(CliHubProbesInterface):
         state = await Dashboard.fetch_dashboard_state(
             projects=resources.projects,
             jobs=resources.jobs,
-            health=PostgresEngineHealthRepository(resources.ledger._pool),
+            health=resources.engine_health_repo,
             ledger=resources.ledger,
             project_id=project_id,
         )

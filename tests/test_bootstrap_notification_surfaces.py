@@ -45,9 +45,11 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
     )
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(
@@ -98,9 +100,11 @@ async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
     )
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(
@@ -135,9 +139,11 @@ async def test_the_room_is_declared_by_the_environment(
     monkeypatch.setenv("VIBEY_MESSAGING_ROOM_ID", "!env:matrix.test")
     with (
         patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.PostgresMigrator") as migrator_cls,
         patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.SchemaPreparer",
+            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
+        ) as migrator_cls,
+        patch(
+            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
             new=_InForcePreparer,
         ),
         patch(

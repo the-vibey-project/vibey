@@ -27,9 +27,6 @@ from vibey.domain.engine.services.interfaces.event_kind_resolver_interface impor
 )
 from vibey.domain.engine.services.interfaces.ledger_query_interface import LedgerQueryInterface
 from vibey.domain.engine.services.ledger_query import LedgerQuery
-from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
-    PostgresLedgerSearchRepository,
-)
 
 
 class LedgerSearchCommand(LedgerSearchCommandInterface):
@@ -93,7 +90,7 @@ class LedgerSearchCommand(LedgerSearchCommandInterface):
             target = await self._project(resources, project_id)
             # The pool the ledger repository already holds, the way the other
             # read commands reach it; the search needs nothing else.
-            searcher: LedgerSearchInterface = PostgresLedgerSearchRepository(resources.ledger._pool)
+            searcher: LedgerSearchInterface = resources.ledger_search
             result = await searcher.search(target, query)
         if as_json:
             typer.echo(self._presenter.machine(target, result))

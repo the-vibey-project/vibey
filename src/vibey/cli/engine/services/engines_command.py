@@ -15,9 +15,6 @@ from vibey.cli.engine.services.interfaces.engines_presenter_interface import (
 )
 from vibey.cli.engine.services.interfaces.project_target_interface import ProjectTargetInterface
 from vibey.cli.engine.services.project_target import ProjectTarget
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
 
 
 class EnginesCommand(EnginesCommandInterface):
@@ -42,7 +39,7 @@ class EnginesCommand(EnginesCommandInterface):
         async with self._open_app() as resources:
             if project_id is None:
                 project_id = (await self._target.latest(resources, as_json=as_json)).project_id
-            health = PostgresEngineHealthRepository(resources.ledger._pool)
+            health = resources.engine_health_repo
             records = await health.list_for_project(project_id)
         if as_json:
             typer.echo(self._presenter.engines_json(project_id, records))

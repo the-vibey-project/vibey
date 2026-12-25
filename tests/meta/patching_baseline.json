@@ -1405,7 +1405,7 @@
     "mock": 0
   },
   "tests/test_bootstrap.py": {
-    "setattr": 3,
+    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
