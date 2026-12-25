@@ -135,5 +135,13 @@ Do not push, open a pull request or change remotes. Commit locally with the Titl
   - Never touch the real machine lock: every settings object a test builds gets `HOME` and `VIBEY_HARNESS_STATE_DIR` under `tmp_path` (or explicit fake paths it never opens).
   - Edit existing files with `edit_file`, never rewrite a test file (`EDITING-RULES.md`).
 
+## Where it landed
+
+Issue #449. `TestHarnessSettings` and `InstanceName` are in
+`src/vibey/infrastructure/engine/services/` and `TestHarnessNotConfigured` (E0120) is in
+`infrastructure/engine/models/`, under the layers-first tree, so no new package and no
+`.importlinter` edit were needed. The interface types `route_engines` as `str`, which
+`TestRouteMode` is.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.

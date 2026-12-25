@@ -950,3 +950,10 @@ cause = "The dead letter is unknown, already answered, did not keep its request,
 fix = '''
 Read the message: it names the reason. A request that carried a secret or bytes can only be repeated by the caller that made it.
 '''
+
+[[error]]
+code = "E0120"
+class = "vibey.infrastructure.engine.models.test_harness_not_configured.TestHarnessNotConfigured"
+title = "The test harness cannot run with the backend it was asked for"
+cause = "The configured test-harness backend needs settings or a service that is not there."
+fix = "Follow the remedy the message names, or set `VIBEY_HARNESS_BACKEND=local`."
