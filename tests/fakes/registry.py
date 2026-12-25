@@ -327,6 +327,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_request_dispatcher_
 from vibey.infrastructure.engine.services.interfaces.surface_text_answer_interface import (
     SurfaceTextAnswerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_transport_selector_interface import (
+    SurfaceTransportSelectorInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
@@ -360,6 +363,9 @@ from vibey.infrastructure.engine.services.surface_request_dispatcher import (
     SurfaceRequestDispatcher,
 )
 from vibey.infrastructure.engine.services.surface_text_answer import SurfaceTextAnswer
+from vibey.infrastructure.engine.services.surface_transport_selector import (
+    SurfaceTransportSelector,
+)
 
 
 class ExemptReason(StrEnum):
@@ -458,6 +464,18 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=partial(QueuedConfigStore, RecordingSurfaceLaneClient()),
     ),
     FakeRegistration(port=SurfaceTextAnswerInterface, build=SurfaceTextAnswer),
+    FakeRegistration(
+        port=SurfaceTransportSelectorInterface,
+        build=partial(
+            SurfaceTransportSelector,
+            settings=SurfacesConfig(),
+            direct=DirectSurfaceFactory(None),
+            bus=InMemoryBus(),
+            amqp_url=None,
+            lane_client=RecordingSurfaceLaneClient,
+            logger=RecordingLogger(),
+        ),
+    ),
     FakeRegistration(
         port=QueuedBlobInterface,
         build=partial(QueuedBlob, RecordingSurfaceLaneClient()),
@@ -722,6 +740,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    SurfaceTransportSelectorInterface,
     QueuedBlobInterface,
     QueuedCacheInterface,
     DirectSurfaceFactoryInterface,

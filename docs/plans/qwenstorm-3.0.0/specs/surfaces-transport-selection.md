@@ -95,5 +95,17 @@ In the new `src/vibey/infrastructure/surface_lanes/selection.py`:
   - Substitute only at a declared seam; never `monkeypatch.setattr`, `mock.patch`, `MagicMock` or `AsyncMock`.
   - `[surfaces] transport` stays `direct` by default until `surfaces-default-flip`.
 
+## Where it landed
+
+Issue #1006. `SurfaceTransportSelector` is in
+`src/vibey/infrastructure/engine/services/surface_transport_selector.py`, its interface beside it, and
+`SelectedSurfaces` in `src/vibey/infrastructure/engine/models/selected_surfaces.py` (ADR-0117).
+
+- The chosen bus is passed in as `bus=`. `DirectSurfaceFactory` has no `bus()`, because `build_app`
+  chooses the bus (see `surfaces-direct-factory`).
+- `direct` builds each port with the factory's per-surface method, which keeps the port's type.
+- Nothing wires it yet (`surfaces-composition`), and `VIBEY_SURFACES_TRANSPORT`, which its warning
+  names, is not read until `surfaces-config-env`.
+
 ## Hard repository rules (always)
 See STORM/SPEC-TEMPLATE.md.
