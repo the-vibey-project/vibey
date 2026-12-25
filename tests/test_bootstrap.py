@@ -180,6 +180,34 @@ async def test_the_orm_seam_opens_on_the_apps_database_and_is_disposed_with_it()
     assert orm.disposed
 
 
+async def test_an_orm_seam_that_cannot_be_built_still_closes_the_pool() -> None:
+    class Pool:
+        closed = False
+
+        async def close(self) -> None:
+            self.closed = True
+
+    pool = Pool()
+
+    async def create_pool(*_args: object, **_kwargs: object) -> Pool:
+        return pool
+
+    def orm_factory(_dsn: str) -> FakeOrm:
+        raise ValueError("no engine")
+
+    factory = PostgresResourcesFactory(
+        database_url=lambda: "postgresql://nobody@127.0.0.1:1/nothing",
+        pool_factory=create_pool,  # type: ignore[arg-type]
+        orm_factory=orm_factory,
+    )
+
+    with pytest.raises(ValueError, match="no engine"):
+        async with BootstrapSupport.build_app(resources_factory=factory):
+            pass
+
+    assert pool.closed is True
+
+
 class SentinelResourcesFactory:
     """Hands build_app one stand-in per store and records how it was opened."""
 

@@ -125,61 +125,61 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
         pool = await create_pool(endpoints.app_url, min_size=1, max_size=10)
         if pool is None:
             raise RuntimeError("asyncpg did not create a pool")
-        orm: PostgresOrmInterface | None = None
         try:
             # Lazy: the engine connects on first use, on the same database as the pool.
             orm = self._orm_factory(endpoints.app_url)
-            async with pool.acquire() as conn:
-                server_version_num = await conn.fetchval("SHOW server_version_num")
-                server_version = Postgres.parse_postgres_server_version(server_version_num)
-                if server_version is None or not server_version.supported:
-                    raise UnsupportedPostgresVersion(server_version_num)
-                # Migrate when this role may (a single-DSN install), else verify; then ask, as the application, whether it could rewrite the
-                # ledger (ADR-0055). A single-DSN install still starts -- an upgrade never
-                # strands one -- but the worker says so at every start (not every CLI
-                # command, whose stdout may be JSON), and `vibey doctor` fails on it.
-                preparer: SchemaPreparerInterface = SchemaPreparer(
-                    migrator=migrator, inspector=LedgerGuardInspector()
-                )
-                guard = await preparer.prepare(
-                    conn, endpoints, MigrationCatalog.packaged().migrations()
-                )
+            try:
+                async with pool.acquire() as conn:
+                    server_version_num = await conn.fetchval("SHOW server_version_num")
+                    server_version = Postgres.parse_postgres_server_version(server_version_num)
+                    if server_version is None or not server_version.supported:
+                        raise UnsupportedPostgresVersion(server_version_num)
+                    # Migrate when this role may (a single-DSN install), else verify; then ask, as the application, whether it could rewrite the
+                    # ledger (ADR-0055). A single-DSN install still starts -- an upgrade never
+                    # strands one -- but the worker says so at every start (not every CLI
+                    # command, whose stdout may be JSON), and `vibey doctor` fails on it.
+                    preparer: SchemaPreparerInterface = SchemaPreparer(
+                        migrator=migrator, inspector=LedgerGuardInspector()
+                    )
+                    guard = await preparer.prepare(
+                        conn, endpoints, MigrationCatalog.packaged().migrations()
+                    )
 
-            projects = PostgresProjectRepository(pool, notifications=notifications)
-            ledger = PostgresLedgerRepository(pool, telemetry=telemetry)
-            yield Persistence(
-                projects=projects,
-                ledger=ledger,
-                jobs=PostgresJobRepository(
-                    pool, reap_thresholds=reap_thresholds, telemetry=telemetry
-                ),
-                gates=PostgresHumanGateRepository(pool, telemetry=telemetry),
-                design_ledger=PostgresDesignLedger(ledger),
-                build_ledger=PostgresBuildLedger(ledger),
-                review_ledger=PostgresReviewLedger(ledger),
-                deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
-                ledger_search=PostgresLedgerSearchRepository(pool),
-                engine_health_repo=PostgresEngineHealthRepository(pool),
-                rotation_cursors=PostgresRotationCursorRepository(pool),
-                handoffs=PostgresHandoffRepository(pool),
-                integration_lock=PostgresAdvisoryLock(pool),
-                wakeup=JobWakeupOpener(endpoints.app_url),
-                gate_notice_store=PostgresGateNoticeStore(pool),
-                job_failures=PostgresJobFailureHistory(pool),
-                job_priorities=PostgresJobPriorityStore(pool),
-                budgets=PostgresProjectBudgetStore(pool),
-                abandonments=PostgresProjectAbandonmentStore(pool, projects=projects),
-                ultra_controls=PostgresUltraControlStore(pool),
-                queue_reap_store=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
-                engine_dispatch_store=PostgresEngineDispatchStore(pool),
-                failover_store=PostgresFailoverStore(pool),
-                pairing_ledger=PostgresPairingLedger(pool),
-                acp_session_repository=PostgresAcpSessionRepository(pool),
-                web_audit=PostgresWebAudit(pool),
-                ledger_guard=guard,
-                orm=orm,
-            )
+                projects = PostgresProjectRepository(pool, notifications=notifications)
+                ledger = PostgresLedgerRepository(pool, telemetry=telemetry)
+                yield Persistence(
+                    projects=projects,
+                    ledger=ledger,
+                    jobs=PostgresJobRepository(
+                        pool, reap_thresholds=reap_thresholds, telemetry=telemetry
+                    ),
+                    gates=PostgresHumanGateRepository(pool, telemetry=telemetry),
+                    design_ledger=PostgresDesignLedger(ledger),
+                    build_ledger=PostgresBuildLedger(ledger),
+                    review_ledger=PostgresReviewLedger(ledger),
+                    deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
+                    ledger_search=PostgresLedgerSearchRepository(pool),
+                    engine_health_repo=PostgresEngineHealthRepository(pool),
+                    rotation_cursors=PostgresRotationCursorRepository(pool),
+                    handoffs=PostgresHandoffRepository(pool),
+                    integration_lock=PostgresAdvisoryLock(pool),
+                    wakeup=JobWakeupOpener(endpoints.app_url),
+                    gate_notice_store=PostgresGateNoticeStore(pool),
+                    job_failures=PostgresJobFailureHistory(pool),
+                    job_priorities=PostgresJobPriorityStore(pool),
+                    budgets=PostgresProjectBudgetStore(pool),
+                    abandonments=PostgresProjectAbandonmentStore(pool, projects=projects),
+                    ultra_controls=PostgresUltraControlStore(pool),
+                    queue_reap_store=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
+                    engine_dispatch_store=PostgresEngineDispatchStore(pool),
+                    failover_store=PostgresFailoverStore(pool),
+                    pairing_ledger=PostgresPairingLedger(pool),
+                    acp_session_repository=PostgresAcpSessionRepository(pool),
+                    web_audit=PostgresWebAudit(pool),
+                    ledger_guard=guard,
+                    orm=orm,
+                )
+            finally:
+                await orm.dispose()
         finally:
             await pool.close()
-            if orm is not None:
-                await orm.dispose()
