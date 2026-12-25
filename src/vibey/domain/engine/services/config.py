@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from vibey.domain.engine.models.vibey_config import VibeyConfig
     from vibey.domain.engine.services.features_config import FeaturesConfig
     from vibey.domain.engine.services.notifications_config import NotificationsConfig
+    from vibey.domain.engine.services.test_harness_config import TestHarnessConfig
 
 
 class Config(ConfigInterface):
@@ -577,6 +578,24 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         )
 
     @staticmethod
+    def _parse_test_harness(data: dict[str, Any]) -> TestHarnessConfig:
+        """`[test_harness]`: the keys the table names, TOML arrays as tuples. Unknown keys are
+        ignored, as every table's are; `TestHarnessConfig` checks each value."""
+        from dataclasses import fields
+
+        from vibey.domain.engine.services.test_harness_config import TestHarnessConfig
+
+        table = Config._optional(data, "test_harness", "test_harness", dict, {})
+        given: dict[str, Any] = {
+            key.name: tuple(table[key.name])
+            if isinstance(table[key.name], list)
+            else table[key.name]
+            for key in fields(TestHarnessConfig)
+            if key.name in table
+        }
+        return TestHarnessConfig(**given)
+
+    @staticmethod
     def _parse_features(data: dict[str, Any]) -> FeaturesConfig:
         from vibey.domain.engine.services.features_config import FeaturesConfig
 
@@ -872,6 +891,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             media=MediaConfig.from_data(data),
             visual=VisualConfig.from_data(data),
             loop_services=LoopServicesConfigParser().parse(data),
+            test_harness=Config._parse_test_harness(data),
         )
 
     @staticmethod

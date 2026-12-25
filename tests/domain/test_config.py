@@ -1,8 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import dataclasses
+import json
+
 import pytest
 
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services import test_harness_config
 from vibey.domain.engine.services.config import Config
+from vibey.domain.engine.services.interfaces import test_harness_config_interface
 
 ARCHITECTURE_DOC_EXAMPLE = """
 [project]
@@ -1090,3 +1095,131 @@ def test_new_config_values_satisfy_their_interfaces() -> None:
     config = Config.load_config_from_string(_MIN)
     assert isinstance(config.queue, QueueConfig)
     assert isinstance(config.queue.rabbitmq, QueueRabbitMqConfig)
+
+
+# -- [test_harness] (#448, sub-doctrine 8.e) ---------------------------------------------------
+
+
+def _harness(table: str) -> object:
+    return Config.load_config_from_string(f'[project]\nname = "x"\n[test_harness]\n{table}')
+
+
+def test_test_harness_defaults() -> None:
+    harness = Config.parse_config({"project": {"name": "x"}}).test_harness
+
+    assert harness == test_harness_config.TestHarnessConfig()
+    assert harness.backend == "auto"
+    assert harness.state_dir is None and harness.instance is None
+    assert harness.command == ("uv", "run", "--no-sync", "pytest")
+    assert harness.coverage_command == ("uv", "run", "--no-sync", "coverage")
+    assert harness.pass_ttl_seconds == 86400 and harness.output_tail_bytes == 65536
+    assert harness.route_engines == "off" and harness.engine_wait_seconds == 110
+
+
+_EVERY_HARNESS_KEY: dict[str, object] = {
+    "backend": "rabbitmq",
+    "state_dir": "~/harness",
+    "root": "/srv",
+    "instance": "ci-1",
+    "command": ["pytest"],
+    "coverage_command": ["coverage"],
+    "base_env": ["PATH"],
+    "pass_env": ["CI_*"],
+    "database_env": "",
+    "tree_exclude": [".cache/"],
+    "pass_ttl_seconds": 0,
+    "fail_ttl_seconds": 1,
+    "run_bound_seconds": 60,
+    "queue_wait_seconds": 2,
+    "wait_seconds": 3,
+    "output_tail_bytes": 1024,
+    "retention_days": 4,
+    "delivery_limit": 100,
+    "reconcile_interval_seconds": 5,
+    "route_engines": " Queue ",
+    "engine_wait_seconds": 6,
+}
+
+
+def test_test_harness_reads_every_key_from_the_table() -> None:
+    table = "\n".join(f"{key} = {json.dumps(value)}" for key, value in _EVERY_HARNESS_KEY.items())
+
+    harness = Config.load_config_from_string(
+        f'[project]\nname = "x"\n[test_harness]\n{table}'
+    ).test_harness
+
+    assert set(_EVERY_HARNESS_KEY) == {f.name for f in dataclasses.fields(harness)}
+    for key, value in _EVERY_HARNESS_KEY.items():
+        expected = tuple(value) if isinstance(value, list) else value
+        assert getattr(harness, key) == ("queue" if key == "route_engines" else expected), key
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("backend", "kafka"),
+        ("state_dir", "relative/path"),
+        ("root", "relative"),
+        ("instance", "-leading"),
+        ("instance", "a" * 64),
+        ("command", []),
+        ("command", [""]),
+        ("command", ["pytest", 1]),
+        ("coverage_command", []),
+        ("base_env", ["9BAD"]),
+        ("pass_env", ["has space"]),
+        ("database_env", "9BAD"),
+        ("tree_exclude", [""]),
+        ("tree_exclude", ["/abs"]),
+        ("pass_ttl_seconds", -1),
+        ("fail_ttl_seconds", -1),
+        ("run_bound_seconds", 59),
+        ("queue_wait_seconds", 0),
+        ("wait_seconds", 0),
+        ("output_tail_bytes", 1023),
+        ("output_tail_bytes", 10485761),
+        ("retention_days", 0),
+        ("delivery_limit", 0),
+        ("delivery_limit", 101),
+        ("delivery_limit", True),
+        ("reconcile_interval_seconds", 0),
+        ("route_engines", "sometimes"),
+        ("engine_wait_seconds", 0),
+    ],
+)
+def test_test_harness_rejects_each_bad_value(key: str, value: object) -> None:
+    built = tuple(value) if isinstance(value, list) else value
+
+    with pytest.raises(ConfigError) as parsed:
+        _harness(f"{key} = {json.dumps(value)}")
+    with pytest.raises(ConfigError) as constructed:
+        test_harness_config.TestHarnessConfig(**{key: built})
+
+    assert parsed.value.path == constructed.value.path == f"test_harness.{key}"
+
+
+@pytest.mark.parametrize(
+    ("key", "value"), [("command", "pytest"), ("backend", 1), ("database_env", 1)]
+)
+def test_test_harness_refuses_a_value_of_the_wrong_type(key: str, value: object) -> None:
+    with pytest.raises(ConfigError) as parsed:
+        _harness(f"{key} = {json.dumps(value)}")
+    with pytest.raises(ConfigError) as constructed:
+        test_harness_config.TestHarnessConfig(**{key: value})
+
+    assert parsed.value.path == constructed.value.path == f"test_harness.{key}"
+
+
+@pytest.mark.parametrize("pattern", ["VIBEY_*", "VIBEY_HARNESS_FRESH", "VIBEY_HARNESS_RUN"])
+def test_test_harness_pass_env_may_not_reach_the_run_marker(pattern: str) -> None:
+    with pytest.raises(ConfigError) as refused:
+        _harness(f'pass_env = ["{pattern}"]')
+
+    assert refused.value.path == "test_harness.pass_env"
+
+
+def test_test_harness_config_satisfies_its_interface() -> None:
+    assert isinstance(
+        test_harness_config.TestHarnessConfig(),
+        test_harness_config_interface.TestHarnessConfigInterface,
+    )
