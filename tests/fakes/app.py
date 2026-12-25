@@ -26,6 +26,7 @@ from tests.fakes.operations import (
     InMemoryProjectBudgetStore,
     InMemoryUltraControlStore,
 )
+from tests.fakes.orm import FakeOrm
 from tests.fakes.project_events import ProjectEvents
 from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.queue import (
@@ -130,6 +131,7 @@ class InMemoryResourcesFactory:
             acp_session_repository=InMemoryAcpSessionRepository(),
             web_audit=InMemoryWebAudit(events),
             ledger_guard=LedgerGuardStatus(role="memory"),
+            orm=FakeOrm(),
         )
 
 

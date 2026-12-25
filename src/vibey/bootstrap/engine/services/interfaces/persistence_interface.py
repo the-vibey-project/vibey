@@ -73,6 +73,9 @@ from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_int
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
@@ -107,6 +110,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def ledger_search(self) -> LedgerSearchInterface: ...
+
+    @property
+    def orm(self) -> PostgresOrmInterface: ...
 
     @property
     def engine_health_repo(self) -> EngineHealthRepositoryInterface: ...

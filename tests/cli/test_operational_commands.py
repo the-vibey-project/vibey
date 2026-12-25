@@ -39,9 +39,6 @@ from vibey.domain.engine.services.job import Job
 from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
-from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
-    PostgresEngineHealthRepository,
-)
 from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
 from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
 from vibey.infrastructure.engine.services.open_stack_cli_adapter import OpenStackCliAdapter
@@ -150,7 +147,7 @@ async def _seed_status_project(tmp_path: Path) -> UUID:
             max_cycles=5,
             config={"project": {"name": "ops-status-proj"}},
         )
-        health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+        health_repo = resources.engine_health_repo
         await health_repo.upsert(
             EngineHealthRecord(
                 project_id=project.project_id,
@@ -219,7 +216,7 @@ async def _seed_engines_project(tmp_path: Path) -> UUID:
             max_cycles=5,
             config={"project": {"name": "ops-engines-proj"}},
         )
-        health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+        health_repo = resources.engine_health_repo
         await health_repo.upsert(
             EngineHealthRecord(
                 project_id=project.project_id,
@@ -263,7 +260,7 @@ async def _seed_cost_project(tmp_path: Path, config: dict[str, object] | None = 
             max_cycles=5,
             config={"project": {"name": "ops-cost-proj"}, **(config or {})},
         )
-        health_repo = PostgresEngineHealthRepository(resources.ledger._pool)
+        health_repo = resources.engine_health_repo
         await health_repo.upsert(
             EngineHealthRecord(
                 project_id=project.project_id,
@@ -535,7 +532,10 @@ def test_ledger_show_with_kind_filter(tmp_path: Path) -> None:
 
 async def _seed_ledger_project_with_a_newer_kind(tmp_path: Path) -> UUID:
     pid = await _seed_ledger_project(tmp_path)
-    async with BootstrapSupport.build_app() as resources, resources.ledger._pool.acquire() as conn:
+    async with (
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+        pool.acquire() as conn,
+    ):
         # A newer vibey's appender, through the same SQL function.
         await conn.execute(
             "SELECT append_event($1, 1, 'intake', 'FutureKindX', NULL, NULL, NULL, $1, "
