@@ -1148,6 +1148,38 @@ jobs:
             kubectl wait --for=condition=available "deployment/$dep" -n vibey --timeout=5m
           done
 
+      # The operator is on by default (ADR-0043): a VibeySurface whose status
+      # nobody writes is a health claim with no evidence behind it. Every
+      # surface Deployment is Available by the step above, so every surface
+      # must now report Ready -- and the operator must have got there without
+      # a restart.
+      - name: Contract - the operator marks every VibeySurface Ready
+        run: |
+          kubectl wait --for=condition=available \
+            deployment/vibey-vibey-operator -n vibey --timeout=5m
+          kubectl wait --for=condition=Ready vibeysurface --all -n vibey --timeout=5m
+          kubectl get vibeysurfaces -n vibey
+          restarts=$(kubectl get pods -n vibey -l app.kubernetes.io/component=operator \
+            -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')
+          echo "restarts=$restarts"
+          test "$restarts" = "0"
+
+      # Ready once is a snapshot, not reconciliation. Take one surface's only
+      # Deployment away and the operator must notice on its next pass (60s),
+      # then notice it come back -- level-triggered, both directions.
+      - name: Contract - a scaled-down surface is reported Degraded, then recovers
+        run: |
+          kubectl scale deployment/vibey-vibey-registry -n vibey --replicas=0
+          kubectl wait --for=condition=Ready=false vibeysurface/vibey-vibey-registry \
+            -n vibey --timeout=3m
+          kubectl get vibeysurface vibey-vibey-registry -n vibey \
+            -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}' | grep -qx Degraded
+          kubectl scale deployment/vibey-vibey-registry -n vibey --replicas=1
+          kubectl wait --for=condition=available deployment/vibey-vibey-registry \
+            -n vibey --timeout=5m
+          kubectl wait --for=condition=Ready vibeysurface/vibey-vibey-registry \
+            -n vibey --timeout=3m
+
       # A fresh install into an empty namespace has no project. The worker
       # must park and poll, not exit -- exiting is a restart loop that ends
       # only when a human shows up, and the crash counter makes a healthy
@@ -1324,6 +1356,8 @@ jobs:
           done
           kubectl logs -n vibey deployment/vibey-vibey-worker --tail=100 || true
           kubectl logs -n keda deployment/keda-operator --tail=50 || true
+          kubectl get vibeysurfaces -n vibey -o wide || true
+          kubectl logs -n vibey deployment/vibey-vibey-operator --tail=200 || true
 
   # The one check that is red when any job above is red. Only a handful of checks are
   # required on develop, so without this a job outside that set can fail and still merge.

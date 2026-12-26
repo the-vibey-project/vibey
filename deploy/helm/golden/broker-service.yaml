@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 
 
 ---
@@ -23,7 +23,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -42,7 +42,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: worker
 spec:
   replicas: 1
@@ -58,7 +58,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: worker
     spec:
       serviceAccountName: vibey-vibey

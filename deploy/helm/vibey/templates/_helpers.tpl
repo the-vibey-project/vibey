@@ -464,3 +464,23 @@ name: {{ .Values.broker.existingSecret }}
 key: {{ .Values.broker.existingSecretUrlKey }}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The operator's rules on the resources it serves, in one place so the
+namespaced Role and the cluster-wide ClusterRole can never disagree.
+kopf's own bookkeeping first (events so parks and surface changes show up
+in `kubectl describe`), then the two custom resources and the Deployments a
+VibeySurface names. Deliberately read, create and update only: the operator
+reconciles, it does not remove.
+*/}}
+{{- define "vibey.operatorRules" -}}
+- apiGroups: [""]
+  resources: [events]
+  verbs: [create]
+- apiGroups: [vibey.dev]
+  resources: [vibeyprojects, vibeyprojects/status, vibeysurfaces, vibeysurfaces/status]
+  verbs: [list, watch, get, patch, update]
+- apiGroups: [apps]
+  resources: [deployments, deployments/status]
+  verbs: [get, list, watch]
+{{- end -}}

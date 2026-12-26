@@ -7,7 +7,7 @@ metadata:
   labels: {{- include "vibey.labels" . | nindent 4 }}
   annotations:
     # Keep the CRD when the release goes: custom resources outlive the
-    # operator that reconciles them, and deleting the definition deletes
+    # operator that reconciles them, and removing the definition takes
     # every VibeyProject with it. A project mid-BUILD is not something a
     # `helm uninstall` should be able to erase by accident.
     "helm.sh/resource-policy": keep
