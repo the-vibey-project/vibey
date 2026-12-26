@@ -11,6 +11,7 @@ from uuid import UUID
 class LedgerExportCommandInterface(Protocol):
     """Resolves the project, exports its shard, prints what happened."""
 
-    async def run(self, project_id: UUID, out: Path, *, billing: bool = ...) -> None:
-        """Exit 1 for an unknown project."""
+    async def run(self, project_id: UUID, out: Path | None, *, billing: bool = ...) -> None:
+        """A usage error without `out` unless billing. Exit 1 for an unknown project, an
+        unreadable billing location, or a billing ledger that holds another project."""
         ...
