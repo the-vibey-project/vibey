@@ -2,7 +2,7 @@
 """The test harness's seams in memory (#459): no flock, git, child process or file.
 
 `InMemoryTestRunStore` implements `TestHarnessRunStoreInterface` and keeps the file store's
-rules; it is stricter in one place, refusing to rewrite a terminal attempt. The others
+rules, refusing like it to rewrite a terminal attempt. The others
 implement `MachineLockInterface`, `WorkingTreeDigestInterface`,
 `TestHarnessRunExecutorInterface`, `CoverageGatesInterface`, `CoverageDataKeeperInterface`,
 `EnvironmentProbeInterface` and `AtomicFileInterface`."""
