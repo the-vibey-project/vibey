@@ -1019,6 +1019,114 @@ jobs:
             exit $status
           '
 
+      # The Arch Linux variant (8.h; ADR-0019: an OCI image is not exempt). The same contracts
+      # run against it, each under the Debian step's name suffixed ` (Arch Linux)`;
+      # tests/meta/test_image_arch.py keeps the two sets paired. amd64 only: `archlinux`
+      # publishes no arm64 image. Its own cache scope, or the two images would evict each other.
+      - name: Build amd64 (Arch Linux)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.arch
+          platforms: linux/amd64
+          load: true
+          tags: vibey:ci-arch
+          cache-from: type=gha,scope=arch
+          cache-to: type=gha,scope=arch,mode=max,ignore-error=true
+
+      - name: Image contract - entrypoint runs (Arch Linux)
+        run: |
+          # One line: `vibey-engine <version>` (the apps are retired, ADR-0108).
+          out=$(docker run --rm vibey:ci-arch --version)
+          echo "$out"
+          case "$out" in
+            "vibey-engine "*) ;;
+            *) echo "::error::unexpected --version output: $out"; exit 1 ;;
+          esac
+
+      - name: Image contract - runs as non-root uid 10001 (Arch Linux)
+        run: |
+          uid=$(docker run --rm --entrypoint id vibey:ci-arch -u)
+          echo "uid=$uid"
+          test "$uid" = "10001"
+
+      - name: Image contract - no compiler, no uv, no pip, no node/npm (Arch Linux)
+        run: |
+          docker run --rm --entrypoint sh vibey:ci-arch -c '
+            status=0
+            for tool in uv pip pip3 gcc cc node npm npx; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "$tool present in runtime layer"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      - name: Image contract - migrations ship in the image (Arch Linux)
+        run: |
+          count=$(docker run --rm --entrypoint sh vibey:ci-arch -c 'ls /app/migrations/*.sql | wc -l')
+          echo "migrations=$count"
+          test "$count" -gt 0
+
+      - name: Image contract - codex runs and is the pinned build (Arch Linux)
+        run: |
+          want=$(sed -n 's/^ARG CODEX_VERSION=//p' deploy/docker/Dockerfile.arch)
+          test -n "$want"
+          out=$(docker run --rm --entrypoint codex vibey:ci-arch --version)
+          echo "$out (pinned: $want)"
+          case "$out" in
+            *"$want"*) ;;
+            *) echo "::error::codex --version printed '$out'; Dockerfile.arch pins $want"; exit 1 ;;
+          esac
+
+      - name: Image contract - the shipped marketplace is found and carries every root plugin (Arch Linux)
+        run: |
+          want=$(python3 -c 'import json; print(len(json.load(open(".claude-plugin/marketplace.json"))["plugins"]))')
+          # Every entry's plugin folder must be in the image too, not only the manifest that
+          # lists it: a dropped plugins COPY would otherwise pass on the count (fix review M1).
+          got=$(docker run --rm -i --entrypoint python vibey:ci-arch - <<'PY'
+          import json
+          import sys
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
+          plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
+          missing = [
+              p["name"]
+              for p in plugins
+              if not (root / p["source"] / ".claude-plugin" / "plugin.json").is_file()
+          ]
+          if missing:
+              print("plugin folders missing from the image: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          print(len(plugins))
+          PY
+          )
+          echo "shipped marketplace plugins=$got (root manifest: $want)"
+          test -n "$got" && test "$got" = "$want"
+
+      - name: Image contract - every console script is on PATH (Arch Linux)
+        run: |
+          docker run --rm --entrypoint sh vibey:ci-arch -c '
+            status=0
+            for tool in vibey vibey-gh vibey-skills vibe-skills vibey-bootstrap \
+                        azbootstrap claudeloop codexloop gptossloop qwenloop; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "ok      $tool"
+              else
+                echo "MISSING $tool"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      # The Arch image copies a whole uv-managed Python, whose pip `command -v` cannot see: uid
+      # 10001 could still run it as a module.
+      - name: Image contract - the copied Python carries no pip (Arch Linux)
+        run: |
+          if docker run --rm --entrypoint python vibey:ci-arch -m pip --version; then
+            echo "::error::pip is runnable in the runtime layer"; exit 1
+          fi
+
   # arm64 on an arm64 runner, beside the amd64 job rather than after it under emulation:
   # the alternative to building it at all is discovering on a customer's Graviton node that
   # the image was never built for it.
@@ -1073,6 +1181,50 @@ jobs:
 
       - name: Chart - lint and render every profile against its golden
         run: deploy/helm/golden/render.sh
+
+  # Sub-doctrine 8.h: the installer's report paths, on both default operating systems (#501).
+  # Nothing is installed or started; scripts/installer_smoke.sh says what counts as a pass.
+  installer-smoke-arch:
+    name: Installer smoke (Arch Linux)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    # Pinned by digest (zizmor unpinned-images); `pacman -Syu` below still tracks the rolling release.
+    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+    timeout-minutes: 15
+    steps:
+      # Retried: one unreachable mirror must not fail the job.
+      - name: Toolchain (Arch)
+        run: |
+          for attempt in 1 2 3; do
+            pacman -Syu --noconfirm --needed git uv && exit 0
+            echo "::warning::pacman attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: uv python install 3.12
+      - run: uv sync --extra dev
+      - name: Smoke - the installer reports on Arch Linux
+        run: sh scripts/installer_smoke.sh
+
+  installer-smoke-macos:
+    name: Installer smoke (macOS)
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - run: uv python install 3.12
+      - run: uv sync --extra dev
+      - name: Smoke - the installer reports on macOS
+        run: sh scripts/installer_smoke.sh
 
   cluster-smoke:
     name: Helm install on minikube
@@ -1471,6 +1623,81 @@ jobs:
           VIBEY_SHARD: ${{ matrix.shard }}
         run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
 
+  # Ubuntu 26.04 LTS by name (#1116). `ubuntu-latest` moves underneath every other job, so
+  # support for a release has to name it; scripts/minimum_specs.toml points at these cells and
+  # tests/meta/test_supported_platforms_have_ci.py holds the two together.
+  linux-platform:
+    name: Linux platform ${{ matrix.distro }} (${{ matrix.shard }})
+    needs: [plan, uv-lock, lint]
+    # Skipped by the diff, never by the plan (see `docs` above).
+    if: ${{ !cancelled() && needs.uv-lock.result == 'success' && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "1/3" }
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "2/3" }
+          - { distro: ubuntu-26.04, runner: ubuntu-26.04, shard: "3/3" }
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vibey
+          POSTGRES_PASSWORD: vibey
+          POSTGRES_DB: vibey_test
+          POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+          POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
+    steps:
+      # The whole history: the review canary and the paper figures read commits by sha.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --python 3.12
+
+      # The TypeScript-artifact meta test recompiles the committed JavaScript and fails, rather
+      # than skips, without the compiler (sub-doctrine 9.f).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the TypeScript compiler
+        run: npm ci
+
+      - name: Run the suite on ${{ matrix.distro }}
+        env:
+          VIBEY_SHARD: ${{ matrix.shard }}
+        run: uv run --python 3.12 pytest -q -p no:cacheprovider
+
+      # The sovereign runner image builds on this release and its .NET runner host starts:
+      # the package names in the template are proven here, not assumed.
+      - name: Build the runner image and start the runner host
+        if: matrix.shard == '1/3'
+        run: |
+          version=$(uv run --python 3.12 python -c 'from vibey.infrastructure.gh.services.runners_config import RunnersConfig; print(RunnersConfig().runner_version)')
+          docker build --build-arg RUNNER_VERSION="$version" -t vibey-runner:ci \
+            src/vibey/infrastructure/gh/templates/runner
+          docker run --rm --entrypoint /home/runner/bin/Runner.Listener vibey-runner:ci --version
+
   ci-result:
     # Check runs belong to the commit, not the pull request. A feature-level run publishes under
     # another name, so its green can never satisfy a develop or main ruleset (ADR-0120).
@@ -1485,10 +1712,13 @@ jobs:
       - noloss
       - postgres-compatibility
       - python-compatibility
+      - linux-platform
       - docs
       - image
       - image-arm64
       - chart
+      - installer-smoke-arch
+      - installer-smoke-macos
       - cluster-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5

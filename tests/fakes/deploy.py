@@ -39,6 +39,7 @@ class FaultyCloudClient:
         self._failure = failure
         self._degrade_at_verify = degrade_at_verify
         self.steps_run: list[DeployStep] = []
+        self.deleted_resources: list[str] = []
 
     async def discover_environment(self, scope: AzureTargetScope) -> AzureDiscoveryResult:
         self._run(DeployStep.DISCOVER)
@@ -62,6 +63,25 @@ class FaultyCloudClient:
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
         await self._inner.delete_resource(scope, resource_id, consent)
+        self.deleted_resources.append(resource_id)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
+        self._run(DeployStep.PLAN)
+        if not isinstance(self._inner, CloudPlanPreviewPortInterface):
+            raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
+        return await self._inner.preview_plan(spec)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
+        self._run(DeployStep.PLAN)
+        if not isinstance(self._inner, CloudPlanPreviewPortInterface):
+            raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
+        return await self._inner.preview_plan(spec)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
+        self._run(DeployStep.PLAN)
+        if not isinstance(self._inner, CloudPlanPreviewPortInterface):
+            raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
+        return await self._inner.preview_plan(spec)
 
     async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
         self._run(DeployStep.PLAN)
