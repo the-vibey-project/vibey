@@ -41,6 +41,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_client import ScriptedHarnessClient
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.harness_fakes import (
@@ -408,6 +409,9 @@ from vibey.infrastructure.engine.services.interfaces.environment_probe_interface
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.harness_client_interface import (
+    HarnessClientInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.harness_instance_interface import (
     HarnessInstanceInterface,
 )
@@ -479,6 +483,9 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
     StreamConnectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.supervisor_spawner_interface import (
+    SupervisorSpawnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
@@ -1142,6 +1149,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=ReuseFastPathInterface, build=ScriptedFastPath, note="scripted repeat answers"
     ),
+    FakeRegistration(
+        port=HarnessClientInterface,
+        build=ScriptedHarnessClient,
+        note="scripted answers, recorded calls, failure on cue",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1207,6 +1219,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     HarnessInstanceInterface,
     TestHarnessRequestBuilderInterface,
     ReuseFastPathInterface,
+    SupervisorSpawnerInterface,
+    HarnessClientInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1369,6 +1383,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
 }
 
 PENDING: Mapping[str, str] = {
+    "driver.SupervisorSpawnerInterface": "fakes-test-harness",
     "claudeloop.AgentGatewayInterface": "fakes-tenant-claude-1",
     "claudeloop.AuditLogInterface": "fakes-tenant-claude-1",
     "claudeloop.CapacityProbeInterface": "fakes-tenant-claude-1",
