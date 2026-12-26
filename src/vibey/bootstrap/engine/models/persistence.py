@@ -76,6 +76,12 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_reposit
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_letter_repository_interface import (
+    PostgresSurfaceDeadLetterRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
+    PostgresSurfaceOperationRepositoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
@@ -114,3 +120,5 @@ class Persistence:
     acp_session_repository: AcpSessionRepositoryInterface
     web_audit: WebAuditPortInterface
     ledger_guard: LedgerGuardStatusInterface
+    surface_operations: PostgresSurfaceOperationRepositoryInterface
+    surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface

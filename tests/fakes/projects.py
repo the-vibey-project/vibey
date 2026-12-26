@@ -100,6 +100,13 @@ class InMemoryProjectRepository:
     ) -> ProjectRecord:
         self.calls.append("transition")
         current = self._projects.get(project_id)
+        if (
+            current is not None
+            and expected is not to
+            and current.phase is to
+            and (cycle is None or current.cycle == cycle)
+        ):
+            return current
         if current is None or current.phase != expected:
             raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
         settled = self._store(
