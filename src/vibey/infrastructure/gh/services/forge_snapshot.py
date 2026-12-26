@@ -14,8 +14,8 @@ finds to plain JSON Lines on disk:
 - `<DIR>/manifest.json`, naming what happened to every class — captured, could not look, or
   not selected — and every class it never captures, each with its reason.
 
-It is read-only against the forge, and writes nothing into the vibey ledger: that writer
-needs the storage tiers of vibey#114 and is a later slice. Only the envelope is neutral;
+It is read-only against the forge. The vibey ledger is a second store behind the same seam
+(vibey#1573), which no command here uses yet. Only the envelope is neutral;
 each payload stays exactly what the forge returned, so no meaning is lost to a translation
 that a later slice might want to make differently. The schema is documented, human-first,
 in `docs/forge-snapshot.md`.
@@ -238,6 +238,10 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("repository-event", "The activity feed repeats events the artifact classes already hold."),
         ("signing-key", "Signing keys are account material."),
         ("time-tracking", "Tracked time is read one issue at a time."),
+        ("attachment", "Files attached to issues and comments are not downloaded."),
+        ("git-hook", "Server-side Git hooks need administration permission."),
+        ("issue-dependency", "Which issues block or depend on which is not read."),
+        ("runner", "Registered runners are machines, not repository history."),
     )
 
     _NOT_SELECTED = "not selected for this capture; its file and its chain were left untouched"
