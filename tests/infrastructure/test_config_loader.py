@@ -2,11 +2,16 @@
 import logging
 import re
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.infrastructure.engine.services.config_loader import ConfigLoader
+from vibey.infrastructure.engine.services.interfaces.measure_config_loader_interface import (
+    MeasureConfigLoaderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.startup_config_resolver_interface import (
     StartupConfigResolverInterface,
 )
@@ -727,3 +732,59 @@ def test_an_empty_surfaces_variable_is_unset() -> None:
     ConfigLoader.apply_env_overrides(data, {"VIBEY_SURFACES_TRANSPORT": "  "})
 
     assert data == {"surfaces": {"transport": "direct"}}
+
+
+# ── [measure] (vibey#645) ────────────────────────────────────────────────────
+
+
+def test_measure_environment_overrides_the_file(tmp_path: Path) -> None:
+    path = tmp_path / "vibey.toml"
+    path.write_text("[measure]\nsample_seconds = 30\nfamily_spans = true\n")
+
+    measure = ConfigLoader.measure_config().load(path, {"VIBEY_MEASURE_SAMPLE_SECONDS": "5"})
+
+    assert (measure.sample_seconds, measure.family_spans) == (5, True)
+
+
+def test_measure_without_a_file_reads_the_environment(tmp_path: Path) -> None:
+    project_id = uuid4()
+
+    measure = ConfigLoader.measure_config().load(
+        tmp_path / "missing.toml",
+        {
+            "VIBEY_MEASURE_FLEET_PROJECT_ID": str(project_id),
+            "VIBEY_MEASURE_SAMPLE_SECONDS": "5",
+            "VIBEY_MEASURE_FAMILY_TELEMETRY": " Off ",
+            "VIBEY_MEASURE_LOGS": "a.jsonl, b.jsonl",
+            "VIBEY_MEASURE_AMQP_QUEUES": "jobs",
+        },
+    )
+
+    assert measure.fleet_project_id == project_id
+    assert (measure.sample_seconds, measure.family_telemetry) == (5, False)
+    assert (measure.logs, measure.amqp_queues) == (("a.jsonl", "b.jsonl"), ("jobs",))
+
+
+def test_measure_boolean_environment_rejects_garbage(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="VIBEY_MEASURE_FAMILY_SPANS"):
+        ConfigLoader.measure_config().load(
+            tmp_path / "missing.toml", {"VIBEY_MEASURE_FAMILY_SPANS": "maybe"}
+        )
+
+
+def test_the_measure_loader_ignores_unrelated_malformed_variables(tmp_path: Path) -> None:
+    measure = ConfigLoader.measure_config().load(
+        tmp_path / "missing.toml", {"VIBEY_ENGINES_PAID_DAILY_CAP": "many"}
+    )
+
+    assert measure == MeasureConfig()
+
+
+def test_the_measure_loader_is_its_declared_seam() -> None:
+    assert isinstance(ConfigLoader.measure_config(), MeasureConfigLoaderInterface)
+
+
+def test_the_environment_overlay_carries_the_measure_variables() -> None:
+    data = ConfigLoader.apply_env_overrides({}, {"VIBEY_MEASURE_LOGS": "a.jsonl"})
+
+    assert MeasureConfig.from_data(data).logs == ("a.jsonl",)

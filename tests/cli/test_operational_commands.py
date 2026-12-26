@@ -3584,3 +3584,27 @@ def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cann
     assert res.exit_code == 0, res.output
     assert "project stuck refused: its jobs stay queued" in res.output
     assert "no ready job" in res.output
+
+
+class _ComposedWithoutMeasurements(_ComposedWithFakeWakeup):
+    """Resources built with no measurement port, as a bare `AppResources` is."""
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with BootstrapSupport.build_app() as resources:
+            yield dataclasses.replace(resources, wakeup=self.wakeup, measurements=None)
+
+
+@pytest.mark.usefixtures("_fast_engine_preflight")
+def test_a_worker_with_no_measurement_port_starts_no_ticker(tmp_path: Path) -> None:
+    async def seed_empty() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create("unmeasured", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+
+    wired = _ComposedWithoutMeasurements()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert "no ready job" in res.output
