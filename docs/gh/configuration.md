@@ -773,6 +773,9 @@ itself leave the machine. A runner on another host is read only with `--online` 
 | `required_token_scopes` | string list / empty | Scopes the calling token must hold. One it lacks makes `agency.availability` 0. |
 | `hardware_window` | integer / `32` | How many of the latest `hardware_sample` lines of the fit journal the hardware series judges. |
 | `hardware_minimum` | integer / `3` | The fewest samples it will judge; with fewer, `hardware.stability` and `hardware.reliability` stay unknown. |
+| `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |
+| `network_samples` | integer / `3` | Attempts per endpoint. |
+| `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
 
 ```toml
 [estimate]

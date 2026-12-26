@@ -33,6 +33,10 @@ class EstimateConfig:
       `required_token_scopes` (empty): what the agency probe asks the forge.
     - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
       judges, and the fewest it will judge.
+    - `endpoints` (empty): per stage, the endpoints the network probe samples; empty leaves
+      the network unknown.
+    - `network_samples` (3) and `network_timeout_s` (5.0): attempts per endpoint, and
+      seconds each may take.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -70,6 +74,11 @@ class EstimateConfig:
     # The hardware series: how many journal samples it keeps, and how many it needs to judge.
     hardware_window: int = 32
     hardware_minimum: int = 3
+    # [estimate.endpoints]: stage = ["tcp://host:port", "https://host/path", ...]. Empty by
+    # default: which endpoints a stage needs is the operator's to declare (#134 question 3).
+    endpoints: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    network_samples: int = 3
+    network_timeout_s: float = 5.0
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -144,6 +153,24 @@ class EstimateConfig:
                 raise ValueError(f"estimate.{name} must be a whole number of at least 1: {value!r}")
         if self.hardware_minimum > self.hardware_window:
             raise ValueError("estimate.hardware_minimum must not exceed estimate.hardware_window")
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.endpoints", tuple(stage for stage, _ in self.endpoints)
+        )
+        for stage, declared in self.endpoints:
+            if not declared or any(not isinstance(e, str) or not e.strip() for e in declared):
+                raise ValueError(
+                    f"estimate.endpoints.{stage} must be a non-empty list of endpoint strings"
+                )
+        samples = self.network_samples
+        if isinstance(samples, bool) or not isinstance(samples, int) or samples < 1:
+            raise ValueError(
+                f"estimate.network_samples must be a whole number of at least 1: {samples!r}"
+            )
+        timeout = InfrastructureGhConfig._finite_forecast_number(
+            "estimate.network_timeout_s", self.network_timeout_s
+        )
+        if timeout <= 0:
+            raise ValueError("estimate.network_timeout_s must be a positive number of seconds")
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -169,6 +196,13 @@ class EstimateConfig:
         if not isinstance(merge_stages, dict):
             raise TypeError(
                 'estimate.merge_stages must be a table of stage = "integration" | "release"'
+            )
+        endpoints = section.get("endpoints", {})
+        if not isinstance(endpoints, dict) or not all(
+            isinstance(declared, list) for declared in endpoints.values()
+        ):
+            raise TypeError(
+                'estimate.endpoints must be a table of stage = ["tcp://host:port", ...]'
             )
         return cls(
             offline=bool(section.get("offline", True)),
@@ -206,4 +240,9 @@ class EstimateConfig:
             required_token_scopes=tuple(section.get("required_token_scopes", ())),
             hardware_window=section.get("hardware_window", 32),
             hardware_minimum=section.get("hardware_minimum", 3),
+            endpoints=tuple((str(stage), tuple(declared)) for stage, declared in endpoints.items()),
+            network_samples=section.get("network_samples", 3),
+            network_timeout_s=InfrastructureGhConfig._finite_forecast_number(
+                "estimate.network_timeout_s", section.get("network_timeout_s", 5.0)
+            ),
         )
