@@ -3,6 +3,7 @@
 
 import asyncio
 import dataclasses
+import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -10,8 +11,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes import harness_fakes, system
 from tests.fakes import harness_instance as fake
-from tests.fakes import system
 from vibey.domain.engine.contracts import test_run_request as trr
 from vibey.domain.engine.models import (
     answer_status,
@@ -169,6 +170,7 @@ class Rig:
         self.digest = Digest()
         self.executor = Executor()
         self.gates = Gates()
+        self.keeper = coverage_data_keeper.CoverageDataKeeper()
         self.clock = system.FakeClock()
         self.instance = self.build()
 
@@ -181,7 +183,7 @@ class Rig:
             executor=self.executor,
             child_env=harness_child_environment.HarnessChildEnvironment(self.settings.base_env),
             gates=self.gates,
-            keeper=coverage_data_keeper.CoverageDataKeeper(),
+            keeper=self.keeper,
             reuse=reuse
             or test_reuse_policy.TestReusePolicy(self.settings.pass_ttl, self.settings.fail_ttl),
             outcomes=test_outcome_policy.TestOutcomePolicy(),
@@ -499,3 +501,80 @@ async def test_scripted_instance_answers_abandons_and_fails_on_cue(rig: Rig) -> 
 def test_instance_satisfies_its_interface(rig: Rig) -> None:
     for found in (rig.instance, fake.ScriptedHarnessInstance()):
         assert isinstance(found, harness_instance_interface.HarnessInstanceInterface)
+
+
+# -- the same consumer behaviour on the in-memory fakes: no flock, git or file (#459) ----------
+
+
+class FakeRig(Rig):
+    def __init__(self, tmp_path: Path) -> None:
+        super().__init__(tmp_path)
+        self.store = harness_fakes.InMemoryTestRunStore(clock=self.clock.now)
+        self.lock = harness_fakes.InMemoryMachineLock()
+        self.digest = harness_fakes.ScriptedTreeDigest()
+        self.executor = harness_fakes.ScriptedTestRunExecutor()
+        self.gates = harness_fakes.ScriptedCoverageGates()
+        self.keeper = harness_fakes.InMemoryCoverageDataKeeper()
+        self.instance = self.build()
+
+
+@pytest.fixture
+def faked(tmp_path: Path) -> FakeRig:
+    return FakeRig(tmp_path)
+
+
+async def test_fakes_reuse_an_identical_request(faked: FakeRig) -> None:
+    await faked.instance.handle(faked.request())
+    again = await faked.instance.handle(faked.request())
+
+    assert again.status is Status.REUSED and len(faked.executor.calls) == 1
+
+
+async def test_fakes_park_a_key_whose_run_crashed(faked: FakeRig) -> None:
+    faked.executor = harness_fakes.ScriptedTestRunExecutor(
+        {faked.settings.command: harness_fakes.ScriptedRun(exit_code=3)}
+    )
+    faked.instance = faked.build()
+    first = await faked.instance.handle(faked.request())
+    again = await faked.instance.handle(faked.request())
+
+    assert (again.status, again.run_id) == (Status.PARKED, first.run_id)
+
+
+async def test_fakes_do_not_reuse_a_run_whose_tree_changed(faked: FakeRig) -> None:
+    faked.digest = harness_fakes.ScriptedTreeDigest({str(faked.work): ["wt1:a", "wt1:b", "wt1:a"]})
+    faked.instance = faked.build()
+    await faked.instance.handle(faked.request())
+    again = await faked.instance.handle(faked.request())
+
+    assert again.status is Status.EXECUTED
+
+
+async def test_fakes_answer_saturated_when_the_lock_stays_taken(faked: FakeRig) -> None:
+    faked.lock.seize({"cwd": "/elsewhere"})
+    result = await faked.instance.handle(faked.request(wait=0))
+
+    assert result.status is Status.SATURATED and faked.executor.calls == []
+
+
+async def test_fakes_sweep_a_dead_recorders_attempt_quickly(faked: FakeRig) -> None:
+    first = await faked.instance.handle(faked.request())
+    held = faked.store.attempts(first.key or "")[0]
+    dead = faked.store.begin(
+        dataclasses.replace(
+            held,
+            run_id=uuid4(),
+            request_id=uuid4(),
+            attempt=0,
+            outcome=None,
+            finished_at=None,
+            reusable=False,
+        )
+    )
+    started = time.perf_counter()
+    await faked.instance.handle(faked.request(fresh=True))
+
+    assert time.perf_counter() - started < 0.1
+    assert faked.store.running() == ()
+    letter = faked.store.dead_letter_by_run(dead.run_id)
+    assert letter is not None and letter.outcome is Outcome.CRASHED

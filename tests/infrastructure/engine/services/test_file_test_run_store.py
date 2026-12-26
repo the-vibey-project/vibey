@@ -204,6 +204,15 @@ def test_finish_requires_an_outcome_and_clears_running(made: Build) -> None:
     assert made.store.attempts(KEY)[0].outcome is test_outcome.TestOutcome.PASSED
 
 
+def test_a_finished_attempt_is_never_rewritten(made: Build) -> None:
+    record = made.store.begin(made.record())
+    passed = made.finished(record)
+    made.store.finish(passed)
+    with pytest.raises(ValueError, match="never rewritten"):
+        made.store.finish(made.finished(record, test_outcome.TestOutcome.FAILED))
+    assert made.store.attempts(KEY) == (passed,)
+
+
 def test_running_ignores_stale_and_broken_markers(made: Build) -> None:
     record = made.store.begin(made.record())
     marker = made.root / "running" / f"{record.run_id}.json"
