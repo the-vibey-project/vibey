@@ -21,6 +21,7 @@ from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.release_history import ReleaseHistory
 from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
@@ -409,3 +410,15 @@ def test_github_reads_name_the_repository_or_say_why_not(monkeypatch) -> None:
     monkeypatch.delenv("GH_REPO")
     with pytest.raises(RuntimeError, match="HTTP 401"):
         GitHubReads(Gh((1, "", "HTTP 401"))).own_repository()
+
+
+def test_a_release_history_on_another_forge_is_unread_not_a_crash(
+    tmp_path: Path, monkeypatch
+) -> None:
+    configured(tmp_path, '[platform]\nkind = "forgejo"\nrepository = "o/r"\n')
+    monkeypatch.chdir(tmp_path)
+    history = ReleaseHistory("o/r", "99")
+    position = history.previous_position("main", "a" * 40)
+    assert position.sha is None and "GitHub Actions only" in position.reason
+    assert "GitHub Actions only" in history.compare("a" * 40, "b" * 40)[1]
+    assert "GitHub Actions only" in history.commit("a" * 40)[1]

@@ -4,6 +4,9 @@ from __future__ import annotations
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from operator import methodcaller
+from typing import Any
 
 from vibey.infrastructure.gh.models.commit_range import CommitRange
 from vibey.infrastructure.gh.models.commit_record import CommitRecord
@@ -50,6 +53,16 @@ class ReleaseHistory(ReleaseHistoryInterface):
     def _pipelines(self) -> GitHubPipelinesInterface:
         return self._injected or ForgeSelector().pipelines(repository=self._repository)
 
+    def _ask(
+        self, question: Callable[[GitHubPipelinesInterface], tuple[Any, str]]
+    ) -> tuple[Any, str]:
+        """An answer or a problem; a declared forge with no such history is a problem too."""
+        try:
+            pipelines = self._pipelines
+        except ValueError as error:
+            return None, str(error)
+        return question(pipelines)
+
     @staticmethod
     def _unread(reason: str) -> Position:
         return Position(None, reason, structural=False)
@@ -57,7 +70,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
     def previous_position(self, branch: str, head: str) -> Position:
         if not self._run_id.isdigit():
             return self._unread("this run's id is unknown, so its workflow cannot be asked")
-        run, problem = self._pipelines.run(self._run_id)
+        run, problem = self._ask(lambda forge: forge.run(self._run_id))
         workflow = run.get("workflow_id") if isinstance(run, dict) else None
         if problem or not isinstance(workflow, int):
             return self._unread(
@@ -65,7 +78,9 @@ class ReleaseHistory(ReleaseHistoryInterface):
             )
         unaccepted = 0
         for page in range(1, self._pages + 1):
-            data, problem = self._pipelines.workflow_runs(workflow, page=page, status="success")
+            data, problem = self._ask(
+                methodcaller("workflow_runs", workflow, page=page, status="success")
+            )
             runs = data.get("workflow_runs") if isinstance(data, dict) else None
             if problem or not isinstance(runs, list):
                 return self._unread(
@@ -101,7 +116,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
 
     def _announced(self, run_id: object) -> tuple[bool, str]:
         """Whether run `run_id`'s announcement was accepted, or why that cannot be read."""
-        data, problem = self._pipelines.run_jobs_page(run_id)
+        data, problem = self._ask(lambda forge: forge.run_jobs_page(run_id))
         jobs = data.get("jobs") if isinstance(data, dict) else None
         if problem or not isinstance(jobs, list):
             return False, (
@@ -118,7 +133,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         """A run title's reference as a commit: a commit already, or a release run's."""
         if len(ref) == 40 and not ref.isdigit():
             return Position(ref)
-        run, problem = self._pipelines.run(ref)
+        run, problem = self._ask(lambda forge: forge.run(ref))
         sha = run.get("head_sha") if isinstance(run, dict) else None
         if problem or not isinstance(sha, str) or not Announce._SHA.fullmatch(sha):
             return self._unread(f"release run {ref} names no commit ({problem or 'no head_sha'})")
@@ -132,7 +147,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         status, total, html_url = "", 0, ""
         commits: list[CommitRecord] = []
         for page in range(1, self._pages + 1):
-            data, problem = self._pipelines.compare(spec, page=page)
+            data, problem = self._ask(methodcaller("compare", spec, page=page))
             if problem or not isinstance(data, dict):
                 return None, f"the compare API did not answer for {base}...{head} ({problem})"
             if page == 1:
@@ -151,7 +166,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         return CommitRange(status, total, tuple(commits), html_url), ""
 
     def commit(self, sha: str) -> tuple[CommitRecord | None, str]:
-        data, problem = self._pipelines.commit(sha)
+        data, problem = self._ask(lambda forge: forge.commit(sha))
         if problem or not isinstance(data, dict):
             return None, f"the commits API did not answer for {sha[:12]} ({problem})"
         return CommitRecord(sha, str((data.get("commit") or {}).get("message", ""))), ""
