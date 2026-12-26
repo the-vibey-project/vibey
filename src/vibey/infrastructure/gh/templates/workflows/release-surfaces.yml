@@ -838,6 +838,21 @@ jobs:
           print("social signals injected" if done else
                 "social signals: nothing injected (surface off or landing page missing)")
           PY
+      # One paper and one book per channel, or this job fails and the channel is not
+      # published (#1599). A checkout whose tooling predates the command says so instead.
+      - name: Check the release surfaces
+        run: |
+          set -euo pipefail
+          expect=()
+          if [ "__VIBEY_GH_DOC_BOOK__" = "true" ]; then expect+=(--book); fi
+          if [ "__VIBEY_GH_DOC_PAPER__" = "true" ] && [ -f docs/paper.md ]; then expect+=(--paper); fi
+          if [ "${#expect[@]}" -eq 0 ]; then
+            echo "this project publishes neither a paper nor a book"
+          elif vibey-gh release-surface-check --help >/dev/null 2>&1; then
+            vibey-gh release-surface-check --site-dir channel-site "${expect[@]}"
+          else
+            echo "::warning::release surfaces were not checked: this checkout's vibey-gh has no release-surface-check"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: docs-${{ needs.context.outputs.channel }}

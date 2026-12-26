@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-DOCKERFILE = REPO / "deploy" / "docker" / "Dockerfile"
+DOCKERFILES = sorted((REPO / "deploy" / "docker").glob("Dockerfile*"))
 PRECOMMIT = REPO / ".pre-commit-config.yaml"
 
 FROM = re.compile(r"^FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
@@ -25,17 +25,19 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def test_every_dockerfile_from_names_a_sha256_digest() -> None:
-    stages: set[str] = set()
+    assert len(DOCKERFILES) >= 2, f"Dockerfiles not found: {DOCKERFILES}"
     unpinned: list[str] = []
-    for number, line in enumerate(DOCKERFILE.read_text().splitlines(), start=1):
-        match = FROM.match(line)
-        if not match:
-            continue
-        image, stage = match.group(1), match.group(2)
-        if image != "scratch" and image not in stages and not DIGEST.search(image):
-            unpinned.append(f"line {number}: FROM {image}")
-        if stage:
-            stages.add(stage)
+    for dockerfile in DOCKERFILES:
+        stages: set[str] = set()
+        for number, line in enumerate(dockerfile.read_text().splitlines(), start=1):
+            match = FROM.match(line)
+            if not match:
+                continue
+            image, stage = match.group(1), match.group(2)
+            if image != "scratch" and image not in stages and not DIGEST.search(image):
+                unpinned.append(f"{dockerfile.name} line {number}: FROM {image}")
+            if stage:
+                stages.add(stage)
     assert not unpinned, f"FROM without @sha256 digest: {unpinned}"
 
 
