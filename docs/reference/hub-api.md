@@ -96,7 +96,10 @@ The hub is `vibey serve` ([ADR-0068](../architecture/decisions/0068-the-hub.md))
 `1`: every route starts `/api/v1`. The machine-readable contract is the OpenAPI 3.1 document,
 committed at [`docs/reference/hub-api.json`](hub-api.json) and served by a running hub at
 `/api/v1/openapi.json`. `vibey serve --openapi` prints it. `tests/cli/test_serve_cli.py` fails
-when the committed file and the code differ, so the file is always the truth. The JSON does not
+when the committed file and the code differ, so the file is always the truth.
+Every success body has a declared schema, and `tests/infrastructure/hub/test_hub_contract.py`
+calls each operation and validates the answer against it. A schema names the keys a client may
+rely on as required; a later release may add keys. The JSON does not
 record scopes: this page does, from `src/vibey/domain/hub_scope.py` and
 `src/vibey/infrastructure/hub/app.py`.
 
