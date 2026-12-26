@@ -152,7 +152,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     )
 
                 projects = PostgresProjectRepository(pool, notifications=notifications)
-                ledger = PostgresLedgerRepository(pool, telemetry=telemetry)
+                ledger = PostgresLedgerRepository(orm, telemetry=telemetry)
                 yield Persistence(
                     projects=projects,
                     ledger=ledger,
@@ -164,7 +164,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     build_ledger=PostgresBuildLedger(ledger),
                     review_ledger=PostgresReviewLedger(ledger),
                     deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
-                    ledger_search=PostgresLedgerSearchRepository(pool),
+                    ledger_search=PostgresLedgerSearchRepository(orm),
                     engine_health_repo=PostgresEngineHealthRepository(pool),
                     rotation_cursors=PostgresRotationCursorRepository(pool),
                     handoffs=PostgresHandoffRepository(pool),
