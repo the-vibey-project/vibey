@@ -51,6 +51,8 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "image-arm64": ("lint",),
     "cluster-smoke": ("lint",),
     "chart": (),
+    "installer-smoke-arch": ("lint",),
+    "installer-smoke-macos": ("lint",),
 }
 MATRIX_JOBS = {
     "postgres-compatibility": "postgres",
@@ -698,6 +700,8 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         "image-arm64",
         "cluster-smoke",
         "chart",
+        "installer-smoke-arch",
+        "installer-smoke-macos",
     }
     assert [row["postgres"] for row in json.loads(outputs["postgres_matrix"])["include"]] == [
         14,
@@ -730,7 +734,8 @@ def _required_checks() -> dict[str, list[str]]:
     return {
         name: list(spec["required_checks"])
         for name, spec in config["rulesets"].items()
-        if isinstance(spec, dict)
+        # `[rulesets.forgejo]` is the per-rule Forgejo declaration (ADR-0096), not a ruleset.
+        if isinstance(spec, dict) and name != "forgejo"
     }
 
 

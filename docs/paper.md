@@ -234,6 +234,10 @@ pure $f$, independent of any vendor session.
 \end{invariant}
 ```
 
+The repository tests that the ledger refuses updates, deletes and truncation; it has no
+test that the state is a pure function of the ledger, or that every effect is preceded
+by its row.
+
 The ledger admits inserts and nothing else: no updates, no deletes. A correction is a
 new event that supersedes the one it corrects, and the record of the mistake stays. The
 per-project sequence number is claimed inside the same transaction as the insert, so
@@ -1197,6 +1201,14 @@ no double claim with five workers claiming through 450 random bumps and un-bumps
 real database, and no false *order unknown* in over 9,000 concurrent reads of the
 storm's log.
 
+**The substrate at this revision.** At `develop` at `b1bfb7f61` (2026-12-25) the queue
+described here is the only job-queue backend. ADR-0044, still *proposed*, would make the
+queue a port that RabbitMQ dispatches by default, with PostgreSQL still selectable and
+still the record. The key `[queue] backend` is declared and validated, but nothing reads
+it to select another backend. Sub-doctrine 8.c, which has every loop run once and take
+its work from a queue, is likewise ahead of the code: the loop services' configuration is
+declared and read, and no service takes whole runs from a queue.
+
 ```latex
 \begin{plainwords}
 Jobs wait in a line in a database. A helper takes the front job with a timer and renews it while working. If the helper crashes, the timer runs out and the job goes back into the line, so it is never lost; a job that keeps crashing its helpers, or fails the same way three times running, goes to a person instead. Helpers never wait for each other, and a late helper cannot finish a job another helper already took. The owner can say ``do this one next'': that job goes to the front with what it needs, never out of a helper's hands or past a checkpoint, and every such request is written down, even the refused ones.
@@ -1290,6 +1302,9 @@ of an answer unless the project has declared that gate's kind under
 \texttt{[human\_gates] timeout\_defaults} (\#1299), where the declaration is the consent.
 \end{invariant}
 ```
+
+The tests check each exit guard over the evidence it is given; no test checks as one
+property that every such input is read from a ledger row.
 
 A review finding therefore cannot vanish into a transcript: it is a ledger row holding
 $\mathrm{open}(R) \neq \varnothing$, and the machine cannot leave $R$ for completion
@@ -1486,6 +1501,9 @@ managed hooks pre-answer it and the session preamble declares unattended operati
 everywhere, the watchdogs convert any residual hang into a loud, bounded failure.
 \end{invariant}
 ```
+
+What is tested is narrower: the worker launcher starts its child with standard input
+closed; no test covers every execution path or the vendor hooks that pre-answer prompts.
 
 Each turn, verdict and spend entry is one JSON line in an append-only trail under the
 run directory: write-ahead at session scale.
@@ -1737,6 +1755,16 @@ Bus, repeat run (msg/s) & 33.6749 & 251.2280 & 412.2460\\
 \end{table}
 ```
 
+**What the canon asks and what is merged**, at `develop` at `b1bfb7f61` (2026-12-25).
+Sub-doctrine 8.b makes sovereign self-hosted adapters the default on every surface; for
+the engine surface ADR-0107, still *proposed*, declares otherwise, so the default engine
+is the paid `claudeloop` and `gptossloop` is its opt-in sovereign failover. Sub-doctrine
+8.c asks for exactly two loops, one instance per model, fed by queues: the two loops are
+declared, and the queue-fed services of ADR-0044 are not built. Sub-doctrine 8.d asks the
+family to support the current best free models and to choose among them by machine; this
+paper does not measure how much of that is met. The designated sovereign default is the
+Heretic v2 build of GPT-OSS 20B (ADR-0099, *proposed*).
+
 ```latex
 \begin{plainwords}
 A runner lets one robot helper work by itself. Every run has limits on turns, money and time; the runners never wait for a person to type, and a helper that runs too long is stopped, all of it, before its timeout is written down. Each helper is handed only the keys its job needs, never the whole key ring, though a helper running as the same computer user could still go looking, and we say so. Local helpers are tried first and a fair rotation shares the work. We also timed three ways of handing out work on one laptop: two local jobs side by side beat one after another, but those are one afternoon's numbers from one machine.
@@ -1850,7 +1878,8 @@ on one machine with 24 GB of memory and 10 cores, for $N$ from 1 to 128, with a 
 deadline per generation. Each generation was a real unit of work, an issue triaged or
 a pull-request diff reviewed, drawn from a pool of seven artifacts of 2 to 22 KB.
 Throughput is successful generations per minute of rung wall clock; every rung's
-throughput and success fraction is in [Fig. 20](#fig:stress-rate).
+throughput and success fraction is in [Fig. 20](#fig:stress-rate). The record is
+`docs/gh/sovereignty-stress-2026-08-30.md`, recomputed by `scripts/paper_evidence.py`.
 
 <!-- BEGIN GENERATED figure:stress-dashboard rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -1911,7 +1940,8 @@ throughput does: 1.60 per minute at $N = 48$ with 50.0% success; 2.66 at $N = 64
 server restarting again. Free memory stayed in a narrow band throughout; paging space,
 not free memory, marked the collapse. In all, 243 of 444 generations succeeded over
 2.18 hours ([Fig. 21](#fig:stress-cumulative)), and every failure was a clean timeout,
-none malformed.
+none malformed. The record is `docs/gh/sovereignty-stress-2026-08-30.md`, recomputed by
+`scripts/paper_evidence.py`.
 
 <!-- BEGIN GENERATED figure:stress-cumulative rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -1946,7 +1976,8 @@ memory budget, measured in *Host benchmarks and context headroom*,
 confounds every timing here. One correction: the `vibey-gh` tenant paper once reported
 this experiment as 61 generations at a success rate of 95.3% (9 rungs, N=2..32) with throughput held to
 $1.4 \pm 0.25$ per minute; neither survives comparison with the record, and that paper
-now carries a dated correction.
+now carries a dated correction. The record is
+`docs/gh/sovereignty-stress-2026-08-30.md`, recomputed by `scripts/paper_evidence.py`.
 
 ### The local Qwen pilot
 
@@ -1963,7 +1994,8 @@ one produced a tool error after one turn; four had no events; and one storm proc
 still alive. Across the thirteen the logs hold 105 model turns, 85 tool calls, 550,576
 input tokens, 83,609 output tokens and 42 file writes totalling 32,073 bytes
 ([Fig. 22](#fig:qwen-runs)). The accepted completion rate at the cutoff was therefore
-4/13, or 30.8%, where a verdict alone would have suggested 6/13, or 46.2%.
+4/13, or 30.8%, where a verdict alone would have suggested 6/13, or 46.2%. The record is
+`docs/gh/qwenloop-storm-2026-09-20.json`, recomputed by `scripts/paper_evidence.py`.
 
 <!-- BEGIN GENERATED figure:qwen-runs rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2028,7 +2060,8 @@ completion contract: a verdict without the marker did not count, and unfinished 
 trails stayed unfinished rather than being promoted to completed work
 ([Fig. 23](#fig:qwen-disposition)). The requested context setting was 32,768 tokens
 while the server reported 40,960 at the cutoff, so no claim about a controlled
-context-window effect is made.
+context-window effect is made. The record is `docs/gh/qwenloop-storm-2026-09-20.json`,
+recomputed by `scripts/paper_evidence.py`.
 
 ```latex
 \begin{figure}[!t]
@@ -2089,7 +2122,8 @@ log and lane results. Its 30 lanes logged 70 attempts and 2,606 model turns. Sev
 lanes ended in a completion claim, and a claim is not delivery: of the 30, four were
 integrated (three claimants and one that had failed all three attempts), twelve were
 abandoned, and fourteen, all of them claimants, were unsettled at the cutoff; the
-reviewer's totals of 12 integrated and 14 abandoned reach beyond the ledger's 30.
+reviewer's totals of 12 integrated and 14 abandoned reach beyond the ledger's 30. The
+ledger is read by `docs/plans/qwenstorm-3.0.0/tools/storm-evidence.py`.
 
 <!-- BEGIN GENERATED storm-evidence — regenerated by tools/storm-evidence.py -->
 
@@ -2125,7 +2159,8 @@ progress log, 3,821 bytes against a recorded offset of 15,087, so the check repo
 copy as short and we leave the block as the host generated it. Recounting the ledger
 reproduces every row, after one correction to the lane-start counter, whose pattern
 required a space after the issue number and so skipped the storm's first start line
-(49 starts, not 48).
+(49 starts, not 48). The ledger is read by
+`docs/plans/qwenstorm-3.0.0/tools/storm-evidence.py`.
 
 ```latex
 \begin{figure*}[!t]
@@ -2479,7 +2514,8 @@ retry on an empty reply, a per-lane time limit, real search and file tools); the
 had not run since, so their effect on yield is unmeasured. One control stayed
 unsettled: the rulesets carried a bypass actor nobody declared, and 78 of the last 200
 merges went in while the forge reported a review still required; who and how needs the
-organisation's audit log, and *The autonomy scan of 2026-09-30* returns to it.
+organisation's audit log, and *The autonomy scan of 2026-09-30* returns to it. These
+figures too are the untracked audit's.
 
 Most of the audit's first claims were wrong. Twenty-five agents audited six dimensions;
 adversarial verifiers then checked the leading claims before anything was written up
@@ -2492,7 +2528,7 @@ logs was wrong more often than right on its headline numbers, and verification, 
 analysis, made the audit usable. It applies to this paper: an earlier revision claimed
 that a 64k context window generated 16% faster; the same verifiers found decode speed
 varying from 26 to 34 tokens per second within one allocation, so the difference is
-inside the noise and no longer claimed.
+inside the noise and no longer claimed. The record of that audit is untracked.
 
 ```latex
 \begin{plainwords}
@@ -2516,7 +2552,8 @@ Qwen2.5-Coder-14B, generation fell as the context grew, from about 11 tokens per
 on the first turn to between 6 and 9 on the tenth, and the four finished in 212 to
 220 s; gpt-oss:20b on Ollama finished in 86 s, and the same model on llama.cpp at a 64k
 context did not load. The record does not separate the model from the serving stack,
-so the difference is reported, not explained.
+so the difference is reported, not explained. The measurements are the tracked files
+under `docs/plans/qwenstorm-3.0.0/bench/results.jsonl`.
 
 <!-- BEGIN GENERATED figure:bench-hosts rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2559,7 +2596,8 @@ proportion to the context window: at 131,072 tokens the server wired 18.55 GB of
 tokens, a 99th percentile of 42,979 and a maximum of 49,118
 ([Fig. 28](#fig:host-context)). A 32k window would have truncated 71 turns; the 64k
 window chosen covers every recorded turn with a third again as headroom and wires
-1.3 GB less than the 128k baseline, which no turn reached.
+1.3 GB less than the 128k baseline, which no turn reached. The context measurements are
+`docs/plans/qwenstorm-3.0.0/bench/host-tuning.toml`.
 
 <!-- BEGIN GENERATED figure:host-context rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2607,7 +2645,9 @@ measurement on 2026-10-02 with the model loaded found process footprints of abou
 152.5 GB of writes an hour, 85% of them swap-outs: by elimination rather than by
 trace, its 36.55 TB written in 337 power-on hours is mostly the price of overcommitted
 memory. It is a confound for every timing in *What the records measure*: the rate at
-which a review generates depends on what else the host holds.
+which a review generates depends on what else the host holds. The health record is
+`docs/architecture/evidence/host-health.jsonl`, and the measurement is written up in
+`docs/runbooks/host-optimization.md`.
 
 ### Field data from the repository
 
@@ -2619,7 +2659,9 @@ when the family's own development begins, 1,319 landed on 34 active days, betwee
 `c78049b6`, although the work grew: the 3.0.0 release reached `develop` as one squash
 commit (#1244) in place of the 213 commits of its cycle, so the week of 2026-09-21
 reads as the quietest when it held 218. The daily figures record how commits reached
-the integration branch, not when the work was done.
+the integration branch, not when the work was done. These counts were read at a revision
+that a full clone of the repository no longer holds, so they are untracked: a checkout
+cannot recompute them, and the figures beside them are drawn at a later pin.
 
 <!-- BEGIN GENERATED figure:commits-daily rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2651,7 +2693,8 @@ The daily rate's spread is 106% of its mean, against 24% inside the saturated re
 of *A single-slot saturation curve*; almost any model predicts that of an uncontrolled
 process, so the history does not test the curve; we report it so the controlled band
 is never mistaken for a field rate. [Fig. 30](#fig:commit-rhythm) gives the hour,
-weekday and Conventional Commit type of every commit.
+weekday and Conventional Commit type of every commit. These rates come from the same
+untracked counts.
 
 <!-- BEGIN GENERATED figure:commit-rhythm rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2705,7 +2748,7 @@ weekday and Conventional Commit type of every commit.
 <!-- END GENERATED figure:commit-rhythm -->
 
 [Fig. 31](#fig:cumulative-commits) sets the 538 commits whose subject closes a pull
-request against the whole.
+request against the whole. That count too is untracked, read at the same lost revision.
 
 <!-- BEGIN GENERATED figure:cumulative-commits rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2764,7 +2807,8 @@ ships the whole family ([Fig. 32](#fig:release-cadence)).
 
 [Fig. 33](#fig:codebase-shape) is the shape of the tree at the pin, 420,679 lines of
 Python in 2,364 files and 11,384 test functions; it still lists two engine packages
-that ADR-0078 has since retired.
+that ADR-0078 has since retired. These sizes are untracked, read at the same lost
+revision.
 
 <!-- BEGIN GENERATED figure:codebase-shape rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -2828,7 +2872,8 @@ survive the second pass: the 22 dispatched merge-train runs were not started by 
 as the scan read them, but by the review workflow once its gate was green. The first
 diagnosis of the sovereign reviewer's failure on #1090, a silently truncated prompt,
 was also wrong, as *Exact-head evaluation and the release calculus* records; in each
-case going back to the source, not the analysis, caught it.
+case going back to the source, not the analysis, caught it. The record is
+`docs/architecture/evidence/autonomy-2026-10-01.md`.
 
 The code reviews found seven defects, three of them failures of evidence rather than
 capacity: REVIEW was shown a test report and a coverage figure nobody had measured, a
@@ -2839,7 +2884,7 @@ engine's login trusted for 24 hours and every job needing one deferred indefinit
 thereafter, a BUILD session with no wall-clock limit, a stop that ended the runner
 alone, and worktrees never removed. The repairs landed within a day, every one through
 the bypass the table records, so at this revision they are themselves evidence of the
-gap they address.
+gap they address. The record is `docs/architecture/evidence/autonomy-2026-10-01.md`.
 
 The merge train added a defect of its own: with the approval missing, the forge's merge
 command enables auto-merge and exits 0, which the train read as a merge, printing
@@ -2853,7 +2898,8 @@ included, while seven of the gate's own eight block findings named something the
 contains, six of them on lines outside the diff the reviewer was shown; given each
 changed file's full text (#1303), none of the seven came back. No pull request in the
 sample carries a known defect, so recall is unmeasured here, and agreement with the
-gate is agreement, not correctness.
+gate is agreement, not correctness. The record is
+`docs/architecture/evidence/autonomy-2026-10-01.md`.
 
 The scan's questions are now asked weekly by a script whose stages, figures and
 thresholds are declared in configuration; the sentence and table below are generated
@@ -2904,12 +2950,11 @@ will deliver a change with nobody present.
 
 ### Time to completion and what modulates it
 
-`vibey-gh` postulates six materials, network, hardware, software, agent, information
+`vibey-gh` postulates, as an assumption, six materials, network, hardware, software, agent, information
 and agency, each available, stable and reliable, so a state is $x \in \mathbb{R}^{18}$
 and the shortfall from the stable peak $x^{*}$ is $d = x^{*} - x$; agency is not agent,
 since an agent may be present, rested, correct and informed and still lack the power to
-act, as the release calculus imposes on the credential that reviews. An operation is
-feasible when $x \succeq r_o$, and its duration is
+act, as the release calculus imposes on the credential that reviews. An operation is feasible when $x \succeq r_o$, and, as an assumption, its duration is
 $T(o) = T_0(o) \prod_i \phi_i(d_i)$, where $\phi_i$ is unity at $d_i = 0$ and diverges
 as the coordinate nears its floor ([Fig. 34](#fig:six-materials)). It is a postulate,
 not a law, and it carries no measurement of its own.
@@ -2985,7 +3030,8 @@ $T_0$ and none shortens it. For that substrate and $W = 100$, the band $[0.99, 2
 per minute gives $T_0$ between 50 and 101 minutes, where the serial rate alone would
 give 278 ([Fig. 35](#fig:completion-band)). The interval is wide because the band is,
 and replication would narrow it; because the held-out check exceeded the band's
-ceiling, only the upper end is firm.
+ceiling, only the upper end is firm. The record is
+`docs/gh/sovereignty-stress-2026-08-30.md`, recomputed by `scripts/paper_evidence.py`.
 
 <!-- BEGIN GENERATED figure:completion-band rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -3019,7 +3065,9 @@ corrected. The delivery-estimate ledger applies the same form to the project
 ([Fig. 36](#fig:forecast)): from the observed merge rate it forecast 45 to 58 active
 days to completion at its last record, with every coordinate unmeasured and so at
 $\phi_i = 1$, after the remaining work jumped from 25 to 708 units on 2026-09-23 when
-the storm filed its lanes as issues.
+the storm filed its lanes as issues. The measurements are in
+`docs/gh/sovereignty-stress-2026-08-30.md` and the ledger is
+`.vibey/delivery-estimates.jsonl`.
 
 <!-- BEGIN GENERATED figure:forecast rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -3051,7 +3099,8 @@ Governance has a price in time, and the price can be lowered without lowering th
 computing the four per-layer coverage floors from one instrumented run took the gates
 from about 1,530 s to 136 s, an 11.3-fold reduction, and the bare suite from 383 s to
 135 s, with no gate removed ([Fig. 37](#fig:governance-time)), a governance dilation
-made smaller while the requirement stayed the same.
+made smaller while the requirement stayed the same. The timings are recorded in
+`docs/runbooks/expansion/evidence/13-front1-validation.md`.
 
 <!-- BEGIN GENERATED figure:governance-time rev:f5b38b4a7d2097541ede5a3df7daa06788dc5961 tree:2e8e3d6546def1d862393df9e7df99cb668baa0a — regenerated by scripts/paper_figures.py -->
 ```latex
@@ -3080,7 +3129,8 @@ made smaller while the requirement stayed the same.
 
 The saturation band is falsified, for its substrate, by any of the following:
 
-- a replication on the same substrate and task pool in which a saturated rung, one with success at or above 87.5%, runs below 0.99 per minute, or in which the band's mean moves by more than its measured spread of 0.33 per minute;
+- a replication on the same substrate and task pool in which a saturated rung, one with success at or above 87.5%, runs below 0.99 per minute, or in which the band's mean moves by more than its measured spread of 0.33 per minute (figures from
+  `docs/gh/sovereignty-stress-2026-08-30.md`);
 - a log-log slope of throughput on $N$ near 1 inside the region, which would make the rate demand-set rather than substrate-set;
 - a set of $W$ units, admitted in the region with every coordinate at its target, that takes longer than $W / r_{\min}$ to complete.
 
@@ -3096,7 +3146,8 @@ review-lane replay is eight pull requests run once each with no known defect, so
 says nothing of recall. The canary's recall is two runs on one host over 41 small
 single-file diffs by one author, matched by a lexical rule, and the large-diff study
 has no arm with a measured recall. The scorecard held three readings and the host's
-health record two, all within two days, so neither shows a trend.
+health record two, all within two days, so neither shows a trend. The record is
+`docs/gh/sovereignty-stress-2026-08-30.md`, recomputed by `scripts/paper_evidence.py`.
 
 ```latex
 \begin{plainwords}
@@ -3505,6 +3556,12 @@ were found.
 \label{fig:publication-ladder}
 \end{figure*}
 ```
+
+**What this does not validate**, at `develop` at `b1bfb7f61` (2026-12-25). The chaos level
+runs against the PostgreSQL job queue. Nothing here validates RabbitMQ as a job queue
+(ADR-0044) or a queue-fed loop instance (8.c), because neither is built. The live run
+above predates ADR-0107, which made `claudeloop` the default engine, and no live run
+since is reported.
 
 ```latex
 \begin{plainwords}

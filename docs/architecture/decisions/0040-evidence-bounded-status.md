@@ -1,6 +1,6 @@
 # 0040 — Evidence-bounded status for runs, features and research claims
 
-**Status:** proposed · **Date:** 2026-09-21 · **Cites:** sub-doctrine 10.f · **Related:** ADR-0039, ADR-0020 · **Evidence:** the cutoff-bounded Qwen storm extraction and its event logs
+**Status:** accepted — sub-doctrine 10.f, which it cites, is ratified · **Date:** 2026-09-21 · **Cites:** sub-doctrine 10.f · **Related:** ADR-0039, ADR-0020 · **Evidence:** the cutoff-bounded Qwen storm extraction and its event logs
 
 **Owes:** the conduct rule is sub-doctrine 10.f. This ADR records why status
 claims must be bounded by evidence; it does not replace the canon's rule.
