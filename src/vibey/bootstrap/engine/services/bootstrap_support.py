@@ -1390,6 +1390,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 messaging_room=resolved_config.messaging.room_id if resolved_config else None,
                 email=selected.email,
                 sms=selected.sms,
+                caller=surface_composition.caller,
             )
             async with factory.open(
                 url,
