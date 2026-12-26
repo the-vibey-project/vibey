@@ -6,7 +6,7 @@ how the server was installed -- the same split `PostgresLocalService` installs b
 
 - **Homebrew** (or a server no package manager installed): the person themselves. `initdb`
   made their own account the superuser, so `psql` runs as them.
-- **apt-get or dnf**: the `postgres` account, reached with `sudo -u postgres` (or `runuser`
+- **pacman, apt-get or dnf**: the `postgres` account, reached with `sudo -u postgres` (or `runuser`
   as root without sudo). sudo asks for the person's password on the terminal; vibey never
   sees it.
 
