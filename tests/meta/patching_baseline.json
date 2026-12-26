@@ -31,8 +31,8 @@
   },
   "tests/cli/claudeloop/test_backend_profiles_cli.py": {
     "setattr": 2,
-    "patch": 6,
-    "mock": 6
+    "patch": 3,
+    "mock": 3
   },
   "tests/cli/claudeloop/test_cli_commands.py": {
     "setattr": 24,
@@ -48,11 +48,6 @@
     "setattr": 0,
     "patch": 27,
     "mock": 28
-  },
-  "tests/cli/claudeloop/test_run_cmd.py": {
-    "setattr": 0,
-    "patch": 72,
-    "mock": 70
   },
   "tests/cli/codexloop/test_app.py": {
     "setattr": 8,

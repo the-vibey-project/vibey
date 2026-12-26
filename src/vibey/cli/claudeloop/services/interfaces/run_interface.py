@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class RunInterface(Protocol):
     @staticmethod
     def run(
+        ctx: Any,
         plan_file: Path = ...,
         run_id: str | None = ...,
         cwd_dir: Path | None = ...,
