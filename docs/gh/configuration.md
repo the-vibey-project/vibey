@@ -729,14 +729,17 @@ vibey-gh estimate --operation develop
 vibey-gh estimate --operation main --from develop-validation --json
 ```
 
-**Two coordinates are measured, and sixteen are `unknown`.** Hardware availability is
-the machine's ceiling (memory plus paging, the same ceiling `fit` floors against)
-divided by the size of the local model, capped at 1. It is 1 exactly when `fit` would
-not declare the hardware floor. Software availability is 1 when the local runner holds
-the model, whether loaded or on disk. Every other coordinate is `unknown`, and each one
-names what would measure it. None is defaulted to healthy. The reported confidence
-drops with each one. It is the fraction of the coordinates on the path that were
-actually measured.
+**The fit calculus measures two coordinates, and probes measure what they can of the
+rest.** Hardware availability is the machine's ceiling (memory plus paging, the same
+ceiling `fit` floors against) divided by the size of the local model, capped at 1. It is 1
+exactly when `fit` would not declare the hardware floor. Software availability is 1 when
+the local runner holds the model, whether loaded or on disk. The command then runs four
+probes: software (stability from `[estimate.pins]`, reliability from the managed-automation
+drift `vibey-gh check --ci` reports), agency (availability, read from the forge), network
+(`[estimate.endpoints]`) and the hardware series (stability and reliability). A coordinate
+nothing measured is `unknown`, and names what would measure it. None is defaulted to
+healthy. The reported confidence drops with each one. It is the fraction of the
+coordinates on the path that were actually measured.
 
 **Feasibility is three-valued.**
 
@@ -760,7 +763,8 @@ each shortfall imposes, and φ is not measured yet.
 runner only when the runner is on this machine: `localhost`, a `.localhost` name, or a
 loopback address. It decides this from the URL's text, because resolving the name would
 itself leave the machine. A runner on another host is read only with `--online` or
-`offline = false`. The fit journal is read, never written.
+`offline = false`. The fit journal's observations are read and never written; the hardware
+series appends one `hardware_sample` line to it on each run, and `--no-journal` keeps none.
 
 | Field | Type / default | Meaning |
 |---|---|---|

@@ -21,8 +21,9 @@ deliberately honest about how little of that is measurable yet:
   (`vibey.infrastructure.gh.models.estimation`) from the fit journal's own observations, and it is labelled for
   what it is: the local model's service time for one payload. No stage timings are
   recorded in vibey-gh, so the stages' duration is `unknown`.
-- **Cost is `unknown`.** Neither paid-lane spend nor local generation-seconds reach this
-  command yet, and a made-up number is worse than none.
+- **Cost** of the operation, `C(o)`, stays `unknown` until T(o) exists. The billing ledger
+  the forecast reads is read here too, and its paid-lane dollars and local-lane
+  generation-seconds are shown beside it, each in its own unit.
 
 **Offline by default.** The command reads this machine's memory, and the model runner
 only when the runner is on this machine (a loopback address). A runner elsewhere is not
@@ -48,10 +49,14 @@ from urllib.parse import urlsplit
 from vibey.infrastructure.gh.models.coordinate import Coordinate
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
 from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
 from vibey.infrastructure.gh.services.graded_estimator import GradedEstimator
+from vibey.infrastructure.gh.services.interfaces.billing_ledger_reader_interface import (
+    BillingLedgerReaderInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.feasibility_evaluator_interface import (
     FeasibilityEvaluatorInterface,
 )
@@ -71,6 +76,7 @@ from vibey.infrastructure.gh.services.interfaces.operation_estimator_interface i
     OperationEstimatorInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.pipeline_interface import PipelineInterface
+from vibey.infrastructure.gh.services.measured_cost import MeasuredCost
 from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
 from vibey.infrastructure.gh.services.pipeline import Pipeline
@@ -85,7 +91,9 @@ class OperationEstimator(OperationEstimatorInterface):
     pipeline is the nine default stages, the evaluator reports agency first, the estimator
     is the family's one graded estimator, and `journal` is where the fit loop already
     keeps its observations (`None` reads none). `probes` measure the other materials, in
-    the order given; there are none by default.
+    the order given; there are none by default. `billing_ledger` is the ledger whose
+    measured cost is shown beside `C(o)` (`None` reads none), through `billing_reader`;
+    `billing_cycle` scopes it to one project cycle (`None` takes the whole export).
     """
 
     def __init__(
@@ -104,6 +112,9 @@ class OperationEstimator(OperationEstimatorInterface):
         clock: Callable[[], float] | None = None,
         environ: Mapping[str, str] | None = None,
         probes: Sequence[MaterialProbeInterface] = (),
+        billing_ledger: Path | None = None,
+        billing_reader: BillingLedgerReaderInterface | None = None,
+        billing_cycle: int | None = None,
     ) -> None:
         self.model_name = model_name
         self.base_url = OllamaModelSampler.resolve_base_url(base_url, environ=environ)
@@ -128,6 +139,11 @@ class OperationEstimator(OperationEstimatorInterface):
         )
         self._clock = clock or time.time
         self._probes: tuple[MaterialProbeInterface, ...] = tuple(probes)
+        self.billing_ledger = billing_ledger
+        self.billing_cycle = billing_cycle
+        self._billing_reader: BillingLedgerReaderInterface = (
+            BillingLedgerReader() if billing_reader is None else billing_reader
+        )
 
     @staticmethod
     def is_local(url: str) -> bool:
@@ -181,6 +197,22 @@ class OperationEstimator(OperationEstimatorInterface):
             runner_read=runner_read,
             offline=self.offline,
             journal=self.journal,
+            cost=self._measured_cost(),
+        )
+
+    def _measured_cost(self) -> MeasuredCost:
+        """Both lanes' history from the billing ledger; an unreadable one is a problem
+        the report names, never a zero."""
+        if self.billing_ledger is None:
+            return MeasuredCost()
+        snapshot = self._billing_reader.read(self.billing_ledger, cycle=self.billing_cycle)
+        return MeasuredCost(
+            paid_dollars=snapshot.usage.dollars,
+            generation_seconds=snapshot.usage.generation_seconds,
+            window_seconds=snapshot.usage.elapsed_seconds,
+            ledger=self.billing_ledger,
+            problems=snapshot.problems,
+            cycle=self.billing_cycle,
         )
 
     def _fit_coordinates(
