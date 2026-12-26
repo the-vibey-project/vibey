@@ -23,6 +23,7 @@ from tests.fakes.build import (
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
+from tests.fakes.cli import FakePostgresLocalService, FakeSigtermLatch, RecordingTuiApp
 from tests.fakes.database_engines import InMemoryDatabaseEngines
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
@@ -411,6 +412,8 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
     ResourcesFactoryInterface,
 )
+from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
+from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
@@ -524,6 +527,9 @@ from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
     PinnedConnectionFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
+    PostgresLocalServiceInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
@@ -839,6 +845,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
     FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
+    FakeRegistration(port=PostgresLocalServiceInterface, build=FakePostgresLocalService),
+    FakeRegistration(port=SigtermLatchInterface, build=FakeSigtermLatch),
+    FakeRegistration(port=RunnableAppInterface, build=RecordingTuiApp),
     FakeRegistration(
         port=InterpreterPrefixInterface, build=lambda: FakeInterpreterPrefix("/venv", "/usr")
     ),
@@ -1356,6 +1365,9 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    PostgresLocalServiceInterface,
+    SigtermLatchInterface,
+    RunnableAppInterface,
     TestHarnessTopologyInterface,
     AmqpClientInterface,
     MachineLockInterface,
