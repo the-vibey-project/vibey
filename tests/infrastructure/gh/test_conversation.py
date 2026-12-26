@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from vibey.infrastructure.gh.models.conversation_config import ConversationConfig
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -598,24 +599,28 @@ def test_recording_counts_the_interaction_and_remembers_the_comment():
 
 def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(Conversation, "fetch_subject", lambda n: subject())
+    reading = StandIn.over(Conversation, fetch_subject=lambda n: subject())
     saved: list = []
-    monkeypatch.setattr(GithubState, "upsert_comment", lambda *a, **k: saved.append(a))
-    state = Conversation.record(7, {"comment_id": 42, "summary": "done"})
+    github = StandIn.over(GithubState, upsert_comment=lambda *a, **k: saved.append(a))
+    state = reading.record(7, {"comment_id": 42, "summary": "done"}, github=github)
     assert state.interactions == 1 and saved
 
     calls: list = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is True
+
+    def answers(args, **kwargs):
+        calls.append(args)
+        return completed()
+
+    assert Conversation.reply(7, "hello", cfg(tmp_path), process=answers) is True
     assert calls[0][:3] == ["gh", "issue", "comment"]
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed(1))
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is False
+    refused = Conversation.reply(7, "hello", cfg(tmp_path), process=lambda args, **k: completed(1))
+    assert refused is False
 
 
 def test_fetch_subject_reads_one_thread(monkeypatch):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(GithubState, "gh_json", lambda *a: subject())
-    assert Conversation.fetch_subject(7)["number"] == 7
+    github = StandIn.over(GithubState, gh_json=lambda *a: subject())
+    assert Conversation.fetch_subject(7, github=github)["number"] == 7
 
 
 # -------------------------------------------------------------------- workflow

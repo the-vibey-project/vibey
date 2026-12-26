@@ -270,7 +270,8 @@ def test_a_payload_with_no_secret_comes_back_unchanged(
 def test_every_secret_in_one_string_is_replaced_and_whitespace_may_be_a_tab() -> None:
     text = "a sk-" + "A" * 16 + " b AKIA" + "B" * 16 + " c Bearer\t" + "c" * 12 + " d"
     assert CredentialRedactor.redact_payload({"t": text}) == {
-        "t": f"a {CredentialShapes.REDACTED} b {CredentialShapes.REDACTED} c {CredentialShapes.REDACTED} d"
+        "t": f"a {CredentialShapes.REDACTED} b {CredentialShapes.REDACTED} c {CredentialShapes.REDACTED} d",
+        "_redactions": [{"path": "/t", "class": "credential-value"}],
     }
 
 
@@ -279,7 +280,11 @@ def test_every_secret_in_one_string_is_replaced_and_whitespace_may_be_a_tab() ->
     value=JSON_TEXT | st.integers() | st.lists(JSON_TEXT, max_size=3),
 )
 def test_a_value_under_a_sensitive_key_is_redacted_whatever_it_is(key: str, value: object) -> None:
-    assert CredentialRedactor.redact_payload({key: value}) == {key: CredentialShapes.REDACTED}
-    assert CredentialRedactor.redact_payload({"outer": {key: value}}) == {
-        "outer": {key: CredentialShapes.REDACTED}
-    }
+    for payload, expected in (
+        ({key: value}, {key: CredentialShapes.REDACTED}),
+        ({"outer": {key: value}}, {"outer": {key: CredentialShapes.REDACTED}}),
+    ):
+        redacted = CredentialRedactor.redact_payload(payload)
+        record = redacted.pop("_redactions")
+        assert redacted == expected
+        assert [entry["class"] for entry in record] == ["credential-key"]

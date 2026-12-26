@@ -33,10 +33,10 @@ async def _bump(conn: asyncpg.Connection, job: UUID, origin: UUID) -> None:
 
 
 async def test_the_named_set_survives_and_an_orphan_leaves_the_lane(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     before = [m for m in MIGRATIONS if m.version <= "0014_job_bump"]
-    await Migrator.apply_migrations(pg_conn, before)
+    await Migrator.apply_migrations(database_url, before)
     pid = await pg_conn.fetchval(
         "INSERT INTO project (name, repo_path, config) VALUES ('m', '/tmp/m', '{}') RETURNING id"
     )
@@ -48,7 +48,7 @@ async def test_the_named_set_survives_and_an_orphan_leaves_the_lane(
     await _bump(pg_conn, b, b)  # b, by name
     await _bump(pg_conn, orphan, UUID(int=1))  # pulled for a job since un-bumped
 
-    await Migrator.apply_migrations(pg_conn, MIGRATIONS)
+    await Migrator.apply_migrations(database_url, MIGRATIONS)
 
     rows = {
         r["id"]: (r["bump_seq"] is not None, r["bump_named"])

@@ -16,6 +16,9 @@ from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.infrastructure.engine.services.events_tail import EventsTail
+from vibey.infrastructure.engine.services.interfaces.events_tail_interface import (
+    EventsTailInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.run_dir_tailer_interface import (
     RunDirTailerInterface,
 )
@@ -36,10 +39,12 @@ class RunDirTailer(RunDirTailerInterface):
         *,
         files: WorktreeFilesInterface,
         events_wait_seconds: float,
+        events_tail: Callable[..., EventsTailInterface] = EventsTail,
     ) -> None:
         self._descriptor = descriptor
         self._files = files
         self._events_wait_seconds = events_wait_seconds
+        self._events_tail = events_tail
 
     async def tail(
         self, run_dir: Path, *, run_id: object, exit_code: Callable[[], int | None]
@@ -59,7 +64,7 @@ class RunDirTailer(RunDirTailerInterface):
             )
             return
 
-        tail = EventsTail(events_path, opener=lambda: files.open_read(events_path))
+        tail = self._events_tail(events_path, opener=lambda: files.open_read(events_path))
         process_exited_without_status_since: float | None = None
         while True:
             try:

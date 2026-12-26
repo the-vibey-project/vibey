@@ -5,13 +5,19 @@ the values they were given, so a test reaches one branch without patching an imp
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from vibey.application.claudeloop.contracts.run_result import RunResult
+from vibey.application.claudeloop.services.doctor_check import DoctorCheck
 from vibey.application.claudeloop.services.run_plan import RunPlan
 from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
+from vibey.domain.claudeloop.models.invalid_session_selector_error import (
+    InvalidSessionSelectorError,
+)
+from vibey.domain.claudeloop.models.session_ref import SessionRef
 from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
 from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
 from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
@@ -92,6 +98,72 @@ class ClaudeloopRunFakes:
 
     def _start_ui_thread(self, target: Callable[[], None]) -> None:
         target()
+
+
+class ClaudeloopResumeFakes(ClaudeloopRunFakes):
+    """`claudeloop resume`: the session lookup, the backend check and the resumed run.
+    `ref`, `resolve_error` and `check_error` script the branches."""
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        result: RunResult | None = None,
+        ref: SessionRef | None = None,
+        resolve_error: InvalidSessionSelectorError | None = None,
+        check_error: Exception | None = None,
+        ui_error: str | None = None,
+    ) -> None:
+        super().__init__(root, result=result, ui_error=ui_error)
+        self._ref = ref
+        self._resolve_error = resolve_error
+        self._check_error = check_error
+        self.resolved: list[str] = []
+        self.checks: list[dict[str, Any]] = []
+        self.resumes: list[str] = []
+
+    def composition(self) -> ClaudeloopComposition:
+        return replace(
+            super().composition(),
+            build_session_catalog=object,
+            resolve_most_recent=self._resolve_most_recent,
+            check_resume_backend=self._check_resume_backend,
+            resume_explicit=self._resume_explicit,
+        )
+
+    def _resolve_most_recent(self, catalog: object, cwd: str) -> SessionRef:
+        self.resolved.append(cwd)
+        if self._resolve_error is not None:
+            raise self._resolve_error
+        assert self._ref is not None, "script `ref` or `resolve_error`"
+        return self._ref
+
+    def _check_resume_backend(self, **kwargs: Any) -> None:
+        self.checks.append(kwargs)
+        if self._check_error is not None:
+            raise self._check_error
+
+    async def _resume_explicit(self, runner: object, *, continue_prompt: str) -> RunResult:
+        self.resumes.append(continue_prompt)
+        return self._result
+
+
+class ScriptedDoctor:
+    """`claudeloop doctor`: answers with `checks` and records what it was asked."""
+
+    def __init__(self, *checks: DoctorCheck) -> None:
+        self._checks = list(checks)
+        self.calls: list[dict[str, Any]] = []
+
+    def composition(self) -> ClaudeloopComposition:
+        return ClaudeloopComposition(
+            build_doctor_environment=object,
+            run_doctor=self._run_doctor,
+        )
+
+    def _run_doctor(self, env: object, **kwargs: Any) -> list[DoctorCheck]:
+        self.calls.append(kwargs)
+        return self._checks
 
 
 class RecordingRunner:
