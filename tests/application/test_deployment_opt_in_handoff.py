@@ -1,20 +1,20 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from tests.application.fakes import FakeJobRepository
-from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
-from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
+from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.queue import InMemoryQueueStore
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.failure import Failure
+from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
-from vibey.application.engine.services.interfaces.human_gate_repository_interface import (
-    HumanGateRepositoryInterface,
-)
 from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
 from vibey.application.engine.services.review_deployment_choice_handler import (
     ReviewDeploymentChoiceHandler,
@@ -36,43 +36,6 @@ class FixedClock(ClockInterface):
         return NOW
 
 
-class FakeReviewDeploymentLedger(PhaseLedgerInterface):
-    def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
-        self._events: list[LedgerEvent] = list(events)
-        self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
-
-    async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return tuple(self._events)
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        self.appended.append((kind, payload))
-        self._events.append(
-            LedgerEvent(
-                event_id=uuid4(),
-                project_id=project_id,
-                cycle=cycle,
-                phase=Phase.REVIEW,
-                seq=len(self._events) + 1,
-                kind=kind,
-                engine_id=EngineId.CLAUDELOOP,
-                job_id=job_id,
-                causation_id=None,
-                correlation_id=uuid4(),
-                provenance=Provenance.TRUSTED,
-                produced_at=NOW,
-                payload=dict(payload),
-                digest="abc",
-            )
-        )
-
-
 class CorruptedDeploymentLedger(PhaseLedgerInterface):
     """Fails to append or returns empty events to simulate ledger write failure."""
 
@@ -88,99 +51,6 @@ class CorruptedDeploymentLedger(PhaseLedgerInterface):
         payload: Mapping[str, object],
     ) -> None:
         pass
-
-
-class FakeGateRepo(HumanGateRepositoryInterface):
-    def __init__(self, answer: dict[str, object] | None = None) -> None:
-        self._answer = answer
-        self.raised: list[HumanGateRequest] = []
-
-    async def raise_gate(
-        self, project_id: UUID, job_id: UUID | None, request: HumanGateRequest
-    ) -> HumanGateRecord:
-        self.raised.append(request)
-        return HumanGateRecord(
-            gate_id=uuid4(),
-            project_id=project_id,
-            job_id=job_id,
-            kind=request.kind,
-            prompt=request.prompt,
-            options=request.options,
-            default_answer=request.default_answer,
-            answer=self._answer,
-            raised_at=NOW,
-            timeout_at=None,
-            answered_at=NOW if self._answer is not None else None,
-            answered_by="tester" if self._answer is not None else None,
-        )
-
-    async def answer(
-        self, gate_id: UUID, *, answer: Mapping[str, object], answered_by: str
-    ) -> HumanGateRecord:
-        self._answer = dict(answer)
-        return HumanGateRecord(
-            gate_id=gate_id,
-            project_id=uuid4(),
-            job_id=uuid4(),
-            kind="choice",
-            prompt="gate",
-            options=(),
-            default_answer=None,
-            answer=self._answer,
-            raised_at=NOW,
-            timeout_at=None,
-            answered_at=NOW,
-            answered_by=answered_by,
-        )
-
-    async def latest_for_job(self, job_id: UUID) -> HumanGateRecord | None:
-        if not self.raised:
-            return None
-        return HumanGateRecord(
-            gate_id=uuid4(),
-            project_id=uuid4(),
-            job_id=job_id,
-            kind="choice",
-            prompt=self.raised[-1].prompt,
-            options=self.raised[-1].options,
-            default_answer=self.raised[-1].default_answer,
-            answer=self._answer,
-            raised_at=NOW,
-            timeout_at=None,
-            answered_at=NOW if self._answer is not None else None,
-            answered_by="tester" if self._answer is not None else None,
-        )
-
-
-class FakeProjectRepo:
-    def __init__(self, project: ProjectRecord) -> None:
-        self.project = project
-        self.transitions: list[tuple[Phase, Phase]] = []
-
-    async def get(self, project_id: UUID) -> ProjectRecord | None:
-        return self.project
-
-    async def transition(
-        self,
-        project_id: UUID,
-        *,
-        expected: Phase,
-        to: Phase,
-        cycle: int | None = None,
-    ) -> ProjectRecord:
-        self.transitions.append((expected, to))
-        self.project = ProjectRecord(
-            project_id=self.project.project_id,
-            name=self.project.name,
-            repo_path=self.project.repo_path,
-            phase=to,
-            cycle=cycle if cycle is not None else self.project.cycle,
-            max_cycles=self.project.max_cycles,
-            config=self.project.config,
-            created_at=self.project.created_at,
-            updated_at=NOW,
-        )
-        return self.project
 
 
 def _make_job(
@@ -210,6 +80,31 @@ def _make_job(
         created_at=NOW,
         updated_at=NOW,
     )
+
+
+def _queue() -> tuple[FakeJobRepository, FakeHumanGateRepository]:
+    """The queue and the gates over one store, so an answered gate re-readies its job."""
+    store = InMemoryQueueStore()
+    return FakeJobRepository(store=store), FakeHumanGateRepository(store=store)
+
+
+async def _park_and_answer(
+    handler: ReviewDeploymentChoiceHandler,
+    jobs: FakeJobRepository,
+    gates: FakeHumanGateRepository,
+    job: JobRecord,
+    choice: str,
+) -> None:
+    """As a worker and a person do it: the job parks on its gate, and the answer wakes it."""
+    jobs.store.jobs[job.id] = job
+    jobs.lease(job.id, owner="worker", lease=timedelta(minutes=1))
+    assert isinstance(await handler.handle(job), Park)
+    assert await jobs.park(job.id, owner="worker")
+    (gate,) = gates.raised
+    await gates.answer(gate.gate_id, answer={"choice": choice}, answered_by="tester")
+    woken = await jobs.get(job.id)
+    assert woken is not None and woken.state is JobState.READY
+    del jobs.store.jobs[job.id]  # so the queue holds only what the handler enqueues
 
 
 def test_can_enqueue_deployment_design_guard() -> None:
@@ -270,10 +165,9 @@ async def test_review_deployment_choice_opt_in_enqueues_deploy_design() -> None:
         created_at=NOW,
         updated_at=NOW,
     )
-    gates = FakeGateRepo(answer={"choice": "deploy"})
-    jobs = FakeJobRepository()
-    ledger = FakeReviewDeploymentLedger()
-    projects = FakeProjectRepo(proj)
+    jobs, gates = _queue()
+    ledger = LedgerViews.review(InMemoryLedgerRepository(None))
+    projects = InMemoryProjectRepository(stored=(proj,))
 
     handler = ReviewDeploymentChoiceHandler(
         ledger=ledger,
@@ -283,7 +177,7 @@ async def test_review_deployment_choice_opt_in_enqueues_deploy_design() -> None:
         clock=FixedClock(),
     )
     job = _make_job(project_id=project_id)
-    await handler.handle(job)  # Park
+    await _park_and_answer(handler, jobs, gates, job, "deploy")
     outcome = await handler.handle(job)  # Process answer
     assert isinstance(outcome, Success)
     assert outcome.result.get("decision") == "opted_in"
@@ -295,7 +189,8 @@ async def test_review_deployment_choice_opt_in_enqueues_deploy_design() -> None:
     assert deploy_job.phase is Phase.DEPLOY
 
     # Transitions project to DEPLOY
-    assert projects.project.phase is Phase.DEPLOY
+    moved = await projects.get(project_id)
+    assert moved is not None and moved.phase is Phase.DEPLOY
 
 
 async def test_review_deployment_choice_opt_in_fails_if_guard_unmet() -> None:
@@ -311,10 +206,9 @@ async def test_review_deployment_choice_opt_in_fails_if_guard_unmet() -> None:
         created_at=NOW,
         updated_at=NOW,
     )
-    gates = FakeGateRepo(answer={"choice": "deploy"})
-    jobs = FakeJobRepository()
+    jobs, gates = _queue()
     ledger = CorruptedDeploymentLedger()
-    projects = FakeProjectRepo(proj)
+    projects = InMemoryProjectRepository(stored=(proj,))
 
     handler = ReviewDeploymentChoiceHandler(
         ledger=ledger,
@@ -324,7 +218,7 @@ async def test_review_deployment_choice_opt_in_fails_if_guard_unmet() -> None:
         clock=FixedClock(),
     )
     job = _make_job(project_id=project_id)
-    await handler.handle(job)
+    await _park_and_answer(handler, jobs, gates, job, "deploy")
     outcome = await handler.handle(job)
     assert isinstance(outcome, Failure)
     assert outcome.failure_class == FailureClass.VIBEY

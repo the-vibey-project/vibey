@@ -11,10 +11,11 @@ import pytest
 
 from tests.application.test_review_deployment_choice import (
     NOW,
-    FakeProjectRepo,
-    FakeReviewDeploymentLedger,
     _make_job,
 )
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -146,14 +147,14 @@ def _build(
         created_at=datetime(2026, 8, 1, tzinfo=UTC),
         updated_at=datetime(2026, 8, 1, tzinfo=UTC),
     )
-    projects = FakeProjectRepo(project)
-    ledger = FakeReviewDeploymentLedger()
+    projects = InMemoryProjectRepository(stored=(project,))
+    ledger = InMemoryLedgerRepository(None)
     gates = _Gates()
     pub = publisher or _Publisher()
     handler = ReviewPublishHandler(
-        ledger=ledger,
+        ledger=LedgerViews.review(ledger),
         gates=gates,  # type: ignore[arg-type]
-        projects=projects,  # type: ignore[arg-type]
+        projects=projects,
         specs=_Specs(spec if spec is not None else _spec()),  # type: ignore[arg-type]
         publisher=pub,
     )
@@ -161,33 +162,20 @@ def _build(
     return handler, job, projects, ledger, gates, pub
 
 
-def _kinds(ledger: FakeReviewDeploymentLedger) -> list[EventKind]:
-    return [kind for kind, _ in ledger.appended]
+def _kinds(ledger: InMemoryLedgerRepository) -> list[EventKind]:
+    return [event.kind for event in ledger.events]
+
+
+async def _phase(projects: InMemoryProjectRepository) -> Phase:
+    (record,) = await projects.list_all()
+    return record.phase
 
 
 async def test_a_job_of_another_kind_or_for_a_vanished_project_fails_plainly() -> None:
-    handler, job, projects, *_ = _build({"publish": {"mode": "auto"}})
+    handler, job, *_ = _build({"publish": {"mode": "auto"}})
 
     wrong = await handler.handle(_make_job(project_id=job.project_id, kind="review.collect"))
-    projects.project = None  # type: ignore[assignment]
-
-    class _Gone(FakeProjectRepo):
-        async def get(self, project_id: UUID) -> ProjectRecord | None:
-            return None
-
-    handler._projects = _Gone(
-        ProjectRecord(  # type: ignore[assignment]
-            project_id=job.project_id,
-            name="x",
-            repo_path=Path("."),
-            phase=Phase.REVIEW,
-            cycle=1,
-            max_cycles=1,
-            config={},
-            created_at=NOW,
-            updated_at=NOW,
-        )
-    )
+    handler._projects = InMemoryProjectRepository()  # the project's row is gone
     gone = await handler.handle(job)
 
     assert isinstance(wrong, Failure) and "expected review.publish job" in wrong.detail
@@ -210,7 +198,7 @@ async def test_with_publishing_off_a_stray_job_finishes_the_project_and_publishe
 
     assert outcome == Success({"published": False, "reason": "publishing is off"})
     assert _kinds(ledger) == [EventKind.PUBLISH_SKIPPED]
-    assert projects.transitions == [(Phase.REVIEW, Phase.DONE)]
+    assert await _phase(projects) is Phase.DONE
     assert publisher.inspected == [] and publisher.published == [] and gates.records == []
 
 
@@ -225,7 +213,7 @@ async def test_a_publisher_that_is_not_ready_parks_on_a_gate_that_retries_when_a
     assert outcome.request.kind == "engine_misconfigured"
     assert "gh is not logged in" in outcome.request.prompt
     assert "answer anything to retry" in outcome.request.prompt
-    assert publisher.published == [] and projects.transitions == [] and _kinds(ledger) == []
+    assert publisher.published == [] and projects.transition_drafts == [] and _kinds(ledger) == []
 
 
 async def test_a_branch_that_does_not_exist_fails_with_what_the_publisher_said() -> None:
@@ -253,10 +241,10 @@ async def test_auto_mode_publishes_the_proposal_without_asking_and_then_finishes
     assert repo == Path("/work/demo") and branch.endswith("/integration") and remote == "origin"
     assert gates.records == []
     assert _kinds(ledger) == [EventKind.PUBLISH_COMPLETED]
-    payload = ledger.appended[0][1]
+    payload = ledger.events[0].payload
     assert payload["kind"] == "pull_request" and payload["draft"] is True
     assert payload["visibility"] == "private" and payload["url"].endswith("/pull/7")
-    assert projects.transitions == [(Phase.REVIEW, Phase.DONE)]
+    assert await _phase(projects) is Phase.DONE
 
 
 async def test_a_project_with_no_remote_gets_a_new_private_repository_by_default() -> None:
@@ -291,7 +279,7 @@ async def test_a_publish_that_fails_leaves_the_project_unfinished_and_says_why()
 
     assert isinstance(outcome, Failure)
     assert outcome.detail == "publishing failed: push rejected"
-    assert projects.transitions == [] and _kinds(ledger) == []
+    assert projects.transition_drafts == [] and _kinds(ledger) == []
 
 
 async def test_interview_mode_asks_first_showing_exactly_what_would_happen() -> None:
@@ -307,7 +295,7 @@ async def test_interview_mode_asks_first_showing_exactly_what_would_happen() -> 
     assert "open a draft pull request into develop" in request.prompt
     assert "Title: feat: Ship the thing" in request.prompt
     assert len(gates.records) == 1
-    assert publisher.published == [] and projects.transitions == [] and _kinds(ledger) == []
+    assert publisher.published == [] and projects.transition_drafts == [] and _kinds(ledger) == []
 
 
 async def test_an_unanswered_interview_keeps_waiting_without_raising_another_gate() -> None:
@@ -336,7 +324,7 @@ async def test_accepting_the_defaults_publishes_what_was_shown(answer: dict[str,
     (plan,) = publisher.published
     assert plan.title == "feat: Ship the thing" and plan.draft is True
     assert _kinds(ledger) == [EventKind.PUBLISH_COMPLETED]
-    assert projects.transitions == [(Phase.REVIEW, Phase.DONE)]
+    assert await _phase(projects) is Phase.DONE
 
 
 async def test_a_custom_answer_changes_only_what_it_names() -> None:
@@ -359,7 +347,7 @@ async def test_skipping_finishes_the_project_locally_and_publishes_nothing() -> 
 
     assert outcome == Success({"published": False, "reason": "the operator chose not to publish"})
     assert _kinds(ledger) == [EventKind.PUBLISH_SKIPPED]
-    assert projects.transitions == [(Phase.REVIEW, Phase.DONE)] and publisher.published == []
+    assert await _phase(projects) is Phase.DONE and publisher.published == []
 
 
 async def test_an_answer_that_cannot_be_used_asks_again_and_names_the_problem() -> None:
@@ -374,7 +362,7 @@ async def test_an_answer_that_cannot_be_used_asks_again_and_names_the_problem() 
         "Your answer could not be used: base must be a plain name"
     )
     assert "accept_defaults publishes exactly that" in outcome.request.prompt
-    assert publisher.published == [] and projects.transitions == []
+    assert publisher.published == [] and projects.transition_drafts == []
 
 
 async def test_a_spec_that_is_gone_still_gives_a_usable_proposal() -> None:
