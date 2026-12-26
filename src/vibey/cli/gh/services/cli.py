@@ -58,7 +58,6 @@ from vibey.infrastructure.gh.services.interfaces.revision_reader_interface impor
     RevisionReaderInterface,
 )
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
-from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
 from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
 from vibey.infrastructure.gh.services.pin_actions import PinActions
@@ -635,20 +634,21 @@ class Cli(CliInterface):
 
     @staticmethod
     def _issue_triage(args: argparse.Namespace) -> int:
+        issue_triage = args.services.issue_triage
         try:
             # Every triage call is a read or a label edit, safe to repeat, so a transient forge
             # failure is asked again (`[forge_retry]`) instead of failing the hourly sweep.
             transport = GhTransport(retry=GhRetry(InfrastructureGhConfig.load_config().forge_retry))
             if args.action == "sweep":
-                items = IssueTriage.triage(transport=transport)
-                print(IssueTriage.summary(items), end="")
+                items = issue_triage.triage(transport=transport)
+                print(issue_triage.summary(items), end="")
             elif args.action in {"bump", "unbump"}:
-                IssueTriage.set_bump(args.issue, args.action == "bump", transport=transport)
+                issue_triage.set_bump(args.issue, args.action == "bump", transport=transport)
                 print(
                     f"vibey-gh: {'bumped' if args.action == 'bump' else 'unbumped'} issue #{args.issue}"
                 )
             elif args.action == "ensure-labels":
-                IssueTriage.ensure_labels(transport)
+                issue_triage.ensure_labels(transport)
                 print("vibey-gh: issue triage labels are ready")
             else:  # pragma: no cover
                 raise ValueError(f"unknown action: {args.action}")
