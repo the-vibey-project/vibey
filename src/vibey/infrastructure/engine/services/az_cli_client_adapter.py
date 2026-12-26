@@ -12,12 +12,14 @@ from vibey.application.engine.models.azure_resource_status import AzureResourceS
 from vibey.application.engine.models.scope_provider_mismatch_error import (
     ScopeProviderMismatchError,
 )
+from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
 from vibey.infrastructure.engine.models.az_cli_error import AzCliError
 from vibey.infrastructure.engine.models.mutation_not_authorized import MutationNotAuthorized
 from vibey.infrastructure.engine.services.az_cli_subprocess_executor import AzCliSubprocessExecutor
+from vibey.infrastructure.engine.services.iac_validator import IacValidator
 from vibey.infrastructure.engine.services.interfaces.az_cli_client_adapter_interface import (
     AzCliClientAdapterInterface,
 )
@@ -122,27 +124,7 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
         )
 
         template = UnsupportedTopology.render_template(spec, image=self._image)
-        with tempfile.NamedTemporaryFile(
-            "w", suffix=".json", prefix="vibey-arm-", delete=False
-        ) as handle:
-            json.dump(template, handle)
-            template_path = Path(handle.name)
-        try:
-            deployment = await self._az_json(
-                "deployment",
-                "group",
-                "create",
-                "--resource-group",
-                scope.resource_group,
-                "--subscription",
-                scope.subscription_id,
-                "--name",
-                f"vibey-{spec.spec_id[:40]}",
-                "--template-file",
-                str(template_path),
-            )
-        finally:
-            template_path.unlink(missing_ok=True)
+        deployment = await self._deployment_group(spec, template, "create")
 
         properties = deployment.get("properties", {}) if isinstance(deployment, dict) else {}
         return AzureExecutionResult(
@@ -151,6 +133,64 @@ class AzCliClientAdapter(AzCliClientAdapterInterface):
             outputs=properties.get("outputs", {}) or {},
             applied_at=datetime.now(UTC),
         )
+
+    async def preview_plan(self, spec: DeploymentSpec) -> tuple[NormalizedResourceChange, ...]:
+        """What `execute_plan` would change, by ARM what-if. It creates nothing: what-if fails
+        on a resource group that does not exist, so a first deploy is every rendered resource
+        as a create, normalized by the same `IacValidator`."""
+        self._require_provider(spec.target_scope)
+        template = UnsupportedTopology.render_template(spec, image=self._image)
+        scope = spec.target_scope
+        exists = await self._az_json(
+            "group",
+            "exists",
+            "--name",
+            scope.resource_group,
+            "--subscription",
+            scope.subscription_id,
+        )
+        if exists is not True:
+            group = f"/subscriptions/{scope.subscription_id}/resourceGroups/{scope.resource_group}"
+            answer: Any = {
+                "changes": [
+                    {
+                        "resourceId": f"{group}/providers/{resource['type']}/{resource['name']}",
+                        "changeType": "Create",
+                    }
+                    for resource in template["resources"]
+                ]
+            }
+        else:
+            answer = await self._deployment_group(spec, template, "what-if", "--no-pretty-print")
+        changes = IacValidator().normalize_arm_what_if(answer if isinstance(answer, dict) else {})
+        return tuple(changes)
+
+    async def _deployment_group(
+        self, spec: DeploymentSpec, template: dict[str, Any], verb: str, *flags: str
+    ) -> Any:
+        """`az deployment group VERB` on the template, written to a file that is always removed."""
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", prefix="vibey-arm-", delete=False
+        ) as handle:
+            json.dump(template, handle)
+            template_path = Path(handle.name)
+        try:
+            return await self._az_json(
+                "deployment",
+                "group",
+                verb,
+                "--resource-group",
+                spec.target_scope.resource_group,
+                "--subscription",
+                spec.target_scope.subscription_id,
+                "--name",
+                f"vibey-{spec.spec_id[:40]}",
+                "--template-file",
+                str(template_path),
+                *flags,
+            )
+        finally:
+            template_path.unlink(missing_ok=True)
 
     async def get_resource_status(
         self, scope: AzureTargetScope, resource_id: str

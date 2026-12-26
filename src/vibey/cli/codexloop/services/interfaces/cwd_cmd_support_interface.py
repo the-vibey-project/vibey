@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class CwdCmdSupportInterface(Protocol):
     @staticmethod
-    def cwd_cmd(path: str = ..., run_id: str | None = ...) -> None:
+    def cwd_cmd(ctx: Any, path: str = ..., run_id: str | None = ...) -> None:
         """Queue a cwd change for the next control boundary."""
         ...
