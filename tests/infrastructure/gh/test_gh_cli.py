@@ -21,6 +21,7 @@ from vibey.infrastructure.gh.models.fallback_pin import FallbackPin
 from vibey.infrastructure.gh.models.issue_automation_evaluation import IssueAutomationEvaluation
 from vibey.infrastructure.gh.models.issue_state import IssueState
 from vibey.infrastructure.gh.models.pr_automation_evaluation import PrAutomationEvaluation
+from vibey.infrastructure.gh.repositories.measurement_log import MeasurementLog
 from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
@@ -1321,3 +1322,17 @@ def test_install_says_when_it_could_not_list_secrets(repo, capsys):
         "(gh secret list --json name: no scripted answer); skipping secret/permission checks\n"
     )
     assert notice in capsys.readouterr().out
+
+
+def test_main_measures_a_delivery_command(repo, capsys, monkeypatch, tmp_path):
+    log = tmp_path / "measured.jsonl"
+    monkeypatch.setenv("VIBEY_MEASURE_LOG", str(log))
+
+    # The fake `gh` answers nothing, so the train fails; a failure is measured like a success.
+    with pytest.raises(RuntimeError, match="no scripted answer"):
+        Cli.main(["merge-train"])
+    assert Cli.main(["version", "--dev", "1"]) == 0
+
+    (record,) = MeasurementLog().read(log)
+    assert record["payload"]["subject"] == {"kind": "lane", "name": "vibey-gh.merge-train"}
+    assert record["payload"]["outcome"] == "failed"
