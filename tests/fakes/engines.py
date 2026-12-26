@@ -224,3 +224,17 @@ class RecordingModelTurns:
         if failure is not None:
             raise failure
         self.ends.append(end)
+
+
+class FixedEvidenceWeights:
+    """Answers with the factors it was given, and records each question."""
+
+    def __init__(self, factors: Mapping[EngineId, float] | None = None) -> None:
+        self._factors = dict(factors or {})
+        self.asked: list[tuple[UUID, tuple[EngineId, ...]]] = []
+
+    async def factors(
+        self, project_id: UUID, engines: Sequence[EngineId]
+    ) -> Mapping[EngineId, float]:
+        self.asked.append((project_id, tuple(engines)))
+        return {engine: self._factors.get(engine, 1.0) for engine in engines}
