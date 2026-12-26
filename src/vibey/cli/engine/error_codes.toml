@@ -964,3 +964,10 @@ class = "vibey.domain.engine.models.malformed_measurement.MalformedMeasurement"
 title = "A measurement record cannot be read"
 cause = "A measurement payload is missing a field or carries one of the wrong type. The message names the field."
 fix = "Correct the record the message names, or write it again with the vibey that produced it."
+
+[[error]]
+code = "E0123"
+class = "vibey.infrastructure.engine.models.append_only_violation.AppendOnlyViolation"
+title = "Something tried to rewrite the ledger"
+cause = "A statement sent through the ORM seam would update or delete a row of an append-only table. Nothing was sent to the database."
+fix = "Record the correction as a new event. If vibey itself raised this, it is a defect: report it with the message."
