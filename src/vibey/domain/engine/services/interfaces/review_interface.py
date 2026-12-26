@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.domain.engine.models.ambiguity import Ambiguity
     from vibey.domain.engine.models.deltas_report import DeltasReport
     from vibey.domain.engine.models.finding_ref import FindingRef
     from vibey.domain.engine.models.severity import Severity
@@ -36,6 +38,19 @@ class ReviewInterface(Protocol):
         *, spec: Any = ..., summary: str = ..., work_items: Sequence[str] = ...
     ) -> str:
         """Renders walkthrough.md narrating changes by intent."""
+        ...
+
+    @staticmethod
+    def automated_finding_id(
+        *,
+        category: str,
+        text: str,
+        severity: Severity,
+        ambiguity: Ambiguity,
+        resolved: AbstractSet[str],
+        supplied: str | None = ...,
+    ) -> str:
+        """The content-keyed id of an automated finding, skipping ids already resolved."""
         ...
 
     @staticmethod

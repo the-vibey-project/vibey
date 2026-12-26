@@ -1120,6 +1120,11 @@ CASES = (
         build=_deployment_choice(None),
     ),
     ReplayCase(
+        name="an automated review raises each finding once",
+        kind="review_demo",
+        build=_review_demo(reviewer=True),
+    ),
+    ReplayCase(
         name="declining deployment finishes the project locally",
         kind="review_deployment_choice",
         build=_deployment_choice({"choice": "local_only"}),
@@ -1170,151 +1175,6 @@ CASES = (
 async def test_a_redelivered_job_leaves_what_one_delivery_left(
     case: ReplayCase, tmp_path: Path
 ) -> None:
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
-# Findings: replays that do NOT leave what one delivery left. Each is a strict xfail naming
-# the finding, so a fix has to remove the mark in the same change (an unexpected pass fails),
-# and none is normalised away in the cases above.
-#
-# F-8-1 (#1888): a handler that moves the project's phase makes a compare-and-set, and the real
-# repository raises ValueError when the project is no longer in the expected phase. After a
-# complete delivery (a worker that died between the transition and the ack, or a lease that
-# lapsed under a slow handler) the redelivery therefore raises at the transition instead of
-# finishing, and the job fails although its work is done. build_integrate suppresses exactly
-# this ValueError for that reason (``_maybe_enter_review``); these handlers do not.
-#
-# F-8-2 (#1889): review.demo with an automated reviewer is a fresh scan on every delivery. It
-# supersedes the earlier scan's findings and raises the same findings again under new ids
-# (the production runner sets no finding id, so each is minted from a uuid4), so a redelivery
-# leaves a RESOLVED twin of every automated finding in the ledger and in deltas.md. The OPEN
-# set is the same; the record the reviewer reads is not. Minting a stable id is NOT the fix: a
-# FindingRaised after its own FindingResolved reads as resolved (projections.build_deltas), so
-# a stable id would make the supersede hide the live finding.
-#
-# (F-8-3, fixed here: review.collect minting a requested change's finding id from a fresh uuid4 so that a
-# redelivery raised every change a second time, is fixed: its case is in CASES.)
-def _known(
-    finding: str,
-    issue: str,
-    build: Callable[[Path], ReplayRig],
-    raises: type[Exception],
-    name: str,
-) -> Any:
-    return pytest.param(
-        build,
-        id=name,
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=raises,
-            reason=f"{finding} {issue}: {_ISSUES[issue]} (see the note above KNOWN_FINDINGS)",
-        ),
-    )
-
-
-_ISSUES = {
-    "#1888": "phase compare-and-set raises on redelivery",
-    "#1889": "review.demo rescan re-raises findings under new ids",
-}
-
-KNOWN_FINDINGS = (
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_acceptance(answered=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_acceptance",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=False, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (verified)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (failed)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "deploy"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (deploy)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "local_only"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (local)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_publish("auto", None, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_publish",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_triage(findings=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_triage",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("approve", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (approve)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_deploy_design", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_deploy_design)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("retry_deploy_execute", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (retry_deploy_execute)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("abort", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (abort)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_code_fix", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_code_fix)",
-    ),
-    _known(
-        "F-8-2",
-        "#1889",
-        _review_demo(reviewer=True),
-        AssertionError,
-        "F-8-2 review_demo (automated review)",
-    ),
-)
-
-
-@pytest.mark.parametrize("build", KNOWN_FINDINGS)
-async def test_a_known_finding(build: Callable[[Path], ReplayRig], tmp_path: Path) -> None:
-    case = ReplayCase(name="a known finding", kind="finding", build=build)
     await assert_replay_is_idempotent(case, tmp_path)
 
 

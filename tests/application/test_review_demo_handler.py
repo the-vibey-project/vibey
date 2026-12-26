@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -15,6 +16,7 @@ from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.automated_finding import AutomatedFinding
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -30,7 +32,9 @@ from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
+from vibey.domain.engine.models.severity import Severity
 from vibey.domain.engine.services.design_spec import DesignSpec
+from vibey.domain.engine.services.projections import Projections
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
 
@@ -272,6 +276,72 @@ async def test_fresh_scan_supersedes_stale_automated_findings(
     ]
     assert [p["finding_id"] for p in resolutions] == ["f_code_1_stale111"]
     assert "superseded" in str(resolutions[0]["resolution"])
+
+
+def _demo_handler(
+    ledger: InMemoryLedgerRepository,
+    artifacts: InMemoryReviewArtifactWriter,
+    reviewer: ScriptedAutomatedReviewRunner,
+) -> ReviewDemoHandler:
+    spec = DesignSpec(
+        objective="x",
+        constraints=(),
+        non_goals=(),
+        criteria=(),
+        nfrs=(),
+        walking_skeleton="ws",
+    )
+    return ReviewDemoHandler(
+        specs=_specs(spec),
+        ledger=LedgerViews.review(ledger),
+        artifacts=artifacts,
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        automated_reviewer=reviewer,
+    )
+
+
+SECRET = AutomatedFinding(category="security", text="a secret in the diff", severity=Severity.HIGH)
+
+
+async def test_a_refound_finding_stays_open_under_its_own_id(
+    artifacts: InMemoryReviewArtifactWriter,
+) -> None:
+    """#1889: a second scan that finds the same thing must not leave a RESOLVED twin. Two
+    identical findings in one scan are one finding."""
+    ledger = InMemoryLedgerRepository(None)
+    reviewer = ScriptedAutomatedReviewRunner(default=(SECRET, SECRET))
+    handler = _demo_handler(ledger, artifacts, reviewer)
+    job = _make_job()
+
+    await handler.handle(job)
+    await handler.handle(job)
+
+    findings = Projections.build_deltas(ledger.events).findings
+    assert [(f.text, f.resolved) for f in findings] == [("a secret in the diff", False)]
+    kinds = [event.kind for event in ledger.events]
+    assert kinds.count(EventKind.FINDING_RAISED) == 1
+    assert EventKind.FINDING_RESOLVED not in kinds
+
+
+@pytest.mark.parametrize("supplied", [None, "f_runner_named"])
+async def test_a_finding_found_again_after_it_was_resolved_is_open(
+    artifacts: InMemoryReviewArtifactWriter, supplied: str | None
+) -> None:
+    """A resolved id stays resolved in the projection, so a recurrence takes a new one."""
+    ledger = InMemoryLedgerRepository(None)
+    found = (replace(SECRET, finding_id=supplied),)
+    job = _make_job()
+
+    for scan in (found, (), found, (), found, found):
+        reviewer = ScriptedAutomatedReviewRunner(default=scan)
+        await _demo_handler(ledger, artifacts, reviewer).handle(job)
+
+    findings = Projections.build_deltas(ledger.events).findings
+    assert [f.resolved for f in findings] == [True, True, False]
+    ids = [f.finding_id for f in findings]
+    assert ids[1:] == [f"{ids[0]}_2", f"{ids[0]}_3"]
+    assert supplied is None or ids[0] == supplied
 
 
 def _gate_results_event(
