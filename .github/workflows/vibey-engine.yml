@@ -145,6 +145,90 @@ jobs:
             gh issue create --title "${title}" --label release-health --body "${body}"
           fi
 
+  superseded-testpypi:
+    name: Report releases superseded on TestPyPI
+    needs: [build, testpypi]
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The publish has already happened. A failed report shows red here and must not fail
+    # `Release`, whose success the tag, the GitHub Release and the documentation follow.
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12" }
+
+      - name: Install the tree's own vibey-gh
+        run: |
+          set -euo pipefail
+          # Parsed as TOML, scoped to [install], exactly as the develop build above: a
+          # regex would miss a single-quoted value or match a same-named key elsewhere.
+          self=$(python - <<'PY'
+          import pathlib
+          import tomllib
+          from pathlib import PurePosixPath
+
+          try:
+              data = tomllib.loads(pathlib.Path(".vibey-gh.toml").read_text(encoding="utf-8"))
+              install = data.get("install", {})
+              value = install.get("self_source", "") if isinstance(install, dict) else ""
+              path = PurePosixPath(value) if isinstance(value, str) else PurePosixPath()
+              if value and not path.is_absolute() and ".." not in path.parts and not value.startswith("~"):
+                  print(path.as_posix())
+          except (OSError, tomllib.TOMLDecodeError):
+              pass
+          PY
+          )
+          grep -qE '^name = "vibey-engine"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
+          if [ -n "$self" ]; then
+            python -m pip install --quiet -e "$self"
+          else
+            # `vibey-engine`, not `vibey-gh`: `vibey_gh` ships inside the engine's package
+            # (ADR-0037, ADR-0069). Unpinned because this branch is hand-written rather
+            # than rendered -- a version here would be a number nobody re-renders, and
+            # this repository takes the branch above in any case.
+            python -m pip install --quiet vibey-engine
+          fi
+
+      - name: Report superseded releases
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BEFORE}" ]; then
+            echo "::warning::no pushed range (a dispatched run), so Article V.4 is not evaluated; check it by hand"
+          fi
+          vibey-gh report-superseded --index testpypi --project vibey-engine \
+            --version "${VERSION}" --governance-since "${BEFORE}" --checklist-out yank.md
+
+      - name: Open the Article V.4 yank checklist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          INDEX_LABEL: TestPyPI
+        run: |
+          set -euo pipefail
+          if [ -s yank.md ] && grep -q 'Article V.4' yank.md; then
+            title="Article V.4: yank every release superseded by ${VERSION} on ${INDEX_LABEL}"
+            existing="$(gh issue list --state all --search "\"${title}\" in:title" \
+              --json number,title --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+            if [ -z "${existing}" ]; then
+              gh label create article-v4-yank --color B60205 \
+                --description "Constitution V.4: yank superseded releases" --force
+              gh issue create --title "${title}" --body-file yank.md --label article-v4-yank
+            fi
+          fi
+
   verify-testpypi:
     name: Verify the TestPyPI artifact
     needs: [build, testpypi]
@@ -211,6 +295,90 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           skip-existing: true
+
+  superseded-pypi:
+    name: Report releases superseded on PyPI
+    needs: [build, pypi]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The publish has already happened. A failed report shows red here and must not fail
+    # `Release`, whose success the tag, the GitHub Release and the documentation follow.
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with: { python-version: "3.12" }
+
+      - name: Install the tree's own vibey-gh
+        run: |
+          set -euo pipefail
+          # Parsed as TOML, scoped to [install], exactly as the develop build above: a
+          # regex would miss a single-quoted value or match a same-named key elsewhere.
+          self=$(python - <<'PY'
+          import pathlib
+          import tomllib
+          from pathlib import PurePosixPath
+
+          try:
+              data = tomllib.loads(pathlib.Path(".vibey-gh.toml").read_text(encoding="utf-8"))
+              install = data.get("install", {})
+              value = install.get("self_source", "") if isinstance(install, dict) else ""
+              path = PurePosixPath(value) if isinstance(value, str) else PurePosixPath()
+              if value and not path.is_absolute() and ".." not in path.parts and not value.startswith("~"):
+                  print(path.as_posix())
+          except (OSError, tomllib.TOMLDecodeError):
+              pass
+          PY
+          )
+          grep -qE '^name = "vibey-engine"' "${self:-.}/pyproject.toml" 2>/dev/null || self=""
+          if [ -n "$self" ]; then
+            python -m pip install --quiet -e "$self"
+          else
+            # `vibey-engine`, not `vibey-gh`: `vibey_gh` ships inside the engine's package
+            # (ADR-0037, ADR-0069). Unpinned because this branch is hand-written rather
+            # than rendered -- a version here would be a number nobody re-renders, and
+            # this repository takes the branch above in any case.
+            python -m pip install --quiet vibey-engine
+          fi
+
+      - name: Report superseded releases
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BEFORE}" ]; then
+            echo "::warning::no pushed range (a dispatched run), so Article V.4 is not evaluated; check it by hand"
+          fi
+          vibey-gh report-superseded --index pypi --project vibey-engine \
+            --version "${VERSION}" --governance-since "${BEFORE}" --checklist-out yank.md
+
+      - name: Open the Article V.4 yank checklist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          INDEX_LABEL: PyPI
+        run: |
+          set -euo pipefail
+          if [ -s yank.md ] && grep -q 'Article V.4' yank.md; then
+            title="Article V.4: yank every release superseded by ${VERSION} on ${INDEX_LABEL}"
+            existing="$(gh issue list --state all --search "\"${title}\" in:title" \
+              --json number,title --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+            if [ -z "${existing}" ]; then
+              gh label create article-v4-yank --color B60205 \
+                --description "Constitution V.4: yank superseded releases" --force
+              gh issue create --title "${title}" --body-file yank.md --label article-v4-yank
+            fi
+          fi
 
   realign:
     name: Realign develop with main
