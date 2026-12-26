@@ -265,3 +265,8 @@ class ForgeAdapterInterface(Protocol):
         """What this identity may do to `branch`, and a problem. `(None, "")` when the forge
         says the branch does not exist."""
         ...
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        """The scopes the calling token holds, and a problem. `(None, "")` when the forge
+        answered but the token publishes no scope list (a fine-grained or app token)."""
+        ...

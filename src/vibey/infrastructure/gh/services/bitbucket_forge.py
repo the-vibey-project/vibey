@@ -513,6 +513,10 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
         )
         return None, NotSupported(ForgeKind.BITBUCKET, "branch_access", reason).problem
 
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        reason = "vibey-gh reads no scope list from a Bitbucket token"
+        return None, NotSupported(ForgeKind.BITBUCKET, "token_scopes", reason).problem
+
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         return False, self._no_branch_rules()
 
