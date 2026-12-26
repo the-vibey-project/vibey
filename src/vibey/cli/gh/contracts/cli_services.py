@@ -29,6 +29,9 @@ from vibey.infrastructure.gh.services.interfaces.lane_readiness_interface import
 from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
     ProfileDriftInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.sabbath_guard_interface import (
+    SabbathGuardInterface,
+)
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
@@ -43,6 +46,7 @@ from vibey.infrastructure.gh.services.release_result import ReleaseResult
 from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
 from vibey.infrastructure.gh.services.revision_reader import RevisionReader
 from vibey.infrastructure.gh.services.ruleset_drift import RulesetDrift
+from vibey.infrastructure.gh.services.sabbath_guard import SabbathGuard
 from vibey.infrastructure.gh.services.skip_marker_guard import SkipMarkerGuard
 from vibey.infrastructure.gh.services.slot_commands import SlotCommands
 from vibey.infrastructure.gh.services.sovereign import Sovereign
@@ -74,6 +78,10 @@ class CliServices:
     release_result: type[ReleaseResult] = ReleaseResult
     # None reads the process's own standard input.
     stdin: TextIO | None = None
+    # None is this host's own guard, built from the configuration.
+    sabbath_guard: Callable[[GhConfig], SabbathGuardInterface] | None = None
+    # Re-fires the workflows a Sabbath window held.
+    resume_dispatch: Callable[..., list[str]] = SabbathGuard.resume_dispatch
     # None is the command line's own reading of the declared runner and model.
     lane_readiness: Callable[[GhConfig], LaneReadinessInterface] | None = None
     advisory_gate: type[AdvisoryGate] = AdvisoryGate

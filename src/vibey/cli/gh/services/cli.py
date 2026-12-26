@@ -389,6 +389,12 @@ class Cli(CliInterface):
         return SabbathGuard(cfg.sabbath, home=Path.home())
 
     @staticmethod
+    def _guard(args: argparse.Namespace, cfg: GhConfig) -> SabbathGuardInterface:
+        """The guard the services hand in, else this host's own."""
+        build = args.services.sabbath_guard or Cli._sabbath_guard
+        return build(cfg)
+
+    @staticmethod
     def _sabbath_lanes(cfg: GhConfig) -> SabbathLanesInterface:
         from vibey.infrastructure.gh.services.sabbath_lanes import SabbathLanes
 
@@ -396,16 +402,20 @@ class Cli(CliInterface):
         return SabbathLanes(Path(os.path.expanduser(declared)))
 
     @staticmethod
-    def _sabbath_resume(cfg: GhConfig, cwd: str | None, *, ended: bool) -> list[str]:
+    def _sabbath_resume(
+        cfg: GhConfig,
+        cwd: str | None,
+        *,
+        ended: bool,
+        dispatch: Callable[..., list[str]],
+    ) -> list[str]:
         """What the heartbeat re-arms outside the window. `ended` marks the first beat after
         one: that beat writes the SabbathEnded line and re-fires the held workflows."""
-        from vibey.infrastructure.gh.services.sabbath_guard import SabbathGuard
-
         lines: list[str] = []
         if ended:
             lines.append("SabbathEnded: the window has closed; re-arming what it held")
             if cfg.sabbath.resume_dispatch:
-                lines += SabbathGuard.resume_dispatch(cfg, cwd=cwd)
+                lines += dispatch(cfg, cwd=cwd)
         resumed: list[str] = Cli._sabbath_lanes(cfg).resume()
         return lines + resumed
 
@@ -414,7 +424,7 @@ class Cli(CliInterface):
         """`vibey-gh sabbath status|register-lane|resume` (sub-doctrine 8.i)."""
         cfg = InfrastructureGhConfig.load_config()
         if args.action == "status":
-            for line in Cli._sabbath_guard(cfg).describe():
+            for line in Cli._guard(args, cfg).describe():
                 print(line)
             for name, command, _cwd in Cli._sabbath_lanes(cfg).pending():
                 print(f"paused lane: {name}: {' '.join(command) or '(unreadable)'}")
@@ -429,10 +439,12 @@ class Cli(CliInterface):
             path = Cli._sabbath_lanes(cfg).register(args.name, args.resume_command, args.cwd)
             print(f"vibey-gh sabbath: lane {args.name} paused; resumes at sundown ({path})")
             return 0
-        if Cli._sabbath_guard(cfg).hold() is not None:
+        if Cli._guard(args, cfg).hold() is not None:
             print("vibey-gh sabbath: still resting; nothing resumes until the window closes")
             return 0
-        for line in Cli._sabbath_resume(cfg, None, ended=args.dispatch):
+        for line in Cli._sabbath_resume(
+            cfg, None, ended=args.dispatch, dispatch=args.services.resume_dispatch
+        ):
             print(f"vibey-gh sabbath: {line}")
         return 0
 
@@ -440,7 +452,7 @@ class Cli(CliInterface):
     def _held_for_the_sabbath(args: argparse.Namespace, cfg: GhConfig) -> bool:
         """Sub-doctrine 8.i: stand down, visibly. A held run prints the hold, writes it to the
         job summary and returns 0 -- paused, not failed, not silently skipped (10.f)."""
-        held = Cli._sabbath_guard(cfg).hold()
+        held = Cli._guard(args, cfg).hold()
         if held is None:
             return False
         print(f"vibey-gh: {held.report()}")
@@ -1182,7 +1194,7 @@ class Cli(CliInterface):
 
         cfg = InfrastructureGhConfig.load_config()
         fallback = cfg.pr_automation.fallback
-        held = Cli._sabbath_guard(cfg).hold()
+        held = Cli._guard(args, cfg).hold()
         if args.beat:
             from vibey.infrastructure.gh.services.beat_record import BeatRecord
 
@@ -1204,7 +1216,10 @@ class Cli(CliInterface):
             # Re-arm what the window held: the workflows once, on the first beat after it; the
             # paused lanes on every beat until each one's resume has succeeded.
             for line in Cli._sabbath_resume(
-                cfg, None if clone is None else str(clone), ended=ended
+                cfg,
+                None if clone is None else str(clone),
+                ended=ended,
+                dispatch=args.services.resume_dispatch,
             ):
                 print(f"vibey-gh sabbath: {line}")
             if clone is None:

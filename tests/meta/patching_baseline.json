@@ -279,11 +279,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/domain/gh/test_sabbath.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/domain/test_config.py": {
     "setattr": 1,
     "patch": 0,
