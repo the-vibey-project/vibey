@@ -3066,6 +3066,13 @@ and stores them in `dispatch-benchmark.json` in the runner's user cache folder. 
 back to direct dispatch. `--samples` (default `3`) and `--concurrency` (default `2`) set the size
 of the experiment; `--backend`, `--base-url` and `--model` choose the server as for `run`.
 
+`qwenloop model bench ENTRY` (and the same command on `gptossloop`) replays a fixed session,
+built from files in `--repo` (default `.`), against the catalogue model `ENTRY`, and prints each
+turn's timing and a summary. `--turns` (default 10) sets the number of turns, `--base-url` names
+the endpoint, and `--evidence-file PATH` appends the dated result as one JSON line. An unknown
+entry, an entry with no Ollama tag, a missing bench file, or (with `--evidence-file`) a `--repo`
+with no commit exits 2 before the model is asked. A failed bench exits 1 and records nothing.
+
 The queue reaper (ADR-0056) runs in the same idle iterations: after the lease reap, at
 most once per `[queue.reap] interval_seconds` across all of the worker's loops, the
 worker surfaces claimable, unclaimed work in every project and -- with a broker
