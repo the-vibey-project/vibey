@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
     from vibey.domain.engine.models.dispatch_load import DispatchLoad
     from vibey.domain.engine.models.dispatched_selection import DispatchedSelection
     from vibey.domain.engine.models.engine_id import EngineId
@@ -28,6 +29,25 @@ class EngineSelectorInterface(Protocol):
         """Picks the next engine by SWRR over the eligible, healthy ones.
 
         Raises `domain.errors.NoEligibleEngine` when none qualify.
+        """
+        ...
+
+    async def weighted_candidates(
+        self,
+        project_id: UUID,
+        requirement: JobRequirement,
+        allow_list: frozenset[EngineId] | None = ...,
+        cost_aware: bool = ...,
+        affinity_engine: EngineId | None = ...,
+    ) -> WeightedCandidates:
+        """Every eligible engine as a weighted SWRR candidate, and one `AdapterExclusion`
+        for each other pool engine (ADR-0046 §2). Never raises `NoEligibleEngine`."""
+        ...
+
+    async def select_from(self, weighted: WeightedCandidates) -> tuple[EngineId, Selection]:
+        """SWRR over the candidates, sovereign tier first; saves the cursors.
+
+        Raises `domain.errors.NoEligibleEngine` when there is no candidate.
         """
         ...
 
