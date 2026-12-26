@@ -236,6 +236,8 @@ dev = [
     "alembic>=1.13",
     "pymongo>=4.6",
     "httpx>=0.27",
+    # The hub contract test validates every response against hub-api.json.
+    "jsonschema>=4.26",
     "requests>=2.32.0",
     "pypdf>=7.2.0",
     "pytest>=8.3",
@@ -447,6 +449,16 @@ name = "single-file"
 paths = ["packaging/single-file"]
 mypy_path = "packaging/single-file"
 
+# What a test without the `integration` or `paid` marker may not reach (#402,
+# tests/support/isolation.py). The loop binaries of this repository are not listed.
+[tool.vibey.test_isolation]
+forbidden_executables = [
+    "docker", "podman", "psql", "pg_ctl", "pg_ctlcluster", "initdb", "postgres",
+    "ollama", "llama-server", "vllm", "claude", "codex", "cursor-agent", "gemini", "agy",
+    "az", "kubectl", "helm", "minikube", "rabbitmqctl", "redis-server",
+]
+forbidden_unix_socket_names = [".s.PGSQL."]
+
 # The one tree's declared shape (ADR-0115, ADR-0118, ADR-0119). `scripts/source_shape.py` and
 # `tests/meta/test_source_shape.py` read it; a new layer, context or folder is a change to this
 # table and to nothing else. `shell_folders` hold classes with no behaviour (ADR-0117); the other
@@ -454,7 +466,7 @@ mypy_path = "packaging/single-file"
 [tool.vibey.layout]
 root = "src/vibey"
 layers = ["domain", "application", "infrastructure", "cli", "tui", "capabilities", "jsonrpc", "mcp", "bootstrap"]
-contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills"]
+contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills", "explorer"]
 shell_folders = ["models", "contracts"]
 behaviour_folders = ["services", "repositories", "controllers"]
 interface_folder = "interfaces"
@@ -480,6 +492,7 @@ gh = ["runners"]
 bootstrap = ["gh"]
 runners = []
 skills = []
+explorer = ["engine"]
 
 # Imports the composition-root contract tolerates today, each a context reaching the package-root
 # facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching
