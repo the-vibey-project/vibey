@@ -1,8 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
-
-import asyncpg
+from collections.abc import Mapping
+from typing import Any
 
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.domain.engine.models.job_state import JobState
@@ -17,6 +16,10 @@ from vibey.domain.engine.services.phase_support import PhaseSupport, StoredPhase
 from vibey.infrastructure.engine.repositories.interfaces.job_row_mapper_interface import (
     JobRowMapperInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.json_column_interface import (
+    JsonColumnInterface,
+)
+from vibey.infrastructure.engine.repositories.json_column import JsonColumn
 
 
 class JobRowMapper(JobRowMapperInterface):
@@ -37,10 +40,13 @@ class JobRowMapper(JobRowMapperInterface):
         lenient: bool,
         states: StoredValueParserInterface[JobState, UnrecognizedJobState] = Job.JOB_STATE_PARSER,
         phases: StoredValueParserInterface[Phase, UnrecognizedPhase] = PhaseSupport.PHASE_PARSER,
+        columns: JsonColumnInterface | None = None,
     ) -> None:
         self._lenient = lenient
         self._states = states
         self._phases = phases
+        # asyncpg hands a jsonb column back as text, the ORM seam already decoded.
+        self._columns = JsonColumn() if columns is None else columns
 
     def state(self, raw: str) -> StoredJobState:
         return self._states.parse(raw) if self._lenient else JobState(raw)
@@ -48,7 +54,7 @@ class JobRowMapper(JobRowMapperInterface):
     def phase(self, raw: str) -> StoredPhase:
         return self._phases.parse(raw) if self._lenient else Phase(raw)
 
-    def to_record(self, row: asyncpg.Record) -> JobRecord:
+    def to_record(self, row: Mapping[str, Any]) -> JobRecord:
         return JobRecord(
             id=row["id"],
             project_id=row["project_id"],
@@ -58,8 +64,8 @@ class JobRowMapper(JobRowMapperInterface):
             state=self.state(row["state"]),
             priority=row["priority"],
             work_item_id=row["work_item_id"],
-            payload=json.loads(row["payload"]),
-            requirement=json.loads(row["requirement"]),
+            payload=self._columns.mapping(row["payload"]),
+            requirement=self._columns.mapping(row["requirement"]),
             idempotency_key=row["idempotency_key"],
             attempts=row["attempts"],
             max_attempts=row["max_attempts"],
@@ -67,7 +73,7 @@ class JobRowMapper(JobRowMapperInterface):
             lease_owner=row["lease_owner"],
             lease_expires_at=row["lease_expires_at"],
             assigned_engine=row["assigned_engine"],
-            last_error=json.loads(row["last_error"]) if row["last_error"] is not None else None,
+            last_error=self._columns.optional_mapping(row["last_error"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             bump_seq=row["bump_seq"],
