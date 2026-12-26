@@ -993,6 +993,30 @@ class Cli(CliInterface):
         )
 
     @staticmethod
+    def _release_surface_check(args: argparse.Namespace) -> int:
+        """Exit 0 when the site is complete, 1 when it is not, 2 when nothing was asked."""
+        from vibey.infrastructure.gh.services.release_surface_check import ReleaseSurfaceCheck
+
+        prefix = "vibey-gh release-surface-check:"
+        if not (args.paper or args.book):
+            print(f"{prefix} pass --paper, --book or both", file=sys.stderr)
+            return 2
+        problems = ReleaseSurfaceCheck().problems(
+            Path(args.site_dir), paper=args.paper, book=args.book
+        )
+        if args.paper and args.paper_source:
+            from vibey.infrastructure.gh.services.paper_artifact_check import PaperArtifactCheck
+
+            check = PaperArtifactCheck(pdf_min_bytes=args.pdf_min_bytes)
+            problems += check.problems(Path(args.site_dir), Path(args.paper_source))
+        for problem in problems:
+            print(f"{prefix} {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"{prefix} the release surfaces are complete")
+        return 0
+
+    @staticmethod
     def _forge_state(args: argparse.Namespace) -> int:
         """Read one object's state back out of a snapshot, as of a moment (#1574); read-only.
 
@@ -1310,6 +1334,7 @@ class Cli(CliInterface):
         `install` and `uninstall` do the same for the heartbeat timer, which is what tells the
         gate the runner is there.
         """
+        from vibey.infrastructure.gh.services.service_scheduler import ServiceScheduler
         from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
         cfg = InfrastructureGhConfig.load_config()
@@ -1356,6 +1381,13 @@ class Cli(CliInterface):
             )
             return 1
         if args.action == "cleanup":
+            if plan.scheduler == ServiceScheduler.SYSTEMD:
+                print(
+                    "vibey-gh runner: cleanup looks for launchd agents only; stray systemd"
+                    " units are not checked",
+                    file=sys.stderr,
+                )
+                return 1
             lines = runner.remove(runner.strays(plan), apply=args.apply)
         else:
             lines = runner.uninstall(plan, apply=args.apply)
@@ -2741,6 +2773,22 @@ class Cli(CliInterface):
         fq.add_argument("--native-id", help="the object's native id, as the record holds it")
         fq.set_defaults(func=Cli._forge_state)
 
+        rs = sub.add_parser(
+            "release-surface-check",
+            help="fail unless a built channel site holds one paper and one book (#1599)",
+        )
+        rs.add_argument("--site-dir", required=True, help="the built channel site")
+        rs.add_argument("--paper", action="store_true", help="this project publishes a paper")
+        rs.add_argument("--book", action="store_true", help="this project publishes a book")
+        rs.add_argument(
+            "--paper-source",
+            help="the paper's Markdown; also checks paper.pdf is a PDF and paper.docx is it (#1628)",
+        )
+        rs.add_argument(
+            "--pdf-min-bytes", type=int, default=1024, help="the smallest paper.pdf accepted"
+        )
+        rs.set_defaults(func=Cli._release_surface_check)
+
         ci_ = sub.add_parser(
             "corpus-index",
             help="build the governance corpus index — chunked, hashed, deterministic (#249)",
@@ -2812,10 +2860,10 @@ class Cli(CliInterface):
         )
         rn_sub = rn.add_subparsers(dest="action", required=True)
         rn_install = rn_sub.add_parser(
-            "install", help="render the LaunchAgent and supervisor; print the next commands"
+            "install", help="render the unit and supervisor; print the next commands"
         )
         rn_install.add_argument(
-            "--load", action="store_true", help="also (re)load the LaunchAgent with launchctl"
+            "--load", action="store_true", help="also (re)load the unit with launchctl or systemctl"
         )
         rn_sub.add_parser(
             "check", help="compare the installed runner and its credential with the tree"

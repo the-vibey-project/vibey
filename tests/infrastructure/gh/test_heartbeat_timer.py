@@ -33,6 +33,7 @@ from vibey.infrastructure.gh.services.interfaces.heartbeat_timer_interface impor
 )
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 from vibey.infrastructure.gh.services.runners_config import RunnersConfig
+from vibey.infrastructure.gh.services.systemd_words import SystemdWords
 
 UID = 501
 PYTHON = "/opt/vibey-tool/bin/python"
@@ -237,10 +238,10 @@ def test_on_linux_it_renders_a_systemd_user_service_and_timer(tmp_path):
 
 
 def test_systemd_values_are_quoted_not_spliced(tmp_path):
-    word = HeartbeatTimer._unit_word('a b"c\\d$e%f')
+    word = SystemdWords().argument('a b"c\\d$e%f')
     assert word == '"a b\\"c\\\\d$$e%%f"'
-    assert HeartbeatTimer._env_word('P=a b"c\\d$e%f') == '"P=a b\\"c\\\\d$e%%f"'
-    assert HeartbeatTimer._unit_text("50%") == "50%%"
+    assert SystemdWords().environment('P=a b"c\\d$e%f') == '"P=a b\\"c\\\\d$e%%f"'
+    assert SystemdWords().text("50%") == "50%%"
 
 
 @pytest.mark.parametrize(

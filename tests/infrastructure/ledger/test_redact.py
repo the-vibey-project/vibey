@@ -206,3 +206,15 @@ def test_the_credential_redactor_is_redact_payload_behind_the_policys_seam() -> 
         "note": f"use {CredentialShapes.REDACTED}",
         "token": CredentialShapes.REDACTED,
     }
+
+
+def test_a_turns_token_counts_are_kept_because_they_are_counts() -> None:
+    payload = {"input_tokens": 1200, "output_tokens": 30}
+
+    assert CredentialRedactor.redact_payload(payload) == payload
+
+
+def test_only_a_whole_number_under_a_token_count_name_is_kept() -> None:
+    payload = {"input_tokens": "hunter2", "output_tokens": True, "auth_tokens": 1234}
+
+    assert set(CredentialRedactor.redact_payload(payload).values()) == {CredentialShapes.REDACTED}
