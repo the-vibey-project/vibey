@@ -1197,6 +1197,14 @@ no double claim with five workers claiming through 450 random bumps and un-bumps
 real database, and no false *order unknown* in over 9,000 concurrent reads of the
 storm's log.
 
+**The substrate at this revision.** At `develop` at `b1bfb7f61` (2026-12-25) the queue
+described here is the only job-queue backend. ADR-0044, still *proposed*, would make the
+queue a port that RabbitMQ dispatches by default, with PostgreSQL still selectable and
+still the record. The key `[queue] backend` is declared and validated, but nothing reads
+it to select another backend. Sub-doctrine 8.c, which has every loop run once and take
+its work from a queue, is likewise ahead of the code: the loop services' configuration is
+declared and read, and no service takes whole runs from a queue.
+
 ```latex
 \begin{plainwords}
 Jobs wait in a line in a database. A helper takes the front job with a timer and renews it while working. If the helper crashes, the timer runs out and the job goes back into the line, so it is never lost; a job that keeps crashing its helpers, or fails the same way three times running, goes to a person instead. Helpers never wait for each other, and a late helper cannot finish a job another helper already took. The owner can say ``do this one next'': that job goes to the front with what it needs, never out of a helper's hands or past a checkpoint, and every such request is written down, even the refused ones.
@@ -1736,6 +1744,16 @@ Bus, repeat run (msg/s) & 33.6749 & 251.2280 & 412.2460\\
 \label{tab:dispatch-experiments}
 \end{table}
 ```
+
+**What the canon asks and what is merged**, at `develop` at `b1bfb7f61` (2026-12-25).
+Sub-doctrine 8.b makes sovereign self-hosted adapters the default on every surface; for
+the engine surface ADR-0107, still *proposed*, declares otherwise, so the default engine
+is the paid `claudeloop` and `gptossloop` is its opt-in sovereign failover. Sub-doctrine
+8.c asks for exactly two loops, one instance per model, fed by queues: the two loops are
+declared, and the queue-fed services of ADR-0044 are not built. Sub-doctrine 8.d asks the
+family to support the current best free models and to choose among them by machine; this
+paper does not measure how much of that is met. The designated sovereign default is the
+Heretic v2 build of GPT-OSS 20B (ADR-0099, *proposed*).
 
 ```latex
 \begin{plainwords}
@@ -3505,6 +3523,12 @@ were found.
 \label{fig:publication-ladder}
 \end{figure*}
 ```
+
+**What this does not validate**, at `develop` at `b1bfb7f61` (2026-12-25). The chaos level
+runs against the PostgreSQL job queue. Nothing here validates RabbitMQ as a job queue
+(ADR-0044) or a queue-fed loop instance (8.c), because neither is built. The live run
+above predates ADR-0107, which made `claudeloop` the default engine, and no live run
+since is reported.
 
 ```latex
 \begin{plainwords}

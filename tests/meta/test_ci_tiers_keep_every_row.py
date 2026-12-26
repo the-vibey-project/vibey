@@ -730,7 +730,8 @@ def _required_checks() -> dict[str, list[str]]:
     return {
         name: list(spec["required_checks"])
         for name, spec in config["rulesets"].items()
-        if isinstance(spec, dict)
+        # `[rulesets.forgejo]` is the per-rule Forgejo declaration (ADR-0096), not a ruleset.
+        if isinstance(spec, dict) and name != "forgejo"
     }
 
 
