@@ -88,6 +88,8 @@ class StateSyncSupport(StateSyncSupportInterface):
             # Dispatches not yet handed to this deployment's broker: publishing them from
             # another machine would deliver the job twice.
             "job_outbox",
+            # A second copy of events, which are synced; each deployment seals its own.
+            "ledger_segment",
         }
     )
 
