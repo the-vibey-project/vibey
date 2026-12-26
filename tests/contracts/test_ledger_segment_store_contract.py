@@ -1,21 +1,27 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The LedgerSegmentStore port's contract (vibey#776): sealed once, never replaced.
 
-Only the in-memory fake is bound today; a PostgreSQL store (vibey#114) joins the params.
+The in-memory fake and the PostgreSQL store (vibey#777) are held to it alike.
 """
 
 import hashlib
 from dataclasses import dataclass
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
+import pytest_asyncio
 
+from tests.contracts.conftest import NewProject
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
+from tests.infrastructure.db.migrated_database import MigratedDatabase
 from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
     LedgerSegmentStoreInterface,
 )
 from vibey.domain.engine.models.ledger_segment_conflict import LedgerSegmentConflict
 from vibey.domain.engine.services.ledger_segment import LedgerSegment
+from vibey.infrastructure.engine.repositories.postgres_ledger_segment_store import (
+    PostgresLedgerSegmentStore,
+)
 
 
 @dataclass(frozen=True)
@@ -25,9 +31,12 @@ class SegmentStoreCase:
     other_project_id: UUID
 
 
-@pytest.fixture(params=["memory"])
-def case(request: pytest.FixtureRequest) -> SegmentStoreCase:
-    return SegmentStoreCase(FaultableLedgerSegmentStore(), uuid4(), uuid4())
+@pytest_asyncio.fixture
+async def case(database: MigratedDatabase | None, new_project: NewProject) -> SegmentStoreCase:
+    store = (
+        FaultableLedgerSegmentStore() if database is None else PostgresLedgerSegmentStore(database)
+    )
+    return SegmentStoreCase(store, await new_project(), await new_project())
 
 
 def _seal(

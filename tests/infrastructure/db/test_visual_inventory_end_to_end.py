@@ -36,7 +36,7 @@ class FixedClock:
 async def test_scripted_visual_inventory_and_plan_run_end_to_end(
     migrated_pool: asyncpg.Pool, tmp_path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
     project = await projects.create("scripted-visual", tmp_path, max_cycles=10, config={})
     project_id = project.project_id
     jobs = PostgresJobRepository(migrated_pool)

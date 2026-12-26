@@ -180,10 +180,19 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                 "repos/{repository}/commits/{sha}/statuses?per_page={per_page}",
                 cursor=True,
             ),
+            ForgeClass(
+                "timeline-event",
+                "timeline_event",
+                "repos/{repository}/issues/{number}/timeline?per_page={per_page}",
+                cursor=True,
+                # A `committed` event carries its authors' addresses (7.c; SD-01 section 1).
+                redact=("author.email", "committer.email"),
+            ),
+            # No cursor: walked whole every capture, the forge's own window being the bound.
+            ForgeClass("traffic", "traffic", "repos/{repository}/traffic"),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
-        ("timeline-event", "Issue and change-request timelines are not read."),
         ("review-thread", "Whether a review thread is resolved exists only in the GraphQL API."),
         ("reaction", "Who reacted is one call per item."),
         ("edit-history", "Earlier versions of an edited body are not read."),
@@ -205,7 +214,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("security-alert", "Security alerts are permission-gated."),
         ("package", "Packages belong to the owning account."),
         ("stargazer-watcher-fork", "Stars, watchers and forks are other accounts' relationships."),
-        ("traffic", "Traffic views are a rolling fourteen-day window."),
         ("pages", "The GitHub Pages site configuration is not read."),
         ("sub-issue", "Sub-issue links and issue types are not read."),
         ("pinned-issue", "Which issues are pinned exists only in the GraphQL API."),

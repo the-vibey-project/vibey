@@ -54,6 +54,7 @@ def test_the_direct_transport_sends_through_sized_chat_and_names_its_route() -> 
                 "deadline": None,
                 "slot": None,
                 "log": None,
+                "opener": None,
             },
         )
     ]

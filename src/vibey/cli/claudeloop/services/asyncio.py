@@ -25,9 +25,11 @@ class Asyncio(AsyncioInterface):
     process exits, instead of dying mid-write."""
 
     @staticmethod
-    def _sigterm_as_sigint(signum: int, frame: object) -> None:
+    def _sigterm_as_sigint(
+        signum: int, frame: object, *, kill: Callable[[int, int], None] | None = None
+    ) -> None:
         del signum, frame
-        os.kill(os.getpid(), signal.SIGINT)
+        (kill or os.kill)(os.getpid(), signal.SIGINT)
 
     @staticmethod
     def async_command[**P, R](func: Callable[P, Awaitable[R]]) -> Callable[P, R]:

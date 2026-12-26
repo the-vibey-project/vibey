@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from datetime import datetime, timedelta
+
     from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+    from vibey.domain.engine.models.engine_id import EngineId
     from vibey.domain.engine.models.phase import Phase
 
 
@@ -43,3 +47,40 @@ class JobStatementsInterface(Protocol):
         ...
 
     def get(self, job_id: UUID) -> Any: ...
+
+    def claimable(self, job: Any) -> tuple[Any, ...]:
+        """The conditions under which a job may be claimed."""
+        ...
+
+    def deps_unmet(self, job: Any) -> Any:
+        """True while a job this one waits on has not succeeded."""
+        ...
+
+    def claim(self, project_id: UUID, *, owner: str, lease: timedelta) -> Any:
+        """Lease the next claimable job, skipping rows another worker holds."""
+        ...
+
+    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> Any: ...
+
+    def ack(self, job_id: UUID, *, owner: str) -> Any: ...
+
+    def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> Any: ...
+
+    def park(self, job_id: UUID, *, owner: str) -> Any: ...
+
+    def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> Any: ...
+
+    def defer(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> Any: ...
+
+    def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> Any: ...
+
+    def recover_leased(self, project_id: UUID | None) -> Any: ...
+
+    def count_leased(self, project_id: UUID | None) -> Any: ...
