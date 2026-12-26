@@ -9,5 +9,5 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class AdxHandlerInterface(Protocol):
-    @staticmethod
-    def make_adx_handler() -> logging.Handler | None: ...
+    @classmethod
+    def make_adx_handler(cls) -> logging.Handler | None: ...

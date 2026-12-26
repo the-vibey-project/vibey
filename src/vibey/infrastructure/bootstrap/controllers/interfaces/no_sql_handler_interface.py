@@ -6,10 +6,16 @@ from __future__ import annotations
 import logging
 from typing import Protocol, runtime_checkable
 
+from vibey.infrastructure.bootstrap.repositories.interfaces.document_client_factory_interface import (
+    DocumentClientFactoryInterface,
+)
+
 
 @runtime_checkable
 class NoSqlHandlerInterface(Protocol):
     def emit(self, record: logging.LogRecord) -> None: ...
 
     @staticmethod
-    def make_nosql_handler() -> logging.Handler | None: ...
+    def make_nosql_handler(
+        client_factory: DocumentClientFactoryInterface | None = None,
+    ) -> logging.Handler | None: ...

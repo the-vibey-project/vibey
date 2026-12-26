@@ -47,6 +47,7 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
+from vibey.application.engine.services.measurement_ticker import MeasurementTicker
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
 from vibey.bootstrap.engine.models.app_resources import AppResources
@@ -144,6 +145,7 @@ from vibey.domain.engine.services.phase_support import StoredPhase
 from vibey.domain.engine.services.remote_command import RemoteCommand
 from vibey.domain.engine.services.research_gap import ResearchGap
 from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.ollama_pull import OllamaPull
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
@@ -184,6 +186,7 @@ from vibey.infrastructure.engine.services.measuring_ollama_transport import (
 )
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
+from vibey.infrastructure.engine.services.ollama_residency_sampler import OllamaResidencySampler
 from vibey.infrastructure.engine.services.postgres import Postgres
 from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
@@ -979,6 +982,8 @@ kept under this name for the same reason as `_database_security_section`."""
         else:
             typer.echo(f"answered {gate_id} as {outcome.record.answered_by}")
 
+    _SOVEREIGN_PROBE_TIMEOUT_SECONDS = 1800.0
+
     _OLLAMA_MODEL_HELP = (
         "Local model for --provider gptossloop, and for VISUAL_DESIGN under every provider "
         "but scripted. Default: "
@@ -1321,7 +1326,8 @@ kept under this name for the same reason as `_database_security_section`."""
 
         Needs a terminal. Piped or redirected it prints the one snapshot `vibey status` prints
         and exits, so a script or an agent gets text, not a screen takeover."""
-        if not Main._on_a_terminal():
+        on_a_terminal = CliComposition.current().on_a_terminal or Main._on_a_terminal
+        if not on_a_terminal():
             if replay:
                 typer.echo(
                     "--replay plays the ledger back on a terminal screen; run it in one.", err=True
@@ -1336,8 +1342,6 @@ kept under this name for the same reason as `_database_security_section`."""
             return
         from vibey.tui.engine.controllers.dashboard import Dashboard
         from vibey.tui.engine.models.dashboard_state import DashboardState
-        from vibey.tui.engine.services.vibey_dashboard_app import VibeyDashboardApp
-        from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
         async def run_dashboard() -> None:
             async with CliComposition.current().open_app() as resources:
@@ -1358,7 +1362,9 @@ kept under this name for the same reason as `_database_security_section`."""
                 if replay:
                     events = await resources.ledger.all_for_project(project.project_id)
                     states = Dashboard.build_replay_states(project, events)
-                    replay_app = VibeyReplayApp(states=states, playback_speed_hz=speed)
+                    replay_app = CliComposition.current().replay_app(
+                        states=states, playback_speed_hz=speed
+                    )
                     await replay_app.run_async()
                 else:
                     health_repo = resources.engine_health_repo
@@ -1381,7 +1387,7 @@ kept under this name for the same reason as `_database_security_section`."""
                             observed_at=resources.clock.now(),
                         )
 
-                    tui_app = VibeyDashboardApp(
+                    tui_app = CliComposition.current().dashboard_app(
                         initial_state=initial_state,
                         state_fetcher=_fetch_state,
                     )
@@ -2211,7 +2217,7 @@ kept under this name for the same reason as `_database_security_section`."""
             return
 
         if postgres:
-            service = PostgresLocalService()
+            service = CliComposition.current().postgres_local()
             result = service.install()
             typer.echo(Main._postgres_status_line(result.status))
             typer.echo(result.detail)
@@ -2346,7 +2352,7 @@ kept under this name for the same reason as `_database_security_section`."""
         if cluster:
             postgres_status = None
         else:
-            postgres_service = PostgresLocalService()
+            postgres_service = CliComposition.current().postgres_local()
             postgres_status = (
                 postgres_service.install().status if install_postgres else postgres_service.status()
             )
@@ -2388,21 +2394,22 @@ kept under this name for the same reason as `_database_security_section`."""
                 )
                 output.parent.mkdir(parents=True, exist_ok=True)
                 probe = Path(__file__).resolve().parents[5] / "scripts" / "sovereign_probe.py"
-                probe_result = subprocess.run(  # nosec B603 - fixed repository script, shell disabled
-                    [
-                        sys.executable,
-                        str(probe),
-                        "--url",
-                        os.environ.get("VIBEY_OLLAMA_URL", "http://127.0.0.1:11434"),
-                        "--model",
-                        SovereignModel.sovereign_catalog().from_environment(os.environ),
-                        "--record",
-                        str(output),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
+                try:
+                    probe_result = CliComposition.current().runner.run(
+                        (
+                            sys.executable,
+                            str(probe),
+                            "--url",
+                            os.environ.get("VIBEY_OLLAMA_URL", "http://127.0.0.1:11434"),
+                            "--model",
+                            SovereignModel.sovereign_catalog().from_environment(os.environ),
+                            "--record",
+                            str(output),
+                        ),
+                        timeout=Main._SOVEREIGN_PROBE_TIMEOUT_SECONDS,
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    probe_result = CommandResult(124, "", str(exc))
                 if probe_result.returncode == 0:
                     out.say(f"sovereign fit PASS — recorded {output}")
                 else:
@@ -2546,8 +2553,6 @@ kept under this name for the same reason as `_database_security_section`."""
                 raise typer.Exit(1)
 
         async def run_cluster_doctor() -> None:
-            import shutil
-
             from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
             from vibey.infrastructure.engine.services.cluster_preflight import ClusterPreflight
             from vibey.infrastructure.engine.services.engine_auth_check import EngineAuthCheck
@@ -2559,7 +2564,9 @@ kept under this name for the same reason as `_database_security_section`."""
             # PATH: every runner ships in the image (ADR-0037), so presence says nothing.
             try:
                 engine_auth = EngineAuthCheck.for_worker(
-                    engines=worker_engines, provider=worker_provider, which=shutil.which
+                    engines=worker_engines,
+                    provider=worker_provider,
+                    which=CliComposition.current().locator.which,
                 )
             except ValueError as exc:
                 out.error(f"Invalid worker flag: {exc}")
@@ -2685,12 +2692,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         # an optional extra, and `vibey worker` on a laptop should not require
         # them to start.
         try:
-            from vibey.infrastructure.engine.controllers.handlers import Handlers
+            run_operator = CliComposition.current().operator_runner
         except ImportError as exc:
             typer.echo("operator support is not installed: pip install 'vibey-engine[operator]'")
             raise typer.Exit(1) from exc
 
-        Handlers.run(namespace=namespace)
+        run_operator(namespace=namespace)
 
     @staticmethod
     async def _sweep_loop_snapshots(
@@ -3103,8 +3110,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             # So ask the latch, armed at import time, whether it already happened. Observed on
             # minikube: a pod deleted 0.2s after its container started, which then sat through
             # the full grace period claiming jobs nobody was waiting for.
-            SigtermLatch.sigterm_latch().release()
-            if SigtermLatch.sigterm_latch().fired:
+            latch = CliComposition.current().sigterm
+            latch.release()
+            if latch.fired:
                 typer.echo("SIGTERM arrived during startup; draining immediately", err=True)
                 draining.set()
 
@@ -3194,6 +3202,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         ),
                         err=True,
                     )
+
+                # Set by the first project served that switches a local engine on: only then is
+                # the local runtime asked what is resident, so a paid-only machine never fails.
+                local_engines_on = asyncio.Event()
 
                 async def loops_for(project: ProjectRecord, slots: int | None) -> list[WorkerLoop]:
                     """One project's loops, built exactly as a single-project worker builds
@@ -3292,6 +3304,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # `--ollama-model` reaches gptossloop's process as GPTOSSLOOP_MODEL too, so
                     # the BUILD engine and the DESIGN/DECOMPOSE providers run the same model.
                     local = LocalEngineSettings(environ=os.environ, config=project.config)
+                    if local.enabled_engines:
+                        local_engines_on.set()
                     for notice in local.notices:
                         typer.echo(f"note: {notice}")
                     adapters = dict(resources.engine_adapters)
@@ -3450,7 +3464,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # broken. Waiting is opt-in so the CLI default stays honest.
                     while project is None and wait_for_project is not None:
                         typer.echo(f"no project yet; polling every {wait_for_project:g}s")
-                        await asyncio.sleep(wait_for_project)
+                        await CliComposition.current().sleep(wait_for_project)
                         project = await _resolve_project()
                     if project is None:
                         typer.echo("no projects found; create one with `vibey new` first")
@@ -3567,6 +3581,26 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         await notifier.wait_for_job_ready(wake, timeout=timedelta(seconds=5))
                     typer.echo(f"drive[{idx}] draining flag observed, exiting loop", err=True)
 
+                # 8.g: one loop samples every source on the [measure] period, beside the jobs.
+                measure_stop = asyncio.Event()
+                ticker_task: asyncio.Task[None] | None = None
+                if resources.measurements is not None:
+                    residency = OllamaResidencySampler(
+                        os.environ.get(OllamaChat.OLLAMA_URL_ENV) or OllamaChat.DEFAULT_OLLAMA_URL,
+                        clock=resources.clock,
+                        instance=platform.node(),
+                        enabled=local_engines_on.is_set,
+                    )
+                    ticker = MeasurementTicker(
+                        (*resources.measurement_sources, residency),
+                        resources.measurements,
+                        clock=resources.clock,
+                        interval_seconds=float(resources.measure.sample_seconds),
+                        logger=StructlogAppLogger(component="measure-ticker"),
+                        instance=platform.node(),
+                    )
+                    ticker_task = asyncio.create_task(ticker.run(measure_stop))
+
                 try:
                     if once or count == 1:
                         await drive(runs[0], idx=0)
@@ -3592,6 +3626,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # ...and the containers they ran in, and the egress gate, which outlive it.
                     await EngineContainerLauncher.close_all()
                     await VmEngineLauncher.close_all()
+                    measure_stop.set()
+                    if ticker_task is not None:
+                        await ticker_task
                     await resources.wakeup.close(notifier)
 
         with Errors.guard():

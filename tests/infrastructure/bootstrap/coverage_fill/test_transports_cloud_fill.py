@@ -11,15 +11,24 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-from unittest.mock import MagicMock, patch
 
 import pytest
 
-import vibey.infrastructure.bootstrap.controllers.adx_handler as adx_mod
-import vibey.infrastructure.bootstrap.controllers.event_hubs_handler as eh_mod
+from tests.fakes.bootstrap_transports import (
+    InMemoryEventHub,
+    InMemoryKustoIngest,
+    RecordingHttpSession,
+)
 from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
 from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
 from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
+from vibey.infrastructure.bootstrap.repositories.event_hub_producer_factory import (
+    EventHubProducerFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.http_session_factory import HttpSessionFactory
+from vibey.infrastructure.bootstrap.repositories.kusto_ingest_client_factory import (
+    KustoIngestClientFactory,
+)
 from vibey.infrastructure.bootstrap.services.counters import Counters
 from vibey.infrastructure.bootstrap.services.panther import Panther
 from vibey.infrastructure.bootstrap.services.panther_search_client import PantherSearchClient
@@ -42,18 +51,38 @@ class Credential:
 # ═══════════════════════════════════════════════════════════════ Panther
 
 
+class RaisingFormatter(logging.Formatter):
+    def format(self, record):
+        raise RuntimeError("formatter died")
+
+
+class CredentialBuilder:
+    def __init__(self) -> None:
+        self.built = Credential()
+        self.calls = 0
+
+    def __call__(self) -> Credential:
+        self.calls += 1
+        return self.built
+
+
+def panther_handler(session: RecordingHttpSession, **kw) -> PantherHandler:
+    return PantherHandler(
+        api_host="https://panther.example.com/",
+        log_source_id="src",
+        log_source_token="tok",
+        flush_interval=3600.0,
+        session_factory=session,
+        **kw,
+    )
+
+
 @pytest.fixture
 def panther():
-    with patch.object(Panther, "_build_session", return_value=MagicMock()):
-        h = PantherHandler(
-            api_host="https://panther.example.com/",
-            log_source_id="src",
-            log_source_token="tok",
-            flush_interval=3600.0,
-            batch_size=1000,
-        )
+    session = RecordingHttpSession()
+    h = panther_handler(session, batch_size=1000)
     try:
-        yield h, h._session
+        yield h, session
     finally:
         h.close()
 
@@ -63,10 +92,10 @@ def test_the_trailing_slash_is_not_doubled_into_the_endpoint(panther):
     assert h._endpoint == "https://panther.example.com/logsources/src/events"
 
 
-def test_a_record_that_is_not_json_is_shipped_as_a_message(panther, monkeypatch):
+def test_a_record_that_is_not_json_is_shipped_as_a_message(panther):
     h, _ = panther
-    monkeypatch.setattr(h, "format", lambda rec: "plain text, not json")
-    h.emit(record())
+    h.setFormatter(logging.Formatter("%(message)s"))
+    h.emit(record("plain text, not json"))
     assert json.loads(h._buffer[0]) == {"message": "plain text, not json"}
 
 
@@ -80,80 +109,65 @@ def test_a_full_batch_wakes_the_shipper(panther):
     assert h._flush_now.is_set()
 
 
-def test_a_record_that_cannot_be_formatted_is_handled(panther, monkeypatch):
+def test_a_record_that_cannot_be_formatted_is_handled(panther, capsys):
     h, _ = panther
-    monkeypatch.setattr(h, "format", MagicMock(side_effect=RuntimeError("formatter died")))
-    handled = MagicMock()
-    monkeypatch.setattr(h, "handleError", handled)
+    h.setFormatter(RaisingFormatter())
     h.emit(record())
-    handled.assert_called_once()
+    assert "formatter died" in capsys.readouterr().err
+    assert not h._buffer
 
 
 def test_close_survives_a_session_that_refuses_to_close():
-    session = MagicMock()
-    session.close.side_effect = RuntimeError("socket already gone")
-    with patch.object(Panther, "_build_session", return_value=session):
-        h = PantherHandler(
-            api_host="https://p", log_source_id="s", log_source_token="t", flush_interval=3600.0
-        )
+    session = RecordingHttpSession(close_error=RuntimeError("socket already gone"))
+    h = panther_handler(session)
     h.close()  # must not raise
-    assert session.close.assert_called_once() is None
+    assert session.closed == 1
 
 
 def test_a_buffered_line_that_is_not_json_still_ships_as_an_event(panther):
     h, session = panther
-    session.post.return_value = MagicMock(status_code=200)
     assert h._ship(["{not json"]).count == 1
-    sent = json.loads(session.post.call_args.kwargs["data"])
+    sent = json.loads(session.posts[-1].data)
     assert sent["events"] == [{"message": "{not json"}]
 
 
 def test_shipping_nothing_makes_no_request(panther):
     h, session = panther
     assert h._ship([]).count == 0
-    session.post.assert_not_called()
+    assert session.posts == []
 
 
 def test_a_payload_over_the_threshold_is_gzipped(panther):
     h, session = panther
     h.gzip_threshold = 10
-    session.post.return_value = MagicMock(status_code=200)
     h._ship([json.dumps({"m": "x" * 100})])
 
-    kwargs = session.post.call_args.kwargs
-    assert kwargs["headers"]["Content-Encoding"] == "gzip"
-    assert json.loads(gzip.decompress(kwargs["data"]))["events"][0]["m"] == "x" * 100
+    sent = session.posts[-1]
+    assert sent.headers["Content-Encoding"] == "gzip"
+    assert json.loads(gzip.decompress(sent.data))["events"][0]["m"] == "x" * 100
 
 
 class TestPantherSearch:
-    @pytest.fixture
-    def client(self):
-        with patch.object(Panther, "_build_session", return_value=MagicMock()):
-            c = PantherSearchClient(api_host="https://panther.example.com/", api_key="k")
-        return c, c._session
-
-    def test_a_successful_search_returns_its_events(self, client):
-        c, session = client
-        session.post.return_value = MagicMock(
-            status_code=200, json=lambda: {"data": {"search": {"events": [{"id": "1"}]}}}
+    def client(self, session: RecordingHttpSession) -> PantherSearchClient:
+        return PantherSearchClient(
+            api_host="https://panther.example.com/", api_key="k", session_factory=session
         )
-        assert c.search("field = 'x'", limit=5) == [{"id": "1"}]
-        assert c._session.post.call_args.kwargs["headers"]["X-API-Key"] == "k"
 
-    def test_a_non_200_yields_no_events_rather_than_an_error(self, client):
-        c, session = client
-        session.post.return_value = MagicMock(status_code=403)
-        assert c.search("anything") == []
+    def test_a_successful_search_returns_its_events(self):
+        session = RecordingHttpSession(body={"data": {"search": {"events": [{"id": "1"}]}}})
+        assert self.client(session).search("field = 'x'", limit=5) == [{"id": "1"}]
+        assert session.posts[-1].headers["X-API-Key"] == "k"
 
-    def test_a_transport_failure_yields_no_events(self, client):
-        c, session = client
-        session.post.side_effect = RuntimeError("connection reset")
-        assert c.search("anything") == []
+    def test_a_non_200_yields_no_events_rather_than_an_error(self):
+        assert self.client(RecordingHttpSession(403)).search("anything") == []
 
-    def test_close_survives_a_session_that_refuses_to_close(self, client):
-        c, session = client
-        session.close.side_effect = RuntimeError("already closed")
-        assert c.close() is None  # must not raise
+    def test_a_transport_failure_yields_no_events(self):
+        session = RecordingHttpSession(post_error=RuntimeError("connection reset"))
+        assert self.client(session).search("anything") == []
+
+    def test_close_survives_a_session_that_refuses_to_close(self):
+        session = RecordingHttpSession(close_error=RuntimeError("already closed"))
+        assert self.client(session).close() is None  # must not raise
 
     def test_the_factory_needs_both_a_host_and_a_key(self, monkeypatch):
         assert Panther.make_panther_search_client() is None
@@ -163,62 +177,48 @@ class TestPantherSearch:
     def test_without_requests_there_is_no_search_client(self, monkeypatch):
         monkeypatch.setenv("PANTHER_API_HOST", "https://panther.example.com")
         monkeypatch.setenv("PANTHER_API_KEY", "k")
-        with patch.object(Panther, "_build_session", side_effect=ImportError("no requests")):
-            assert Panther.make_panther_search_client() is None
+        session = RecordingHttpSession(construction_error=ImportError("no requests"))
+        assert Panther.make_panther_search_client(session_factory=session) is None
 
 
 # ═══════════════════════════════════════════════════════════════ ADX
 
 
-def test_adx_builds_its_ingest_client_once_from_the_supplied_credential():
-    h = AdxHandler(
-        cluster_uri="https://cluster.kusto.windows.net",
-        database="logs",
+def adx_handler(ingest: InMemoryKustoIngest, **kw) -> AdxHandler:
+    kw.setdefault("database", "logs")
+    return AdxHandler(
+        cluster_uri="https://c.kusto.windows.net",
         credential=Credential(),
         flush_interval=3600.0,
+        client_factory=ingest,
+        **kw,
     )
+
+
+def test_adx_builds_its_ingest_client_once_from_the_supplied_credential():
+    ingest = InMemoryKustoIngest()
+    h = adx_handler(ingest)
     try:
-        with patch("azure.kusto.ingest.KustoStreamingIngestClient") as client_cls:
-            first = h._get_client()
-            assert h._get_client() is first  # cached, not rebuilt per flush
-        client_cls.assert_called_once()
+        first = h._get_client()
+        assert h._get_client() is first  # cached, not rebuilt per flush
+        assert ingest.created == [("https://c.kusto.windows.net", h._credential)]
     finally:
         h.close()
 
 
-def test_adx_falls_back_to_the_managed_identity_credential(monkeypatch):
-    from vibey.infrastructure.bootstrap.services.identity import Identity
-
-    credential = Credential()
-    monkeypatch.setattr(Identity, "build_credential", lambda: credential)
-    h = AdxHandler(
-        cluster_uri="https://cluster.kusto.windows.net", database="logs", flush_interval=3600.0
+@pytest.mark.parametrize("supplied", [None, Credential()])
+def test_adx_factory_falls_back_to_the_managed_identity_credential(supplied):
+    builder = CredentialBuilder()
+    client = KustoIngestClientFactory(credential_builder=builder).create(
+        "https://cluster.kusto.windows.net", supplied
     )
-    try:
-        with (
-            patch("azure.kusto.ingest.KustoStreamingIngestClient") as client_cls,
-            patch(
-                "azure.kusto.data.KustoConnectionStringBuilder.with_azure_token_credential"
-            ) as kcsb,
-        ):
-            h._get_client()
-        assert kcsb.call_args.args[1] is credential
-        client_cls.assert_called_once()
-    finally:
-        h.close()
+    assert hasattr(client, "ingest_from_stream")
+    assert builder.calls == (1 if supplied is None else 0)
 
 
 def test_an_adx_ingest_failure_is_reported_not_raised():
-    h = AdxHandler(
-        cluster_uri="https://c.kusto.windows.net",
-        database="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    h = adx_handler(InMemoryKustoIngest(failure=RuntimeError("cluster is throttling")))
     try:
-        client = MagicMock()
-        client.ingest_from_stream.side_effect = RuntimeError("cluster is throttling")
-        h._client = client
         result = h._ship([json.dumps({"m": 1})])
         assert (result.ok, result.count) == (False, 0)
     finally:
@@ -226,22 +226,22 @@ def test_an_adx_ingest_failure_is_reported_not_raised():
 
 
 def test_adx_ships_the_batch_as_multijson():
-    h = AdxHandler(
-        cluster_uri="https://c.kusto.windows.net",
-        database="logs",
-        table="Audit",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    ingest = InMemoryKustoIngest()
+    h = adx_handler(ingest, table="Audit")
     try:
-        h._client = MagicMock()
         Counters._reset_counters()
         assert h._ship(['{"m":1}', '{"m":2}']).count == 2
-        props = h._client.ingest_from_stream.call_args.kwargs["ingestion_properties"]
-        assert (props.database, props.table) == ("logs", "Audit")
+        (sent,) = ingest.ingestions
+        assert (sent.database, sent.table) == ("logs", "Audit")
+        assert sent.payload == '{"m":1}\n{"m":2}'
         assert Counters.counter_snapshot()["adx.transport.flushes"] == 1
     finally:
         h.close()
+
+
+class NoKustoAdxHandler(AdxHandler):
+    def __init__(self, **kwargs):
+        raise ImportError("no azure-kusto")
 
 
 class TestAdxFactory:
@@ -252,11 +252,8 @@ class TestAdxFactory:
     def test_without_the_kusto_extra_the_transport_disables_itself(self, monkeypatch, caplog):
         monkeypatch.setenv("ADX_CLUSTER_URI", "https://c.kusto.windows.net")
         monkeypatch.setenv("ADX_DATABASE", "logs")
-        with (
-            patch.object(adx_mod, "AdxHandler", side_effect=ImportError("no azure-kusto")),
-            caplog.at_level(logging.DEBUG),
-        ):
-            assert AdxHandler.make_adx_handler() is None
+        with caplog.at_level(logging.DEBUG):
+            assert NoKustoAdxHandler.make_adx_handler() is None
         assert "adxlog" in caplog.text
 
 
@@ -279,39 +276,40 @@ def test_cloud_env_helpers_fall_back_on_junk(monkeypatch, resolver, default, raw
 # ═══════════════════════════════════════════════════════════ Event Hubs
 
 
-def test_event_hubs_builds_its_producer_once_from_the_supplied_credential():
-    h = EventHubsHandler(
+def event_hubs_handler(hub: InMemoryEventHub) -> EventHubsHandler:
+    return EventHubsHandler(
         fully_qualified_namespace="ns.servicebus.windows.net",
         eventhub_name="logs",
         credential=Credential(),
         flush_interval=3600.0,
+        client_factory=hub,
     )
+
+
+def test_event_hubs_builds_its_producer_once_from_the_supplied_credential():
+    hub = InMemoryEventHub()
+    h = event_hubs_handler(hub)
     try:
-        with patch("azure.eventhub.EventHubProducerClient") as producer_cls:
-            first = h._get_producer()
-            assert h._get_producer() is first
-        producer_cls.assert_called_once()
-        assert producer_cls.call_args.kwargs["eventhub_name"] == "logs"
+        first = h._get_producer()
+        assert h._get_producer() is first
+        assert hub.created == [("ns.servicebus.windows.net", "logs", h._credential)]
     finally:
         h.close()
 
 
-def test_event_hubs_falls_back_to_the_managed_identity_credential(monkeypatch):
-    from vibey.infrastructure.bootstrap.services.identity import Identity
-
-    credential = Credential()
-    monkeypatch.setattr(Identity, "build_credential", lambda: credential)
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        flush_interval=3600.0,
+@pytest.mark.parametrize("supplied", [None, Credential()])
+def test_event_hubs_factory_falls_back_to_the_managed_identity_credential(supplied):
+    builder = CredentialBuilder()
+    producer = EventHubProducerFactory(credential_builder=builder).create(
+        "ns.servicebus.windows.net", "logs", supplied
     )
-    try:
-        with patch("azure.eventhub.EventHubProducerClient") as producer_cls:
-            h._get_producer()
-        assert producer_cls.call_args.kwargs["credential"] is credential
-    finally:
-        h.close()
+    assert producer.eventhub_name == "logs"
+    assert builder.calls == (1 if supplied is None else 0)
+
+
+class NoEventHubsHandler(EventHubsHandler):
+    def __init__(self, **kwargs):
+        raise ImportError("no azure-eventhub")
 
 
 class TestEventHubsFactory:
@@ -322,74 +320,56 @@ class TestEventHubsFactory:
     def test_without_the_eventhubs_extra_the_transport_disables_itself(self, monkeypatch, caplog):
         monkeypatch.setenv("EVENTHUB_FQNS", "ns.servicebus.windows.net")
         monkeypatch.setenv("EVENTHUB_NAME", "logs")
-        with (
-            patch.object(eh_mod, "EventHubsHandler", side_effect=ImportError("no azure-eventhub")),
-            caplog.at_level(logging.DEBUG),
-        ):
-            assert EventHubsHandler.make_event_hubs_handler() is None
+        with caplog.at_level(logging.DEBUG):
+            assert NoEventHubsHandler.make_event_hubs_handler() is None
         assert "eventhubslog" in caplog.text
 
 
 def test_adx_ships_nothing_for_an_empty_batch():
-    h = AdxHandler(
-        cluster_uri="https://c.kusto.windows.net",
-        database="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    ingest = InMemoryKustoIngest()
+    h = adx_handler(ingest)
     try:
-        h._client = MagicMock()
         assert h._ship([]).count == 0
-        h._client.ingest_from_stream.assert_not_called()
+        assert ingest.ingestions == []
     finally:
         h.close()
 
 
 def test_event_hubs_sends_one_batch_per_flush():
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    hub = InMemoryEventHub()
+    h = event_hubs_handler(hub)
     try:
-        producer = MagicMock()
-        h._producer = producer
         Counters._reset_counters()
         assert h._ship(['{"m":1}', '{"m":2}']).count == 2
-        assert producer.create_batch.return_value.add.call_count == 2
-        producer.send_batch.assert_called_once_with(producer.create_batch.return_value)
+        assert hub.sent == [[b'{"m":1}', b'{"m":2}']]
         assert Counters.counter_snapshot()["event_hubs.transport.flushes"] == 1
     finally:
         h.close()
 
 
-def test_event_hubs_ships_nothing_for_an_empty_batch():
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+def test_a_batch_over_the_event_hubs_size_limit_is_reported_not_raised():
+    hub = InMemoryEventHub(max_size_bytes=8)
+    h = event_hubs_handler(hub)
     try:
-        h._producer = MagicMock()
+        result = h._ship(['{"m":1}', '{"m":2}'])
+        assert (result.ok, result.count, hub.sent) == (False, 0, [])
+    finally:
+        h.close()
+
+
+def test_event_hubs_ships_nothing_for_an_empty_batch():
+    hub = InMemoryEventHub()
+    h = event_hubs_handler(hub)
+    try:
         assert h._ship([]).count == 0
-        h._producer.send_batch.assert_not_called()
+        assert hub.sent == []
     finally:
         h.close()
 
 
 def test_an_event_hubs_send_failure_is_reported_not_raised():
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    h = event_hubs_handler(InMemoryEventHub(send_error=RuntimeError("namespace unreachable")))
     try:
-        producer = MagicMock()
-        producer.send_batch.side_effect = RuntimeError("namespace unreachable")
-        h._producer = producer
         result = h._ship(['{"m":1}'])
         assert (result.ok, result.count) == (False, 0)
     finally:
@@ -397,48 +377,38 @@ def test_an_event_hubs_send_failure_is_reported_not_raised():
 
 
 def test_closing_event_hubs_closes_the_producer_and_survives_it_failing():
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
-    producer = MagicMock()
-    producer.close.side_effect = RuntimeError("link already detached")
-    h._producer = producer
+    hub = InMemoryEventHub(close_error=RuntimeError("link already detached"))
+    h = event_hubs_handler(hub)
+    h._get_producer()
     h.close()  # must not raise
-    producer.close.assert_called_once()
+    assert hub.closed == 1
 
 
 def test_closing_event_hubs_that_never_produced_anything_is_a_no_op():
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        credential=Credential(),
-        flush_interval=3600.0,
-    )
+    hub = InMemoryEventHub()
+    h = event_hubs_handler(hub)
     h.close()
-    assert h._producer is None
+    assert (hub.created, hub.closed) == ([], 0)
 
 
 def test_a_panther_post_that_never_completes_is_reported_not_raised(panther):
     h, session = panther
-    session.post.side_effect = RuntimeError("connection reset by peer")
+    session.post_error = RuntimeError("connection reset by peer")
     result = h._ship([json.dumps({"m": 1})])
     assert (result.ok, result.count) == (False, 0)
 
 
 def test_a_throttled_panther_post_is_counted_and_retried_later(panther):
     h, session = panther
-    session.post.return_value = MagicMock(status_code=429)
+    session.status_code = 429
     Counters._reset_counters()
     result = h._ship([json.dumps({"m": 1})])
     assert (result.ok, result.count) == (False, 0)
     assert Counters.counter_snapshot()["panther.transport.throttled"] == 1
 
 
-def test_the_panther_session_retries_the_statuses_that_are_worth_retrying():
-    session = Panther._build_session()
+def test_the_http_session_retries_the_statuses_that_are_worth_retrying():
+    session = HttpSessionFactory().create()
     try:
         adapter = session.get_adapter("https://panther.example.com")
         retry = adapter.max_retries
@@ -474,12 +444,7 @@ def test_without_requests_the_panther_transport_disables_itself(monkeypatch, cap
     monkeypatch.setenv("PANTHER_API_HOST", "https://panther.example.com")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_ID", "src")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_TOKEN", "tok")
-    with (
-        patch(
-            "vibey.infrastructure.bootstrap.controllers.panther_handler.PantherHandler",
-            side_effect=ImportError("no requests"),
-        ),
-        caplog.at_level(logging.DEBUG),
-    ):
-        assert Panther.make_panther_handler() is None
+    session = RecordingHttpSession(construction_error=ImportError("no requests"))
+    with caplog.at_level(logging.DEBUG):
+        assert Panther.make_panther_handler(session_factory=session) is None
     assert "[panther] extra" in caplog.text

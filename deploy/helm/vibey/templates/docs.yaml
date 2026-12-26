@@ -223,4 +223,7 @@ spec:
   components:
     - deployment: {{ $fullName }}-bookstack
     - deployment: {{ $fullName }}-bookstack-mariadb
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.docs.enabled }}
+    - deployment: {{ $fullName }}-surface-docs
+    {{- end }}
 {{- end }}

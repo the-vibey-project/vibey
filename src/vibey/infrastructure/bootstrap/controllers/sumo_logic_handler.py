@@ -13,6 +13,10 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.sumo_logic_handler_in
     SumoLogicHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.http_session_factory import HttpSessionFactory
+from vibey.infrastructure.bootstrap.repositories.interfaces.http_session_factory_interface import (
+    HttpSessionFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -44,6 +48,7 @@ class SumoLogicHandler(_BufferedShipper, SumoLogicHandlerInterface):
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
         timeout: float = 5.0,
+        session_factory: HttpSessionFactoryInterface | None = None,
     ) -> None:
         super().__init__(
             counter_prefix="sumologic",
@@ -66,7 +71,7 @@ class SumoLogicHandler(_BufferedShipper, SumoLogicHandlerInterface):
 
         self.setFormatter(JsonLogFormatter())
         self.addFilter(CorrelationFilter())
-        self._session: Any = SumoLogicHandler._build_session()
+        self._session: Any = (session_factory or HttpSessionFactory()).create()
 
     def _on_close(self) -> None:
         with contextlib.suppress(Exception):
@@ -106,28 +111,9 @@ class SumoLogicHandler(_BufferedShipper, SumoLogicHandlerInterface):
         return ShipResult(ok=False, count=0)
 
     @staticmethod
-    def _build_session() -> Any:
-        import requests  # type: ignore[import-untyped]
-        from requests.adapters import HTTPAdapter  # type: ignore[import-untyped]
-        from urllib3.util.retry import Retry
-
-        retry = Retry(
-            total=5,
-            backoff_factor=1.0,
-            backoff_jitter=0.3,
-            status_forcelist=(408, 429, 500, 502, 503, 504),
-            allowed_methods=frozenset(["POST"]),
-            respect_retry_after_header=True,
-            raise_on_status=False,
-        )
-        session = requests.Session()
-        adapter = HTTPAdapter(max_retries=retry, pool_connections=2, pool_maxsize=4)
-        session.mount("https://", adapter)
-        session.mount("http://", adapter)
-        return session
-
-    @staticmethod
-    def make_sumo_logic_handler() -> logging.Handler | None:
+    def make_sumo_logic_handler(
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> logging.Handler | None:
         endpoint = Failclose.fail_open_env("SUMO_LOGIC_COLLECTOR_URL")
         if not endpoint:
             return None
@@ -145,6 +131,7 @@ class SumoLogicHandler(_BufferedShipper, SumoLogicHandlerInterface):
                 flush_interval=SumoLogicHandler._float_env("SUMO_LOGIC_FLUSH_INTERVAL", 5.0),
                 max_buffer=SumoLogicHandler._int_env("SUMO_LOGIC_MAX_BUFFER", 10_000),
                 timeout=SumoLogicHandler._float_env("SUMO_LOGIC_TIMEOUT", 5.0),
+                session_factory=session_factory,
             )
         except ImportError:
             logging.getLogger(__name__).debug(

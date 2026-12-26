@@ -86,6 +86,7 @@ class ConversationInterface(Protocol):
     @staticmethod
     def reply(
         number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = ...
-    ) -> bool:
-        """Post the answer. A trusted step does this; the agent is never given the tool."""
+    ) -> tuple[str, str]:
+        """Post the answer, labelled as machine speech: the new comment's id, and a problem.
+        A trusted step does this; the agent is never given the tool."""
         ...

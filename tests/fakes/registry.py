@@ -23,6 +23,7 @@ from tests.fakes.build import (
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
+from tests.fakes.cli import FakePostgresLocalService, FakeSigtermLatch, RecordingTuiApp
 from tests.fakes.database_engines import InMemoryDatabaseEngines
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
@@ -63,6 +64,7 @@ from tests.fakes.harness_instance import ScriptedHarnessInstance
 from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
+from tests.fakes.k8s import InMemoryAppsApi
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import (
     InMemoryLedgerSearch,
@@ -410,6 +412,8 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
     ResourcesFactoryInterface,
 )
+from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
+from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
@@ -460,6 +464,7 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
 )
@@ -522,6 +527,9 @@ from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
     PinnedConnectionFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
+    PostgresLocalServiceInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
@@ -837,6 +845,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
     FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
+    FakeRegistration(port=PostgresLocalServiceInterface, build=FakePostgresLocalService),
+    FakeRegistration(port=SigtermLatchInterface, build=FakeSigtermLatch),
+    FakeRegistration(port=RunnableAppInterface, build=RecordingTuiApp),
     FakeRegistration(
         port=InterpreterPrefixInterface, build=lambda: FakeInterpreterPrefix("/venv", "/usr")
     ),
@@ -1217,6 +1228,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(port=AppsApiInterface, build=InMemoryAppsApi),
     FakeRegistration(
         port=MachineLoadReaderInterface,
         build=FixedMachineLoadReader,
@@ -1298,6 +1310,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AppsApiInterface,
     FleetLedgerProjectInterface,
     AmqpClientInterface,
     ModelTurnRecorderInterface,
@@ -1352,6 +1365,9 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    PostgresLocalServiceInterface,
+    SigtermLatchInterface,
+    RunnableAppInterface,
     TestHarnessTopologyInterface,
     AmqpClientInterface,
     MachineLockInterface,
@@ -1377,6 +1393,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.RecordingSovereignChatInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementTickerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,

@@ -3,14 +3,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class DbInterface(Protocol):
     @staticmethod
-    def create_engine_from_env(*, dsn_env: str = ..., **kwargs: Any) -> Any:
+    def create_engine_from_env(
+        *, dsn_env: str = ..., engine_builder: Callable[..., Any] | None = None, **kwargs: Any
+    ) -> Any:
         """Build a SQLAlchemy engine from ``DATABASE_URL`` (or custom env var)."""
         ...
 

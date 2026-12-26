@@ -7,6 +7,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from vibey.infrastructure.bootstrap.models._deployment_cumulative import _DeploymentCumulative
@@ -137,7 +138,9 @@ class Openai(OpenaiInterface):
             pass
 
     @staticmethod
-    def record_rate_limit_event(deployment: str, source: str) -> None:
+    def record_rate_limit_event(
+        deployment: str, source: str, alert: Callable[..., None] | None = None
+    ) -> None:
         """Mark a rate-limit-hit event + fire an ERROR alert (deduped)."""
         try:
             with Openai._state_instance().lock:
@@ -150,7 +153,7 @@ class Openai(OpenaiInterface):
                 from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
                 from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
-                Dispatcher.alert_dev_team(
+                (alert or Dispatcher.alert_dev_team)(
                     AlertSeverity.ERROR,
                     subject=f"AI rate limit triggered ({source}) for {deployment}",
                     context={"deployment": deployment, "source": source},
@@ -198,6 +201,9 @@ class Openai(OpenaiInterface):
         deployment: str,
         estimated_tokens: int,
         timeout: float | None = None,
+        *,
+        alert: Callable[..., None] | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         """Soft TPM cap. No-op when ``AI_TPM_LIMIT`` is unset/0.
 
@@ -224,14 +230,16 @@ class Openai(OpenaiInterface):
                     return
                 elapsed = now - start
                 if elapsed >= max_wait:
-                    Openai.record_rate_limit_event(deployment, source="proactive_timeout")
+                    Openai.record_rate_limit_event(
+                        deployment, source="proactive_timeout", alert=alert
+                    )
                     try:
                         from vibey.infrastructure.bootstrap.models.alert_severity import (
                             AlertSeverity,
                         )
                         from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
-                        Dispatcher.alert_dev_team(
+                        (alert or Dispatcher.alert_dev_team)(
                             AlertSeverity.CRITICAL,
                             subject=(
                                 f"AI rate limit max-wait exceeded for {deployment}; "
@@ -248,11 +256,11 @@ class Openai(OpenaiInterface):
                         pass
                     return
                 if not recorded:
-                    Openai.record_rate_limit_event(deployment, source="proactive")
+                    Openai.record_rate_limit_event(deployment, source="proactive", alert=alert)
                     recorded = True
                 window_clear = Openai._RATE_WINDOW_SECONDS - (now - oldest) + 0.05
                 sleep_for = max(0.1, min(window_clear, max_wait - elapsed))
-                time.sleep(sleep_for)
+                (sleep or time.sleep)(sleep_for)
         except Exception:
             # Governance must never break the calling path.
             return
@@ -335,7 +343,12 @@ class Openai(OpenaiInterface):
         }
 
     @staticmethod
-    def _fire_threshold_alert(key: str, subject: str, context: dict[str, Any]) -> bool:
+    def _fire_threshold_alert(
+        key: str,
+        subject: str,
+        context: dict[str, Any],
+        alert: Callable[..., None] | None = None,
+    ) -> bool:
         """Cooldown-gated CRITICAL fire. Returns True when fired."""
         now = time.monotonic()
         with Openai._state_instance().lock:
@@ -347,7 +360,7 @@ class Openai(OpenaiInterface):
             from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
             from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
-            Dispatcher.alert_dev_team(
+            (alert or Dispatcher.alert_dev_team)(
                 AlertSeverity.CRITICAL,
                 subject=subject,
                 context=context,

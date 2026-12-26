@@ -66,6 +66,7 @@ import contextlib
 import logging
 import logging.handlers
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from vibey.infrastructure.bootstrap.controllers.interfaces.counting_file_handler_interface import (
@@ -137,7 +138,9 @@ class _CountingFileHandler(logging.Handler, CountingFileHandlerInterface):
         super().close()
 
     @staticmethod
-    def make_file_handler() -> logging.Handler | None:
+    def make_file_handler(
+        chmod: Callable[[str, int], None] = os.chmod,
+    ) -> logging.Handler | None:
         """Build a rotating-file handler from environment configuration.
 
         Returns ``None`` (transport stays disabled / soft no-op) when:
@@ -251,7 +254,7 @@ class _CountingFileHandler(logging.Handler, CountingFileHandlerInterface):
         # constructor (delay=False), so the file exists at this point.
         # Non-fatal -- permissions may already be controlled by the OS/container.
         with contextlib.suppress(OSError):
-            os.chmod(str(safe_path), 0o640)
+            chmod(str(safe_path), 0o640)
 
         return _CountingFileHandler(inner)
 

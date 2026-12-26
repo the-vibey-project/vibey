@@ -78,6 +78,9 @@ as unchanged. A machine whose clock runs further ahead of the forge's than the a
 carry a cursor past an update the forge has not reported yet, so the allowance is yours to
 widen, and is recorded in the manifest.
 
+A walk that met something unfinished (a workflow run still in progress) holds the cursor at
+that run's creation, so a later resume reads how it ended. A hold only pulls a cursor back.
+
 A walk that started *later* than the cursor, with `--since` past it or with any `--since` on
 a class that has no cursor yet, left a stretch of history unwalked. Its cursor stays where it
 was, so that the next resume starts at the gap and fills it instead of stepping over it.
@@ -142,6 +145,10 @@ Two honest limits:
 | `check-run.jsonl` | `check-run` | `check_run` | `/repos/{repo}/commits/{sha}/check-runs?filter=all`, for each captured change request's head | `id` | yes |
 | `commit-status.jsonl` | `commit-status` | `status` | `/repos/{repo}/commits/{sha}/statuses`, for each captured change request's head | `id` | yes |
 | `timeline-event.jsonl` | `timeline-event` | `timeline_event` | `/repos/{repo}/issues/{number}/timeline`, for each captured issue | `{number}/{event}/{id}`, or its `sha`, or its content digest | yes |
+| `traffic.jsonl` | `traffic` | `traffic` | `/repos/{repo}/traffic/views`, `/clones`, `/popular/referrers`, `/popular/paths` | `views`, `clones`, `referrer:{referrer}`, `path:{path}` | no |
+| `workflow-run.jsonl` | `workflow-run` | `workflow_run` | `/repos/{repo}/actions/runs`, from a moment by `created`; a run still in progress holds the resume point at its creation | `id` | yes |
+| `ruleset.jsonl` | `ruleset` | `repository_ruleset` | `/repos/{repo}/rulesets?includes_parents=true`, then each ruleset in full | `id` | no |
+| `branch-protection.jsonl` | `branch-protection` | `branch_protection` | `/repos/{repo}/branches?protected=true`, then each branch's `/protection`; a branch GitHub says has no classic protection adds no record | the branch's `name` | no |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -299,7 +306,7 @@ nothing in it.
 
 ## What is not captured
 
-A capture holds the thirteen classes above, and names everything else in the manifest's
+A capture holds the classes above, and names everything else in the manifest's
 `excluded` list with a reason, so that nothing a repository holds is dropped without saying
 so. The list, as this version writes it:
 
@@ -311,11 +318,8 @@ so. The list, as this version writes it:
 | `single-item-detail` | Some fields exist only when one item is fetched by number: an issue's `closed_by`, a change request's `merged_by`, mergeability, and commit, file and line counts. |
 | `deletion` | A deleted artifact is never returned again, and there are no tombstones. |
 | `release-asset-content` | Asset manifests are captured; asset bytes are not downloaded. |
-| `workflow-run` | Actions runs, jobs, logs and artifacts: a slice of their own. |
 | `discussion` | Discussions exist only in the GraphQL API. |
 | `project` | Projects belong to an account, not the repository, and exist only in the GraphQL API. |
-| `ruleset` | Not read. vibey-gh's own are declared in `.vibey-gh.toml` and reconciled by `vibey-gh rulesets`. |
-| `branch-protection` | Needs administration permission to read. |
 | `collaborator` | Needs administration permission, and is personal data. |
 | `git-object` | Commits, trees, blobs and branches, `refs/pull/*` among them, are git itself: `git clone --mirror` is their lossless snapshot. Tags are captured as the forge lists them. |
 | `wiki` | A git repository of its own, kept by cloning it. |
@@ -326,7 +330,6 @@ so. The list, as this version writes it:
 | `security-alert` | Security alerts and advisories are permission-gated and sensitive. |
 | `package` | Packages belong to the owning account. |
 | `stargazer-watcher-fork` | Other accounts' relationships to the repository, not its own state. |
-| `traffic` | A rolling fourteen-day window the forge discards. |
 | `pages` | The Pages configuration is not read. |
 | `sub-issue` | Sub-issue links and issue types are not read. |
 | `pinned-issue` | Exists only in the GraphQL API. |

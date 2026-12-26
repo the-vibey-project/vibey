@@ -9,5 +9,5 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class EventHubsHandlerInterface(Protocol):
-    @staticmethod
-    def make_event_hubs_handler() -> logging.Handler | None: ...
+    @classmethod
+    def make_event_hubs_handler(cls) -> logging.Handler | None: ...

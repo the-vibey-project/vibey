@@ -6,7 +6,7 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import Any
 
 from vibey.infrastructure.bootstrap.repositories.interfaces.db_interface import DbInterface
@@ -25,7 +25,12 @@ class Db(DbInterface):
     _lock = threading.Lock()
 
     @staticmethod
-    def create_engine_from_env(*, dsn_env: str = "DATABASE_URL", **kwargs: Any) -> Any:
+    def create_engine_from_env(
+        *,
+        dsn_env: str = "DATABASE_URL",
+        engine_builder: Callable[..., Any] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         """Build a SQLAlchemy engine from ``DATABASE_URL`` (or custom env var)."""
         from sqlalchemy import create_engine  # type: ignore[import-untyped]
 
@@ -35,7 +40,7 @@ class Db(DbInterface):
         if not str(dsn).lower().startswith("sqlite"):
             defaults["pool_size"] = int(defaults.get("pool_size", 5))
             defaults["max_overflow"] = int(defaults.get("max_overflow", 10))
-        return create_engine(dsn, **defaults)
+        return (engine_builder or create_engine)(dsn, **defaults)
 
     @staticmethod
     def get_engine(*, dsn_env: str = "DATABASE_URL", **kwargs: Any) -> Any:

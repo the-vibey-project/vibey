@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
@@ -91,6 +92,10 @@ class World:
     check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     statuses: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     timelines: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
+    traffic: dict[str, Any] = field(default_factory=dict)
+    workflow_runs: list[dict[str, Any]] = field(default_factory=list)
+    rulesets: list[dict[str, Any]] = field(default_factory=list)
+    protections: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -373,6 +378,67 @@ class World:
                 },
             ],
         }
+        world.traffic = {
+            "views": {
+                "count": 14,
+                "uniques": 3,
+                "views": [{"timestamp": "2026-09-09T00:00:00Z", "count": 14, "uniques": 3}],
+            },
+            "clones": {
+                "count": 2,
+                "uniques": 1,
+                "clones": [{"timestamp": "2026-09-09T00:00:00Z", "count": 2, "uniques": 1}],
+            },
+            "referrers": [{"referrer": "github.com", "count": 9, "uniques": 2}],
+            "paths": [{"path": "/acme/widgets", "title": "w", "count": 11, "uniques": 3}],
+        }
+        world.workflow_runs = [
+            {
+                "id": 2701,
+                "node_id": "WFR_2701",
+                "name": "CI",
+                "status": "completed",
+                "conclusion": "success",
+                "head_sha": "a" * 40,
+                "head_commit": {
+                    "id": "a" * 40,
+                    "message": "Fix the crash",
+                    "author": {"name": "Bo", "email": "bo@example.invalid"},
+                    "committer": {"name": "Bo", "email": "bo@example.invalid"},
+                },
+                "created_at": "2026-09-02T09:01:00Z",
+                "updated_at": "2026-09-02T09:08:00Z",
+                "url": f"{API}/actions/runs/2701",
+            },
+        ]
+        world.rulesets = [
+            {
+                "id": 5001,
+                "name": "develop",
+                "target": "branch",
+                "source_type": "Repository",
+                "source": REPO,
+                "enforcement": "active",
+                "conditions": {"ref_name": {"include": ["refs/heads/develop"], "exclude": []}},
+                "rules": [{"type": "pull_request"}, {"type": "non_fast_forward"}],
+                "bypass_actors": [],
+                "node_id": "RRS_5001",
+                "created_at": "2026-08-01T00:00:00Z",
+                "updated_at": "2026-09-01T00:00:00Z",
+            },
+        ]
+        world.protections = {
+            "main": {
+                "url": f"{API}/branches/main/protection",
+                "required_linear_history": {"enabled": True},
+                "allow_force_pushes": {"enabled": False},
+                "allow_deletions": {"enabled": False},
+                "enforce_admins": {
+                    "url": f"{API}/branches/main/protection/enforce_admins",
+                    "enabled": True,
+                },
+            },
+        }
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -414,6 +480,19 @@ class World:
             ):
                 pages = self._pages(self._since(items, since))
                 out[self.listing(self.path(name, since))] = {"out": json.dumps(pages)}
+            runs = [
+                run
+                for run in self.workflow_runs
+                if since is None
+                or ForgeSnapshot.moment(run["created_at"]) >= ForgeSnapshot.moment(since)
+            ]
+            runs_path = self.path("workflow-run")
+            if since is not None:
+                runs_path += f"&created=%3E%3D{since}"
+            wrapped_runs = [
+                {"total_count": len(runs), "workflow_runs": page} for page in self._pages(runs)
+            ]
+            out[self.listing(runs_path)] = {"out": json.dumps(wrapped_runs)}
         for name, items in (
             ("label", self.labels),
             ("milestone", self.milestones),
@@ -439,6 +518,11 @@ class World:
             out[self.listing(self.path("timeline-event", number=issue["number"]))] = {
                 "out": json.dumps(events)
             }
+        traffic = f"api repos/{REPO}/traffic"
+        for name in ("views", "clones"):
+            out[f"{traffic}/{name}?per=day"] = {"out": json.dumps(self.traffic.get(name, {}))}
+        for name in ("referrers", "paths"):
+            out[f"{traffic}/popular/{name}"] = {"out": json.dumps(self.traffic.get(name, []))}
         heads = [pull.get("head") for pull in self.pulls]
         shas = [h["sha"] for h in heads if isinstance(h, dict) and isinstance(h.get("sha"), str)]
         for sha in dict.fromkeys(shas):
@@ -447,6 +531,20 @@ class World:
             out[self.listing(self.path("check-run", sha=sha))] = {"out": json.dumps(wrapped)}
             out[self.listing(self.path("commit-status", sha=sha))] = {
                 "out": json.dumps(self._pages(self.statuses.get(sha, [])))
+            }
+        summary_keys = ("id", "name", "target", "source_type", "source", "enforcement", "node_id")
+        summaries = [{key: ruleset[key] for key in summary_keys} for ruleset in self.rulesets]
+        out[self.listing(self.path("ruleset"))] = {"out": json.dumps(self._pages(summaries))}
+        for ruleset in self.rulesets:
+            detail = f"api repos/{REPO}/rulesets/{ruleset['id']}?includes_parents=true"
+            out[detail] = {"out": json.dumps(ruleset)}
+        branches = [{"name": name, "protected": True} for name in self.protections]
+        out[self.listing(self.path("branch-protection"))] = {
+            "out": json.dumps(self._pages(branches))
+        }
+        for name, protection in self.protections.items():
+            out[f"api repos/{REPO}/branches/{quote(name, safe='')}/protection"] = {
+                "out": json.dumps(protection)
             }
         return out
 
@@ -524,6 +622,7 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "commit-comment": world.commit_comments,
         "check-run": world.check_runs["a" * 40],
         "commit-status": world.statuses["a" * 40],
+        "ruleset": world.rulesets,
     }
     for name, items in expected.items():
         spec = ForgeClass.named(name)
@@ -563,6 +662,10 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "check-run": floor,
         "commit-status": floor,
         "timeline-event": floor,
+        "traffic": None,
+        "workflow-run": floor,
+        "ruleset": None,
+        "branch-protection": None,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
@@ -849,6 +952,10 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "check-run": (1, 0, 1),
         "commit-status": (1, 0, 1),
         "timeline-event": (1, 0, 1),  # only the updated issue's timeline is walked
+        "traffic": (4, 0, 4),
+        "workflow-run": (0, 0, 0),  # the seeded run predates the resume point
+        "ruleset": (1, 0, 1),
+        "branch-protection": (1, 0, 1),
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -1793,3 +1900,346 @@ def test_a_timeline_that_cannot_be_read_is_could_not_look(fake_gh, snap, spoil, 
     else:
         assert entry["problem"] == expected
     assert not (snap / "timeline-event.jsonl").exists()
+
+
+# -- traffic ------------------------------------------------------------------------------
+
+
+def test_traffic_is_captured_as_views_clones_referrers_and_paths(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    manifest = snapshot(snap).capture(classes=["traffic"])
+
+    records = lines(snap / "traffic.jsonl")
+    assert [r["native_id"] for r in records] == [
+        "views",
+        "clones",
+        "referrer:github.com",
+        "path:/acme/widgets",
+    ]
+    assert [r["payload"] for r in records] == [
+        world.traffic["views"],
+        world.traffic["clones"],
+        world.traffic["referrers"][0],
+        world.traffic["paths"][0],
+    ]
+    assert manifest["classes"]["traffic"]["cursor"] is None
+
+
+def test_a_new_day_of_traffic_appends_only_what_moved(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["traffic"])
+    day = {"timestamp": "2026-09-10T00:00:00Z", "count": 6, "uniques": 2}
+    views = world.traffic["views"]
+    world.traffic["views"] = {"count": 20, "uniques": 4, "views": [*views["views"], day]}
+    fake_gh.script(world.answers())
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert (entry["observed"], entry["appended"], entry["unchanged"]) == (4, 1, 3)
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["views?per=day", "clones?per=day", "popular/referrers", "popular/paths"]
+)
+def test_traffic_without_push_permission_is_a_named_could_not_look(fake_gh, snap, endpoint):
+    answers = World.seeded().answers()
+    answers[f"api repos/{REPO}/traffic/{endpoint}"] = {
+        "err": "HTTP 403: Must have push access to repository\n",
+        "code": 1,
+    }
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"] == (
+        "could not read traffic (reading it needs push permission):"
+        f" `gh api repos/{REPO}/traffic/{endpoint}` failed: HTTP 403: Must have push access"
+        " to repository"
+    )
+    assert not (snap / "traffic.jsonl").exists()
+
+
+def test_a_popular_listing_of_the_wrong_shape_is_could_not_look(fake_gh, snap):
+    answers = World.seeded().answers()
+    answers[f"api repos/{REPO}/traffic/popular/referrers"] = {"out": '{"referrer": "x"}'}
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert entry["problem"] == (
+        "could not read traffic (reading it needs push permission):"
+        f" `api repos/{REPO}/traffic/popular/referrers` did not answer with a list of objects"
+        " naming a `referrer`"
+    )
+
+
+def test_the_command_captures_traffic_alone_when_asked(fake_gh, snap, capsys):
+    fake_gh.script(World.seeded().answers())
+
+    code = Cli.main(["forge-snapshot", "--out", str(snap), "--repo", REPO, "--classes", "traffic"])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "  traffic: 4 observed, 4 appended, 0 unchanged" in out
+    assert "  issue: not selected" in out
+
+
+# -- workflow runs ------------------------------------------------------------------------
+
+RUNS = ("workflow-run",)
+
+
+def test_workflow_runs_are_captured_with_commit_emails_redacted(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=RUNS)
+
+    [record] = lines(snap / "workflow-run.jsonl")
+    assert record["native_id"] == "2701"
+    who = {"name": "Bo", "email": CredentialShapes.REDACTED}
+    seeded = world.workflow_runs[0]
+    assert record["payload"] == {
+        **seeded,
+        "head_commit": {**seeded["head_commit"], "author": who, "committer": who},
+    }
+
+
+def test_a_resumed_capture_asks_for_runs_created_since_the_cursor(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    resume = snapshot(snap).capture()["resume_since"]
+    fake_gh.script(world.answers(resume))
+    fake_gh.forget()
+
+    snapshot(snap, clock=Ticks("2026-09-11T00:00:00Z")).capture(since="resume")
+
+    call = World.listing(f"{world.path('workflow-run')}&created=%3E%3D{resume}")
+    assert call in fake_gh.calls()
+
+
+def test_a_run_still_in_progress_holds_the_resume_point_at_its_creation(fake_gh, snap):
+    world = World.seeded()
+    created = "2026-09-09T20:00:00Z"
+    running = {
+        **world.workflow_runs[0],
+        "id": 2702,
+        "status": "in_progress",
+        "conclusion": None,
+        "created_at": created,
+        "updated_at": "2026-09-09T20:05:00Z",
+    }
+    world.workflow_runs.append(running)
+    fake_gh.script(world.answers())
+    first = snapshot(snap).capture()
+    assert first["classes"]["workflow-run"]["cursor"] == created
+    assert first["resume_since"] == created
+
+    world.workflow_runs[-1] = {
+        **running,
+        "status": "completed",
+        "conclusion": "success",
+        "updated_at": "2026-09-10T01:00:00Z",
+    }
+    fake_gh.script(world.answers(created))
+    fake_gh.forget()
+    second = snapshot(snap, clock=Ticks("2026-09-11T00:00:00Z")).capture(since="resume")
+
+    assert World.listing(f"{world.path('workflow-run')}&created=%3E%3D{created}") in fake_gh.calls()
+    entry = second["classes"]["workflow-run"]
+    assert (entry["observed"], entry["appended"]) == (1, 1)
+    assert entry["cursor"] == "2026-09-10T23:55:01Z"
+
+
+def test_a_hold_never_moves_a_cursor_forward():
+    floor = "2026-09-10T00:00:00Z"
+    earlier, later = "2026-09-09T20:00:00Z", "2026-09-12T00:00:00Z"
+
+    assert ForgeSnapshot._cursor(None, None, None, floor, earlier) == earlier
+    assert ForgeSnapshot._cursor(None, None, None, floor, later) == floor
+    assert ForgeSnapshot._cursor(None, None, None, floor) == floor
+
+
+def test_unfinished_runs_without_a_readable_creation_hold_nothing():
+    unreadable = [
+        {"status": "queued", "created_at": "soon"},
+        {"status": "queued"},
+        {"status": "completed", "created_at": "2026-09-01T00:00:00Z"},
+    ]
+    unfinished = [
+        {"status": "queued", "created_at": "2026-09-03T00:00:00Z"},
+        {"status": "in_progress", "created_at": "2026-09-02T00:00:00Z"},
+    ]
+
+    assert GithubForgeReader._unfinished(unreadable) is None
+    assert GithubForgeReader._unfinished(unfinished) == "2026-09-02T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    ("answer", "ending"),
+    [
+        ({"err": "HTTP 403\n", "code": 1}, "failed: HTTP 403"),
+        (
+            {"out": json.dumps([{"total_count": 1}])},
+            "did not answer with pages holding `workflow_runs`",
+        ),
+        (
+            {"out": json.dumps([{"total_count": 1, "workflow_runs": [{"name": "no id"}]}])},
+            "the forge listed a workflow_run with no `id`",
+        ),
+    ],
+)
+def test_a_workflow_run_listing_that_fails_or_is_malformed_is_could_not_look(
+    fake_gh, snap, answer, ending
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path("workflow-run"))] = answer
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=RUNS)["classes"]["workflow-run"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(ending)
+    assert not (snap / "workflow-run.jsonl").exists()
+
+
+def test_a_created_filter_that_reaches_githubs_cap_is_could_not_look(fake_gh, snap):
+    world = World.seeded()
+    template = world.workflow_runs[0]
+    world.workflow_runs = [
+        {**template, "id": 30000 + n, "created_at": "2026-09-09T23:58:00Z"} for n in range(1000)
+    ]
+    since = "2026-09-09T00:00:00Z"
+    fake_gh.script(world.answers(since))
+
+    entry = snapshot(snap).capture(classes=RUNS, since=since)["classes"]["workflow-run"]
+
+    assert entry["problem"] == (
+        f"GitHub lists at most 1000 workflow runs for a `created` filter and the walk from {since}"
+        " reached it, so it may be partial; a full capture (no --since) reads every run"
+    )
+    assert not (snap / "workflow-run.jsonl").exists()
+
+
+# -- rulesets and classic branch protection (#819) -----------------------------------------
+
+
+def test_each_ruleset_is_captured_in_full_not_as_its_listing_summary(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["ruleset"])
+    records = lines(snap / "ruleset.jsonl")
+    assert [r["payload"] for r in records] == world.rulesets
+    assert records[0]["native_id"] == "5001" and "rules" in records[0]["payload"]
+    assert fake_gh.calls() == [
+        World.listing(world.path("ruleset")),
+        f"api repos/{REPO}/rulesets/5001?includes_parents=true",
+    ]
+
+
+def test_branch_protection_is_read_for_every_protected_branch(fake_gh, snap):
+    world = World.seeded()
+    world.protections["release/1.0"] = {"url": f"{API}/branches/release/1.0/protection"}
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["branch-protection"])
+    records = lines(snap / "branch-protection.jsonl")
+    assert [r["native_id"] for r in records] == ["main", "release/1.0"]
+    assert [r["payload"] for r in records] == list(world.protections.values())
+    assert f"api repos/{REPO}/branches/release%2F1.0/protection" in fake_gh.calls()
+
+
+def test_branch_protection_without_administration_is_a_named_could_not_look(fake_gh, snap):
+    answers = World.seeded().answers()
+    call = f"api repos/{REPO}/branches/main/protection"
+    answers[call] = {"err": "HTTP 403: Must have admin rights to Repository.\n", "code": 1}
+    fake_gh.script(answers)
+    manifest = snapshot(snap).capture(classes=["branch-protection", "label"])
+    entry = manifest["classes"]["branch-protection"]
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"] == (
+        "could not read the protection of branch 'main' (reading it needs administration"
+        f" permission): `gh {call}` failed: HTTP 403: Must have admin rights to Repository."
+    )
+    assert not (snap / "branch-protection.jsonl").exists()
+    assert manifest["complete"] is False
+    assert manifest["classes"]["label"]["status"] == "captured"
+
+
+def test_a_branch_the_forge_says_has_no_classic_protection_is_not_a_record(fake_gh, snap):
+    # A branch a ruleset protects is listed as protected and has no classic protection: that
+    # is GitHub's own answer, not a refusal to look.
+    world = World.seeded()
+    world.protections["develop"] = {}
+    answers = world.answers()
+    answers[f"api repos/{REPO}/branches/develop/protection"] = {
+        "err": "gh: Branch not protected (HTTP 404)\n",
+        "code": 1,
+    }
+    fake_gh.script(answers)
+    snapshot(snap).capture(classes=["branch-protection"])
+    assert [r["native_id"] for r in lines(snap / "branch-protection.jsonl")] == ["main"]
+
+
+def test_a_repository_with_no_protected_branches_is_captured_as_having_none(fake_gh, snap):
+    world = World.seeded()
+    world.protections = {}
+    fake_gh.script(world.answers())
+    entry = snapshot(snap).capture(classes=["branch-protection"])["classes"]["branch-protection"]
+    assert (entry["status"], entry["observed"]) == ("captured", 0)
+    assert not (snap / "branch-protection.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    ("forge_class", "which", "code"),
+    [
+        ("ruleset", "listing", "502"),
+        ("ruleset", "detail", "404"),
+        ("branch-protection", "listing", "502"),
+    ],
+)
+def test_a_failed_ruleset_or_protected_branch_listing_is_could_not_look(
+    fake_gh, snap, forge_class, which, code
+):
+    world = World.seeded()
+    answers = world.answers()
+    call = (
+        f"api repos/{REPO}/rulesets/5001?includes_parents=true"
+        if which == "detail"
+        else World.listing(world.path(forge_class))
+    )
+    answers[call] = {"err": f"HTTP {code}\n", "code": 1}
+    fake_gh.script(answers)
+    entry = snapshot(snap).capture(classes=[forge_class])["classes"][forge_class]
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(f"failed: HTTP {code}")
+
+
+@pytest.mark.parametrize(
+    ("forge_class", "listed", "problem"),
+    [
+        (
+            "ruleset",
+            [[{"name": "no id"}]],
+            "the forge listed a repository_ruleset with no `id`",
+        ),
+        (
+            "branch-protection",
+            [[{"protected": True}]],
+            "the forge listed a protected branch with no `name`",
+        ),
+    ],
+)
+def test_rulesets_and_protected_branches_the_forge_cannot_identify_are_refused(
+    fake_gh, snap, forge_class, listed, problem
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path(forge_class))] = {"out": json.dumps(listed)}
+    fake_gh.script(answers)
+    entry = snapshot(snap).capture(classes=[forge_class])["classes"][forge_class]
+    assert (entry["status"], entry["problem"]) == ("could-not-look", problem)

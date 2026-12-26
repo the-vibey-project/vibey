@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from collections.abc import Callable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class PackageFacadeInterface(Protocol):
     @staticmethod
-    def refresh_setting(*names: str) -> None:
+    def refresh_setting(*names: str, last_repo: Callable[[], Any] | None = None) -> None:
         """Re-read named settings from the cached App Configuration repo and write their values into ``os.environ``."""
         ...
