@@ -966,6 +966,13 @@ cause = "A measurement payload is missing a field or carries one of the wrong ty
 fix = "Correct the record the message names, or write it again with the vibey that produced it."
 
 [[error]]
+code = "E0122"
+class = "vibey.infrastructure.engine.models.aws_credentials_unavailable.AwsCredentialsUnavailable"
+title = "AWS credentials are not in the secrets store"
+cause = "A secret the AWS credentials are read from is missing. The message names the secret, never a value."
+fix = "Store the access key id and the secret access key under the names the message and the configuration give."
+
+[[error]]
 code = "E0123"
 class = "vibey.infrastructure.engine.models.append_only_violation.AppendOnlyViolation"
 title = "Something tried to rewrite the ledger"
