@@ -456,13 +456,13 @@
   },
   "tests/infrastructure/bootstrap/repositories/test_enhanced_config_repository.py": {
     "setattr": 0,
-    "patch": 50,
-    "mock": 22
+    "patch": 1,
+    "mock": 0
   },
   "tests/infrastructure/bootstrap/repositories/test_secrets_repository.py": {
     "setattr": 0,
-    "patch": 34,
-    "mock": 21
+    "patch": 6,
+    "mock": 0
   },
   "tests/infrastructure/bootstrap/sb_lock/test_sb_lock.py": {
     "setattr": 0,
@@ -478,11 +478,6 @@
     "setattr": 0,
     "patch": 0,
     "mock": 18
-  },
-  "tests/infrastructure/bootstrap/services/test_application_bootstrap.py": {
-    "setattr": 0,
-    "patch": 30,
-    "mock": 23
   },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,
