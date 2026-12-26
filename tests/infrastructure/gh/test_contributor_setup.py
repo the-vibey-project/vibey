@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-import vibey.cli.gh.services.cli as cli
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.command_result import CommandResult
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -589,12 +589,16 @@ def test_the_subcommand_passes_its_flags_through_and_exits_with_the_report(
 
 
 def test_setup_is_a_registered_subcommand(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    seen: list[argparse.Namespace] = []
-    monkeypatch.setattr(Cli, "_setup", lambda args: seen.append(args) or 0)
-    assert Cli.main(["setup", "--check", "--postgres", "--skip-doctor"]) == 0
-    assert (seen[0].check, seen[0].postgres, seen[0].skip_doctor) == (True, True, True)
+    fake = FakeSetup(True)
+    services = CliServices(contributor_setup=lambda cfg: fake)
+
+    assert Cli.main(["setup", "--postgres", "--skip-doctor"], services=services) == 0
+    assert Cli.main(["setup", "--check"], services=services) == 0
+
+    assert fake.calls == [("run", "True", "False"), ("check",)]
+    capsys.readouterr()
     with pytest.raises(SystemExit):
         Cli.main(["setup", "--help"])
     assert "contributor environment" in " ".join(capsys.readouterr().out.split())
@@ -611,6 +615,15 @@ def test_the_default_wiring_builds_a_real_setup(
             super().__init__(True)
             built.append(cfg)
 
-    monkeypatch.setattr(cli, "ContributorSetup", Spy)
-    assert Cli._setup(argparse.Namespace(postgres=False, skip_doctor=True, check=False)) == 0
+    assert (
+        Cli._setup(
+            argparse.Namespace(
+                postgres=False,
+                skip_doctor=True,
+                check=False,
+                services=CliServices(contributor_setup=Spy),
+            )
+        )
+        == 0
+    )
     assert len(built) == 1

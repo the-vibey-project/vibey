@@ -744,33 +744,13 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_advisories.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_approve_check.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_approver_run.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_branch_health.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_ci_nightly.py": {
     "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_contributor_setup.py": {
-    "setattr": 3,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -806,11 +786,6 @@
   },
   "tests/infrastructure/gh/test_forge_github.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_forge_inventory.py": {
-    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
@@ -864,21 +839,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_paper.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_pin_actions.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_profile_drift.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_protected_paths.py": {
     "setattr": 1,
     "patch": 0,
@@ -899,26 +859,6 @@
     "patch": 0,
     "mock": 1
   },
-  "tests/infrastructure/gh/test_review_outcome.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_ruleset_drift.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_skip_markers.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_slot_commands.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_slots.py": {
     "setattr": 1,
     "patch": 0,
@@ -931,11 +871,6 @@
   },
   "tests/infrastructure/gh/test_sovereign_runner.py": {
     "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_tracking_issue.py": {
-    "setattr": 1,
     "patch": 0,
     "mock": 0
   },

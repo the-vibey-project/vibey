@@ -6,6 +6,7 @@ import dataclasses
 import json
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,7 +29,6 @@ from vibey.infrastructure.gh.services.branch_tracer import BranchTracer
 from vibey.infrastructure.gh.services.changelog import Changelog
 from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
-from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
 from vibey.infrastructure.gh.services.cover_changed_command import CoverChangedCommand
@@ -53,6 +53,9 @@ from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import 
 from vibey.infrastructure.gh.services.interfaces.marketplace_renderer_interface import (
     MarketplaceRendererInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
+    ProfileDriftInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.revision_reader_interface import (
     RevisionReaderInterface,
 )
@@ -61,14 +64,12 @@ from vibey.infrastructure.gh.services.operation_estimate import OperationEstimat
 from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
 from vibey.infrastructure.gh.services.pin_actions import PinActions
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
-from vibey.infrastructure.gh.services.profile_drift import ProfileDrift
 from vibey.infrastructure.gh.services.promote import Promote
 from vibey.infrastructure.gh.services.promotion import Promotion
 from vibey.infrastructure.gh.services.report import Report
 from vibey.infrastructure.gh.services.review_canary import ReviewCanary
 from vibey.infrastructure.gh.services.review_composer import ReviewComposer
 from vibey.infrastructure.gh.services.review_timings import ReviewTimings
-from vibey.infrastructure.gh.services.ruleset_drift import RulesetDrift
 from vibey.infrastructure.gh.services.skip_marker_guard import SkipMarkerGuard
 from vibey.infrastructure.gh.services.tidy_report import TidyReport
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
@@ -138,7 +139,9 @@ class Cli(CliInterface):
         return clutter, report.problems
 
     @staticmethod
-    def _settings_drift(cfg: GhConfig, surveyed: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def _settings_drift(
+        cfg: GhConfig, surveyed: bool, drift: Callable[[], ProfileDriftInterface]
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """`(drift, not_surveyed)` for the declared repository settings against the live ones.
 
         Surveyed under `--ci` alone, like the cloud clutter: it costs forge round trips a
@@ -147,7 +150,7 @@ class Cli(CliInterface):
         """
         if not surveyed:
             return (), ()
-        return ProfileDrift().survey(cfg)
+        return drift().survey(cfg)
 
     @staticmethod
     def _check(
@@ -182,7 +185,9 @@ class Cli(CliInterface):
         # Same reasoning for the settings audit: a `--quiet` run is worth the round trips only
         # when `[repository_profile] fail_check` lets the result move the exit code.
         drift, drift_unsurveyed = Cli._settings_drift(
-            cfg, surveyed=args.ci and (not args.quiet or cfg.repository_profile.fail_check)
+            cfg,
+            surveyed=args.ci and (not args.quiet or cfg.repository_profile.fail_check),
+            drift=args.services.profile_drift,
         )
         drift_ok = not drift or not cfg.repository_profile.fail_check
         clean = (
@@ -291,7 +296,7 @@ class Cli(CliInterface):
         # A module function like `_install` beside it: argparse hands a handler the parsed
         # namespace and nothing else, and the work is in `ContributorSetup`.
         cfg = InfrastructureGhConfig.load_config()
-        setup = setup or ContributorSetup(cfg)
+        setup = setup or args.services.contributor_setup(cfg)
         report = (
             setup.check()
             if args.check
@@ -874,7 +879,6 @@ class Cli(CliInterface):
         from vibey.infrastructure.gh.services.gh_transport import GhTransport
         from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
         from vibey.infrastructure.gh.services.github_state import GithubState
-        from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
 
         prefix = "vibey-gh forge-snapshot:"
         if (args.out is None) == (args.verify is None):
@@ -916,7 +920,7 @@ class Cli(CliInterface):
                 reader,
                 store,
                 clock_skew=timedelta(seconds=args.clock_skew),
-                inventory=JsonForgeInventory(),
+                inventory=args.services.forge_inventory(),
             )
             manifest = capture.capture(classes=classes, since=args.since)
         except (SnapshotStoreError, OSError) as exc:
@@ -1438,10 +1442,8 @@ class Cli(CliInterface):
         # Module-level like every other handler here: argparse dispatches through
         # `set_defaults(func=...)`. It only resolves configuration; the work is `SlotCommands`'
         # (ADR-0016).
-        from vibey.infrastructure.gh.services.slot_commands import SlotCommands
-
         cfg = InfrastructureGhConfig.load_config()
-        commands = SlotCommands(
+        commands = args.services.slot_commands(
             cfg.local_models,
             fallback_model=cfg.pr_automation.fallback.model,
             fallback_url=cfg.pr_automation.fallback.base_url,
@@ -1655,11 +1657,10 @@ class Cli(CliInterface):
         clock, and the names, addresses and links from configuration.
         """
         from vibey.infrastructure.gh.models.provenance import Provenance
-        from vibey.infrastructure.gh.services.revision_reader import RevisionReader
 
         if not args.provenance:
             return None
-        selected = reader if reader is not None else RevisionReader(Path.cwd())
+        selected = reader if reader is not None else args.services.revision_reader(Path.cwd())
         sha, committed_at, committed_unix = selected.read(args.revision or "HEAD")
         now = datetime.now(UTC).replace(microsecond=0)
         return Provenance(
@@ -1897,9 +1898,7 @@ class Cli(CliInterface):
 
     @staticmethod
     def _review_outcomes(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
-
-        reader = ReviewOutcomeReader(args.repo or "", workflow=args.workflow)
+        reader = args.services.review_outcome_reader(args.repo or "", workflow=args.workflow)
         try:
             table = reader.tabulate(args.runs)
         except (RuntimeError, ValueError) as error:
@@ -1994,7 +1993,7 @@ class Cli(CliInterface):
     @staticmethod
     def _rulesets(args: argparse.Namespace) -> int:
         if args.check:
-            return RulesetDrift.dispatch(args)
+            return int(args.services.ruleset_drift.dispatch(args))
         cfg = InfrastructureGhConfig.load_config()
         try:
             outcomes = args.services.diff.reconcile(cfg, dry_run=args.dry_run)
@@ -3258,7 +3257,9 @@ class Cli(CliInterface):
             "ci-nightly",
             help="the nightly full CI run: its last-green watermark and its red tracking issue",
         )
-        CiNightly.declare(cn).set_defaults(func=CiNightly.dispatch)
+        CiNightly.declare(cn).set_defaults(
+            func=lambda args: args.services.ci_nightly.dispatch(args)
+        )
 
         pa = sub.add_parser(
             "pin-actions",
@@ -3270,13 +3271,17 @@ class Cli(CliInterface):
             "skip-marker-check",
             help="refuse a GitHub skip marker in a pull request's commits, title or body",
         )
-        SkipMarkerGuard.declare(sm).set_defaults(func=SkipMarkerGuard.dispatch)
+        SkipMarkerGuard.declare(sm).set_defaults(
+            func=lambda args: args.services.skip_marker_guard.dispatch(args)
+        )
 
         ac = sub.add_parser(
             "advisory-check",
             help="fail on npm advisories at [advisories] audit_level, less the declared exceptions",
         )
-        AdvisoryGate.declare(ac).set_defaults(func=AdvisoryGate.dispatch)
+        AdvisoryGate.declare(ac).set_defaults(
+            func=lambda args: args.services.advisory_gate.dispatch(args)
+        )
 
         cl = sub.add_parser(
             "changelog",
@@ -3288,13 +3293,17 @@ class Cli(CliInterface):
             "branch-health",
             help="open, update or close the tracking issue for a red permanent branch",
         )
-        BranchHealth.declare(bh).set_defaults(func=BranchHealth.dispatch)
+        BranchHealth.declare(bh).set_defaults(
+            func=lambda args: args.services.branch_health.dispatch(args)
+        )
 
         ti = sub.add_parser(
             "tracking-issue",
             help="open, update or close the one issue that tracks a named condition",
         )
-        TrackingIssue.declare(ti).set_defaults(func=TrackingIssue.dispatch)
+        TrackingIssue.declare(ti).set_defaults(
+            func=lambda args: args.services.tracking_issue.dispatch(args)
+        )
 
         # A thin delegate for people. The delegated approver never comes this way: it runs
         # `python -m vibey.infrastructure.gh.approval_check`, so this module is not on its trust path.
@@ -3302,7 +3311,9 @@ class Cli(CliInterface):
             "approve-check",
             help="exit 0 only if every [unattended_approval] condition holds for a pull request",
         )
-        ApprovalCheck.declare(ac).set_defaults(func=ApprovalCheck.dispatch)
+        ApprovalCheck.declare(ac).set_defaults(
+            func=lambda args: args.services.approval_check.dispatch(args)
+        )
 
         # The trigger the delegated approver never had: judge every open pull request and wake one
         # independent reviewer for each the grant admits.

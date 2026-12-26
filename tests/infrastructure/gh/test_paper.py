@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.paper_error import PaperError
 from vibey.infrastructure.gh.models.provenance import Provenance
 from vibey.infrastructure.gh.services.interfaces.paper_document_interface import (
@@ -230,8 +231,7 @@ def test_docx_paper_handles_multiline_math_and_injected_writers(tmp_path):
     assert b"alpha" in zipfile.ZipFile(io.BytesIO(unterminated)).read("word/document.xml")
 
 
-def test_docx_paper_requires_a_title_for_both_facades(tmp_path, monkeypatch):
-    monkeypatch.setattr(Paper, "convert", lambda markdown: None)
+def test_docx_paper_requires_a_title_for_both_facades(tmp_path):
     source = "**Abstract.** A.\n"
     with pytest.raises(PaperError, match="Title"):
         Paper.render_docx(source, author="A")
@@ -373,18 +373,15 @@ def test_the_revision_reader_reads_git_and_refuses_actionably(repo):
         RevisionReader(repo / "missing").read()
 
 
-def test_the_revision_reader_refuses_an_empty_answer(repo, monkeypatch):
-    import subprocess
-
+def test_the_revision_reader_refuses_an_empty_answer(repo):
     class Done:
         stdout = "\n"
 
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
     with pytest.raises(PaperError, match="no commit"):
-        RevisionReader(repo).read()
+        RevisionReader(repo, run=lambda *a, **k: Done()).read()
 
 
-def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, monkeypatch):
+def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys):
     from vibey.cli.gh.services.cli import Cli
 
     class Reader:
@@ -395,8 +392,7 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
             assert revision == "feedface"
             return "feedface" * 5, "2026-09-23T13:28:00Z", 1790170080
 
-    original = RevisionReader
-    monkeypatch.setattr("vibey.infrastructure.gh.services.revision_reader.RevisionReader", Reader)
+    services = CliServices(revision_reader=Reader)
     src = tmp_path / "paper.md"
     src.write_text(MD_WITH_MARKER)
     out = tmp_path / "paper.tex"
@@ -422,7 +418,8 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
             "https://docs.example/",
             "--repository",
             "https://forge.example/o/r",
-        ]
+        ],
+        services=services,
     )
     assert code == 0
     tex = out.read_text()
@@ -444,7 +441,8 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
                 "--provenance",
                 "--revision",
                 "feedface",
-            ]
+            ],
+            services=services,
         )
         == 0
     )
@@ -454,13 +452,24 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
     # Without --provenance nothing is stated, whatever else was passed.
     assert (
         Cli.main(
-            ["paper", "--source", str(src), "--output", str(out), "--author", "A", "--email", "x@y"]
+            [
+                "paper",
+                "--source",
+                str(src),
+                "--output",
+                str(out),
+                "--author",
+                "A",
+                "--email",
+                "x@y",
+            ],
+            services=services,
         )
         == 0
     )
     assert r"\thanks" not in out.read_text()
     # A revision git cannot read is an actionable refusal, not a traceback.
-    monkeypatch.setattr("vibey.infrastructure.gh.services.revision_reader.RevisionReader", original)
+    services = CliServices()
     assert (
         Cli.main(
             [
@@ -474,7 +483,8 @@ def test_the_cli_states_provenance_from_the_revision_reader(tmp_path, capsys, mo
                 "--provenance",
                 "--revision",
                 "no-such-revision",
-            ]
+            ],
+            services=services,
         )
         == 1
     )

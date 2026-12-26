@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.gh.services.json_forge_inventory as forge_inventory
 from tests.infrastructure.gh.test_forge_snapshot import REPO, Ticks, World
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
 from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
@@ -181,9 +181,9 @@ def test_the_command_names_the_classes_with_no_home(fake_gh, tmp_path, monkeypat
     monkeypatch.chdir(tmp_path)
     fake_gh.script(World.seeded().answers())
     fake = FakeInventory({"github": ("zebra", "aardvark")}, verified=False)
-    monkeypatch.setattr(forge_inventory, "JsonForgeInventory", lambda: fake)
+    services = CliServices(forge_inventory=lambda: fake)
     out = tmp_path / "snap"
-    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO]) == 1
+    assert Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO], services=services) == 1
     err = capsys.readouterr().err
     assert "API class(es) neither captured nor excluded: aardvark, zebra" in err
     assert "the github inventory was not read in full" in err
@@ -192,8 +192,13 @@ def test_the_command_names_the_classes_with_no_home(fake_gh, tmp_path, monkeypat
 def test_the_command_says_when_a_forge_has_no_inventory(fake_gh, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     fake_gh.script(World.seeded().answers())
-    monkeypatch.setattr(forge_inventory, "JsonForgeInventory", lambda: FakeInventory({}))
-    assert Cli.main(["forge-snapshot", "--out", str(tmp_path / "snap"), "--repo", REPO]) == 1
+    services = CliServices(forge_inventory=lambda: FakeInventory({}))
+    assert (
+        Cli.main(
+            ["forge-snapshot", "--out", str(tmp_path / "snap"), "--repo", REPO], services=services
+        )
+        == 1
+    )
     assert "no inventory of what the github API exposes, so no account" in capsys.readouterr().out
 
 
