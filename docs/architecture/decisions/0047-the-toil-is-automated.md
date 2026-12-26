@@ -1,6 +1,6 @@
 # 0047 — Anything that can be fully automated to make a developer's life better is, and the judgement never is
 
-**Status:** proposed · **Date:** 2026-09-22 · **Cites:** sub-doctrines 12.b, 12.c, 12.d, 12.e which this record implements, and 10.f · **Related:** ADR-0018, ADR-0028, ADR-0045, ADR-0046 · **Evidence:** the QwenStorm run of 2026-09-22–23 — `docs/plans/qwenstorm-3.0.0/tools/`, and the pause recorded in `RUN-STATE.md`
+**Status:** accepted — sub-doctrines 12.b, 12.c, 12.d, 12.e and 10.f, which it cites, are ratified · **Date:** 2026-09-22 · **Cites:** sub-doctrines 12.b, 12.c, 12.d, 12.e which this record implements, and 10.f · **Related:** ADR-0018, ADR-0028, ADR-0045, ADR-0046 · **Evidence:** the QwenStorm run of 2026-09-22–23 — `docs/plans/qwenstorm-3.0.0/tools/`, and the pause recorded in `RUN-STATE.md`
 
 **Owes:** nothing new as conduct — 12.e is the conduct and is ratified separately (ADR-0020:
 the record argues, the canon states). It owes the advertised ADR count in `CLAUDE.md`,

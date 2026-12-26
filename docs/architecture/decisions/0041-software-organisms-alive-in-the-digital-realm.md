@@ -1,6 +1,6 @@
 # 0041 — Biodigitology and software organisms alive in the digital realm
 
-**Status:** proposed · **Date:** 2026-09-21 · **Cites:** sub-doctrine 9.d ·
+**Status:** accepted — sub-doctrine 9.d, which it cites, is ratified · **Date:** 2026-09-21 · **Cites:** sub-doctrine 9.d ·
 **Related:** ADR-0039, ADR-0040, ADR-0017 · **Evidence:** the CDD atom,
 molecule and organism model in `docs/paper.md`
 

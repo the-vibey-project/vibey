@@ -1,6 +1,6 @@
 # 0045 — Every deployment measures the machine it runs on and fits itself to it, and never trades correctness for the fit
 
-**Status:** proposed · **Date:** 2026-09-22 · **Cites:** sub-doctrines 8.b, 8.c, 8.d, 8.g, 8.h, 10.f, 12.c, and 8.j which this record implements · **Related:** ADR-0038, ADR-0042, ADR-0046 · **Evidence:** measured on the operator's 24 GiB Apple Silicon MacBook on 2026-09-22 while the QwenStorm ran; the numbers below are in `docs/plans/qwenstorm-3.0.0/bench/host-tuning.toml` and were produced by `bench/host-sweep.py`
+**Status:** accepted — sub-doctrines 8.b, 8.c, 8.d, 8.g, 8.h, 10.f, 12.c and 8.j, which it cites, are ratified · **Date:** 2026-09-22 · **Cites:** sub-doctrines 8.b, 8.c, 8.d, 8.g, 8.h, 10.f, 12.c, and 8.j which this record implements · **Related:** ADR-0038, ADR-0042, ADR-0046 · **Evidence:** measured on the operator's 24 GiB Apple Silicon MacBook on 2026-09-22 while the QwenStorm ran; the numbers below are in `docs/plans/qwenstorm-3.0.0/bench/host-tuning.toml` and were produced by `bench/host-sweep.py`
 
 **Owes:** nothing new as conduct — 8.j is the conduct and is ratified separately (ADR-0020: the
 record argues, the canon states). It owes the docs wave a `[local_context]` row in
