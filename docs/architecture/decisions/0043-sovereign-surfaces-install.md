@@ -71,7 +71,7 @@ The operator watches `VibeySurface` custom resources. Each `VibeySurface` declar
 
 ## Security Impact
 
-All images run with restricted capabilities (`drop: [ALL]`). Probes use TCP socket checks rather than unauthenticated HTTP paths. Services that require root execution due to container construction (e.g. Garage, linuxserver images) declare explicit `runAsUser` and `fsGroup` overrides scoped strictly to their own pod templates, preserving the non-root chart-wide security context on the worker and operator.
+The worker, operator and Ollama pods run with restricted capabilities (`drop: [ALL]`, `deploy/helm/vibey/values.yaml`). The surface pods in `templates/surfaces.yaml` declare no capability drop, so they keep the container runtime's default set. Probes use TCP socket checks rather than unauthenticated HTTP paths. Services that require root execution due to container construction (e.g. Garage, linuxserver images) declare explicit `runAsUser` and `fsGroup` overrides scoped strictly to their own pod templates, preserving the non-root chart-wide security context on the worker and operator.
 
 ## Migration
 

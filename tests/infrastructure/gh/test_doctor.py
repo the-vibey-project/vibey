@@ -6,6 +6,7 @@ Each test encodes one adoption failure that cost real debugging on a live reposi
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from pathlib import Path
 
@@ -15,7 +16,21 @@ import vibey.infrastructure.gh.services.finding as doctor
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.finding import Finding
+from vibey.infrastructure.gh.services.git_origin_reader import GitOriginReader
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
+
+
+@pytest.fixture(autouse=True)
+def _outside_github_actions(monkeypatch):
+    """CI is itself a GitHub runner, which is one of the things the doctor reports on."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _outside_github_actions(monkeypatch):
+    """CI is itself a GitHub runner, which is one of the things the doctor reports on."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
 
 def _repo(tmp_path: Path, toml: str = "") -> Path:
@@ -236,3 +251,138 @@ def test_edge_branches_are_covered(tmp_path):
     findings = Finding.diagnose(cfg=GhConfig(root=tmp_path))
     # header fits inside 400 chars -> no E501 finding; no workflows dir -> no contention
     assert findings == [] or all("E501" not in f.message for f in findings)
+
+
+GITHUB_RUNNER = {"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com"}
+
+ACTIONS_WARNING = (
+    "GitHub Actions is running this repository's automation, but [platform] kind is 'forgejo' "
+    "(the default when undeclared), so every command on the forge adapter talks to forgejo.local. "
+    'Declare [platform] kind = "github" in .vibey-gh.toml; or, if GitHub relays a Forgejo source '
+    "of truth on purpose, set [platform] host to that Forgejo host."
+)
+
+
+def _platform_findings(root: Path, env: dict[str, str]) -> list[tuple[str, str]]:
+    return [
+        (f.severity, f.message)
+        for f in Finding.diagnose(root=root, env=env)
+        if "[platform]" in f.message
+    ]
+
+
+def test_github_actions_with_the_forgejo_default_warns(tmp_path):
+    _repo(tmp_path)
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == [("warning", ACTIONS_WARNING)]
+
+
+def test_forgejo_actions_does_not_warn(tmp_path):
+    _repo(tmp_path)
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://forge.example"}
+    assert _platform_findings(tmp_path, env) == []
+
+
+def test_declared_github_does_not_warn(tmp_path):
+    _repo(tmp_path, '[platform]\nkind = "github"\n')
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == []
+
+
+def test_declared_forgejo_relay_is_info(tmp_path):
+    _repo(tmp_path, '[platform]\nkind = "forgejo"\nhost = "forge.example"\n')
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == [
+        (
+            "info",
+            "[platform] forgejo at forge.example while GitHub Actions runs the automation:"
+            " a relay, by declaration",
+        )
+    ]
+
+
+def test_outside_actions_nothing_is_reported(tmp_path):
+    _repo(tmp_path)
+    assert _platform_findings(tmp_path, {}) == []
+
+
+def test_the_process_environment_is_read_when_none_is_given(tmp_path, monkeypatch):
+    _repo(tmp_path)
+    for name, value in GITHUB_RUNNER.items():
+        monkeypatch.setenv(name, value)
+    assert ACTIONS_WARNING in [f.message for f in Finding.diagnose(root=tmp_path)]
+
+
+def test_this_repository_is_clean_under_github_actions():
+    root = Path(__file__).resolve().parents[3]
+    assert _platform_findings(root, GITHUB_RUNNER) == []
+
+
+def _origin(root: Path, url: str) -> None:
+    (root / ".git").mkdir()
+    (root / ".git" / "config").write_text(f'[remote "origin"]\n\turl = {url}\n')
+
+
+def _hosted_warnings(root: Path) -> list[str]:
+    return [f.message for f in Finding.diagnose(root=root, env={}) if "origin is on" in f.message]
+
+
+def test_an_undeclared_platform_on_a_hosted_origin_is_named(tmp_path):
+    _repo(tmp_path)
+    _origin(tmp_path, "git@github.com:o/r.git")
+    assert _hosted_warnings(tmp_path) == [
+        "origin is on github.com, a hosted forge, but .vibey-gh.toml declares no [platform]: "
+        "vibey-gh will drive this repository as a self-hosted Forgejo (the sovereign default, "
+        '8.b). Declare the forge it lives on, e.g. [platform] kind = "github".'
+    ]
+
+
+def test_a_repository_with_no_config_file_at_all_is_still_named(tmp_path):
+    _origin(tmp_path, "https://gitlab.com/o/r.git")
+    assert len(_hosted_warnings(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("kind", ["github", "forgejo"])
+def test_a_declared_platform_is_not_warned_about(kind, tmp_path):
+    _repo(tmp_path, f'[platform]\nkind = "{kind}"\n')
+    _origin(tmp_path, "git@github.com:o/r.git")
+    assert _hosted_warnings(tmp_path) == []
+
+
+@pytest.mark.parametrize("url", ["git@forgejo.example:o/r.git", None])
+def test_a_self_hosted_or_absent_origin_is_not_warned_about(url, tmp_path):
+    _repo(tmp_path)
+    if url:
+        _origin(tmp_path, url)
+    assert _hosted_warnings(tmp_path) == []
+
+
+def test_the_hosted_hosts_are_configuration(tmp_path):
+    _repo(tmp_path, '[platform]\nhosted_origin_hosts = ["git.corp.example"]\n')
+    _origin(tmp_path, "git@git.corp.example:o/r.git")
+    assert len(_hosted_warnings(tmp_path)) == 1
+    (tmp_path / ".git" / "config").write_text('[remote "origin"]\n\turl = git@github.com:o/r\n')
+    assert _hosted_warnings(tmp_path) == []
+    # The new key is one the doctor knows, not a stray in the table.
+    messages = [f.message for f in Finding.diagnose(root=tmp_path, env={})]
+    assert not [m for m in messages if "hosted_origin_hosts" in m]
+
+
+@pytest.mark.parametrize(
+    "hosts",
+    [("bad host",), ("",), ("a.example", "a.example"), ("https://a.example",)],
+)
+def test_hosted_origin_hosts_are_validated(hosts):
+    with pytest.raises(ValueError, match="platform.hosted_origin_hosts"):
+        PlatformConfig(hosted_origin_hosts=hosts)
+
+
+def test_a_config_built_without_a_readable_file_reads_no_declaration(tmp_path):
+    cfg = InfrastructureGhConfig.load_config(_repo(tmp_path))
+    (tmp_path / ".vibey-gh.toml").write_text("not = = toml")
+    _origin(tmp_path, "git@github.com:o/r.git")
+    assert Finding._check_platform_declared(cfg, GitOriginReader()) == []
+
+
+def test_a_config_already_aimed_at_another_forge_is_not_warned_about(tmp_path):
+    cfg = InfrastructureGhConfig.load_config(_repo(tmp_path))
+    _origin(tmp_path, "git@github.com:o/r.git")
+    aimed = dataclasses.replace(cfg, platform=PlatformConfig(kind="github"))
+    assert Finding._check_platform_declared(aimed, GitOriginReader()) == []

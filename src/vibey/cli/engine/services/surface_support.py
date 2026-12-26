@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import functools
 from typing import TYPE_CHECKING, Annotated
+from uuid import UUID
 
 import typer
 
@@ -13,13 +14,14 @@ from vibey.cli.engine.services.interfaces.surface_support_interface import Surfa
 if TYPE_CHECKING:
     from vibey.cli.engine.services.surface_dead_letters_command import SurfaceDeadLettersCommand
     from vibey.cli.engine.services.surface_ping_command import SurfacePingCommand
+    from vibey.cli.engine.services.surface_requeue_command import SurfaceRequeueCommand
     from vibey.cli.engine.services.surface_serve_command import SurfaceServeCommand
 
 
 class SurfaceSupport(SurfaceSupportInterface):
     """`vibey surface`: look after the sovereign surfaces' lanes (ADR-0047 §9).
 
-    `serve` runs lanes and `ping` asks each who it is.
+    `serve` runs lanes, `ping` asks each who it is, and `requeue` grants a parked operation.
 
     `dead-letters` lists the operations a lane gave up on. It reads the database, not a lane,
     so it works while a lane is down. The human reading comes first; `--json` is the same
@@ -48,6 +50,13 @@ class SurfaceSupport(SurfaceSupportInterface):
         from vibey.cli.engine.services.surface_ping_command import SurfacePingCommand
 
         return SurfacePingCommand()
+
+    @classmethod
+    @functools.cache
+    def requeue_instance(cls) -> SurfaceRequeueCommand:
+        from vibey.cli.engine.services.surface_requeue_command import SurfaceRequeueCommand
+
+        return SurfaceRequeueCommand()
 
     surface_app = typer.Typer(name="surface", invoke_without_command=True)
 
@@ -114,4 +123,21 @@ class SurfaceSupport(SurfaceSupportInterface):
         with Errors.guard():
             names = SurfaceSupport.serve_instance().names(name, all_)
             code = asyncio.run(SurfaceSupport.ping_instance().run(names, as_json=as_json))
+        raise typer.Exit(code)
+
+    @staticmethod
+    @surface_app.command("requeue")
+    def surface_requeue(
+        dead_letter_id: Annotated[
+            UUID, typer.Argument(help="The parked operation's id, from `dead-letters`.")
+        ],
+        answered_by: Annotated[
+            str | None, typer.Option("--by", help="Who grants it; $USER when not given.")
+        ] = None,
+    ) -> None:
+        """Grant a parked operation: send it to its lane again."""
+        with Errors.guard():
+            code = asyncio.run(
+                SurfaceSupport.requeue_instance().run(dead_letter_id, answered_by=answered_by)
+            )
         raise typer.Exit(code)

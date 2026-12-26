@@ -22,8 +22,9 @@ if TYPE_CHECKING:
 class LedgerSearchSupport(LedgerSearchSupportInterface):
     """`vibey ledger search`: find ledger records by id, digest, actor, time, kind or text.
 
-    The first slice of sub-doctrine 7.a (the searchable ledger, #137): an operator's
-    search over one project's ledger, every criterion applied by Postgres. The human
+    Sub-doctrine 7.a (the searchable ledger, #137): an operator's search over one
+    project's ledger, or over every project a deployment holds with `--all-projects`,
+    every criterion applied by Postgres. The human
     reading comes first -- one line per event, oldest first, then a line that says how
     many matched and whether older matches were cut -- and `--json` is the machine
     reading of the same result, second, never shaping the human one (doctrine 7).
@@ -107,8 +108,17 @@ payloads apart at a glance; `--json` always carries the full digest."""
         as_json: Annotated[
             bool, typer.Option("--json", help="Print JSON: every field of every event.")
         ] = False,
+        all_projects: Annotated[
+            bool,
+            typer.Option(
+                "--all-projects",
+                help="Search every project this deployment holds (7.a). Do not also name a "
+                "project.",
+            ),
+        ] = False,
     ) -> None:
-        """Search the ledger by record id, digest, actor, time, kind, or payload text."""
+        """Search the ledger by record id, digest, actor, time, kind, or payload text, in one
+        project or, with --all-projects, every project."""
         # A module-level function because typer builds a command's options from a
         # plain function's signature. It holds no logic; the command class does.
         query = LedgerSearchSupport.ledger_search_instance().query(
@@ -122,5 +132,7 @@ payloads apart at a glance; `--json` always carries the full digest."""
             limit=limit,
         )
         asyncio.run(
-            LedgerSearchSupport.ledger_search_instance().run(project_id, query, as_json=as_json)
+            LedgerSearchSupport.ledger_search_instance().run(
+                project_id, query, as_json=as_json, all_projects=all_projects
+            )
         )

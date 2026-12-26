@@ -76,3 +76,10 @@ def test_the_default_composition_builds_the_real_factory_and_runs_nothing() -> N
 
     with CliComposition.default_local_stack(None):
         assert isinstance(CliComposition().local_stack, LocalStackComposition)
+
+
+def test_a_refused_setting_is_a_warning_not_a_traceback() -> None:
+    factory = FakeLocalStackFactory(refusal="ollama variant 'x' is not one of ollama")
+    assert LocalStackDoctor(factory, environ={}).lines() == [
+        "WARN local-stack ollama variant 'x' is not one of ollama"
+    ]
