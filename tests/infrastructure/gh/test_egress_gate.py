@@ -10,8 +10,10 @@ an environment variable). The gate is what makes "unreachable" true by construct
 from __future__ import annotations
 
 import asyncio
+import errno
 import functools
 import importlib.util
+import socket
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -398,30 +400,73 @@ async def test_the_model_gate_refuses_a_head_that_never_completes() -> None:
         front.close()
 
 
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+async def start_gate(env, capsys, choose_port=free_port):
+    """Starts a gate and waits until it says it is up: ``(task, ports, what it printed)``.
+
+    A port is only known to be free while the probe holds it, so a gate that finds one taken
+    is started again on fresh ones. Any other way of ending is raised as it happened.
+    """
+    for _ in range(5):
+        proxy_port, model_port = choose_port(), choose_port()
+        ports = {"EGRESS_PROXY_PORT": str(proxy_port), "EGRESS_MODEL_PORT": str(model_port)}
+        task = asyncio.ensure_future(gate.Gate({**env, **ports}).serve())
+        out = ""
+        async with asyncio.timeout(10):
+            while not task.done():
+                await asyncio.wait({task}, timeout=0.05)
+                out += capsys.readouterr().out
+                if "egress gate up" in out:
+                    return task, (proxy_port, model_port), out
+        error = task.exception()
+        if not (isinstance(error, OSError) and error.errno == errno.EADDRINUSE):
+            raise AssertionError("the gate ended before it was up") from error
+    raise AssertionError("no free pair of ports for the gate in five attempts")
+
+
+@sync
+async def test_a_port_taken_after_it_was_chosen_does_not_fail_the_start(capsys) -> None:
+    # A port is only known to be free while the probe holds it: anything else on the machine
+    # may bind it before the gate does, and the gate then raises instead of coming up.
+    with socket.socket() as squatter:
+        squatter.bind(("0.0.0.0", 0))
+        squatter.listen()
+        first = [squatter.getsockname()[1]]
+        task, ports, _ = await start_gate(
+            {"EGRESS_ALLOW": "github.com"},
+            capsys,
+            choose_port=lambda: first.pop() if first else free_port(),
+        )
+        try:
+            assert squatter.getsockname()[1] not in ports
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+@sync
+async def test_a_gate_that_cannot_start_says_why(capsys) -> None:
+    try:
+        await start_gate({"EGRESS_MODEL_UPSTREAM": "host:not-a-port"}, capsys)
+    except AssertionError as error:
+        assert isinstance(error.__cause__, ValueError)
+    else:
+        raise AssertionError("a gate with no usable upstream port came up")
+
+
 @sync
 async def test_the_gate_serves_both_listeners_from_its_environment(capsys) -> None:
-    def free_port() -> int:
-        import socket
-
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            return probe.getsockname()[1]
-
-    proxy_port, model_port = free_port(), free_port()
     env = {
         "EGRESS_ALLOW": "github.com,pypi.org",
         "EGRESS_MODEL_UPSTREAM": "host.docker.internal:11434",
-        "EGRESS_PROXY_PORT": str(proxy_port),
-        "EGRESS_MODEL_PORT": str(model_port),
     }
-    task = asyncio.ensure_future(gate.Gate(env).serve())
+    task, (proxy_port, model_port), _ = await start_gate(env, capsys)
     try:
-        for _ in range(50):
-            await asyncio.sleep(0.05)
-            if "egress gate up" in capsys.readouterr().out:
-                break
-        else:
-            raise AssertionError("the gate never said it was up")
         # Both listeners are really there, and the proxy enforces the allowlist it was given.
         denied = await exchange(proxy_port, b"CONNECT example.com:443 HTTP/1.1\r\n\r\n")
         assert b"403" in denied.split(b"\r\n", 1)[0]
@@ -693,30 +738,9 @@ def test_a_flood_of_connections_cannot_make_an_endless_log() -> None:
 
 @sync
 async def test_the_model_listener_is_left_off_when_the_gate_is_told_to(capsys) -> None:
-    import socket
-
-    def free_port() -> int:
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            return probe.getsockname()[1]
-
-    proxy_port, model_port = free_port(), free_port()
-    env = {
-        "EGRESS_ALLOW": "github.com",
-        "EGRESS_MODEL_GATE": "OFF",
-        "EGRESS_PROXY_PORT": str(proxy_port),
-        "EGRESS_MODEL_PORT": str(model_port),
-    }
-    task = asyncio.ensure_future(gate.Gate(env).serve())
+    env = {"EGRESS_ALLOW": "github.com", "EGRESS_MODEL_GATE": "OFF"}
+    task, (proxy_port, model_port), out = await start_gate(env, capsys)
     try:
-        out = ""
-        for _ in range(50):
-            await asyncio.sleep(0.05)
-            out += capsys.readouterr().out
-            if "egress gate up" in out:
-                break
-        else:
-            raise AssertionError("the gate never said it was up")
         assert "model=off" in out
         _, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
         writer.close()
