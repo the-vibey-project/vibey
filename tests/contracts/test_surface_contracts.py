@@ -552,3 +552,29 @@ async def test_message_is_accepted(messaging: MessagingPortInterface) -> None:
 
 async def test_audit_event_is_accepted(siem: SiemPortInterface) -> None:
     assert await siem.send_event("vibey-contract", {"contract": _name()}) is None
+
+
+# No port documents which error an absent value raises, so the lane is held to the in-memory
+# surface's own: whatever it raises directly, the same type crosses the lane.
+_ABSENT: dict[str, tuple[SurfaceName, Callable[[], object], str, str]] = {
+    "secret": (SurfaceName.SECRETS, InMemorySecrets, "get_secret", "absent"),
+    "config": (SurfaceName.CONFIGURATION, InMemoryConfigStore, "get_config", "absent"),
+    "file": (SurfaceName.FILES, InMemoryFiles, "download_file", "absent"),
+}
+
+
+async def _outcome(port: object, method: str, key: str) -> tuple[str, object]:
+    try:
+        return "returned", await getattr(port, method)(key)
+    except Exception as error:  # noqa: BLE001 -- the type is what is being compared
+        return "raised", type(error)
+
+
+@pytest.mark.parametrize("name", sorted(_ABSENT))
+@pytest.mark.parametrize("through", [_LANE])
+async def test_an_absent_value_fails_the_same_way_through_the_lane(
+    through: str, name: str, open_lane: OpenLane
+) -> None:
+    surface, memory, method, key = _ABSENT[name]
+    lane = await open_lane(surface, memory())
+    assert await _outcome(lane.port, method, key) == await _outcome(memory(), method, key)
