@@ -152,10 +152,12 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         every real move has to leave a `PhaseTransitioned` behind. Appending
         after the CAS had committed would lose the event whenever the worker
         died in between, and an append-only ledger has no way to put a lost
-        event back where it belonged. Replay stays safe because the CAS is
-        itself the guard: a second attempt finds the row already in `to`,
-        raises, and rolls the whole transaction back, so no event is written
-        twice and none is written without its transition.
+        event back where it belonged.
+
+        A move already made is a replay, not a conflict (#1888): a redelivered job
+        finds the row in `to` (at `cycle`, when one is named), gets the project back
+        as it stands, and nothing is written or announced twice. Any other phase
+        raises `ValueError`.
 
         `guard` is the caller's name for the rule that permitted the move (the
         `reason` it handed `evaluate_transition`); it is recorded verbatim in
@@ -163,6 +165,15 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         invents on the caller's behalf.
         """
         async with self._pool.acquire() as conn, conn.transaction():
+            # Locked, so a concurrent move cannot land between this read and the CAS.
+            row = await conn.fetchrow("SELECT * FROM project WHERE id = $1 FOR UPDATE", project_id)
+            if (
+                row is not None
+                and expected is not to
+                and row["phase"] == to.value
+                and (cycle is None or row["cycle"] == cycle)
+            ):
+                return self._rows.to_record(row)
             settled = await self.transition_on(
                 conn, project_id, expected=expected, to=to, cycle=cycle, guard=guard
             )

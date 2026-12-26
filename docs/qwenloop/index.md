@@ -104,6 +104,7 @@ Each engine reads its own environment variables: `GPTOSSLOOP_*` for `gptossloop`
 | Model name sent to the endpoint | `--model` | `<PREFIX>_MODEL` | `model` | `gpt-oss:20b` (gptossloop), `qwen3:14b` (qwenloop) |
 | Endpoint API key | — | `<PREFIX>_API_KEY` | — | none, so no `Authorization` header is sent |
 | Endpoint probe timeout (seconds) | — | — | `endpoint_timeout_seconds` | `5` |
+| Shell tool command timeout (seconds) | — | — | `shell_timeout_seconds` | `120` |
 | Backend | `--backend` | — | `backend` | `auto` |
 | Turn limit | `--max-turns` | — | `max_turns` | `40` |
 | Consecutive empty replies retried before a run fails | — | — | `max_empty_reply_retries` | `2` |

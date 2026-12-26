@@ -69,6 +69,9 @@ class QwenConfigParser(QwenConfigParserInterface):
             endpoint_timeout_seconds=int(
                 data.get("endpoint_timeout_seconds", defaults.endpoint_timeout_seconds)
             ),
+            shell_timeout_seconds=int(
+                data.get("shell_timeout_seconds", defaults.shell_timeout_seconds)
+            ),
             turn_dispatch_mode=str(data.get("turn_dispatch_mode", defaults.turn_dispatch_mode)),
             hybrid_concurrency=int(data.get("hybrid_concurrency", defaults.hybrid_concurrency)),
             turn_queue_url=str(data.get("turn_queue_url", defaults.turn_queue_url)),
@@ -83,6 +86,7 @@ class QwenConfigParser(QwenConfigParserInterface):
             or config.context_window <= 0
             or config.max_turns <= 0
             or config.endpoint_timeout_seconds <= 0
+            or config.shell_timeout_seconds <= 0
         ):
             raise ValueError("timeouts, context_window, and max_turns must be positive")
         if config.max_tool_result_chars == 0:
