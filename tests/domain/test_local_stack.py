@@ -34,13 +34,16 @@ def test_default_local_model_is_the_sovereign_default():
     assert "heretic" in LocalStack.DEFAULT_LOCAL_MODEL
 
 
-# 2. Core entries have recipes for both default OSes
+# 2. Every entry has a recipe for both default OSes (8.h); the core entries for Fedora too
 
 
 def test_core_entries_have_a_recipe_for_every_default_os():
     for entry in LocalStack.catalogue_entries():
-        for host in HostOs:
+        for host in (HostOs.ARCH, HostOs.MACOS):
             assert entry.recipe(host) is not None, f"{entry.key} has no {host} recipe"
+    catalog = LocalStackCatalogue()
+    for key in ("postgres", "ollama", "model"):
+        assert catalog.get(key).recipe(HostOs.FEDORA) is not None, f"{key} has no Fedora recipe"
 
 
 def test_fedora_recipes_install_with_dnf():
@@ -54,9 +57,12 @@ def test_fedora_recipes_install_with_dnf():
     assert by_key["model"].fedora.package.source == PackageSource.NONE
 
 
-def test_resolve_on_fedora_keeps_every_default():
+def test_resolve_on_fedora_keeps_every_default_that_has_a_recipe_there():
     catalog = LocalStackCatalogue()
-    assert [e.key for e in catalog.resolve(HostOs.FEDORA)] == list(catalog.keys())
+    assert [e.key for e in catalog.resolve(HostOs.FEDORA)] == [
+        e.key for e in catalog.entries() if e.default and e.fedora is not None
+    ]
+    assert "docker" not in [e.key for e in catalog.resolve(HostOs.FEDORA)]
 
 
 # 3. Every entry has package names unless source is NONE
@@ -79,7 +85,7 @@ def test_every_entry_has_package_names_unless_its_source_is_none():
 def test_resolve_defaults_keep_declaration_order():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH)
-    assert [e.key for e in resolved] == [e.key for e in catalog.entries()]
+    assert [e.key for e in resolved] == [e.key for e in catalog.entries() if e.default]
 
 
 # 5. Resolve only pulls in requirements
@@ -108,7 +114,7 @@ def test_resolve_exclude_drops_the_model():
 def test_resolve_expands_a_group_name():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH, only=("services",))
-    assert {e.key for e in resolved} == {"postgres", "ollama", "model"}
+    assert {e.key for e in resolved} == {"postgres", "ollama", "model", "docker"}
 
 
 # 8. Resolve rejects unknown name and lists known ones
@@ -270,3 +276,76 @@ def test_expanding_a_group_skips_entries_in_other_groups():
 
     catalog = LocalStackCatalogue(entries=(spec("a", "one"), spec("b", "two")))
     assert {s.key for s in catalog.resolve(HostOs.ARCH, only=("one",))} == {"a"}
+
+
+def test_docker_is_a_default_service_on_both_oses():
+    catalog = LocalStackCatalogue()
+    for host in (HostOs.ARCH, HostOs.MACOS):
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys.index("docker") == keys.index("model") + 1
+    docker = catalog.get("docker")
+    assert (docker.title, docker.group, docker.default) == ("Docker", "services", True)
+    assert docker.arch.package == PackageSpec(
+        PackageSource.PACMAN, ("docker", "docker-buildx"), ("docker",)
+    )
+    assert docker.macos.package == PackageSpec(
+        PackageSource.BREW_CASK, ("docker-desktop",), ("docker",)
+    )
+    assert docker.arch.probe.privileged and not docker.macos.probe.privileged
+    assert docker.macos.probe.timeout_seconds == 180.0
+
+
+def test_arch_docker_adds_the_user_to_the_docker_group_through_a_declared_step():
+    recipe = LocalStackCatalogue().get("docker").arch
+    assert recipe.post_install == (("usermod", "-aG", "docker", "{user}"),)
+    assert "log out and back in" in recipe.hint
+
+
+_DEFAULT_HOSTS = (HostOs.ARCH, HostOs.MACOS)
+
+
+def test_toolchain_defaults_are_git_uv_and_llama_server():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys.index("docker") < keys.index("git") < keys.index("uv")
+        assert keys.index("uv") < keys.index("llama-server")
+
+
+def test_github_cli_is_opt_in_under_8b():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        assert "gh" not in [e.key for e in catalog.resolve(host)]
+        assert "gh" in [e.key for e in catalog.resolve(host, extra=("gh",))]
+    assert "8.b" in catalog.get("gh").note
+
+
+def test_cluster_group_is_opt_in_and_minikube_requires_docker():
+    catalog = LocalStackCatalogue()
+    cluster = {"helm", "kubectl", "minikube"}
+    for host in _DEFAULT_HOSTS:
+        assert not cluster & {e.key for e in catalog.resolve(host)}
+        assert cluster <= {e.key for e in catalog.resolve(host, extra=("cluster",))}
+    only = catalog.resolve(HostOs.ARCH, only=("minikube",))
+    assert [e.key for e in only] == ["docker", "minikube"]
+
+
+@pytest.mark.parametrize(
+    ("key", "arch", "brew", "binary"),
+    [
+        ("git", "git", "git", "git"),
+        ("gh", "github-cli", "gh", "gh"),
+        ("uv", "uv", "uv", "uv"),
+        ("llama-server", "llama-cpp", "llama.cpp", "llama-server"),
+        ("helm", "helm", "helm", "helm"),
+        ("kubectl", "kubectl", "kubernetes-cli", "kubectl"),
+        ("minikube", "minikube", "minikube", "minikube"),
+    ],
+)
+def test_toolchain_package_names_per_os(key: str, arch: str, brew: str, binary: str):
+    spec = LocalStackCatalogue().get(key)
+    assert spec.arch is not None and spec.macos is not None
+    assert spec.arch.package == PackageSpec(PackageSource.PACMAN, (arch,), (binary,))
+    assert spec.macos.package == PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))
+    for recipe in (spec.arch, spec.macos):
+        assert (recipe.service, recipe.probe, recipe.post_install) == (None, None, ())

@@ -92,17 +92,16 @@ SCALARS = st.one_of(
     st.sampled_from(["", "a", "build", f"key {SECRET}"]),
     st.booleans(),
     st.none(),
+    st.sampled_from([1e16, 1.5e300, -0.0, 1e-07, 2.5]),
 )
 PAYLOADS: st.SearchStrategy[dict[str, object]] = st.dictionaries(
     st.sampled_from(["n", "note", "path", "api_key"]),
     SCALARS | st.lists(SCALARS, max_size=2),
     max_size=3,
 )
-"""JSON a jsonb column hands back unchanged, with a sensitive key name and a vendor-shaped
-secret often enough that redaction is exercised. Left out on purpose: what jsonb refuses
-(U+0000, NaN, the infinities -- pinned on both sides by the contract) and the floats it
-rewrites (``1e+16`` and up, ``-0.0``) -- a defect of the real repository, pinned there as a
-strict xfail, that this machine would otherwise report on every run."""
+"""JSON with a sensitive key name and a vendor-shaped secret often enough that redaction is
+exercised, and floats jsonb rewrites (vibey#1883). Left out on purpose: what jsonb refuses
+(U+0000, NaN, the infinities -- pinned on both sides by the contract)."""
 ORDINARY = (EventKind.TURN_REQUESTED, EventKind.FILE_EDITED, EventKind.TOOL_INVOKED)
 IDS = (None, UUID(int=1), UUID(int=2))
 CORRELATIONS = (UUID(int=10), UUID(int=11))

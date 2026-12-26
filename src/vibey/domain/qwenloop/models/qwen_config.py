@@ -32,6 +32,12 @@ class QwenConfig:
     model: str = ConfigSupport.DEFAULT_ENDPOINT_MODEL
     # How long doctor, health, and start wait for an endpoint's model list.
     endpoint_timeout_seconds: int = 5
+    # How long the shell tool lets one command run before killing it (ADR-0045 §11).
+    shell_timeout_seconds: int = 120
+    # A tracked file shorter than this at HEAD is never judged gutted by a storm attempt.
+    storm_gutted_min_lines: int = 40
+    # A file is gutted when its net lost lines exceed this fraction of its HEAD length.
+    storm_gutted_loss_fraction: float = 0.5
     turn_dispatch_mode: str = "auto"
     hybrid_concurrency: int = 2
     turn_queue_url: str = ""

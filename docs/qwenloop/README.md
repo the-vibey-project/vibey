@@ -306,6 +306,9 @@ config file, which beats the default.
 | Model name sent to the endpoint | `--model` | `<PREFIX>_MODEL` | `model` | `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (gptossloop), `qwen3:14b` (qwenloop) |
 | Endpoint API key | — | `<PREFIX>_API_KEY` | — | none, so no `Authorization` header is sent |
 | Endpoint probe timeout (seconds) | — | — | `endpoint_timeout_seconds` | `5` |
+| Shell tool command timeout (seconds) | — | `<PREFIX>_SHELL_TIMEOUT_SECONDS` | `shell_timeout_seconds` | `120` |
+| Storm guard: shortest file (lines at HEAD) judged gutted | — | — | `storm_gutted_min_lines` | `40` |
+| Storm guard: net lost fraction of a file that means gutted | — | — | `storm_gutted_loss_fraction` | `0.5` |
 | Model request timeout (seconds; `0` waits indefinitely) | — | — | `idle_timeout_seconds` | `900` |
 | Backend | `--backend` | — | `backend` | `auto` |
 | Turn limit | `--max-turns` | — | `max_turns` | `40` |

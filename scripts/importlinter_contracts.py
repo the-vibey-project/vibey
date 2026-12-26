@@ -95,6 +95,7 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             f"[importlinter]\nroot_packages =\n    {pkg}\ninclude_external_packages = True\nexclude_type_checking_imports = True\n",
             self._onion(pkg, layers),
             self._domain(pkg, layers),
+            *self._persistence_free(pkg, layers),
             self._composition_root(pkg, layers),
             self._contexts_contract(pkg),
             self._interfaces_declare_only(pkg),
@@ -157,6 +158,32 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             "# rest of the rule -- no I/O, no async, no clock, no network -- is tests/domain/test_domain_purity.py.\n"
             f"[importlinter:contract:domain-independence]\nname = domain imports stdlib and itself\ntype = forbidden\nsource_modules =\n    {pkg}.domain\nforbidden_modules =\n{forbidden}\n"
         )
+
+    def _persistence_free(self, pkg: str, layers: list[str]) -> list[str]:
+        """The layers that may import no ORM and no database driver (ADR-0016, sub-doctrine 9.b).
+
+        Direct imports only: `tui` sits above `infrastructure`, which is where persistence
+        belongs, so reaching a driver through it is the design rather than a departure.
+        `domain` carries the same packages in its own contract.
+        """
+        table = self._layout.get("persistence", {})
+        sources = [
+            f"    {pkg}.{layer}" for layer in table.get("free_layers", []) if layer in layers
+        ]
+        forbidden = [f"    {module}" for module in table.get("packages", [])]
+        if not sources or not forbidden:
+            return []
+        named = " and ".join(line.rsplit(".", 1)[-1] for line in sources)
+        return [
+            "# Persistence is an infrastructure concern (ADR-0016, sub-doctrine 9.b). The application\n"
+            "# talks to ports and the TUI to the application; neither imports the ORM or a driver.\n"
+            f"[importlinter:contract:persistence-free]\nname = {named} import no ORM and no database driver\n"
+            "type = forbidden\nallow_indirect_imports = true\nsource_modules =\n"
+            + "\n".join(sources)
+            + "\nforbidden_modules =\n"
+            + "\n".join(forbidden)
+            + "\n"
+        ]
 
     def _contexts_contract(self, pkg: str) -> str:
         """One contract per context: it imports another only along a declared edge."""

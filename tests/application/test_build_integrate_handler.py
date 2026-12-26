@@ -4,18 +4,22 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import pytest
+
 from tests.application.fakes import FakeJobRepository, make_job
 from tests.fakes.build import InMemoryIntegrationBranch, InMemoryIntegrationLock, ScriptedGateRunner
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.projects import InMemoryProjectRepository
 from vibey.application.engine.contracts.project_record import ProjectRecord
+from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_result import GateResult
 from vibey.application.engine.models.merge_outcome import MergeOutcome
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.build_integrate_handler import BuildIntegrateHandler
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.models.phase import Phase
@@ -59,6 +63,7 @@ async def test_successful_integrate_merges_and_runs_gates(tmp_path: Path) -> Non
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     outcome = await handler.handle(_job())
@@ -85,6 +90,7 @@ async def test_a_foreign_branch_parks_for_a_person_at_once_and_merges_nothing(
         ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     outcome = await handler.handle(_job())
@@ -106,6 +112,7 @@ async def test_rejects_wrong_kind_and_missing_work_item_id(tmp_path: Path) -> No
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     wrong_kind = replace(make_job(uuid4()), kind="build.verify")
@@ -132,15 +139,14 @@ async def test_merge_conflict_raises_a_finding_and_repairs_without_failing_other
         ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     job = _job()
     outcome = await handler.handle(job)
 
-    assert isinstance(outcome, Failure)
-    assert outcome.failure_class is FailureClass.WORK
-    assert "merge conflict" in outcome.detail
-    assert "CONFLICT in src/foo.py" in outcome.detail
+    assert isinstance(outcome, Defer)
+    assert "repair enqueued" in outcome.detail
 
     assert len(ledger.events) == 1
     finding = ledger.events[0]
@@ -166,15 +172,15 @@ async def test_gate_failure_after_merge_raises_a_finding_and_repairs(tmp_path: P
         ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     job = _job()
     outcome = await handler.handle(job)
 
-    assert isinstance(outcome, Failure)
-    assert outcome.failure_class is FailureClass.WORK
-    assert "gate failed after merging" in outcome.detail
+    assert isinstance(outcome, Defer)
     assert len(ledger.events) == 1
+    assert "gate failed after merging" in str(ledger.events[0].payload["text"])
     assert ledger.events[0].kind == "FindingRaised"
 
     repair = await jobs.claim(job.project_id, owner="t", lease=timedelta(seconds=5))
@@ -192,6 +198,7 @@ async def test_last_integrate_transitions_to_review_and_enqueues_demo(tmp_path: 
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         projects=projects,
     )
 
@@ -214,6 +221,7 @@ async def test_integrate_with_unsettled_siblings_does_not_enter_review(tmp_path:
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         projects=projects,
     )
 
@@ -236,6 +244,7 @@ async def test_integrate_review_bridge_tolerates_cas_miss(tmp_path: Path) -> Non
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=jobs,
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         projects=projects,
     )
 
@@ -249,7 +258,6 @@ async def test_integrate_review_bridge_tolerates_cas_miss(tmp_path: Path) -> Non
 
 
 async def test_lock_contention_defers_instead_of_merging(tmp_path: Path) -> None:
-    from vibey.application.engine.models.defer import Defer
 
     integration = InMemoryIntegrationBranch(tmp_path, default=MergeOutcome(ok=True, detail=""))
     lock = InMemoryIntegrationLock()
@@ -261,6 +269,7 @@ async def test_lock_contention_defers_instead_of_merging(tmp_path: Path) -> None
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         lock=lock,  # type: ignore[arg-type]
     )
 
@@ -282,6 +291,7 @@ async def test_lock_is_released_after_a_successful_merge(tmp_path: Path) -> None
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         lock=lock,  # type: ignore[arg-type]
     )
 
@@ -302,12 +312,13 @@ async def test_lock_is_released_even_when_the_merge_conflicts(tmp_path: Path) ->
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         lock=lock,  # type: ignore[arg-type]
     )
 
     outcome = await handler.handle(_job())
 
-    assert isinstance(outcome, Failure)
+    assert isinstance(outcome, Defer)
     assert len(lock.released) == 1 and lock.acquired == lock.released
 
 
@@ -319,6 +330,7 @@ async def test_kind_and_item_guards_never_touch_the_lock(tmp_path: Path) -> None
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         lock=lock,  # type: ignore[arg-type]
     )
 
@@ -448,7 +460,6 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
     wrong -- without explicit merge instructions it cannot fix a conflict
     that only exists against integration. Caught live as an unbounded
     storm of paid sessions."""
-    from vibey.application.engine.models.defer import Defer
 
     ledger = InMemoryLedgerRepository(None)
     jobs = FakeJobRepository()
@@ -470,7 +481,6 @@ async def test_merge_conflict_spawns_one_instructed_repair_and_defers(tmp_path: 
 
 
 async def test_integrate_failure_with_repair_in_flight_only_defers(tmp_path: Path) -> None:
-    from vibey.application.engine.models.defer import Defer
     from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
@@ -518,7 +528,6 @@ async def test_exhausted_integrate_repairs_park_for_a_human(tmp_path: Path) -> N
 
 
 async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Path) -> None:
-    from vibey.application.engine.models.defer import Defer
 
     jobs = FakeJobRepository()
     handler = BuildIntegrateHandler(
@@ -539,30 +548,43 @@ async def test_post_merge_gate_failure_instructs_a_fix_not_a_merge(tmp_path: Pat
     assert "git merge" not in detail
 
 
-async def test_without_a_ledger_reader_the_original_failure_path_stands(
+def test_an_integrate_cannot_be_built_without_a_ledger_reader(tmp_path: Path) -> None:
+    """#1890: without one a redelivery raised a second finding and a second repair."""
+    with pytest.raises(TypeError, match="ledger_reader"):
+        BuildIntegrateHandler(  # type: ignore[call-arg]
+            integration=InMemoryIntegrationBranch(tmp_path),
+            gates=ScriptedGateRunner(),
+            ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+            jobs=FakeJobRepository(),
+            clock=FixedClock(),
+        )
+
+
+async def test_a_repair_lost_to_a_dead_worker_is_enqueued_by_the_redelivery(
     tmp_path: Path,
 ) -> None:
-    jobs = FakeJobRepository()
-    handler = BuildIntegrateHandler(
-        integration=InMemoryIntegrationBranch(
-            tmp_path, default=MergeOutcome(ok=False, detail="conflict")
-        ),
-        gates=ScriptedGateRunner(),
-        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
-        jobs=jobs,
-        clock=FixedClock(),
+    """The finding was recorded and the worker died before the repair was enqueued (#1890):
+    deferring on "repair in flight" would then wait for a repair that does not exist."""
+    job = _job()
+    finding = replace(
+        _integrate_finding(EventKind.FINDING_RAISED, "f_integrate_item-1_aaaa1111"),
+        job_id=job.id,
     )
+    jobs = FakeJobRepository()
+    handler = _repairing_handler(tmp_path, merge_ok=False, events=[finding], jobs=jobs)
 
-    outcome = await handler.handle(_job())
+    for _ in range(2):
+        outcome = await handler.handle(job)
+        assert isinstance(outcome, Defer)
 
-    assert isinstance(outcome, Failure)
-    repair = next(iter(jobs._jobs.values()))
-    assert "repair_detail" not in repair.payload
+    (repair,) = jobs._jobs.values()
+    assert repair.kind == "build.implement"
+    assert repair.payload["repair_finding_id"] == "f_integrate_item-1_aaaa1111"
+    assert "conflict in greet.py" in str(repair.payload["repair_detail"])
 
 
 async def test_an_answered_gate_grants_integrate_repair_rounds_too(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.models.defer import Defer
     from vibey.application.engine.models.park import Park
     from vibey.domain.engine.models.event_kind import EventKind
 
@@ -619,6 +641,7 @@ async def test_a_successful_integrate_records_exactly_what_its_gates_did(tmp_pat
         ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
     job = _job(payload={"verification": {"commands": ("pytest tests/", "ruff check .")}})
 
@@ -649,6 +672,7 @@ async def test_an_integrate_with_no_commands_records_the_item_unmeasured(tmp_pat
         ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     outcome = await handler.handle(_job(payload={}))
@@ -670,6 +694,7 @@ async def test_a_failing_gate_records_no_evidence(tmp_path: Path) -> None:
         ledger=LedgerViews.build(ledger),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
     )
 
     await handler.handle(_job())
@@ -700,6 +725,7 @@ async def test_a_cleanly_integrated_items_worktree_is_retired(tmp_path: Path) ->
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         worktrees=worktrees,
     )
 
@@ -718,6 +744,7 @@ async def test_a_failed_integration_keeps_the_worktree_for_its_repair(tmp_path: 
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         worktrees=worktrees,
     )
 
@@ -737,6 +764,7 @@ async def test_a_worktree_that_cannot_be_removed_never_fails_the_integration(
         ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
+        ledger_reader=_EventReader([]),  # type: ignore[arg-type]
         worktrees=_Worktrees(fails=True),
     )
 
@@ -801,7 +829,6 @@ async def test_an_integration_two_repairs_left_failing_the_same_way_parks(tmp_pa
 async def test_an_integration_failing_differently_each_time_is_still_repaired(
     tmp_path: Path,
 ) -> None:
-    from vibey.application.engine.models.defer import Defer
     from vibey.domain.engine.models.event_kind import EventKind
 
     job = _job()
@@ -820,7 +847,6 @@ async def test_an_integration_failing_differently_each_time_is_still_repaired(
 
 async def test_an_answer_resets_the_integration_count_too(tmp_path: Path) -> None:
     from tests.application.fakes import FakeHumanGateRepository
-    from vibey.application.engine.models.defer import Defer
     from vibey.application.engine.models.park import Park
 
     job = _job()

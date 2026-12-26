@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from vibey.domain.qwenloop.models.server_info import ServerInfo
 
 
+@runtime_checkable
 class InferenceServerInterface(Protocol):
     def inspect(self, profile: ModelProfile) -> ServerInfo | None: ...
 

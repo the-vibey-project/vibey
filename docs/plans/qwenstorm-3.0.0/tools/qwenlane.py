@@ -212,6 +212,8 @@ def main() -> None:
         pull_requests=[],
         author=args.author,
         repository_context=QwenloopApp._tracked_repository_context(lane),
+        # The item already carries the storm's own EDITING-RULES.md.
+        editing_rules="",
     )
     state_dir = lane / ".qwenstorm"
     state_dir.mkdir(exist_ok=True)

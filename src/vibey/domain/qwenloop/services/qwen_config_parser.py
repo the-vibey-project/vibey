@@ -69,6 +69,15 @@ class QwenConfigParser(QwenConfigParserInterface):
             endpoint_timeout_seconds=int(
                 data.get("endpoint_timeout_seconds", defaults.endpoint_timeout_seconds)
             ),
+            shell_timeout_seconds=int(
+                data.get("shell_timeout_seconds", defaults.shell_timeout_seconds)
+            ),
+            storm_gutted_min_lines=int(
+                data.get("storm_gutted_min_lines", defaults.storm_gutted_min_lines)
+            ),
+            storm_gutted_loss_fraction=float(
+                data.get("storm_gutted_loss_fraction", defaults.storm_gutted_loss_fraction)
+            ),
             turn_dispatch_mode=str(data.get("turn_dispatch_mode", defaults.turn_dispatch_mode)),
             hybrid_concurrency=int(data.get("hybrid_concurrency", defaults.hybrid_concurrency)),
             turn_queue_url=str(data.get("turn_queue_url", defaults.turn_queue_url)),
@@ -83,8 +92,13 @@ class QwenConfigParser(QwenConfigParserInterface):
             or config.context_window <= 0
             or config.max_turns <= 0
             or config.endpoint_timeout_seconds <= 0
+            or config.shell_timeout_seconds <= 0
         ):
             raise ValueError("timeouts, context_window, and max_turns must be positive")
+        if config.storm_gutted_min_lines < 1:
+            raise ValueError("storm_gutted_min_lines must be at least 1")
+        if not 0 < config.storm_gutted_loss_fraction < 1:
+            raise ValueError("storm_gutted_loss_fraction must be between 0 and 1")
         if config.max_tool_result_chars == 0:
             # 0 would show the model an empty result for every tool call.
             raise ValueError("max_tool_result_chars must be positive")

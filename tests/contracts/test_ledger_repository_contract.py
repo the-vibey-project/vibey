@@ -288,27 +288,18 @@ async def test_a_payload_jsonb_refuses_twice_is_refused_for_what_comes_first(
     assert await ledger.repo.latest_seq(project) == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="jsonb rewrites 1e+16 / -0.0 after the repository digested Python's rendering, "
-    "so the stored digest no longer matches the stored payload (ledger digest vs jsonb "
-    "float rewrite, see #1883)",
-)
 @pytest.mark.parametrize("value", [1e16, 1e20, -0.0], ids=["1e16", "1e20", "minus-zero"])
-async def test_a_float_jsonb_rewrites_still_verifies_in_postgres(
-    migrated_pool: asyncpg.Pool, project_id: UUID, value: float
-) -> None:
-    # ConnectionEventAppender.append digests `redacted_payload` as Python renders it
-    # (`json.dumps(1e16)` is `1e+16`, of -0.0 is `-0.0`), but jsonb stores and returns
-    # 10000000000000000 (an int, once json.loads reads it) and 0.0. The stored digest is then
-    # not the digest of the stored payload, and LedgerChain.verify reports
-    # DIGEST_MISMATCH on the real ledger. PostgreSQL only: the fake keeps the float, which
-    # is what the ledger promises. Flips loudly (strict) the day the repository is fixed.
-    repo = PostgresLedgerRepository(migrated_pool)
-    await repo.append(draft(project_id, {"x": value}))
-    events = await repo.all_for_project(project_id)
-    verified = LedgerChain().verify(project_id, events)
+async def test_a_float_jsonb_rewrites_still_verifies(ledger: Ledger, value: float) -> None:
+    # jsonb stores 1e+16 as 10000000000000000 and -0.0 as 0.0, so the repository digests
+    # the value jsonb will hand back, not Python's first rendering of it (vibey#1883).
+    project = await ledger.new_project()
+    appended = await ledger.repo.append(draft(project, {"x": value}))
+    events = await ledger.repo.all_for_project(project)
+
+    assert events == (appended,)
+    assert appended.payload == {"x": int(value)}
+    assert type(appended.payload["x"]) is (int if value else float)
+    verified = LedgerChain().verify(project, events)
     assert verified.ok, verified.findings
 
 

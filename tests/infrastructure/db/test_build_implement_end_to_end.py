@@ -165,6 +165,7 @@ async def test_decompose_implement_verify_integrate_run_end_to_end_through_the_q
                 ledger=PostgresBuildLedger(ledger_repo),
                 jobs=jobs,
                 clock=FixedClock(),
+                ledger_reader=ledger_repo,
             ),
         }
     )
