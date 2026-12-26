@@ -4,6 +4,7 @@ unknown, the whole path judged, the duration from the shared estimator, cost unk
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -15,9 +16,13 @@ from vibey.infrastructure.gh.models.model import Model
 from vibey.infrastructure.gh.services.feasibility import Feasibility
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
+from vibey.infrastructure.gh.services.interfaces.measured_cost_interface import (
+    MeasuredCostInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.operation_estimator_interface import (
     OperationEstimatorInterface,
 )
+from vibey.infrastructure.gh.services.measured_cost import MeasuredCost
 from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
 from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
@@ -293,7 +298,11 @@ def test_the_json_carries_every_basis_and_every_unknown_as_null():
     assert data["operation"] == "main" and data["from"] == "develop-validation"
     assert data["stages"] == ["develop-validation", "main"]
     assert data["feasible"] == Feasibility.UNKNOWN and data["blocked_at"] is None
-    assert data["cost"] == {"value": None, "reason": OperationEstimate.COST_REASON}
+    assert data["cost"] == {
+        "value": None,
+        "reason": OperationEstimate.COST_REASON,
+        "measured": MeasuredCost().as_dict(),
+    }
     assert data["repair"] == {"ranking": None, "reason": OperationEstimate.REPAIR_REASON}
     assert data["duration"]["stages_s"] is None and data["duration"]["local_service_s"] is None
     assert data["duration"]["journal"] is None
@@ -457,3 +466,60 @@ def test_estimate_is_a_capability_on_every_surface():
 
     assert "estimate" in Surfaces.CAPABILITIES
     assert Surfaces.parity()["estimate"] == Surfaces.SURFACES
+
+
+# -- the measured history of both lanes (#792) ---------------------------------------------
+
+
+def test_measured_cost_shows_both_lanes_apart():
+    cost = MeasuredCost(2.5, 2.0, 60.0, Path(".vibey/billing-ledger.jsonl"))
+    assert cost.describe() == (
+        "paid lane $2.50, local lane 2.0 generation-seconds, over 60s of"
+        " .vibey/billing-ledger.jsonl"
+    )
+    assert cost.as_dict() == {
+        "paid_dollars": 2.5,
+        "generation_seconds": 2.0,
+        "window_seconds": 60.0,
+        "ledger": ".vibey/billing-ledger.jsonl",
+        "problems": [],
+    }
+
+
+def test_measured_cost_says_which_lane_is_unknown():
+    text = MeasuredCost(None, 2.0, None, Path("b.jsonl")).describe()
+    assert "paid lane unknown" in text and "an untimed window" in text
+    assert "unknown generation-seconds" in MeasuredCost(2.5, None, 60.0, Path("b.jsonl")).describe()
+
+
+def test_measured_cost_with_nothing_measured_names_why():
+    problems = ("billing ledger unavailable at b.jsonl: missing",)
+    assert MeasuredCost(ledger=Path("b.jsonl"), problems=problems).describe() == (
+        "unknown — billing ledger unavailable at b.jsonl: missing (b.jsonl)"
+    )
+    empty = MeasuredCost(ledger=Path("b.jsonl")).describe()
+    assert "holds no spend and no timed local turn" in empty
+
+
+def test_measured_cost_appends_its_problems():
+    cost = MeasuredCost(1.0, 2.0, 3.0, Path("b.jsonl"), ("1 of 3 local turn(s) untimed",))
+    assert cost.describe().endswith(" — 1 of 3 local turn(s) untimed")
+
+
+def test_no_measured_cost_is_not_read():
+    assert MeasuredCost().describe().startswith("not read")
+    assert MeasuredCost().as_dict()["ledger"] is None
+
+
+def test_the_report_shows_measured_cost_under_an_unknown_c_of_o():
+    cost = MeasuredCost(2.5, 2.0, 60.0, Path("b.jsonl"))
+    estimate = dataclasses.replace(_estimator().estimate("develop"), cost=cost)
+    lines = estimate.lines()
+    at = lines.index(f"vibey-gh estimate: cost: unknown — {OperationEstimate.COST_REASON}")
+    assert lines[at + 1].startswith("vibey-gh estimate: cost measured: paid lane $2.50")
+    assert estimate.as_dict()["cost"]["value"] is None
+    assert estimate.as_dict()["cost"]["measured"]["paid_dollars"] == 2.5
+
+
+def test_measured_cost_satisfies_its_seam():
+    assert isinstance(MeasuredCost(), MeasuredCostInterface)

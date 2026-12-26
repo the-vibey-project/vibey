@@ -27,6 +27,8 @@ class BillingUsage(BillingUsageInterface):
     tool_invocations: int | None = None
     file_edits: int | None = None
     artifacts_produced: int | None = None
+    generation_seconds: float | None = None
+    """The local lane's server compute, ``prompt_ms + predicted_ms``, in seconds."""
 
     def as_dict(self) -> dict[str, object]:
         from vibey.infrastructure.gh.services.delivery_estimate import DeliveryEstimate
