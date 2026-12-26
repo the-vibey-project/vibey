@@ -16,7 +16,7 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 
 
 async def test_postgres_review_ledger(migrated_pool: asyncpg.Pool, tmp_path: Path) -> None:
-    projects = PostgresProjectRepository(migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
     project = await projects.create("review-proj", tmp_path, max_cycles=5, config={})
     ledger_repo = PostgresLedgerRepository(migrated_pool)
     review_ledger = PostgresReviewLedger(ledger_repo)
@@ -41,7 +41,7 @@ async def test_postgres_review_ledger_parameterized_phase(
 ) -> None:
     """The same adapter serves the deploy stage set with its own phase --
     DEPLOY_* events must never be mislabeled as REVIEW in the ledger."""
-    projects = PostgresProjectRepository(migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
     project = await projects.create("deploy-review-proj", tmp_path, max_cycles=5, config={})
     ledger_repo = PostgresLedgerRepository(migrated_pool)
     deploy_ledger = PostgresReviewLedger(ledger_repo, phase=Phase.DEPLOY_REVIEW)
