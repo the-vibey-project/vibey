@@ -1588,6 +1588,7 @@ class Cli(CliInterface):
             evaluator=evaluator,
             probes=measured_by,
             billing_ledger=billing_ledger,
+            billing_cycle=args.cycle,
         )
         try:
             result = estimator.estimate(
@@ -2094,9 +2095,10 @@ class Cli(CliInterface):
                         print(document, end="")
             elif args.action == "reply":
                 body = Cli._read_text(args.body, args.services.stdin)
-                if not args.services.conversation.reply(args.subject, body, cfg):
-                    raise RuntimeError("could not post the reply")
-                print(f"vibey-gh: replied on #{args.subject}")
+                comment_id, problem = args.services.conversation.reply(args.subject, body, cfg)
+                if problem:
+                    raise RuntimeError(f"could not post the reply: {problem}")
+                print(f"vibey-gh: replied on #{args.subject} (comment {comment_id})")
             else:  # record-response
                 state = args.services.conversation.record(
                     args.subject, Cli._read_json(args.input, args.services.stdin)
@@ -3177,6 +3179,12 @@ class Cli(CliInterface):
             type=Path,
             help="the billing ledger whose measured cost is shown beside C(o) (default:"
             " [estimate.forecast] billing_ledger, the file vibey-gh forecast reads)",
+        )
+        es.add_argument(
+            "--cycle",
+            type=int,
+            help="show the measured cost of this project cycle only, the span `vibey cost`"
+            " totals (default: the whole billing ledger)",
         )
         es_journal = es.add_mutually_exclusive_group()
         es_journal.add_argument(

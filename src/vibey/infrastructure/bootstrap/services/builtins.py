@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.extra_fields_formatter import ExtraFieldsFormatter
 from vibey.infrastructure.bootstrap.services.interfaces.builtins_interface import BuiltinsInterface
+
+if TYPE_CHECKING:
+    from vibey.infrastructure.bootstrap.services.interfaces.telemetry_manager_interface import (
+        TelemetryManagerInterface,
+    )
 
 
 class Builtins(BuiltinsInterface):
@@ -31,7 +37,10 @@ class Builtins(BuiltinsInterface):
         return handler
 
     @staticmethod
-    def make_app_insights_handler() -> logging.Handler | None:
+    def make_app_insights_handler(
+        telemetry_manager: TelemetryManagerInterface | None = None,
+        available: bool | None = None,
+    ) -> logging.Handler | None:
         """App Insights transport — delegates to the v1 ``TelemetryManager``.
 
         ``configure_azure_monitor()`` attaches its own OpenTelemetry ``LoggingHandler``
@@ -49,13 +58,16 @@ class Builtins(BuiltinsInterface):
         except Exception:
             return None
 
-        if not getattr(TelemetryManager, "TELEMETRY_AVAILABLE", False):
+        if available is None:
+            available = getattr(TelemetryManager, "TELEMETRY_AVAILABLE", False)
+        if not available:
             return None
 
         root = logging.getLogger()
         before = set(root.handlers)
         try:
-            TelemetryManager.telemetry_manager_instance().configure(allow_reconfigure=True)
+            manager = telemetry_manager or TelemetryManager.telemetry_manager_instance()
+            manager.configure(allow_reconfigure=True)
         except Exception:
             return None
 

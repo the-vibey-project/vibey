@@ -353,12 +353,11 @@ class Conversation(ConversationInterface):
     @staticmethod
     def reply(
         number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
-    ) -> bool:
-        """Post the answer. A trusted step does this; the agent is never given the tool."""
-        # Module-level: cli.py and its tests address these by name (ADR-0016).
-        forge = ForgeSelector().resolve(forge, cfg)
-        name, problem = forge.repository_name()
-        if problem:
-            return False
-        ok, _ = forge.for_repository(name).comment_on_issue(number, body)
-        return ok
+    ) -> tuple[str, str]:
+        """Post the answer, labelled as machine speech: the new comment's id, and a problem.
+
+        The label is added here and nowhere else, so every forge gets it (Constitution III.4).
+        A trusted step does this; the agent is never given the tool.
+        """
+        adapter = ForgeSelector().resolve(forge, cfg)
+        return adapter.create_issue_comment(number, f"{cfg.conversation.machine_label}\n\n{body}")

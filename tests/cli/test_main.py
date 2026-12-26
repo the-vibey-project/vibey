@@ -1,11 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import asyncio
 import json
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID
 
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes.app import InMemoryApp
+from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.cli.engine.controllers.main import Main
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.models.vibey_version import VibeyVersion
@@ -16,6 +19,23 @@ from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 # That embeds escape codes inside option names, breaking plain substring
 # checks against --help output -- disable it the way Typer itself exposes.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
+
+
+async def _project(app: InMemoryApp, repo: Path) -> UUID:
+    async with app.open_app() as resources:
+        project = await resources.projects.create("demo", repo, max_cycles=1, config={})
+        return project.project_id
+
+
+async def _jobs(app: InMemoryApp, project_id: UUID) -> list[JobRecord]:
+    async with app.open_app() as resources:
+        project = await resources.projects.get(project_id)
+        assert project is not None
+        return list(
+            await resources.jobs.list_for_cycle(
+                project_id, cycle=project.cycle, kind="design.interview"
+            )
+        )
 
 
 @pytest.mark.parametrize("flag", ["--version", "-v"])
@@ -77,37 +97,33 @@ def test_cli_commands_are_exposed() -> None:
     assert "deploy" in result.stdout
 
 
-def test_design_command_enqueues_interview(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    project_id = uuid4()
+def test_design_command_enqueues_interview(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    project_id = asyncio.run(_project(app, tmp_path))
 
-    async def fake_enqueue(received, *, priority):  # type: ignore[no-untyped-def]
-        assert received == project_id
-        assert priority is False
-        return "job-1"
+    result = runner.invoke(Main.app, ["design", "resume", str(project_id)], obj=app.composition())
 
-    monkeypatch.setattr(Main, "_enqueue_design", fake_enqueue)
-    result = runner.invoke(Main.app, ["design", "resume", str(project_id)])
-    assert result.exit_code == 0
-    assert "design job job-1" in result.stdout
+    assert result.exit_code == 0, result.output
+    (job,) = asyncio.run(_jobs(app, project_id))
+    assert f"design job {job.id}" in result.stdout
 
 
-def test_work_command_runs_one_queue_item(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    project_id = uuid4()
+def test_work_command_runs_one_queue_item(tmp_path: Path) -> None:
+    app = InMemoryApp()
+    project_id = asyncio.run(_project(app, tmp_path))
+    runner.invoke(Main.app, ["design", "resume", str(project_id)], obj=app.composition())
+    (queued,) = asyncio.run(_jobs(app, project_id))
 
-    async def fake_work(received, provider, max_turns, max_dollars, ollama_model):  # type: ignore[no-untyped-def]
-        assert received == project_id
-        # Unstated: the default is resolved once the project's own config is known
-        # (sovereign when a local engine is on, else scripted -- ADR-0038).
-        assert provider is None
-        assert max_turns == 1
-        assert max_dollars == 0.25
-        assert ollama_model is None
-        return True
+    result = runner.invoke(
+        Main.app,
+        ["work", str(project_id), "--provider", "scripted", "--ignore-sabbath"],
+        obj=app.composition(),
+    )
 
-    monkeypatch.setattr(Main, "_work_once", fake_work)
-    result = runner.invoke(Main.app, ["work", str(project_id)])
-    assert result.exit_code == 0
+    assert result.exit_code == 0, result.output
     assert "processed one job" in result.stdout
+    states = {job.id: job.state for job in asyncio.run(_jobs(app, project_id))}
+    assert states[queued.id] != queued.state
 
 
 def test_load_spec_json(tmp_path: Path) -> None:

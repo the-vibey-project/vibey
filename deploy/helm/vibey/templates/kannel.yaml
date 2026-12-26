@@ -158,4 +158,7 @@ spec:
   surface: sms
   components:
     - deployment: {{ $fullName }}-kannel
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.sms.enabled }}
+    - deployment: {{ $fullName }}-surface-sms
+    {{- end }}
 {{- end }}

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -21,6 +22,7 @@ class AsyncClientInterface(Protocol):
         client: Any | None = ...,
         headers: dict[str, str] | None = ...,
         allow_private: bool = ...,
+        client_builder: Callable[[], Any] | None = None,
         **kwargs: Any,
     ) -> Any:
         """Async HTTP request with traceparent and SSRF guard."""

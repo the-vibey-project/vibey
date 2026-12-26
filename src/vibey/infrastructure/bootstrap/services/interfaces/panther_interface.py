@@ -7,6 +7,9 @@ import logging
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.bootstrap.repositories.interfaces.http_session_factory_interface import (
+        HttpSessionFactoryInterface,
+    )
     from vibey.infrastructure.bootstrap.services.interfaces.panther_search_client_interface import (
         PantherSearchClientInterface,
     )
@@ -15,7 +18,11 @@ if TYPE_CHECKING:
 @runtime_checkable
 class PantherInterface(Protocol):
     @staticmethod
-    def make_panther_handler() -> logging.Handler | None: ...
+    def make_panther_handler(
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> logging.Handler | None: ...
 
     @staticmethod
-    def make_panther_search_client() -> PantherSearchClientInterface | None: ...
+    def make_panther_search_client(
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> PantherSearchClientInterface | None: ...

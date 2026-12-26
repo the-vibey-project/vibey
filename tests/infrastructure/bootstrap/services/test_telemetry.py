@@ -6,9 +6,28 @@ Tests telemetry manager upgrade functionality and Application Insights integrati
 """
 
 import os
-from unittest.mock import Mock
 
 from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
+
+
+class ConfigValues:
+    """The two lookups `try_upgrade_from_config` makes, recorded."""
+
+    def __init__(self, value: str | None = None, error: Exception | None = None) -> None:
+        self.value = value
+        self.error = error
+        self.value_reads: list[str] = []
+        self.secret_reads: list[str] = []
+
+    def get_value(self, key: str) -> str | None:
+        self.value_reads.append(key)
+        if self.error is not None:
+            raise self.error
+        return self.value
+
+    def get_secret_value(self, key: str) -> str | None:
+        self.secret_reads.append(key)
+        return None
 
 
 class TestTelemetryManagerUpgrade:
@@ -110,19 +129,18 @@ class TestTelemetryManagerUpgrade:
             "Should start without tracer"
         )
 
-        # Mock config repository that has connection string
-        # Note: Uses get_value() to check env vars first, not get_secret_value()
-        mock_config_repo = Mock()
-        mock_config_repo.get_value.return_value = "InstrumentationKey=test"
+        # Config that has connection string
+        # Note: uses get_value() to check env vars first, not get_secret_value()
+        config = ConfigValues("InstrumentationKey=test")
 
         # Act
         upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            mock_config_repo
+            config
         )
 
         # Assert - Should attempt upgrade
         assert upgrade_attempted is True, "Should attempt upgrade when connection string available"
-        mock_config_repo.get_value.assert_called_once_with("APPLICATIONINSIGHTS_CONNECTION_STRING")
+        assert config.value_reads == ["APPLICATIONINSIGHTS_CONNECTION_STRING"]
 
     def test_try_upgrade_from_config_no_connection_string(self):
         """Test upgrade when no connection string in config."""
@@ -131,24 +149,20 @@ class TestTelemetryManagerUpgrade:
         TelemetryManager.telemetry_manager_instance().configure(connection_string=None)
         assert TelemetryManager.telemetry_manager_instance().tracer is None
 
-        # Mock config repository that returns None for connection string
-        # Note: Uses get_value() first, then get_secret_value() as fallback
-        mock_config_repo = Mock()
-        mock_config_repo.get_value.return_value = None
-        mock_config_repo.get_secret_value.return_value = None
+        # Config that returns None for connection string
+        # Note: uses get_value() first, then get_secret_value() as fallback
+        config = ConfigValues()
 
         # Act
         upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            mock_config_repo
+            config
         )
 
         # Assert - Should not attempt upgrade
         assert upgrade_attempted is False, "Should not attempt upgrade without connection string"
-        mock_config_repo.get_value.assert_called_once_with("APPLICATIONINSIGHTS_CONNECTION_STRING")
+        assert config.value_reads == ["APPLICATIONINSIGHTS_CONNECTION_STRING"]
         # Should also try get_secret_value as fallback
-        mock_config_repo.get_secret_value.assert_called_once_with(
-            "APPLICATIONINSIGHTS_CONNECTION_STRING"
-        )
+        assert config.secret_reads == ["APPLICATIONINSIGHTS_CONNECTION_STRING"]
 
     def test_try_upgrade_from_config_with_error(self):
         """Test upgrade handles configuration errors gracefully."""
@@ -157,13 +171,12 @@ class TestTelemetryManagerUpgrade:
         TelemetryManager.telemetry_manager_instance().configure(connection_string=None)
         assert TelemetryManager.telemetry_manager_instance().tracer is None
 
-        # Mock config repository that raises exception on get_value
-        mock_config_repo = Mock()
-        mock_config_repo.get_value.side_effect = Exception("Config error")
+        # Config that raises exception on get_value
+        config = ConfigValues(error=Exception("Config error"))
 
         # Act - Should not raise, should handle gracefully
         upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            mock_config_repo
+            config
         )
 
         # Assert - Should return False and continue with basic logging
@@ -179,13 +192,12 @@ class TestTelemetryManagerUpgrade:
         TelemetryManager.telemetry_manager_instance().configure(connection_string=None)
         assert TelemetryManager.telemetry_manager_instance().tracer is None
 
-        # Mock config repository with connection string found via get_value
-        mock_config_repo = Mock()
-        mock_config_repo.get_value.return_value = "InstrumentationKey=test"
+        # Config with connection string found via get_value
+        config = ConfigValues("InstrumentationKey=test")
 
         # Act - Configure will succeed but not set tracer (telemetry not available)
         upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            mock_config_repo
+            config
         )
 
         # Assert - Should return True (upgrade was attempted)
@@ -196,26 +208,26 @@ class TestTelemetryManagerUpgrade:
         """Test that upgrade returns False when tracer already configured."""
         # Red: Test no upgrade when already using App Insights
         # Arrange - Mock that we already have a tracer
-        TelemetryManager.telemetry_manager_instance().tracer = Mock()  # Simulate existing tracer
+        TelemetryManager.telemetry_manager_instance().tracer = object()  # Simulate existing tracer
 
-        # Mock config repository
-        mock_config_repo = Mock()
+        config = ConfigValues()
 
         # Act
         upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            mock_config_repo
+            config
         )
 
         # Assert - Should return False (no upgrade needed)
         assert upgrade_attempted is False, "Should not upgrade when tracer already exists"
         # Should not even call get_secret_value
-        mock_config_repo.get_secret_value.assert_not_called()
+        assert config.value_reads == []
+        assert config.secret_reads == []
 
     def test_get_tracer_method(self):
         """Test get_tracer method returns tracer."""
         # Red: Test get_tracer method
         # Arrange - Set a mock tracer
-        mock_tracer = Mock()
+        mock_tracer = object()
         TelemetryManager.telemetry_manager_instance().tracer = mock_tracer
 
         # Act

@@ -346,4 +346,7 @@ spec:
     - deployment: {{ $fullName }}-plane-worker
     - deployment: {{ $fullName }}-plane-beat
     - deployment: {{ $fullName }}-plane-web
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.tracker.enabled }}
+    - deployment: {{ $fullName }}-surface-tracker
+    {{- end }}
 {{- end }}

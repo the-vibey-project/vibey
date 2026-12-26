@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from collections.abc import Callable, Iterable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -12,4 +13,9 @@ class CommonInterface(Protocol):
     def inject_traceparent(headers: dict[str, str] | None) -> dict[str, str]: ...
 
     @staticmethod
-    def check_ssrf(url: str, *, allow_private: bool = ...) -> None: ...
+    def check_ssrf(
+        url: str,
+        *,
+        allow_private: bool = ...,
+        resolver: Callable[[str, None], Iterable[Any]] | None = None,
+    ) -> None: ...
