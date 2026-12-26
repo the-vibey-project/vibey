@@ -608,15 +608,15 @@ class PrAutomation(PrAutomationInterface):
         )
         return state
 
-    @staticmethod
-    def repair_budget(number: int, cfg: GhConfig) -> dict[str, Any]:
+    @classmethod
+    def repair_budget(cls, number: int, cfg: GhConfig) -> dict[str, Any]:
         """How many of the bounded repair attempts this pull request's lineage has left.
 
         The same-run path -- a review that fails and is handed to repair inside one PR review
         run -- never passes through `evaluate_pr`, which is where the budget is otherwise
         checked; a repair job asks this before it spends an attempt (#1400).
         """
-        state = PrAutomation.parse_state(PrAutomation.fetch_pr(number).get("comments") or [])
+        state = PrAutomation.parse_state(cls.fetch_pr(number).get("comments") or [])
         attempts = state.attempts if state else 0
         limit = cfg.pr_automation.max_repair_attempts
         return {

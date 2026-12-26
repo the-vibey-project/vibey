@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from claude_agent_sdk import ClaudeSDKClient
 
 from vibey.application.claudeloop.contracts.turn_outcome import TurnOutcome
@@ -29,7 +31,9 @@ class ClaudeCapacityProbe(ClaudeCapacityProbeInterface):
         max_buffer_size: int | None = None,
         model: str | None = None,
         backend: BackendRuntimeInterface | None = None,
+        client_factory: Callable[..., ClaudeSDKClient] = ClaudeSDKClient,
     ) -> None:
+        self._client_factory = client_factory
         self._cwd = cwd
         self._on_event = on_event
         self._max_buffer_size = max_buffer_size
@@ -51,7 +55,7 @@ class ClaudeCapacityProbe(ClaudeCapacityProbeInterface):
             cli_path=self._backend.cli_path,
         )
         Gateway._logger().info("gateway.probe.start", model=self._model)
-        client = ClaudeSDKClient(options=options)
+        client = self._client_factory(options=options)
         await client.connect()
         try:
             await client.query("Reply with the single word OK and nothing else.")

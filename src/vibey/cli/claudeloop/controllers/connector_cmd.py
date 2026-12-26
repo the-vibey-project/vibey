@@ -10,6 +10,7 @@ from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 from vibey.cli.claudeloop.controllers.interfaces.connector_cmd_interface import (
     ConnectorCmdInterface,
 )
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 from vibey.domain.claudeloop.models.capability_flag_conflict import CapabilityFlagConflict
 
 
@@ -73,10 +74,12 @@ class ConnectorCmd(ConnectorCmdInterface):
     @staticmethod
     @app.command("list")
     def list_cmd(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id"),
     ) -> None:
+        composition = ClaudeloopComposition.current(ctx)
         try:
-            store = BootstrapOps.get_resource_store(Path.cwd(), run_id)
+            store = composition.get_resource_store(Path.cwd(), run_id)
             connectors = store.list_connectors()
         except FileNotFoundError as exc:
             typer.echo(str(exc), err=True)

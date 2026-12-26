@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TextIO
@@ -23,6 +22,9 @@ from vibey.infrastructure.engine.services.interfaces.executable_locator_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
     OrchestratorPythonEnvInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
 )
 
 
@@ -61,7 +63,7 @@ class EngineProcessLauncher(EngineProcessLauncherInterface):
         cwd: Path | None = None,
         start_new_session: bool = False,
         session: Mapping[str, str] | None = None,
-    ) -> asyncio.subprocess.Process:
+    ) -> SpawnedProcessInterface:
         return await self._spawner.spawn(
             argv,
             env=self.environment(session),

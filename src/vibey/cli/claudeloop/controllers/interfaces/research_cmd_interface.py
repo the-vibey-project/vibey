@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -12,4 +12,4 @@ class ResearchCmdInterface(Protocol):
     def start(query: str = ..., run_id: str | None = ...) -> None: ...
 
     @staticmethod
-    def status(run_id: str | None = ...) -> None: ...
+    def status(ctx: Any, run_id: str | None = ...) -> None: ...
