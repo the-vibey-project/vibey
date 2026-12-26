@@ -68,6 +68,7 @@ from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
+from vibey.cli.engine.services.harness_execute_command import HarnessExecuteCommand
 from vibey.cli.engine.services.harness_run_command import HarnessRunCommand
 from vibey.cli.engine.services.help_layout import HelpLayout
 from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
@@ -246,6 +247,10 @@ class Main(MainInterface):
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
+
+    app.add_typer(HarnessRunCommand.test_app, name="test")
+
+    app.add_typer(HarnessExecuteCommand.harness_app, name="test-harness", hidden=True)
 
     app.add_typer(HarnessRunCommand.test_app, name="test")
 
