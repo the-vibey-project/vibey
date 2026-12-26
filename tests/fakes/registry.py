@@ -331,6 +331,9 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -1025,10 +1028,12 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
