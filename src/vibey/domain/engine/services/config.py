@@ -19,6 +19,7 @@ from vibey.domain.engine.models.egress_rule_error import EgressRuleError
 from vibey.domain.engine.models.email_config import EmailConfig
 from vibey.domain.engine.models.files_config import FilesConfig
 from vibey.domain.engine.models.isolation_config import IsolationConfig
+from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.notification_webhook_config import NotificationWebhookConfig
 from vibey.domain.engine.models.phase_config import PhaseConfig
@@ -349,6 +350,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
     def _parse_engines(data: dict[str, Any], features: FeaturesConfig) -> EnginesConfig:
         from vibey.domain.engine.models.claudeloop_local_config import ClaudeloopLocalConfig
         from vibey.domain.engine.models.engines_config import EnginesConfig
+        from vibey.domain.engine.models.evidence_config import EvidenceConfig
 
         table = Config._optional(data, "engines", "engines", dict, {})
         # A local engine that is on by default stays in the pool unless its own switch is
@@ -358,7 +360,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             for engine in sorted(Config.LOCAL_ENGINES_ON_BY_DEFAULT)
             if features.enables(engine)
         )
-        enabled = tuple(
+        enabled = Engine.expand_loop_keywords(
             Config._optional(
                 table, "enabled", "engines.enabled", list, list(Config.DEFAULT_ENGINES)
             )
@@ -369,11 +371,19 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         for engine in enabled:
             if engine not in Config.KNOWN_ENGINES:
                 raise ConfigError("engines.enabled", Config._unknown_engine(engine))
-        weights = Config._optional(table, "weights", "engines.weights", dict, {})
+        weights = dict(Config._optional(table, "weights", "engines.weights", dict, {}))
+        if Loop.PAIDLOOP.value in weights:
+            adapter = Engine.paid_default_engine().value
+            if adapter in weights:
+                raise ConfigError(
+                    "engines.weights", f"paidloop is {adapter}: give one of them a weight"
+                )
+            weights[adapter] = weights.pop(Loop.PAIDLOOP.value)
         for engine in weights:
             if engine not in Config.KNOWN_ENGINES:
                 raise ConfigError("engines.weights", Config._unknown_engine(engine))
         local = Config._optional(table, "claudeloop_local", "engines.claudeloop_local", dict, {})
+        evidence = Config._optional(table, "evidence", "engines.evidence", dict, {})
         invocation = Config._optional(table, "invocation", "engines.invocation", str, "subprocess")
         if invocation not in Config.ENGINE_INVOCATIONS:
             raise ConfigError(
@@ -382,9 +392,10 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             )
         return EnginesConfig(
             enabled=enabled,
-            weights=dict(weights),
+            weights=weights,
             claudeloop_local=ClaudeloopLocalConfig.from_table(local, "engines.claudeloop_local"),
             invocation=invocation,
+            evidence=EvidenceConfig.from_table(evidence, "engines.evidence"),
         )
 
     @staticmethod
@@ -395,7 +406,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
                 f"{path}.effort", f"must be one of {Config.VALID_EFFORTS}, got {effort!r}"
             )
         engines_raw = table.get("engines")
-        engines = tuple(engines_raw) if engines_raw is not None else None
+        engines = Engine.expand_loop_keywords(engines_raw) if engines_raw is not None else None
         # A phase's engine list is not otherwise checked against the known engines, so a
         # retired one would be dropped without a word; it is refused instead (ADR-0078).
         for engine in engines or ():
@@ -802,6 +813,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         from vibey.domain.engine.services.loop_services_config_parser import (
             LoopServicesConfigParser,
         )
+        from vibey.domain.engine.services.measure_config import MeasureConfig
         from vibey.domain.engine.services.media_config import MediaConfig
         from vibey.domain.engine.services.publish_config import PublishConfig
         from vibey.domain.engine.services.surfaces_config_parser import SurfacesConfigParser
@@ -888,6 +900,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             build=BuildConfig.from_data(data),
             engine_dispatch=EngineDispatchConfig.from_data(data),
             publish=PublishConfig.from_data(data),
+            measure=MeasureConfig.from_data(data),
             media=MediaConfig.from_data(data),
             visual=VisualConfig.from_data(data),
             loop_services=LoopServicesConfigParser().parse(data),
