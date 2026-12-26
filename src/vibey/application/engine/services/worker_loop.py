@@ -31,6 +31,10 @@ from vibey.application.engine.services.interfaces.job_handler_interface import J
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.job_scope_interface import JobScopeInterface
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
+)
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
@@ -46,11 +50,16 @@ from vibey.application.engine.services.interfaces.telemetry_tracer_interface imp
     TelemetryTracerInterface,
 )
 from vibey.application.engine.services.interfaces.worker_loop_interface import WorkerLoopInterface
+from vibey.application.engine.services.job_scope import JobScope
 from vibey.application.engine.services.standard_library_logger import StandardLibraryLogger
 from vibey.domain.engine.models.classified_failure import ClassifiedFailure
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.gate_notice import GateNotice
+from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
+    DeliveryCorrelationInterface,
+)
 from vibey.domain.engine.services.job import Job
 
 
@@ -71,9 +80,12 @@ class WorkerLoop(WorkerLoopInterface):
         tracer: TelemetryTracerInterface | None = None,
         metrics: TelemetryMetricsInterface | None = None,
         telemetry_enabled: bool = True,
+        scope: JobScopeInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
         gate_notices: GateNoticeServiceInterface | None = None,
         defects: DefectTriageInterface | None = None,
+        log_scope: LogCorrelationScopeInterface | None = None,
+        correlation: DeliveryCorrelationInterface | None = None,
     ) -> None:
         # Sub-doctrine 8.i: from sundown Friday to sundown Saturday this worker claims
         # nothing. Jobs wait exactly where the queue put them -- paused, not failed (10.f)
@@ -82,6 +94,8 @@ class WorkerLoop(WorkerLoopInterface):
         self._sabbath = sabbath
         self._resting_until: datetime | None = None
         self._jobs = jobs
+        # Binds the running job around the handler call alone.
+        self._scope = scope if scope is not None else JobScope.production()
         self._gates = gates
         self._handler = handler
         self._owner = owner
@@ -108,6 +122,9 @@ class WorkerLoop(WorkerLoopInterface):
         )
         # None: every exhaustion offers its grant, as before defects were told apart.
         self._defects = defects
+        # None: log lines carry no correlation id, which only a harness chooses.
+        self._log_scope = log_scope
+        self._correlation = correlation if correlation is not None else DeliveryCorrelation()
 
     def _resting(self) -> bool:
         """Whether 8.i holds now. Logs the rest once when it begins and once when it ends,
@@ -139,6 +156,17 @@ class WorkerLoop(WorkerLoopInterface):
         if job is None:
             return False
 
+        # Everything the job says, through its settle and the notices it raises,
+        # carries its delivery's id (7.c). The claim and the idle poll carry none.
+        with (
+            contextlib.nullcontext()
+            if self._log_scope is None
+            else self._log_scope.bound(self._correlation.for_project(project_id))
+        ):
+            await self._run_claimed(job)
+        return True
+
+    async def _run_claimed(self, job: JobRecord) -> None:
         claimed_at = datetime.now(UTC)
         self._record_queue_latency(job, claimed_at)
 
@@ -160,7 +188,8 @@ class WorkerLoop(WorkerLoopInterface):
             heartbeat_task = asyncio.ensure_future(self._heartbeat_forever(job, lease=lease))
             try:
                 try:
-                    outcome = await self._handler.handle(job)
+                    with self._scope.bound(job):
+                        outcome = await self._handler.handle(job)
                 except CapacityDeferred as exc:
                     outcome = Defer(
                         exc.retry_at,
@@ -185,7 +214,6 @@ class WorkerLoop(WorkerLoopInterface):
         self._record_phase_duration(job, started_at)
 
         await self._settle(job, outcome)
-        return True
 
     async def _settle(self, job: JobRecord, outcome: Queue.Outcome) -> None:
         if isinstance(outcome, Success):

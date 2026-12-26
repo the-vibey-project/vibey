@@ -122,4 +122,6 @@ def test_feasibility_evaluator_returns_its_assessment_and_records_the_call() -> 
     project = uuid4()
 
     assert evaluator.evaluate(project_id=project, preflights={}, health_records=()) is assessment
-    assert evaluator.calls == [{"project_id": project, "preflights": {}, "health_records": ()}]
+    assert evaluator.calls == [
+        {"project_id": project, "preflights": {}, "health_records": (), "readings": ()}
+    ]

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
     from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
     from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
     from vibey.application.engine.contracts.preflight_result import PreflightResult
@@ -23,6 +24,11 @@ class RunFeasibilityEvaluatorInterface(Protocol):
         project_id: UUID,
         preflights: Mapping[EngineId, PreflightResult],
         health_records: Sequence[EngineHealthRecord],
+        readings: Sequence[CoordinateReading] = (),
     ) -> FeasibilityAssessment:
-        """Return only conclusions supported by the supplied measurements."""
+        """Return only conclusions supported by the supplied measurements.
+
+        Readings fill coordinates the sweep does not measure; the sweep's own
+        measurement of a coordinate wins.
+        """
         ...

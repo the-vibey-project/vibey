@@ -79,6 +79,7 @@ async def test_conductor_preflight_refreshes_health_then_evaluates_the_same_evid
             "project_id": project_id,
             "preflights": preflights,
             "health_records": await health.list_for_project(project_id),
+            "readings": (),
         }
     ]
     assert report.ineligible_engines == (EngineId.CODEXLOOP,)
