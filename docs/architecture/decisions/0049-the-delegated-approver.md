@@ -1,6 +1,6 @@
 # 0049 — A named agent may give the approval an unattended change needs, and is never the author of what it approves
 
-**Status:** proposed · **Date:** 2026-09-23 · **Cites:** sub-doctrine 12.f which this record implements, and 12.b, 12.d, 12.e, 10.f · **Related:** ADR-0020, ADR-0028, ADR-0046, ADR-0047 · **Evidence:** the QwenStorm night of 2026-09-22–23 — `PR review / gate` failing on every pull request with the run's own text "an infrastructure or operator failure rather than a defect in the pull request"; PRs #1053–#1059, which reached 51 green checks each and merged only when the operator merged them by hand at 09:25–09:27Z; the nine Copilot review findings on #1055–#1058, every one of them real
+**Status:** accepted — sub-doctrines 12.f, 12.b, 12.d, 12.e and 10.f, which it cites, are ratified · **Date:** 2026-09-23 · **Cites:** sub-doctrine 12.f which this record implements, and 12.b, 12.d, 12.e, 10.f · **Related:** ADR-0020, ADR-0028, ADR-0046, ADR-0047 · **Evidence:** the QwenStorm night of 2026-09-22–23 — `PR review / gate` failing on every pull request with the run's own text "an infrastructure or operator failure rather than a defect in the pull request"; PRs #1053–#1059, which reached 51 green checks each and merged only when the operator merged them by hand at 09:25–09:27Z; the nine Copilot review findings on #1055–#1058, every one of them real
 
 **Owes:** nothing new as conduct — 12.f is the conduct and is ratified separately (ADR-0020:
 the record argues, the canon states). It owes the advertised ADR count in `CLAUDE.md`,

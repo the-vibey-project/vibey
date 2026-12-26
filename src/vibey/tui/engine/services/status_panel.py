@@ -21,7 +21,8 @@ class StatusPanel(Static, StatusPanelInterface, metaclass=TuiMeta):
             f"[bold cyan]Project:[/] {state.project_name} ({state.project_id})\n"
             f"[bold cyan]Phase:[/] [green]{state.phase_label}[/] | "
             f"[bold cyan]Cycle:[/] {state.cycle}/{state.max_cycles}{vis}{dep}\n"
-            f"[bold cyan]Repo:[/] {state.repo_path}"
+            f"[bold cyan]Repo:[/] {state.repo_path}\n"
+            f"[bold cyan]Status:[/] {state.status_line}"
         )
 
         self.update(f"[bold underline]PROJECT STATUS[/bold underline]\n{text}")

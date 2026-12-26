@@ -48,6 +48,7 @@ from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
 from vibey.domain.engine.models.paid_fallback_declaration import PaidFallbackDeclaration
+from vibey.domain.engine.models.selection import Selection
 from vibey.domain.engine.models.slot_held import SlotHeld
 from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
 
@@ -62,6 +63,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         health: EngineHealthService,
         adapters: Mapping[EngineId, EngineAdapterInterface],
         jobs: JobRepositoryInterface,
+        ledger: PhaseLedgerInterface,
         clock: ClockInterface,
         owner: str,
         allow_list: frozenset[EngineId] | None = None,
@@ -87,6 +89,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         self._health = health
         self._adapters = adapters
         self._jobs = jobs
+        self._ledger = ledger
         self._clock = clock
         self._owner = owner
         self._backoff = backoff
@@ -146,19 +149,26 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             )
         await self._refresh_ageing_logins(job.project_id)
         try:
-            engine_id, weighted = await self._select(job, inputs)
+            engine_id, selection, weighted = await self._select(job, inputs)
         except NoEligibleEngine as exc:
+            await self._record_selection(
+                job, inputs, None, None, outcome="no_eligible_engine", detail=str(exc)
+            )
             raise CapacityDeferred(self._clock.now() + self._backoff, str(exc)) from exc
         adapter = self._adapters.get(engine_id)
         if adapter is None:
             # Selected from health records but not configured in this worker
             # (e.g. an --engines allow-list narrower than the health table
             # should prevent this; defend anyway).
-            raise CapacityDeferred(
-                self._clock.now() + self._backoff,
-                f"selected engine {engine_id.value} has no configured adapter",
+            detail = f"selected engine {engine_id.value} has no configured adapter"
+            await self._record_selection(
+                job, inputs, engine_id, selection, outcome="no_adapter", detail=detail
             )
+            raise CapacityDeferred(self._clock.now() + self._backoff, detail)
         await self._health.record_selection(job.project_id, engine_id)
+        await self._record_selection(
+            job, inputs, engine_id, selection, outcome="selected", detail=None
+        )
         if self._metrics is not None:
             with suppress(Exception):
                 self._metrics.record_engine_selection(job.project_id, engine_id)
@@ -206,11 +216,63 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             declaration.to_payload(),
         )
 
+    async def _record_selection(
+        self,
+        job: JobRecord,
+        inputs: SelectionInputs,
+        winner: EngineId | None,
+        selection: Selection | None,
+        *,
+        outcome: str,
+        detail: str | None,
+    ) -> None:
+        """Ledger the decision as ``EngineSelected`` (7.c).
+
+        ``candidates`` are the round SWRR ran over -- the preferred tier, or on the hybrid
+        path the dispatcher's planned set -- with ``current`` as it stood after the round. A
+        job held for a local slot, or one that lost the race for the day's last overflow,
+        selected nothing and records nothing here. A replay after a crash writes a second
+        event for the same job and ``attempt``. No capacity field ever enters the payload.
+        """
+        requirement = inputs.requirement
+        await self._ledger.append_event(
+            job.project_id,
+            job.cycle,
+            job.id,
+            EventKind.ENGINE_SELECTED,
+            {
+                "outcome": outcome,
+                "winner": None if winner is None else winner.value,
+                "attempt": job.attempts,
+                "effort": requirement.effort.name,
+                "excluded": sorted(e.value for e in requirement.excluded),
+                "affinity": None if inputs.affinity is None else inputs.affinity.value,
+                "independence_waived": inputs.independence_waived,
+                "pool": sorted(e.value for e in self._pool),
+                "candidates": [
+                    {
+                        "engine_id": c.engine_id.value,
+                        "tier": c.tier.value,
+                        "base_weight": c.base_weight,
+                        "health_factor": c.health_factor,
+                        "fidelity_factor": c.fidelity_factor,
+                        "cost_factor": c.cost_factor,
+                        "affinity_factor": c.affinity_factor,
+                        "effective_weight": c.effective_weight,
+                        "current": c.current,
+                        "order": c.order,
+                    }
+                    for c in (() if selection is None else selection.candidates)
+                ],
+                "detail": detail,
+            },
+        )
+
     async def _select(
         self, job: JobRecord, inputs: SelectionInputs
-    ) -> tuple[EngineId, WeightedCandidates | None]:
-        """The engine this job runs on, and the whole pool's candidates it came from when
-        one read weighed them all.
+    ) -> tuple[EngineId, Selection | None, WeightedCandidates | None]:
+        """The engine this job runs on, the round SWRR ran over, and the whole pool's
+        candidates it came from when one read weighed them all.
 
         The pool, never None: the selector reads every health row the project has, and a
         row outlives the switch that created it. Offered an engine this worker has no
@@ -242,28 +304,30 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
 
     async def _choose(
         self, job: JobRecord, inputs: SelectionInputs, allow_list: frozenset[EngineId]
-    ) -> tuple[EngineId, WeightedCandidates | None]:
+    ) -> tuple[EngineId, Selection | None, WeightedCandidates | None]:
         if self._dispatch is not None:
             policy = await self._dispatch.policy(job.project_id)
             if policy.mode is DispatchMode.HYBRID:
-                chosen = await self._select_hybrid(job, inputs, self._dispatch, policy, allow_list)
-                return chosen, None
+                engine_id, selection = await self._select_hybrid(
+                    job, inputs, self._dispatch, policy, allow_list
+                )
+                return engine_id, selection, None
         if self._declaration is None or allow_list != self._pool:
-            engine_id, _selection = await self._selector.select_engine(
+            engine_id, selection = await self._selector.select_engine(
                 job.project_id,
                 inputs.requirement,
                 allow_list=allow_list,
                 affinity_engine=inputs.affinity,
             )
-            return engine_id, None
+            return engine_id, selection, None
         weighted = await self._selector.weighted_candidates(
             job.project_id,
             inputs.requirement,
             allow_list=allow_list,
             affinity_engine=inputs.affinity,
         )
-        engine_id, _selection = await self._selector.select_from(weighted)
-        return engine_id, weighted
+        engine_id, selection = await self._selector.select_from(weighted)
+        return engine_id, selection, weighted
 
     async def _select_hybrid(
         self,
@@ -272,7 +336,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         dispatch: EngineDispatchServiceInterface,
         policy: EngineDispatchPolicy,
         allow_list: frozenset[EngineId],
-    ) -> EngineId:
+    ) -> tuple[EngineId, Selection | None]:
         load = await dispatch.load(job)
         try:
             chosen = await self._selector.select_dispatched(
@@ -295,7 +359,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
                 self._clock.now() + timedelta(seconds=policy.slot_poll_seconds),
                 f"today's paid overflow cap of {policy.paid_daily_cap} was reached first",
             )
-        return chosen.engine_id
+        return chosen.engine_id, chosen.selection
 
     async def _refresh_ageing_logins(self, project_id: UUID) -> None:
         now = self._clock.now()
