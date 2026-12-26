@@ -83,8 +83,8 @@ spec:
                   properties:
                     mode:
                       type: string
-                      enum: [off, shadow, inject]
-                      default: off
+                      enum: ["off", shadow, inject]
+                      default: "off"
                     budget:
                       type: integer
                       minimum: 1000
@@ -92,10 +92,12 @@ spec:
                       default: 6000
                     timeout_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     kill_grace_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                 gates:
                   type: object
                   description: >-
@@ -106,10 +108,12 @@ spec:
                   properties:
                     timeout_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     kill_grace_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     isolate_python_env:
                       type: boolean
                     env_allow:
