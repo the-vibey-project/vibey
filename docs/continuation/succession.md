@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 126, the newest 0130 — Arch Linux and macOS are the default operating systems, and every change is proven on both.
+- **Decision records:** 132, the newest 0132 — Stored vocabularies are read forward-compatibly and written strictly.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

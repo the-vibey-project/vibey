@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
+from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -172,11 +173,29 @@ class ScriptedFeasibilityEvaluator:
         project_id: UUID,
         preflights: Mapping[EngineId, PreflightResult],
         health_records: Sequence[EngineHealthRecord],
+        readings: Sequence[CoordinateReading] = (),
     ) -> FeasibilityAssessment:
         self.calls.append(
-            {"project_id": project_id, "preflights": preflights, "health_records": health_records}
+            {
+                "project_id": project_id,
+                "preflights": preflights,
+                "health_records": health_records,
+                "readings": readings,
+            }
         )
         return self._assessment
+
+
+class ScriptedFeasibilityProbe:
+    """Implements `FeasibilityProbeInterface`, always reading `readings`."""
+
+    def __init__(self, readings: Sequence[CoordinateReading] = ()) -> None:
+        self.readings = tuple(readings)
+        self.calls: list[UUID] = []
+
+    async def read(self, project_id: UUID) -> tuple[CoordinateReading, ...]:
+        self.calls.append(project_id)
+        return self.readings
 
 
 class RecordingModelTurns:
