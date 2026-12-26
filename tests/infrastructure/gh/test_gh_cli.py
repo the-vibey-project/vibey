@@ -14,7 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.infrastructure.gh.forge_doubles import RecordingForge
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.automation_state import AutomationState
 from vibey.infrastructure.gh.models.fallback_pin import FallbackPin
@@ -23,12 +25,25 @@ from vibey.infrastructure.gh.models.issue_state import IssueState
 from vibey.infrastructure.gh.models.pr_automation_evaluation import PrAutomationEvaluation
 from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
-from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
-from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.realign import Realign
 from vibey.infrastructure.gh.services.reconcile import Reconcile
 from vibey.infrastructure.gh.services.release_result import ReleaseResult
 from vibey.infrastructure.gh.services.verdict import Verdict
+
+
+def _doubles() -> dict[str, dict[str, object]]:
+    """The methods a test answers itself, keyed by the `CliServices` field they replace."""
+    return {"merge_train": {}, "pr_automation": {}, "issue_automation": {}}
+
+
+def _services(doubles: dict[str, dict[str, object]]) -> CliServices:
+    """Production services, with each named method answering as the test says."""
+    real = CliServices()
+    return CliServices(
+        merge_train=StandIn.over(real.merge_train, **doubles["merge_train"]),
+        pr_automation=StandIn.over(real.pr_automation, **doubles["pr_automation"]),
+        issue_automation=StandIn.over(real.issue_automation, **doubles["issue_automation"]),
+    )
 
 
 @pytest.fixture
@@ -215,27 +230,26 @@ def test_version_dev_builds(repo, capsys):
 
 
 def test_merge_train_with_nothing_open(repo, capsys, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [])
-    assert Cli.main(["merge-train"]) == 0
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: []
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert "no open pull requests" in capsys.readouterr().out
 
 
 def test_merge_train_merges_ready_and_skips_the_rest(repo, capsys, monkeypatch):
+    doubles = _doubles()
     prs = [{"number": 1}, {"number": 2}]
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: prs)
-    monkeypatch.setattr(
-        Verdict,
-        "judge",
-        lambda pr, cfg: Verdict(pr["number"], "t", "owner", None if pr["number"] == 1 else "draft"),
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: prs
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(
+        pr["number"], "t", "owner", None if pr["number"] == 1 else "draft"
     )
     merged: list[int] = []
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: (merged.append(n), (True, True, ""))[1],
-    )
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (
+        merged.append(n),
+        (True, True, ""),
+    )[1]
 
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     out = capsys.readouterr().out
     assert merged == [1]
     assert "#1 squash-merged (review requirement bypassed)" in out
@@ -244,26 +258,26 @@ def test_merge_train_merges_ready_and_skips_the_rest(repo, capsys, monkeypatch):
 
 
 def test_merge_train_dry_run_merges_nothing(repo, capsys, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 3}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(3, "t", "owner", None))
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: pytest.fail("dry run must not merge"),
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 3}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(3, "t", "owner", None)
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: pytest.fail(
+        "dry run must not merge"
     )
-    assert Cli.main(["merge-train", "--dry-run"]) == 0
+    assert Cli.main(["merge-train", "--dry-run"], services=_services(doubles)) == 0
     assert "would merge" in capsys.readouterr().out
 
 
 def test_merge_train_reports_a_refused_merge(repo, capsys, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 9}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(9, "t", "owner", None))
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: (False, True, "GraphQL: repo not granted"),
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 9}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(9, "t", "owner", None)
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (
+        False,
+        True,
+        "GraphQL: repo not granted",
     )
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     out = capsys.readouterr().out
     # The API's own words, not a guess. "refused it" alone sent a token-scope problem
     # into ruleset archaeology.
@@ -271,10 +285,11 @@ def test_merge_train_reports_a_refused_merge(repo, capsys, monkeypatch):
 
 
 def test_a_refused_merge_waits_for_a_person_and_the_pass_continues(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """ADR-0053 / 12.d: no `--admin` unattended. A pull request GitHub refuses (e.g.
     REVIEW_REQUIRED) is reported as waiting on a human, and the rest of the train runs."""
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 1}, {"number": 2}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(pr["number"], "t", "owner", None))
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 1}, {"number": 2}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(pr["number"], "t", "owner", None)
     asked: list[tuple[int, bool]] = []
 
     def merge(n, m, b=None, admin_fallback=False):
@@ -283,8 +298,8 @@ def test_a_refused_merge_waits_for_a_person_and_the_pass_continues(repo, capsys,
             return False, False, "Pull request is not mergeable: REVIEW_REQUIRED"
         return True, False, ""
 
-    monkeypatch.setattr(Verdict, "merge", merge)
-    assert Cli.main(["merge-train"]) == 0
+    doubles["merge_train"]["merge"] = merge
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     out = capsys.readouterr().out
     assert asked == [(1, False), (2, False)]
     assert "#1 needs a human merge: Pull request is not mergeable: REVIEW_REQUIRED" in out
@@ -293,21 +308,20 @@ def test_a_refused_merge_waits_for_a_person_and_the_pass_continues(repo, capsys,
 
 
 def test_only_a_human_flag_turns_the_admin_fallback_on(repo, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 4}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(4, "t", "owner", None))
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 4}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(4, "t", "owner", None)
     asked: list[bool] = []
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: (asked.append(admin_fallback), (True, True, ""))[
-            1
-        ],
-    )
-    assert Cli.main(["merge-train", "--admin-fallback"]) == 0
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (
+        asked.append(admin_fallback),
+        (True, True, ""),
+    )[1]
+    assert Cli.main(["merge-train", "--admin-fallback"], services=_services(doubles)) == 0
     assert asked == [True]
 
 
 def test_no_configuration_key_can_turn_the_admin_fallback_on(repo, monkeypatch):
+    doubles = _doubles()
     """A declared default-on would re-enable the bypass for every unattended caller, so
     the switch exists only as a per-invocation flag a person types."""
     config = repo / ".vibey-gh.toml"
@@ -315,18 +329,14 @@ def test_no_configuration_key_can_turn_the_admin_fallback_on(repo, monkeypatch):
         config.read_text().replace("[merge_train]\n", "[merge_train]\nadmin_fallback = true\n")
     )
     assert "admin_fallback = true" in config.read_text()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 4}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(4, "t", "owner", None))
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 4}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(4, "t", "owner", None)
     asked: list[bool] = []
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: (
-            asked.append(admin_fallback),
-            (False, False, "no"),
-        )[1],
-    )
-    assert Cli.main(["merge-train"]) == 0
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (
+        asked.append(admin_fallback),
+        (False, False, "no"),
+    )[1]
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert asked == [False]
 
 
@@ -338,20 +348,17 @@ def _conflicting(number: int = 5, head: str = "feature/x"):
 
 
 def test_merge_train_clears_a_conflict_it_created_itself(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """Every merge puts the next pull request behind the one that just landed, so a train
     that cannot restack lands exactly one change per run. It merges the base forward
     locally -- where this repository's merge drivers apply and GitHub's do not -- and
     leaves the merge itself to the next run, because the checks now describe a tree that
     no longer exists."""
     pr, verdict = _conflicting()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: verdict)
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: pytest.fail(
-            "a restacked head is not merged yet"
-        ),
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: verdict
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: pytest.fail(
+        "a restacked head is not merged yet"
     )
     asked: list[str] = []
     monkeypatch.setattr(
@@ -360,7 +367,7 @@ def test_merge_train_clears_a_conflict_it_created_itself(repo, capsys, monkeypat
         lambda cfg, branch: (asked.append(branch), (True, "merged develop forward as abc1234"))[1],
     )
 
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     out = capsys.readouterr().out
     assert asked == ["feature/x"]
     assert "#5 restacked — merged develop forward as abc1234" in out
@@ -369,35 +376,38 @@ def test_merge_train_clears_a_conflict_it_created_itself(repo, capsys, monkeypat
 
 
 def test_merge_train_says_why_a_restack_did_not_happen(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """A real conflict is still a person's job. The train must say which kind it hit,
     rather than reporting the same "conflicts with develop" it would have before."""
     pr, verdict = _conflicting()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: verdict)
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: verdict
     monkeypatch.setattr(
         Reconcile, "merge_forward", lambda cfg, branch: (False, "merge conflicted; left for you")
     )
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     out = capsys.readouterr().out
     assert "skipped — conflicts with develop (restack declined: merge conflicted" in out
 
 
 def test_merge_train_treats_an_unwritable_ref_as_a_skip_not_a_crash(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """`merge_forward` raises on a protected or malformed ref. One such pull request must
     not end the train for every one behind it."""
     pr, verdict = _conflicting()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: verdict)
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: verdict
 
     def refuse(cfg, branch):
         raise ValueError("refusing to merge into protected or unsafe branch 'develop'")
 
     monkeypatch.setattr(Reconcile, "merge_forward", refuse)
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert "restack declined: refusing to merge into protected" in capsys.readouterr().out
 
 
 def test_merge_train_restacks_nothing_when_the_repository_says_not_to(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """`restack_conflicts = false` is a repository declining to have automation write to
     branches it does not own. The report goes back to exactly what it was."""
     config = repo / ".vibey-gh.toml"
@@ -405,28 +415,30 @@ def test_merge_train_restacks_nothing_when_the_repository_says_not_to(repo, caps
         config.read_text().replace("[merge_train]\n", "[merge_train]\nrestack_conflicts = false\n")
     )
     pr, verdict = _conflicting()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: verdict)
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: verdict
     monkeypatch.setattr(
         Reconcile, "merge_forward", lambda cfg, branch: pytest.fail("restacking was turned off")
     )
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert "#5 skipped — conflicts with develop" in capsys.readouterr().out
 
 
 def test_merge_train_dry_run_restacks_nothing(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """A dry run reports; it does not push a merge commit to somebody's branch."""
     pr, verdict = _conflicting()
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: verdict)
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: verdict
     monkeypatch.setattr(
         Reconcile, "merge_forward", lambda cfg, branch: pytest.fail("a dry run writes nothing")
     )
-    assert Cli.main(["merge-train", "--dry-run"]) == 0
+    assert Cli.main(["merge-train", "--dry-run"], services=_services(doubles)) == 0
     assert "#5 skipped — conflicts with develop" in capsys.readouterr().out
 
 
 def test_merge_train_supplies_the_trailer_for_a_body_that_lacks_it(repo, capsys, monkeypatch):
+    doubles = _doubles()
     """A squash commit takes its body from the pull request, and a bot's body never has
     the trailer — so the train supplies one, or it manufactures the exact trailer-less
     commit provenance refuses. A body that already carries it is left alone."""
@@ -434,15 +446,14 @@ def test_merge_train_supplies_the_trailer_for_a_body_that_lacks_it(repo, capsys,
         {"number": 4, "body": "bump things"},
         {"number": 5, "body": "done\n\n" + InfrastructureGhConfig.load_config().trailer},
     ]
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: prs)
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(pr["number"], "t", "o", None))
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: prs
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(pr["number"], "t", "o", None)
     seen: dict[int, object] = {}
-    monkeypatch.setattr(
-        Verdict,
-        "merge",
-        lambda n, m, b=None, admin_fallback=False: (seen.__setitem__(n, b), (True, False, ""))[1],
-    )
-    assert Cli.main(["merge-train"]) == 0
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (
+        seen.__setitem__(n, b),
+        (True, False, ""),
+    )[1]
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     trailer = InfrastructureGhConfig.load_config().trailer
     assert seen[4] is not None and seen[4].endswith(trailer) and "bump things" in seen[4]
     assert seen[5] is None
@@ -455,14 +466,13 @@ def test_merge_train_supplies_the_trailer_for_a_body_that_lacks_it(repo, capsys,
 def test_merge_train_cleans_only_eligible_topic_branches(
     repo, capsys, monkeypatch, deleted, fragment
 ):
+    doubles = _doubles()
     pr = {"number": 9, "headRefName": "fix/thing"}
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [pr])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(9, "t", "owner", None))
-    monkeypatch.setattr(
-        Verdict, "merge", lambda n, m, b=None, admin_fallback=False: (True, False, "")
-    )
-    monkeypatch.setattr(Verdict, "delete_head_branch", lambda value: deleted)
-    assert Cli.main(["merge-train"]) == 0
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [pr]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(9, "t", "owner", None)
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (True, False, "")
+    doubles["merge_train"]["delete_head_branch"] = lambda value: deleted
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert fragment in capsys.readouterr().out
 
 
@@ -562,65 +572,60 @@ def held(number: int = 7, author: str = "outsider") -> Verdict:
 
 
 def test_a_pull_request_held_on_the_owner_is_labelled_and_announced(repo, monkeypatch, capsys):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 7}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: held())
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 7}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: held()
     calls: list[tuple] = []
-    monkeypatch.setattr(
-        Verdict, "hold_for_review", lambda v, cfg, label: calls.append((v.number, label))
+    doubles["merge_train"]["hold_for_review"] = lambda v, cfg, label: calls.append(
+        (v.number, label)
     )
 
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert calls == [(7, "needs-human-review")]
     assert "#7 skipped" in capsys.readouterr().out
 
 
 def test_a_dry_run_labels_nothing_and_announces_nothing(repo, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 7}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: held())
-    monkeypatch.setattr(
-        Verdict,
-        "hold_for_review",
-        lambda *a, **k: pytest.fail("a dry run must not touch the PR"),
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 7}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: held()
+    doubles["merge_train"]["hold_for_review"] = lambda *a, **k: pytest.fail(
+        "a dry run must not touch the PR"
     )
-    assert Cli.main(["merge-train", "--dry-run"]) == 0
+    assert Cli.main(["merge-train", "--dry-run"], services=_services(doubles)) == 0
 
 
 def test_labelling_can_be_turned_off(repo, monkeypatch):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 7}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: held())
-    monkeypatch.setattr(
-        Verdict, "hold_for_review", lambda *a, **k: pytest.fail("--label '' means do nothing")
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 7}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: held()
+    doubles["merge_train"]["hold_for_review"] = lambda *a, **k: pytest.fail(
+        "--label '' means do nothing"
     )
-    assert Cli.main(["merge-train", "--label", ""]) == 0
+    assert Cli.main(["merge-train", "--label", ""], services=_services(doubles)) == 0
 
 
 def test_an_ordinary_skip_is_not_announced(repo, monkeypatch):
+    doubles = _doubles()
     """A draft is the contributor's to fix; nobody needs paging about it."""
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 7}])
-    monkeypatch.setattr(Verdict, "judge", lambda pr, cfg: Verdict(7, "t", "someone", "draft"))
-    monkeypatch.setattr(
-        Verdict,
-        "hold_for_review",
-        lambda *a, **k: pytest.fail("a draft is not held for review"),
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 7}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(7, "t", "someone", "draft")
+    doubles["merge_train"]["hold_for_review"] = lambda *a, **k: pytest.fail(
+        "a draft is not held for review"
     )
-    assert Cli.main(["merge-train"]) == 0
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
 
 
 def test_the_run_writes_a_markdown_summary(repo, monkeypatch, tmp_path):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [{"number": 1}, {"number": 2}])
-    monkeypatch.setattr(
-        Verdict,
-        "judge",
-        lambda pr, cfg: Verdict(
-            pr["number"], f"pr {pr['number']}", "owner", None if pr["number"] == 1 else "draft"
-        ),
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: [{"number": 1}, {"number": 2}]
+    doubles["merge_train"]["judge"] = lambda pr, cfg: Verdict(
+        pr["number"], f"pr {pr['number']}", "owner", None if pr["number"] == 1 else "draft"
     )
-    monkeypatch.setattr(
-        Verdict, "merge", lambda n, m, b=None, admin_fallback=False: (True, False, "")
-    )
+    doubles["merge_train"]["merge"] = lambda n, m, b=None, admin_fallback=False: (True, False, "")
 
     out = tmp_path / "summary.md"
-    assert Cli.main(["merge-train", "--summary", str(out)]) == 0
+    assert Cli.main(["merge-train", "--summary", str(out)], services=_services(doubles)) == 0
 
     body = out.read_text()
     assert "| PR | Title | Outcome |" in body
@@ -630,18 +635,26 @@ def test_the_run_writes_a_markdown_summary(repo, monkeypatch, tmp_path):
 
 
 def test_the_summary_defaults_to_the_actions_job_summary(repo, monkeypatch, tmp_path):
+    doubles = _doubles()
     out = tmp_path / "gh-summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(out))
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [])
-    assert Cli.main(["merge-train"]) == 0
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: []
+    assert Cli.main(["merge-train"], services=_services(doubles)) == 0
     assert "No open pull requests." in out.read_text()
 
 
 def test_a_summary_that_cannot_be_written_does_not_fail_the_train(
     repo, monkeypatch, capsys, tmp_path
 ):
-    monkeypatch.setattr(Verdict, "open_pull_requests", lambda cfg: [])
-    assert Cli.main(["merge-train", "--summary", str(tmp_path / "no-such-dir" / "s.md")]) == 0
+    doubles = _doubles()
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg: []
+    assert (
+        Cli.main(
+            ["merge-train", "--summary", str(tmp_path / "no-such-dir" / "s.md")],
+            services=_services(doubles),
+        )
+        == 0
+    )
     assert "could not write the summary" in capsys.readouterr().err
 
 
@@ -740,39 +753,59 @@ def test_a_promotion_that_cannot_proceed_is_an_error(repo, monkeypatch, capsys):
 
 
 def test_pr_automation_cli_surfaces(repo, monkeypatch, tmp_path, capsys):
+    doubles = _doubles()
     evaluation = PrAutomationEvaluation(7, "abc", "develop", "owner", True, "ready")
-    monkeypatch.setattr(PrAutomation, "evaluate_pr", lambda *a: evaluation)
-    assert Cli.main(["pr-automation", "evaluate", "--pr", "7", "--head-sha", "abc"]) == 0
+    doubles["pr_automation"]["evaluate_pr"] = lambda *a: evaluation
+    assert (
+        Cli.main(
+            ["pr-automation", "evaluate", "--pr", "7", "--head-sha", "abc"],
+            services=_services(doubles),
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["state"] == "ready"
 
-    monkeypatch.setattr(
-        PrAutomation,
-        "ready_draft",
-        lambda *a: {"promoted": True, "reason": "current head is stable"},
+    doubles["pr_automation"]["ready_draft"] = lambda *a: {
+        "promoted": True,
+        "reason": "current head is stable",
+    }
+    assert (
+        Cli.main(
+            ["pr-automation", "ready-draft", "--pr", "7", "--head-sha", "abc"],
+            services=_services(doubles),
+        )
+        == 0
     )
-    assert Cli.main(["pr-automation", "ready-draft", "--pr", "7", "--head-sha", "abc"]) == 0
     assert json.loads(capsys.readouterr().out)["promoted"] is True
 
     state = AutomationState("abc", "abc")
     calls = []
-    monkeypatch.setattr(
-        PrAutomation,
-        "record",
-        lambda number, payload, kind: calls.append((number, payload, kind)) or state,
+    doubles["pr_automation"]["record"] = lambda number, payload, kind: (
+        calls.append((number, payload, kind)) or state
     )
     payload = tmp_path / "payload.json"
     payload.write_text('{"pass": true}')
-    assert Cli.main(["pr-automation", "record-review", "--pr", "7", "--input", str(payload)]) == 0
+    assert (
+        Cli.main(
+            ["pr-automation", "record-review", "--pr", "7", "--input", str(payload)],
+            services=_services(doubles),
+        )
+        == 0
+    )
     monkeypatch.setattr("sys.stdin.read", lambda: '{"fixable": true}')
-    assert Cli.main(["pr-automation", "record-repair", "--pr", "7", "--input", "-"]) == 0
+    assert (
+        Cli.main(
+            ["pr-automation", "record-repair", "--pr", "7", "--input", "-"],
+            services=_services(doubles),
+        )
+        == 0
+    )
     assert calls == [(7, {"pass": True}, "review"), (7, {"fixable": True}, "repair")]
 
-    monkeypatch.setattr(
-        PrAutomation, "mirror_fork", lambda *a: {"original_pr": 7, "replacement_pr": 8}
-    )
-    assert Cli.main(["pr-automation", "mirror-fork", "--pr", "7"]) == 0
-    monkeypatch.setattr(PrAutomation, "ensure_labels", lambda: calls.append("labels"))
-    assert Cli.main(["pr-automation", "ensure-labels"]) == 0
+    doubles["pr_automation"]["mirror_fork"] = lambda *a: {"original_pr": 7, "replacement_pr": 8}
+    assert Cli.main(["pr-automation", "mirror-fork", "--pr", "7"], services=_services(doubles)) == 0
+    doubles["pr_automation"]["ensure_labels"] = lambda: calls.append("labels")
+    assert Cli.main(["pr-automation", "ensure-labels"], services=_services(doubles)) == 0
     assert calls[-1] == "labels"
 
 
@@ -793,68 +826,91 @@ def _evaluation(**changes):
 
 
 def test_issue_automation_cli_surfaces(repo, monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(IssueAutomation, "evaluate_issue", lambda *a: _evaluation())
-    assert Cli.main(["issue-automation", "evaluate", "--issue", "55"]) == 0
+    doubles = _doubles()
+    doubles["issue_automation"]["evaluate_issue"] = lambda *a: _evaluation()
+    assert (
+        Cli.main(["issue-automation", "evaluate", "--issue", "55"], services=_services(doubles))
+        == 0
+    )
     decision = json.loads(capsys.readouterr().out)
     assert decision["state"] == "solve"
     assert decision["pr_title"] == "fix: Conventional commits bug"
 
-    monkeypatch.setattr(IssueAutomation, "fetch_issue", lambda number: {"number": number})
-    monkeypatch.setattr(IssueAutomation, "context", lambda issue, max_bytes: "briefing\n")
-    assert Cli.main(["issue-automation", "context", "--issue", "55"]) == 0
+    doubles["issue_automation"]["fetch_issue"] = lambda number: {"number": number}
+    doubles["issue_automation"]["context"] = lambda issue, max_bytes: "briefing\n"
+    assert (
+        Cli.main(["issue-automation", "context", "--issue", "55"], services=_services(doubles)) == 0
+    )
     assert capsys.readouterr().out == "briefing\n"
 
     target = tmp_path / "nested" / "issue.md"
-    assert Cli.main(["issue-automation", "context", "--issue", "55", "--output", str(target)]) == 0
+    assert (
+        Cli.main(
+            ["issue-automation", "context", "--issue", "55", "--output", str(target)],
+            services=_services(doubles),
+        )
+        == 0
+    )
     assert target.read_text(encoding="utf-8") == "briefing\n"
     assert "wrote 9 bytes" in capsys.readouterr().out
 
     state = IssueState(issue=55, fingerprint="abc", attempts=1)
     calls = []
-    monkeypatch.setattr(
-        IssueAutomation,
-        "record",
-        lambda number, payload: calls.append((number, payload)) or state,
+    doubles["issue_automation"]["record"] = lambda number, payload: (
+        calls.append((number, payload)) or state
     )
     payload = tmp_path / "payload.json"
     payload.write_text('{"solved": true}')
     assert (
-        Cli.main(["issue-automation", "record-solution", "--issue", "55", "--input", str(payload)])
+        Cli.main(
+            ["issue-automation", "record-solution", "--issue", "55", "--input", str(payload)],
+            services=_services(doubles),
+        )
         == 0
     )
     assert json.loads(capsys.readouterr().out)["attempts"] == 1
     assert calls == [(55, {"solved": True})]
 
-    monkeypatch.setattr(IssueAutomation, "eligible_issues", lambda cfg: [_evaluation()])
-    assert Cli.main(["issue-automation", "list-eligible"]) == 0
+    doubles["issue_automation"]["eligible_issues"] = lambda cfg: [_evaluation()]
+    assert Cli.main(["issue-automation", "list-eligible"], services=_services(doubles)) == 0
     assert [item["issue"] for item in json.loads(capsys.readouterr().out)] == [55]
 
-    monkeypatch.setattr(IssueAutomation, "ensure_labels", lambda: calls.append("labels"))
-    assert Cli.main(["issue-automation", "ensure-labels"]) == 0
+    doubles["issue_automation"]["ensure_labels"] = lambda: calls.append("labels")
+    assert Cli.main(["issue-automation", "ensure-labels"], services=_services(doubles)) == 0
     assert calls[-1] == "labels"
 
 
 def test_issue_automation_cli_reports_failures(repo, monkeypatch, capsys):
+    doubles = _doubles()
+
     def boom(*a, **k):
         raise RuntimeError("gh issue view: not found")
 
-    monkeypatch.setattr(IssueAutomation, "evaluate_issue", boom)
-    assert Cli.main(["issue-automation", "evaluate", "--issue", "55"]) == 1
+    doubles["issue_automation"]["evaluate_issue"] = boom
+    assert (
+        Cli.main(["issue-automation", "evaluate", "--issue", "55"], services=_services(doubles))
+        == 1
+    )
     assert "not found" in capsys.readouterr().err
 
-    assert Cli.main(["issue-automation", "record-solution", "--issue", "55", "--input", "[]"]) == 1
+    assert (
+        Cli.main(
+            ["issue-automation", "record-solution", "--issue", "55", "--input", "[]"],
+            services=_services(doubles),
+        )
+        == 1
+    )
     assert "must be an object" in capsys.readouterr().err
 
 
 def test_self_heal_cli_sweeps_or_targets_one_pull_request(repo, monkeypatch, capsys):
-    monkeypatch.setattr(PrAutomation, "exhausted_pull_requests", lambda cfg: [4, 9])
-    monkeypatch.setattr(
-        PrAutomation, "self_heal", lambda number, cfg: {"pr": number, "healed": True}
-    )
-    assert Cli.main(["pr-automation", "self-heal"]) == 0
+    doubles = _doubles()
+    doubles["pr_automation"]["exhausted_pull_requests"] = lambda cfg: [4, 9]
+    doubles["pr_automation"]["self_heal"] = lambda number, cfg: {"pr": number, "healed": True}
+    assert Cli.main(["pr-automation", "self-heal"], services=_services(doubles)) == 0
     assert [item["pr"] for item in json.loads(capsys.readouterr().out)] == [4, 9]
 
-    assert Cli.main(["pr-automation", "self-heal", "--pr", "7"]) == 0
+    assert Cli.main(["pr-automation", "self-heal", "--pr", "7"], services=_services(doubles)) == 0
     assert [item["pr"] for item in json.loads(capsys.readouterr().out)] == [7]
 
 
@@ -1135,13 +1191,12 @@ def test_pr_automation_cli_rejects_bad_json(repo, capsys, value):
 
 
 def test_pr_automation_cli_accepts_inline_json_longer_than_filename_limit(repo, monkeypatch):
+    doubles = _doubles()
     payload = {"pass": False, "summary": "incomplete " * 1024}
     recorded = []
     state = AutomationState("abc", "abc")
-    monkeypatch.setattr(
-        PrAutomation,
-        "record",
-        lambda number, value, kind: recorded.append((number, value, kind)) or state,
+    doubles["pr_automation"]["record"] = lambda number, value, kind: (
+        recorded.append((number, value, kind)) or state
     )
 
     assert (
@@ -1153,7 +1208,8 @@ def test_pr_automation_cli_accepts_inline_json_longer_than_filename_limit(repo, 
                 "7",
                 "--input",
                 json.dumps(payload),
-            ]
+            ],
+            services=_services(doubles),
         )
         == 0
     )
@@ -1161,22 +1217,29 @@ def test_pr_automation_cli_accepts_inline_json_longer_than_filename_limit(repo, 
 
 
 def test_pr_automation_cli_reports_runtime_errors(repo, monkeypatch, capsys):
+    doubles = _doubles()
+
     def boom(*args):
         raise RuntimeError("offline")
 
-    monkeypatch.setattr(PrAutomation, "evaluate_pr", boom)
-    assert Cli.main(["pr-automation", "evaluate", "--pr", "7", "--head-sha", "abc"]) == 1
+    doubles["pr_automation"]["evaluate_pr"] = boom
+    assert (
+        Cli.main(
+            ["pr-automation", "evaluate", "--pr", "7", "--head-sha", "abc"],
+            services=_services(doubles),
+        )
+        == 1
+    )
     assert "offline" in capsys.readouterr().err
 
 
 def test_merge_train_targets_one_pr(repo, monkeypatch):
+    doubles = _doubles()
     requested = []
-    monkeypatch.setattr(
-        Verdict,
-        "open_pull_requests",
-        lambda cfg, number=None: requested.append(number) or [],
+    doubles["merge_train"]["open_pull_requests"] = lambda cfg, number=None: (
+        requested.append(number) or []
     )
-    assert Cli.main(["merge-train", "--pr", "19"]) == 0
+    assert Cli.main(["merge-train", "--pr", "19"], services=_services(doubles)) == 0
     assert requested == [19]
 
 
