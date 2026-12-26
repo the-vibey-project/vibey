@@ -101,6 +101,23 @@ basis = "kept"
 timeout_minutes = 10
 basis = "measured"
 
+[jobs.installer-smoke-arch]
+# unmeasured until its first run (#501): a pacman upgrade, a checkout, `uv sync` and two
+# read-only commands. Revisit with the first runs.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.installer-smoke-macos]
+# unmeasured until its first run (#501): the same without the pacman upgrade.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.arch-install]
+# unmeasured until its first run (#1603): a systemd Arch container, a pacman upgrade, `uv sync`,
+# the PostgreSQL install and `vibey doctor`.
+timeout_minutes = 20
+basis = "unmeasured"
+
 [jobs.cluster-smoke]
 # n=12 p90=11.3 max=11.4, slowest cell: "Helm install on minikube". p90 is below 22: the
 # existing 45 is kept (the Helm progressDeadline is 600s inside it).
