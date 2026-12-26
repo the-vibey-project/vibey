@@ -479,11 +479,6 @@
     "patch": 0,
     "mock": 18
   },
-  "tests/infrastructure/bootstrap/services/test_application_bootstrap.py": {
-    "setattr": 0,
-    "patch": 30,
-    "mock": 23
-  },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,
     "patch": 0,

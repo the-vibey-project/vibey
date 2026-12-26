@@ -20,8 +20,11 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import (
-    EnhancedConfigRepository,
+from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository_factory import (
+    EnhancedConfigRepositoryFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_factory_interface import (
+    EnhancedConfigRepositoryFactoryInterface,
 )
 from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
     EnhancedConfigRepositoryInterface,
@@ -33,6 +36,9 @@ from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLo
 from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
 from vibey.infrastructure.bootstrap.services.interfaces.application_bootstrap_interface import (
     ApplicationBootstrapInterface,
+)
+from vibey.infrastructure.bootstrap.services.interfaces.telemetry_manager_interface import (
+    TelemetryManagerInterface,
 )
 from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
 
@@ -73,18 +79,30 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
         database_host = os.getenv("DATABASE_HOST")
     """
 
-    def __init__(self, secrets_repository: SecretsRepositoryInterface | None = None) -> None:
+    def __init__(
+        self,
+        secrets_repository: SecretsRepositoryInterface | None = None,
+        *,
+        config_repository_factory: EnhancedConfigRepositoryFactoryInterface | None = None,
+        telemetry: TelemetryManagerInterface | None = None,
+    ) -> None:
         """
         Initialize the application bootstrap orchestrator.
 
         Args:
             secrets_repository: Optional secrets repository for Key Vault integration
+            config_repository_factory: Builds the configuration repository
+            telemetry: The telemetry manager; the process-wide one by default
         """
         # Start with bootstrap logging immediately
         BootstrapLogger.configure_bootstrap_logging()
         self.logger = BootstrapLogging.get_bootstrap_logger(__name__)
 
         self.secrets_repository = secrets_repository
+        self.config_repository_factory = (
+            config_repository_factory or EnhancedConfigRepositoryFactory()
+        )
+        self.telemetry = telemetry or TelemetryManager.telemetry_manager_instance()
         self.config_repository: EnhancedConfigRepositoryInterface | None = None
         self._bootstrap_completed = False
 
@@ -146,7 +164,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
                     "operation": "bootstrap_complete",
                     "component": "ApplicationBootstrap",
                     "bootstrap_phase": "completed",
-                    "telemetry_enabled": bool(TelemetryManager.telemetry_manager_instance().tracer),
+                    "telemetry_enabled": bool(self.telemetry.get_tracer()),
                     "config_repository_type": type(self.config_repository).__name__,
                 },
             )
@@ -190,9 +208,9 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
         )
 
         # Configure telemetry - this will use console logging if App Insights not available
-        TelemetryManager.telemetry_manager_instance().configure()
+        self.telemetry.configure()
 
-        if TelemetryManager.telemetry_manager_instance().tracer:
+        if self.telemetry.get_tracer():
             self.logger.info("Application Insights configured from environment variables")
         else:
             self.logger.info("Using console logging, App Insights not available from environment")
@@ -217,7 +235,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
 
         # Create the enhanced config repository - this loads configs to os.environ by default
         app_config_connection_string = os.getenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING")
-        self.config_repository = EnhancedConfigRepository.create_enhanced_config_repository(
+        self.config_repository = self.config_repository_factory.create(
             app_config_connection_string=app_config_connection_string,
             secrets_repository=self.secrets_repository,
             auto_load_to_environ=True,  # Explicitly enable auto-loading
@@ -247,9 +265,7 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
                 "operation": "telemetry_upgrade_phase3",
                 "component": "ApplicationBootstrap",
                 "bootstrap_phase": "telemetry_upgrade",
-                "currently_has_app_insights": bool(
-                    TelemetryManager.telemetry_manager_instance().tracer
-                ),
+                "currently_has_app_insights": bool(self.telemetry.get_tracer()),
             },
         )
 
@@ -258,12 +274,10 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
             self.logger.warning("Config repository not available, skipping telemetry upgrade")
             return
 
-        upgrade_attempted = TelemetryManager.telemetry_manager_instance().try_upgrade_from_config(
-            self.config_repository
-        )
+        upgrade_attempted = self.telemetry.try_upgrade_from_config(self.config_repository)
 
         if upgrade_attempted:
-            if TelemetryManager.telemetry_manager_instance().tracer:
+            if self.telemetry.get_tracer():
                 self.logger.info(
                     "Successfully upgraded to Application Insights from loaded configuration"
                 )
@@ -364,6 +378,9 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
     @staticmethod
     def initialize_application(
         secrets_repository: SecretsRepositoryInterface | None = None,
+        *,
+        config_repository_factory: EnhancedConfigRepositoryFactoryInterface | None = None,
+        telemetry: TelemetryManagerInterface | None = None,
     ) -> EnhancedConfigRepositoryInterface:
         """
         Convenience function to perform complete application bootstrap.
@@ -389,7 +406,11 @@ class ApplicationBootstrap(ApplicationBootstrapInterface):
             # After initialization, use standard os.environ access
             app_insights_key = os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING")
         """
-        bootstrap = ApplicationBootstrap(secrets_repository=secrets_repository)
+        bootstrap = ApplicationBootstrap(
+            secrets_repository=secrets_repository,
+            config_repository_factory=config_repository_factory,
+            telemetry=telemetry,
+        )
         repo = bootstrap.initialize()
         pass
         ApplicationBootstrap._last_initialized_repo = repo
