@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import asyncpg
+from collections.abc import Mapping
+from typing import Any
 
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.domain.engine.models.engine_id import EngineId
@@ -29,7 +30,7 @@ class RotationCursorRowMapper:
     ) -> None:
         self._engines = engines
 
-    def to_cursor(self, row: asyncpg.Record) -> RotationCursor:
+    def to_cursor(self, row: Mapping[str, Any]) -> RotationCursor:
         return RotationCursor(
             project_id=row["project_id"],
             engine_id=self._engines.parse(row["engine_id"]),
