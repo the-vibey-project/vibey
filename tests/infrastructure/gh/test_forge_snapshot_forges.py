@@ -17,7 +17,9 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.infrastructure.gh.test_forge_snapshot import REPO, World, lines, snapshot
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
 from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
@@ -141,30 +143,33 @@ def test_a_class_the_forgejo_adapter_cannot_list_is_not_looked_at_never_empty(bo
 
 
 @pytest.fixture
-def scripted_selector(monkeypatch):
-    """`ForgeSelector.select` answers with the scripted Forgejo, whatever `[platform]` says."""
+def scripted_selector():
+    """A `ForgeSelector` answering with the scripted Forgejo, whatever `[platform]` says."""
     transport = ScriptedForgejo(forgejo_world())
 
-    def select(self, cfg):
+    def select(cfg):
         return ForgejoForge(root=cfg.root, repository=cfg.platform.repository, transport=transport)
 
-    monkeypatch.setattr(ForgeSelector, "select", select)
-    return transport
+    return CliServices(forge_selector=StandIn.over(ForgeSelector, select=select)), transport
 
 
 def test_the_command_captures_a_forgejo_repository_through_its_adapter(
     scripted_selector, tmp_path, monkeypatch, capsys
 ):
+    services, transport = scripted_selector
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "snap"
-    code = Cli.main(["forge-snapshot", "--out", str(out), "--repo", REPO, "--forge", "forgejo"])
+    code = Cli.main(
+        ["forge-snapshot", "--out", str(out), "--repo", REPO, "--forge", "forgejo"],
+        services=services,
+    )
     printed = capsys.readouterr()
     assert code == 1  # the classes this adapter cannot list make the capture incomplete
     assert f"vibey-gh forge-snapshot: forgejo {REPO} into {out}" in printed.out
     assert "  issue: 1 observed, 1 appended" in printed.out
     assert "  tag: COULD NOT LOOK" in printed.err
     assert {r["forge"] for r in records_of(out)} == {"forgejo"}
-    assert "repos/acme/widgets/issues" in scripted_selector.calls
+    assert "repos/acme/widgets/issues" in transport.calls
 
 
 def test_another_forge_needs_a_repository_it_cannot_ask_gh_for(tmp_path, monkeypatch, capsys):
@@ -175,12 +180,16 @@ def test_another_forge_needs_a_repository_it_cannot_ask_gh_for(tmp_path, monkeyp
 
 
 def test_the_platform_repository_stands_in_for_repo(scripted_selector, tmp_path, monkeypatch):
+    services, transport = scripted_selector
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text(
         f'[platform]\nkind = "forgejo"\nrepository = "{REPO}"\n'
     )
     out = tmp_path / "snap"
-    assert Cli.main(["forge-snapshot", "--out", str(out), "--forge", "forgejo"]) == 1
+    assert (
+        Cli.main(["forge-snapshot", "--out", str(out), "--forge", "forgejo"], services=services)
+        == 1
+    )
     assert {r["forge"] for r in records_of(out)} == {"forgejo"}
 
 

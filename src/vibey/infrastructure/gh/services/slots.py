@@ -60,7 +60,9 @@ class Slots(SlotsInterface):
     Runner = Callable[[Sequence[str]], str]
 
     @staticmethod
-    def _run(argv: Sequence[str]) -> str:
+    def _run(
+        argv: Sequence[str], process: Callable[..., subprocess.CompletedProcess[str]] | None = None
+    ) -> str:
         """Standard output of `argv`, or `""` when it could not run or failed.
 
         Module-level for the reason `vibey.infrastructure.gh.services.fit_support.FitSupport._run` is: it is the one default every probe
@@ -68,7 +70,7 @@ class Slots(SlotsInterface):
         seam nothing needs.
         """
         try:
-            proc = subprocess.run(
+            proc = (process or subprocess.run)(
                 list(argv), capture_output=True, text=True, timeout=60, check=False
             )
         except (OSError, subprocess.TimeoutExpired):

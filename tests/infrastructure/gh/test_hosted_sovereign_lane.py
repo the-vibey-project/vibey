@@ -84,19 +84,11 @@ def test_anything_but_one_runner_label_is_refused(runs_on):
 def test_a_hosted_lane_is_ready_without_a_heartbeat(monkeypatch, capsys, tmp_path):
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setattr(
-        InfrastructureGhConfig,
-        "load_config",
-        lambda *a, **k: _cfg(tmp_path, runs_on="ubuntu-24.04-arm"),
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[sabbath]\nenabled = false\n\n[pr_automation.fallback]\nruns_on = "ubuntu-24.04-arm"\n',
+        encoding="utf-8",
     )
-    monkeypatch.setattr(Cli, "_sabbath_guard", lambda cfg: _NoHold())
+    monkeypatch.chdir(tmp_path)
     assert Cli.main(["sovereign"]) == 0
     assert "ready=true" in output.read_text(encoding="utf-8")
     assert "GitHub-hosted runner (ubuntu-24.04-arm)" in capsys.readouterr().out
-
-
-class _NoHold:
-    """A Sabbath guard outside its window: nothing is held."""
-
-    def hold(self) -> None:
-        return None

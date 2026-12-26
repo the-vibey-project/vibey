@@ -19,13 +19,11 @@ from typing import Any
 
 import pytest
 
-import vibey.infrastructure.gh.services.approver_run as approver_run
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models._pull import _Pull
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.approver_run import ApproverRun
 from vibey.infrastructure.gh.services.claude_reviewer import ClaudeReviewer
-from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.approver_run_interface import ApproverRunInterface
 from vibey.infrastructure.gh.services.interfaces.reviewer_launcher_interface import (
     ReviewerLauncherInterface,
@@ -349,14 +347,11 @@ def test_cli_registers_the_command_and_dispatch_wires_the_environment(
             seen["dry"] = dry_run
             return 0
 
-    monkeypatch.setattr(InfrastructureGhConfig, "load_config", lambda: GhConfig(root=tmp_path))
-    monkeypatch.setattr(approver_run, "ApproverRun", Stub)
-    monkeypatch.setattr("os.environ", {"GH_TOKEN": "x"})
-    assert Stub.dispatch(args) == 0
+    monkeypatch.chdir(tmp_path)
+    environ = {"GH_TOKEN": "x"}
+    assert Stub.dispatch(args, environ) == 0
     assert seen["dry"] is True
-    import os
-
-    assert "GH_TOKEN" not in os.environ and "GH_CONFIG_DIR" in os.environ
+    assert "GH_TOKEN" not in environ and "GH_CONFIG_DIR" in environ
     assert Cli.main is not None
 
 

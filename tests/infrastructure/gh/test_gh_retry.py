@@ -9,12 +9,14 @@ The two failures that turned the delivery estimate's triage job red are reproduc
 from __future__ import annotations
 
 import subprocess
+import time
 from argparse import Namespace
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
@@ -140,9 +142,9 @@ def test_success_is_never_retried():
 
 def test_the_default_seams_sleep_for_real_and_announce_on_stderr(capsys):
     call = Script(answer(1, err=GATEWAY_TIMEOUT), answer(0))
-    with patch("vibey.infrastructure.gh.services.gh_retry.time.sleep") as sleep:
-        GhRetry(ForgeRetryConfig(backoff_seconds=0.5)).run(call, "gh issue edit")
-    sleep.assert_called_once_with(0.5)
+    started = time.monotonic()
+    GhRetry(ForgeRetryConfig(backoff_seconds=0.05)).run(call, "gh issue edit")
+    assert time.monotonic() - started >= 0.04
     assert "`gh issue edit` failed transiently (HTTP 504)" in capsys.readouterr().err
 
 
@@ -186,9 +188,17 @@ def test_without_a_retry_the_transport_runs_each_call_once(fake_gh):
 
 
 def test_the_triage_command_retries_with_the_repository_policy():
-    with patch.object(IssueTriage, "ensure_labels") as ensure_labels:
-        assert Cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
-    transport = ensure_labels.call_args.args[0]
+    seen: list[object] = []
+    services = CliServices(
+        issue_triage=StandIn.over(
+            IssueTriage, ensure_labels=lambda transport: seen.append(transport)
+        )
+    )
+
+    args = Namespace(action="ensure-labels", issue=None, services=services)
+    assert Cli._issue_triage(args) == 0
+
+    [transport] = seen
     assert isinstance(transport, GhTransport) and isinstance(transport.retry, GhRetry)
     assert transport.retry.policy == InfrastructureGhConfig.load_config().forge_retry
 

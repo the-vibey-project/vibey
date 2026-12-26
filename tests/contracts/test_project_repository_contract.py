@@ -12,12 +12,15 @@ from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.system import FakeClock
 from tests.infrastructure.db.migrated_database import MigratedDatabase
+from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
 from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.models.phase import Phase
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -30,7 +33,9 @@ from vibey.infrastructure.engine.repositories.postgres_project_repository import
 def repo(request: pytest.FixtureRequest) -> ProjectRepositoryInterface:
     if request.param == "memory":
         return InMemoryProjectRepository()
-    return PostgresProjectRepository(request.getfixturevalue("migrated_pool"))
+    return PostgresProjectRepository(
+        request.getfixturevalue("migrated_pool"), orm=request.getfixturevalue("migrated_pool")
+    )
 
 
 async def test_a_new_project_round_trips(repo: ProjectRepositoryInterface, tmp_path: Path) -> None:
@@ -104,7 +109,7 @@ async def test_create_starts_at_intake_and_the_latest_is_the_newest(
     repo: ProjectRepositoryInterface = (
         InMemoryProjectRepository(clock=clock)
         if database is None
-        else PostgresProjectRepository(database)
+        else PostgresProjectRepository(database, orm=database)
     )
     assert await repo.get_latest() is None
     old = await repo.create("p", tmp_path / "a" / "..", max_cycles=5, config={})
@@ -126,7 +131,7 @@ async def test_a_move_is_ledgered_once_and_a_replay_appends_nothing(
         repo: ProjectRepositoryInterface = InMemoryProjectRepository(ledger=ledger)  # type: ignore[arg-type]
     else:
         ledger = PostgresLedgerRepository(database)
-        repo = PostgresProjectRepository(database)
+        repo = PostgresProjectRepository(database, orm=database)
     record = await repo.create("p", tmp_path, max_cycles=5, config={})
 
     await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
@@ -134,3 +139,36 @@ async def test_a_move_is_ledgered_once_and_a_replay_appends_nothing(
 
     events = await ledger.all_for_project(record.project_id)  # type: ignore[attr-defined]
     assert [event.kind for event in events] == [EventKind.PHASE_TRANSITIONED]
+
+
+async def test_the_fleet_ledger_project_is_never_the_latest(
+    database: MigratedDatabase | None, tmp_path: Path
+) -> None:
+    """The row that holds fleet-wide measurements is listed, but is nobody's "latest" (#646)."""
+    fleet_id = MeasurementScope.FLEET_PROJECT_ID
+    repo: ProjectRepositoryInterface
+    if database is None:
+        now = FakeClock().now()
+        repo = InMemoryProjectRepository(
+            stored=[
+                ProjectRecord(
+                    project_id=fleet_id,
+                    name=FleetLedgerProject.NAME,
+                    repo_path=Path(f"{FleetLedgerProject.REPO_PATH_PREFIX}{fleet_id}"),
+                    phase=Phase.DONE,
+                    cycle=1,
+                    max_cycles=10,
+                    config={},
+                    created_at=now,
+                    updated_at=now,
+                )
+            ]
+        )
+    else:
+        await FleetLedgerProject(database, project_id=fleet_id).ensure()
+        repo = PostgresProjectRepository(database, orm=database)
+
+    assert await repo.get_latest() is None
+    real = await repo.create("p", tmp_path, max_cycles=5, config={})
+    assert await repo.get_latest() == real
+    assert len(await repo.list_all()) == 2

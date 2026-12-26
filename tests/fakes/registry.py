@@ -23,6 +23,7 @@ from tests.fakes.build import (
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
+from tests.fakes.database_engines import InMemoryDatabaseEngines
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
@@ -71,7 +72,11 @@ from tests.fakes.ledger_publication import (
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
-from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
+from tests.fakes.measurement import (
+    InMemoryFleetLedgerProject,
+    InMemoryMeasurements,
+    ScriptedMeasurementSource,
+)
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -86,6 +91,8 @@ from tests.fakes.process import (
     FakeInterpreterPrefix,
     RecordingProcessGroupKiller,
     ScriptedCommandExecutor,
+    ScriptedProcess,
+    ScriptedProcessSpawner,
     ScriptedSyncCommandRunner,
 )
 from tests.fakes.projects import InMemoryProjectRepository
@@ -112,6 +119,7 @@ from tests.fakes.runners import (
     InMemoryStateBus,
     RecordingStreamUi,
 )
+from tests.fakes.skip_store import InMemorySkipStore
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.sovereign_chat import InMemoryRoutedChatRecorder, InMemorySovereignChat
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
@@ -362,6 +370,7 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
     WorkPlanProducerInterface,
 )
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.explorer.services.interfaces.skip_store_interface import SkipStoreInterface
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
@@ -412,8 +421,14 @@ from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemo
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
     AmqpClientInterface,
 )
+from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
+    AsyncEngineFactoryInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.interfaces.fleet_ledger_project_interface import (
+    FleetLedgerProjectInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
@@ -444,6 +459,9 @@ from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
+    AsyncioProcessSpawnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
     AtomicFileInterface,
@@ -546,6 +564,9 @@ from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface i
 )
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
     StreamConnectorInterface,
@@ -688,6 +709,11 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
+    FakeRegistration(
+        port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
+    ),
+    FakeRegistration(port=RoutedChatRecorderInterface, build=InMemoryRoutedChatRecorder),
     FakeRegistration(
         port=TestHarnessTopologyInterface,
         build=InMemoryHarnessTopology,
@@ -713,6 +739,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
     FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=FleetLedgerProjectInterface, build=InMemoryFleetLedgerProject),
     FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -806,6 +833,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
     ),
     FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=AsyncioProcessSpawnerInterface, build=lambda: ScriptedProcessSpawner({})),
+    FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
     FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
     FakeRegistration(
@@ -886,6 +915,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=DirectSurfaceFactoryInterface, build=partial(DirectSurfaceFactory, None)),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
+    FakeRegistration(port=AsyncEngineFactoryInterface, build=InMemoryDatabaseEngines),
     FakeRegistration(
         port=PostgresSurfaceOperationRepositoryInterface, build=InMemorySurfaceOperationRepository
     ),
@@ -1268,6 +1298,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    FleetLedgerProjectInterface,
     AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
@@ -1300,6 +1331,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,
+    AsyncEngineFactoryInterface,
     PostgresOrmInterface,
     PostgresSurfaceOperationRepositoryInterface,
     PostgresSurfaceDeadLetterRepositoryInterface,
@@ -1314,6 +1346,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     InterpreterPrefixInterface,
     ProcessGroupKillerInterface,
     CommandExecutorInterface,
+    AsyncioProcessSpawnerInterface,
+    SpawnedProcessInterface,
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
@@ -1339,9 +1373,11 @@ DRIVER_SEAMS: tuple[type, ...] = (
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "explorer.SkipRegistryInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RecordingSovereignChatInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementTickerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,

@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class ResponseCmdInterface(Protocol):
     @staticmethod
-    def copy(run_id: str | None = ...) -> None: ...
+    def copy(ctx: Any, run_id: str | None = ...) -> None: ...
 
     @staticmethod
     def good(note: str = ..., run_id: str | None = ...) -> None: ...

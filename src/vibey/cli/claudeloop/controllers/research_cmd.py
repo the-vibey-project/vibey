@@ -8,6 +8,7 @@ import typer
 
 from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 from vibey.cli.claudeloop.controllers.interfaces.research_cmd_interface import ResearchCmdInterface
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 
 
 class ResearchCmd(ResearchCmdInterface):
@@ -37,10 +38,12 @@ class ResearchCmd(ResearchCmdInterface):
     @staticmethod
     @app.command("status")
     def status(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id"),
     ) -> None:
+        composition = ClaudeloopComposition.current(ctx)
         try:
-            rows = BootstrapOps.research_status(Path.cwd(), run_id)
+            rows = composition.research_status(Path.cwd(), run_id)
         except FileNotFoundError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=1) from exc
