@@ -139,6 +139,8 @@ Two honest limits:
 | `tag.jsonl` | `tag` | `tag` | `/repos/{repo}/tags` | `name` | no |
 | `repository-metadata.jsonl` | `repository-metadata` | `repository` | `/repos/{repo}` | `id` | no |
 | `commit-comment.jsonl` | `commit-comment` | `commit_comment` | `/repos/{repo}/comments` | `id` | no |
+| `check-run.jsonl` | `check-run` | `check_run` | `/repos/{repo}/commits/{sha}/check-runs?filter=all`, for each captured change request's head | `id` | yes |
+| `commit-status.jsonl` | `commit-status` | `status` | `/repos/{repo}/commits/{sha}/statuses`, for each captured change request's head | `id` | yes |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -296,7 +298,7 @@ nothing in it.
 
 ## What is not captured
 
-A capture holds the eleven classes above, and names everything else in the manifest's
+A capture holds the thirteen classes above, and names everything else in the manifest's
 `excluded` list with a reason, so that nothing a repository holds is dropped without saying
 so. The list, as this version writes it:
 
@@ -309,8 +311,6 @@ so. The list, as this version writes it:
 | `single-item-detail` | Some fields exist only when one item is fetched by number: an issue's `closed_by`, a change request's `merged_by`, mergeability, and commit, file and line counts. |
 | `deletion` | A deleted artifact is never returned again, and there are no tombstones. |
 | `release-asset-content` | Asset manifests are captured; asset bytes are not downloaded. |
-| `check-run` | Check runs and suites belong to commits, and are listed one commit at a time. |
-| `commit-status` | Commit statuses belong to commits, and are listed one commit at a time. |
 | `workflow-run` | Actions runs, jobs, logs and artifacts: a slice of their own. |
 | `discussion` | Discussions exist only in the GraphQL API. |
 | `project` | Projects belong to an account, not the repository, and exist only in the GraphQL API. |

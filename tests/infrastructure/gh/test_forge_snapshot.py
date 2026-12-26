@@ -88,6 +88,8 @@ class World:
     tags: list[dict[str, Any]] = field(default_factory=list)
     repository: dict[str, Any] = field(default_factory=dict)
     commit_comments: list[dict[str, Any]] = field(default_factory=list)
+    check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    statuses: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -321,6 +323,31 @@ class World:
                 "url": f"{API}/comments/4001",
             },
         ]
+        head = "a" * 40
+        world.check_runs = {
+            head: [
+                {
+                    "id": 3001,
+                    "head_sha": head,
+                    "name": "gates",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "url": f"{API}/check-runs/3001",
+                },
+            ]
+        }
+        world.statuses = {
+            head: [
+                {
+                    "id": 3501,
+                    "state": "success",
+                    "context": "ci/external",
+                    "creator": ada,
+                    "created_at": "2026-09-02T10:06:00Z",
+                    "url": f"{API}/statuses/{head}",
+                },
+            ]
+        }
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -382,6 +409,15 @@ class World:
         out[self.listing(self.path("commit-comment"))] = {
             "out": json.dumps(self._pages(self.commit_comments))
         }
+        heads = [pull.get("head") for pull in self.pulls]
+        shas = [h["sha"] for h in heads if isinstance(h, dict) and isinstance(h.get("sha"), str)]
+        for sha in dict.fromkeys(shas):
+            runs = self.check_runs.get(sha, [])
+            wrapped = [{"total_count": len(runs), "check_runs": page} for page in self._pages(runs)]
+            out[self.listing(self.path("check-run", sha=sha))] = {"out": json.dumps(wrapped)}
+            out[self.listing(self.path("commit-status", sha=sha))] = {
+                "out": json.dumps(self._pages(self.statuses.get(sha, [])))
+            }
         return out
 
 
@@ -456,6 +492,8 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "tag": world.tags,
         "repository-metadata": [world.repository],
         "commit-comment": world.commit_comments,
+        "check-run": world.check_runs["a" * 40],
+        "commit-status": world.statuses["a" * 40],
     }
     for name, items in expected.items():
         spec = ForgeClass.named(name)
@@ -492,6 +530,8 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "tag": None,
         "repository-metadata": None,
         "commit-comment": None,
+        "check-run": floor,
+        "commit-status": floor,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
@@ -775,6 +815,8 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "tag": (1, 0, 1),
         "repository-metadata": (1, 0, 1),
         "commit-comment": (1, 0, 1),
+        "check-run": (1, 0, 1),
+        "commit-status": (1, 0, 1),
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -1508,3 +1550,117 @@ def test_a_declared_redaction_replaces_only_values_that_are_there():
 
     assert redacted == {"a": {"b": "[REDACTED]", "k": 1}, "c": None, "t": "[REDACTED]"}
     assert payload == {"a": {"b": "x", "k": 1}, "c": None, "t": "tok"}
+
+
+HEAD = "a" * 40
+HEAD_CLASSES = ("check-run", "commit-status")
+
+
+def test_check_runs_and_statuses_are_read_for_each_change_request_head(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=list(HEAD_CLASSES))
+
+    for name, expected in zip(HEAD_CLASSES, (world.check_runs, world.statuses), strict=True):
+        assert [r["payload"] for r in lines(snap / f"{name}.jsonl")] == expected[HEAD]
+        assert World.listing(world.path(name, sha=HEAD)) in fake_gh.calls()
+    assert "filter=all" in world.path("check-run", sha=HEAD)
+
+
+def test_two_change_requests_on_one_head_list_its_checks_once(fake_gh, snap):
+    world = World.seeded()
+    world.pulls.append({**world.pulls[0], "id": 2003, "number": 3})
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["check-run"])
+
+    listing = World.listing(world.path("check-run", sha=HEAD))
+    assert fake_gh.calls().count(listing) == 1
+
+
+def test_only_the_heads_of_change_requests_walked_since_the_moment_are_read(fake_gh, snap):
+    world = World.seeded()
+    newer = {"ref": "feat/x", "sha": "e" * 40}
+    world.pulls.append(
+        {
+            **world.pulls[0],
+            "id": 2003,
+            "number": 3,
+            "head": newer,
+            "updated_at": "2026-09-05T00:00:00Z",
+        }
+    )
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["check-run"], since="2026-09-04T00:00:00Z")
+
+    assert World.listing(world.path("check-run", sha="e" * 40)) in fake_gh.calls()
+    assert World.listing(world.path("check-run", sha=HEAD)) not in fake_gh.calls()
+
+
+@pytest.mark.parametrize("name", HEAD_CLASSES)
+@pytest.mark.parametrize("head", [{"ref": "fix/crash"}, {"sha": "not-a-sha"}, None])
+def test_a_change_request_with_no_head_sha_is_could_not_look(fake_gh, snap, name, head):
+    world = World.seeded()
+    world.pulls[0] = {**world.pulls[0], "head": head}
+    fake_gh.script(world.answers())
+
+    entry = snapshot(snap).capture(classes=[name])["classes"][name]
+
+    assert entry["problem"] == (
+        f"change request {world.pulls[0]['id']} has no head commit sha to list its"
+        f" {name} records by"
+    )
+    assert not (snap / f"{name}.jsonl").exists()
+
+
+def test_check_runs_whose_change_requests_could_not_be_listed_say_so(fake_gh, snap):
+    world = World.seeded()
+    answers = world.answers()
+    answers[world.page(1)] = {"err": "HTTP 500\n", "code": 1}
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["check-run"])["classes"]["check-run"]
+
+    assert entry["problem"] == (
+        "the change requests whose head commits these belong to could not be listed:"
+        f" `gh api {world.page(1)[4:]}` failed: HTTP 500"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "ending"),
+    [
+        ({"err": "HTTP 403\n", "code": 1}, "failed: HTTP 403"),
+        (
+            {"out": json.dumps([{"total_count": 0}])},
+            "did not answer with pages holding `check_runs`",
+        ),
+        (
+            {"out": json.dumps([{"total_count": 1, "check_runs": [1]}])},
+            "listed something that is not a JSON object",
+        ),
+    ],
+)
+def test_a_check_run_listing_that_fails_or_is_malformed_is_could_not_look(
+    fake_gh, snap, answer, ending
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path("check-run", sha=HEAD))] = answer
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["check-run"])["classes"]["check-run"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(ending)
+    assert not (snap / "check-run.jsonl").exists()
+
+
+def test_one_walk_of_the_change_requests_serves_every_class_that_needs_them(fake_gh, snap):
+    fake_gh.script(World.seeded().answers())
+
+    snapshot(snap).capture(classes=["change-request", "review", *HEAD_CLASSES])
+
+    assert sum(call.startswith(f"api repos/{REPO}/pulls?") for call in fake_gh.calls()) == 1

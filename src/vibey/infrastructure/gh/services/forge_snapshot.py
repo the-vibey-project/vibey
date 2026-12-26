@@ -168,6 +168,18 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                 "commit_comment",
                 "repos/{repository}/comments?per_page={per_page}",
             ),
+            ForgeClass(
+                "check-run",
+                "check_run",
+                "repos/{repository}/commits/{sha}/check-runs?filter=all&per_page={per_page}",
+                cursor=True,
+            ),
+            ForgeClass(
+                "commit-status",
+                "status",
+                "repos/{repository}/commits/{sha}/statuses?per_page={per_page}",
+                cursor=True,
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
@@ -178,8 +190,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("single-item-detail", "Some fields exist only when one item is fetched by number."),
         ("deletion", "A deleted artifact is never returned again."),
         ("release-asset-content", "Asset bytes themselves are not downloaded."),
-        ("check-run", "Check runs belong to commits."),
-        ("commit-status", "Commit statuses belong to commits."),
         ("workflow-run", "Actions workflow runs are a slice of their own."),
         ("discussion", "Discussions exist only in the GraphQL API."),
         ("project", "Projects belong to a user or an organisation."),
