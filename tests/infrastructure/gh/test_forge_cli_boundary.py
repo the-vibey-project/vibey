@@ -30,23 +30,15 @@ ADAPTER = frozenset(
 # Still to move onto the adapter (#1577). Remove a line with the move that frees it.
 STILL_DIRECT = frozenset(
     (
-        "cli/gh/services/cli.py",
         SERVICES + "advisory_gate.py",
         SERVICES + "approval_check.py",
         SERVICES + "approver_run.py",
-        SERVICES + "branch_health.py",
-        SERVICES + "changelog.py",
-        SERVICES + "ci_nightly.py",
         SERVICES + "github_state.py",
-        SERVICES + "issue_triage.py",
         SERVICES + "pin_actions.py",
         SERVICES + "profile_drift.py",
-        SERVICES + "release_history.py",
-        SERVICES + "review_outcome_reader.py",
         SERVICES + "ruleset_drift.py",
         SERVICES + "sabbath_guard.py",
         SERVICES + "sovereign_runner.py",
-        SERVICES + "tracking_issue.py",
     )
 )
 

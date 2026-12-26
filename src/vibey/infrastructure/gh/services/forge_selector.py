@@ -16,6 +16,7 @@ import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from types import MappingProxyType
+from typing import cast
 from urllib.parse import urlsplit
 
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
@@ -27,6 +28,7 @@ from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
 from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
@@ -38,6 +40,11 @@ from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import F
 from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import (
     ForgeSelectorInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+    GitHubPipelinesInterface,
+)
+from vibey.infrastructure.gh.services.not_supported import NotSupported
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 
@@ -88,6 +95,41 @@ class ForgeSelector(ForgeSelectorInterface):
         if cfg is not None:
             return self.select(cfg)
         return self.current()
+
+    def automation(
+        self, cfg: GhConfig | None = None, *, retry: GhRetryInterface | None = None
+    ) -> ForgeAdapterInterface:
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.select(replace(cfg, platform=self._automation_platform(cfg)))
+        if retry is not None and isinstance(adapter, GitHubForge):
+            transport = replace(cast(GhTransport, adapter.transport), retry=retry)
+            return replace(adapter, transport=transport)
+        return adapter
+
+    def pipelines(
+        self, cfg: GhConfig | None = None, *, repository: str | None = None
+    ) -> GitHubPipelinesInterface:
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.automation(cfg)
+        if not isinstance(adapter, GitHubForge):
+            kind = ForgeKind(self._automation_platform(cfg).kind)
+            raise ValueError(  # noqa: TRY004 - a configuration this command cannot serve
+                NotSupported(kind, "reading workflow runs", "GitHub Actions only").problem
+            )
+        if repository is None:
+            repository, problem = adapter.repository_name()
+            if problem:
+                raise RuntimeError(problem)
+        return GitHubPipelines(adapter.transport, repository, adapter.root)
+
+    @staticmethod
+    def _automation_platform(cfg: GhConfig) -> PlatformConfig:
+        """`cfg.platform` when the file declared a forge (or a caller built one naming a
+        forge other than the default), else GitHub."""
+        platform = cfg.platform
+        if platform.declared or platform.kind != PlatformConfig.kind:
+            return platform
+        return replace(platform, kind=ForgeKind.GITHUB.value)
 
     def snapshot_reader(
         self, cfg: GhConfig, *, forge: str, repository: str, per_page: int

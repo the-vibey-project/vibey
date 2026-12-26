@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.ranked_issue import RankedIssue
-    from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import (
-        GhTransportInterface,
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
     )
 
 
@@ -20,11 +20,11 @@ class IssueTriageInterface(Protocol):
         ...
 
     @staticmethod
-    def ensure_labels(transport: GhTransportInterface | None = ...) -> None: ...
+    def ensure_labels(forge: ForgeAdapterInterface | None = ...) -> None: ...
 
     @staticmethod
     def fetch_open_issues(
-        limit: int = ..., transport: GhTransportInterface | None = ...
+        limit: int = ..., forge: ForgeAdapterInterface | None = ...
     ) -> list[dict[str, Any]]: ...
 
     @staticmethod
@@ -32,13 +32,13 @@ class IssueTriageInterface(Protocol):
 
     @staticmethod
     def triage(
-        issues: list[dict[str, Any]] | None = ..., transport: GhTransportInterface | None = ...
+        issues: list[dict[str, Any]] | None = ..., forge: ForgeAdapterInterface | None = ...
     ) -> list[RankedIssue]:
         """Reconcile every open issue and return the complete ordered list."""
         ...
 
     @staticmethod
-    def set_bump(issue: int, bumped: bool, transport: GhTransportInterface | None = ...) -> None:
+    def set_bump(issue: int, bumped: bool, forge: ForgeAdapterInterface | None = ...) -> None:
         """Explicitly promote or remove promotion, then leave ordinary triage to the sweep."""
         ...
 

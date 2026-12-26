@@ -18,7 +18,7 @@ rows takes the first `limit` of what came back; it never reports a truncated lis
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -396,6 +396,29 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
 
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         return False, self._unsupported("editing a comment", BitbucketForge._NO_ISSUES)
+
+    def open_issue_bodies(self) -> tuple[tuple[dict[str, Any], ...], str]:
+        return (), self._unsupported("listing issues", BitbucketForge._NO_ISSUES)
+
+    def open_issue_summaries(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        return (), self._unsupported("listing issues", BitbucketForge._NO_ISSUES)
+
+    def issue_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        return (), self._unsupported("reading an issue's comments", BitbucketForge._NO_ISSUES)
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tuple[int | None, str]:
+        return None, self._unsupported("opening an issue", BitbucketForge._NO_ISSUES)
+
+    def update_issue(self, number: int, title: str, body: str) -> tuple[bool, str]:
+        return False, self._unsupported("editing an issue", BitbucketForge._NO_ISSUES)
+
+    def close_issue(self, number: int) -> tuple[bool, str]:
+        return False, self._unsupported("closing an issue", BitbucketForge._NO_ISSUES)
+
+    def edit_issue_labels(
+        self, number: int, *, add: Sequence[str], remove: Sequence[str]
+    ) -> tuple[bool, str]:
+        return False, self._unsupported("labelling an issue", BitbucketForge._NO_ISSUES)
 
     def secret_names(self) -> tuple[frozenset[str], str]:
         return frozenset(), self._unsupported("listing secrets", BitbucketForge._NO_SECRET_LIST)

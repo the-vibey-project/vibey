@@ -864,11 +864,7 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_issue_triage.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 2
-  },
+  "tests/infrastructure/gh/test_issue_triage.py": {"setattr": 0, "patch": 4, "mock": 0},
   "tests/infrastructure/gh/test_local_authority.py": {
     "setattr": 2,
     "patch": 0,

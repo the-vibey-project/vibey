@@ -19,6 +19,7 @@ from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
@@ -146,6 +147,11 @@ def test_the_default_seams_sleep_for_real_and_announce_on_stderr(capsys):
     assert "`gh issue edit` failed transiently (HTTP 504)" in capsys.readouterr().err
 
 
+def triaged(transport: GhTransport, number: int) -> tuple[bool, str]:
+    forge = GitHubForge(root=".", transport=transport)
+    return forge.edit_issue_labels(number, add=["vibey-gh:triaged"], remove=[])
+
+
 def test_the_transport_retries_a_real_gh_and_its_caller_sees_the_success(fake_gh):
     key = "issue edit 344 --add-label vibey-gh:triaged"
     fake_gh.script({key: {"code": 1, "err": GATEWAY_TIMEOUT}})
@@ -155,7 +161,7 @@ def test_the_transport_retries_a_real_gh_and_its_caller_sees_the_success(fake_gh
         fake_gh.script({key: {"out": f"{URL}/344\n"}})
 
     transport = GhTransport(retry=GhRetry(sleep=recover, report=lambda _line: None))
-    IssueTriage._run(*key.split(), transport=transport)
+    assert triaged(transport, 344) == (True, "")
     assert fake_gh.calls() == [key, key]
 
 
@@ -163,9 +169,7 @@ def test_through_the_transport_a_permanent_failure_raises_exactly_as_before(fake
     key = "issue edit 7 --add-label vibey-gh:triaged"
     fake_gh.script({key: {"code": 1, "err": "GraphQL: Could not resolve to an Issue\n"}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None))
-    with pytest.raises(RuntimeError) as raised:
-        IssueTriage._run(*key.split(), transport=transport)
-    assert str(raised.value) == "GraphQL: Could not resolve to an Issue"
+    assert triaged(transport, 7) == (False, "GraphQL: Could not resolve to an Issue")
     assert fake_gh.calls() == [key]
 
 
@@ -173,9 +177,9 @@ def test_through_the_transport_a_failure_that_stays_transient_still_fails(fake_g
     key = "issue edit 511 --add-label vibey-gh:triaged"
     fake_gh.script({key: {"code": 1, "err": GRAPHQL_WRONG}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None, report=lambda _line: None))
-    with pytest.raises(RuntimeError, match="gave up after 4 attempts") as raised:
-        IssueTriage._run(*key.split(), transport=transport)
-    assert str(raised.value).startswith(GRAPHQL_WRONG.strip())
+    done, problem = triaged(transport, 511)
+    assert not done and "gave up after 4 attempts" in problem
+    assert problem.startswith(GRAPHQL_WRONG.strip())
     assert fake_gh.calls() == [key] * 4
 
 
@@ -188,7 +192,7 @@ def test_without_a_retry_the_transport_runs_each_call_once(fake_gh):
 def test_the_triage_command_retries_with_the_repository_policy():
     with patch.object(IssueTriage, "ensure_labels") as ensure_labels:
         assert Cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
-    transport = ensure_labels.call_args.args[0]
+    transport = ensure_labels.call_args.args[0].transport
     assert isinstance(transport, GhTransport) and isinstance(transport.retry, GhRetry)
     assert transport.retry.policy == InfrastructureGhConfig.load_config().forge_retry
 

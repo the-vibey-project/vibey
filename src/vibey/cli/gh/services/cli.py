@@ -35,9 +35,9 @@ from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.gates_command import GatesCommand
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.impact_command import ImpactCommand
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface import (
@@ -634,17 +634,18 @@ class Cli(CliInterface):
         try:
             # Every triage call is a read or a label edit, safe to repeat, so a transient forge
             # failure is asked again (`[forge_retry]`) instead of failing the hourly sweep.
-            transport = GhTransport(retry=GhRetry(InfrastructureGhConfig.load_config().forge_retry))
+            cfg = InfrastructureGhConfig.load_config()
+            forge = ForgeSelector().automation(cfg, retry=GhRetry(cfg.forge_retry))
             if args.action == "sweep":
-                items = IssueTriage.triage(transport=transport)
+                items = IssueTriage.triage(forge=forge)
                 print(IssueTriage.summary(items), end="")
             elif args.action in {"bump", "unbump"}:
-                IssueTriage.set_bump(args.issue, args.action == "bump", transport=transport)
+                IssueTriage.set_bump(args.issue, args.action == "bump", forge=forge)
                 print(
                     f"vibey-gh: {'bumped' if args.action == 'bump' else 'unbumped'} issue #{args.issue}"
                 )
             elif args.action == "ensure-labels":
-                IssueTriage.ensure_labels(transport)
+                IssueTriage.ensure_labels(forge)
                 print("vibey-gh: issue triage labels are ready")
             else:  # pragma: no cover
                 raise ValueError(f"unknown action: {args.action}")

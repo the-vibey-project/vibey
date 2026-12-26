@@ -23,7 +23,7 @@ new forge never has to implement a promise nobody has tested.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -248,6 +248,38 @@ class ForgeAdapterInterface(Protocol):
 
     def open_issues(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
         """Up to `limit` open issues, each keyed by `ISSUE_FACT_KEYS`, and a problem."""
+        ...
+
+    def open_issue_bodies(self) -> tuple[tuple[dict[str, Any], ...], str]:
+        """Every open issue as `{number, body}`, change requests left out, and a problem.
+        The listing is whole: a forge that cannot give all of it says so."""
+        ...
+
+    def open_issue_summaries(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        """Up to `limit` open issues as `{number, title, body, labels, createdAt}`, without
+        their conversations, and a problem."""
+        ...
+
+    def issue_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        """The bodies of an issue's comments, and a problem."""
+        ...
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tuple[int | None, str]:
+        """Open an issue carrying `labels`; its number, and a problem."""
+        ...
+
+    def update_issue(self, number: int, title: str, body: str) -> tuple[bool, str]:
+        """Replace an issue's title and body, and a problem."""
+        ...
+
+    def close_issue(self, number: int) -> tuple[bool, str]:
+        """Close an issue as completed, and a problem."""
+        ...
+
+    def edit_issue_labels(
+        self, number: int, *, add: Sequence[str], remove: Sequence[str]
+    ) -> tuple[bool, str]:
+        """Attach the labels in `add` to an issue and detach those in `remove`, and a problem."""
         ...
 
     def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:

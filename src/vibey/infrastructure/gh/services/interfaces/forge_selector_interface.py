@@ -20,6 +20,10 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import (
         ForgeReaderInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+    from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+        GitHubPipelinesInterface,
+    )
 
 
 @runtime_checkable
@@ -50,6 +54,22 @@ class ForgeSelectorInterface(Protocol):
     ) -> ForgeAdapterInterface:
         """`forge` when a caller injected one, else `select(cfg)` when `cfg` is given, else
         `current()`. Every function that reaches the forge starts with this call."""
+        ...
+
+    def automation(
+        self, cfg: GhConfig | None = ..., *, retry: GhRetryInterface | None = ...
+    ) -> ForgeAdapterInterface:
+        """The adapter for a command that drove GitHub before there was a platform table:
+        GitHub unless `.vibey-gh.toml` declares a forge. `retry` is given to the GitHub
+        transport."""
+        ...
+
+    def pipelines(
+        self, cfg: GhConfig | None = ..., *, repository: str | None = ...
+    ) -> GitHubPipelinesInterface:
+        """GitHub's workflow runs for this repository (`repository` overrides which; "" lets
+        `gh` find it from the clone). `ValueError` when a forge other than GitHub is
+        declared."""
         ...
 
     def snapshot_reader(

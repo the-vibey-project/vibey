@@ -42,6 +42,7 @@ from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import (
     WorkingDirectory,
 )
 from vibey.infrastructure.gh.services.interfaces.git_hub_forge_interface import GitHubForgeInterface
+from vibey.infrastructure.gh.services.paginated_json import PaginatedJson
 from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
 
 
@@ -101,6 +102,8 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
 """.replace("PER_PAGE", str(REVIEW_THREADS_PER_PAGE))
 
     ISSUE_FACT_FIELDS = "number,title,body,state,author,labels,comments,createdAt,url"
+
+    SUMMARY_FIELDS = "number,title,body,labels,createdAt"
 
     SUBJECT_FACT_FIELDS = "number,title,body,state,author,labels,comments,url"
 
@@ -857,6 +860,88 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         if not isinstance(value, list):
             return (), "`gh issue list` returned JSON that is not a list"
         return tuple(item for item in value if isinstance(item, dict)), ""
+
+    def open_issue_bodies(self) -> tuple[tuple[dict[str, Any], ...], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return (), problem
+        rows, problem = self._paginated(f"repos/{name}/issues?state=open&per_page=100")
+        return tuple(
+            {"number": int(row["number"]), "body": str(row.get("body") or "")}
+            for row in rows
+            if "pull_request" not in row
+        ), problem
+
+    def open_issue_summaries(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        value, problem = self._read(
+            self._scoped(
+                ["issue", "list"],
+                ["--state", "open", "--limit", str(limit), "--json", GitHubForge.SUMMARY_FIELDS],
+            )
+        )
+        if problem:
+            return (), problem
+        if value is None:
+            return (), ""
+        if not isinstance(value, list):
+            return (), "`gh issue list` returned JSON that is not a list"
+        return tuple(item for item in value if isinstance(item, dict)), ""
+
+    def issue_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return (), problem
+        rows, problem = self._paginated(f"repos/{name}/issues/{number}/comments?per_page=100")
+        return tuple(str(row.get("body") or "") for row in rows), problem
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tuple[int | None, str]:
+        payload: dict[str, Any] = {"title": title, "body": body}
+        if labels:
+            payload["labels"] = list(labels)
+        value, problem = self._send_json("issues", "POST", payload)
+        if problem:
+            return None, problem
+        number = value.get("number") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "`gh api` did not name the issue it opened"
+        return number, ""
+
+    def update_issue(self, number: int, title: str, body: str) -> tuple[bool, str]:
+        _, problem = self._send_json(f"issues/{number}", "PATCH", {"title": title, "body": body})
+        return not problem, problem
+
+    def close_issue(self, number: int) -> tuple[bool, str]:
+        closed = {"state": "closed", "state_reason": "completed"}
+        _, problem = self._send_json(f"issues/{number}", "PATCH", closed)
+        return not problem, problem
+
+    def edit_issue_labels(
+        self, number: int, *, add: Sequence[str], remove: Sequence[str]
+    ) -> tuple[bool, str]:
+        changes: list[str] = []
+        for flag, labels in (("--remove-label", remove), ("--add-label", add)):
+            for label in labels:
+                changes += [flag, label]
+        return self._acted(self._scoped(["issue", "edit", str(number)], changes), "gh issue edit")
+
+    def _paginated(self, path: str) -> tuple[list[dict[str, Any]], str]:
+        """Every object `gh api --paginate` lists at `path`, and a problem."""
+        run, problem = self._run(["api", "--paginate", path])
+        if run is None:
+            return [], problem
+        if run.returncode:
+            return [], f"gh api {path}: {(run.stderr or '').strip()}"
+        try:
+            return PaginatedJson.decode(run.stdout or ""), ""
+        except (TypeError, ValueError) as error:
+            return [], f"`gh api {path}` returned a listing that could not be read: {error}"
+
+    def _send_json(self, suffix: str, method: str, payload: Mapping[str, Any]) -> tuple[Any, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return None, problem
+        args = ["api", f"repos/{name}/{suffix}", "--method", method, "--input", "-"]
+        return self._read(args, stdin=json.dumps(payload))
 
     def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
         # The endpoint is repository-wide, so `number` is unused: the caller checks the

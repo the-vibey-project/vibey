@@ -1,8 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-import subprocess
 from argparse import Namespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
+import pytest
+
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 
@@ -38,52 +40,46 @@ def test_rank_orders_bumped_then_priority_then_oldest():
 
 def test_sweep_reconciles_all_issues_and_removes_stale_managed_labels():
     rows = [issue(2, "bug", ("vibey-gh:priority-low",)), issue(1, "feature", (IssueTriage.BUMPED,))]
-    with patch.object(IssueTriage, "ensure_labels"), patch.object(IssueTriage, "_run") as run:
-        result = IssueTriage.triage(rows)
+    forge = RecordingForge(create_label=(True, ""), edit_issue_labels=(True, ""))
+    result = IssueTriage.triage(rows, forge=forge)
     assert [x.number for x in result] == [1, 2]
-    args = [call.args for call in run.call_args_list]
-    assert any("--remove-label" in call and "vibey-gh:priority-low" in call for call in args)
-    assert any("--add-label" in call and IssueTriage.BUMPED in call for call in args)
+    edits = [call for call in forge.calls if call[0] == "edit_issue_labels"]
+    assert any("vibey-gh:priority-low" in dict(call[2:])["remove"] for call in edits)
+    assert any(IssueTriage.BUMPED in dict(call[2:])["add"] for call in edits)
 
 
 def test_bump_and_unbump_are_explicit_reversible_operations():
-    with patch.object(IssueTriage, "ensure_labels"), patch.object(IssueTriage, "_run") as run:
-        IssueTriage.set_bump(7, True)
-        IssueTriage.set_bump(7, False)
-    assert run.call_args_list[0].args[-2:] == ("--add-label", IssueTriage.BUMPED)
-    assert run.call_args_list[1].args[-2:] == ("--remove-label", IssueTriage.BUMPED)
+    forge = RecordingForge(create_label=(True, ""), edit_issue_labels=(True, ""))
+    IssueTriage.set_bump(7, True, forge=forge)
+    IssueTriage.set_bump(7, False, forge=forge)
+    edits = [call for call in forge.calls if call[0] == "edit_issue_labels"]
+    assert edits == [
+        ("edit_issue_labels", 7, ("add", [IssueTriage.BUMPED]), ("remove", [])),
+        ("edit_issue_labels", 7, ("add", []), ("remove", [IssueTriage.BUMPED])),
+    ]
 
 
-def test_fetch_open_issues_uses_the_whole_open_issue_set_and_excludes_pull_requests():
-    transport = Mock()
-    transport.json.return_value = [issue(1), "not an issue"]
-    assert [row["number"] for row in IssueTriage.fetch_open_issues(transport=transport)] == [1]
-    assert transport.json.call_args.args[0][-1] == "number,title,body,labels,createdAt"
+def test_fetch_open_issues_uses_the_whole_open_issue_set():
+    forge = RecordingForge(open_issue_summaries=(({"number": 1},), ""))
+    assert IssueTriage.fetch_open_issues(forge=forge) == [{"number": 1}]
+    assert forge.calls == [("open_issue_summaries", ("limit", 1000))]
 
 
-def test_a_sweep_reads_and_writes_through_the_transport_it_is_given():
-    transport = Mock()
-    transport.json.return_value = [issue(3, "bug")]
-    transport.run.return_value = subprocess.CompletedProcess([], 0, "", "")
-    assert [x.number for x in IssueTriage.triage(transport=transport)] == [3]
-    argv = [call.args[0] for call in transport.run.call_args_list]
-    assert len(argv) == len(IssueTriage.LABEL_DEFINITIONS) + 1
-    assert argv[-1][:3] == ("issue", "edit", "3")
+def test_a_sweep_reads_and_writes_through_the_forge_it_is_given():
+    forge = RecordingForge(
+        create_label=(True, ""),
+        open_issue_summaries=((issue(3, "bug"),), ""),
+        edit_issue_labels=(True, ""),
+    )
+    assert [x.number for x in IssueTriage.triage(forge=forge)] == [3]
+    assert len(forge.calls) == len(IssueTriage.LABEL_DEFINITIONS) + 2
 
 
-def test_ensure_labels_and_command_failures_are_reported():
-    completed = subprocess.CompletedProcess([], 0, "", "")
-    with patch.object(subprocess, "run", return_value=completed) as run:
-        IssueTriage.ensure_labels()
-    assert run.call_count == len(IssueTriage.LABEL_DEFINITIONS)
-    failed = subprocess.CompletedProcess([], 1, "", "denied")
-    with patch.object(subprocess, "run", return_value=failed):
-        try:
-            IssueTriage._run("issue", "edit", "1")
-        except RuntimeError as error:
-            assert str(error) == "denied"
-        else:  # pragma: no cover
-            raise AssertionError("failed GitHub command was not reported")
+def test_forge_refusals_are_reported():
+    with pytest.raises(RuntimeError, match="denied"):
+        IssueTriage.ensure_labels(RecordingForge(create_label=(False, "denied")))
+    with pytest.raises(RuntimeError, match="unread"):
+        IssueTriage.fetch_open_issues(forge=RecordingForge(open_issue_summaries=((), "unread")))
 
 
 def test_summary_handles_empty_and_bumped_rows():

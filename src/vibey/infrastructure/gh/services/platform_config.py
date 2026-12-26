@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.services.interfaces.platform_config_interface import (
@@ -31,6 +31,9 @@ class PlatformConfig(PlatformConfigInterface):
     host: str = ""
     repository: str = ""
     token_env: str = ""
+    # Whether `.vibey-gh.toml` wrote `kind` itself. Commands that drove GitHub before there
+    # was a platform table stay on GitHub until it did (`ForgeSelector.automation`).
+    declared: bool = field(default=False, compare=False)
     # The hosts whose repositories live on a hosted forge: an origin on one of them with no
     # declared `kind` is what `doctor` warns about.
     hosted_origin_hosts: tuple[str, ...] = ("github.com", "gitlab.com", "bitbucket.org")

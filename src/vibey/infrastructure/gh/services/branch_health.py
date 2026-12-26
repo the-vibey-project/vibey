@@ -32,8 +32,7 @@ from vibey.infrastructure.gh.models.failing_test import FailingTest
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.step_failure import StepFailure
 from vibey.infrastructure.gh.services.failure_evidence import FailureEvidence
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.branch_health_interface import (
     BranchHealthInterface,
@@ -41,7 +40,9 @@ from vibey.infrastructure.gh.services.interfaces.branch_health_interface import 
 from vibey.infrastructure.gh.services.interfaces.failure_evidence_interface import (
     FailureEvidenceInterface,
 )
-from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+    GitHubPipelinesInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.tracking_issue_interface import (
     TrackingIssueInterface,
 )
@@ -59,18 +60,18 @@ class BranchHealth(BranchHealthInterface):
         self,
         *,
         config: Callable[[], GhConfig] = InfrastructureGhConfig.load_config,
-        transport: GhTransportInterface | None = None,
+        pipelines: GitHubPipelinesInterface | None = None,
         tracker: TrackingIssueInterface | None = None,
-        repository: Callable[[], str] = GithubState.repository,
         evidence: FailureEvidenceInterface | None = None,
     ) -> None:
         self._config = config
-        self._transport: GhTransportInterface = transport or GhTransport()
-        self._tracker: TrackingIssueInterface = tracker or TrackingIssue(
-            transport=self._transport, repository=repository
-        )
-        self._repository = repository
+        self._injected = pipelines
+        self._tracker: TrackingIssueInterface = tracker or TrackingIssue()
         self._evidence: FailureEvidenceInterface = evidence or FailureEvidence()
+
+    @property
+    def _pipelines(self) -> GitHubPipelinesInterface:
+        return self._injected or ForgeSelector().pipelines(self._config())
 
     @staticmethod
     def key(branch: str) -> str:
@@ -105,8 +106,8 @@ class BranchHealth(BranchHealthInterface):
 
     def report(self, run_id: int) -> BranchHealthVerdict:
         cfg = self._config()
-        repository = self._repository()
-        run = self._transport.json(["api", f"repos/{repository}/actions/runs/{run_id}"])
+        pipelines = self._pipelines
+        run = self._answer(pipelines.run(run_id))
         branch = str(run.get("head_branch") or "")
         sha = str(run.get("head_sha") or "")
         url = str(run.get("html_url") or "")
@@ -120,20 +121,20 @@ class BranchHealth(BranchHealthInterface):
             return BranchHealthVerdict(
                 "ignored", f"a {run.get('event')} run on {branch or 'no branch'} is not watched"
             )
-        tip = self._transport.json(["api", f"repos/{repository}/branches/{branch}"])
+        tip = self._answer(pipelines.branch(branch))
         if str((tip.get("commit") or {}).get("sha") or "") != sha:
             return BranchHealthVerdict(
                 "ignored", f"{sha[:12]} is no longer the tip of {branch}; a newer run decides"
             )
         watched = cfg.branch_health.checks or policies[branch].required_checks
-        jobs = self._jobs(repository, run_id)
+        jobs = self._answer(pipelines.run_jobs(run_id))
         state, failed = self.judge(jobs, watched, str(run.get("conclusion") or ""))
         key = self.key(branch)
         if state == "red":
             named = ", ".join(failed) if failed else "the workflow could not start"
             title = f"{branch} is red: {named}"
             blocks = [
-                self._describe(repository, failed_job, cfg)
+                self._describe(pipelines, failed_job, cfg)
                 for failed_job in jobs
                 if failed_job.get("name") in failed
                 and failed_job.get("conclusion") in FailureEvidence.RED
@@ -167,29 +168,33 @@ class BranchHealth(BranchHealthInterface):
             "unknown", f"the run at {sha[:12]} proves neither red nor green; nothing changed"
         )
 
-    def _jobs(self, repository: str, run_id: int) -> list[dict[str, Any]]:
-        path = f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
-        run = self._transport.run(["api", "--paginate", path, "--jq", ".jobs"])
-        if run.returncode:
-            raise RuntimeError(f"gh api {path}: {run.stderr.strip()}")
-        return TrackingIssue.decode_pages(run.stdout)
+    @staticmethod
+    def _answer(answered: tuple[Any, str]) -> Any:
+        value, problem = answered
+        if problem:
+            raise RuntimeError(problem)
+        return value
 
-    def _log(self, repository: str, job_id: Any, limit: int) -> tuple[str, bool] | None:
+    def _log(
+        self, pipelines: GitHubPipelinesInterface, job_id: Any, limit: int
+    ) -> tuple[str, bool] | None:
         """A failed job's log and whether it was cut to its tail, or None if unreadable.
 
         Never raises: the alert is filed with or without the log.
         """
         if job_id is None:
             return None
-        done = self._transport.run(["api", f"repos/{repository}/actions/jobs/{job_id}/logs"])
-        if done.returncode:
+        text, _ = pipelines.job_log(job_id)
+        if text is None:
             return None
-        raw = done.stdout.encode("utf-8")
+        raw = text.encode("utf-8")
         if len(raw) <= limit:
-            return done.stdout, False
+            return text, False
         return raw[-limit:].decode("utf-8", "ignore"), True
 
-    def _describe(self, repository: str, job: Mapping[str, Any], cfg: GhConfig) -> str:
+    def _describe(
+        self, pipelines: GitHubPipelinesInterface, job: Mapping[str, Any], cfg: GhConfig
+    ) -> str:
         """One failed job's evidence block; every field that is unknown says so."""
         health = cfg.branch_health
         check = str(job["name"])
@@ -197,7 +202,7 @@ class BranchHealth(BranchHealthInterface):
         step = failed[0] if failed else None
         lines = [f"**{check}**", self._step_line(job, step)]
         test: FailingTest | None = None
-        log = self._log(repository, job.get("id"), health.log_bytes)
+        log = self._log(pipelines, job.get("id"), health.log_bytes)
         if log is None:
             lines.append("- first failing test: unknown: the job log could not be read")
         else:

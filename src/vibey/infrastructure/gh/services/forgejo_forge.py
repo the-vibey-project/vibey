@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -676,6 +676,74 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
                 return (), problem
             facts.append(ForgejoFacts().issue(raw, comments))
         return tuple(facts), ""
+
+    def open_issue_bodies(self) -> tuple[tuple[dict[str, Any], ...], str]:
+        rows, problem = self._pages(self._open_issue_path())
+        return tuple(
+            {"number": int(row["number"]), "body": str(row.get("body") or "")} for row in rows
+        ), problem
+
+    def open_issue_summaries(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        rows, problem = self._pages(self._open_issue_path(), most=limit)
+        return tuple(
+            {
+                "number": int(row["number"]),
+                "title": str(row.get("title") or ""),
+                "body": str(row.get("body") or ""),
+                "labels": [
+                    {"name": str(label.get("name") or "")} for label in row.get("labels") or []
+                ],
+                "createdAt": str(row.get("created_at") or ""),
+            }
+            for row in rows
+        ), problem
+
+    def _open_issue_path(self) -> str:
+        return f"repos/{self._repository()}/issues?state=open&type=issues"
+
+    def issue_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        comments, problem = self._issue_comments(number)
+        return tuple(str(comment.get("body") or "") for comment in comments), problem
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tuple[int | None, str]:
+        payload: dict[str, Any] = {"title": title, "body": body}
+        if labels:
+            ids: list[int] = []
+            for label in labels:
+                label_id, problem = self._label_id(label)
+                if label_id is None:
+                    return None, problem or f"Forgejo has no label named {label!r}"
+                ids.append(label_id)
+            payload["labels"] = ids
+        path = f"repos/{self._repository()}/issues"
+        value, problem = self.transport.survey([path, "POST", json.dumps(payload)], cwd=self.root)
+        if problem:
+            return None, problem
+        number = value.get("number") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "Forgejo did not name the issue it opened"
+        return number, ""
+
+    def update_issue(self, number: int, title: str, body: str) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/issues/{number}"
+        return self._sent(path, "PATCH", {"title": title, "body": body})
+
+    def close_issue(self, number: int) -> tuple[bool, str]:
+        path = f"repos/{self._repository()}/issues/{number}"
+        return self._sent(path, "PATCH", {"state": "closed"})
+
+    def edit_issue_labels(
+        self, number: int, *, add: Sequence[str], remove: Sequence[str]
+    ) -> tuple[bool, str]:
+        for label in remove:
+            done, problem = self.remove_label(number, label)
+            if not done:
+                return False, problem
+        for label in add:
+            done, problem = self.add_label(number, label)
+            if not done:
+                return False, problem
+        return True, ""
 
     def _review_comments(self, number: int) -> tuple[list[dict[str, Any]], str]:
         # A review's comments endpoint takes no page or limit and answers every comment at once,

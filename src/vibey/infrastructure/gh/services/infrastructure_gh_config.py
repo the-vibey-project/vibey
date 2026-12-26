@@ -1007,6 +1007,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             ),
             platform=PlatformConfig(
                 kind=platform.get("kind", PlatformConfig.kind),
+                declared="kind" in platform,
                 host=platform.get("host", PlatformConfig.host),
                 repository=platform.get("repository", PlatformConfig.repository),
                 token_env=platform.get("token_env", PlatformConfig.token_env),
