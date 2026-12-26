@@ -7,7 +7,7 @@ the inner instance returned. A measurement that cannot be recorded raises: it is
 
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import ClassVar
+from typing import ClassVar, cast
 from uuid import UUID, uuid4
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
@@ -90,9 +90,10 @@ class MeasuringHarnessInstance(HarnessInstanceInterface, MeasuringHarnessInstanc
         unrun = self._UNRUN.get(result.status)
         if unrun is not None:
             return unrun
-        # An executed or reused answer always carries an outcome.
-        assert result.outcome is not None
-        return self._RAN[result.outcome], f"{result.status.value}:{result.outcome.value}"
+        # An executed or reused answer always carries an outcome: TestRunResult refuses
+        # to be built without one, so this only tells the type checker.
+        outcome = cast(TestOutcome, result.outcome)
+        return self._RAN[outcome], f"{result.status.value}:{outcome.value}"
 
     def _load(self, result: TestRunResult) -> tuple[Reading, ...]:
         if result.status is not AnswerStatus.EXECUTED or result.key is None:

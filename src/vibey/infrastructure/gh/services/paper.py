@@ -291,6 +291,14 @@ class Paper(PaperInterface):
         return "*Provenance.* " + " ".join(parts)
 
     @staticmethod
+    def _heading_title(markdown: str) -> str:
+        """The `# Title` line as written: the DOCX forms take it unescaped, not as LaTeX."""
+        match = re.search(r"^#\s+(.+)$", markdown, re.MULTILINE)
+        if match is None:
+            raise PaperError("paper.md needs a `# Title` heading")
+        return match.group(1).strip()
+
+    @staticmethod
     def _expand_provenance(markdown: str, provenance: PaperProvenanceInterface | None) -> str:
         """Replace the provenance marker with its paragraph, or drop it when there is none."""
         if Paper.PROVENANCE_MARKER not in markdown:
@@ -879,13 +887,11 @@ class Paper(PaperInterface):
         """Return a Word version of the paper using the same Markdown source as the PDF."""
         del journal, keywords  # The editable form is deliberately single-column and prose-first.
         markdown = Paper._expand_provenance(markdown, provenance)
+        title = Paper._heading_title(markdown)
         Paper.convert(markdown)
-        title_match = re.search(r"^#\s+(.+)$", markdown, re.MULTILINE)
-        if title_match is None:
-            raise PaperError("paper.md needs a `# Title` heading")
         selected = writer if writer is not None else DocxWriter()
         return selected.build(
-            title=title_match.group(1).strip(),
+            title=title,
             author=author,
             blocks=Paper._paper_docx_blocks(markdown),
         )
@@ -904,13 +910,11 @@ class Paper(PaperInterface):
         """Write the paper's DOCX form through an injectable writer."""
         del journal, keywords
         markdown = Paper._expand_provenance(markdown, provenance)
+        title = Paper._heading_title(markdown)
         Paper.convert(markdown)
-        title_match = re.search(r"^#\s+(.+)$", markdown, re.MULTILINE)
-        if title_match is None:
-            raise PaperError("paper.md needs a `# Title` heading")
         Docx.write_docx(
             path,
-            title=title_match.group(1).strip(),
+            title=title,
             author=author,
             blocks=Paper._paper_docx_blocks(markdown),
             writer=writer,
