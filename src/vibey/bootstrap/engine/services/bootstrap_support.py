@@ -1517,6 +1517,8 @@ limit, not a policy limit -- about 1.4 million years."""
                     pairing_ledger=store.pairing_ledger,
                     acp_session_repository=store.acp_session_repository,
                     web_audit=store.web_audit,
+                    surface_operations=store.surface_operations,
+                    surface_dead_letters=store.surface_dead_letters,
                     queue_reaper=queue_reaper,
                     queue_reap=reap_settings,
                     gate_notice_store=gate_notice_store,

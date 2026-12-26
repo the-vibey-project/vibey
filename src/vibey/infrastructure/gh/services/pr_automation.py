@@ -706,9 +706,12 @@ class PrAutomation(PrAutomationInterface):
             forge.create_label(name, colour=colour, description=description, update_existing=True)
 
     @staticmethod
-    def mirror_fork(number: int, cfg: GhConfig) -> dict[str, Any]:
+    def mirror_fork(
+        number: int, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+    ) -> dict[str, Any]:
         """Mirror an exact fork head and open a repository-owned replacement PR."""
-        pr = PrAutomation.fetch_pr(number)
+        forge = ForgeSelector().resolve(forge, cfg)
+        pr = PrAutomation.fetch_pr(number, forge=forge)
         head = str(pr["headRefOid"])
         short = head[:12]
         branch = f"vibey-gh/repair/pr-{number}-{short}"
@@ -717,8 +720,11 @@ class PrAutomation(PrAutomationInterface):
         repo = str((pr.get("headRepository") or {}).get("name", ""))
         if not owner or not repo:
             raise RuntimeError("pull request does not expose a fork repository")
+        url, problem = forge.fork_clone_url(owner, repo)
+        if problem:
+            raise RuntimeError(problem)
         fetch = subprocess.run(
-            ["git", "fetch", "--quiet", f"https://github.com/{owner}/{repo}.git", head],
+            ["git", "fetch", "--quiet", url, head],
             cwd=cfg.root,
             capture_output=True,
             text=True,
@@ -742,57 +748,21 @@ class PrAutomation(PrAutomationInterface):
             f"Original head: `{head}`. The original contributor retains attribution; this branch "
             "exists only because privileged automation cannot write to a contributor fork."
         )
-        create = subprocess.run(
-            [
-                "gh",
-                "pr",
-                "create",
-                "--base",
-                str(pr["baseRefName"]),
-                "--head",
-                branch,
-                "--title",
-                f"Repair #{number}: {title}",
-                "--body",
-                body,
-            ],
-            cwd=cfg.root,
-            capture_output=True,
-            text=True,
-            check=False,
+        replacement, problem = forge.create_change_request(
+            base=str(pr["baseRefName"]),
+            head=branch,
+            title=f"Repair #{number}: {title}",
+            body=body,
         )
-        if create.returncode:
-            raise RuntimeError(f"could not open replacement pull request: {create.stderr.strip()}")
-        replacement = int(re.sub(r"\D", "", create.stdout.rsplit("/", 1)[-1]))
-        subprocess.run(
-            [
-                "gh",
-                "pr",
-                "edit",
-                str(replacement),
-                "--add-label",
-                PrAutomation.EXTERNAL_REPAIR_LABEL,
-            ],
-            cwd=cfg.root,
-            capture_output=True,
-            check=False,
+        if replacement is None:
+            raise RuntimeError(f"could not open replacement pull request: {problem}")
+        forge.add_label(replacement, PrAutomation.EXTERNAL_REPAIR_LABEL)
+        forge.comment_on_change_request(
+            number,
+            f"Repairs continue in #{replacement}; closing this fork PR only after preserving "
+            "its exact head and attribution.",
         )
-        subprocess.run(
-            [
-                "gh",
-                "pr",
-                "comment",
-                str(number),
-                "--body",
-                f"Repairs continue in #{replacement}; closing this fork PR only after preserving its exact head and attribution.",
-            ],
-            cwd=cfg.root,
-            capture_output=True,
-            check=False,
-        )
-        subprocess.run(
-            ["gh", "pr", "close", str(number)], cwd=cfg.root, capture_output=True, check=False
-        )
+        forge.close_change_request(number)
         return {
             "original_pr": number,
             "replacement_pr": replacement,

@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -2569,6 +2569,26 @@ GATE_ID --choice replay` (publish it back to the queue it died on, at least once
 only when that queue is one vibey owns, since its name comes from the message's own
 headers) or `--choice dismiss`; the broker's copy stays on the dead-letter queue either way. Its
 thresholds are [`[queue.reap]`](configuration.md#queuereap).
+
+## `vibey surface`
+
+Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
+
+### `vibey surface dead-letters`
+
+List the operations a surface lane gave up on, newest first. It reads PostgreSQL, not a lane,
+so it works while a lane is down.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--surface NAME` | every surface | Only that surface's operations. An unknown name, or `bus`, is a usage error (exit 2). |
+| `--all` | off | Include the operations a person has already answered. |
+| `--limit`, `-n` | `100` | At most this many, from 1 to 1000. |
+| `--json` | off | One JSON document, `{"dead_letters": [...]}`, with every column of every row. `request` is as stored, already redacted. |
+
+Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_id> attempts=<n>
+retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
+them, or says `no parked operations`.
 
 ## `vibey-gh slots`
 
