@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """vibey#1517 (part of #114): what the compressed tier gives back is what went in.
 
 The domain of these properties is what the tier can be handed: events whose payload is a
