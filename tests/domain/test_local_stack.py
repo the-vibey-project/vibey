@@ -436,3 +436,45 @@ def test_each_vscode_entry_is_the_declared_build(key, host, source, package, bin
 )
 def test_editor_and_paid_editor_groups_select_their_own_entry(name, key):
     assert _editors(name) == [key]
+
+
+PAID_CLIS = ("claude", "codex")
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_paid_engine_clis_are_never_default(host):
+    keys = {e.key for e in LocalStackCatalogue().resolve(host)}
+
+    assert keys.isdisjoint(PAID_CLIS)
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_each_paid_cli_is_selectable_alone_and_as_a_group(host):
+    catalogue = LocalStackCatalogue()
+    default = {e.key for e in catalogue.resolve(host)}
+
+    for key in PAID_CLIS:
+        added = [e.key for e in catalogue.resolve(host, extra=(key,)) if e.key not in default]
+        assert added == [key]
+    grouped = [
+        e.key for e in catalogue.resolve(host, extra=("paid-engine",)) if e.key not in default
+    ]
+    assert grouped == list(PAID_CLIS)
+
+
+@pytest.mark.parametrize(
+    ("key", "host", "source", "package", "binary"),
+    [
+        ("claude", HostOs.ARCH, PackageSource.AUR, "claude-code", "claude"),
+        ("claude", HostOs.MACOS, PackageSource.BREW_CASK, "claude-code", "claude"),
+        ("codex", HostOs.ARCH, PackageSource.AUR, "openai-codex-bin", "codex"),
+        ("codex", HostOs.MACOS, PackageSource.BREW_CASK, "codex", "codex"),
+    ],
+)
+def test_paid_cli_package_names_per_os(key, host, source, package, binary):
+    (entry,) = [e for e in LocalStack.catalogue_entries() if e.key == key]
+
+    recipe = entry.recipe(host)
+
+    assert recipe is not None
+    assert recipe.package == PackageSpec(source, (package,), (binary,))
