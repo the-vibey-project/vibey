@@ -8,9 +8,11 @@ from typing import Any
 
 import typer
 
-from vibey.application.claudeloop.services.run_plan import RunPlan
-from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.services.asyncio import Asyncio
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
+from vibey.cli.claudeloop.services.interfaces.claudeloop_composition_interface import (
+    ClaudeloopCompositionInterface,
+)
 from vibey.cli.claudeloop.services.interfaces.run_interface import RunInterface
 from vibey.cli.claudeloop.services.run_outcome_reporter import RunOutcomeReporter
 from vibey.cli.claudeloop.services.time_parse import TimeParse
@@ -20,9 +22,6 @@ from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabil
 from vibey.domain.claudeloop.services.handoff_marker import HandoffMarker
 from vibey.infrastructure.claudeloop.services.buffering_stream_ui import BufferingStreamUi
 from vibey.infrastructure.claudeloop.services.jsonl_run_event_sink import JsonlRunEventSink
-from vibey.infrastructure.claudeloop.services.logging import Logging
-from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
-from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
 
 class Run(RunInterface):
@@ -43,6 +42,7 @@ class Run(RunInterface):
 
     @staticmethod
     def run(
+        ctx: typer.Context,
         plan_file: Path = typer.Argument(
             ..., exists=True, readable=True, help="Markdown plan file to seed a fresh session with"
         ),
@@ -168,6 +168,7 @@ class Run(RunInterface):
         across a credits top-up — never blocking on a human. See
         docs/guides/autonomous-runs.md."""
         Run._run(
+            composition=ClaudeloopComposition.current(ctx),
             plan_file=plan_file,
             run_id=run_id,
             cwd_dir=cwd_dir,
@@ -207,6 +208,7 @@ class Run(RunInterface):
     @Asyncio.async_command
     async def _run(
         *,
+        composition: ClaudeloopCompositionInterface,
         plan_file: Path,
         run_id: str | None,
         cwd_dir: Path | None,
@@ -264,7 +266,7 @@ class Run(RunInterface):
             typer.echo("--slash must start with '/'", err=True)
             raise typer.Exit(code=2)
         try:
-            config = RunnerConfig.load_config(
+            config = composition.load_config(
                 cwd=cwd,
                 cli_overrides={
                     "max_turns": max_turns,
@@ -290,14 +292,14 @@ class Run(RunInterface):
             typer.echo(f"Invalid configuration: {exc}", err=True)
             raise typer.Exit(code=2) from exc
         structlog_path = log_file or (Path(config.log_file) if config.log_file else None)
-        Logging.configure_logging(
+        composition.configure_logging(
             log_file=structlog_path,
             level=config.log_level or log_level,
             human_console=not stream_ui,
         )
 
         try:
-            plan = RunPlan.parse_plan_file(plan_file)
+            plan = composition.parse_plan_file(plan_file)
         except InvalidPlanError as exc:
             typer.echo(f"Invalid plan file: {exc}", err=True)
             raise typer.Exit(code=1) from exc
@@ -307,7 +309,7 @@ class Run(RunInterface):
 
         live_ui = BufferingStreamUi() if stream_ui else None
         try:
-            context = RunnerContext.build_runner(
+            context = composition.build_runner(
                 cwd=cwd,
                 config=config,
                 log_file=structlog_path,
@@ -353,11 +355,10 @@ class Run(RunInterface):
 
         if stream_ui:
             import asyncio
-            import threading
 
             def _ui() -> None:
                 try:
-                    StreamUiSupport.run_textual_app(
+                    composition.run_stream_ui(
                         events_path=context.run_dir.events_path,
                         follow=True,
                         live_source=live_ui,
@@ -366,12 +367,11 @@ class Run(RunInterface):
                 except RuntimeError as exc:
                     typer.echo(str(exc), err=True)
 
-            thread = threading.Thread(target=_ui, daemon=True)
-            thread.start()
+            composition.start_ui_thread(_ui)
             await asyncio.sleep(0)
 
         try:
-            result = await RunPlan.run_from_plan_file(
+            result = await composition.run_from_plan_file(
                 context.runner,
                 plan_file,
                 continue_prompt=continue_prompt or "Continue exactly where you left off.",

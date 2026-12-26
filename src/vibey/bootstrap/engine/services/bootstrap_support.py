@@ -274,6 +274,7 @@ from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
@@ -423,6 +424,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,
@@ -558,6 +560,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,
@@ -1194,6 +1197,7 @@ limit, not a policy limit -- about 1.4 million years."""
             },
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,

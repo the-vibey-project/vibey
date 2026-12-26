@@ -4,6 +4,7 @@ import dataclasses
 import inspect
 import logging
 import os
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -24,6 +25,7 @@ from tests.application.fakes import (
     make_job,
 )
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
@@ -32,6 +34,10 @@ from vibey.application.engine.services.loops_bundle_settings import LoopsBundleS
 from vibey.bootstrap.engine.models.persistence import Persistence
 from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.harness_composition import HarnessComposition
+from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
+    HarnessCompositionInterface,
+)
 from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.domain.engine.models.config_error import ConfigError
@@ -49,6 +55,9 @@ from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
 )
 from vibey.infrastructure.engine.models.surface_dead_letter_entry import SurfaceDeadLetterEntry
+from vibey.infrastructure.engine.models.test_harness_not_configured import (
+    TestHarnessNotConfigured,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
@@ -64,6 +73,8 @@ from vibey.infrastructure.engine.services.claude_loop_design_provider import (
 )
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
+from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
@@ -1187,3 +1198,93 @@ def test_build_full_worker_measures_both_build_handlers() -> None:
         "BuildImplementHandler": "resources.measurements",
         "BuildVerifyHandler": "resources.measurements",
     }
+
+
+# -- the test harness's composition (#461) ----------------------------------------------------
+
+
+def _harness_environ(tmp_path: Path, **extra: str) -> dict[str, str]:
+    return {"HOME": str(tmp_path), "VIBEY_HARNESS_STATE_DIR": str(tmp_path / "state"), **extra}
+
+
+async def test_build_test_harness_composes_a_local_client(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    client = await harness.client()
+    assert isinstance(client, LocalHarnessClient)
+    assert client._spawner._argv_prefix == (  # type: ignore[attr-defined]
+        sys.executable,
+        "-m",
+        "vibey",
+        "test-harness",
+        "execute",
+        "--request-file",
+    )
+    assert (tmp_path / "state" / "requests").is_dir()
+    assert harness.announcement is None
+    assert harness.config_path is None
+    assert harness.requester.endswith(f"@{harness.settings.instance}:{os.getpid()}")
+
+
+async def test_an_auto_test_harness_backend_is_local_in_this_build(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(
+        None,
+        _harness_environ(tmp_path, VIBEY_HARNESS_BACKEND="auto"),
+        config_path=tmp_path / "vibey.toml",
+    )
+    assert isinstance(await harness.client(), LocalHarnessClient)
+    assert harness.config_path == tmp_path / "vibey.toml"
+
+
+async def test_rabbitmq_test_harness_backend_is_not_configured_in_this_build(
+    tmp_path: Path,
+) -> None:
+    environ = _harness_environ(tmp_path, VIBEY_HARNESS_BACKEND="rabbitmq")
+    harness = HarnessComposition.from_sources(None, environ)
+    with pytest.raises(TestHarnessNotConfigured, match="VIBEY_HARNESS_BACKEND=local"):
+        await harness.client()
+
+
+async def test_test_harness_pieces_are_built_once(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    for piece in (
+        harness.store,
+        harness.lock,
+        harness.digest,
+        harness.probe,
+        harness.reuse,
+        harness.builder,
+        harness.fast_path,
+        harness.instance,
+    ):
+        assert piece() is piece()
+    assert await harness.client() is await harness.client()
+    assert harness.fast_path("rabbitmq") is not harness.fast_path("local")
+
+
+def test_test_harness_instance_is_wired_with_the_settings(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    instance = harness.instance("rabbitmq")
+    assert isinstance(instance, HarnessInstance)
+    assert instance._backend == "rabbitmq"
+    assert instance._pid == os.getpid()
+    assert instance._settings is harness.settings
+    assert instance._clock is harness.clock
+
+
+def test_test_harness_composition_satisfies_its_interface(tmp_path: Path) -> None:
+    real = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    assert isinstance(real, HarnessCompositionInterface)
+    assert isinstance(InMemoryHarnessComposition(), HarnessCompositionInterface)
+
+
+async def test_the_in_memory_composition_answers_over_the_fakes() -> None:
+    harness = InMemoryHarnessComposition()
+    client = await harness.client()
+    assert client is await harness.client()
+    assert harness.client_calls == 2
+    assert harness.instance() is harness.instance("rabbitmq")
+    assert harness.store() is harness.store()
+    assert harness.fast_path() is harness.fast_path("local")
+    failing = InMemoryHarnessComposition(fail_client=TestHarnessNotConfigured("cue"))
+    with pytest.raises(TestHarnessNotConfigured, match="cue"):
+        await failing.client()

@@ -46,6 +46,10 @@ in `research/large-diff-review/experiments/`.
 ## Not a heading: figure source inside a fence
 ```
 
+## What the records measure
+
+The run took 40 minutes, as `scripts/paper_evidence.py` recomputes it.
+
 ## Conclusion
 
 The demo is a demo. Its one number stands until the record it is computed from changes.
@@ -501,3 +505,48 @@ def test_the_paper_reader_ignores_headings_inside_fences_and_folds_bullets() -> 
         (4, "Still second."),
     ]
     assert intro.line_of("still") == 4
+
+
+# ------------------------------------------------------------------------ number provenance
+
+NUMBERS = "numbers-have-provenance"
+SOURCED = "The run took 40 minutes, as `scripts/paper_evidence.py` recomputes it."
+
+
+def _scoped(text: str) -> str:
+    return PAPER.replace(SOURCED, text)
+
+
+def test_an_unsourced_number_in_scope_fails_on_its_line(tmp_path: Path) -> None:
+    paper = _scoped("The run was slow.\nIts rate was 4.2 per minute.")
+    rows = _rows(_evaluate(tmp_path, paper), NUMBERS)
+    assert [(row.status, row.line) for row in rows] == [
+        (pp.FAIL, paper.splitlines().index("Its rate was 4.2 per minute.") + 1)
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Its rate was 4.2 per minute, from `scripts/paper_figures.py`.",
+        "Its rate was 4.2 per minute (assumed).",
+        "Its rate was 4.2 per minute, from an untracked audit.",
+        "See #1234, ADR-0044, sub-doctrine 8.b, version 3.0.0 and 2026-09-30.",
+        "See [Fig. 5](#fig:capacity-2) and Table 3.",
+        "```latex\n\\node at (1,2) {3};\n```",
+        "<!-- BEGIN GENERATED figure:x rev:abc123 -->\nRate 4.2.\n<!-- END GENERATED figure:x -->",
+    ],
+)
+def test_a_number_with_provenance_or_no_measurement_passes(tmp_path: Path, text: str) -> None:
+    rows = _rows(_evaluate(tmp_path, _scoped(text)), NUMBERS)
+    assert [row.status for row in rows] == [pp.PASS], rows
+
+
+def test_a_producer_that_does_not_exist_is_no_provenance(tmp_path: Path) -> None:
+    paper = _scoped("Its rate was 4.2, from `docs/architecture/evidence/no-such-record.json`.")
+    assert NUMBERS in _failing(_evaluate(tmp_path, paper))
+
+
+def test_a_missing_scope_heading_fails(tmp_path: Path) -> None:
+    paper = PAPER.replace("## What the records measure", "## Elsewhere")
+    assert NUMBERS in _failing(_evaluate(tmp_path, paper))

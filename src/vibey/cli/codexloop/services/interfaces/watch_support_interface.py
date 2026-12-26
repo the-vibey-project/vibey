@@ -3,14 +3,18 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class WatchSupportInterface(Protocol):
     @staticmethod
     def watch(
-        run_id: str | None = ..., replay: bool = ..., follow: bool = ..., interval: float = ...
+        ctx: Any,
+        run_id: str | None = ...,
+        replay: bool = ...,
+        follow: bool = ...,
+        interval: float = ...,
     ) -> None:
         """Show a snapshot of persisted run state."""
         ...
