@@ -88,9 +88,22 @@ class ModelCache(ModelCacheInterface):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("revision") != profile.revision:
             raise ValueError("installed model revision does not match the pinned profile")
-        if ModelCache._sha256(target) != manifest.get("installed_sha256"):
+        digest = ModelCache._sha256(target)
+        if digest != manifest.get("installed_sha256"):
             raise ValueError("installed model digest does not match its installation manifest")
+        if profile.sha256 is not None and digest != profile.sha256:
+            raise ValueError("installed model digest does not match the pinned catalogue digest")
         return target
+
+    def installed(self, profile: ModelProfile) -> Path | None:
+        """The installed file, or None, without hashing it: doctor's cheap check."""
+        if profile.filename is None:
+            return None
+        directory = self.profile_dir(profile)
+        target = directory / profile.filename
+        if target.is_file() and (directory / "installed.json").is_file():
+            return target
+        return None
 
     @staticmethod
     def _sha256(path: Path) -> str:
