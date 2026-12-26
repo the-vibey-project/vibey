@@ -180,10 +180,17 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                 "repos/{repository}/commits/{sha}/statuses?per_page={per_page}",
                 cursor=True,
             ),
+            ForgeClass(
+                "timeline-event",
+                "timeline_event",
+                "repos/{repository}/issues/{number}/timeline?per_page={per_page}",
+                cursor=True,
+                # A `committed` event carries its authors' addresses (7.c; SD-01 section 1).
+                redact=("author.email", "committer.email"),
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
-        ("timeline-event", "Issue and change-request timelines are not read."),
         ("review-thread", "Whether a review thread is resolved exists only in the GraphQL API."),
         ("reaction", "Who reacted is one call per item."),
         ("edit-history", "Earlier versions of an edited body are not read."),

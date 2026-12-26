@@ -141,6 +141,7 @@ Two honest limits:
 | `commit-comment.jsonl` | `commit-comment` | `commit_comment` | `/repos/{repo}/comments` | `id` | no |
 | `check-run.jsonl` | `check-run` | `check_run` | `/repos/{repo}/commits/{sha}/check-runs?filter=all`, for each captured change request's head | `id` | yes |
 | `commit-status.jsonl` | `commit-status` | `status` | `/repos/{repo}/commits/{sha}/statuses`, for each captured change request's head | `id` | yes |
+| `timeline-event.jsonl` | `timeline-event` | `timeline_event` | `/repos/{repo}/issues/{number}/timeline`, for each captured issue | `{number}/{event}/{id}`, or its `sha`, or its content digest | yes |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -304,7 +305,6 @@ so. The list, as this version writes it:
 
 | Class | Why not |
 |---|---|
-| `timeline-event` | Issue and change-request timelines are one call per item. The state their events produced is inside the captured payloads; the sequence of events is not. |
 | `review-thread` | Whether a review thread is resolved exists only in the GraphQL API. The comments are captured; their thread's resolution is not. |
 | `reaction` | Who reacted, and with what, is one call per item. The per-item totals are captured. |
 | `edit-history` | Earlier versions of an edited body are not read. A later capture records a later edit. |
@@ -408,8 +408,7 @@ and `review` is captured empty, because its adapter returns no reviews yet.
 This slice is S1 of vibey#136. The rest, in order:
 
 - **S2, a `--verify` walk:** shipped (#1570); see [Verifying a snapshot](#verifying-a-snapshot).
-- **S3, more classes:** the exclusions above that the REST API can serve, starting with
-  timelines, commit comments and repository metadata.
+- **S3, more classes:** the exclusions above that the REST API can serve.
 - **S4, the vibey ledger writer:** a second store that writes these records into the ledger,
   in a table of their own, tiered as vibey#114 describes. Blocked on #114.
 - **S5, the round trip:** restore a snapshot into a clean Forgejo, capture it again, and
