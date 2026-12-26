@@ -1455,6 +1455,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,
+    "qwenloop.ModelBenchInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.StormInterface": ExemptReason.CLASS_CONTRACT,
     "runners.CompletionInterface": ExemptReason.CLASS_CONTRACT,
     "skills.ContextEngineErrorInterface": ExemptReason.CLASS_CONTRACT,
