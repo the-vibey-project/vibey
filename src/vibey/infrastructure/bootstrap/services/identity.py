@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 from vibey.infrastructure.bootstrap.models.credential_kind import CredentialKind
@@ -249,6 +250,7 @@ class Identity(IdentityInterface):
         scope: str,
         *,
         app_client_id: str | None = None,
+        credential_builder: Callable[..., Any] | None = None,
     ) -> str:
         """Return an access token for *tenant_id* / *scope*, using the cache.
 
@@ -278,7 +280,7 @@ class Identity(IdentityInterface):
             return cached
 
         Counters.bump_counter("identity.token_cache.miss")
-        cred = Identity.build_tenant_credential(
+        cred = (credential_builder or Identity.build_tenant_credential)(
             tenant_id,
             app_client_id=app_client_id,
         )

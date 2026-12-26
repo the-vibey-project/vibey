@@ -319,11 +319,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/bootstrap/test_bootstrap.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
   "tests/infrastructure/bootstrap/composition_roots/claudeloop/test_bootstrap.py": {
     "setattr": 1,
     "patch": 0,
@@ -342,11 +337,6 @@
   "tests/infrastructure/bootstrap/composition_roots/skills/test_package_facade.py": {
     "setattr": 0,
     "patch": 3,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/config_refresh/test_refresh_log_flags.py": {
-    "setattr": 1,
-    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/bootstrap/coverage_fill/test_closing_gaps_fill.py": {
@@ -383,71 +373,6 @@
     "setattr": 22,
     "patch": 2,
     "mock": 16
-  },
-  "tests/infrastructure/bootstrap/db/test_outbox.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/documentdb/test_documentdb.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 1
-  },
-  "tests/infrastructure/bootstrap/email/test_email.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/health/test_health.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/http/test_async_client.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/http/test_http.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/repositories/test_enhanced_config_repository.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/repositories/test_secrets_repository.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/services/test_telemetry.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 7
-  },
-  "tests/infrastructure/bootstrap/test_v3_coverage_boost.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 7
-  },
-  "tests/infrastructure/bootstrap/v3/test_runtime_modules.py": {
-    "setattr": 0,
-    "patch": 3,
-    "mock": 8
-  },
-  "tests/infrastructure/bootstrap/v3/test_supporting_modules.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/v3/test_v3_hardening.py": {
-    "setattr": 0,
-    "patch": 5,
-    "mock": 15
   },
   "tests/infrastructure/bus/test_rabbitmq_inspector.py": {
     "setattr": 0,

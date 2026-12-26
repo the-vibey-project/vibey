@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.fakes.bootstrap_clients import InMemoryEmailClient
 from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
 from vibey.infrastructure.bootstrap.services.scaffold import Scaffold
 
@@ -18,14 +20,10 @@ def test_acs_sender_callable_for_outbox(monkeypatch) -> None:
     monkeypatch.setenv("ACS_SENDER_ADDRESS", "sender@test.com")
     from vibey.infrastructure.bootstrap.services.acs_email_sender import AcsEmailSender
 
-    poller = MagicMock()
-    poller.result.return_value = MagicMock(id="m1")
-    client = MagicMock()
-    client.begin_send.return_value = poller
-    sender = AcsEmailSender()
-    with patch.object(sender, "_get_client", return_value=client):
-        sender({"to_recipients": ["a@b.com"], "subject": "s", "html_body": "b"})
-    client.begin_send.assert_called_once()
+    client = InMemoryEmailClient("m1")
+    sender = AcsEmailSender(client_factory=client)
+    sender({"to_recipients": ["a@b.com"], "subject": "s", "html_body": "b"})
+    assert len(client.messages) == 1
 
 
 def test_documentdb_client_from_env(monkeypatch) -> None:
@@ -41,15 +39,36 @@ def test_migrations_write_and_template() -> None:
     assert "run_migrations_online" in Migrations.ENV_PY_TEMPLATE
 
 
-def test_migrations_upgrade_mocked(tmp_path: Path) -> None:
+def test_migrations_upgrade_stamp_and_current(tmp_path: Path, monkeypatch) -> None:
     pytest.importorskip("alembic")
+    pytest.importorskip("sqlalchemy")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'app.db'}")
+    # The bundled env.py, minus `fileConfig`, which would disable the loggers other tests use.
+    env_py = Migrations.write_env_py(tmp_path)
+    env_py.write_text(
+        env_py.read_text(encoding="utf-8").replace("fileConfig(config.config_file_name)", "pass"),
+        encoding="utf-8",
+    )
+    (tmp_path / "versions").mkdir()
+    (tmp_path / "versions" / "r1.py").write_text(
+        "revision = 'r1'\ndown_revision = None\n\n\ndef upgrade() -> None:\n    pass\n",
+        encoding="utf-8",
+    )
     ini = tmp_path / "alembic.ini"
-    ini.write_text("[alembic]\nscript_location = .\n", encoding="utf-8")
-    with patch("alembic.command.upgrade") as upgrade:
-        from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
+    ini.write_text(f"[alembic]\nscript_location = {tmp_path}\n", encoding="utf-8")
 
-        Migrations.upgrade_to_head(alembic_ini=ini)
-        upgrade.assert_called_once()
+    Migrations.upgrade_to_head(alembic_ini=ini)
+    assert _version(tmp_path / "app.db") == [("r1",)]
+    # Called for coverage only: alembic binds its stdout when `Config` is defined, so
+    # `current` does not capture what alembic prints.
+    Migrations.current(alembic_ini=ini)
+    Migrations.stamp("base", alembic_ini=ini)
+    assert _version(tmp_path / "app.db") == []
+
+
+def _version(database: Path) -> list[tuple[str]]:
+    with contextlib.closing(sqlite3.connect(database)) as connection:
+        return connection.execute("SELECT version_num FROM alembic_version").fetchall()
 
 
 def test_scaffold_all_templates_listed() -> None:

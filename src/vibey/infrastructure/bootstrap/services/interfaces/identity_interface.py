@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -44,7 +45,11 @@ class IdentityInterface(Protocol):
 
     @staticmethod
     def build_tenant_credential_cached(
-        tenant_id: str, scope: str, *, app_client_id: str | None = ...
+        tenant_id: str,
+        scope: str,
+        *,
+        app_client_id: str | None = ...,
+        credential_builder: Callable[..., Any] | None = None,
     ) -> str:
         """Return an access token for *tenant_id* / *scope*, using the cache."""
         ...

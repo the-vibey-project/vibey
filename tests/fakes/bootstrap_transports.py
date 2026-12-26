@@ -210,6 +210,7 @@ class InMemoryDocumentStore(DocumentClientFactoryInterface):
         self.created: list[tuple[str, int]] = []
         self.databases: dict[str, dict[str, InMemoryCollection]] = {}
         self.closed = 0
+        self.commands: list[str] = []
 
     def create(self, uri: str, connect_timeout_ms: int) -> InMemoryDocumentStore:
         if self.construction_error is not None:
@@ -231,6 +232,10 @@ class InMemoryDocumentStore(DocumentClientFactoryInterface):
 
 
 class _InMemoryDatabase:
+    def command(self, name: str) -> dict[str, int]:
+        self._store.commands.append(name)
+        return {"ok": 1}
+
     def __init__(self, store: InMemoryDocumentStore, name: str) -> None:
         self._store = store
         self._name = name

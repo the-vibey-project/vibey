@@ -5,6 +5,12 @@ import logging
 import time
 from typing import Any
 
+from vibey.infrastructure.bootstrap.repositories.document_client_factory import (
+    DocumentClientFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.document_client_factory_interface import (
+    DocumentClientFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services.failclose import Failclose
 from vibey.infrastructure.bootstrap.services.interfaces.documentdb_interface import (
     DocumentdbInterface,
@@ -17,21 +23,26 @@ class Documentdb(DocumentdbInterface):
     _logger = logging.getLogger(__name__)
 
     @staticmethod
-    def mongo_client_from_env(*, uri_env: str = "NOSQL_URI") -> Any:
+    def mongo_client_from_env(
+        *, uri_env: str = "NOSQL_URI", client_factory: DocumentClientFactoryInterface | None = None
+    ) -> Any:
         """Build a pymongo ``MongoClient`` from env."""
-        import pymongo  # type: ignore[import-untyped]
-
         uri = Failclose.require_env(uri_env)
-        return pymongo.MongoClient(uri, serverSelectionTimeoutMS=5000)
+        return (client_factory or DocumentClientFactory()).create(uri, 5000)
 
     @staticmethod
     def documentdb_health(
-        *, uri_env: str = "NOSQL_URI", database_env: str = "NOSQL_DATABASE"
+        *,
+        uri_env: str = "NOSQL_URI",
+        database_env: str = "NOSQL_DATABASE",
+        client_factory: DocumentClientFactoryInterface | None = None,
     ) -> dict[str, Any]:
         """Return ``{status, latency_ms}`` for health probes."""
         start = time.perf_counter()
         try:
-            client = Documentdb.mongo_client_from_env(uri_env=uri_env)
+            client = Documentdb.mongo_client_from_env(
+                uri_env=uri_env, client_factory=client_factory
+            )
             db_name = Failclose.fail_open_env(database_env) or "admin"
             client[db_name].command("ping")
             latency = (time.perf_counter() - start) * 1000

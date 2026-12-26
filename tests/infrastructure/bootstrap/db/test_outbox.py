@@ -7,17 +7,14 @@ import pytest
 
 pytest.importorskip("sqlalchemy")
 
-from unittest.mock import MagicMock
-
+from tests.fakes.bootstrap_clients import RecordingSqlSession
 from vibey.infrastructure.bootstrap.repositories.outbox import Outbox
 
 
 def test_drain_outbox_sends_and_marks_sent() -> None:
-    session = MagicMock()
-    session.execute.return_value.fetchall.return_value = [
-        ("id-1", '{"to": ["a@b.com"], "subject": "hi", "html_body": "x"}'),
-    ]
-    session.execute.return_value.rowcount = 1
+    session = RecordingSqlSession(
+        rows=[("id-1", '{"to": ["a@b.com"], "subject": "hi", "html_body": "x"}')]
+    )
     sent_payloads: list[dict] = []
 
     def sender(payload: dict) -> None:
@@ -29,7 +26,7 @@ def test_drain_outbox_sends_and_marks_sent() -> None:
 
 
 def test_outbox_enqueue_bumps_counter() -> None:
-    session = MagicMock()
+    session = RecordingSqlSession()
     outbox = Outbox(session)
     outbox.enqueue(idempotency_key="k1", payload={"x": 1})
-    session.execute.assert_called()
+    assert [params["key"] for _, params in session.executed] == ["k1"]
