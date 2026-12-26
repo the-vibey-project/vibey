@@ -3,7 +3,6 @@ import asyncio
 import dataclasses
 import json
 import os
-import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -18,7 +17,15 @@ from click.testing import Result
 from typer.testing import CliRunner
 
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.cli import (
+    FakePostgresLocalService,
+    FakeSigtermLatch,
+    InstantSleep,
+    RecordingOperatorRunner,
+    RecordingTuiApp,
+)
 from tests.fakes.cloud_cli import ScriptedCloudCli
+from tests.fakes.process import FakeExecutableLocator, ScriptedSyncCommandRunner
 from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
 from tests.support.scratch_schema import ScratchSchema
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
@@ -51,6 +58,14 @@ pytestmark = pytest.mark.integration
 # That embeds escape codes inside option names, breaking plain substring
 # checks against --help output -- disable it the way Typer itself exposes.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
+
+
+_EVERY_ENGINE_ON_PATH = FakeExecutableLocator(
+    {
+        name: f"/app/.venv/bin/{name}"
+        for name in ("claudeloop", "codexloop", "gptossloop", "qwenloop", "claude", "codex")
+    }
+)
 
 
 async def _interrupted() -> None:
@@ -410,27 +425,24 @@ def test_ledger_show_command(tmp_path: Path) -> None:
 
 def test_watch_command_with_no_projects() -> None:
     """Watch command exits gracefully when no projects exist."""
-    from unittest.mock import AsyncMock, patch
+    screen = RecordingTuiApp()
 
-    # Mock the TUI app so it doesn't actually start
-    with patch("vibey.tui.engine.services.vibey_dashboard_app.VibeyDashboardApp") as mock_app:
-        mock_app.return_value.run_async = AsyncMock()
-        res = runner.invoke(Main.app, ["watch"])
-        assert res.exit_code == 1, res.output
-        assert "no projects found" in res.output
+    res = runner.invoke(Main.app, ["watch"], obj=CliComposition(dashboard_app=screen))
+
+    assert res.exit_code == 1, res.output
+    assert "no projects found" in res.output
+    assert screen.kwargs == []
 
 
 def test_watch_command_with_unknown_project_id() -> None:
     """Watch command exits gracefully for unknown project ID."""
-    from unittest.mock import AsyncMock, patch
-    from uuid import uuid4
+    screen = RecordingTuiApp()
 
-    unknown_id = uuid4()
-    with patch("vibey.tui.engine.services.vibey_dashboard_app.VibeyDashboardApp") as mock_app:
-        mock_app.return_value.run_async = AsyncMock()
-        res = runner.invoke(Main.app, ["watch", str(unknown_id)])
-        assert res.exit_code == 1, res.output
-        assert "unknown project" in res.output
+    res = runner.invoke(Main.app, ["watch", str(uuid4())], obj=CliComposition(dashboard_app=screen))
+
+    assert res.exit_code == 1, res.output
+    assert "unknown project" in res.output
+    assert screen.kwargs == []
 
 
 # ── "use latest" paths ──────────────────────────────────────────────────────
@@ -937,36 +949,35 @@ def test_accept_design_with_spec_json(tmp_path: Path) -> None:
 
 
 def test_watch_with_replay(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
-
     pid = asyncio.run(_seed_ledger_project(tmp_path))
-    with patch("vibey.tui.engine.services.vibey_replay_app.VibeyReplayApp") as mock_replay:
-        mock_replay.return_value.run_async = AsyncMock()
-        res = runner.invoke(Main.app, ["watch", str(pid), "--replay"])
-        assert res.exit_code == 0, res.output
-        mock_replay.assert_called_once()
+    screen = RecordingTuiApp()
+
+    res = runner.invoke(
+        Main.app, ["watch", str(pid), "--replay"], obj=CliComposition(replay_app=screen)
+    )
+
+    assert res.exit_code == 0, res.output
+    assert (len(screen.kwargs), screen.runs) == (1, 1)
 
 
 def test_watch_with_latest_project(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
-
     asyncio.run(_seed_status_project(tmp_path))
-    with patch("vibey.tui.engine.services.vibey_dashboard_app.VibeyDashboardApp") as mock_app_cls:
-        mock_app_cls.return_value.run_async = AsyncMock()
-        res = runner.invoke(Main.app, ["watch"])
-        assert res.exit_code == 0, res.output
-        mock_app_cls.assert_called_once()
+    screen = RecordingTuiApp()
+
+    res = runner.invoke(Main.app, ["watch"], obj=CliComposition(dashboard_app=screen))
+
+    assert res.exit_code == 0, res.output
+    assert (len(screen.kwargs), screen.runs) == (1, 1)
 
 
 def test_watch_with_explicit_project(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
-
     pid = asyncio.run(_seed_status_project(tmp_path))
-    with patch("vibey.tui.engine.services.vibey_dashboard_app.VibeyDashboardApp") as mock_app_cls:
-        mock_app_cls.return_value.run_async = AsyncMock()
-        res = runner.invoke(Main.app, ["watch", str(pid)])
-        assert res.exit_code == 0, res.output
-        mock_app_cls.assert_called_once()
+    screen = RecordingTuiApp()
+
+    res = runner.invoke(Main.app, ["watch", str(pid)], obj=CliComposition(dashboard_app=screen))
+
+    assert res.exit_code == 0, res.output
+    assert (len(screen.kwargs), screen.runs) == (1, 1)
 
 
 # ── deploy status/inspect branch coverage ────────────────────────────────────
@@ -1087,9 +1098,6 @@ def test_install_requires_an_explicit_postgres_target() -> None:
 
 
 def test_install_postgres_reports_success() -> None:
-    from unittest.mock import patch
-
-    from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
     from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
 
     status = PostgresStatus(
@@ -1099,31 +1107,25 @@ def test_install_postgres_reports_success() -> None:
         version=PostgresVersion(18, 4),
         detail="PostgreSQL 18.4 is accepting local connections",
     )
-    result = PostgresInstallResult(
-        ok=True, changed=True, detail="installed", status=status, commands=()
+    postgres = FakePostgresLocalService(status)
+
+    res = runner.invoke(
+        Main.app, ["install", "--postgres"], obj=CliComposition(postgres_local=lambda: postgres)
     )
-    with patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls:
-        service_cls.return_value.install.return_value = result
-        res = runner.invoke(Main.app, ["install", "--postgres"])
 
     assert res.exit_code == 0, res.output
-    service_cls.return_value.install.assert_called_once_with()
+    assert postgres.installs == 1
     assert "READY" in res.output
     assert "VIBEY_PG_URL" in res.output
 
 
 def test_install_postgres_reports_failure() -> None:
-    from unittest.mock import patch
+    postgres = FakePostgresLocalService()
+    postgres.fail_install("no package manager")
 
-    from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
-
-    status = PostgresStatus(False, False, False, None, "no package manager")
-    result = PostgresInstallResult(
-        ok=False, changed=False, detail="no package manager", status=status, commands=()
+    res = runner.invoke(
+        Main.app, ["install", "--postgres"], obj=CliComposition(postgres_local=lambda: postgres)
     )
-    with patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls:
-        service_cls.return_value.install.return_value = result
-        res = runner.invoke(Main.app, ["install", "--postgres"])
 
     assert res.exit_code == 1
     assert "no package manager" in res.output
@@ -1146,7 +1148,6 @@ def test_doctor_can_install_postgres_explicitly() -> None:
     from unittest.mock import AsyncMock, patch
 
     from vibey.application.engine.contracts.preflight_result import PreflightResult
-    from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
     from vibey.infrastructure.engine.models.postgres_version import PostgresVersion
 
     status = PostgresStatus(
@@ -1156,19 +1157,21 @@ def test_doctor_can_install_postgres_explicitly() -> None:
         version=PostgresVersion(18, 4),
         detail="PostgreSQL 18.4 is accepting local connections",
     )
-    result = PostgresInstallResult(True, True, "installed", status, ())
+    postgres = FakePostgresLocalService(status)
     with (
-        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls,
         patch(
             "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
         ),
     ):
-        service_cls.return_value.install.return_value = result
-        res = runner.invoke(Main.app, ["doctor", "--install-postgres", "--engine", "claudeloop"])
+        res = runner.invoke(
+            Main.app,
+            ["doctor", "--install-postgres", "--engine", "claudeloop"],
+            obj=CliComposition(postgres_local=lambda: postgres),
+        )
 
     assert res.exit_code == 0, res.output
-    service_cls.return_value.install.assert_called_once_with()
+    assert postgres.installs == 1
     assert "postgresql" in res.output
     assert "READY" in res.output
 
@@ -1177,19 +1180,21 @@ def test_doctor_install_postgres_failure_exits_one() -> None:
     from unittest.mock import AsyncMock, patch
 
     from vibey.application.engine.contracts.preflight_result import PreflightResult
-    from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
 
     status = PostgresStatus(False, False, False, None, "could not install")
-    result = PostgresInstallResult(False, True, "could not install", status, ())
+    postgres = FakePostgresLocalService(status)
+    postgres.fail_install("could not install")
     with (
-        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service_cls,
         patch(
             "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
             new=AsyncMock(return_value=PreflightResult(installed=True, version="1", auth_ok=True)),
         ),
     ):
-        service_cls.return_value.install.return_value = result
-        res = runner.invoke(Main.app, ["doctor", "--install-postgres", "--engine", "claudeloop"])
+        res = runner.invoke(
+            Main.app,
+            ["doctor", "--install-postgres", "--engine", "claudeloop"],
+            obj=CliComposition(postgres_local=lambda: postgres),
+        )
 
     assert res.exit_code == 1
     assert "could not install" in res.output
@@ -1817,23 +1822,13 @@ def test_worker_drains_at_once_when_sigterm_arrived_during_startup(tmp_path: Pat
             await resources.projects.create("drain-proj", tmp_path, max_cycles=1, config={})
 
     asyncio.run(seed())
-    from unittest.mock import patch
-
-    class _AlreadyFired:
-        fired = True
-
-        def release(self) -> None:
-            """The real handler is installed by now; nothing to hand back in a test."""
-
     wired = _ComposedWithFakeWakeup()
-    with (
-        patch(
-            "vibey.cli.engine.services.sigterm_latch.SigtermLatch.sigterm_latch",
-            Mock(return_value=_AlreadyFired()),
-        ),
-    ):
-        res = runner.invoke(Main.app, ["worker"], obj=wired.composition)
+    latch = FakeSigtermLatch(fired=True)
+    res = runner.invoke(
+        Main.app, ["worker"], obj=CliComposition(open_app=wired.open_app, sigterm=latch)
+    )
     assert wired.wakeup.opened == wired.wakeup.closed == 1
+    assert latch.releases == 1
 
     assert res.exit_code == 0, res.output
     assert "SIGTERM arrived during startup" in res.output
@@ -2337,30 +2332,14 @@ def test_worker_parallelism_spawns_gathered_loops(tmp_path: Path) -> None:
 
 
 def test_watch_state_fetcher_is_invoked(tmp_path: Path) -> None:
-    from unittest.mock import AsyncMock, patch
-
     pid = asyncio.run(_seed_status_project(tmp_path))
-    fetcher_called = False
+    screen = RecordingTuiApp()
 
-    with patch("vibey.tui.engine.services.vibey_dashboard_app.VibeyDashboardApp") as mock_app_cls:
+    res = runner.invoke(Main.app, ["watch", str(pid)], obj=CliComposition(dashboard_app=screen))
 
-        def capture_init(**kwargs: object) -> AsyncMock:
-            fetcher = kwargs.get("state_fetcher")
-
-            async def run_async_calls_fetcher() -> None:
-                nonlocal fetcher_called
-                if fetcher is not None:
-                    await fetcher()
-                    fetcher_called = True
-
-            m = AsyncMock()
-            m.run_async = run_async_calls_fetcher
-            return m
-
-        mock_app_cls.side_effect = capture_init
-        res = runner.invoke(Main.app, ["watch", str(pid)])
-        assert res.exit_code == 0, res.output
-    assert fetcher_called
+    assert res.exit_code == 0, res.output
+    assert screen.runs == 1
+    assert callable(screen.kwargs[0]["state_fetcher"])
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -2467,6 +2446,23 @@ def test_doctor_record_persists_preflight_only(tmp_path: Path) -> None:
     asyncio.run(check())
 
 
+@pytest.mark.usefixtures("_fast_engine_preflight")
+def test_doctor_sovereign_fit_fails_when_the_probe_never_answers(tmp_path: Path) -> None:
+    probe = ScriptedSyncCommandRunner()
+    probe.timeout_on((sys.executable,))
+    output = tmp_path / "fit.json"
+
+    result = runner.invoke(
+        Main.app,
+        ["doctor", "--sovereign-fit", "--fit-output", str(output), "--engine", "claudeloop"],
+        obj=CliComposition(runner=probe),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "sovereign fit FAIL" in result.output
+    assert "timed out" in result.output
+
+
 @pytest.mark.parametrize("probe_returncode", [0, 2])
 @pytest.mark.parametrize("probe_stderr", ["", "probe failed"])
 def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
@@ -2480,14 +2476,9 @@ def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
 
     from vibey.application.engine.contracts.preflight_result import PreflightResult
 
-    seen: list[list[str]] = []
-
-    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
-        seen.append(argv)
-        code = probe_returncode if argv and argv[0] == sys.executable else 0
-        return subprocess.CompletedProcess(argv, code, stdout="{}\n", stderr=probe_stderr)
-
-    monkeypatch.setattr("vibey.cli.engine.controllers.main.subprocess.run", fake_run)
+    probe = ScriptedSyncCommandRunner(
+        {(sys.executable,): CommandResult(probe_returncode, "{}\n", probe_stderr)}
+    )
     output = tmp_path / "fit.json"
     with monkeypatch.context() as scoped:
         scoped.setattr(
@@ -2497,11 +2488,11 @@ def test_doctor_sovereign_fit_uses_the_current_interpreter_and_fixed_probe(
         result = runner.invoke(
             Main.app,
             ["doctor", "--sovereign-fit", "--fit-output", str(output), "--engine", "claudeloop"],
+            obj=CliComposition(runner=probe),
         )
 
     assert result.exit_code == 0, result.output
-    assert seen
-    probe_argv = seen[-1]
+    probe_argv = probe.calls[-1]
     assert probe_argv[0] == sys.executable
     assert probe_argv[-2] == "--record"
     assert probe_argv[-1] == str(output)
@@ -2648,27 +2639,23 @@ def test_worker_wait_for_project_polls_until_one_appears(tmp_path: Path) -> None
     the crash counter makes a healthy worker look broken (observed on a
     real minikube install before this flag). The project is created from
     inside the sleep, exactly as it would be while a Deployment waits."""
-    from unittest.mock import AsyncMock, patch
 
-    async def create_project(_seconds: float) -> None:
+    async def create_project() -> None:
         async with BootstrapSupport.build_app() as resources:
             await resources.projects.create("late", tmp_path, max_cycles=1, config={})
 
     wired = _ComposedWithFakeWakeup()
-    with (
-        patch(
-            "vibey.cli.engine.controllers.main.asyncio.sleep",
-            new=AsyncMock(side_effect=create_project),
-        ) as slept,
-    ):
-        res = runner.invoke(
-            Main.app, ["worker", "--wait-for-project", "1", "--once"], obj=wired.composition
-        )
+    sleep = InstantSleep(create_project)
+    res = runner.invoke(
+        Main.app,
+        ["worker", "--wait-for-project", "1", "--once"],
+        obj=CliComposition(open_app=wired.open_app, sleep=sleep),
+    )
     assert wired.wakeup.opened == wired.wakeup.closed == 1
 
     assert res.exit_code == 0, res.output
     assert "no project yet; polling every 1s" in res.output
-    assert slept.await_count == 1
+    assert sleep.durations == [1.0]
 
 
 @pytest.mark.usefixtures("_fast_engine_preflight")
@@ -2708,7 +2695,6 @@ def test_doctor_cluster_passes_against_a_migrated_database(
 ) -> None:
     """The in-cluster preflight is a different question from engine health:
     it asks whether this deployment is wired correctly at all."""
-    from unittest.mock import patch
 
     async def migrate() -> None:
         async with BootstrapSupport.build_app():
@@ -2722,8 +2708,9 @@ def test_doctor_cluster_passes_against_a_migrated_database(
     # Every engine on PATH and no key: the default chart install on the image
     # since ADR-0037, which bundles every runner. Not a fault -- the worker was
     # never told to use an engine.
-    with patch("shutil.which", side_effect=lambda binary: f"/app/.venv/bin/{binary}"):
-        res = runner.invoke(Main.app, ["doctor", "--cluster"])
+    res = runner.invoke(
+        Main.app, ["doctor", "--cluster"], obj=CliComposition(locator=_EVERY_ENGINE_ON_PATH)
+    )
 
     assert res.exit_code == 0, res.output
     assert "PASS engine-auth" in res.output
@@ -2747,16 +2734,15 @@ def test_doctor_cluster_holds_the_worker_to_its_engines_allow_list(
 ) -> None:
     """The same install told `--engines claudeloop` with no key mounted is the
     misconfiguration this check exists for: Ready, and no BUILD job can run."""
-    from unittest.mock import patch
-
     monkeypatch.chdir(tmp_path)
     for var in _ENGINE_KEY_VARS:
         monkeypatch.delenv(var, raising=False)
 
-    with patch("shutil.which", side_effect=lambda binary: f"/app/.venv/bin/{binary}"):
-        res = runner.invoke(
-            Main.app, ["doctor", "--cluster", "--engines", "claudeloop", "--provider", "scripted"]
-        )
+    res = runner.invoke(
+        Main.app,
+        ["doctor", "--cluster", "--engines", "claudeloop", "--provider", "scripted"],
+        obj=CliComposition(locator=_EVERY_ENGINE_ON_PATH),
+    )
 
     assert res.exit_code == 1
     assert "FAIL engine-auth" in res.output
@@ -2784,36 +2770,42 @@ def test_doctor_cluster_exits_nonzero_when_the_database_is_unreachable(
 ) -> None:
     """A preflight that reported success against a database nobody reached
     would be worse than no preflight."""
-    from unittest.mock import patch
-
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://nobody@127.0.0.1:1/nothing")
 
-    with patch("shutil.which", return_value=None):
-        res = runner.invoke(Main.app, ["doctor", "--cluster"])
+    res = runner.invoke(
+        Main.app,
+        ["doctor", "--cluster"],
+        obj=CliComposition(locator=FakeExecutableLocator({})),
+    )
 
     assert res.exit_code == 1
     assert "FAIL database" in res.output
 
 
 def test_operator_command_runs_the_operator_scoped_to_a_namespace() -> None:
-    from unittest.mock import patch
+    operator = RecordingOperatorRunner()
 
-    with patch("vibey.infrastructure.engine.controllers.handlers.Handlers.run") as run_operator:
-        res = runner.invoke(Main.app, ["operator", "--namespace", "vibey"])
+    res = runner.invoke(
+        Main.app,
+        ["operator", "--namespace", "vibey"],
+        obj=CliComposition(operator_runner=operator),
+    )
 
     assert res.exit_code == 0, res.output
-    run_operator.assert_called_once_with(namespace="vibey")
+    assert operator.namespaces == ["vibey"]
 
 
 def test_operator_command_explains_itself_when_the_extra_is_not_installed() -> None:
     """kopf is an optional extra, so the failure mode has to name the fix
     rather than surfacing a raw ImportError traceback."""
-    import sys
-    from unittest.mock import patch
 
-    with patch.dict(sys.modules, {"vibey.infrastructure.engine.controllers.handlers": None}):
-        res = runner.invoke(Main.app, ["operator"])
+    class _WithoutTheExtra(CliComposition):
+        @property
+        def operator_runner(self) -> Callable[..., None]:
+            raise ImportError("No module named 'kopf'")
+
+    res = runner.invoke(Main.app, ["operator"], obj=_WithoutTheExtra())
 
     assert res.exit_code == 1
     assert "vibey-engine[operator]" in res.output
