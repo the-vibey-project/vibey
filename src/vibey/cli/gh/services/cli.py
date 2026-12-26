@@ -1159,7 +1159,6 @@ class Cli(CliInterface):
         and, under Actions, writes `ready=` to `$GITHUB_OUTPUT` so a job `if:` can consume it.
         """
         from vibey.infrastructure.gh.models.readiness import Readiness
-        from vibey.infrastructure.gh.services.sovereign import Sovereign
 
         cfg = InfrastructureGhConfig.load_config()
         fallback = cfg.pr_automation.fallback
@@ -1191,9 +1190,9 @@ class Cli(CliInterface):
             if clone is None:
                 result = Readiness(False, f"heartbeat withheld: {problem}")
             else:
-                result = Sovereign.beat(
+                result = args.services.sovereign.beat(
                     fallback.heartbeat_ref,
-                    readiness=Cli._lane_readiness(cfg),
+                    readiness=(args.services.lane_readiness or Cli._lane_readiness)(cfg),
                     remote=args.remote,
                     cwd=str(clone),
                 )
@@ -1214,7 +1213,7 @@ class Cli(CliInterface):
                     True, f"the sovereign lane runs on a GitHub-hosted runner ({fallback.runs_on})"
                 )
             else:
-                result = Sovereign.probe(
+                result = args.services.sovereign.probe(
                     fallback.heartbeat_ref,
                     max_age_minutes=fallback.heartbeat_max_age_minutes,
                     remote=args.remote,

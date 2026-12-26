@@ -71,17 +71,21 @@ class Sovereign(SovereignInterface):
     GitSeam = Callable[..., tuple[int, str]]
 
     @staticmethod
-    def _run(*cmd: str, cwd: str | None = None, stderr: bool = False) -> tuple[int, str]:
+    def _run(
+        *cmd: str,
+        cwd: str | None = None,
+        stderr: bool = False,
+        process: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    ) -> tuple[int, str]:
         """(exit status, stripped standard output -- or, with `stderr`, standard error).
 
-        A module function rather than a method: it is the one place this module starts a
-        process, and the seam its tests have always replaced. The class calls it by name at
-        call time, so replacing it here reaches every instance. `stderr` is how a push is run:
+        The one place this module starts a process. `process` stands in for `subprocess.run`,
+        and `beat` and `probe` take a `run` that stands in for this whole method. `stderr` is how a push is run:
         git says why it refused a push on standard error and nowhere else. A git that did not
         finish in time is `TIMED_OUT`; one that could not be started is 127.
         """
         try:
-            proc = subprocess.run(
+            proc = (process or subprocess.run)(
                 cmd,
                 capture_output=True,
                 text=True,
@@ -96,18 +100,27 @@ class Sovereign(SovereignInterface):
         return proc.returncode, (proc.stderr if stderr else proc.stdout).strip()
 
     @staticmethod
+    def _git_over(run: GitSeam | None, cwd: str | None) -> GitSeam | None:
+        """`run` as the heartbeat's git seam, or None for the heartbeat's own."""
+        if run is None:
+            return None
+        return lambda *args, stderr=False: run("git", *args, cwd=cwd, stderr=stderr)
+
+    @staticmethod
     def beat(
         ref: str,
         *,
         readiness: LaneReadinessInterface,
         remote: str = "origin",
         cwd: str | None = None,
+        run: GitSeam | None = None,
     ) -> Readiness:
         """`SovereignHeartbeat(...).beat(readiness)`: publish only through the gate of the
         repository at `cwd`, and only when the lane can serve."""
         from vibey.infrastructure.gh.services.sovereign_heartbeat import SovereignHeartbeat
 
-        return SovereignHeartbeat(ref, remote=remote, cwd=cwd).beat(readiness)
+        git = Sovereign._git_over(run, cwd)
+        return SovereignHeartbeat(ref, remote=remote, cwd=cwd, git=git).beat(readiness)
 
     @staticmethod
     def probe(
@@ -117,10 +130,12 @@ class Sovereign(SovereignInterface):
         remote: str = "origin",
         cwd: str | None = None,
         now: float | None = None,
+        run: GitSeam | None = None,
     ) -> Readiness:
         """`SovereignHeartbeat(...).probe(...)`: whether the lane may be scheduled now."""
         from vibey.infrastructure.gh.services.sovereign_heartbeat import SovereignHeartbeat
 
-        return SovereignHeartbeat(ref, remote=remote, cwd=cwd).probe(
+        git = Sovereign._git_over(run, cwd)
+        return SovereignHeartbeat(ref, remote=remote, cwd=cwd, git=git).probe(
             max_age_minutes=max_age_minutes, now=now
         )

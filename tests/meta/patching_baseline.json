@@ -939,11 +939,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_sovereign.py": {
-    "setattr": 12,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_sovereign_repair.py": {
     "setattr": 3,
     "patch": 0,

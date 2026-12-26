@@ -6,6 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.infrastructure.gh.models.readiness import Readiness
     from vibey.infrastructure.gh.services.interfaces.lane_readiness_interface import (
         LaneReadinessInterface,
@@ -16,7 +18,12 @@ if TYPE_CHECKING:
 class SovereignInterface(Protocol):
     @staticmethod
     def beat(
-        ref: str, *, readiness: LaneReadinessInterface, remote: str = ..., cwd: str | None = ...
+        ref: str,
+        *,
+        readiness: LaneReadinessInterface,
+        remote: str = ...,
+        cwd: str | None = ...,
+        run: Callable[..., tuple[int, str]] | None = ...,
     ) -> Readiness:
         """`SovereignHeartbeat(...).beat(readiness)`: publish only through the gate of the repository at `cwd`, and only when the lane can serve."""
         ...
@@ -29,6 +36,7 @@ class SovereignInterface(Protocol):
         remote: str = ...,
         cwd: str | None = ...,
         now: float | None = ...,
+        run: Callable[..., tuple[int, str]] | None = ...,
     ) -> Readiness:
         """`SovereignHeartbeat(...).probe(...)`: whether the lane may be scheduled now."""
         ...
