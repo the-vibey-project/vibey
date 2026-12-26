@@ -15,6 +15,9 @@ import yaml
 
 from vibey.domain.engine.models.surface_name import SurfaceName
 
+# Renders with the real helm, so it may reach outside the process.
+pytestmark = pytest.mark.integration
+
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "helm"
 GOLDEN = DEPLOY / "golden"
 PREFIX = "vibey-vibey-surface-"
