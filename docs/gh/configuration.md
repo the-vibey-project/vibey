@@ -771,6 +771,8 @@ itself leave the machine. A runner on another host is read only with `--online` 
 | `report_first` | string list / `["agency"]` | Materials whose shortfalls lead the report, in order. |
 | `merge_stages` | table / `{develop = "integration", main = "release"}` | Which stages merge, and into which branch of `[branches]`. Read by the agency probe. |
 | `required_token_scopes` | string list / empty | Scopes the calling token must hold. One it lacks makes `agency.availability` 0. |
+| `hardware_window` | integer / `32` | How many of the latest `hardware_sample` lines of the fit journal the hardware series judges. |
+| `hardware_minimum` | integer / `3` | The fewest samples it will judge; with fewer, `hardware.stability` and `hardware.reliability` stay unknown. |
 
 ```toml
 [estimate]

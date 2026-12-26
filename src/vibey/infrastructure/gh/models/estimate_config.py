@@ -31,6 +31,8 @@ class EstimateConfig:
       hardware -- so it is first by default.
     - `merge_stages` ({develop = "integration", main = "release"}) and
       `required_token_scopes` (empty): what the agency probe asks the forge.
+    - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
+      judges, and the fewest it will judge.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -65,6 +67,9 @@ class EstimateConfig:
     merge_stages: tuple[tuple[str, str], ...] = (("develop", "integration"), ("main", "release"))
     # Scopes the calling token must hold; empty requires none.
     required_token_scopes: tuple[str, ...] = ()
+    # The hardware series: how many journal samples it keeps, and how many it needs to judge.
+    hardware_window: int = 32
+    hardware_minimum: int = 3
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -133,6 +138,12 @@ class EstimateConfig:
         InfrastructureGhConfig._unique_nonempty(
             "estimate.required_token_scopes", self.required_token_scopes
         )
+        for name in ("hardware_window", "hardware_minimum"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"estimate.{name} must be a whole number of at least 1: {value!r}")
+        if self.hardware_minimum > self.hardware_window:
+            raise ValueError("estimate.hardware_minimum must not exceed estimate.hardware_window")
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -193,4 +204,6 @@ class EstimateConfig:
             ),
             merge_stages=tuple((str(stage), role) for stage, role in merge_stages.items()),
             required_token_scopes=tuple(section.get("required_token_scopes", ())),
+            hardware_window=section.get("hardware_window", 32),
+            hardware_minimum=section.get("hardware_minimum", 3),
         )
