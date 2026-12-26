@@ -1,3 +1,15 @@
+{{- if hasKey .Values.surfaces "gitea" }}
+{{- fail "surfaces.gitea was renamed to surfaces.forgejo: the forge surface runs Forgejo (sub-doctrine 8.b). Move these overrides under surfaces.forgejo." }}
+{{- end }}
+{{- /* The forge used to be Gitea, on <fullname>-gitea-data. Helm deletes what the chart
+       stops rendering, so without this an upgrade would delete that volume and the
+       repositories on it. lookup is empty under `helm template` and `helm lint`, so the
+       goldens never see this; a real install or upgrade does. */}}
+{{- $giteaVolume := printf "%s-gitea-data" (include "vibey.fullname" .) }}
+{{- $giteaClaim := lookup "v1" "PersistentVolumeClaim" .Release.Namespace $giteaVolume }}
+{{- if and $giteaClaim (ne (dig "metadata" "annotations" "helm.sh/resource-policy" "" $giteaClaim) "keep") }}
+{{- fail (printf "this upgrade would delete the old Gitea volume %s (the forge now runs Forgejo on its own volume). Back it up, then either keep it with `kubectl annotate pvc %s -n %s helm.sh/resource-policy=keep` or delete it yourself, and run the upgrade again." $giteaVolume $giteaVolume .Release.Namespace) }}
+{{- end }}
 {{- if .Values.surfaces.enabled }}
 {{- $fullName := include "vibey.fullname" . }}
 
@@ -719,41 +731,41 @@ spec:
 {{- end }}
 
 {{- /* -------------------------------------------------------------------------- */}}
-{{- /* 8. Gitea (Forge)                                                           */}}
+{{- /* 8. Forgejo (Forge)                                                         */}}
 {{- /* -------------------------------------------------------------------------- */}}
-{{- if .Values.surfaces.gitea.enabled }}
+{{- if .Values.surfaces.forgejo.enabled }}
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ $fullName }}-gitea
+  name: {{ $fullName }}-forgejo
   labels: {{- include "vibey.labels" . | nindent 4 }}
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 type: Opaque
 stringData:
-  username: {{ .Values.surfaces.gitea.adminUser }}
-  password: {{ .Values.surfaces.gitea.adminPassword }}
+  username: {{ .Values.surfaces.forgejo.adminUser }}
+  password: {{ .Values.surfaces.forgejo.adminPassword }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ $fullName }}-gitea-data
+  name: {{ $fullName }}-forgejo-data
   labels: {{- include "vibey.labels" . | nindent 4 }}
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   accessModes: ["ReadWriteOnce"]
-  {{- if .Values.surfaces.gitea.storage.storageClass }}
-  storageClassName: {{ .Values.surfaces.gitea.storage.storageClass }}
+  {{- if .Values.surfaces.forgejo.storage.storageClass }}
+  storageClassName: {{ .Values.surfaces.forgejo.storage.storageClass }}
   {{- end }}
   resources:
     requests:
-      storage: {{ .Values.surfaces.gitea.storage.size }}
+      storage: {{ .Values.surfaces.forgejo.storage.size }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $fullName }}-gitea
+  name: {{ $fullName }}-forgejo
   labels: {{- include "vibey.labels" . | nindent 4 }}
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   type: ClusterIP
   ports:
@@ -763,19 +775,19 @@ spec:
       protocol: TCP
     - name: ssh
       port: 22
-      targetPort: 2222
+      targetPort: 22
       protocol: TCP
   selector:
     app.kubernetes.io/name: {{ include "vibey.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $fullName }}-gitea
+  name: {{ $fullName }}-forgejo
   labels: {{- include "vibey.labels" . | nindent 4 }}
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   replicas: 1
   strategy:
@@ -784,29 +796,31 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ include "vibey.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/component: gitea
+      app.kubernetes.io/component: forgejo
   template:
     metadata:
       labels: {{- include "vibey.labels" . | nindent 8 }}
-        app.kubernetes.io/component: gitea
+        app.kubernetes.io/component: forgejo
     spec:
       containers:
-        - name: gitea
-          image: {{ include "vibey.image" .Values.surfaces.gitea.image }}
+        - name: forgejo
+          image: {{ include "vibey.image" .Values.surfaces.forgejo.image }}
           env:
             - name: USER_UID
               value: "1000"
             - name: USER_GID
               value: "1000"
-            - name: GITEA__security__INSTALL_LOCK
+            - name: FORGEJO__security__INSTALL_LOCK
               value: "true"
-            - name: GITEA__database__DB_TYPE
+            - name: FORGEJO__database__DB_TYPE
               value: "sqlite3"
-            - name: GITEA__server__HTTP_PORT
+            - name: FORGEJO__server__HTTP_PORT
               value: "3000"
           ports:
-            - containerPort: 3000
-            - containerPort: 2222
+            - name: http
+              containerPort: 3000
+            - name: ssh
+              containerPort: 22
           readinessProbe:
             tcpSocket:
               port: 3000
@@ -817,14 +831,14 @@ spec:
               port: 3000
             initialDelaySeconds: 25
             periodSeconds: 20
-          resources: {{- toYaml .Values.surfaces.gitea.resources | nindent 12 }}
+          resources: {{- toYaml .Values.surfaces.forgejo.resources | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /data
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: {{ $fullName }}-gitea-data
+            claimName: {{ $fullName }}-forgejo-data
 ---
 apiVersion: vibey.dev/v1alpha1
 kind: VibeySurface
@@ -835,7 +849,7 @@ metadata:
 spec:
   surface: forge
   components:
-    - deployment: {{ $fullName }}-gitea
+    - deployment: {{ $fullName }}-forgejo
 ---
 {{- end }}
 

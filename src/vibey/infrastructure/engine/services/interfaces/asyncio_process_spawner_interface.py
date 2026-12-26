@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol, TextIO, runtime_checkable
+
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
 
 
 @runtime_checkable
@@ -20,6 +23,6 @@ class AsyncioProcessSpawnerInterface(Protocol):
         stderr: int | TextIO,
         cwd: Path | None,
         start_new_session: bool,
-    ) -> asyncio.subprocess.Process:
+    ) -> SpawnedProcessInterface:
         """Start `argv` with exactly `env`, never the worker's own."""
         ...

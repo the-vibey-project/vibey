@@ -627,6 +627,8 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
                     isolation=self._isolation,
                     capabilities_file=prepared.document if prepared is not None else None,
                     web=web,
+                    supersede_key=str(job.id),
+                    attempt=job.attempts,
                 ),
                 prepared,
                 ultra=ultra,

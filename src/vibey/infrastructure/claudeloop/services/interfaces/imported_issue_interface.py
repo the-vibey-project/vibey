@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -22,7 +23,12 @@ class ImportedIssueInterface(Protocol):
         ...
 
     @staticmethod
-    def import_github_issue(ref: str) -> ImportedIssueInterface: ...
+    def import_github_issue(
+        ref: str,
+        *,
+        run: Callable[..., Any] | None = ...,
+        fetch_issue: Callable[[str, str, int], dict[str, object]] | None = ...,
+    ) -> ImportedIssueInterface: ...
 
     @staticmethod
     def materialize_issue_attachment(issue: Any, attachments_dir: Path) -> Path: ...
