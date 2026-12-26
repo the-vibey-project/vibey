@@ -2,20 +2,19 @@
 from __future__ import annotations
 
 import re
-import subprocess
-from collections.abc import Callable
 from dataclasses import asdict
-from typing import Any, cast
+from typing import Any
 
 from vibey.infrastructure.gh.models.conversation_config import ConversationConfig
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.evaluation import Evaluation
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.interaction_policy import InteractionPolicy
 from vibey.infrastructure.gh.services.interfaces.conversation_interface import ConversationInterface
-from vibey.infrastructure.gh.services.interfaces.github_state_interface import (
-    GithubStateInterface,
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
     InteractionPolicyInterface,
@@ -307,26 +306,17 @@ class Conversation(ConversationInterface):
         return document
 
     @staticmethod
-    def fetch_subject(
-        number: int, *, github: type[GithubStateInterface] = GithubState
-    ) -> dict[str, Any]:
-        """One issue or pull request, with its thread. `gh issue view` serves both.
-
-        It does not say which it served except through `url`, which is why `url` is requested:
-        `ConversationThread.is_pull_request` reads the answer from it.
-        """
-        return cast(
-            dict[str, Any],
-            github.gh_json(
-                "issue",
-                "view",
-                str(number),
-                "--repo",
-                github.repository(),
-                "--json",
-                "number,title,body,state,author,labels,comments,url",
-            ),
-        )
+    def fetch_subject(number: int, *, forge: ForgeAdapterInterface | None = None) -> dict[str, Any]:
+        """One issue or pull request, with its thread and the forge's `isPullRequest` flag."""
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        forge = ForgeSelector().resolve(forge)
+        name, problem = forge.repository_name()
+        if problem:
+            raise RuntimeError(problem)
+        facts, problem = forge.for_repository(name).subject_facts(number)
+        if facts is None or problem:
+            raise RuntimeError(problem)
+        return facts
 
     @staticmethod
     def updated_state(subject: dict[str, Any], payload: dict[str, Any]) -> ConversationState:
@@ -340,49 +330,35 @@ class Conversation(ConversationInterface):
         state.history.append({"kind": "response", **payload})
         return state
 
-    @classmethod
+    @staticmethod
     def record(
-        cls,
-        number: int,
-        payload: dict[str, Any],
-        *,
-        github: type[GithubStateInterface] = GithubState,
+        number: int, payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = None
     ) -> ConversationState:
-        subject = cls.fetch_subject(number)
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        forge = ForgeSelector().resolve(forge)
+        subject = Conversation.fetch_subject(number, forge=forge)
         state = Conversation.updated_state(subject, payload)
         summary = str(payload.get("summary") or f"Responded on #{number}.")
-        github.upsert_comment(
+        GithubState.upsert_comment(
             number,
             Conversation.state_body(state, summary),
             list(subject.get("comments") or []),
             Conversation._STATE_RE,
             subject="issue",
             error="could not persist conversation state",
+            forge=forge,
         )
         return state
 
     @staticmethod
     def reply(
-        number: int,
-        body: str,
-        cfg: GhConfig,
-        *,
-        process: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
     ) -> bool:
         """Post the answer. A trusted step does this; the agent is never given the tool."""
-        run = (process or subprocess.run)(
-            [
-                "gh",
-                "issue",
-                "comment",
-                str(number),
-                "--repo",
-                GithubState.repository(),
-                "--body",
-                body,
-            ],
-            cwd=cfg.root,
-            capture_output=True,
-            check=False,
-        )
-        return run.returncode == 0
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        forge = ForgeSelector().resolve(forge, cfg)
+        name, problem = forge.repository_name()
+        if problem:
+            return False
+        ok, _ = forge.for_repository(name).comment_on_issue(number, body)
+        return ok
