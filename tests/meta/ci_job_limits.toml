@@ -77,6 +77,12 @@ basis = "measured"
 timeout_minutes = 30
 basis = "unmeasured"
 
+[jobs.linux-platform]
+# The suite on a pinned Ubuntu 26.04 runner, and the runner image build (#1116). No measurement
+# yet: 30 is the floor for a full-suite job.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.postgres-compatibility]
 # n=12 p90=1.5 max=1.6, slowest cell: "PostgreSQL 18 compatibility" (5 cells). Test-suite floor 15.
 timeout_minutes = 15
@@ -100,6 +106,17 @@ basis = "kept"
 # n=12 p90=0.2 max=0.2, slowest cell: "Helm chart lint and golden render". 2 x p90 < 10.
 timeout_minutes = 10
 basis = "measured"
+
+[jobs.installer-smoke-arch]
+# unmeasured until its first run (#501): a pacman upgrade, a checkout, `uv sync` and two
+# read-only commands. Revisit with the first runs.
+timeout_minutes = 15
+basis = "unmeasured"
+
+[jobs.installer-smoke-macos]
+# unmeasured until its first run (#501): the same without the pacman upgrade.
+timeout_minutes = 15
+basis = "unmeasured"
 
 [jobs.cluster-smoke]
 # n=12 p90=11.3 max=11.4, slowest cell: "Helm install on minikube". p90 is below 22: the

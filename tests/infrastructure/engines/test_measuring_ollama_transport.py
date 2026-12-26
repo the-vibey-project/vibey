@@ -154,11 +154,15 @@ def test_the_transport_satisfies_its_interfaces() -> None:
 
 def test_every_cli_ollama_client_is_measured() -> None:
     tree = ast.parse(Path(inspect.getfile(Main)).read_text(encoding="utf-8"))
-    transports = [
-        [ast.unparse(k.value) for k in node.keywords if k.arg == "transport"]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and ast.unparse(node.func) == "OllamaChatClient.from_environment"
-    ]
 
-    assert transports == [["Main._ollama_transport(resources)"]] * 2
+    def transports_of(called: str) -> list[str]:
+        return sorted(
+            ",".join(ast.unparse(k.value) for k in node.keywords if k.arg == "transport")
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == called
+        )
+
+    measured = "Main._ollama_transport(resources)"
+    # DESIGN's two clients, and `_visual_provider`'s own, which takes its caller's.
+    assert transports_of("OllamaChatClient.from_environment") == [measured, measured, "transport"]
+    assert transports_of("Main._visual_provider") == [measured, measured]
