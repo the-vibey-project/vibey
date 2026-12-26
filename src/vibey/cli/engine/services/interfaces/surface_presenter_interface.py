@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from vibey.infrastructure.engine.models.surface_dead_letter_record import (
         SurfaceDeadLetterRecord,
@@ -27,4 +27,16 @@ class SurfacePresenterInterface(Protocol):
 
     def dead_letters_json(self, records: Sequence[SurfaceDeadLetterRecord]) -> str:
         """One JSON document holding every column of every row."""
+        ...
+
+    def ping_line(
+        self, surface: str, answer: Mapping[str, object] | None, error: str | None
+    ) -> str:
+        """One lane's answer, or why there is none, on one line."""
+        ...
+
+    def ping_json(
+        self, results: Sequence[tuple[str, Mapping[str, object] | None, str | None]]
+    ) -> str:
+        """One JSON document, `{"<surface>": {"ok": bool, ...}}`."""
         ...
