@@ -980,6 +980,25 @@ class Cli(CliInterface):
         )
 
     @staticmethod
+    def _release_surface_check(args: argparse.Namespace) -> int:
+        """Exit 0 when the site is complete, 1 when it is not, 2 when nothing was asked."""
+        from vibey.infrastructure.gh.services.release_surface_check import ReleaseSurfaceCheck
+
+        prefix = "vibey-gh release-surface-check:"
+        if not (args.paper or args.book):
+            print(f"{prefix} pass --paper, --book or both", file=sys.stderr)
+            return 2
+        problems = ReleaseSurfaceCheck().problems(
+            Path(args.site_dir), paper=args.paper, book=args.book
+        )
+        for problem in problems:
+            print(f"{prefix} {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"{prefix} the release surfaces are complete")
+        return 0
+
+    @staticmethod
     def _forge_state(args: argparse.Namespace) -> int:
         """Read one object's state back out of a snapshot, as of a moment (#1574); read-only.
 
@@ -2722,6 +2741,15 @@ class Cli(CliInterface):
         )
         fq.add_argument("--native-id", help="the object's native id, as the record holds it")
         fq.set_defaults(func=Cli._forge_state)
+
+        rs = sub.add_parser(
+            "release-surface-check",
+            help="fail unless a built channel site holds one paper and one book (#1599)",
+        )
+        rs.add_argument("--site-dir", required=True, help="the built channel site")
+        rs.add_argument("--paper", action="store_true", help="this project publishes a paper")
+        rs.add_argument("--book", action="store_true", help="this project publishes a book")
+        rs.set_defaults(func=Cli._release_surface_check)
 
         ci_ = sub.add_parser(
             "corpus-index",
