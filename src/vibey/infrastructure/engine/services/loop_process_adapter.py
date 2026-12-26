@@ -48,16 +48,28 @@ from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.infrastructure.engine.models.process_error import ProcessError
+from vibey.infrastructure.engine.services.asyncio_process_spawner import AsyncioProcessSpawner
 from vibey.infrastructure.engine.services.child_environment import ChildEnvironment
 from vibey.infrastructure.engine.services.classify_support import ClassifySupport
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.engine_process_launcher import EngineProcessLauncher
 from vibey.infrastructure.engine.services.events_tail import EventsTail
+from vibey.infrastructure.engine.services.executable_locator import ExecutableLocator
+from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
+    AsyncioProcessSpawnerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.engine_environment_policy_interface import (
     EngineEnvironmentPolicyInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface import (
     EngineLauncherInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.engine_process_launcher_interface import (
+    EngineProcessLauncherInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
+    ExecutableLocatorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.loop_process_adapter_interface import (
     LoopProcessAdapterInterface,
@@ -215,6 +227,14 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
     launcher: EngineLauncherInterface | None = field(default=None, compare=False, repr=False)
     """At `container` isolation, runs each session in a container (`EngineContainerLauncher`)
     instead of on the host. None, the default, is worktree isolation: the process runs here."""
+    spawner: AsyncioProcessSpawnerInterface = field(
+        default_factory=AsyncioProcessSpawner, compare=False, repr=False
+    )
+    """What starts a process of this engine."""
+    locator: ExecutableLocatorInterface = field(
+        default_factory=ExecutableLocator, compare=False, repr=False
+    )
+    """Where a program is on this machine."""
     _reaper: ProcessReaperInterface = field(init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -275,11 +295,17 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         """The environment every process of this engine starts with: the probes and
         the session alike, built by the engine's environment policy. A session's own
         overlay (its web access) is laid over last, and only on the run itself."""
-        return self.environment.environment(
+        return self._process_launcher().environment(session)
+
+    def _process_launcher(self) -> EngineProcessLauncherInterface:
+        return EngineProcessLauncher(
             self.descriptor,
-            overlay={**self.env_overlay, **(session or {})},
+            environment=self.environment,
+            env_overlay=self.env_overlay,
             python_env=self.python_env,
-        ).build()
+            spawner=self.spawner,
+            locator=self.locator,
+        )
 
     async def _spawn(
         self,
@@ -290,7 +316,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         start_new_session: bool = False,
         session: Mapping[str, str] | None = None,
     ) -> asyncio.subprocess.Process:
-        """`asyncio.create_subprocess_exec` with the engine's allow-listed environment.
+        """Start a process with the engine's allow-listed environment.
 
         There is no way to pass another environment, and no way to inherit the
         worker's: a spawn that could would be the one that leaks it. `session` is the
@@ -298,13 +324,13 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         `start_new_session=True` makes the child lead a process group of its own, which
         `_communicate`'s kill needs to reach everything the child started.
         """
-        return await asyncio.create_subprocess_exec(
+        return await self._process_launcher().spawn(
             *argv,
             stdout=stdout,
             stderr=stderr,
             cwd=cwd,
-            env=self._engine_environment(session),
             start_new_session=start_new_session,
+            session=session,
         )
 
     async def _communicate(
@@ -341,7 +367,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         do real auth/network work and stay async.
         """
         binary = self.descriptor.binary
-        binary_path = shutil.which(binary)
+        binary_path = self.locator.which(binary)
         if binary_path is None:
             return None
         if binary_path in LoopProcessAdapter._help_text_cache:
@@ -415,7 +441,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
                 env=self._engine_environment(),
             )
             proc = await self._spawn(
-                shutil.which(wrapped[0]) or wrapped[0],
+                self.locator.which(wrapped[0]) or wrapped[0],
                 *wrapped[1:],
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
@@ -431,7 +457,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
 
     async def preflight(self) -> PreflightResult:
         """Check if binary exists and auth is OK (via `doctor`)."""
-        binary_path = shutil.which(self.descriptor.binary)
+        binary_path = self.locator.which(self.descriptor.binary)
         if self._probes_in_container:
             # The binary is in the image, not on this host.
             binary_path = binary_path or self.descriptor.binary
@@ -528,9 +554,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         # bundled entrypoint runnable without reintroducing the venv into the
         # child's PATH; separately installed engines continue to work the same
         # way.
-        binary_path = shutil.which(argv[0])
-        if binary_path is not None:
-            argv = (binary_path, *argv[1:])
+        argv = self._process_launcher().resolve(argv)
 
         # Spawn the process. Output goes to bounded-lifetime files rather than pipes:
         # pipes can deadlock a long-running engine when nobody drains them, while
