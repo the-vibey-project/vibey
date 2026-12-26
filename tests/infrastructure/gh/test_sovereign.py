@@ -738,3 +738,17 @@ def test_a_toml_block_overrides_the_heartbeat_defaults(tmp_path):
     fallback = InfrastructureGhConfig.load_config(tmp_path).pr_automation.fallback
     assert fallback.heartbeat_ref == "refs/vibey/pulse"
     assert fallback.heartbeat_max_age_minutes == 60
+
+
+def test_the_heartbeat_git_seam_runs_git_over_the_given_runner():
+    calls: list[tuple[tuple[str, ...], str | None, bool]] = []
+
+    def run(*argv: str, cwd: str | None, stderr: bool) -> tuple[int, str]:
+        calls.append((argv, cwd, stderr))
+        return 0, "said"
+
+    seam = Sovereign._git_over(run, "/clone")
+
+    assert seam is not None and seam("status", stderr=True) == (0, "said")
+    assert calls == [(("git", "status"), "/clone", True)]
+    assert Sovereign._git_over(None, "/clone") is None

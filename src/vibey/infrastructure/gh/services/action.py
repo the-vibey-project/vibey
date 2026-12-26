@@ -32,6 +32,9 @@ from vibey.infrastructure.gh.services.interfaces.action_interface import ActionI
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.review_contract_interface import (
+    ReviewContractInterface,
+)
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 
@@ -312,7 +315,7 @@ class Action(ActionInterface):
         cfg: GhConfig,
         *,
         fallback_pin: FallbackPin | None = None,
-        contract: ReviewContract | None = None,
+        contract: ReviewContractInterface | None = None,
     ) -> str:
         """`source` with this repository's values substituted in.
 

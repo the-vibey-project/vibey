@@ -12,7 +12,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.conversation_state import ConversationState
     from vibey.infrastructure.gh.models.evaluation import Evaluation
     from vibey.infrastructure.gh.models.gh_config import GhConfig
-    from vibey.infrastructure.gh.services.github_state import GithubState
+    from vibey.infrastructure.gh.services.interfaces.github_state_interface import (
+        GithubStateInterface,
+    )
 
 
 @runtime_checkable
@@ -67,7 +69,7 @@ class ConversationInterface(Protocol):
         ...
 
     @staticmethod
-    def fetch_subject(number: int, *, github: type[GithubState] = ...) -> dict[str, Any]:
+    def fetch_subject(number: int, *, github: type[GithubStateInterface] = ...) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both."""
         ...
 
@@ -76,7 +78,7 @@ class ConversationInterface(Protocol):
 
     @classmethod
     def record(
-        cls, number: int, payload: dict[str, Any], *, github: type[GithubState] = ...
+        cls, number: int, payload: dict[str, Any], *, github: type[GithubStateInterface] = ...
     ) -> ConversationState: ...
 
     @staticmethod

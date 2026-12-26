@@ -14,6 +14,9 @@ from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.conversation_interface import ConversationInterface
+from vibey.infrastructure.gh.services.interfaces.github_state_interface import (
+    GithubStateInterface,
+)
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 
 
@@ -319,7 +322,9 @@ class Conversation(ConversationInterface):
         return document
 
     @staticmethod
-    def fetch_subject(number: int, *, github: type[GithubState] = GithubState) -> dict[str, Any]:
+    def fetch_subject(
+        number: int, *, github: type[GithubStateInterface] = GithubState
+    ) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both.
 
         It does not say which it served except through `url`, which is why `url` is requested:
@@ -352,7 +357,11 @@ class Conversation(ConversationInterface):
 
     @classmethod
     def record(
-        cls, number: int, payload: dict[str, Any], *, github: type[GithubState] = GithubState
+        cls,
+        number: int,
+        payload: dict[str, Any],
+        *,
+        github: type[GithubStateInterface] = GithubState,
     ) -> ConversationState:
         subject = cls.fetch_subject(number)
         state = Conversation.updated_state(subject, payload)

@@ -13,7 +13,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
         ForgeAdapterInterface,
     )
-    from vibey.infrastructure.gh.services.review_contract import ReviewContract
+    from vibey.infrastructure.gh.services.interfaces.review_contract_interface import (
+        ReviewContractInterface,
+    )
 
 
 @runtime_checkable
@@ -41,7 +43,7 @@ class ActionInterface(Protocol):
         cfg: GhConfig,
         *,
         fallback_pin: FallbackPin | None = ...,
-        contract: ReviewContract | None = ...,
+        contract: ReviewContractInterface | None = ...,
     ) -> str:
         """`source` with this repository's values substituted in."""
         ...

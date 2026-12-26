@@ -6,6 +6,9 @@ import subprocess
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.realign_interface import RealignInterface
+from vibey.infrastructure.gh.services.interfaces.reconcile_interface import (
+    ReconcileInterface,
+)
 from vibey.infrastructure.gh.services.reconcile import Reconcile
 
 
@@ -31,7 +34,7 @@ class Realign(RealignInterface):
 
     @classmethod
     def realign(
-        cls, cfg: GhConfig | None = None, *, reconciler: type[Reconcile] | None = None
+        cls, cfg: GhConfig | None = None, *, reconciler: type[ReconcileInterface] | None = None
     ) -> tuple[bool, str]:
         """(changed, message). Raises nothing; the caller decides whether a refusal is fatal."""
         cfg = cfg or InfrastructureGhConfig.load_config()
