@@ -13,10 +13,14 @@ from vibey.infrastructure.engine.repositories.interfaces.ledger_search_compiler_
 
 
 class LedgerSearchCompiler(LedgerSearchCompilerInterface):
-    """Turns a `LedgerQuery` into one statement over the `event` table."""
+    """Turns a `LedgerQuery` into one statement over the `event` table.
+
+    A `project_id` of None is every project the deployment holds. `seq` is not a global
+    order, so that form orders by time, then project, then `seq`.
+    """
 
     def compile(
-        self, project_id: UUID, query: LedgerQueryInterface, *, fetch: int
+        self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int
     ) -> SearchStatement:
         from vibey.infrastructure.engine.repositories.ledger_search_repository import (
             LedgerSearchRepository,
@@ -30,7 +34,12 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
             args.append(value)
             return f"${len(args)}"
 
-        where = [f"project_id = {bind(project_id)}"]
+        where: list[str] = []
+        order = "seq DESC"
+        if project_id is None:
+            order = "produced_at DESC, project_id ASC, seq DESC"
+        else:
+            where.append(f"project_id = {bind(project_id)}")
         if query.event_id is not None:
             where.append(f"event_id = {bind(query.event_id)}")
         if query.digest is not None:
@@ -51,11 +60,8 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
             )
         # B608 below: only fixed clause text and $n placeholders are joined here,
         # every value is in `args`. Bandit cannot see that from the string shape.
-        sql = (
-            "SELECT * FROM event WHERE "  # nosec B608
-            + " AND ".join(where)
-            + f" ORDER BY seq DESC LIMIT {bind(fetch)}"
-        )
+        clause = f" WHERE {' AND '.join(where)}" if where else ""
+        sql = f"SELECT * FROM event{clause} ORDER BY {order} LIMIT {bind(fetch)}"  # nosec B608
         return SearchStatement(sql=sql, args=tuple(args))
 
     @staticmethod
