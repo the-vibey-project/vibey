@@ -27,6 +27,7 @@ from vibey.infrastructure.gh.services.branch_tracer import BranchTracer
 from vibey.infrastructure.gh.services.changelog import Changelog
 from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
+from vibey.infrastructure.gh.services.command_meter import CommandMeter
 from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
@@ -3326,4 +3327,7 @@ class Cli(CliInterface):
             adapter.set_defaults(func=Cli._surface)
 
         args = parser.parse_args(argv)
+        if args.cmd in CommandMeter.MEASURED_COMMANDS:
+            meter = CommandMeter.for_repository(InfrastructureGhConfig.load_config())
+            return meter.run(args.cmd, getattr(args, "action", None), lambda: int(args.func(args)))
         return int(args.func(args))

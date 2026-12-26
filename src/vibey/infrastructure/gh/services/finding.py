@@ -136,6 +136,8 @@ class Finding(FindingInterface):
         # loader and `vibey.infrastructure.gh.feasibility` validate what is inside it, loudly.
         "estimate": _fields(EstimateConfig),
         "local_models": _fields(LocalModelsConfig),
+        # Its one key loads onto `GhConfig.measurement_log`.
+        "measure": {"log"},
         "gates": set(GateLadderService.KEYS),
         # free-form: per-branch tables validated by their own machinery
         "rulesets": None,
