@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -203,7 +203,7 @@ when there is no error. `--traceback` is on those two commands only.
 Every other command is not guarded: `connect`, `doctor`, `install`, `status`, `watch`,
 `recover`, `operator`, `migrate`, `sabbath`, `explain`, `mcp`, `acp`, `search`, `fetch`,
 `serve`, `inputs add` and `inputs list`, every `deploy` subcommand, `ledger search`, `ledger
-export`, `ledger site` and `ledger show`, every `hub`, `supervisor`, `driver`, `state` and
+export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
 `searxng` subcommand, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
 `skills`, `snapshots`). Their own checks exit with the codes their sections give; any other
 error surfaces as a Python traceback and exit 1. For example, with `VIBEY_PG_URL` unset,
@@ -2916,6 +2916,27 @@ API-key variables set (gptossloop and qwenloop take none). With neither, nothing
 required: the check passes and reports which engines in the worker's default
 pool have a key, so a default install says plainly when no engine-driven job
 can run. `--engines` and `--provider` without `--cluster` exit 2.
+
+## `vibey measure`
+
+What was measured about vibey (sub-doctrine 8.g), read back with its evidence.
+
+| Command | Effect |
+|---|---|
+| `measure show [--kind KIND] [--name NAME] [--project ID] [--limit N] [--json]` | Print recorded measurements, newest first, from the fleet ledger and, with `--project`, that project's ledger. |
+| `measure ingest [--log PATH]...` | Forward measurement logs into the ledger, each record once. |
+
+`show` starts with four lines: the object (the kind and name asked for), the source (which
+ledgers), the cutoff (when the newest shown measurement ended, and when it was read) and the
+state. The state is `measured (n shown)`, with the number of unreadable records and whether
+`--limit` cut older ones, or `unknown (no measurement recorded)`. `--kind` is one of `loop`,
+`lane`, `queue`, `surface`, `test_run` or `model`; any other exits 2. A filtered read looks at
+the newest 10000 records of each ledger and says so when there are older ones it did not read.
+`--limit` defaults to 20.
+
+`ingest` with no `--log` reads the `[measure] logs` and the test harness's
+`measurements.jsonl`, when it exists. A missing log prints `no log`. It exits 1 when a log
+could not be read, was rewritten since it was last ingested, or held a record nothing could read.
 
 ## `vibey migrate`
 

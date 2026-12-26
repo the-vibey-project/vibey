@@ -83,6 +83,7 @@ from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
+from vibey.cli.engine.services.measure_support import MeasureSupport
 from vibey.cli.engine.services.models import Models
 from vibey.cli.engine.services.projects import Projects
 from vibey.cli.engine.services.queue_support import QueueSupport
@@ -220,6 +221,14 @@ class Main(MainInterface):
     ledger_app.command("export")(LedgerPublicationSupport.ledger_export)
 
     ledger_app.command("site")(LedgerPublicationSupport.ledger_site)
+
+    measure_app = typer.Typer(name="measure", invoke_without_command=True)
+
+    app.add_typer(measure_app, name="measure")
+
+    measure_app.command("show")(MeasureSupport.measure_show)
+
+    measure_app.command("ingest")(MeasureSupport.measure_ingest)
 
     app.add_typer(QueueSupport.queue_app, name="queue")
 
