@@ -19,3 +19,7 @@ class LaneCapacityTuningInterface(Protocol):
         """Up by a step while p95 latency is under target, halved when over, unchanged (but
         clamped to the band) without enough samples."""
         ...
+
+    def p95(self, read_latencies: Sequence[float]) -> float | None:
+        """The percentile the rule decides on, or None with no usable sample."""
+        ...

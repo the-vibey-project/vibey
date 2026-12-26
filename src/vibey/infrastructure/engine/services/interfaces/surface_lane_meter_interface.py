@@ -35,3 +35,7 @@ class SurfaceLaneMeterInterface(Protocol):
     ) -> Mapping[str, object]:
         """Log the interval's measurements with each queue's state, then start the next."""
         ...
+
+    def take_read_latencies(self) -> tuple[float, ...]:
+        """The read service times, in seconds, seen since the last call."""
+        ...

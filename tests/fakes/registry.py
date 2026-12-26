@@ -36,7 +36,6 @@ from tests.fakes.design import (
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
-    FixedEvidenceWeights,
     RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
@@ -208,9 +207,6 @@ from vibey.application.engine.services.interfaces.engine_health_repository_inter
 )
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
     EngineProviderInterface,
-)
-from vibey.application.engine.services.interfaces.evidence_weights_deriver_interface import (
-    EvidenceWeightsDeriverInterface,
 )
 from vibey.application.engine.services.interfaces.failover_event_store_interface import (
     FailoverEventStoreInterface,
@@ -828,7 +824,6 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=RotationCursorRepositoryInterface, build=FakeRotationCursorRepository),
     FakeRegistration(port=PostgresLedgerRepositoryInterface, build=InMemoryLedgerRepository),
     FakeRegistration(port=LedgerReaderInterface, build=InMemoryLedgerRepository),
-    FakeRegistration(port=EvidenceWeightsDeriverInterface, build=FixedEvidenceWeights),
     FakeRegistration(port=HandoffStoreInterface, build=InMemoryHandoffStore),
     FakeRegistration(
         port=LedgerSearchInterface,

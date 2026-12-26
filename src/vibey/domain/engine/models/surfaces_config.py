@@ -31,5 +31,6 @@ class SurfacesConfig:
     reconcile_interval_seconds: int = 30
     dead_drain_batch: int = 100
     standby_poll_seconds: int = 5
+    lane_retune_seconds: int = 60
     drain_grace_seconds: int = 30
     cache: SurfaceCacheLaneConfig = field(default_factory=SurfaceCacheLaneConfig)

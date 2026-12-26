@@ -44,6 +44,7 @@ class SurfaceLaneMeter(SurfaceLaneMeterInterface):
         logger: LoggerInterface,
         clock: ClockInterface,
         latency: LatencyRecorderInterface | None = None,
+        reads: frozenset[str] = frozenset(),
     ) -> None:
         self._surface = surface
         self._instance = instance
@@ -51,6 +52,9 @@ class SurfaceLaneMeter(SurfaceLaneMeterInterface):
         self._clock = clock
         self._latency = latency or LatencyRecorder()
         self._elapsed = ElapsedMilliseconds()
+        # The operations that are reads, and their service times not yet taken for retuning.
+        self._reads = reads
+        self._read_seconds: list[float] = []
         self._reset()
 
     def observe(self, request: SurfaceRequest, outcome: OperationOutcome) -> None:
@@ -72,11 +76,18 @@ class SurfaceLaneMeter(SurfaceLaneMeterInterface):
             self._waits.append(wait_ms)
         if service_ms is not None:
             self._services.append(service_ms)
+            if request.operation in self._reads:
+                self._read_seconds.append(service_ms / 1000)
             self._latency.record(
                 f"surface.{self._surface.value}.{request.operation}",
                 service_ms / 1000,
                 error=outcome.status not in (ReplyStatus.OK, ReplyStatus.NOT_FOUND),
             )
+
+    def take_read_latencies(self) -> tuple[float, ...]:
+        """The read service times, in seconds, seen since the last call."""
+        taken, self._read_seconds = tuple(self._read_seconds), []
+        return taken
 
     def observe_malformed(self) -> None:
         self._malformed += 1

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from datetime import timedelta
+from uuid import UUID, uuid4
 
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.observability import LogLine, RecordingLogger
@@ -17,10 +18,12 @@ from tests.fakes.surface_records import (
 )
 from tests.fakes.system import FakeClock
 from vibey.domain.engine.contracts.surface_request import SurfaceRequest
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.reply_status import ReplyStatus
 from vibey.domain.engine.models.surface_caller import SurfaceCaller
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.services.lane_capacity_tuning import LaneCapacityTuning
 from vibey.domain.engine.services.surface_protocol_codec import SurfaceProtocolCodec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.models.amqp_properties import AmqpProperties
@@ -31,6 +34,7 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.surface_lane_host_interface import (
     SurfaceLaneHostInterface,
 )
+from vibey.infrastructure.engine.services.lane_capacity_recorder import LaneCapacityRecorder
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
     SurfaceDeadLetterReconciler,
@@ -95,6 +99,49 @@ async def until(condition: Callable[[], object]) -> None:
             await asyncio.sleep(0)
 
 
+class _Fleet:
+    def __init__(self, project_id: UUID) -> None:
+        self._project_id = project_id
+
+    async def ensure(self) -> UUID:
+        return self._project_id
+
+
+class Prefetches(InMemoryAmqpClient):
+    """The broker, noting the prefetch of each consumer it starts."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked: list[tuple[str, int]] = []
+
+    async def consume(self, queue: str, *, prefetch: int, handler: object) -> str:
+        self.asked.append((queue, prefetch))
+        return await super().consume(queue, prefetch=prefetch, handler=handler)  # type: ignore[arg-type]
+
+
+def measure_reads(lane: Lane, seconds: float, count: int = 50) -> None:
+    for n in range(count):
+        started = lane.clock.now()
+        request = SurfaceRequest(
+            request_id=f"r{n}",
+            op_id=f"r{n}",
+            surface=lane.surface,
+            operation="get_ticket_status",
+            args={},
+            requested_at=started,
+            start_by=started + timedelta(seconds=30),
+            caller=SurfaceCaller(process="test"),
+        )
+        lane.meter.observe(
+            request,
+            OperationOutcome(
+                ReplyStatus.OK,
+                started_at=started,
+                finished_at=started + timedelta(seconds=seconds),
+            ),
+        )
+
+
 class Lane:
     def __init__(
         self,
@@ -106,6 +153,7 @@ class Lane:
         executor: Blocking | None = None,
         reconciler: object = None,
         instance: str = "one",
+        tuned: bool = False,
         **settings: int,
     ) -> None:
         self.surface = surface
@@ -123,12 +171,16 @@ class Lane:
             logger=self.logger,
         )
         meter = SurfaceLaneMeter(
+            reads=frozenset({"get_ticket_status"}),
             surface=surface,
             instance=instance,
             logger=self.logger,
             clock=self.clock,
             latency=RecordingLatencyRecorder(),
         )
+        self.meter = meter
+        self.fleet_ledger = InMemoryLedgerRepository(None)
+        self.fleet = uuid4()
         dispatcher = SurfaceRequestDispatcher(
             surface=surface,
             client=self.client,
@@ -172,6 +224,12 @@ class Lane:
             backend="InMemoryTracker",
             instance=instance,
             sleep=self.ticker,
+            capacity=LaneCapacityTuning() if tuned else None,
+            capacity_recorder=(
+                LaneCapacityRecorder(self.fleet_ledger, _Fleet(self.fleet), clock=self.clock)
+                if tuned
+                else None
+            ),
         )
 
     async def start(self) -> asyncio.Task[int]:
@@ -467,3 +525,81 @@ async def test_a_failing_measurement_does_not_stop_the_lane() -> None:
 
 def test_host_satisfies_its_interface() -> None:
     assert isinstance(Lane().host, SurfaceLaneHostInterface)
+
+
+async def _changes(lane: Lane) -> list[dict[str, object]]:
+    events = await lane.fleet_ledger.all_for_project(lane.fleet)
+    return [dict(e.payload) for e in events if e.kind is EventKind.LANE_CAPACITY_CHANGED]
+
+
+async def _retuned(lane: Lane, count: int) -> None:
+    """Let one retune period pass and wait until the lane is waiting on the next."""
+    period = lane.settings.lane_retune_seconds
+    await lane.ticker.tick(period)
+    await until(lambda: sum(s == period for s, _ in lane.ticker.waiting) > count)
+
+
+async def test_read_capacity_rises_under_target_and_halves_over_it() -> None:
+    client = Prefetches()
+    lane = Lane(client=client, tuned=True)
+    running = await lane.start()
+    read, write = NAMES.read_queue(lane.surface), NAMES.write_queue(lane.surface)
+
+    measure_reads(lane, 0.010)
+    await _retuned(lane, 1)
+    measure_reads(lane, 0.010)
+    await _retuned(lane, 2)
+    measure_reads(lane, 0.200)
+    await _retuned(lane, 3)
+
+    assert [p for q, p in client.asked if q == read] == [64, 72, 80, 40]
+    assert [p for q, p in client.asked if q == write] == [1]
+    assert await lane.consumers() == (1, 1)
+    assert await _changes(lane) == [
+        {"surface": "tracker", "from": 64, "to": 72, "p95_seconds": 0.01, "samples": 50},
+        {"surface": "tracker", "from": 72, "to": 80, "p95_seconds": 0.01, "samples": 50},
+        {"surface": "tracker", "from": 80, "to": 40, "p95_seconds": 0.2, "samples": 50},
+    ]
+    lane.stop.set()
+    assert await running == 0
+    assert await lane.consumers() == (0, 0)
+
+
+async def test_too_few_reads_change_nothing() -> None:
+    client = Prefetches()
+    lane = Lane(client=client, tuned=True)
+    running = await lane.start()
+
+    measure_reads(lane, 0.010, count=49)
+    await _retuned(lane, 1)
+
+    assert len(client.asked) == 2 and await _changes(lane) == []
+    lane.stop.set()
+    assert await running == 0
+
+
+async def test_a_retune_that_cannot_be_ledgered_is_logged_and_the_lane_serves_on() -> None:
+    lane = Lane(tuned=True)
+    running = await lane.start()
+    lane.fleet_ledger.fail_next_append(RuntimeError("down"))
+
+    measure_reads(lane, 0.010)
+    await _retuned(lane, 1)
+
+    (failed,) = lane.lines("surface.lane.retune_failed")
+    assert failed.fields["error"] == "RuntimeError"
+    assert await lane.consumers() == (1, 1)
+    lane.stop.set()
+    assert await running == 0
+
+
+async def test_no_tuner_keeps_the_fixed_prefetch() -> None:
+    client = Prefetches()
+    lane = Lane(client=client)
+    running = await lane.start()
+    measure_reads(lane, 0.010)
+
+    assert not any(s == lane.settings.lane_retune_seconds for s, _ in lane.ticker.waiting)
+    assert [p for _, p in client.asked] == [1, 64]
+    lane.stop.set()
+    assert await running == 0

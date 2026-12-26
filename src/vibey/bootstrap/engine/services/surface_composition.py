@@ -21,13 +21,16 @@ from vibey.domain.engine.models.surface_transport_not_configured import (
     SurfaceTransportNotConfigured,
 )
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.services.lane_capacity_tuning import LaneCapacityTuning
 from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
 from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
 from vibey.infrastructure.bootstrap.services.amqp_leases import AmqpLeases
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.services.cache_lane_handler import CacheLaneHandler
 from vibey.infrastructure.engine.services.direct_surface_factory import DirectSurfaceFactory
+from vibey.infrastructure.engine.services.lane_capacity_recorder import LaneCapacityRecorder
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
@@ -180,7 +183,13 @@ class SurfaceComposition(SurfaceCompositionInterface):
             logger=self._logger,
         )
         meter = SurfaceLaneMeter(
-            surface=surface, instance=instance, logger=self._logger, clock=self._clock
+            surface=surface,
+            instance=instance,
+            logger=self._logger,
+            clock=self._clock,
+            reads=frozenset(
+                spec.operation for spec in self._catalogue.for_surface(surface) if spec.is_read
+            ),
         )
         return SurfaceLaneHost(
             surface=surface,
@@ -220,6 +229,12 @@ class SurfaceComposition(SurfaceCompositionInterface):
             backend=backend,
             instance=instance,
             cache=cache,
+            capacity=LaneCapacityTuning(),
+            capacity_recorder=LaneCapacityRecorder(
+                resources.ledger,
+                FleetLedgerProject(resources.orm, project_id=resources.measure.fleet_project_id),
+                clock=self._clock,
+            ),
         )
 
     def requeuer(self, resources: SurfaceLaneResourcesInterface) -> SurfaceRequeuer:
