@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The seam a test uses to hand the CLI another composition (#415)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -8,11 +9,26 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
+from tests.fakes.cli import (
+    FakePostgresLocalService,
+    FakeSigtermLatch,
+    InstantSleep,
+    RecordingOperatorRunner,
+    RecordingTuiApp,
+)
+from tests.fakes.process import FakeExecutableLocator, ScriptedSyncCommandRunner
 from vibey.cli.engine.controllers.main import Main
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.cli_composition_interface import (
     CliCompositionInterface,
 )
+from vibey.cli.engine.services.sigterm_latch import SigtermLatch
+from vibey.infrastructure.engine.controllers.handlers import Handlers
+from vibey.infrastructure.engine.services.executable_locator import ExecutableLocator
+from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
+from vibey.infrastructure.engine.services.sync_command_runner import SyncCommandRunner
+from vibey.tui.engine.services.vibey_dashboard_app import VibeyDashboardApp
+from vibey.tui.engine.services.vibey_replay_app import VibeyReplayApp
 
 
 class _Opened(Exception):
@@ -87,3 +103,47 @@ def test_the_real_app_opens_the_composition_it_was_given(argv: list[str]) -> Non
     result = CliRunner().invoke(Main.app, argv, obj=CliComposition(open_app=spy.open_app))
 
     assert spy.opened == 1, result.output
+
+
+def test_every_collaborator_defaults_to_production() -> None:
+    composition = CliComposition()
+
+    assert isinstance(composition.postgres_local(), PostgresLocalService)
+    assert isinstance(composition.locator, ExecutableLocator)
+    assert isinstance(composition.runner, SyncCommandRunner)
+    assert composition.dashboard_app is VibeyDashboardApp
+    assert composition.replay_app is VibeyReplayApp
+    assert composition.operator_runner == Handlers.run
+    assert composition.sleep is asyncio.sleep
+    assert composition.sigterm is SigtermLatch.sigterm_latch()
+    assert composition.on_a_terminal is None
+
+
+def test_a_given_collaborator_is_the_one_handed_back() -> None:
+    fake = RecordingTuiApp()
+    replay = RecordingTuiApp()
+    operator = RecordingOperatorRunner()
+    sleep = InstantSleep()
+    latch = FakeSigtermLatch()
+    postgres = FakePostgresLocalService()
+    locator = FakeExecutableLocator({})
+    runner = ScriptedSyncCommandRunner()
+    composition = CliComposition(
+        postgres_local=lambda: postgres,
+        locator=locator,
+        runner=runner,
+        dashboard_app=fake,
+        replay_app=replay,
+        operator_runner=operator,
+        sleep=sleep,
+        sigterm=latch,
+    )
+
+    assert composition.postgres_local() is postgres
+    assert composition.locator is locator
+    assert composition.runner is runner
+    assert composition.dashboard_app is fake
+    assert composition.replay_app is replay
+    assert composition.operator_runner is operator
+    assert composition.sleep is sleep
+    assert composition.sigterm is latch

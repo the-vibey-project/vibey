@@ -1,7 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
 import os
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -9,20 +8,9 @@ import asyncpg
 import pytest
 from typer.testing import CliRunner
 
+from tests.cli import ops_support as ops
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
-from vibey.domain.engine.models.cost_boundary import CostBoundary
-from vibey.domain.engine.models.event_kind import EventKind
-from vibey.domain.engine.models.identity_authority import IdentityAuthority
-from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.provenance import Provenance
-from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
-from vibey.domain.engine.models.topology_config import TopologyConfig
-from vibey.domain.engine.models.verification_contract import VerificationContract
-from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
-from vibey.domain.engine.services.deployment_spec import DeploymentSpec
-from vibey.domain.engine.services.ledger import Ledger
-from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
 # (typer/rich_utils.py), which CI always has and a local shell never does.
@@ -66,93 +54,7 @@ async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _seed_deploy_project(tmp_path: Path) -> UUID:
     async with BootstrapSupport.build_app() as resources:
-        project = await resources.projects.create(
-            "deploy-cli-proj",
-            tmp_path,
-            max_cycles=5,
-            config={
-                "project": {"name": "deploy-cli-proj"},
-                "deployment": {
-                    "provider": "azure",
-                    "target": "container_app",
-                    "environment": "dev",
-                    "resource_group": "rg-test",
-                    "region": "eastus",
-                },
-            },
-        )
-        # Advance project to DEPLOY_EXECUTE
-        await resources.projects.transition(
-            project.project_id, expected=Phase.INTAKE, to=Phase.DEPLOY_DESIGN
-        )
-        await resources.projects.transition(
-            project.project_id, expected=Phase.DEPLOY_DESIGN, to=Phase.DEPLOY_EXECUTE
-        )
-
-        # Record deployment spec and artifact in ledger
-        target = AzureTargetScope("tenant-1", "sub-1", "rg-test", "dev", "eastus")
-        identity = IdentityAuthority("workload_identity", "id-1", ("Contributor",))
-        topology = TopologyConfig("container_app", "bicep", "Standard_B1s")
-        recovery = RecoveryPolicy("revision", True)
-        verification = VerificationContract("/health", ("curl /health",), 30)
-        cost = CostBoundary(100.0, 10.0)
-        spec = DeploymentSpec(
-            "spec-cli",
-            "1.0",
-            target,
-            identity,
-            topology,
-            recovery,
-            verification,
-            cost,
-        )
-
-        payload_spec = {
-            "decision": "deployment_spec_accepted",
-            "spec_id": spec.spec_id,
-            "scope_digest": spec.scope_digest(),
-            "monthly_budget": spec.cost_boundary.max_monthly_budget_usd,
-        }
-        await resources.ledger.append(
-            LedgerEventDraft(
-                project_id=project.project_id,
-                cycle=project.cycle,
-                phase=Phase.DEPLOY_DESIGN,
-                kind=EventKind.DECISION_RECORDED,
-                engine_id=None,
-                job_id=None,
-                causation_id=None,
-                correlation_id=project.project_id,
-                provenance=Provenance.TRUSTED,
-                produced_at=datetime.now(UTC),
-                payload=payload_spec,
-                digest=Ledger.digest_event(payload_spec),
-            )
-        )
-
-        payload_dep = {
-            "artifact_type": "deployment_verification",
-            "deployment_id": "dep-cli-123",
-            "outputs": {"endpoint": "https://deploy-cli-proj.azurecontainerapps.io"},
-        }
-        await resources.ledger.append(
-            LedgerEventDraft(
-                project_id=project.project_id,
-                cycle=project.cycle,
-                phase=Phase.DEPLOY_EXECUTE,
-                kind=EventKind.ARTIFACT_PRODUCED,
-                engine_id=None,
-                job_id=None,
-                causation_id=None,
-                correlation_id=project.project_id,
-                provenance=Provenance.TRUSTED,
-                produced_at=datetime.now(UTC),
-                payload=payload_dep,
-                digest=Ledger.digest_event(payload_dep),
-            )
-        )
-
-        return project.project_id
+        return await ops.seed_deploy_project_in(resources, tmp_path)
 
 
 def test_deploy_status_cli(tmp_path: Path) -> None:

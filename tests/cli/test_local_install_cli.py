@@ -16,6 +16,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.local_install_command_interface import (
     LocalInstallCommandInterface,
 )
@@ -120,12 +121,17 @@ def _command(
     )
 
 
-def _invoke(monkeypatch: pytest.MonkeyPatch, command: LocalInstallCommand, *args: str) -> Any:
+def _invoke(
+    monkeypatch: pytest.MonkeyPatch,
+    command: LocalInstallCommand,
+    *args: str,
+    composition: CliComposition | None = None,
+) -> Any:
     monkeypatch.setattr(
         "vibey.cli.engine.services.local_install_command.LocalInstallCommand.local_install",
         Mock(return_value=command),
     )
-    return runner.invoke(Main.app, ["install", *args])
+    return runner.invoke(Main.app, ["install", *args], obj=composition)
 
 
 def test_the_command_satisfies_its_interface() -> None:
@@ -262,20 +268,24 @@ def test_several_targets_run_in_order_and_stop_at_the_first_failure(
     service = _Service(installs=False)
     puller = _Puller(ModelInstallResult(True, True, "pulled"))
     # `vibey install --postgres` builds its service in `Main`; the later steps use the command's.
-    monkeypatch.setattr("vibey.cli.engine.controllers.main.PostgresLocalService", lambda: service)
     res = _invoke(
         monkeypatch,
         _command(service=service, puller=puller),
         "--postgres",
         "--database",
         "--model",
+        composition=CliComposition(postgres_local=lambda: service),
     )
     assert res.exit_code == 1
     assert service.installed == 1 and puller.calls == []
     ok = _Service()
-    monkeypatch.setattr("vibey.cli.engine.controllers.main.PostgresLocalService", lambda: ok)
     res = _invoke(
-        monkeypatch, _command(service=ok, puller=puller), "--postgres", "--database", "--model"
+        monkeypatch,
+        _command(service=ok, puller=puller),
+        "--postgres",
+        "--database",
+        "--model",
+        composition=CliComposition(postgres_local=lambda: ok),
     )
     assert res.exit_code == 0, res.output
     assert (
