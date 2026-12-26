@@ -168,6 +168,10 @@ an environment; `vibey search` and `vibey fetch` say the same words the session'
 
 ### 9. The one exception to the forbidden rule: three names, overlay only
 
+*Later change (#744):* two more names are granted to the same overlay, `VIBEY_HARNESS_ROUTE`
+and `VIBEY_HARNESS_WAIT_SECONDS`, the test harness's route mode and wait. They carry no
+secret, and the rule below binds them the same way.
+
 `MODEL_SESSION_FORBIDDEN` forbids every `VIBEY_*` name in a session. It gains
 `overlay_grants`, exactly `VIBEY_HUB_URL`, `VIBEY_WEB_TOKEN_FILE` and `VIBEY_WEB_STATE`: the
 worker's own overlay may set them, and nothing else may. `forbids()` is unchanged, so no
