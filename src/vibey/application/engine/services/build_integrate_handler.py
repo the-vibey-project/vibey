@@ -87,7 +87,7 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         projects: ProjectTransitionerInterface | None = None,
         lock: IntegrationLockInterface | None = None,
         lock_backoff: timedelta = timedelta(seconds=30),
-        ledger_reader: LedgerReaderInterface | None = None,
+        ledger_reader: LedgerReaderInterface,
         max_repair_rounds: int = 3,
         repair_backoff: timedelta = timedelta(minutes=10),
         human_gates: HumanGateRepositoryInterface | None = None,
@@ -164,13 +164,11 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
         # recorded too -- unmeasured, which REVIEW must be able to see (sub-doctrine 10.f).
         await self._record_gate_evidence(job, ItemEvidence(work_item_id, tuple(runs)))
 
-        if self._ledger_reader is not None:
-            # A successful integrate closes its own earlier merge/gate
-            # findings, or they stay open in the ledger and poison
-            # review.triage into a needless loop-back long after the
-            # conflict was repaired -- caught live: 39 stale conflict
-            # findings sent an accepted review straight back to BUILD.
-            await self._resolve_own_findings(job, work_item_id, self._ledger_reader)
+        # A successful integrate closes its own earlier merge/gate findings, or they
+        # stay open in the ledger and poison review.triage into a needless loop-back
+        # long after the conflict was repaired -- caught live: 39 stale conflict
+        # findings sent an accepted review straight back to BUILD.
+        await self._resolve_own_findings(job, work_item_id)
 
         await self._maybe_enter_review(job)
         return Success(
@@ -205,13 +203,11 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
             ),
         )
 
-    async def _resolve_own_findings(
-        self, job: JobRecord, work_item_id: str, reader: LedgerReaderInterface
-    ) -> None:
+    async def _resolve_own_findings(self, job: JobRecord, work_item_id: str) -> None:
         prefix = f"f_integrate_{work_item_id}_"
         raised: list[str] = []
         resolved: set[str] = set()
-        for event in await reader.all_for_project(job.project_id):
+        for event in await self._ledger_reader.all_for_project(job.project_id):
             if not event.interpretable or event.cycle != job.cycle:
                 continue
             finding_id = str(event.payload.get("finding_id", ""))
@@ -274,21 +270,17 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
     async def _fail_or_repair(
         self, job: JobRecord, work_item_id: str, detail: str, *, merge_conflict: bool
     ) -> Queue.Outcome:
-        """Without a ledger reader: the original raise-and-fail behavior.
-        With one: the bounded repair loop -- dedupe against an in-flight
-        repair, park after max rounds, and give the repair session
-        instructions it can actually act on. Caught live: every failed
-        integrate attempt spawned a fresh repair, and a merge-conflict
-        repair without merge instructions worked on the item branch where
-        nothing looked wrong -- an unbounded storm of paid sessions."""
-        if self._ledger_reader is None:
-            await self._isolate_and_repair(job, detail)
-            return Failure(FailureClass.WORK, detail)
-
+        """The bounded repair loop -- dedupe against an in-flight repair, park
+        after max rounds, and give the repair session instructions it can
+        actually act on. Caught live: every failed integrate attempt spawned a
+        fresh repair, and a merge-conflict repair without merge instructions
+        worked on the item branch where nothing looked wrong -- an unbounded
+        storm of paid sessions."""
         prefix = f"f_integrate_{work_item_id}_"
         raised: list[str] = []
         history: list[tuple[datetime, str]] = []
         resolved: set[str] = set()
+        raised_by_this_job: set[str] = set()
         for event in await self._ledger_reader.all_for_project(job.project_id):
             if not event.interpretable or event.cycle != job.cycle:
                 continue
@@ -297,12 +289,36 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                 continue
             if event.kind is EventKind.FINDING_RAISED:
                 raised.append(finding_id)
+                if event.job_id == job.id:
+                    raised_by_this_job.add(finding_id)
                 history.append((event.produced_at, str(event.payload.get("text", ""))))
             elif event.kind is EventKind.FINDING_RESOLVED:
                 resolved.add(finding_id)
         retry_at = self._clock.now() + self._repair_backoff
 
-        if any(finding_id not in resolved for finding_id in raised):
+        integration_branch = WorktreeNaming(job.project_id, job.cycle).integration_branch
+        if merge_conflict:
+            instructions = (
+                f"This branch could not be merged into the shared integration branch "
+                f"{integration_branch}. In this worktree run `git merge {integration_branch}`, "
+                "resolve every conflict so both the integrated code's behavior and this "
+                "item's changes survive, commit the merge, then re-run the verification "
+                "commands."
+            )
+        else:
+            instructions = (
+                f"The merged result on {integration_branch} fails the checks below. Fix the "
+                "cause on this branch without weakening the checks, then re-run the "
+                "verification commands."
+            )
+        open_findings = [finding_id for finding_id in raised if finding_id not in resolved]
+        if open_findings:
+            # This job's own finding may have outlived a worker that died before it
+            # enqueued the repair (#1890). The enqueue is idempotent by finding, so
+            # asking again costs nothing when the repair is there.
+            for finding_id in open_findings:
+                if finding_id in raised_by_this_job:
+                    await self._enqueue_repair(job, finding_id, detail, instructions)
             return Defer(
                 retry_at=retry_at,
                 detail=f"integration of {work_item_id!r} failing; repair in flight",
@@ -347,30 +363,13 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                 )
             )
 
-        integration_branch = WorktreeNaming(job.project_id, job.cycle).integration_branch
-        if merge_conflict:
-            instructions = (
-                f"This branch could not be merged into the shared integration branch "
-                f"{integration_branch}. In this worktree run `git merge {integration_branch}`, "
-                "resolve every conflict so both the integrated code's behavior and this "
-                "item's changes survive, commit the merge, then re-run the verification "
-                "commands."
-            )
-        else:
-            instructions = (
-                f"The merged result on {integration_branch} fails the checks below. Fix the "
-                "cause on this branch without weakening the checks, then re-run the "
-                "verification commands."
-            )
-        await self._isolate_and_repair(job, detail, repair_instructions=instructions)
+        await self._isolate_and_repair(job, detail, instructions)
         return Defer(
             retry_at=retry_at,
             detail=f"integration of {work_item_id!r} failed; repair enqueued",
         )
 
-    async def _isolate_and_repair(
-        self, job: JobRecord, detail: str, *, repair_instructions: str | None = None
-    ) -> None:
+    async def _isolate_and_repair(self, job: JobRecord, detail: str, instructions: str) -> None:
         """The item is isolated (a finding + a repair job against it), but
         nothing about the rest of the phase is touched -- other items'
         build.integrate jobs proceed independently."""
@@ -392,13 +391,17 @@ class BuildIntegrateHandler(BuildIntegrateHandlerInterface):
                 },
             ),
         )
+        await self._enqueue_repair(job, finding_id, detail, instructions)
+
+    async def _enqueue_repair(
+        self, job: JobRecord, finding_id: str, detail: str, instructions: str
+    ) -> None:
         payload: dict[str, object] = {
             **dict(job.payload),
             "base_ref": WorktreeNaming(job.project_id, job.cycle).integration_branch,
+            "repair_finding_id": finding_id,
+            "repair_detail": f"{detail[:1500]}\n\n{instructions}",
         }
-        if repair_instructions is not None:
-            payload["repair_finding_id"] = finding_id
-            payload["repair_detail"] = f"{detail[:1500]}\n\n{repair_instructions}"
         await self._jobs.enqueue(
             EnqueueRequest(
                 project_id=job.project_id,
