@@ -57,8 +57,13 @@ class TierManager(TierManagerInterface, LedgerTierManagerInterface):
             existing = self._store.compressed_record(project_id, event.seq)
             if existing is None:
                 self._store.put_compressed(project_id, event.seq, self._codec.compress(record))
-            restored = self.get_event(project_id, event.seq)
-            if restored is None or restored.project_id != project_id or restored.seq != event.seq:
+            # Read the compressed tier itself: `get_event` would answer from the raw copy
+            # that is still here, and so never decode the bytes about to replace it.
+            stored = self._store.compressed_record(project_id, event.seq)
+            if (
+                stored is None
+                or self._encode(self._decode(project_id, event.seq, stored)) != record
+            ):
                 raise TierRecordError(
                     f"compressed ledger record failed verification at {project_id}:{event.seq}"
                 )
@@ -77,6 +82,10 @@ class TierManager(TierManagerInterface, LedgerTierManagerInterface):
         compressed = self._store.compressed_record(project_id, seq)
         if compressed is None:
             return None
+        return self._decode(project_id, seq, compressed)
+
+    def _decode(self, project_id: UUID, seq: int, compressed: bytes) -> LedgerEvent:
+        """Decompress and strictly decode one lower-tier record."""
         try:
             event = self._records.from_fields(
                 json.loads(self._codec.decompress(compressed).decode("utf-8"))

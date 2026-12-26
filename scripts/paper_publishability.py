@@ -122,6 +122,11 @@ class PublishabilitySettings:
     interval_markers: tuple[str, ...]
     interval_min_numbers: int
     sentence_boundary: str
+    provenance_scope: tuple[str, ...]
+    provenance_paths: tuple[str, ...]
+    assumption_markers: tuple[str, ...]
+    untracked_markers: tuple[str, ...]
+    number_exclusions: tuple[str, ...]
     orcid_key: str
     identifier_keys: tuple[str, ...]
     reviewer: tuple[ReviewerItem, ...]
@@ -162,6 +167,11 @@ class PublishabilitySettings:
             interval_markers=words("interval_markers"),
             interval_min_numbers=int(table["interval_min_numbers"]),
             sentence_boundary=str(table["sentence_boundary"]),
+            provenance_scope=words("provenance_scope"),
+            provenance_paths=words("provenance_paths"),
+            assumption_markers=words("assumption_markers"),
+            untracked_markers=words("untracked_markers"),
+            number_exclusions=words("number_exclusions"),
             orcid_key=str(table["orcid_key"]),
             identifier_keys=words("identifier_keys"),
             reviewer=tuple(
@@ -896,6 +906,76 @@ class CutoffNamed(_Check):
         ]
 
 
+class NumbersHaveProvenance(_Check):
+    name = "numbers-have-provenance"
+    reason = "§5: every number names the script or record that produces it, or says it is assumed"
+
+    _PATH = re.compile(r"[\w.-]+(?:/[\w.-]+)+/?")
+    _FENCE = re.compile(r" {0,3}(```|~~~)")
+    _BEGIN = "<!-- BEGIN GENERATED"
+    _END = "<!-- END GENERATED"
+
+    def run(self, paper: PaperReaderInterface, citation: CitationReaderInterface) -> list[Row]:
+        rows: list[Row] = []
+        for heading in self.settings.provenance_scope:
+            section = paper.section(heading)
+            if section is None:
+                rows.append(self._fail(f"no {heading} section to hold to the rule"))
+                continue
+            for paragraph in self._prose(section):
+                if self._names_a_producer(paragraph.text) or self._says_any(
+                    paragraph.text, self.settings.untracked_markers
+                ):
+                    continue
+                rows += [
+                    self._fail(
+                        f"a number with no source: {self._excerpt(sentence.text)}", sentence.line
+                    )
+                    for sentence in paper.sentences(paragraph)
+                    if self._states_a_number(sentence.text)
+                    and not self._says_any(sentence.text, self.settings.assumption_markers)
+                ]
+        return rows or [self._pass("every number in scope has a source or a marker")]
+
+    def _prose(self, section: Section) -> list[Paragraph]:
+        """The paragraphs of `section`, without fenced code and generated blocks."""
+        found: list[Paragraph] = []
+        block: list[str] = []
+        start = 0
+        fenced = generated = False
+        for offset, raw in enumerate((*section.lines, "")):
+            number = section.line + 1 + offset
+            fence = bool(self._FENCE.match(raw))
+            generated = generated or raw.startswith(self._BEGIN)
+            hidden = fenced or fence or generated
+            fenced = fenced != fence
+            generated = generated and not raw.startswith(self._END)
+            if raw.strip() and not hidden and not raw.startswith("#"):
+                if not block:
+                    start = number
+                block.append(raw)
+            elif block:
+                found.append(Paragraph(start, tuple(block)))
+                block = []
+        return found
+
+    def _names_a_producer(self, text: str) -> bool:
+        return any(
+            (path == declared or (declared.endswith("/") and path.startswith(declared)))
+            and (REPO / path).exists()
+            for path in (match.rstrip(".") for match in self._PATH.findall(text))
+            for declared in self.settings.provenance_paths
+        )
+
+    def _states_a_number(self, text: str) -> bool:
+        for pattern in self.settings.number_exclusions:
+            text = re.sub(pattern, " ", text)
+        return any(char.isdigit() for char in text)
+
+    def _says_any(self, text: str, markers: Sequence[str]) -> bool:
+        return any(self._word(text, marker) for marker in markers)
+
+
 class NoPendingMarkers(_Check):
     name = "no-pending-markers"
     reason = "sub-doctrine 12.e: a placeholder left for a pending input never ships"
@@ -1027,6 +1107,7 @@ CHECKS: tuple[type[_Check], ...] = (
     ReferencesWellFormed,
     CutoffNamed,
     NoPendingMarkers,
+    NumbersHaveProvenance,
     NoSelfPromotion,
     RegistrationsLocated,
     IntervalsComplete,
