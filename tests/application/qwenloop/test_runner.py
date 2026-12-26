@@ -2,6 +2,8 @@
 import hashlib
 import json
 import platform
+import sys
+import time
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -686,29 +688,24 @@ async def test_sandbox_read_write_and_commands(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_sandbox_command_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    class Process:
-        returncode = None
-        killed = False
-
-        async def communicate(self):  # type: ignore[no-untyped-def]
-            raise TimeoutError
-
-        def kill(self) -> None:
-            self.killed = True
-
-        async def wait(self) -> None:
-            return None
-
-    process = Process()
-
-    async def create(*_args, **_kwargs):  # type: ignore[no-untyped-def]
-        return process
-
-    monkeypatch.setattr("asyncio.create_subprocess_exec", create)
-    result = await SandboxTools(tmp_path).execute("shell", {"argv": ["slow"]})
+async def test_sandbox_shell_timeout_is_configurable(tmp_path: Path) -> None:
+    tools = SandboxTools(tmp_path, shell_timeout_seconds=0.5)
+    started = time.monotonic()
+    result = await tools.execute(
+        "shell", {"argv": [sys.executable, "-c", "import time; time.sleep(5)"]}
+    )
     assert result == {"error": "command timed out"}
-    assert process.killed
+    assert time.monotonic() - started < 3
+
+
+@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf")])
+def test_sandbox_rejects_a_non_positive_timeout(tmp_path: Path, bad: float) -> None:
+    with pytest.raises(ValueError, match="shell_timeout_seconds must be a positive number"):
+        SandboxTools(tmp_path, shell_timeout_seconds=bad)
+
+
+def test_sandbox_shell_timeout_defaults_to_two_minutes(tmp_path: Path) -> None:
+    assert SandboxTools(tmp_path).shell_timeout_seconds == 120.0
 
 
 def test_run_store_takes_follow_ups_once_in_the_order_they_were_sent(tmp_path: Path) -> None:

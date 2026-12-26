@@ -1,11 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import getpass
 import os
 import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Final
 
 from vibey.infrastructure.engine.models.postgres_command_result import PostgresCommandResult
 from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
@@ -21,10 +23,12 @@ class PostgresLocalService(PostgresLocalServiceInterface):
 
     The package-manager commands are intentionally small, fixed argv lists.
     No command runs from ``status``; installation only runs after the caller
-    selected an install command or doctor flag.  Native Homebrew and the two
-    common Linux package managers are covered because vibey itself supports
-    macOS/Linux; an unsupported host receives an actionable diagnostic.
+    selected an install command or doctor flag.  Homebrew, pacman (Arch Linux,
+    8.h), apt-get and dnf are covered; an unsupported host receives an
+    actionable diagnostic.
     """
+
+    ARCH_POSTGRES_DATA: Final = "/var/lib/postgres/data"
 
     def __init__(
         self,
@@ -33,12 +37,16 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         which: Postgres.Which = shutil.which,
         platform: str | None = None,
         effective_uid: Callable[[], int] | None = None,
+        login_user: Callable[[], str] | None = None,
     ) -> None:
         self._run = command_runner
         self._which = which
         self._platform = platform or sys.platform
         self._effective_uid: Callable[[], int] = (
             effective_uid if effective_uid is not None else getattr(os, "geteuid", lambda: 1)
+        )
+        self._login_user: Callable[[], str] = login_user or (
+            lambda: os.environ.get("SUDO_USER") or getpass.getuser()
         )
         self._brew_prefix: Path | None = None
 
@@ -111,7 +119,7 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         )
 
     def install(self) -> PostgresInstallResult:
-        """Install and start the current stable supported PostgreSQL major."""
+        """Install and start a supported local PostgreSQL (the pinned major on Homebrew)."""
         before = self.status()
         if before.ready:
             return PostgresInstallResult(
@@ -134,6 +142,8 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         commands: list[tuple[str, ...]] = []
         if package_manager == "brew":
             ok, detail = self._install_brew(before, commands)
+        elif package_manager == "pacman":
+            ok, detail = self._install_pacman(commands)
         elif package_manager == "apt-get":
             ok, detail = self._install_apt(before, commands)
         else:
@@ -195,12 +205,12 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         return self._find(name)
 
     def package_manager(self) -> str | None:
-        """The package manager `install` would use (`brew`, `apt-get` or `dnf`), or None when
-        the host has none of them. Looks for the binaries only; runs nothing."""
+        """The package manager `install` would use (`brew`, `pacman`, `apt-get` or `dnf`), or
+        None when the host has none of them. Looks for the binaries only; runs nothing."""
         return self._package_manager()
 
     def _package_manager(self) -> str | None:
-        for candidate in ("brew", "apt-get", "dnf"):
+        for candidate in ("brew", "pacman", "apt-get", "dnf"):
             if self._which(candidate) is not None:
                 return candidate
         return None
@@ -220,6 +230,50 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         if not self._run_step(("brew", "services", "start", formula), commands):
             return False, "Homebrew installed PostgreSQL but could not start its service"
         return True, f"Homebrew installed/started PostgreSQL {Postgres.POSTGRES_INSTALL_MAJOR}"
+
+    def _install_pacman(self, commands: list[tuple[str, ...]]) -> tuple[bool, str]:
+        install = self._privileged(("pacman", "-S", "--needed", "--noconfirm", "postgresql"))
+        if install is None:
+            return False, "pacman needs root or sudo to install PostgreSQL"
+        if not self._run_step(install, commands):
+            return False, "pacman could not install PostgreSQL"
+        # pacman leaves no cluster behind; initdb refuses a directory that already has one.
+        present = self._privileged(("test", "-e", f"{self.ARCH_POSTGRES_DATA}/PG_VERSION"))
+        if present is None or not self._run_step(present, commands):
+            initdb = self._as_postgres(
+                ("initdb", "--locale=C.UTF-8", "--encoding=UTF8", "-D", self.ARCH_POSTGRES_DATA)
+            )
+            if not self._run_step(initdb, commands):
+                return False, "PostgreSQL was installed but its data directory could not initialize"
+        start = self._service_start("postgresql")
+        if start is None:
+            return False, "PostgreSQL was installed but no service manager was found"
+        if not self._run_step(start, commands):
+            return False, "PostgreSQL was installed but its service could not start"
+        return self._create_login_role(commands)
+
+    def _create_login_role(self, commands: list[tuple[str, ...]]) -> tuple[bool, str]:
+        """A fresh Arch cluster has only the `postgres` role; give the person one and a database."""
+        user = self._login_user()
+        installed = "pacman installed/started PostgreSQL"
+        if user in ("root", "postgres"):
+            return True, f"{installed}; no login role was created for {user}"
+        failed = f"PostgreSQL is running but the role or database for {user} could not be created"
+        for argv in (
+            ("createuser", "--createdb", user),
+            ("createdb", "--owner", user, "vibey"),
+        ):
+            result = self._run_step_result(self._as_postgres(argv), commands)
+            if result.returncode != 0 and "already exists" not in result.stderr:
+                return False, f"{failed}: {result.stderr.strip()}"
+        return True, f"{installed}; role {user} and database vibey are ready"
+
+    def _as_postgres(self, argv: tuple[str, ...]) -> tuple[str, ...]:
+        """`argv` run as the `postgres` account. Only reached after a privileged install
+        succeeded, so without root there is sudo."""
+        if self._effective_uid() == 0:
+            return ("runuser", "-u", "postgres", "--", *argv)
+        return ("sudo", "-u", "postgres", *argv)
 
     def _install_apt(
         self, before: PostgresStatus, commands: list[tuple[str, ...]]
@@ -290,6 +344,6 @@ class PostgresLocalService(PostgresLocalServiceInterface):
         if host.startswith("win"):
             return "Windows is not a supported vibey host; install PostgreSQL on macOS/Linux"
         return (
-            f"could not find Homebrew, apt-get, or dnf on {host}; "
+            f"could not find Homebrew, pacman, apt-get, or dnf on {host}; "
             f"install PostgreSQL {Postgres.POSTGRES_MIN_MAJOR}+ and re-run `vibey doctor`"
         )

@@ -1929,7 +1929,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 "--admin-user",
                 rich_help_panel="Database",
                 help="The account that administers the local PostgreSQL (default: you with "
-                "Homebrew, postgres through sudo with apt-get or dnf)",
+                "Homebrew, postgres through sudo with pacman, apt-get or dnf)",
             ),
         ] = None,
         wait_seconds: Annotated[

@@ -19,6 +19,7 @@ class StormInterface(Protocol):
         pull_requests: list[RepoItem] | None,
         author: str,
         repository_context: str = ...,
+        editing_rules: str = ...,
     ) -> str:
         """Build the qwenloop plan text for one repo's storm-mode run."""
         ...
@@ -31,6 +32,7 @@ class StormInterface(Protocol):
         pull_requests: list[RepoItem] | None,
         author: str,
         repository_context: str = ...,
+        editing_rules: str = ...,
     ) -> list[Any]:
         """Split one live backlog into bounded plans, one issue or PR per model run."""
         ...

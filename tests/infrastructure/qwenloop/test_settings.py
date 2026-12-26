@@ -6,6 +6,7 @@ import pytest
 from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.mcp_limits import McpLimits
 from vibey.domain.qwenloop.models.qwen_config import QwenConfig
+from vibey.domain.qwenloop.services.config_support import ConfigSupport
 from vibey.infrastructure.qwenloop.services.interfaces.settings_loader_interface import (
     SettingsLoaderInterface,
 )
@@ -165,3 +166,29 @@ def test_each_engine_reads_only_its_own_settings(tmp_path: Path) -> None:
         SettingsLoader(
             {"GPTOSSLOOP_CONFIG": str(absent)}, identity=ConfigSupport.gptossloop()
         ).load()
+
+
+def test_shell_timeout_from_file_and_environment(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text("shell_timeout_seconds = 300\n", encoding="utf-8")
+    environ = {"QWENLOOP_CONFIG": str(config)}
+    assert SettingsLoader(environ).load().shell_timeout_seconds == 300
+
+    blank = environ | {"QWENLOOP_SHELL_TIMEOUT_SECONDS": "  "}
+    assert SettingsLoader(blank).load().shell_timeout_seconds == 300
+
+    environ |= {"QWENLOOP_SHELL_TIMEOUT_SECONDS": "600"}
+    assert SettingsLoader(environ).load().shell_timeout_seconds == 600
+    flagged = SettingsLoader(environ).load({"shell_timeout_seconds": 900})
+    assert flagged.shell_timeout_seconds == 900
+
+    with pytest.raises(ValueError, match="positive"):
+        SettingsLoader({"QWENLOOP_SHELL_TIMEOUT_SECONDS": "0"}, default_path=tmp_path / "x").load()
+
+
+def test_each_engine_reads_its_own_shell_timeout(tmp_path: Path) -> None:
+    environ = {"GPTOSSLOOP_SHELL_TIMEOUT_SECONDS": "700"}
+    absent = tmp_path / "absent.toml"
+    gptoss = SettingsLoader(environ, identity=ConfigSupport.gptossloop(), default_path=absent)
+    assert gptoss.load().shell_timeout_seconds == 700
+    assert SettingsLoader(environ, default_path=absent).load().shell_timeout_seconds == 120

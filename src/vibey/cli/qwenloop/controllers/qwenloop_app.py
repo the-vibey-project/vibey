@@ -10,6 +10,7 @@ import signal
 import subprocess  # nosec B404
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Annotated, cast
@@ -59,8 +60,13 @@ from vibey.infrastructure.qwenloop.services.capability_loader import CapabilityL
 from vibey.infrastructure.qwenloop.services.direct_turn_dispatcher import DirectTurnDispatcher
 from vibey.infrastructure.qwenloop.services.dispatch_benchmark import DispatchBenchmark
 from vibey.infrastructure.qwenloop.services.github import Github
+from vibey.infrastructure.qwenloop.services.gutted_file_guard import GuttedFileGuard
 from vibey.infrastructure.qwenloop.services.host_platform import HostPlatform
 from vibey.infrastructure.qwenloop.services.hybrid_turn_multiplexer import HybridTurnMultiplexer
+from vibey.infrastructure.qwenloop.services.interfaces.github_interface import GithubInterface
+from vibey.infrastructure.qwenloop.services.interfaces.gutted_file_guard_interface import (
+    GuttedFileGuardInterface,
+)
 from vibey.infrastructure.qwenloop.services.interfaces.loaded_capabilities_interface import (
     LoadedCapabilitiesInterface,
 )
@@ -386,6 +392,7 @@ class QwenloopApp(QwenloopAppInterface):
                     dispatcher=QwenloopApp._dispatcher_for(config),
                     mcp_limits=config.mcp,
                     capabilities=loaded,
+                    shell_timeout_seconds=config.shell_timeout_seconds,
                 )
             )
         except asyncio.CancelledError as exc:
@@ -430,6 +437,7 @@ class QwenloopApp(QwenloopAppInterface):
         dispatcher: object | None = None,
         mcp_limits: McpLimits | None = None,
         capabilities: LoadedCapabilitiesInterface | None = None,
+        shell_timeout_seconds: float = 120.0,
     ) -> RunState:
         """Start (or, for an attached endpoint, check) the server if it is not healthy, then
         drive one AutonomousRunner run to a verdict.
@@ -479,6 +487,7 @@ class QwenloopApp(QwenloopAppInterface):
                 mcp=gateway,
                 shelf=None if capabilities is None else capabilities.shelf,
                 answer_chars=SandboxTools.answer_budget(answer_tokens, max_tool_result_chars),
+                shell_timeout_seconds=shell_timeout_seconds,
             )
             runner = AutonomousRunner(
                 server,
@@ -595,6 +604,14 @@ class QwenloopApp(QwenloopAppInterface):
             )
         return "\n".join(context)
 
+    #: Added to the next attempt's plan after the guard put files back (#722).
+    RESTORED_FILES_NOTICE = (
+        "\n## Files restored after the previous attempt\n"
+        "These files lost most of their lines to a whole-file rewrite and were restored "
+        "from git: {paths}. Re-apply only your intended change to each, using the targeted "
+        "replacement in the Lane editing rules.\n"
+    )
+
     @staticmethod
     def _run_storm(
         *,
@@ -604,10 +621,20 @@ class QwenloopApp(QwenloopAppInterface):
         author: str,
         config: QwenConfig,
         max_attempts: int,
+        gutted_guard: GuttedFileGuardInterface | None = None,
+        github: GithubInterface | None = None,
+        server_for: Callable[[QwenConfig], tuple[InferenceServerInterface, ModelProfile]]
+        | None = None,
     ) -> None:
-        """Sweep each target repo one backlog item per bounded qwenloop run."""
+        """Sweep each target repo one backlog item per bounded qwenloop run.
+
+        A file an attempt gutted is restored, the next attempt is told, and that attempt is
+        not counted as completed. The keyword arguments replace the production guard, GitHub
+        reader and model server."""
+        reader: GithubInterface | type[Github] = github or Github
         targets = repos or QwenloopApp._discover_storm_repos(owner, repos_root)
-        server, profile = QwenloopApp._server_for(config)
+        server, profile = (server_for or QwenloopApp._server_for)(config)
+        guard = gutted_guard or GuttedFileGuard.from_config(config)
 
         attempted = 0
         completed = 0
@@ -620,8 +647,8 @@ class QwenloopApp(QwenloopAppInterface):
                 continue
             plans = Storm.build_item_plans(
                 repo=name,
-                issues=Github.list_open_issues(owner, name),
-                pull_requests=Github.list_open_pull_requests(owner, name),
+                issues=reader.list_open_issues(owner, name),
+                pull_requests=reader.list_open_pull_requests(owner, name),
                 author=author,
                 repository_context=QwenloopApp._tracked_repository_context(repo_dir),
             )
@@ -665,6 +692,7 @@ class QwenloopApp(QwenloopAppInterface):
                                 ),
                                 max_tool_result_chars=config.max_tool_result_chars,
                                 mcp_limits=config.mcp,
+                                shell_timeout_seconds=config.shell_timeout_seconds,
                             )
                         )
                     except asyncio.CancelledError as exc:
@@ -676,7 +704,16 @@ class QwenloopApp(QwenloopAppInterface):
                         break
                     repo_turns += state.turns
                     item_turns += state.turns
-                    if state.status is RunStatus.COMPLETED:
+                    try:
+                        restored = guard.restore_gutted(repo_dir)
+                    except (OSError, subprocess.CalledProcessError) as exc:
+                        restored = ()
+                        typer.echo(f"{name} {label}\tguard-unavailable\t{exc}")
+                    if restored:
+                        paths = ", ".join(restored)
+                        typer.echo(f"{name} {label}\trestored\t{paths}")
+                        plan_text += QwenloopApp.RESTORED_FILES_NOTICE.format(paths=paths)
+                    if state.status is RunStatus.COMPLETED and not restored:
                         completed_items += 1
                         item_completed = True
                         typer.echo(
@@ -684,9 +721,14 @@ class QwenloopApp(QwenloopAppInterface):
                             f"(attempt {attempt}/{max_attempts})"
                         )
                         break
+                    outcome = (
+                        "claimed-complete-with-restored-files"
+                        if state.status is RunStatus.COMPLETED
+                        else state.status.value
+                    )
                     typer.echo(
                         f"{name} {label}\tattempt {attempt}/{max_attempts}\t"
-                        f"{state.status.value}\t{state.turns}"
+                        f"{outcome}\t{state.turns}"
                     )
                 if repo_failure is not None:
                     break

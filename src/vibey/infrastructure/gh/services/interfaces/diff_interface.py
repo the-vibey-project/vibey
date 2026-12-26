@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
+    )
 
 
 @runtime_checkable
@@ -44,22 +47,39 @@ class DiffInterface(Protocol):
         ...
 
     @staticmethod
-    def fetch_ruleset(name: str) -> dict[str, Any] | None:
+    def fetch_ruleset(
+        name: str, branch: str, *, forge: ForgeAdapterInterface | None = ...
+    ) -> dict[str, Any] | None:
         """The named ruleset, fully populated with its rules — or `None` if none exists yet."""
         ...
 
     @staticmethod
-    def create_ruleset(payload: dict[str, Any]) -> None: ...
+    def create_ruleset(
+        payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = ...
+    ) -> None: ...
 
     @staticmethod
-    def update_ruleset(ruleset_id: int, payload: dict[str, Any]) -> None: ...
+    def update_ruleset(
+        ruleset_id: int | str,
+        payload: dict[str, Any],
+        *,
+        forge: ForgeAdapterInterface | None = ...,
+    ) -> None: ...
 
     @staticmethod
-    def reconcile_one(branch: str, policy: Any, *, dry_run: bool = ...) -> dict[str, Any]:
+    def reconcile_one(
+        branch: str,
+        policy: Any,
+        *,
+        dry_run: bool = ...,
+        forge: ForgeAdapterInterface | None = ...,
+    ) -> dict[str, Any]:
         """Decide and, unless `dry_run`, apply the outcome for one branch's ruleset."""
         ...
 
     @staticmethod
-    def reconcile(cfg: GhConfig, *, dry_run: bool = ...) -> list[dict[str, Any]]:
+    def reconcile(
+        cfg: GhConfig, *, dry_run: bool = ..., forge: ForgeAdapterInterface | None = ...
+    ) -> list[dict[str, Any]]:
         """Reconcile every configured ruleset. Empty when `[rulesets].enabled` is false."""
         ...

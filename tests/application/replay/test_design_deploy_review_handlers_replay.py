@@ -19,12 +19,9 @@ Two known allowances, both stated where they are made:
 - A stored value is overwritten by a redelivery (a spec file, a consent file), so the fakes
   keep the last write, exactly as the real stores do.
 
-The project's phase transition is the compare-and-set the real repository performs: a
-second ``transition(expected=X, ...)`` after the first one moved the phase raises
-``ValueError`` (``ProjectRepository.transition_on``). Every handler that makes a transition
-is therefore run twice: with a transition that tolerates a replay, which isolates everything
-else the handler does on a redelivery (``CASES``), and with that faithful compare-and-set,
-where a redelivery raises (finding F-8-1, #1888, ``KNOWN_FINDINGS``).
+The project's phase transition is the repository's compare-and-set, through the shared fake
+repository: a redelivery finds the project already where it was going and moves nothing
+(#1888).
 """
 
 import dataclasses
@@ -54,7 +51,6 @@ from tests.application.test_design_synthesis_handler import spec as _synthesized
 from tests.application.test_review_demo_handler import (
     _notes_spec,
 )
-from tests.application.test_review_deployment_choice import FakeProjectRepo
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import inventory
 from tests.fakes.deploy import FaultyCloudClient
@@ -237,37 +233,35 @@ class SpecBook:
         self.saved[cycle] = spec
 
 
-class CasProjects(FakeProjectRepo):
-    """The project row, with the compare-and-set the real repository performs.
+class CasProjects(InMemoryProjectRepository):
+    """The one project row, behind the shared fake repository, whose compare-and-set the
+    contract tests hold to PostgreSQL's."""
 
-    ``replay_is_noop`` is the tolerant variant: a ``transition`` whose target is already the
-    project's phase does nothing instead of raising, which isolates what the rest of a
-    handler does on a redelivery from finding F-8-1."""
-
-    def __init__(self, project_id: UUID, phase: Phase, *, replay_is_noop: bool) -> None:
+    def __init__(self, project_id: UUID, phase: Phase) -> None:
+        self._project_id = project_id
         super().__init__(
-            ProjectRecord(
-                project_id=project_id,
-                name="Demo Project",
-                repo_path=Path("/work/demo"),
-                phase=phase,
-                cycle=1,
-                max_cycles=3,
-                config={},
-                created_at=NOW,
-                updated_at=NOW,
-            )
+            stored=[
+                ProjectRecord(
+                    project_id=project_id,
+                    name="Demo Project",
+                    repo_path=Path("/work/demo"),
+                    phase=phase,
+                    cycle=1,
+                    max_cycles=3,
+                    config={},
+                    created_at=NOW,
+                    updated_at=NOW,
+                )
+            ]
         )
-        self._noop = replay_is_noop
 
-    async def transition(  # type: ignore[no-untyped-def,override]
-        self, project_id, *, expected, to, cycle=None, guard=None
-    ):
-        if self.project.phase is not expected:
-            if self._noop and self.project.phase is to:
-                return self.project
-            raise ValueError(f"project {project_id} is not in expected phase {expected.value!r}")
-        return await super().transition(project_id, expected=expected, to=to, cycle=cycle)
+    @property
+    def project(self) -> ProjectRecord:
+        return self._projects[self._project_id]
+
+    @project.setter
+    def project(self, record: ProjectRecord) -> None:
+        self.write(record)
 
     def standing(self) -> dict[str, object]:
         return {"phase": self.project.phase, "cycle": self.project.cycle}
@@ -295,7 +289,7 @@ async def _park_then_answer(
 # ---------------------------------------------------------------------- deploy_acceptance
 
 
-def _deploy_acceptance(*, answered: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_acceptance(*, answered: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("deploy.spec", Phase.DEPLOY_DESIGN, project_id)
@@ -303,7 +297,7 @@ def _deploy_acceptance(*, answered: bool, replay_is_noop: bool) -> Callable[[Pat
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.DEPLOY_DESIGN)
         consents = LastWrite()
-        projects = CasProjects(project_id, Phase.DEPLOY_DESIGN, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.DEPLOY_DESIGN)
         spec = _valid_spec()
 
         def handler() -> DeployAcceptanceHandler:
@@ -411,13 +405,13 @@ def _deploy_synthesize(scratch: Path) -> ReplayRig:
 # ---------------------------------------------------------------------- deploy_execute
 
 
-def _deploy_execute(*, fails: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_execute(*, fails: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("deploy.execute", Phase.DEPLOY_EXECUTE, project_id)
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
-        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE)
         azure = FaultyCloudClient(fail_at=DeployStep.APPLY if fails else None)
         graph = CallBatches(
             lambda: azure.steps_run,
@@ -469,7 +463,7 @@ def _deploy_bridge(scratch: Path) -> ReplayRig:
     project_id = uuid4()
     job = _job("deploy.design", Phase.DEPLOY, project_id)
     jobs = FakeJobRepository([job])
-    projects = CasProjects(project_id, Phase.DEPLOY, replay_is_noop=False)
+    projects = CasProjects(project_id, Phase.DEPLOY)
 
     def handler() -> DeployDesignBridgeHandler:
         return DeployDesignBridgeHandler(jobs=jobs, projects=projects)
@@ -495,7 +489,7 @@ _ROUTE_TARGETS = {
 }
 
 
-def _deploy_route(action: str, *, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _deploy_route(action: str) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         cleanup = action in {"abort", "loop_code_fix"}
@@ -507,7 +501,7 @@ def _deploy_route(action: str, *, replay_is_noop: bool) -> Callable[[Path], Repl
         )
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_REVIEW)
-        projects = CasProjects(project_id, Phase.DEPLOY_REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.DEPLOY_REVIEW)
         azure = RouteAzure()
         spec = _route_spec()
         consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
@@ -794,7 +788,6 @@ def _deployment_choice(
     answer: dict[str, object] | None,
     *,
     config: dict[str, object] | None = None,
-    replay_is_noop: bool = True,
 ) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
@@ -802,7 +795,7 @@ def _deployment_choice(
         jobs = FakeJobRepository([job])
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.REVIEW)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         projects.project = replace(projects.project, config=config or {})
 
         def handler() -> ReviewDeploymentChoiceHandler:
@@ -835,7 +828,8 @@ def _deployment_choice(
 
 
 def _review_publish(
-    mode: str, answer: dict[str, object] | None, *, replay_is_noop: bool
+    mode: str,
+    answer: dict[str, object] | None,
 ) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
@@ -843,7 +837,7 @@ def _review_publish(
         jobs = FakeJobRepository([job])
         gates = FakeHumanGateRepository()
         ledger = PhaseEntries(Phase.REVIEW)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         projects.project = replace(projects.project, config={"publish": {"mode": mode}})
         publisher = _Publisher()
         publishes = CallBatches(
@@ -901,7 +895,7 @@ def _review_publish(
 # ----------------------------------------------------------------------- review_triage
 
 
-def _review_triage(*, findings: bool, replay_is_noop: bool) -> Callable[[Path], ReplayRig]:
+def _review_triage(*, findings: bool) -> Callable[[Path], ReplayRig]:
     def build(scratch: Path) -> ReplayRig:
         project_id = uuid4()
         job = _job("review.triage", Phase.REVIEW, project_id)
@@ -922,7 +916,7 @@ def _review_triage(*, findings: bool, replay_is_noop: bool) -> Callable[[Path], 
             else []
         )
         ledger = PhaseEntries(Phase.REVIEW, seeded=seeded)
-        projects = CasProjects(project_id, Phase.REVIEW, replay_is_noop=replay_is_noop)
+        projects = CasProjects(project_id, Phase.REVIEW)
         specs = SpecBook(_notes_spec())
 
         def handler() -> ReviewTriageHandler:
@@ -1010,12 +1004,12 @@ CASES = (
     ReplayCase(
         name="a deployment spec waiting for a person",
         kind="deploy_acceptance",
-        build=_deploy_acceptance(answered=False, replay_is_noop=True),
+        build=_deploy_acceptance(answered=False),
     ),
     ReplayCase(
         name="an accepted deployment spec grants consent and starts the execution",
         kind="deploy_acceptance",
-        build=_deploy_acceptance(answered=True, replay_is_noop=True),
+        build=_deploy_acceptance(answered=True),
     ),
     ReplayCase(
         name="an answered interview enqueues the synthesis",
@@ -1030,12 +1024,12 @@ CASES = (
     ReplayCase(
         name="a verified deployment hands over to review",
         kind="deploy_execute",
-        build=_deploy_execute(fails=False, replay_is_noop=True),
+        build=_deploy_execute(fails=False),
     ),
     ReplayCase(
         name="a failed deployment hands over to triage",
         kind="deploy_execute",
-        build=_deploy_execute(fails=True, replay_is_noop=True),
+        build=_deploy_execute(fails=True),
     ),
     ReplayCase(
         name="a demo waiting for a person",
@@ -1060,27 +1054,27 @@ CASES = (
     ReplayCase(
         name="a review routed as approve",
         kind="deploy_review_routing",
-        build=_deploy_route("approve", replay_is_noop=True),
+        build=_deploy_route("approve"),
     ),
     ReplayCase(
         name="a review routed as loop_deploy_design",
         kind="deploy_review_routing",
-        build=_deploy_route("loop_deploy_design", replay_is_noop=True),
+        build=_deploy_route("loop_deploy_design"),
     ),
     ReplayCase(
         name="a review routed as retry_deploy_execute",
         kind="deploy_review_routing",
-        build=_deploy_route("retry_deploy_execute", replay_is_noop=True),
+        build=_deploy_route("retry_deploy_execute"),
     ),
     ReplayCase(
         name="a review routed as abort",
         kind="deploy_review_routing",
-        build=_deploy_route("abort", replay_is_noop=True),
+        build=_deploy_route("abort"),
     ),
     ReplayCase(
         name="a review routed as loop_code_fix",
         kind="deploy_review_routing",
-        build=_deploy_route("loop_code_fix", replay_is_noop=True),
+        build=_deploy_route("loop_code_fix"),
     ),
     ReplayCase(
         name="a research result is recorded as untrusted",
@@ -1120,6 +1114,11 @@ CASES = (
         build=_deployment_choice(None),
     ),
     ReplayCase(
+        name="an automated review raises each finding once",
+        kind="review_demo",
+        build=_review_demo(reviewer=True),
+    ),
+    ReplayCase(
         name="declining deployment finishes the project locally",
         kind="review_deployment_choice",
         build=_deployment_choice({"choice": "local_only"}),
@@ -1137,27 +1136,27 @@ CASES = (
     ReplayCase(
         name="auto publishing finishes the project",
         kind="review_publish",
-        build=_review_publish("auto", None, replay_is_noop=True),
+        build=_review_publish("auto", None),
     ),
     ReplayCase(
         name="a publish interview waiting for a person",
         kind="review_publish",
-        build=_review_publish("interview", None, replay_is_noop=True),
+        build=_review_publish("interview", None),
     ),
     ReplayCase(
         name="an accepted publish interview publishes",
         kind="review_publish",
-        build=_review_publish("interview", {"choice": "accept_defaults"}, replay_is_noop=True),
+        build=_review_publish("interview", {"choice": "accept_defaults"}),
     ),
     ReplayCase(
         name="a review without findings routes to the deployment choice",
         kind="review_triage",
-        build=_review_triage(findings=False, replay_is_noop=True),
+        build=_review_triage(findings=False),
     ),
     ReplayCase(
         name="clear findings loop back to build",
         kind="review_triage",
-        build=_review_triage(findings=True, replay_is_noop=True),
+        build=_review_triage(findings=True),
     ),
     ReplayCase(
         name="the inventory and its plan job", kind="visual_inventory", build=_visual_inventory
@@ -1170,151 +1169,6 @@ CASES = (
 async def test_a_redelivered_job_leaves_what_one_delivery_left(
     case: ReplayCase, tmp_path: Path
 ) -> None:
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
-# Findings: replays that do NOT leave what one delivery left. Each is a strict xfail naming
-# the finding, so a fix has to remove the mark in the same change (an unexpected pass fails),
-# and none is normalised away in the cases above.
-#
-# F-8-1 (#1888): a handler that moves the project's phase makes a compare-and-set, and the real
-# repository raises ValueError when the project is no longer in the expected phase. After a
-# complete delivery (a worker that died between the transition and the ack, or a lease that
-# lapsed under a slow handler) the redelivery therefore raises at the transition instead of
-# finishing, and the job fails although its work is done. build_integrate suppresses exactly
-# this ValueError for that reason (``_maybe_enter_review``); these handlers do not.
-#
-# F-8-2 (#1889): review.demo with an automated reviewer is a fresh scan on every delivery. It
-# supersedes the earlier scan's findings and raises the same findings again under new ids
-# (the production runner sets no finding id, so each is minted from a uuid4), so a redelivery
-# leaves a RESOLVED twin of every automated finding in the ledger and in deltas.md. The OPEN
-# set is the same; the record the reviewer reads is not. Minting a stable id is NOT the fix: a
-# FindingRaised after its own FindingResolved reads as resolved (projections.build_deltas), so
-# a stable id would make the supersede hide the live finding.
-#
-# (F-8-3, fixed here: review.collect minting a requested change's finding id from a fresh uuid4 so that a
-# redelivery raised every change a second time, is fixed: its case is in CASES.)
-def _known(
-    finding: str,
-    issue: str,
-    build: Callable[[Path], ReplayRig],
-    raises: type[Exception],
-    name: str,
-) -> Any:
-    return pytest.param(
-        build,
-        id=name,
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=raises,
-            reason=f"{finding} {issue}: {_ISSUES[issue]} (see the note above KNOWN_FINDINGS)",
-        ),
-    )
-
-
-_ISSUES = {
-    "#1888": "phase compare-and-set raises on redelivery",
-    "#1889": "review.demo rescan re-raises findings under new ids",
-}
-
-KNOWN_FINDINGS = (
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_acceptance(answered=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_acceptance",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=False, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (verified)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_execute(fails=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_execute (failed)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "deploy"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (deploy)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deployment_choice({"choice": "local_only"}, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_deployment_choice (local)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_publish("auto", None, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_publish",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _review_triage(findings=True, replay_is_noop=False),
-        ValueError,
-        "F-8-1 review_triage",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("approve", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (approve)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_deploy_design", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_deploy_design)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("retry_deploy_execute", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (retry_deploy_execute)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("abort", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (abort)",
-    ),
-    _known(
-        "F-8-1",
-        "#1888",
-        _deploy_route("loop_code_fix", replay_is_noop=False),
-        ValueError,
-        "F-8-1 deploy_review_routing (loop_code_fix)",
-    ),
-    _known(
-        "F-8-2",
-        "#1889",
-        _review_demo(reviewer=True),
-        AssertionError,
-        "F-8-2 review_demo (automated review)",
-    ),
-)
-
-
-@pytest.mark.parametrize("build", KNOWN_FINDINGS)
-async def test_a_known_finding(build: Callable[[Path], ReplayRig], tmp_path: Path) -> None:
-    case = ReplayCase(name="a known finding", kind="finding", build=build)
     await assert_replay_is_idempotent(case, tmp_path)
 
 

@@ -1,9 +1,4 @@
 {
-  "tests/application/qwenloop/test_runner.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/application/test_bounded_preflight.py": {
     "setattr": 0,
     "patch": 0,
@@ -819,11 +814,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_flatten.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_forge_github.py": {
     "setattr": 1,
     "patch": 0,
@@ -925,7 +915,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_pr_automation.py": {
-    "setattr": 8,
+    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
@@ -971,11 +961,6 @@
   },
   "tests/infrastructure/gh/test_ruleset_drift.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_rulesets.py": {
-    "setattr": 24,
     "patch": 0,
     "mock": 0
   },

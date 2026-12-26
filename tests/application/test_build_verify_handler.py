@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import dataclasses
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -480,6 +481,41 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
     assert "in flight" in outcome.detail
     assert not ledger.events
     assert jobs._jobs == {}
+
+
+async def test_a_repair_lost_to_a_dead_worker_is_enqueued_by_the_redelivery(
+    tmp_path: Path,
+) -> None:
+    """The finding was recorded and the worker died before the repair was enqueued (#1890):
+    deferring on "repair in flight" would then wait for a repair that does not exist."""
+    from vibey.application.engine.models.defer import Defer
+    from vibey.domain.engine.models.event_kind import EventKind
+
+    job = _job()
+    finding = dataclasses.replace(
+        _finding_event(job.cycle, EventKind.FINDING_RAISED, "f_verify_item-1_aaaa1111"),
+        job_id=job.id,
+    )
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(default=GateResult(1, "", "assert 1 == 2")),
+        reviewer=ScriptedEngine(
+            descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "r"
+        ),
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+        repair=_repair_policy([finding]),
+    )
+
+    for _ in range(2):
+        assert isinstance(await handle_leased(handler, job), Defer)
+
+    (repair,) = jobs._jobs.values()
+    assert repair.kind == "build.implement"
+    assert repair.payload["repair_finding_id"] == "f_verify_item-1_aaaa1111"
+    assert "assert 1 == 2" in str(repair.payload["repair_detail"])
 
 
 async def test_exhausted_repair_rounds_park_for_a_human(tmp_path: Path) -> None:
