@@ -175,6 +175,10 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
     use. How qwenloop learns the one local endpoint (`QWENLOOP_BASE_URL` from
     `VIBEY_OLLAMA_URL`, ADR-0038); empty for every engine whose configuration lives in
     its own files. It can never carry one of vibey's own variables."""
+    routing_overlay: Mapping[str, str] = field(default_factory=dict)
+    """Values laid under `env_overlay`, so an engine's own key of the same name wins: how every
+    engine's pytest is routed to the test harness (`HarnessRoutingEnvironment`, ADR-0045
+    section 10). Held to the same forbidden rule; empty changes nothing."""
     environment: EngineEnvironmentPolicyInterface = field(
         default_factory=EngineEnvironmentPolicy, compare=False, repr=False
     )
@@ -224,7 +228,9 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         # first spawn, which may be the first BUILD session hours into a run. Building
         # the ChildEnvironment validates both; it reads no environment until build().
         self.environment.environment(
-            self.descriptor, overlay=self.env_overlay, python_env=self.python_env
+            self.descriptor,
+            overlay={**self.routing_overlay, **self.env_overlay},
+            python_env=self.python_env,
         )
         if not math.isfinite(self.stop_grace_seconds) or self.stop_grace_seconds <= 0:
             raise ValueError("stop grace must be a finite number of seconds greater than zero")
@@ -277,7 +283,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         overlay (its web access) is laid over last, and only on the run itself."""
         return self.environment.environment(
             self.descriptor,
-            overlay={**self.env_overlay, **(session or {})},
+            overlay={**self.routing_overlay, **self.env_overlay, **(session or {})},
             python_env=self.python_env,
         ).build()
 

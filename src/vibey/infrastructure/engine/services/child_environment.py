@@ -57,6 +57,10 @@ class ChildEnvironment(ChildEnvironmentInterface):
 
     _PYTHON_ENV = ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME", "PYTHONPATH")
 
+    # The test harness's route (ADR-0045 section 10): a mode and a number of seconds, which
+    # vibey's own overlay sets and no allow-list may admit.
+    HARNESS_ROUTING_VARIABLES = ("VIBEY_HARNESS_ROUTE", "VIBEY_HARNESS_WAIT_SECONDS")
+
     VIBEY_CREDENTIAL_ALIASES = ("BRAVE_SEARCH_API_KEY", "WEBSEARCH_BRAVE_API_KEY")
 
     WEB_SEARCH_SETTING_PREFIX = "WEBSEARCH_"
@@ -84,7 +88,10 @@ class ChildEnvironment(ChildEnvironmentInterface):
                 "PASSWD",
                 *ChildEnvironment.VIBEY_CREDENTIAL_ALIASES,
             ),
-            overlay_grants=tuple(sorted(SessionWebState.SESSION_WEB_VARIABLES)),
+            overlay_grants=(
+                *sorted(SessionWebState.SESSION_WEB_VARIABLES),
+                *ChildEnvironment.HARNESS_ROUTING_VARIABLES,
+            ),
             web_settings=ChildEnvironment.VIBEY_WEB_SEARCH_SETTINGS,
         )
 
