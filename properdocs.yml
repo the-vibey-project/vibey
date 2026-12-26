@@ -249,6 +249,10 @@ nav:
           - "0124 — Starvation, aging and fairness of the claim order": architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order.md
           - "0125 — Anchoring the ledger chain's head": architecture/decisions/0125-anchoring-the-ledger-chains-head.md
           - "0126 — Proposals that park before any project exists": architecture/decisions/0126-proposals-that-park-before-any-project-exists.md
+          - "0127 — The thorough ledger": architecture/decisions/0127-the-thorough-ledger.md
+          - "0128 — Always measured": architecture/decisions/0128-always-measured.md
           - "0129 — The default local model is chosen by measurement": architecture/decisions/0129-the-default-model-is-chosen-by-measurement.md
           - "0130 — Arch Linux and macOS are the default operating systems": architecture/decisions/0130-arch-linux-and-macos-are-the-default-operating-systems.md
+          - "0131 — The ledger is searchable by anyone": architecture/decisions/0131-the-ledger-is-searchable-by-anyone.md
+          - "0132 — Stored vocabularies are read forward-compatibly": architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly.md
   - Research paper: paper.md
