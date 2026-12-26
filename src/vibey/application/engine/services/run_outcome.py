@@ -14,9 +14,14 @@ from datetime import timedelta
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.run_handle import RunHandle
+from vibey.application.engine.services.engine_run_meter import EngineRunMeter
 from vibey.application.engine.services.interfaces.build_ledger_interface import BuildLedgerInterface
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
 )
 from vibey.application.engine.services.interfaces.run_outcome_interface import RunOutcomeInterface
 from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
@@ -107,7 +112,20 @@ class RunOutcome(RunOutcomeInterface):
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
         tracer: TelemetryTracerInterface | None = None,
         deadline: timedelta | None = None,
+        measurements: MeasurementPortInterface | None = None,
+        clock: ClockInterface | None = None,
     ) -> RunOutcome:
+        """Drive the run to its end, ledgering every event.
+
+        With `measurements` (and the `clock` they need) the finished run is measured
+        (8.g). A sink that fails fails the call, so the job's replay runs the engine
+        again; an exception out of the tail records no measurement.
+        """
+        meter: EngineRunMeter | None = None
+        if measurements is not None:
+            if clock is None:
+                raise ValueError("a measured run needs a clock")
+            meter = EngineRunMeter(engine_id=engine.descriptor.engine_id, started_at=clock.now())
         # One id for the whole delivery, derived from the project; the run's own
         # identity moves to causation_id, which is already on LedgerEvent and was
         # always None. `handle.run_id` rather than a freshly minted uuid4: it is
@@ -148,6 +166,8 @@ class RunOutcome(RunOutcomeInterface):
                         )
                         if span is not None:
                             span.set_attribute("event_kind", event.kind)
+                    if meter is not None:
+                        meter.observe(event)
                     if event.kind == EventKind.TURN_COMPLETED.value:
                         turn_number += 1
                     if event.kind == EventKind.VERDICT_RENDERED.value and bool(
@@ -199,7 +219,7 @@ class RunOutcome(RunOutcomeInterface):
         release_diagnostics = getattr(engine, "release_diagnostics", None)
         if callable(release_diagnostics):
             release_diagnostics(handle)
-        return RunOutcome(
+        outcome = RunOutcome(
             complete=complete,
             capacity_rejected=capacity_rejected,
             exit_code=exit_code,
@@ -207,3 +227,9 @@ class RunOutcome(RunOutcomeInterface):
             capacity_state=capacity_state,
             timed_out_after=timed_out_after,
         )
+        if meter is not None and measurements is not None and clock is not None:
+            for measurement in meter.measurements(
+                outcome=outcome, job=job, run_id=handle.run_id, ended_at=clock.now()
+            ):
+                await measurements.record(measurement)
+        return outcome

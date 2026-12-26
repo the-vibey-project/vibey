@@ -9,6 +9,7 @@ from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.fakes.build import InMemoryWorktrees, ScriptedGateRunner
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.gate_result import GateResult
@@ -17,6 +18,8 @@ from vibey.application.engine.models.verify_independence_policy import VerifyInd
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.failure_class import FailureClass
+from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
+from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -1099,3 +1102,35 @@ async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     jobs.seed_leased(job)
     await handle_leased(handler, job)
     assert Recording.seen == [IsolationLevel.CONTAINER]
+
+
+async def test_a_rejected_verify_run_is_measured_rejected(tmp_path: Path) -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
+    reviewer = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        base_dir=tmp_path / "engine",
+        script=[
+            {"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}},
+            {
+                "kind": "CapacityRejected",
+                "at": now,
+                "payload": {"capacity_state": "credits_exhausted"},
+            },
+        ],
+    )
+    measurements = InMemoryMeasurements()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
+        reviewer=reviewer,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        measurements=measurements,
+    )
+
+    outcome = await handle_leased(handler, _job())
+
+    assert isinstance(outcome, Defer)
+    (run,) = measurements.of(SubjectKind.LOOP)
+    assert run.outcome is MeasuredOutcome.REJECTED

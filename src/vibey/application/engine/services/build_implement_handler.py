@@ -96,6 +96,9 @@ from vibey.application.engine.services.interfaces.ledger_reader_interface import
 from vibey.application.engine.services.interfaces.loop_capabilities_interface import (
     LoopCapabilitiesInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
 from vibey.application.engine.services.interfaces.rotation_seed_service_interface import (
     RotationSeedServiceInterface,
 )
@@ -171,6 +174,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         skills_context: SkillsContextCompilerInterface | None = None,
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
         tracer: TelemetryTracerInterface | None = None,
+        measurements: MeasurementPortInterface | None = None,
         run_deadline: timedelta | None = None,
         ultra_ledger: LedgerReaderInterface | None = None,
         checkpoint: BuildCheckpointInterface | None = None,
@@ -209,6 +213,7 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
         self._human_gates = human_gates
         self._skills_context = skills_context
         self._tracer = tracer
+        self._measurements = measurements
         self._run_deadline = run_deadline
 
     async def handle(self, job: JobRecord) -> Queue.Outcome:
@@ -682,6 +687,8 @@ it may only narrow what the person's own `[loops]` gives (ADR-0101)."""
             correlation=self._correlation,
             tracer=self._tracer,
             deadline=self._run_deadline,
+            measurements=self._measurements,
+            clock=self._clock,
         )
 
         if run_outcome.capacity_rejected:

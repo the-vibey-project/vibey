@@ -21,14 +21,17 @@ from vibey.application.engine.services.interfaces.web_audit_port_interface impor
 )
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.unknown_project import UnknownProject
 from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
 from vibey.domain.engine.services.ledger_query import LedgerQuery
 from vibey.infrastructure.engine.controllers.postgres_web_audit import PostgresWebAudit
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
     PostgresLedgerSearchRepository,
 )
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 AT = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.UTC)
 FETCH = {
@@ -165,3 +168,20 @@ async def test_a_project_in_an_unknown_phase_is_refused_before_the_act_and_at_th
 
 class _Unknown:
     value = "FUTURE"
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_an_empty_database")
+async def test_the_fleet_ledger_project_is_never_the_latest_project() -> None:
+    async with (
+        BootstrapSupport.build_app(),
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
+        orm = PostgresOrm.from_dsn(BootstrapSupport.database_url())
+        try:
+            await FleetLedgerProject(orm, project_id=MeasurementScope.FLEET_PROJECT_ID).ensure()
+        finally:
+            await orm.dispose()
+
+        with pytest.raises(WebToolUnavailable, match="no project ledger"):
+            await PostgresWebAudit(pool).ready(None)
