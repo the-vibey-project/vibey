@@ -7,11 +7,14 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.reconcile import Reconcile
 
 
 @runtime_checkable
 class RealignInterface(Protocol):
-    @staticmethod
-    def realign(cfg: GhConfig | None = ...) -> tuple[bool, str]:
+    @classmethod
+    def realign(
+        cls, cfg: GhConfig | None = ..., *, reconciler: type[Reconcile] | None = ...
+    ) -> tuple[bool, str]:
         """(changed, message). Raises nothing; the caller decides whether a refusal is fatal."""
         ...

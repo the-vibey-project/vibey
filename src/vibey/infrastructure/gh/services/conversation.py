@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any, cast
 
@@ -318,7 +319,7 @@ class Conversation(ConversationInterface):
         return document
 
     @staticmethod
-    def fetch_subject(number: int) -> dict[str, Any]:
+    def fetch_subject(number: int, *, github: type[GithubState] = GithubState) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both.
 
         It does not say which it served except through `url`, which is why `url` is requested:
@@ -326,12 +327,12 @@ class Conversation(ConversationInterface):
         """
         return cast(
             dict[str, Any],
-            GithubState.gh_json(
+            github.gh_json(
                 "issue",
                 "view",
                 str(number),
                 "--repo",
-                GithubState.repository(),
+                github.repository(),
                 "--json",
                 "number,title,body,state,author,labels,comments,url",
             ),
@@ -349,12 +350,14 @@ class Conversation(ConversationInterface):
         state.history.append({"kind": "response", **payload})
         return state
 
-    @staticmethod
-    def record(number: int, payload: dict[str, Any]) -> ConversationState:
-        subject = Conversation.fetch_subject(number)
+    @classmethod
+    def record(
+        cls, number: int, payload: dict[str, Any], *, github: type[GithubState] = GithubState
+    ) -> ConversationState:
+        subject = cls.fetch_subject(number)
         state = Conversation.updated_state(subject, payload)
         summary = str(payload.get("summary") or f"Responded on #{number}.")
-        GithubState.upsert_comment(
+        github.upsert_comment(
             number,
             Conversation.state_body(state, summary),
             list(subject.get("comments") or []),
@@ -365,9 +368,15 @@ class Conversation(ConversationInterface):
         return state
 
     @staticmethod
-    def reply(number: int, body: str, cfg: GhConfig) -> bool:
+    def reply(
+        number: int,
+        body: str,
+        cfg: GhConfig,
+        *,
+        process: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    ) -> bool:
         """Post the answer. A trusted step does this; the agent is never given the tool."""
-        run = subprocess.run(
+        run = (process or subprocess.run)(
             [
                 "gh",
                 "issue",

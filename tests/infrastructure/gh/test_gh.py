@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.fakes.gh_transport import ScriptedGhTransport
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -819,14 +820,13 @@ def test_ci_mode_ignores_local_hooks_path(repo):
 # --------------------------------------------------------------------------- realign
 
 
-def test_realign_refuses_when_the_branches_differ(repo, monkeypatch):
+def test_realign_refuses_when_the_branches_differ(repo):
     cfg = cfg_for(repo, integration_branch="develop", release_branch="main")
-    monkeypatch.setattr(
-        Realign,
-        "_git",
-        lambda c, *a: subprocess.CompletedProcess(a, 1 if a[0] == "diff" else 0, "", ""),
-    )
-    changed, message = Realign.realign(cfg)
+
+    def git(c, *a):
+        return subprocess.CompletedProcess(a, 1 if a[0] == "diff" else 0, "", "")
+
+    changed, message = StandIn.over(Realign, _git=git).realign(cfg)
     assert changed is False and "left untouched" in message
 
 

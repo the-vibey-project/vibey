@@ -378,9 +378,7 @@ def test_the_dsn_comes_from_the_environment_and_the_password_never_reaches_argv(
 def test_a_bare_dsn_falls_back_to_the_documented_defaults(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import getpass
-
-    monkeypatch.setattr(getpass, "getuser", lambda: "fallback")
+    monkeypatch.setenv("LOGNAME", "fallback")
     runner = ScriptedRunner({PSQL: CommandResult(0, "t\n")})
     make(tmp_path, runner, environ={"VIBEY_TEST_DATABASE_URL": "postgresql://"}).run()
     env = runner.envs[runner.calls.index(next(c for c in runner.calls if c[0] == "psql"))]

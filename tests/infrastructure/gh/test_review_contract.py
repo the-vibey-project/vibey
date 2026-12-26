@@ -12,7 +12,6 @@ import json
 import re
 import shlex
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -90,10 +89,12 @@ def _schema_argument(text: str, marker: str = "links_valid") -> str:
     return _schema_arguments(text, marker)["full"]
 
 
-def _rendered_pr_review() -> str:
+def _rendered_pr_review(contract: ReviewContract | None = None) -> str:
     """`pr-review.yml` as `vibey-gh install` writes it. The template alone holds only a
     placeholder where the schema goes; what the reviewer is held to exists only rendered."""
-    return Action.render_workflow(Action.WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")))
+    return Action.render_workflow(
+        Action.WORKFLOWS / "pr-review.yml", GhConfig(root=Path(".")), contract=contract
+    )
 
 
 def _primary_review_schema() -> dict:
@@ -415,7 +416,7 @@ def test_the_rendered_schema_cannot_reach_back_into_the_contract():
     assert fresh["properties"]["pass"] == {"type": "boolean"}
 
 
-def test_an_apostrophe_in_a_schema_cannot_break_the_single_quoted_argument(monkeypatch):
+def test_an_apostrophe_in_a_schema_cannot_break_the_single_quoted_argument():
     """`claude_args` is tokenized shell-style and the schema sits inside single quotes.
     JSON's own syntax has no apostrophe, but a string in a configured fragment can: the
     render writes it as the JSON escape, which parses back to the same text."""
@@ -429,9 +430,7 @@ def test_an_apostrophe_in_a_schema_cannot_break_the_single_quoted_argument(monke
             "wider_findings": {"type": "array"},
         },
     )
-    monkeypatch.setattr(ReviewContract, "review_contract", Mock(return_value=contract))
-
-    arguments = _schema_arguments(_rendered_pr_review(), marker="house_style")
+    arguments = _schema_arguments(_rendered_pr_review(contract), marker="house_style")
 
     # Both branches, because both are expression literals as well as shell arguments, and
     # an apostrophe would end either one early.

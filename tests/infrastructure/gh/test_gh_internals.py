@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.fakes.gh_transport import ScriptedGhTransport
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
@@ -215,7 +216,7 @@ def test_install_can_leave_core_hookspath_alone(repo):
     assert got.stdout.strip() == ""
 
 
-def test_release_assets_are_found_inside_an_installed_wheel(repo, tmp_path, monkeypatch):
+def test_release_assets_are_found_inside_an_installed_wheel(repo, tmp_path):
     packaged = tmp_path / "installed-package" / "templates" / "release"
     packaged.mkdir(parents=True)
     (packaged / "vibey.css").write_text("theme")
@@ -223,9 +224,9 @@ def test_release_assets_are_found_inside_an_installed_wheel(repo, tmp_path, monk
     (packaged / "math.js").write_text("latex")
     (packaged / "analytics.js").write_text("analytics")
     (packaged / "consent.js").write_text("consent")
-    monkeypatch.setattr(Action, "PACKAGED_RELEASE_ASSETS", packaged)
+    wheel = type("Installed", (Action,), {"PACKAGED_RELEASE_ASSETS": packaged})
 
-    assert Action._release_assets(GhConfig(root=repo)) == [
+    assert wheel._release_assets(GhConfig(root=repo)) == [
         (packaged / "vibey.css", "vibey.css"),
         (packaged / "channel.js", "channel.js"),
         (packaged / "math.js", "math.js"),
@@ -735,11 +736,12 @@ def test_a_relock_failure_surfaces_as_a_runtime_error(tmp_path, monkeypatch):
     (tmp_path / "uv.lock").write_text("stale")
     cfg = cfg_with_versions(tmp_path, "pyproject.toml")
 
-    def fake_run(cmd, **kwargs):
-        assert cmd == ["uv", "lock"]
-        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boom")
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    uv = bin_dir / "uv"
+    uv.write_text('#!/bin/sh\n[ "$*" = lock ] && echo boom >&2\nexit 1\n', encoding="utf-8")
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     with pytest.raises(RuntimeError, match="uv lock: boom"):
         Versioning.apply_version(cfg, "1.3.0")
 
@@ -1174,22 +1176,16 @@ def test_event_driven_merge_guards_and_single_pr_lookup():
     assert draft.held_for_review is False  # a draft is the contributor's to fix
 
 
-def test_read_text_uses_the_value_when_the_path_probe_itself_fails(monkeypatch):
+def test_read_text_uses_the_value_when_the_path_probe_itself_fails():
     """`_read_text` accepts a literal value, a path, or `-`. Deciding which means probing
     the filesystem, and that probe can itself raise: a long inline JSON payload can exceed
     the platform's filename limit. The value must still be usable when it does — the probe
     failing says nothing about the value being valid.
     """
-    from pathlib import Path
-
     from vibey.cli.gh.services.cli import Cli
 
-    def explode(self: Path) -> bool:
-        raise OSError(63, "File name too long")
-
-    monkeypatch.setattr(Path, "is_file", explode)
-
-    payload = '{"pass": true}'
+    # One path component longer than any filesystem allows, so the probe itself raises.
+    payload = '{"pass": true, "note": "' + "a" * 5000 + '"}'
     assert Cli._read_text(payload) == payload
 
 
@@ -1236,7 +1232,7 @@ def test_owed_at_rederives_against_an_arbitrary_committed_head(repo):
     assert owed is None and "refusing to guess" in why
 
 
-def test_the_train_holds_an_unbumped_promotion(repo, monkeypatch):
+def test_the_train_holds_an_unbumped_promotion(repo):
     """#254's teeth: a promotion whose current head owes a bump is not ready, and the
     reason names the exact release commit owed."""
     from dataclasses import replace
@@ -1272,30 +1268,33 @@ def test_the_train_holds_an_unbumped_promotion(repo, monkeypatch):
         "headRefName": cfg.integration_branch,
         "headRefOid": "deadbeef",
     }
-    monkeypatch.setattr(
-        Versioning, "owed_at", lambda c, since, head: ("1.1.0", "only internal code changed")
+
+    def versions(owed, why, version=None):
+        return StandIn.over(
+            Versioning,
+            owed_at=lambda c, since, head: (owed, why),
+            read_version_at=lambda c, ref: version,
+        )
+
+    verdict = Verdict.judge(
+        promotion, cfg, versioning=versions("1.1.0", "only internal code changed")
     )
-    verdict = Verdict.judge(promotion, cfg)
     assert not verdict.ready
     assert "chore(release): 1.1.0" in (verdict.reason or "")
 
-    monkeypatch.setattr(
-        Versioning, "owed_at", lambda c, since, head: (None, "a deliberate bump is in place")
+    verdict = Verdict.judge(
+        promotion, cfg, versioning=versions(None, "a deliberate bump is in place")
     )
-    verdict = Verdict.judge(promotion, cfg)
     assert verdict.ready
 
     # Under `[version] max_major`, a head carrying a version above the cap is held: merging
     # it would publish a major the project has not declared. At or under it, ready.
     capped = replace(cfg, max_major=0)
     refusal = "4.6.0 is above [version] max_major = 0; refusing to derive"
-    monkeypatch.setattr(Versioning, "owed_at", lambda c, since, head: (None, refusal))
-    monkeypatch.setattr(Versioning, "read_version_at", lambda c, ref: "4.6.0")
-    verdict = Verdict.judge(promotion, capped)
+    verdict = Verdict.judge(promotion, capped, versioning=versions(None, refusal, "4.6.0"))
     assert not verdict.ready
     assert verdict.reason == f"promotion would publish a version above the cap — {refusal}"
-    monkeypatch.setattr(Versioning, "read_version_at", lambda c, ref: "0.3.0")
-    assert Verdict.judge(promotion, capped).ready
+    assert Verdict.judge(promotion, capped, versioning=versions(None, refusal, "0.3.0")).ready
 
 
 # ------------------------------------------------------- the fallback distribution as a key

@@ -9,6 +9,7 @@ from typing import TextIO
 
 from vibey.cli.gh.services.surfaces import Surfaces
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.advisory_gate import AdvisoryGate
 from vibey.infrastructure.gh.services.approval_check import ApprovalCheck
 from vibey.infrastructure.gh.services.branch_health import BranchHealth
@@ -17,6 +18,8 @@ from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.fit_support import FitSupport
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
 from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface import (
     ContributorSetupInterface,
 )
@@ -30,6 +33,7 @@ from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
 from vibey.infrastructure.gh.services.local_review import LocalReview
+from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.profile_drift import ProfileDrift
 from vibey.infrastructure.gh.services.promote import Promote
@@ -85,3 +89,7 @@ class CliServices:
     skip_marker_guard: type[SkipMarkerGuard] = SkipMarkerGuard
     slot_commands: type[SlotCommands] = SlotCommands
     tracking_issue: type[TrackingIssue] = TrackingIssue
+    action: type[Action] = Action
+    forge_selector: type[ForgeSelector] = ForgeSelector
+    heartbeat_timer: type[HeartbeatTimer] = HeartbeatTimer
+    operation_estimator: type[OperationEstimator] = OperationEstimator

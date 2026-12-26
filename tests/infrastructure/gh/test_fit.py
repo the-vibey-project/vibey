@@ -247,17 +247,15 @@ def test_fit_cli_reports_both_sides(monkeypatch, capsys, tmp_path):
     assert "could not be read from the runner" in capsys.readouterr().out
 
 
-def test_a_page_size_line_without_digits_falls_back_to_the_default(monkeypatch):
+def test_a_page_size_line_without_digits_falls_back_to_the_default():
     """vm_stat's header is not contractual; an unparseable one uses 4096 rather
     than crashing or inventing a size."""
-    monkeypatch.setattr(
-        FitSupport,
-        "_run",
-        lambda *cmd: (
+    machine = FitSupport.sample_machine(
+        platform_name="darwin",
+        run=lambda *cmd: (
             "Mach Virtual Memory Statistics:\nPages free: 100000.\n" if cmd[0] == "vm_stat" else ""
         ),
     )
-    machine = FitSupport.sample_machine(platform_name="darwin")
     assert machine.free_gb == pytest.approx(0.41, abs=0.01)  # 100000 * 4096 bytes
 
 

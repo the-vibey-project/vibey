@@ -368,9 +368,7 @@ def test_a_truncated_listing_cannot_be_ruled_clean(tmp_path: Path) -> None:
     assert found == ("forbidden path: GitHub listed 1 of 3000 changed files",)
 
 
-def test_the_default_reader_lists_changed_files_for_the_forbidden_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_default_reader_lists_changed_files_for_the_forbidden_paths(tmp_path: Path) -> None:
     """The merge train's own reader does the listing, asked for it through the one key it reads."""
     seen: list[tuple[int, GhConfig | None]] = []
 
@@ -378,9 +376,9 @@ def test_the_default_reader_lists_changed_files_for_the_forbidden_paths(
         seen.append((number, cfg))
         return pull_request()
 
-    monkeypatch.setattr(Verdict, "pull_request", reader)
+    verdict = StandIn.over(Verdict, pull_request=reader)
     cfg = config(tmp_path)
-    assert ApprovalCheck.read_pull_request(7, cfg) == pull_request()
+    assert ApprovalCheck.read_pull_request(7, cfg, verdict=verdict) == pull_request()
     ((number, given),) = seen
     assert number == 7
     assert given is not None

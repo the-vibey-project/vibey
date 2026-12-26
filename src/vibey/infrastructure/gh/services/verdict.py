@@ -141,7 +141,9 @@ class Verdict(VerdictInterface):
         )
 
     @staticmethod
-    def judge(pr: PullRequest, cfg: GhConfig) -> Verdict:
+    def judge(
+        pr: PullRequest, cfg: GhConfig, *, versioning: type[Versioning] | None = None
+    ) -> Verdict:
         author = (pr.get("author") or {}).get("login", "")
         # Deduplicated the same way the gate deduplicates, and for the same reason: a rollup
         # carries every check run for the head, so a superseded run's CANCELLED jobs sit beside
@@ -226,14 +228,15 @@ class Verdict(VerdictInterface):
                 # merger re-asks the version question against the CURRENT head; owing a
                 # bump means not ready, loudly, naming the exact release commit owed.
                 head = str(pr.get("headRefOid") or "HEAD")
-                owed, why = Versioning.owed_at(cfg, f"origin/{cfg.release_branch}", head)
+                versions = versioning or Versioning
+                owed, why = versions.owed_at(cfg, f"origin/{cfg.release_branch}", head)
                 if owed:
                     reason = (
                         f"promotion owes `chore(release): {owed}` before it may merge —"
                         f" {why}; merging unbumped publishes nothing (see #254)"
                     )
-                elif cfg.max_major is not None and Versioning.exceeds_cap(
-                    Versioning.read_version_at(cfg, head) or "", cfg.max_major
+                elif cfg.max_major is not None and versions.exceeds_cap(
+                    versions.read_version_at(cfg, head) or "", cfg.max_major
                 ):
                     # Nothing derived is ever above the ceiling, so a head that is was written
                     # by hand -- and merging it would publish a major the project has not

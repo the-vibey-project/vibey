@@ -61,7 +61,6 @@ from vibey.infrastructure.gh.services.interfaces.revision_reader_interface impor
 )
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
-from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
 from vibey.infrastructure.gh.services.pin_actions import PinActions
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.promote import Promote
@@ -78,6 +77,7 @@ from vibey.infrastructure.gh.services.versioning import Versioning
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.provenance import Provenance
+    from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
     from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import (
         ForgeReaderInterface,
@@ -161,7 +161,7 @@ class Cli(CliInterface):
         pin = (resolver or FallbackPinResolver()).resolve(cfg)
         # `--quiet` is how the pre-push hook asks, and it stays fail-open about the framework's own
         # hooks; a person running `check` is told (#1689).
-        ok, problems = Action.installed(
+        ok, problems = args.services.action.installed(
             cfg, local=not args.ci, fallback_pin=pin, frameworks=not args.quiet
         )
         report = Report.check(cfg, rev_range=args.commits, apply=args.apply)
@@ -914,7 +914,9 @@ class Cli(CliInterface):
                     GhTransport(), repository, per_page=args.per_page
                 )
             else:
-                reader = Cli._adapter_reader(forge, repository, args.per_page)
+                reader = Cli._adapter_reader(
+                    forge, repository, args.per_page, selector=args.services.forge_selector
+                )
             store = JsonlSnapshotStore(out, forge=reader.forge, repository=reader.repository)
             capture = ForgeSnapshot(
                 reader,
@@ -972,7 +974,9 @@ class Cli(CliInterface):
         return 0 if manifest["complete"] else 1
 
     @staticmethod
-    def _adapter_reader(forge: str, repository: str, per_page: int) -> ForgeReaderInterface:
+    def _adapter_reader(
+        forge: str, repository: str, per_page: int, selector: type[ForgeSelector] | None = None
+    ) -> ForgeReaderInterface:
         """A snapshot reader over the adapter `[platform]` selects for `forge` (#1572).
 
         The platform table is used only when it names the same forge; another forge starts from
@@ -987,7 +991,7 @@ class Cli(CliInterface):
 
         cfg = InfrastructureGhConfig.load_config()
         platform = cfg.platform if cfg.platform.kind == forge else PlatformConfig(kind=forge)
-        adapter = ForgeSelector().select(
+        adapter = (selector or ForgeSelector)().select(
             replace(cfg, platform=replace(platform, repository=repository))
         )
         return ForgeAdapterReader(
@@ -1248,14 +1252,16 @@ class Cli(CliInterface):
 
     @staticmethod
     def _heartbeat_timer(
-        cfg: GhConfig, service: HeartbeatTimer.ServiceManager | None = None
+        cfg: GhConfig,
+        service: HeartbeatTimer.ServiceManager | None = None,
+        timer: type[HeartbeatTimer] | None = None,
     ) -> HeartbeatTimerInterface:
         """The heartbeat timer as this machine runs it. A module function because argparse
         dispatches to functions, and `heartbeat`, `runner` and `sovereign --beat` all build the
         timer the same way."""
         from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
 
-        return HeartbeatTimer(cfg, home=Path.home(), uid=os.getuid(), service=service)
+        return (timer or HeartbeatTimer)(cfg, home=Path.home(), uid=os.getuid(), service=service)
 
     @staticmethod
     def _install_heartbeat(timer: HeartbeatTimerInterface, *, load: bool) -> int:
@@ -1286,7 +1292,9 @@ class Cli(CliInterface):
         launchd on macOS, a systemd user timer on Linux. Only `install --load` and
         `uninstall --apply` touch the service manager; `service` is the seam tests replace.
         """
-        timer = Cli._heartbeat_timer(InfrastructureGhConfig.load_config(), service)
+        timer = Cli._heartbeat_timer(
+            InfrastructureGhConfig.load_config(), service, args.services.heartbeat_timer
+        )
         if args.action == "install":
             return Cli._install_heartbeat(timer, load=args.load)
         if args.action == "status":
@@ -1302,7 +1310,9 @@ class Cli(CliInterface):
 
     @staticmethod
     def _runner(
-        args: argparse.Namespace, launchctl: SovereignRunner.Launchctl | None = None
+        args: argparse.Namespace,
+        launchctl: SovereignRunner.Launchctl | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> int:
         """Stand the sovereign review runner up from `[runners]`, or check or remove it (12.c).
 
@@ -1314,7 +1324,9 @@ class Cli(CliInterface):
         from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
         cfg = InfrastructureGhConfig.load_config()
-        runner = SovereignRunner(cfg, home=Path.home(), uid=os.getuid(), launchctl=launchctl)
+        runner = SovereignRunner(
+            cfg, home=Path.home(), uid=os.getuid(), launchctl=launchctl, sleep=sleep
+        )
         plan, problem = runner.render()
         if plan is None:
             print(f"vibey-gh runner: {problem}", file=sys.stderr)
@@ -1345,7 +1357,13 @@ class Cli(CliInterface):
             # installed is reported on its own, with what to do next, and the exit status says
             # the lane will not be offered yet (10.f).
             print("the heartbeat timer:")
-            if Cli._install_heartbeat(Cli._heartbeat_timer(cfg, launchctl), load=args.load) == 0:
+            if (
+                Cli._install_heartbeat(
+                    Cli._heartbeat_timer(cfg, launchctl, args.services.heartbeat_timer),
+                    load=args.load,
+                )
+                == 0
+            ):
                 return 0
             done = "installed and loaded" if args.load else "installed"
             print(
@@ -1360,7 +1378,9 @@ class Cli(CliInterface):
             lines = runner.remove(runner.strays(plan), apply=args.apply)
         else:
             lines = runner.uninstall(plan, apply=args.apply)
-            lines += Cli._heartbeat_timer(cfg, launchctl).uninstall(apply=args.apply)
+            lines += Cli._heartbeat_timer(cfg, launchctl, args.services.heartbeat_timer).uninstall(
+                apply=args.apply
+            )
         for line in lines:
             print(line)
         if not args.apply:
@@ -1481,7 +1501,7 @@ class Cli(CliInterface):
             journal = Path(args.journal)
         else:
             journal = FitLoop.default_journal()
-        estimator = OperationEstimator(
+        estimator = args.services.operation_estimator(
             model,
             base_url=base_url,
             offline=cfg.estimate.offline and not args.online,
@@ -1500,7 +1520,7 @@ class Cli(CliInterface):
             print(json.dumps(result.as_dict(), indent=2, sort_keys=True, ensure_ascii=False))
         else:
             print("\n".join(result.lines()))
-        return result.exit_code
+        return int(result.exit_code)
 
     @staticmethod
     def _forecast(args: argparse.Namespace) -> int:

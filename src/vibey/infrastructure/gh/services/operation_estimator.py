@@ -93,6 +93,7 @@ class OperationEstimator(OperationEstimatorInterface):
         estimator: GradedEstimatorInterface | None = None,
         machine_sampler: MemorySamplerInterface | None = None,
         model_sampler: ModelSamplerInterface | None = None,
+        runner: Callable[[str], ModelSamplerInterface] | None = None,
         clock: Callable[[], float] | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> None:
@@ -113,7 +114,9 @@ class OperationEstimator(OperationEstimatorInterface):
             FitSupport.machine_sampler() if machine_sampler is None else machine_sampler
         )
         self._model_sampler: ModelSamplerInterface = (
-            OllamaModelSampler(self.base_url) if model_sampler is None else model_sampler
+            (runner or OllamaModelSampler)(self.base_url)
+            if model_sampler is None
+            else model_sampler
         )
         self._clock = clock or time.time
 
