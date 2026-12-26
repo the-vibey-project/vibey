@@ -71,6 +71,7 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
+from tests.fakes.qwenloop import ScriptedInferenceServer
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
@@ -291,6 +292,9 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
     WorkPlanProducerInterface,
 )
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
+    InferenceServerInterface,
+)
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
@@ -557,6 +561,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=PairingLedgerInterface, build=lambda: InMemoryResourcesFactory.wired().pairing_ledger
     ),
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
+    FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
     FakeRegistration(
         port=WebAuditPortInterface, build=lambda: InMemoryResourcesFactory.wired().web_audit
     ),
@@ -1280,7 +1285,6 @@ PENDING: Mapping[str, str] = {
     "engine.WebSearchPortInterface": "fakes-root-stragglers",
     "qwenloop.ClockInterface": "fakes-tenant-qwen-1",
     "qwenloop.HostPlatformInterface": "fakes-tenant-qwen-1",
-    "qwenloop.InferenceServerInterface": "fakes-tenant-qwen-1",
     "qwenloop.OllamaModelProbeInterface": "fakes-tenant-qwen-1",
     "qwenloop.OllamaProbeInterface": "fakes-tenant-qwen-1",
     "qwenloop.RunStoreInterface": "fakes-tenant-qwen-1",
