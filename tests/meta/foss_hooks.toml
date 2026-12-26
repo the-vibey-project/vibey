@@ -1,0 +1,216 @@
+# Every adapter and in-memory implementation under src/vibey/infrastructure, and what a user
+# needs to run it (#1514, part of #85; Bill of Rights IV, sub-doctrine 8.b). Read by
+# tests/meta/test_foss_hooks.py, which fails on a class with no row.
+#
+#   in-memory     no service at all
+#   sovereign     a service anyone may run for themselves, with no vendor account
+#   declared-only needs a vendor account; only the modules in `imported_by` may name it, so no
+#                 default path reaches it
+#   internal      an adapter between parts of vibey, not a hook to an outside platform
+
+[[row]]
+class = "InMemoryAmqpClient"
+module = "vibey.infrastructure.bootstrap.services.in_memory_amqp_client"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryAmqpDelivery"
+module = "vibey.infrastructure.bootstrap.services.in_memory_amqp_delivery"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryAmqpLease"
+module = "vibey.infrastructure.bootstrap.services.in_memory_amqp_lease"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryAmqpLeases"
+module = "vibey.infrastructure.bootstrap.services.in_memory_amqp_leases"
+kind = "in-memory"
+
+[[row]]
+class = "ResourcePortAdapter"
+module = "vibey.infrastructure.claudeloop.services.resource_port_adapter"
+kind = "internal"
+note = "claudeloop resource port, not a platform hook"
+
+[[row]]
+class = "InMemoryMessage"
+module = "vibey.infrastructure.engine.contracts.in_memory_message"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryCache"
+module = "vibey.infrastructure.engine.repositories.in_memory_cache"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryConfigStore"
+module = "vibey.infrastructure.engine.repositories.in_memory_config_store"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryLedgerTierStore"
+module = "vibey.infrastructure.engine.repositories.in_memory_ledger_tier_store"
+kind = "in-memory"
+
+[[row]]
+class = "AzCliClientAdapter"
+module = "vibey.infrastructure.engine.services.az_cli_client_adapter"
+kind = "declared-only"
+imported_by = ["vibey.infrastructure.engine.services.cloud_client_selector"]
+
+[[row]]
+class = "AzureCliAdapter"
+module = "vibey.infrastructure.engine.services.azure_cli_adapter"
+kind = "declared-only"
+imported_by = []
+
+[[row]]
+class = "BookStackDocsAdapter"
+module = "vibey.infrastructure.engine.services.book_stack_docs_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "BusDispatchAdapter"
+module = "vibey.infrastructure.engine.services.bus_dispatch_adapter"
+kind = "internal"
+note = "dispatch over the bus port, not a platform hook"
+
+[[row]]
+class = "ForwardEmailAdapter"
+module = "vibey.infrastructure.engine.services.forward_email_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "GarageBlobAdapter"
+module = "vibey.infrastructure.engine.services.garage_blob_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "InMemoryAWSClientAdapter"
+module = "vibey.infrastructure.engine.services.in_memory_aws_client_adapter"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryAzureClientAdapter"
+module = "vibey.infrastructure.engine.services.in_memory_azure_client_adapter"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryBlob"
+module = "vibey.infrastructure.engine.services.in_memory_blob"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryBus"
+module = "vibey.infrastructure.engine.services.in_memory_bus"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryDocs"
+module = "vibey.infrastructure.engine.services.in_memory_docs"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryEmail"
+module = "vibey.infrastructure.engine.services.in_memory_email"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryFiles"
+module = "vibey.infrastructure.engine.services.in_memory_files"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryMessaging"
+module = "vibey.infrastructure.engine.services.in_memory_messaging"
+kind = "in-memory"
+
+[[row]]
+class = "InMemorySecrets"
+module = "vibey.infrastructure.engine.services.in_memory_secrets"
+kind = "in-memory"
+
+[[row]]
+class = "InMemorySiem"
+module = "vibey.infrastructure.engine.services.in_memory_siem"
+kind = "in-memory"
+
+[[row]]
+class = "InMemorySms"
+module = "vibey.infrastructure.engine.services.in_memory_sms"
+kind = "in-memory"
+
+[[row]]
+class = "InMemoryTracker"
+module = "vibey.infrastructure.engine.services.in_memory_tracker"
+kind = "in-memory"
+
+[[row]]
+class = "InfisicalConfigStoreAdapter"
+module = "vibey.infrastructure.engine.services.infisical_config_store_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "JiraTrackerAdapter"
+module = "vibey.infrastructure.engine.services.jira_tracker_adapter"
+kind = "declared-only"
+imported_by = []
+
+[[row]]
+class = "KannelSmsAdapter"
+module = "vibey.infrastructure.engine.services.kannel_sms_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "LoopProcessAdapter"
+module = "vibey.infrastructure.engine.services.loop_process_adapter"
+kind = "internal"
+note = "runs an engine; engines are declared by sub-doctrine 8.b and are not rows of this manifest"
+
+[[row]]
+class = "MatrixMessagingAdapter"
+module = "vibey.infrastructure.engine.services.matrix_messaging_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "NextcloudFilesAdapter"
+module = "vibey.infrastructure.engine.services.nextcloud_files_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "OpenBaoSecretsAdapter"
+module = "vibey.infrastructure.engine.services.open_bao_secrets_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "OpenStackCliAdapter"
+module = "vibey.infrastructure.engine.services.open_stack_cli_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "PlaneTrackerAdapter"
+module = "vibey.infrastructure.engine.services.plane_tracker_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "RabbitMqBusAdapter"
+module = "vibey.infrastructure.engine.services.rabbit_mq_bus_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "RedisCacheAdapter"
+module = "vibey.infrastructure.engine.services.redis_cache_adapter"
+kind = "sovereign"
+
+[[row]]
+class = "VibeyGhFeasibilityAdapter"
+module = "vibey.infrastructure.engine.services.vibey_gh_feasibility_adapter"
+kind = "internal"
+note = "bridge to the gh context, not a platform hook"
+
+[[row]]
+class = "WazuhSiemAdapter"
+module = "vibey.infrastructure.engine.services.wazuh_siem_adapter"
+kind = "sovereign"
