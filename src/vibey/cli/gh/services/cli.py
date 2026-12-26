@@ -9,7 +9,7 @@ import sys
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TextIO
 
 from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.interfaces.cli_interface import CliInterface
@@ -32,7 +32,6 @@ from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
 from vibey.infrastructure.gh.services.cover_changed_command import CoverChangedCommand
-from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
@@ -65,9 +64,6 @@ from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.profile_drift import ProfileDrift
 from vibey.infrastructure.gh.services.promote import Promote
 from vibey.infrastructure.gh.services.promotion import Promotion
-from vibey.infrastructure.gh.services.realign import Realign
-from vibey.infrastructure.gh.services.reconcile import Reconcile
-from vibey.infrastructure.gh.services.release_result import ReleaseResult
 from vibey.infrastructure.gh.services.report import Report
 from vibey.infrastructure.gh.services.review_canary import ReviewCanary
 from vibey.infrastructure.gh.services.review_composer import ReviewComposer
@@ -308,12 +304,18 @@ class Cli(CliInterface):
             message = args.file.read_text(encoding="utf-8")
             args.file.write_text(Report.normalize_commit_message(message), encoding="utf-8")
         else:
-            print(Report.normalize_commit_message(sys.stdin.read()), end="")
+            print(
+                Report.normalize_commit_message((args.services.stdin or sys.stdin).read()), end=""
+            )
         return 0
 
     @staticmethod
     def _provenance_message(args: argparse.Namespace) -> int:
-        message = args.file.read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        message = (
+            args.file.read_text(encoding="utf-8")
+            if args.file
+            else (args.services.stdin or sys.stdin).read()
+        )
         normalized = Report.normalize_provenance_message(message)
         if args.file:
             args.file.write_text(normalized, encoding="utf-8")
@@ -473,7 +475,7 @@ class Cli(CliInterface):
                 if v.restackable and cfg.restack_conflicts and not args.dry_run:
                     head = str(pr.get("headRefName") or "")
                     try:
-                        moved, detail = Reconcile.merge_forward(cfg, head)
+                        moved, detail = args.services.reconcile.merge_forward(cfg, head)
                     except ValueError as exc:
                         # A protected or otherwise unwritable ref. Never a reason to stop the
                         # train; the pull request is simply reported as it was before.
@@ -542,8 +544,8 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _read_json(value: str) -> dict[str, object]:
-        parsed = json.loads(Cli._read_text(value))
+    def _read_json(value: str, stdin: TextIO | None = None) -> dict[str, object]:
+        parsed = json.loads(Cli._read_text(value, stdin))
         if not isinstance(parsed, dict):
             raise TypeError("input JSON must be an object")
         return parsed
@@ -562,15 +564,19 @@ class Cli(CliInterface):
                 print(json.dumps(result, sort_keys=True))
             elif args.action in {"record-review", "record-repair"}:
                 kind = args.action.removeprefix("record-")
-                state = automation.record(args.pr, Cli._read_json(args.input), kind)
+                state = automation.record(
+                    args.pr, Cli._read_json(args.input, args.services.stdin), kind
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "combine":
                 # An empty --sovereign is how the workflow says the sovereign lane produced no
                 # verdict; the composer then refuses a wider-half-only answer rather than
                 # passing a review whose diff half nobody carried. An empty --paid is the paid
                 # lane returning nothing -- or, under `--half none`, no paid review declared.
-                sovereign = Cli._read_json(args.sovereign) if args.sovereign else None
-                paid = Cli._read_json(args.paid) if args.paid else None
+                sovereign = (
+                    Cli._read_json(args.sovereign, args.services.stdin) if args.sovereign else None
+                )
+                paid = Cli._read_json(args.paid, args.services.stdin) if args.paid else None
                 composer = dataclasses.replace(
                     ReviewComposer.review_composer(),
                     sovereign_repair=cfg.pr_automation.sovereign_repair.enabled,
@@ -613,7 +619,9 @@ class Cli(CliInterface):
                 else:
                     print(document, end="")
             elif args.action == "record-solution":
-                state = automation.record(args.issue, Cli._read_json(args.input))
+                state = automation.record(
+                    args.issue, Cli._read_json(args.input, args.services.stdin)
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "list-eligible":
                 print(
@@ -661,7 +669,9 @@ class Cli(CliInterface):
     def _github_release(args: argparse.Namespace) -> int:
         cfg = InfrastructureGhConfig.load_config()
         try:
-            result = ReleaseResult.publish(cfg, target=args.target, version=args.version)
+            result = args.services.release_result.publish(
+                cfg, target=args.target, version=args.version
+            )
         except (RuntimeError, ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -712,7 +722,7 @@ class Cli(CliInterface):
         if Cli._held_for_the_sabbath(args, cfg):
             return 0
         try:
-            result = Promote.promote(
+            result = args.services.promote.promote(
                 cfg,
                 dry_run=args.dry_run,
                 method=args.method,
@@ -738,7 +748,7 @@ class Cli(CliInterface):
     @staticmethod
     def _realign(args: argparse.Namespace) -> int:
         try:
-            _changed, message = Realign.realign(InfrastructureGhConfig.load_config())
+            _changed, message = args.services.realign.realign(InfrastructureGhConfig.load_config())
         except RuntimeError as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -1121,7 +1131,7 @@ class Cli(CliInterface):
         except (OSError, ValueError) as exc:
             print(f"vibey-gh push-scope: no heartbeat ref could be read ({exc})", file=sys.stderr)
             return 1
-        verdict = PushScope(refs=(declared,)).judge(sys.stdin.read())
+        verdict = PushScope(refs=(declared,)).judge((args.services.stdin or sys.stdin).read())
         if verdict.carries_code:
             return 1
         print(
@@ -1904,7 +1914,7 @@ class Cli(CliInterface):
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action in ("evaluate", "context"):
-                subject = Conversation.fetch_subject(args.subject)
+                subject = args.services.conversation.fetch_subject(args.subject)
                 # Resolved, never guessed: an ID naming no comment on this thread or its review
                 # is an error here, not a licence to answer the newest comment in its place.
                 comment = ConversationThread(subject).comment(args.comment_id or "")
@@ -1923,12 +1933,14 @@ class Cli(CliInterface):
                     else:
                         print(document, end="")
             elif args.action == "reply":
-                body = Cli._read_text(args.body)
-                if not Conversation.reply(args.subject, body, cfg):
+                body = Cli._read_text(args.body, args.services.stdin)
+                if not args.services.conversation.reply(args.subject, body, cfg):
                     raise RuntimeError("could not post the reply")
                 print(f"vibey-gh: replied on #{args.subject}")
             else:  # record-response
-                state = Conversation.record(args.subject, Cli._read_json(args.input))
+                state = args.services.conversation.record(
+                    args.subject, Cli._read_json(args.input, args.services.stdin)
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
         except (OSError, RuntimeError, TypeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
@@ -1936,10 +1948,10 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _read_text(value: str) -> str:
+    def _read_text(value: str, stdin: TextIO | None = None) -> str:
         """A literal value, the contents of a file at that path, or stdin for `-`."""
         if value == "-":
-            return sys.stdin.read()
+            return (stdin or sys.stdin).read()
         path = Path(value)
         try:
             is_file = path.is_file()
@@ -1953,7 +1965,7 @@ class Cli(CliInterface):
     def _reconcile(args: argparse.Namespace) -> int:
         cfg = InfrastructureGhConfig.load_config()
         try:
-            outcomes = Reconcile.reconcile(cfg, dry_run=args.dry_run)
+            outcomes = args.services.reconcile.reconcile(cfg, dry_run=args.dry_run)
         except (RuntimeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -1983,7 +1995,7 @@ class Cli(CliInterface):
             return RulesetDrift.dispatch(args)
         cfg = InfrastructureGhConfig.load_config()
         try:
-            outcomes = Diff.reconcile(cfg, dry_run=args.dry_run)
+            outcomes = args.services.diff.reconcile(cfg, dry_run=args.dry_run)
         except (RuntimeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -2016,7 +2028,7 @@ class Cli(CliInterface):
                 raise TypeError("arguments must be a JSON array")
             capability_exit = 0
             if args.cmd == "api":
-                status, payload = Surfaces.api_dispatch(
+                status, payload = args.services.surfaces.api_dispatch(
                     "POST",
                     f"/v1/capabilities/{args.capability}",
                     json.dumps({"arguments": arguments}).encode(),
@@ -2024,7 +2036,7 @@ class Cli(CliInterface):
                 if status == 200:
                     capability_exit = int(payload["exit_code"])
             elif args.cmd == "mcp":
-                payload = Surfaces.mcp_dispatch(
+                payload = args.services.surfaces.mcp_dispatch(
                     {
                         "jsonrpc": "2.0",
                         "id": 1,
@@ -2037,7 +2049,7 @@ class Cli(CliInterface):
                     result_text = payload["result"]["content"][0]["text"]
                     capability_exit = int(json.loads(result_text)["exit_code"])
             elif args.cmd == "sdk":
-                result = Surfaces.invoke(args.capability, arguments)
+                result = args.services.surfaces.invoke(args.capability, arguments)
                 status, payload = 200, result.as_dict()
                 capability_exit = result.exit_code
             else:
