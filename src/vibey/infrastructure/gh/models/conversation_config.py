@@ -20,6 +20,8 @@ class ConversationConfig:
     # `@vibey-gh` was the default before `@vibey`; an adopter whose people still type it keeps
     # working, and sets this empty to stop answering it.
     legacy_triggers: tuple[str, ...] = ("@vibey-gh",)
+    # The first line of every reply, so no reader takes it for a person's (Constitution III.4).
+    machine_label: str = "> Machine reply from vibey (automated, not a person)."
     model: str = "claude-sonnet-5"
     max_interactions: int = 10
     respond_to_untrusted: bool = False
@@ -39,6 +41,8 @@ class ConversationConfig:
             raise ValueError("conversation.legacy_triggers must contain no whitespace")
         if self.trigger in self.legacy_triggers:
             raise ValueError("conversation.legacy_triggers must not repeat conversation.trigger")
+        if not self.machine_label.strip() or "\n" in self.machine_label:
+            raise ValueError("conversation.machine_label must be one non-empty line")
         if not 1 <= self.max_interactions <= 100:
             raise ValueError("conversation.max_interactions must be between 1 and 100")
         if not self.model.strip():

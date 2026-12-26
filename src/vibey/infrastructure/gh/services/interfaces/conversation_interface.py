@@ -10,6 +10,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.conversation_state import ConversationState
     from vibey.infrastructure.gh.models.evaluation import Evaluation
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
         InteractionPolicyInterface,
     )
@@ -79,6 +82,9 @@ class ConversationInterface(Protocol):
     def record(number: int, payload: dict[str, Any]) -> ConversationState: ...
 
     @staticmethod
-    def reply(number: int, body: str, cfg: GhConfig) -> bool:
-        """Post the answer. A trusted step does this; the agent is never given the tool."""
+    def reply(
+        number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = ...
+    ) -> tuple[str, str]:
+        """Post the answer, labelled as machine speech: the new comment's id, and a problem.
+        A trusted step does this; the agent is never given the tool."""
         ...

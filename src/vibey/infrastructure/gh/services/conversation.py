@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from dataclasses import asdict
 from typing import Any, cast
 
@@ -10,9 +9,13 @@ from vibey.infrastructure.gh.models.conversation_config import ConversationConfi
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.evaluation import Evaluation
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.interaction_policy import InteractionPolicy
 from vibey.infrastructure.gh.services.interfaces.conversation_interface import ConversationInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
     InteractionPolicyInterface,
 )
@@ -350,21 +353,13 @@ class Conversation(ConversationInterface):
         return state
 
     @staticmethod
-    def reply(number: int, body: str, cfg: GhConfig) -> bool:
-        """Post the answer. A trusted step does this; the agent is never given the tool."""
-        run = subprocess.run(
-            [
-                "gh",
-                "issue",
-                "comment",
-                str(number),
-                "--repo",
-                GithubState.repository(),
-                "--body",
-                body,
-            ],
-            cwd=cfg.root,
-            capture_output=True,
-            check=False,
-        )
-        return run.returncode == 0
+    def reply(
+        number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+    ) -> tuple[str, str]:
+        """Post the answer, labelled as machine speech: the new comment's id, and a problem.
+
+        The label is added here and nowhere else, so every forge gets it (Constitution III.4).
+        A trusted step does this; the agent is never given the tool.
+        """
+        adapter = ForgeSelector().resolve(forge, cfg)
+        return adapter.create_issue_comment(number, f"{cfg.conversation.machine_label}\n\n{body}")
