@@ -41,6 +41,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -364,6 +365,9 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
+    AtomicFileInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -372,6 +376,12 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 )
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
+    CoverageDataKeeperInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface import (
+    CoverageGatesInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
@@ -384,6 +394,12 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
+    MachineLoadReaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
+    MachineLockInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
@@ -490,7 +506,16 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_executor_interface import (
+    TestHarnessRunExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
+    TestHarnessRunStoreInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
+from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
+    WorkingTreeDigestInterface,
+)
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
@@ -1026,6 +1051,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(
+        port=MachineLoadReaderInterface,
+        build=FixedMachineLoadReader,
+        note="a fixed machine load, counted",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1078,6 +1108,14 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    MachineLockInterface,
+    WorkingTreeDigestInterface,
+    AtomicFileInterface,
+    TestHarnessRunStoreInterface,
+    TestHarnessRunExecutorInterface,
+    MachineLoadReaderInterface,
+    CoverageGatesInterface,
+    CoverageDataKeeperInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1353,4 +1391,11 @@ PENDING: Mapping[str, str] = {
     "runners.SleeperInterface": "fakes-tenant-common",
     "runners.StateBusInterface": "fakes-tenant-common",
     "runners.StreamUiInterface": "fakes-tenant-common",
+    "driver.MachineLockInterface": "fakes-test-harness",
+    "driver.WorkingTreeDigestInterface": "fakes-test-harness",
+    "driver.AtomicFileInterface": "fakes-test-harness",
+    "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
+    "driver.TestHarnessRunExecutorInterface": "fakes-test-harness",
+    "driver.CoverageGatesInterface": "fakes-test-harness",
+    "driver.CoverageDataKeeperInterface": "fakes-test-harness",
 }
