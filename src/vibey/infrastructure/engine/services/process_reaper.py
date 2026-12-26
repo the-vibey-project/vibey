@@ -39,6 +39,9 @@ from vibey.infrastructure.engine.services.interfaces.process_group_killer_interf
 from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
     ProcessReaperInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
 from vibey.infrastructure.engine.services.process_group_killer import (
     ProcessGroupKiller,
 )
@@ -87,7 +90,7 @@ pipes. Every call site can override it: `gates.kill_grace_seconds`,
     def grace_seconds(self) -> float:
         return self._grace_seconds
 
-    async def kill_and_reap(self, process: asyncio.subprocess.Process) -> bool:
+    async def kill_and_reap(self, process: SpawnedProcessInterface) -> bool:
         # ProcessLookupError (ESRCH): nothing is left in the group. The process
         # exited on its own, and anything still holding its pipes left the group
         # first. PermissionError (EPERM): macOS refuses killpg on a group whose only

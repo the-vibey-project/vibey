@@ -11,6 +11,9 @@ from typing import TextIO
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
 
 
 class AsyncioProcessSpawner(AsyncioProcessSpawnerInterface):
@@ -23,7 +26,7 @@ class AsyncioProcessSpawner(AsyncioProcessSpawnerInterface):
         stderr: int | TextIO,
         cwd: Path | None,
         start_new_session: bool,
-    ) -> asyncio.subprocess.Process:
+    ) -> SpawnedProcessInterface:
         return await asyncio.create_subprocess_exec(
             *argv,
             stdout=stdout,

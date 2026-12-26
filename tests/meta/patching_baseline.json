@@ -729,11 +729,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/engines/test_loop_process_adapter.py": {
-    "setattr": 25,
-    "patch": 6,
-    "mock": 10
-  },
   "tests/infrastructure/engines/test_loop_process_adapter_contained.py": {
     "setattr": 1,
     "patch": 0,

@@ -65,6 +65,8 @@ from tests.fakes.process import (
     FakeInterpreterPrefix,
     RecordingProcessGroupKiller,
     ScriptedCommandExecutor,
+    ScriptedProcess,
+    ScriptedProcessSpawner,
     ScriptedSyncCommandRunner,
 )
 from tests.fakes.projects import InMemoryProjectRepository
@@ -364,6 +366,9 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
+    AsyncioProcessSpawnerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -435,6 +440,9 @@ from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
     StreamConnectorInterface,
@@ -651,6 +659,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
     ),
     FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=AsyncioProcessSpawnerInterface, build=lambda: ScriptedProcessSpawner({})),
+    FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
     FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
     FakeRegistration(
@@ -1074,6 +1084,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     InterpreterPrefixInterface,
     ProcessGroupKillerInterface,
     CommandExecutorInterface,
+    AsyncioProcessSpawnerInterface,
+    SpawnedProcessInterface,
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
