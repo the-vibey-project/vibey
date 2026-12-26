@@ -721,7 +721,7 @@ def test_work_once_unknown_provider(tmp_path: Path) -> None:
     assert res.exit_code != 0
 
 
-def test_work_once_visual_phase_rejects_non_scripted_provider(tmp_path: Path) -> None:
+def test_work_once_visual_phase_rejects_an_unknown_provider(tmp_path: Path) -> None:
     async def seed() -> UUID:
         async with BootstrapSupport.build_app() as resources:
             p = await resources.projects.create("vis-test", tmp_path, max_cycles=1, config={})
@@ -731,8 +731,9 @@ def test_work_once_visual_phase_rejects_non_scripted_provider(tmp_path: Path) ->
             return p.project_id
 
     pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "claudeloop"])
-    assert res.exit_code != 0
+    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "nonexistent"])
+    assert res.exit_code == 3, res.output
+    assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output
 
 
 def test_work_once_claudeloop_provider(tmp_path: Path) -> None:
@@ -1079,11 +1080,11 @@ def test_doctor_prints_host_health_and_fails_on_its_fail(
     assert "FAIL host-health" in res.output
 
 
-def test_install_requires_an_explicit_postgres_target() -> None:
-    res = runner.invoke(Main.app, ["install"])
+def test_install_rejects_an_unknown_dependency() -> None:
+    res = runner.invoke(Main.app, ["install", "--only", "no-such-dependency"])
 
     assert res.exit_code == 2
-    assert "install --postgres" in res.output
+    assert "known:" in res.output
 
 
 def test_install_postgres_reports_success() -> None:
@@ -2834,7 +2835,11 @@ async def test_recorded_spend_is_visible_to_the_budget_brake(tmp_path: Path) -> 
     async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("brake", tmp_path, max_cycles=1, config={})
         record = Main._build_spend_recorder(
-            resources.ledger, project.project_id, project.cycle, Phase.DESIGN
+            resources.ledger,
+            project.project_id,
+            project.cycle,
+            Phase.DESIGN,
+            engine_id=EngineId.CLAUDELOOP,
         )
         await record(2, 0.6916597)
 
@@ -3584,3 +3589,13 @@ def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cann
     assert res.exit_code == 0, res.output
     assert "project stuck refused: its jobs stay queued" in res.output
     assert "no ready job" in res.output
+
+
+def test_worker_reads_paidloop_in_the_allow_list_as_its_default_adapter() -> None:
+    """`--azure bogus` makes `worker` exit 2 after the allow-list is read and before it
+    connects to anything."""
+    res = runner.invoke(Main.app, ["worker", "--engines", "paidloop", "--azure", "bogus"])
+
+    assert res.exit_code == 2, res.output
+    assert "Invalid engine" not in res.output
+    assert "--azure must be 'memory' or 'az'" in res.output
