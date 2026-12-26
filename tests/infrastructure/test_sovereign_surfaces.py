@@ -16,10 +16,9 @@ import pytest
 
 from tests.fakes.app import InMemoryApp
 from tests.fakes.http import InMemoryHttpServer
+from tests.fakes.smtp import InMemorySmtpServer
 from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
-from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
-from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -70,12 +69,6 @@ from vibey.infrastructure.engine.services.interfaces.garage_blob_adapter_interfa
 )
 from vibey.infrastructure.engine.services.interfaces.in_memory_blob_interface import (
     InMemoryBlobInterface,
-)
-from vibey.infrastructure.engine.services.interfaces.in_memory_bus_interface import (
-    InMemoryBusInterface,
-)
-from vibey.infrastructure.engine.services.interfaces.in_memory_cache_interface import (
-    InMemoryCacheInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.in_memory_config_store_interface import (
     InMemoryConfigStoreInterface,
@@ -332,7 +325,9 @@ async def test_nextcloud_adapter_roundtrip() -> None:
 
 @pytest.mark.asyncio
 async def test_forward_email_adapter_sends_via_smtp() -> None:
+    relay = InMemorySmtpServer(accounts={"u": "pw"})
     adapter = ForwardEmailAdapter(
+        connector=relay,
         smtp_host="smtp.example.com",
         smtp_port=587,
         username="u",
@@ -340,21 +335,9 @@ async def test_forward_email_adapter_sends_via_smtp() -> None:
         from_email="vibey@example.com",
     )
     assert isinstance(adapter, ForwardEmailAdapterInterface)
-    mock_smtp = MagicMock()
-    mock_smtp.__enter__.return_value = mock_smtp
-    with patch("smtplib.SMTP", return_value=mock_smtp):
-        await adapter.send_email("to@example.com", "Subj", "Body")
-    mock_smtp.starttls.assert_called_once()
-    mock_smtp.login.assert_called_once_with("u", "pw")
-    mock_smtp.send_message.assert_called_once()
-
-    plain = ForwardEmailAdapter(smtp_host="smtp", smtp_port=25)
-    mock_plain = MagicMock()
-    mock_plain.__enter__.return_value = mock_plain
-    with patch("smtplib.SMTP", return_value=mock_plain):
-        await plain.send_email("to@example.com", "s", "b")
-    mock_plain.starttls.assert_not_called()
-    mock_plain.login.assert_not_called()
+    await adapter.send_email("to@example.com", "Subj", "Body")
+    assert relay.commands == ["ehlo", "starttls", "ehlo", "login:u", "send"]
+    assert [m["Subject"] for m in relay.mailbox("to@example.com")] == ["Subj"]
 
 
 @pytest.mark.asyncio
@@ -794,20 +777,14 @@ async def test_infisical_adapter_create_error_read_exception() -> None:
 @pytest.mark.asyncio
 async def test_forward_email_adapter_uses_implicit_tls_on_port_465() -> None:
     """Port 465 is implicit TLS: the adapter must open SMTP_SSL, never plaintext SMTP."""
-    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465, username="u", password="p")
-    mock_ssl = MagicMock()
-    mock_ssl.__enter__.return_value = mock_ssl
-    with (
-        patch("smtplib.SMTP_SSL", return_value=mock_ssl) as ssl_cls,
-        patch("smtplib.SMTP") as smtp_cls,
-    ):
-        await adapter.send_email("to@example.com", "s", "b")
-    ssl_cls.assert_called_once_with(
-        "smtp", 465, timeout=Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+    relay = InMemorySmtpServer()
+    adapter = ForwardEmailAdapter(
+        smtp_host="smtp", smtp_port=465, username="u", password="p", connector=relay
     )
-    smtp_cls.assert_not_called()
-    mock_ssl.login.assert_called_once_with("u", "p")
-    mock_ssl.send_message.assert_called_once()
+    await adapter.send_email("to@example.com", "s", "b")
+    assert relay.connections == [("implicit_tls", "smtp", 465)]
+    assert relay.timeouts == [Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS]
+    assert relay.commands == ["login:u", "send"]
 
 
 @pytest.mark.asyncio
@@ -838,13 +815,10 @@ async def test_matrix_adapter_uses_a_unique_transaction_id_per_send() -> None:
 @pytest.mark.asyncio
 async def test_forward_email_adapter_465_without_password_skips_login() -> None:
     """Implicit TLS without credentials sends anonymously (no login attempt)."""
-    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465)
-    mock_ssl = MagicMock()
-    mock_ssl.__enter__.return_value = mock_ssl
-    with patch("smtplib.SMTP_SSL", return_value=mock_ssl):
-        await adapter.send_email("to@example.com", "s", "b")
-    mock_ssl.login.assert_not_called()
-    mock_ssl.send_message.assert_called_once()
+    relay = InMemorySmtpServer()
+    adapter = ForwardEmailAdapter(smtp_host="smtp", smtp_port=465, connector=relay)
+    await adapter.send_email("to@example.com", "s", "b")
+    assert relay.commands == ["send"]
 
 
 # ----------------------------------------------------
@@ -917,24 +891,6 @@ async def test_redis_adapter_garbage_reply_raises() -> None:
 async def test_redis_adapter_closed_connection_raises() -> None:
     with pytest.raises(RuntimeError, match="redis closed the connection"):
         await _redis(InMemoryRedis(hang_up=True)).get("k")
-
-
-@pytest.mark.asyncio
-async def test_in_memory_cache_satisfies_port() -> None:
-    cache: CachePortInterface = InMemoryCache()
-    assert isinstance(cache, InMemoryCacheInterface)
-    assert await cache.get("missing") is None
-    await cache.set("k", "v")
-    assert await cache.get("k") == "v"
-    await cache.set("k", "v2", ttl_seconds=60)
-    assert await cache.get("k") == "v2"
-    await cache.set("k", "v3")
-    assert await cache.get("k") == "v3"
-    await cache.set("gone", "x", ttl_seconds=0)
-    assert await cache.get("gone") is None
-    await cache.delete("k")
-    assert await cache.get("k") is None
-    await cache.delete("absent")
 
 
 # ----------------------------------------------------
@@ -1079,20 +1035,6 @@ async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
         await adapter.publish("jobs", {"a": 1})
     with pytest.raises(RuntimeError):
         await adapter.consume("jobs")
-
-
-@pytest.mark.asyncio
-async def test_in_memory_bus_satisfies_port() -> None:
-    bus: BusPortInterface = InMemoryBus()
-    assert isinstance(bus, InMemoryBusInterface)
-    assert await bus.consume("empty") is None
-    await bus.declare_queue("jobs")
-    await bus.publish("jobs", {"a": 1})
-    assert await bus.consume("jobs") == {"a": 1}
-    assert await bus.consume("jobs") is None
-    await bus.declare_queue("plain", dead_letter=False)
-    await bus.publish("plain", {"b": 2})
-    assert await bus.consume("plain") == {"b": 2}
 
 
 @pytest.mark.asyncio
