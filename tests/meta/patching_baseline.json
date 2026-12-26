@@ -1079,11 +1079,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/qwenloop/test_github.py": {
-    "setattr": 11,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/qwenloop/test_inference.py": {
     "setattr": 42,
     "patch": 0,
