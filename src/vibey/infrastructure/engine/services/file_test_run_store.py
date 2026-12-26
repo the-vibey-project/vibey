@@ -131,6 +131,8 @@ class FileTestRunStore(FileTestRunStoreInterface):
         if record.outcome is None:
             raise ValueError("finish needs a terminal record: its outcome is None")
         path = self._key_directory(record.key) / f"{record.attempt:06d}.json"
+        if path.exists() and self._record(path).outcome is not None:
+            raise ValueError("a terminal test-run record is never rewritten")
         self._files.write(path, self._records.to_bytes(record))
         self._marker(record.run_id).unlink(missing_ok=True)
 
