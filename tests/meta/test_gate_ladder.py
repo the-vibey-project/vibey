@@ -66,6 +66,7 @@ FULL_TIER_BEFORE = {
     "noloss",
     "postgres-compatibility",
     "python-compatibility",
+    "linux-platform",
     "docs",
     "container-image",
     "chart",

@@ -55,7 +55,9 @@ from vibey.infrastructure.gh.services.interfaces.heartbeat_timer_interface impor
     HeartbeatTimerInterface,
 )
 from vibey.infrastructure.gh.services.push_scope import PushScope
+from vibey.infrastructure.gh.services.service_scheduler import ServiceScheduler
 from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
+from vibey.infrastructure.gh.services.systemd_words import SystemdWords
 
 
 class HeartbeatTimer(HeartbeatTimerInterface):
@@ -119,16 +121,10 @@ class HeartbeatTimer(HeartbeatTimerInterface):
         return self._home / declared[2:] if declared.startswith("~/") else Path(declared)
 
     def _scheduler(self) -> tuple[str, str]:
-        declared = self._runners.heartbeat_scheduler
-        if declared:
-            return declared, ""
-        if self._platform == "darwin":
-            return HeartbeatTimer.LAUNCHD, ""
-        if self._platform.startswith("linux"):
-            return HeartbeatTimer.SYSTEMD, ""
-        return "", (
-            "the heartbeat timer is a launchd agent (macOS) or a systemd user timer (Linux);"
-            f" this platform is {self._platform}: set [runners] heartbeat_scheduler"
+        return ServiceScheduler().choose(
+            self._runners.heartbeat_scheduler,
+            self._platform,
+            "the heartbeat timer is a launchd agent (macOS) or a systemd user timer (Linux)",
         )
 
     def _log_dir(self, scheduler: str) -> Path:
@@ -347,41 +343,21 @@ class HeartbeatTimer(HeartbeatTimerInterface):
         service_path, timer_path = self._units(label, HeartbeatTimer.SYSTEMD)
         service = self._read("heartbeat.service")
         for placeholder, value in {
-            "__REPOSITORY__": self._unit_text(slug),
-            "__CLONE__": self._unit_text(str(clone)),
-            "__PATH_ASSIGNMENT__": self._env_word(f"PATH={self._runners.path}"),
-            "__EXEC_START__": " ".join(self._unit_word(arg) for arg in argv),
-            "__LOG__": self._unit_text(str(log)),
+            "__REPOSITORY__": SystemdWords().text(slug),
+            "__CLONE__": SystemdWords().text(str(clone)),
+            "__PATH_ASSIGNMENT__": SystemdWords().environment(f"PATH={self._runners.path}"),
+            "__EXEC_START__": " ".join(SystemdWords().argument(arg) for arg in argv),
+            "__LOG__": SystemdWords().text(str(log)),
         }.items():
             service = service.replace(placeholder, value)
         timer = self._read("heartbeat.timer")
         for placeholder, value in {
-            "__REPOSITORY__": self._unit_text(slug),
+            "__REPOSITORY__": SystemdWords().text(slug),
             "__INTERVAL_MINUTES__": str(interval),
             "__LABEL__": label,
         }.items():
             timer = timer.replace(placeholder, value)
         return RunnerFile(service_path, service), RunnerFile(timer_path, timer)
-
-    @staticmethod
-    def _unit_text(value: str) -> str:
-        """A value systemd reads verbatim but expands specifiers in: `%` is doubled."""
-        return value.replace("%", "%%")
-
-    @classmethod
-    def _env_word(cls, value: str) -> str:
-        """One `Environment=` assignment, quoted so a space, a quote or a backslash stays part
-        of it. `$` is left alone: systemd expands variables in a command line, never in an
-        assignment, so doubling it here would write a literal `$$`."""
-        quoted = value.replace("\\", "\\\\").replace('"', '\\"')
-        return f'"{cls._unit_text(quoted)}"'
-
-    @classmethod
-    def _unit_word(cls, value: str) -> str:
-        """One argument of an `ExecStart=` line, quoted so a space, a quote, a backslash, a
-        `$` or a `%` in a path stays part of that one argument."""
-        quoted = value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "$$")
-        return f'"{cls._unit_text(quoted)}"'
 
     # --- install, status, uninstall -------------------------------------------------------
 

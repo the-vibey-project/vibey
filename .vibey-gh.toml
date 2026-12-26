@@ -88,7 +88,7 @@ feature = [
 ]
 integration = [
   "bandit", "pip-audit", "skip-markers", "noloss", "postgres-compatibility",
-  "python-compatibility", "docs", "container-image", "chart", "cluster-smoke",
+  "python-compatibility", "linux-platform", "docs", "container-image", "chart", "cluster-smoke",
 ]
 release = ["full-suite", "layer-floors", "diff-coverage-full-run"]
 
@@ -196,6 +196,9 @@ ci = ["ci.yml:postgres-compatibility:Run PostgreSQL compatibility suite"]
 
 [gates.check.python-compatibility]
 ci = ["ci.yml:python-compatibility:Run the suite on Python ${{ matrix.python }}"]
+
+[gates.check.linux-platform]
+ci = ["ci.yml:linux-platform:Run the suite on ${{ matrix.distro }}"]
 
 [gates.check.docs]
 ci = ["ci.yml:docs:Build the site, strictly"]
