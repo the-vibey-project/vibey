@@ -20,9 +20,7 @@ from vibey.domain.engine.services.interfaces.abandonment_policy_interface import
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
-from vibey.infrastructure.engine.repositories.human_gate_repository_support import (
-    HumanGateRepositorySupport,
-)
+from vibey.infrastructure.engine.repositories.human_gate_row_mapper import HumanGateRowMapper
 from vibey.infrastructure.engine.repositories.interfaces.postgres_project_abandonment_store_interface import (
     PostgresProjectAbandonmentStoreInterface,
 )
@@ -88,7 +86,7 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
                 already_abandoned=False,
                 written=False,
                 jobs=self._job_records(jobs),
-                gates=tuple(HumanGateRepositorySupport._row_to_record(row) for row in gates),
+                gates=tuple(HumanGateRowMapper().read(row) for row in gates),
             )
 
     async def abandon(
@@ -106,7 +104,7 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
             left = Phase(project.phase.value)
             withdrawn = sorted(
                 (
-                    HumanGateRepositorySupport._row_to_record(row)
+                    HumanGateRowMapper().read(row)
                     for row in await conn.fetch(
                         ProjectAbandonmentStoreSupport._WITHDRAW,
                         project_id,
