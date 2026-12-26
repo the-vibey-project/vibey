@@ -202,3 +202,83 @@ def test_estimate_ledger_reports_unreadable_paths(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="cannot read estimate ledger"):
         DeliveryEstimateLedger().read(tmp_path)
     assert DeliveryEstimateLedger._input_digest({"payload": []}) is None
+
+
+def _ledger(tmp_path: Path, *events: tuple[str, dict[str, object]]) -> Path:
+    source = tmp_path / "local.jsonl"
+    records = [json.dumps({"shard": {"format": "test"}})]
+    records.extend(
+        json.dumps({"kind": kind, "produced_at": "2026-09-18T00:00:00Z", "payload": payload})
+        for kind, payload in events
+    )
+    source.write_text("\n".join(records) + "\n", encoding="utf-8")
+    return source
+
+
+def _local_turn(prompt_ms: object, predicted_ms: object) -> tuple[str, dict[str, object]]:
+    timings = {"prompt_ms": prompt_ms, "predicted_ms": predicted_ms}
+    return "TurnCompleted", {"model_ms": 10, "server_timings": timings}
+
+
+_TWO_TIMED_AND_ONE_PAID = (
+    _local_turn(120.5, 800.0),
+    _local_turn(79.5, 1000),
+    ("TurnCompleted", {"cost_usd": 2.5}),
+)
+
+
+def test_generation_seconds_sum_the_server_timings_of_local_turns(tmp_path: Path) -> None:
+    result = BillingLedgerReader().read(_ledger(tmp_path, *_TWO_TIMED_AND_ONE_PAID))
+
+    assert result.usage.generation_seconds == 2.0
+    assert result.usage.dollars == 2.5
+    assert result.problems == ()
+
+
+def test_an_untimed_local_turn_is_counted_and_reported_not_guessed(tmp_path: Path) -> None:
+    source = _ledger(tmp_path, *_TWO_TIMED_AND_ONE_PAID, ("TurnCompleted", {"model_ms": 900}))
+
+    result = BillingLedgerReader().read(source)
+
+    assert result.usage.generation_seconds == 2.0
+    assert result.problems == (
+        "billing ledger: 1 of 3 local turn(s) carry no server timings (Ollama's"
+        " OpenAI-compatible endpoint reports none), so generation_seconds covers 2",
+    )
+
+
+def test_no_local_turn_leaves_generation_seconds_unknown(tmp_path: Path) -> None:
+    result = BillingLedgerReader().read(_ledger(tmp_path, ("BudgetSpent", {"dollars": 1})))
+
+    assert result.usage.generation_seconds is None
+    assert result.problems == ()
+
+
+@pytest.mark.parametrize(
+    "timings",
+    [
+        {"prompt_ms": True, "predicted_ms": 1},
+        {"prompt_ms": -1, "predicted_ms": 1},
+        {"prompt_ms": float("inf"), "predicted_ms": 1},
+        {"predicted_ms": 1},
+        "not-a-mapping",
+    ],
+)
+def test_malformed_server_timings_are_untimed(tmp_path: Path, timings: object) -> None:
+    source = _ledger(tmp_path, ("TurnCompleted", {"server_timings": timings}))
+
+    result = BillingLedgerReader().read(source)
+
+    assert result.usage.generation_seconds is None
+    (problem,) = result.problems
+    assert "1 of 1 local turn(s)" in problem
+
+
+def test_a_turn_without_a_mapping_payload_is_not_a_local_turn(tmp_path: Path) -> None:
+    source = tmp_path / "local.jsonl"
+    source.write_text('{"kind": "TurnCompleted", "payload": 3}\n', encoding="utf-8")
+
+    result = BillingLedgerReader().read(source)
+
+    assert result.usage.generation_seconds is None
+    assert result.problems == ()

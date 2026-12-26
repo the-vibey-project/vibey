@@ -29,6 +29,16 @@ class EstimateConfig:
     - `report_first` (["agency"]): materials whose shortfalls lead the report. Agency is
       the common killer -- a run that cannot merge is infeasible however healthy the
       hardware -- so it is first by default.
+    - `merge_stages` ({develop = "integration", main = "release"}) and
+      `required_token_scopes` (empty): what the agency probe asks the forge.
+    - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
+      judges, and the fewest it will judge.
+    - `endpoints` (empty): per stage, the endpoints the network probe samples; empty leaves
+      the network unknown.
+    - `network_samples` (3) and `network_timeout_s` (5.0): attempts per endpoint, and
+      seconds each may take.
+    - `pins` (empty): `distribution = "version"` pairs the software probe compares with what
+      is installed; a pin is exact.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -58,6 +68,22 @@ class EstimateConfig:
         ("l", 6.0),
         ("xl", 12.0),
     )
+    # [estimate.merge_stages]: stage = "integration" | "release" -- the branch a stage merges
+    # into ([branches]). The defaults are the shipped stages' own summaries (feasibility.py).
+    merge_stages: tuple[tuple[str, str], ...] = (("develop", "integration"), ("main", "release"))
+    # Scopes the calling token must hold; empty requires none.
+    required_token_scopes: tuple[str, ...] = ()
+    # The hardware series: how many journal samples it keeps, and how many it needs to judge.
+    hardware_window: int = 32
+    hardware_minimum: int = 3
+    # [estimate.endpoints]: stage = ["tcp://host:port", "https://host/path", ...]. Empty by
+    # default: which endpoints a stage needs is the operator's to declare (#134 question 3).
+    endpoints: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    network_samples: int = 3
+    network_timeout_s: float = 5.0
+    # [estimate.pins]: distribution = "exact version". Empty pins nothing, so version drift is
+    # unknown.
+    pins: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -115,6 +141,47 @@ class EstimateConfig:
             for _, value in self.forecast_size_weights
         ):
             raise ValueError("estimate.forecast_size_weights values must be positive")
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.merge_stages", tuple(stage for stage, _ in self.merge_stages)
+        )
+        for stage, role in self.merge_stages:
+            if role not in ("integration", "release"):
+                raise ValueError(
+                    f"estimate.merge_stages.{stage} must be 'integration' or 'release': {role!r}"
+                )
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.required_token_scopes", self.required_token_scopes
+        )
+        for name in ("hardware_window", "hardware_minimum"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"estimate.{name} must be a whole number of at least 1: {value!r}")
+        if self.hardware_minimum > self.hardware_window:
+            raise ValueError("estimate.hardware_minimum must not exceed estimate.hardware_window")
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.endpoints", tuple(stage for stage, _ in self.endpoints)
+        )
+        for stage, declared in self.endpoints:
+            if not declared or any(not isinstance(e, str) or not e.strip() for e in declared):
+                raise ValueError(
+                    f"estimate.endpoints.{stage} must be a non-empty list of endpoint strings"
+                )
+        samples = self.network_samples
+        if isinstance(samples, bool) or not isinstance(samples, int) or samples < 1:
+            raise ValueError(
+                f"estimate.network_samples must be a whole number of at least 1: {samples!r}"
+            )
+        timeout = InfrastructureGhConfig._finite_forecast_number(
+            "estimate.network_timeout_s", self.network_timeout_s
+        )
+        if timeout <= 0:
+            raise ValueError("estimate.network_timeout_s must be a positive number of seconds")
+        InfrastructureGhConfig._unique_nonempty("estimate.pins", tuple(n for n, _ in self.pins))
+        for name, version in self.pins:
+            if not isinstance(version, str) or not version.strip():
+                raise ValueError(
+                    f"estimate.pins.{name} must be a non-empty version string: {version!r}"
+                )
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -136,6 +203,21 @@ class EstimateConfig:
         )
         if not isinstance(weights, dict):
             raise TypeError("estimate.forecast.size_weights must be a table of label = weight")
+        merge_stages = section.get("merge_stages", {"develop": "integration", "main": "release"})
+        if not isinstance(merge_stages, dict):
+            raise TypeError(
+                'estimate.merge_stages must be a table of stage = "integration" | "release"'
+            )
+        endpoints = section.get("endpoints", {})
+        if not isinstance(endpoints, dict) or not all(
+            isinstance(declared, list) for declared in endpoints.values()
+        ):
+            raise TypeError(
+                'estimate.endpoints must be a table of stage = ["tcp://host:port", ...]'
+            )
+        pins = section.get("pins", {})
+        if not isinstance(pins, dict):
+            raise TypeError('estimate.pins must be a table of distribution = "version"')
         return cls(
             offline=bool(section.get("offline", True)),
             model=str(section.get("model", "")),
@@ -168,4 +250,14 @@ class EstimateConfig:
                 )
                 for label, value in weights.items()
             ),
+            merge_stages=tuple((str(stage), role) for stage, role in merge_stages.items()),
+            required_token_scopes=tuple(section.get("required_token_scopes", ())),
+            hardware_window=section.get("hardware_window", 32),
+            hardware_minimum=section.get("hardware_minimum", 3),
+            endpoints=tuple((str(stage), tuple(declared)) for stage, declared in endpoints.items()),
+            network_samples=section.get("network_samples", 3),
+            network_timeout_s=InfrastructureGhConfig._finite_forecast_number(
+                "estimate.network_timeout_s", section.get("network_timeout_s", 5.0)
+            ),
+            pins=tuple((str(name), version) for name, version in pins.items()),
         )
