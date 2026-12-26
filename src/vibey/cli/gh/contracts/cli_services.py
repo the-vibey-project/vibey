@@ -1,10 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The service classes the merge-train, automation and release-report commands dispatch to (#480)."""
+"""The service classes the command line dispatches to, as a declared seam (#480, #481)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.superseded_report import SupersededReport
@@ -19,3 +20,4 @@ class CliServices:
     pr_automation: type[PrAutomation] = PrAutomation
     issue_automation: type[IssueAutomation] = IssueAutomation
     superseded_report: type[SupersededReport] = SupersededReport
+    fit_support: type[FitSupport] = FitSupport

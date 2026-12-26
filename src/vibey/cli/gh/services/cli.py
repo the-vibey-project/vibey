@@ -1357,7 +1357,6 @@ class Cli(CliInterface):
         from pathlib import Path
 
         from vibey.infrastructure.gh.services.fit_loop import FitLoop
-        from vibey.infrastructure.gh.services.fit_support import FitSupport
         from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 
         # The runner the model is read from: --base-url, else VIBEY_OLLAMA_URL, else the one
@@ -1366,8 +1365,8 @@ class Cli(CliInterface):
             args.base_url,
             fallback=InfrastructureGhConfig.load_config().pr_automation.fallback.base_url,
         )
-        machine = FitSupport.sample_machine()
-        model = FitSupport.sample_model(args.model, base_url)
+        machine = args.services.fit_support.sample_machine()
+        model = args.services.fit_support.sample_model(args.model, base_url)
         # The decision is recorded with everything needed to re-derive it, and prior
         # observations in the journal inform this projection — which is what makes repeated
         # Unless --no-journal:

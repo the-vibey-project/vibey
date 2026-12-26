@@ -6,6 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.infrastructure.gh.models.fit import Fit
     from vibey.infrastructure.gh.models.machine import Machine
     from vibey.infrastructure.gh.models.model import Model
@@ -22,17 +24,27 @@ if TYPE_CHECKING:
 @runtime_checkable
 class FitSupportInterface(Protocol):
     @staticmethod
-    def machine_sampler(platform_name: str = ...) -> MemorySamplerInterface:
+    def machine_sampler(
+        platform_name: str = ..., *, run: Callable[..., str] | None = ...
+    ) -> MemorySamplerInterface:
         """The sampler that can actually read this machine."""
         ...
 
     @staticmethod
-    def sample_machine(platform_name: str = ...) -> Machine:
+    def sample_machine(
+        platform_name: str = ..., *, run: Callable[..., str] | None = ...
+    ) -> Machine:
         """Read the hardware side on whichever machine this actually is."""
         ...
 
     @staticmethod
-    def sample_model(name: str, base_url: str | None = ...) -> Model | None:
+    def sample_model(
+        name: str,
+        base_url: str | None = ...,
+        *,
+        run: Callable[..., str] | None = ...,
+        which: Callable[[str], str | None] | None = ...,
+    ) -> Model | None:
         """Read the model side from the runner itself. None when the runner does not hold the model or cannot be read — the caller must not proceed on an assumed model (doctrine 10)."""
         ...
 

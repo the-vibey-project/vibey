@@ -805,12 +805,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_fit.py": {
-    "setattr": 16,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_fitloop.py": {
-    "setattr": 13,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
