@@ -47,6 +47,7 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
+from vibey.application.engine.services.measurement_ticker import MeasurementTicker
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
 from vibey.bootstrap.engine.models.app_resources import AppResources
@@ -3567,6 +3568,20 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         await notifier.wait_for_job_ready(wake, timeout=timedelta(seconds=5))
                     typer.echo(f"drive[{idx}] draining flag observed, exiting loop", err=True)
 
+                # 8.g: one loop samples every source on the [measure] period, beside the jobs.
+                measure_stop = asyncio.Event()
+                ticker_task: asyncio.Task[None] | None = None
+                if resources.measurements is not None:
+                    ticker = MeasurementTicker(
+                        resources.measurement_sources,
+                        resources.measurements,
+                        clock=resources.clock,
+                        interval_seconds=float(resources.measure.sample_seconds),
+                        logger=StructlogAppLogger(component="measure-ticker"),
+                        instance=platform.node(),
+                    )
+                    ticker_task = asyncio.create_task(ticker.run(measure_stop))
+
                 try:
                     if once or count == 1:
                         await drive(runs[0], idx=0)
@@ -3592,6 +3607,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # ...and the containers they ran in, and the egress gate, which outlive it.
                     await EngineContainerLauncher.close_all()
                     await VmEngineLauncher.close_all()
+                    measure_stop.set()
+                    if ticker_task is not None:
+                        await ticker_task
                     await resources.wakeup.close(notifier)
 
         with Errors.guard():
