@@ -18,6 +18,12 @@ from vibey.infrastructure.gh.services.finding import Finding
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
+@pytest.fixture(autouse=True)
+def _outside_github_actions(monkeypatch):
+    """CI is itself a GitHub runner, which is one of the things the doctor reports on."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+
 def _repo(tmp_path: Path, toml: str = "") -> Path:
     (tmp_path / ".vibey-gh.toml").write_text(toml)
     (tmp_path / ".github" / "workflows").mkdir(parents=True)
@@ -236,3 +242,65 @@ def test_edge_branches_are_covered(tmp_path):
     findings = Finding.diagnose(cfg=GhConfig(root=tmp_path))
     # header fits inside 400 chars -> no E501 finding; no workflows dir -> no contention
     assert findings == [] or all("E501" not in f.message for f in findings)
+
+
+GITHUB_RUNNER = {"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com"}
+
+ACTIONS_WARNING = (
+    "GitHub Actions is running this repository's automation, but [platform] kind is 'forgejo' "
+    "(the default when undeclared), so every command on the forge adapter talks to forgejo.local. "
+    'Declare [platform] kind = "github" in .vibey-gh.toml; or, if GitHub relays a Forgejo source '
+    "of truth on purpose, set [platform] host to that Forgejo host."
+)
+
+
+def _platform_findings(root: Path, env: dict[str, str]) -> list[tuple[str, str]]:
+    return [
+        (f.severity, f.message)
+        for f in Finding.diagnose(root=root, env=env)
+        if "[platform]" in f.message
+    ]
+
+
+def test_github_actions_with_the_forgejo_default_warns(tmp_path):
+    _repo(tmp_path)
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == [("warning", ACTIONS_WARNING)]
+
+
+def test_forgejo_actions_does_not_warn(tmp_path):
+    _repo(tmp_path)
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://forge.example"}
+    assert _platform_findings(tmp_path, env) == []
+
+
+def test_declared_github_does_not_warn(tmp_path):
+    _repo(tmp_path, '[platform]\nkind = "github"\n')
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == []
+
+
+def test_declared_forgejo_relay_is_info(tmp_path):
+    _repo(tmp_path, '[platform]\nkind = "forgejo"\nhost = "forge.example"\n')
+    assert _platform_findings(tmp_path, GITHUB_RUNNER) == [
+        (
+            "info",
+            "[platform] forgejo at forge.example while GitHub Actions runs the automation:"
+            " a relay, by declaration",
+        )
+    ]
+
+
+def test_outside_actions_nothing_is_reported(tmp_path):
+    _repo(tmp_path)
+    assert _platform_findings(tmp_path, {}) == []
+
+
+def test_the_process_environment_is_read_when_none_is_given(tmp_path, monkeypatch):
+    _repo(tmp_path)
+    for name, value in GITHUB_RUNNER.items():
+        monkeypatch.setenv(name, value)
+    assert ACTIONS_WARNING in [f.message for f in Finding.diagnose(root=tmp_path)]
+
+
+def test_this_repository_is_clean_under_github_actions():
+    root = Path(__file__).resolve().parents[3]
+    assert _platform_findings(root, GITHUB_RUNNER) == []

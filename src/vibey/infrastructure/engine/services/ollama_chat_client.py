@@ -7,11 +7,17 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping
 from contextlib import aclosing
+from datetime import UTC, datetime
 from uuid import uuid4
 
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
 from vibey.domain.engine.services.sovereign_model import SovereignModel
+from vibey.infrastructure.engine.models.model_turn_start import ModelTurnStart
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
 )
@@ -23,6 +29,7 @@ from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.wire_log_interface import WireLogInterface
 from vibey.infrastructure.engine.services.jsonl_wire_log import JsonlWireLog
+from vibey.infrastructure.engine.services.model_turn_tally import ModelTurnTally
 from vibey.infrastructure.engine.services.null_wire_log import NullWireLog
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
@@ -60,7 +67,11 @@ class OllamaChatClient(OllamaChatClientInterface):
         transport: OllamaTransportInterface | None = None,
         stream_transport: OllamaStreamTransportInterface | None = None,
         wire_log: WireLogInterface | None = None,
+        turns: ModelTurnRecorderInterface | None = None,
+        clock: ClockInterface | None = None,
     ) -> None:
+        self._turns = turns
+        self._clock = clock
         self._base_url = self._validated_base_url(base_url)
         if not model.strip():
             raise ConfigError(OllamaChat.OLLAMA_MODEL_ENV, "the local model name is empty")
@@ -124,6 +135,8 @@ class OllamaChatClient(OllamaChatClientInterface):
         transport: OllamaTransportInterface | None = None,
         stream_transport: OllamaStreamTransportInterface | None = None,
         wire_log: WireLogInterface | None = None,
+        turns: ModelTurnRecorderInterface | None = None,
+        clock: ClockInterface | None = None,
     ) -> "OllamaChatClient":
         """Endpoint, model and timeout from the environment, over today's defaults.
 
@@ -219,6 +232,8 @@ class OllamaChatClient(OllamaChatClientInterface):
             transport=transport,
             stream_transport=stream_transport,
             wire_log=wire_log if wire_log is not None else cls._wire_log_from(environ),
+            turns=turns,
+            clock=clock,
         )
 
     @staticmethod
@@ -267,6 +282,67 @@ class OllamaChatClient(OllamaChatClientInterface):
             context_ceiling,
             max(self.CONTEXT_FLOOR, prompt_chars // self.CHARS_PER_TOKEN + self.CONTEXT_RESERVE),
         )
+        start = ModelTurnStart(
+            turn_id=uuid4(),
+            model=self._model,
+            endpoint=self._base_url,
+            prompt_chars=prompt_chars,
+            num_ctx=num_ctx,
+            answer_keys=self._answer_keys(schema),
+            started_at=self._now(),
+        )
+        tally = ModelTurnTally()
+        if self._turns is not None:
+            await self._turns.requested(start)
+        try:
+            value = await self._converse(
+                system,
+                bounded_user,
+                schema,
+                call=call,
+                tally=tally,
+                prompt_chars=prompt_chars,
+                num_ctx=num_ctx,
+                num_predict=num_predict,
+                context_ceiling=context_ceiling,
+            )
+        except Exception as exc:
+            if self._turns is not None:
+                error = f"{type(exc).__name__}: {exc}"
+                try:
+                    await self._turns.completed(tally.end(start, self._now(), error))
+                except Exception as unrecorded:
+                    # The model's failure is the one to raise; say the record is missing.
+                    exc.add_note(f"the turn was not recorded: {unrecorded}")
+            raise
+        if self._turns is not None:
+            await self._turns.completed(tally.end(start, self._now(), None))
+        return value
+
+    def _now(self) -> datetime:
+        return self._clock.now() if self._clock is not None else datetime.now(UTC)
+
+    @staticmethod
+    def _answer_keys(schema: Mapping[str, object] | str) -> tuple[str, ...]:
+        required = schema.get("required") if isinstance(schema, Mapping) else None
+        if not isinstance(required, list):
+            return ()
+        return tuple(sorted(key for key in required if isinstance(key, str)))
+
+    async def _converse(
+        self,
+        system: str,
+        bounded_user: str,
+        schema: Mapping[str, object] | str,
+        *,
+        call: str,
+        tally: ModelTurnTally,
+        prompt_chars: int,
+        num_ctx: int,
+        num_predict: int,
+        context_ceiling: int,
+    ) -> dict[str, object]:
+        """The request, its one bounded retry, and the answer parsed out of the reply."""
         endpoint = f"{self._base_url}/api/chat"
         payload = self._payload(
             system,
@@ -277,7 +353,7 @@ class OllamaChatClient(OllamaChatClientInterface):
             think=self._think,
             stream=self._streaming,
         )
-        body = await self._post(endpoint, payload, call, 1)
+        body = await self._post(endpoint, payload, call, 1, tally)
         message = body.get("message")
         if self._cut_short(body):
             # The reasoning spent the budget before the answer began. At temperature 0 the
@@ -303,7 +379,7 @@ class OllamaChatClient(OllamaChatClientInterface):
                 think=self._retry_think,
                 stream=self._streaming,
             )
-            body = await self._post(endpoint, payload, call, 2)
+            body = await self._post(endpoint, payload, call, 2, tally)
             if self._cut_short(body):
                 raise OutputBudgetExhausted(
                     self._model, output_tokens=num_predict, context_tokens=num_ctx
@@ -314,7 +390,7 @@ class OllamaChatClient(OllamaChatClientInterface):
             # or grammar compilation cannot satisfy it. One bounded JSON-mode retry keeps
             # the transport live; callers still validate the decoded object.
             payload["format"] = "json"
-            body = await self._post(endpoint, payload, call, 2)
+            body = await self._post(endpoint, payload, call, 2, tally)
             message = body.get("message")
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise ValueError("Ollama response carried no message content")
@@ -329,11 +405,17 @@ class OllamaChatClient(OllamaChatClientInterface):
         return value
 
     async def _post(
-        self, endpoint: str, payload: Mapping[str, object], call: str, attempt: int
+        self,
+        endpoint: str,
+        payload: Mapping[str, object],
+        call: str,
+        attempt: int,
+        tally: ModelTurnTally,
     ) -> dict[str, object]:
         """One request, recorded on the wire log whichever way it ends."""
         started = time.monotonic()
         self._wire_log.request(call, attempt, endpoint, payload)
+        tally.sent()
         try:
             if self._streaming:
                 body = await self._streamed_body(endpoint, payload, call, attempt)
@@ -343,6 +425,7 @@ class OllamaChatClient(OllamaChatClientInterface):
             self._wire_log.error(call, attempt, exc, time.monotonic() - started)
             raise
         self._wire_log.response(call, attempt, body, time.monotonic() - started)
+        tally.add(body)
         return body
 
     async def _streamed_body(

@@ -206,6 +206,9 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0119 — Nothing but code under src/](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0119-nothing-but-code-under-src/)
 - [0120 — The gates are a declared ladder, run in parallel](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0120-the-gates-are-a-declared-ladder/)
 - [0121 — pr-af is removed; vibey's own lanes review](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0121-pr-af-is-removed/)
+- [0122 — The ledger segment codec, chunk rule, content address and hash walk](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk/)
+- [0124 — Starvation, aging and fairness of the claim order](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order/)
+- [0126 — Proposals that park before any project exists](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0126-proposals-that-park-before-any-project-exists/)
 
 ## Governance
 

@@ -58,6 +58,20 @@ class EventKind(StrEnum):
     SURFACE_OPERATION_REQUEUED = "SurfaceOperationRequeued"
     # An iteration's CDD distance and trajectory (ADR-0039).
     TRAJECTORY_RECORDED = "TrajectoryRecorded"
+    # The job lifecycle (7.c): one event per queue transition, written in the same
+    # transaction as the job row it describes. `JobAttemptFailed` is the queue's record of
+    # an attempt; `JobFailed` below is the classified failure the defect detector reads.
+    JOB_ENQUEUED = "JobEnqueued"
+    JOB_CLAIMED = "JobClaimed"
+    JOB_LEASE_RENEWED = "JobLeaseRenewed"
+    JOB_SUCCEEDED = "JobSucceeded"
+    JOB_ATTEMPT_FAILED = "JobAttemptFailed"
+    JOB_DEFERRED = "JobDeferred"
+    JOB_PARKED = "JobParked"
+    JOB_ATTEMPTS_GRANTED = "JobAttemptsGranted"
+    JOB_LEASE_EXPIRED = "JobLeaseExpired"
+    JOB_RELEASED = "JobReleased"
+    JOB_DISPATCHED = "JobDispatched"
     # Queue priority (ADR-0054): who moved which jobs ahead, or back, and who was
     # refused. Written in the same transaction as the job rows they describe, so the
     # rows' order fields are queue state and these events are their history.
@@ -162,6 +176,8 @@ class EventKind(StrEnum):
     # paid engine chosen and every sovereign adapter in the pool with why it could not take
     # the job. Trusted only. It opens, closes and spends nothing.
     PAID_FALLBACK_DECLARED = "PaidFallbackDeclared"
+    # A measurement (8.g); the payload is `MeasurementCodec`'s.
+    MEASUREMENT_RECORDED = "MeasurementRecorded"
     # The read prefetch a surface lane's capacity rule settled on, from its measured read
     # latencies (8.g, `domain/lane_capacity.py`). Trusted only. It opens, closes and spends
     # nothing.

@@ -24,10 +24,14 @@ from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.automation_bootstrap_gate import AutomationBootstrapGate
 from vibey.infrastructure.gh.services.dependabot import Dependabot
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.hook_inspector import HookInspector
 from vibey.infrastructure.gh.services.hooks_self_source import HooksSelfSource
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.action_interface import ActionInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 
@@ -747,29 +751,20 @@ class Action(ActionInterface):
         )
 
     @staticmethod
-    def installation_notices() -> tuple[str, ...]:
-        """Best-effort secret inventory plus settings the GitHub API cannot infer safely."""
+    def installation_notices(*, forge: ForgeAdapterInterface | None = None) -> tuple[str, ...]:
+        """Best-effort secret inventory plus settings the forge's API cannot infer safely."""
         notices = [
             "enable Actions read/write permissions and allow Actions to create pull requests",
         ]
-        required = ["ANTHROPIC_API_KEY", "AUTOMERGE_TOKEN"]
-        try:
-            run = subprocess.run(
-                ["gh", "secret", "list", "--json", "name"],
-                capture_output=True,
-                text=True,
-                check=False,
+        names, problem = ForgeSelector().resolve(forge).secret_names()
+        if problem:
+            skipped = (
+                f"could not list repository secrets ({problem}); skipping secret/permission checks"
             )
-        except FileNotFoundError:
-            return (*notices, "gh not found; skipping secret/permission checks")
-        if run.returncode == 0:
-            try:
-                present = {str(item["name"]) for item in json.loads(run.stdout)}
-            except (json.JSONDecodeError, KeyError, TypeError):
-                present = set()
-            for name in required:
-                if name not in present:
-                    notices.append(f"configure repository secret {name}")
+            return (*notices, skipped)
+        for name in ("ANTHROPIC_API_KEY", "AUTOMERGE_TOKEN"):
+            if name not in names:
+                notices.append(f"configure repository secret {name}")
         return tuple(notices)
 
     @staticmethod

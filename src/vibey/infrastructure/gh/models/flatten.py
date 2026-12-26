@@ -96,27 +96,6 @@ class Flatten:
         r"Merge (?:pull request|branch|remote-tracking branch|commit|tag)\b"
     )
 
-    _THREADS_PER_PAGE = 100
-
     _THREAD_PAGES = 20
-
-    _THREADS_QUERY = """
-query($owner:String!,$name:String!,$branch:String!,$after:String){
-  repository(owner:$owner,name:$name){
-    pullRequests(headRefName:$branch,states:OPEN,first:2){
-      nodes{
-        number
-        reviewThreads(first:PER_PAGE,after:$after){
-          pageInfo{hasNextPage endCursor}
-          nodes{
-            isResolved
-            comments(first:1){nodes{path line originalLine body author{login}}}
-          }
-        }
-      }
-    }
-  }
-}
-""".replace("PER_PAGE", str(_THREADS_PER_PAGE))
 
     _LEASE_REFUSED = re.compile(r"stale info|\[rejected\]")

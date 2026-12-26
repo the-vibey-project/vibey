@@ -814,11 +814,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_flatten.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_forge_github.py": {
     "setattr": 1,
     "patch": 0,
@@ -920,7 +915,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_pr_automation.py": {
-    "setattr": 5,
+    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
@@ -966,11 +961,6 @@
   },
   "tests/infrastructure/gh/test_ruleset_drift.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_rulesets.py": {
-    "setattr": 24,
     "patch": 0,
     "mock": 0
   },

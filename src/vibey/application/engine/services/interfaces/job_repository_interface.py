@@ -95,6 +95,17 @@ class JobRepositoryInterface(Protocol):
         reclaimed."""
         ...
 
+    async def recover_leased(self, project_id: UUID | None) -> int:
+        """Returns every `leased` job -- of one project, or of every project when
+        `project_id` is None -- to `ready`, clearing its lease and its assigned engine,
+        whether or not the lease has expired. The operator's `vibey recover`, for jobs a
+        crashed worker left behind. Returns how many it put back."""
+        ...
+
+    async def count_leased(self, project_id: UUID | None) -> int:
+        """How many jobs `recover_leased` would put back: its dry run."""
+        ...
+
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         """Durably records which engine this attempt selected. Guarded by the
         lease so a zombie worker whose lease expired (and whose job was

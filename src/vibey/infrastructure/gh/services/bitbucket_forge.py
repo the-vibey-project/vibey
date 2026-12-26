@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import quote
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -501,3 +502,31 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
         if participant.get("approved") is True or participant.get("state") == "approved":
             return "APPROVED"
         return ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        return None, self._no_branch_rules()
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        reason = (
+            "Bitbucket states branch restrictions, not whether this identity "
+            "may merge into a branch"
+        )
+        return None, NotSupported(ForgeKind.BITBUCKET, "branch_access", reason).problem
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        reason = "vibey-gh reads no scope list from a Bitbucket token"
+        return None, NotSupported(ForgeKind.BITBUCKET, "token_scopes", reason).problem
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    @staticmethod
+    def _no_branch_rules() -> str:
+        reason = (
+            "Bitbucket expresses protection as branch restrictions, "
+            "which vibey-gh does not map rulesets onto"
+        )
+        return NotSupported(ForgeKind.BITBUCKET, "branch rules", reason).problem

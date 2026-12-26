@@ -15,12 +15,14 @@ from typing import Any
 from urllib.parse import quote
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -692,3 +694,54 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         if problem:
             return {}, problem
         return ForgejoFacts().thread_page(numbers, comments), ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        path = f"repos/{self._repository()}/branch_protections/{quote(branch, safe='')}"
+        value, problem = self.transport.survey([path], cwd=self.root)
+        if self._absent(problem):
+            return None, ""
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "Forgejo answered a branch protection that is not an object"
+        return ForgejoBranchRules().document(value, name, branch), ""
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        path = f"repos/{self._repository()}/branches/{quote(branch, safe='')}"
+        found, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return (None, "") if self._absent(problem) else (None, problem)
+        if not isinstance(found, dict):
+            return None, f"Forgejo answered no branch object for {branch}"
+        merge, protected = found.get("user_can_merge"), found.get("protected")
+        basis = (
+            f"Forgejo: user_can_merge={merge!r}, protected={protected!r}; Forgejo reports no"
+            " separate bypass, and user_can_merge already counts any merge whitelist"
+        )
+        access = BranchAccess(
+            branch,
+            merge if isinstance(merge, bool) else None,
+            protected if isinstance(protected, bool) else None,
+            None,
+            basis,
+        )
+        return access, ""
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        reason = "Forgejo does not report the scopes of the token a call is made with"
+        return None, NotSupported(ForgeKind.FORGEJO, "token_scopes", reason).problem
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        rules = ForgejoBranchRules()
+        payload, problem = rules.protection(document)
+        if payload is None:
+            return False, problem
+        path = f"repos/{self._repository()}/branch_protections"
+        return self._sent(path, "POST", {**payload, "rule_name": rules.branch(document)})
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        payload, problem = ForgejoBranchRules().protection(document)
+        if payload is None:
+            return False, problem
+        path = f"repos/{self._repository()}/branch_protections/{quote(rules_id, safe='')}"
+        return self._sent(path, "PATCH", payload)

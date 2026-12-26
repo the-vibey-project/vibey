@@ -24,10 +24,13 @@ Everything here reads files already on disk. No network, no credentials, no exec
 from __future__ import annotations
 
 import dataclasses
+import os
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
+from urllib.parse import urlsplit
 
 from vibey.infrastructure.gh.models.advisories_config import AdvisoriesConfig
 from vibey.infrastructure.gh.models.ai_config import AiConfig
@@ -308,7 +311,42 @@ class Finding(FindingInterface):
         ]
 
     @staticmethod
-    def diagnose(cfg: GhConfig | None = None, root: Path | None = None) -> list[Finding]:
+    def _check_actions_forge(cfg: GhConfig, env: Mapping[str, str]) -> list[Finding]:
+        """A GitHub runner driving the undeclared Forgejo default talks to the wrong forge.
+
+        Forgejo Actions sets `GITHUB_ACTIONS` too, so the server URL tells the two apart.
+        A warning only: a GitHub mirror may relay a Forgejo source of truth on purpose (8.b).
+        """
+        server = urlsplit(env.get("GITHUB_SERVER_URL", "")).hostname
+        on_github = env.get("GITHUB_ACTIONS") == "true" and server == "github.com"
+        if not on_github or cfg.platform.kind != "forgejo":
+            return []
+        if cfg.platform.host:
+            return [
+                Finding(
+                    "info",
+                    f"[platform] forgejo at {cfg.platform.host} while GitHub Actions runs the "
+                    "automation: a relay, by declaration",
+                )
+            ]
+        return [
+            Finding(
+                "warning",
+                "GitHub Actions is running this repository's automation, but [platform] kind is "
+                "'forgejo' (the default when undeclared), so every command on the forge adapter "
+                'talks to forgejo.local. Declare [platform] kind = "github" in .vibey-gh.toml; '
+                "or, if GitHub relays a Forgejo source of truth on purpose, set [platform] host "
+                "to that Forgejo host.",
+            )
+        ]
+
+    @staticmethod
+    def diagnose(
+        cfg: GhConfig | None = None,
+        root: Path | None = None,
+        *,
+        env: Mapping[str, str] | None = None,
+    ) -> list[Finding]:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
         cfg = cfg or InfrastructureGhConfig.load_config(root)
@@ -318,4 +356,5 @@ class Finding(FindingInterface):
         findings += Finding._check_ruff_e501(cfg)
         findings += Finding._check_pages_contention(cfg)
         findings += Finding._check_superseded_headers(cfg)
+        findings += Finding._check_actions_forge(cfg, os.environ if env is None else env)
         return findings

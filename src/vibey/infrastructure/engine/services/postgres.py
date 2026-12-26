@@ -30,8 +30,9 @@ class Postgres(PostgresInterface):
     The application uses SQL features available in PostgreSQL 14 and later.  The
     upper bound is deliberately not a runtime restriction: a future major is
     accepted once it exists.  ``POSTGRES_SUPPORTED_MAJORS`` is the finite set of
-    released majors that CI exercises today and the major selected by the local
-    installer is the current stable release.
+    released majors that CI exercises today.  Where the local installer can choose
+    a major (Homebrew) it installs ``POSTGRES_INSTALL_MAJOR``; Linux package
+    managers install the distribution's own.
     """
 
     POSTGRES_MIN_MAJOR: Final = 14
@@ -42,7 +43,8 @@ class Postgres(PostgresInterface):
         range(POSTGRES_MIN_MAJOR, POSTGRES_LATEST_MAJOR + 1)
     )
 
-    POSTGRES_INSTALL_MAJOR: Final = POSTGRES_LATEST_MAJOR
+    # The major the chart (deploy/helm/vibey/values.yaml:53) and the CI gates run.
+    POSTGRES_INSTALL_MAJOR: Final = 17
 
     POSTGRES_LOCAL_PORT: Final = 5432
 

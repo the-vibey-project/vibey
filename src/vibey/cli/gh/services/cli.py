@@ -46,6 +46,10 @@ from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface imp
 from vibey.infrastructure.gh.services.interfaces.fallback_pin_resolver_interface import (
     FallbackPinResolverInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.flattener_interface import FlattenerInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.marketplace_renderer_interface import (
     MarketplaceRendererInterface,
 )
@@ -268,13 +272,15 @@ class Cli(CliInterface):
 
     @staticmethod
     def _install(
-        args: argparse.Namespace, resolver: FallbackPinResolverInterface | None = None
+        args: argparse.Namespace,
+        resolver: FallbackPinResolverInterface | None = None,
+        forge: ForgeAdapterInterface | None = None,
     ) -> int:
         cfg = InfrastructureGhConfig.load_config()
         pin = (resolver or FallbackPinResolver()).resolve(cfg)
         for action in Action.install(cfg, fallback_pin=pin):
             print(f"  {action.hook}: {action.outcome}")
-        for notice in Action.installation_notices():
+        for notice in Action.installation_notices(forge=forge):
             print(f"  notice: {notice}")
         if pin.notice:
             print(f"  notice: {pin.notice}")
@@ -675,9 +681,9 @@ class Cli(CliInterface):
             print(f"vibey-gh: could not write the summary: {exc}", file=sys.stderr)
 
     @staticmethod
-    def _flatten(args: argparse.Namespace) -> int:
+    def _flatten(args: argparse.Namespace, flattener: FlattenerInterface | None = None) -> int:
         try:
-            plan, notes = Flattener().flatten(
+            plan, notes = (flattener or Flattener()).flatten(
                 InfrastructureGhConfig.load_config(),
                 onto=args.onto,
                 message=args.message,
