@@ -42,6 +42,7 @@ WITHOUT_POSTGRESQL = frozenset(
         "LedgerShardStoreInterface",
         "QueuedConfigStoreInterface",  # carried by the configuration lane
         "RunStateStoreInterface",  # run-state files in the runner's directory
+        "TestHarnessRunStoreInterface",  # run records are files in the harness directory
         "VisualInventoryRepositoryInterface",  # inventory files in the project's checkout
     }
 )

@@ -37,6 +37,8 @@ EXPECTED_TABLE_NAMES = frozenset(
         "surface_dead_letter",
         "job_outbox",
         "ledger_segment",
+        "forge_record",
+        "forge_capture",
     }
 )
 
