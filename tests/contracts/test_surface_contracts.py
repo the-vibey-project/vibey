@@ -39,6 +39,7 @@ from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMes
 from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
+from vibey.infrastructure.engine.services.jira_tracker_adapter import JiraTrackerAdapter
 from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
 from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
@@ -73,13 +74,37 @@ def _plane_tracker() -> IssueTrackerPortInterface:
     url = "https://plane.test/api/v1/workspaces/ws/projects/p1/work-items/"
     server.route("POST", url, status=201, body={"id": "iss-1"})
     server.route("POST", url, status=409, body={"id": "iss-1"})
+    server.route("GET", f"{url}iss-1/", body={"state": {"name": "Todo"}})
+    server.route("GET", f"{url}missing/", status=404)
     return PlaneTrackerAdapter(
         url="https://plane.test", token="t", workspace_slug="ws", project_id="p1", opener=server
     )
 
 
+def _jira_tracker() -> IssueTrackerPortInterface:
+    """Jira has no key of its own: the adapter searches its label before it creates."""
+    server = InMemoryHttpServer()
+    base = "https://jira.test/rest/api/2"
+    server.route("POST", f"{base}/issue", status=201, body={"key": "VIB-1"})
+    server.route(
+        "GET", f"{base}/issue/VIB-1?fields=status", body={"fields": {"status": {"name": "To Do"}}}
+    )
+    server.route("GET", f"{base}/issue/missing?fields=status", status=404)
+    # The first search finds nothing, every later one finds the issue that was then created.
+    server.route_prefix("GET", f"{base}/search", body={"issues": []})
+    server.route_prefix("GET", f"{base}/search", body={"issues": [{"key": "VIB-1"}]})
+    return JiraTrackerAdapter(
+        base_url="https://jira.test",
+        project_key="VIB",
+        token="t",
+        auth_scheme="bearer",
+        opener=server,
+    )
+
+
 _TRACKER: dict[str, Callable[[], IssueTrackerPortInterface]] = {
     "in-memory": InMemoryTracker,
+    "jira": _jira_tracker,
     "plane": _plane_tracker,
 }
 
@@ -175,6 +200,22 @@ async def test_tracker_create_with_the_same_key_returns_one_ticket(name: str) ->
     port = _TRACKER[name]()
     first = await port.create_ticket("t", "d", idempotency_key="k")
     assert await port.create_ticket("t", "d", idempotency_key="k") == first
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_TRACKER))
+async def test_tracker_reports_a_status_for_the_ticket_it_created(name: str) -> None:
+    port = _TRACKER[name]()
+    assert isinstance(port, IssueTrackerPortInterface)
+    ticket = await port.create_ticket("t", "d")
+    assert ticket and await port.get_ticket_status(ticket)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", sorted(_TRACKER))
+async def test_tracker_status_of_an_unknown_ticket_is_a_key_error(name: str) -> None:
+    with pytest.raises(KeyError):
+        await _TRACKER[name]().get_ticket_status("missing")
 
 
 @pytest.mark.asyncio
