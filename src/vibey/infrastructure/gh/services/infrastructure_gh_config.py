@@ -996,6 +996,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             social_signals=InfrastructureGhConfig._social_signals(data.get("social_signals", {})),
             announce=AnnounceConfig.from_table(data.get("announce", {})),
             estimate=EstimateConfig.from_table(data.get("estimate", {})),
+            measurement_log=str(data.get("measure", {}).get("log", GhConfig.measurement_log)),
             local_models=LocalModelsConfig.from_table(data.get("local_models", {})),
             runners=InfrastructureGhConfig._runners(data.get("runners", {})),
             workflow_names=InfrastructureGhConfig._workflow_names(data.get("workflow_names", {})),

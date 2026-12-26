@@ -13,6 +13,8 @@ htmlcov/
 .claudeloop/
 .playwright-mcp/
 .vibey/plans/
+# vibey-gh appends what each delivery command took (`[measure] log`).
+.vibey/measurements.jsonl
 # The affected-tests map is a cache (vibey-gh test-impact build) and the two scratch directories
 # the commands work in; all three are rebuilt on demand.
 .vibey/test-impact.json
