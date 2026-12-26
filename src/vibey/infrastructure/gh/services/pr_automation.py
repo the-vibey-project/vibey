@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import functools
 import re
-import subprocess
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -23,8 +22,12 @@ from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import 
 from vibey.infrastructure.gh.services.interfaces.pr_automation_interface import (
     PrAutomationInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.subprocess_git_runner_interface import (
+    SubprocessGitRunnerInterface,
+)
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
+from vibey.infrastructure.gh.services.subprocess_git_runner import SubprocessGitRunner
 
 
 class PrAutomation(PrAutomationInterface):
@@ -605,15 +608,15 @@ class PrAutomation(PrAutomationInterface):
         )
         return state
 
-    @staticmethod
-    def repair_budget(number: int, cfg: GhConfig) -> dict[str, Any]:
+    @classmethod
+    def repair_budget(cls, number: int, cfg: GhConfig) -> dict[str, Any]:
         """How many of the bounded repair attempts this pull request's lineage has left.
 
         The same-run path -- a review that fails and is handed to repair inside one PR review
         run -- never passes through `evaluate_pr`, which is where the budget is otherwise
         checked; a repair job asks this before it spends an attempt (#1400).
         """
-        state = PrAutomation.parse_state(PrAutomation.fetch_pr(number).get("comments") or [])
+        state = PrAutomation.parse_state(cls.fetch_pr(number).get("comments") or [])
         attempts = state.attempts if state else 0
         limit = cfg.pr_automation.max_repair_attempts
         return {
@@ -707,7 +710,11 @@ class PrAutomation(PrAutomationInterface):
 
     @staticmethod
     def mirror_fork(
-        number: int, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+        number: int,
+        cfg: GhConfig,
+        *,
+        forge: ForgeAdapterInterface | None = None,
+        git: SubprocessGitRunnerInterface | None = None,
     ) -> dict[str, Any]:
         """Mirror an exact fork head and open a repository-owned replacement PR."""
         forge = ForgeSelector().resolve(forge, cfg)
@@ -723,22 +730,11 @@ class PrAutomation(PrAutomationInterface):
         url, problem = forge.fork_clone_url(owner, repo)
         if problem:
             raise RuntimeError(problem)
-        fetch = subprocess.run(
-            ["git", "fetch", "--quiet", url, head],
-            cwd=cfg.root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        runner = git or SubprocessGitRunner()
+        fetch = runner.run(["fetch", "--quiet", url, head], cwd=cfg.root)
         if fetch.returncode:
             raise RuntimeError(f"could not fetch fork head: {fetch.stderr.strip()}")
-        push = subprocess.run(
-            ["git", "push", "origin", refspec.replace("HEAD", head, 1)],
-            cwd=cfg.root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        push = runner.run(["push", "origin", refspec.replace("HEAD", head, 1)], cwd=cfg.root)
         if push.returncode:
             raise RuntimeError(f"could not publish repair branch: {push.stderr.strip()}")
         author = IssueAutomation.sanitize(str((pr.get("author") or {}).get("login", "")), limit=100)

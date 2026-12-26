@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.launch_agent_unit import (
@@ -39,7 +41,6 @@ from vibey.infrastructure.gh.models.registered_runner import (
 from vibey.infrastructure.gh.models.runner_file import RunnerFile
 from vibey.infrastructure.gh.models.runner_plan import RunnerPlan
 from vibey.infrastructure.gh.services.finding import Finding
-from vibey.infrastructure.gh.services.heartbeat_clone import HeartbeatClone
 from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.runners_config_interface import (
@@ -833,7 +834,12 @@ def test_the_runner_satisfies_its_interface(tmp_path):
 # --- the command line --------------------------------------------------------------------
 
 
-def _repo(tmp_path: Path, monkeypatch, extra: str = "") -> Path:
+def _services() -> CliServices:
+    """A heartbeat timer to which this test tree is not under a temporary directory."""
+    return CliServices(heartbeat_timer=StandIn.over(HeartbeatTimer, temp_roots=lambda: ()))
+
+
+def _repo(tmp_path: Path, monkeypatch, extra: str = "", gate_passes: bool = True) -> Path:
     """A main clone declaring a runner, and a heartbeat interpreter outside any checkout.
 
     `runner install` also installs the heartbeat timer, which refuses an interpreter under a
@@ -846,7 +852,13 @@ def _repo(tmp_path: Path, monkeypatch, extra: str = "") -> Path:
     (repo / ".git").mkdir(parents=True)
     python = tmp_path / "tool" / "bin" / "python"
     python.parent.mkdir(parents=True)
-    python.write_text("#!/bin/sh\necho /opt/vibey-tool/lib/vibey_gh\n", encoding="utf-8")
+    # It answers the origin probe and, for the clone's real pre-push gate, `push-scope`.
+    scope = "echo carries-no-code" if gate_passes else "echo refused >&2; exit 2"
+    python.write_text(
+        f'#!/bin/sh\ncase "$*" in\n  *push-scope*) cat >/dev/null; {scope} ;;\n'
+        "  *) echo /opt/vibey-tool/lib/vibey_gh ;;\nesac\n",
+        encoding="utf-8",
+    )
     python.chmod(0o755)
     (repo / ".vibey-gh.toml").write_text(
         '[platform]\nkind = "github"\n\n[runners]\nrepository = "o/r"\n'
@@ -857,18 +869,12 @@ def _repo(tmp_path: Path, monkeypatch, extra: str = "") -> Path:
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.chdir(repo)
-    monkeypatch.setattr(HeartbeatTimer, "temp_roots", staticmethod(lambda: ()))
-    monkeypatch.setattr(
-        HeartbeatClone,
-        "_run_hook",
-        lambda self, argv, cwd, stdin, env: (0, f"{HeartbeatClone.GATE_PASSED}\n"),
-    )
     return home
 
 
 def test_cli_install_writes_files_and_prints_the_next_commands(tmp_path, monkeypatch, capsys):
     home = _repo(tmp_path, monkeypatch)
-    assert Cli.main(["runner", "install"]) == 0
+    assert Cli.main(["runner", "install"], services=_services()) == 0
     out = capsys.readouterr().out
     plist = home / "Library/LaunchAgents/org.vibey.runner-r.plist"
     assert f"wrote {plist}" in out
@@ -886,11 +892,8 @@ def test_cli_install_writes_files_and_prints_the_next_commands(tmp_path, monkeyp
 def test_cli_install_reports_a_heartbeat_that_could_not_be_installed(tmp_path, monkeypatch, capsys):
     """The runner is written whatever happens, but a heartbeat its gate refuses is reported on
     its own, with the command to run next, and the exit status says the lane is not offered."""
-    home = _repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        HeartbeatClone, "_run_hook", lambda self, argv, cwd, stdin, env: (1, "refused\n")
-    )
-    assert Cli.main(["runner", "install"]) == 1
+    home = _repo(tmp_path, monkeypatch, gate_passes=False)
+    assert Cli.main(["runner", "install"], services=_services()) == 1
     captured = capsys.readouterr()
     assert (home / "Library/LaunchAgents/org.vibey.runner-r.plist").is_file()
     assert "the heartbeat timer:" in captured.out
@@ -908,21 +911,21 @@ def _fake_gh_on_path(tmp_path: Path, monkeypatch, code: int) -> None:
 
 def test_cli_check_passes_after_install_and_login_then_catches_drift(tmp_path, monkeypatch, capsys):
     home = _repo(tmp_path, monkeypatch)
-    assert Cli.main(["runner", "check"]) == 1
-    Cli.main(["runner", "install"])
+    assert Cli.main(["runner", "check"], services=_services()) == 1
+    Cli.main(["runner", "install"], services=_services())
     _login(home)
     _fake_gh_on_path(tmp_path, monkeypatch, 1)
     capsys.readouterr()
-    assert Cli.main(["runner", "check"]) == 1
+    assert Cli.main(["runner", "check"], services=_services()) == 1
     captured = capsys.readouterr()
     assert "is not accepted by github.com" in captured.err
     assert SECRET not in captured.out + captured.err
     _fake_gh_on_path(tmp_path, monkeypatch, 0)
-    assert Cli.main(["runner", "check"]) == 0
+    assert Cli.main(["runner", "check"], services=_services()) == 0
     assert "vibey-gh runner: org.vibey.runner-r matches the tree" in capsys.readouterr().out
     plist = home / "Library/LaunchAgents/org.vibey.runner-r.plist"
     plist.write_text(plist.read_text(encoding="utf-8").replace("120", "121"), encoding="utf-8")
-    assert Cli.main(["runner", "check"]) == 1
+    assert Cli.main(["runner", "check"], services=_services()) == 1
     assert f"drift: {plist}" in capsys.readouterr().err
 
 
@@ -940,14 +943,14 @@ def test_cli_cleanup_and_uninstall_are_dry_runs_by_default(tmp_path, monkeypatch
     home = _repo(tmp_path, monkeypatch)
     agents = home / "Library/LaunchAgents"
     old = _agent(agents, "org.vibey.runner-gone.plist", "org.vibey.runner-gone", "u")
-    assert Cli.main(["runner", "cleanup"]) == 0
+    assert Cli.main(["runner", "cleanup"], services=_services()) == 0
     out = capsys.readouterr().out
     assert "would unload org.vibey.runner-gone" in out
     assert "dry run: nothing was changed; pass --apply to do it" in out
     assert old.exists()
-    Cli.main(["runner", "install"])
+    Cli.main(["runner", "install"], services=_services())
     capsys.readouterr()
-    assert Cli.main(["runner", "uninstall"]) == 0
+    assert Cli.main(["runner", "uninstall"], services=_services()) == 0
     assert "would delete" in capsys.readouterr().out
 
 
@@ -955,16 +958,15 @@ def test_cli_apply_goes_through_the_launchctl_seam(tmp_path, monkeypatch, capsys
     home = _repo(tmp_path, monkeypatch)
     old = _agent(home / "Library/LaunchAgents", "org.vibey.runner-gone.plist", "x", None)
     launchctl = _Launchctl()
-    args = argparse.Namespace(action="cleanup", apply=True, load=False)
+    args = argparse.Namespace(action="cleanup", apply=True, load=False, services=_services())
     assert Cli._runner(args, launchctl=launchctl) == 0
     assert launchctl.calls == [("launchctl", "bootout", f"gui/{os.getuid()}/x")]
     assert not old.exists()
-    args = argparse.Namespace(action="install", apply=False, load=True)
+    args = argparse.Namespace(action="install", apply=False, load=True, services=_services())
     assert Cli._runner(args, launchctl=launchctl) == 0
     assert "loaded org.vibey.runner-r" in capsys.readouterr().out
-    monkeypatch.setattr("time.sleep", lambda _seconds: None)
     refused = _Launchctl({"bootstrap": (5, "Input/output error")})
-    assert Cli._runner(args, launchctl=refused) == 1
+    assert Cli._runner(args, launchctl=refused, sleep=lambda _seconds: None) == 1
     assert "launchctl bootstrap failed (exit 5)" in capsys.readouterr().out
 
 

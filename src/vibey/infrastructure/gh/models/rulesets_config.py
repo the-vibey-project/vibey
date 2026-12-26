@@ -30,5 +30,5 @@ class RulesetsConfig:
         # told so here too -- inert while the queue is off, wrong the moment it is on.
         merge_queue=MergeQueueConfig(merge_method="REBASE"),
     )
-    # Applying this to Forgejo is #538's; today it is declared and read, nothing more.
+    # Applied by `ForgejoBranchRules` when the Forgejo adapter writes branch rules.
     forgejo: ForgejoRulesProfile = ForgejoRulesProfile()

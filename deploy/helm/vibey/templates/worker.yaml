@@ -39,9 +39,10 @@ spec:
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- $migrate := include "vibey.migrateInitContainer" . }}
       {{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
-      {{- $waitForBroker := or (eq .Values.queue.backend "rabbitmq") (eq .Values.engines.invocation "service") }}
+      {{- $lanes := eq .Values.surfaceLanes.transport "queue" }}
+      {{- $waitForBroker := or (eq .Values.queue.backend "rabbitmq") (eq .Values.engines.invocation "service") $lanes }}
       {{- if and $waitForBroker (not $amqpRef) }}
-      {{- fail "queue.backend=rabbitmq and engines.invocation=service need a broker: keep broker.enabled and surfaces.rabbitmq.enabled, or set broker.existingSecret" }}
+      {{- fail "queue.backend=rabbitmq, engines.invocation=service and surfaceLanes.transport=queue need a broker: keep broker.enabled and surfaces.rabbitmq.enabled, or set broker.existingSecret" }}
       {{- end }}
       {{- if or .Values.postgres.enabled $migrate $waitForBroker }}
       initContainers:
@@ -175,7 +176,19 @@ spec:
                 secretKeyRef:
                   {{- $amqpRef | nindent 18 }}
             {{- end }}
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: {{ .Values.surfaceLanes.transport | quote }}
+            {{- if $lanes }}
+            {{- /* The surfaces' lanes hold their credentials; the worker holds the bus's. */}}
+            {{- include "vibey.surfaceEnv" (dict "root" . "only" "bus" "reaper" true) }}
+            {{- if and .Values.surfaces.enabled .Values.surfaces.synapse.enabled }}
+            # A room address, not a credential: the worker's notifications name it.
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: {{ .Values.surfaces.synapse.roomId | quote }}
+            {{- end }}
+            {{- else }}
             {{- include "vibey.surfaceEnv" (dict "root" . "only" "") }}
+            {{- end }}
             {{- with .Values.worker.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

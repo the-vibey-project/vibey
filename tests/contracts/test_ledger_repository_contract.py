@@ -369,6 +369,10 @@ async def test_the_stored_digest_is_the_redacted_payloads_never_the_drafts(
         "api_key": CredentialShapes.REDACTED,
         "note": f"key {CredentialShapes.REDACTED}",
         "n": 1,
+        "_redactions": [
+            {"path": "/api_key", "class": "credential-key"},
+            {"path": "/note", "class": "credential-value"},
+        ],
     }
     assert event.digest == LedgerHost.digest_event(event.payload)
     assert event.digest != sent.digest

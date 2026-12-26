@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -19,7 +20,7 @@ class CorpusSupportInterface(Protocol):
         ...
 
     @staticmethod
-    def build(cfg: GhConfig) -> CorpusIndex:
+    def build(cfg: GhConfig, documents: Sequence[str] | None = ...) -> CorpusIndex:
         """The whole index: every chunk, plus one corpus hash chaining them all."""
         ...
 
