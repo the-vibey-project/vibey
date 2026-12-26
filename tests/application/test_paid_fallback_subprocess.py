@@ -82,6 +82,10 @@ class Worker:
             jobs=self.jobs,
             clock=FixedClock(),
             owner="w1",
+            # EngineSelected events go to their own ledger: these tests read declarations.
+            ledger=PostgresReviewLedger(
+                InMemoryLedgerRepository(projects=(self.project_id,)), phase=Phase.BUILD
+            ),
             decisions=(PostgresReviewLedger(self.ledger, phase=Phase.BUILD) if declaring else None),
             loop_selector=LoopSelector(descriptors=DESCRIPTORS) if declaring else None,
             dispatch=dispatch,
@@ -209,6 +213,7 @@ def test_half_a_declaration_is_refused(given: str) -> None:
             jobs=FakeJobRepository(),
             clock=FixedClock(),
             owner="w1",
+            ledger=ledger,
             decisions=ledger if given == "decisions" else None,
             loop_selector=(
                 LoopSelector(descriptors=DESCRIPTORS) if given == "loop_selector" else None
