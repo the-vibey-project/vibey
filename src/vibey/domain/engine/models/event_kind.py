@@ -50,6 +50,8 @@ class EventKind(StrEnum):
     # A derived, append-only delivery forecast. It is not spend itself: the payload
     # carries measured usage, planned usage and the material/calculus basis.
     DELIVERY_ESTIMATE_RECORDED = "DeliveryEstimateRecorded"
+    # Where the work a project delivers was found; recorded once, at creation.
+    PROJECT_SOURCE_RECORDED = "ProjectSourceRecorded"
     # One surface operation's outcome and its measurement (7.c, 8.g).
     SURFACE_OPERATION_RECORDED = "SurfaceOperationRecorded"
     # A surface request set aside for a person.

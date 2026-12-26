@@ -112,6 +112,8 @@ from vibey.domain.engine.models.default_scope import DefaultScope
 from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.intake_source import IntakeSource
+from vibey.domain.engine.models.intake_source_kind import IntakeSourceKind
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
 from vibey.domain.engine.models.job_state import JobState
@@ -123,6 +125,7 @@ from vibey.domain.engine.models.unknown_provider import UnknownProvider
 from vibey.domain.engine.models.vibey_error import VibeyError
 from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
@@ -366,6 +369,54 @@ class Main(MainInterface):
         return record
 
     @staticmethod
+    def _intake_source(url: str | None, kind: str | None, offer: str | None) -> IntakeSource | None:
+        """The `--source-url` options as a validated source, or None when none was given."""
+        if url is None:
+            if kind is not None or offer is not None:
+                raise typer.BadParameter(
+                    "describes a --source-url; give the URL too",
+                    param_hint="--source-kind/--offer",
+                )
+            return None
+        if kind is not None and kind not in set(IntakeSourceKind):
+            raise typer.BadParameter(
+                f"must be one of {', '.join(IntakeSourceKind)}", param_hint="--source-kind"
+            )
+        chosen = IntakeSourceKind.OTHER if kind is None else IntakeSourceKind(kind)
+        try:
+            return IntakeSource(url, chosen, offer or "")
+        except ValueError as exc:
+            hint = "--offer" if str(exc).startswith("offer") else "--source-url"
+            raise typer.BadParameter(str(exc), param_hint=hint) from exc
+
+    @staticmethod
+    async def _record_source(
+        ledger: PostgresLedgerRepositoryInterface, project: ProjectRecord, source: IntakeSource
+    ) -> None:
+        from vibey.domain.engine.models.provenance import Provenance
+        from vibey.domain.engine.services.ledger import Ledger
+        from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+
+        payload: dict[str, object] = dict(source.to_payload())
+        await ledger.append(
+            LedgerEventDraft(
+                project_id=project.project_id,
+                cycle=project.cycle,
+                # A project is recorded as it is created, so it is in INTAKE.
+                phase=Phase.INTAKE,
+                kind=EventKind.PROJECT_SOURCE_RECORDED,
+                engine_id=None,
+                job_id=None,
+                causation_id=None,
+                correlation_id=DeliveryCorrelation().for_project(project.project_id).value,
+                provenance=Provenance.UNTRUSTED,
+                produced_at=datetime.now(UTC),
+                payload=payload,
+                digest=Ledger.digest_event(payload),
+            )
+        )
+
+    @staticmethod
     @app.command("new")
     def new_project(
         name: Annotated[
@@ -444,6 +495,30 @@ class Main(MainInterface):
                 ),
             ),
         ] = None,
+        source_url: Annotated[
+            str | None,
+            typer.Option(
+                "--source-url",
+                rich_help_panel="Where the work came from",
+                help="The http(s) URL where this work was found, recorded on the ledger",
+            ),
+        ] = None,
+        source_kind: Annotated[
+            str | None,
+            typer.Option(
+                "--source-kind",
+                rich_help_panel="Where the work came from",
+                help="forge-issue, help-wanted, bounty, proposal or other (the default)",
+            ),
+        ] = None,
+        offer: Annotated[
+            str | None,
+            typer.Option(
+                "--offer",
+                rich_help_panel="Where the work came from",
+                help="What the source says it pays, recorded verbatim; never a payment",
+            ),
+        ] = None,
         ignore_sabbath: Main.IgnoreSabbath = False,
         as_json: Annotated[
             bool,
@@ -463,6 +538,8 @@ class Main(MainInterface):
                 # Before a project exists: a spec that cannot be read must not leave one behind.
                 typer.echo(f"--accept-spec-json {accept_spec_json}: {exc!r}", err=True)
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
+        # Before a project exists: a source that cannot be recorded must not leave one behind.
+        source = Main._intake_source(source_url, source_kind, offer)
 
         async def create() -> tuple[str, str]:
             if skills_context_mode not in {"off", "shadow", "inject"}:
@@ -509,6 +586,8 @@ class Main(MainInterface):
                     max_cycles=max_cycles,
                     config=config,
                 )
+                if source is not None:
+                    await Main._record_source(resources.ledger, project, source)
                 if intake:
                     await resources.design_ledger.append(
                         project.project_id,
