@@ -205,6 +205,10 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("repository-event", "The activity feed repeats events the artifact classes already hold."),
         ("signing-key", "Signing keys are account material."),
         ("time-tracking", "Tracked time is read one issue at a time."),
+        ("attachment", "Files attached to issues and comments are not downloaded."),
+        ("git-hook", "Server-side Git hooks need administration permission."),
+        ("issue-dependency", "Which issues block or depend on which is not read."),
+        ("runner", "Registered runners are machines, not repository history."),
     )
 
     _NOT_SELECTED = "not selected for this capture; its file and its chain were left untouched"
