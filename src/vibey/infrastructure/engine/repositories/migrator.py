@@ -4,12 +4,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-import asyncpg
-
 from vibey.infrastructure.engine.models.migration import Migration
 from vibey.infrastructure.engine.repositories.interfaces.migrator_interface import MigratorInterface
-
-type OwnedConnection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
 
 
 class Migrator(MigratorInterface):
@@ -52,32 +48,6 @@ CREATE TABLE IF NOT EXISTS schema_migration (
     applied_at  timestamptz NOT NULL DEFAULT now(),
     checksum    text NOT NULL
 );
-"""
-
-    _LOCK_HOLDERS = """
-SELECT pid
-FROM pg_locks
-WHERE locktype = 'advisory'
-  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-  AND objsubid = 1
-  AND granted
-  AND ((classid::bigint << 32) | objid::bigint) = $1
-ORDER BY pid
-"""
-
-    _MAY_MIGRATE = """
-SELECT r.rolsuper
-    OR CASE
-           WHEN to_regclass('schema_migration') IS NULL
-               THEN has_schema_privilege('public', 'CREATE')
-           ELSE pg_has_role(
-               current_user,
-               (SELECT relowner FROM pg_class WHERE oid = to_regclass('schema_migration')),
-               'MEMBER'
-           )
-       END
-FROM pg_roles r
-WHERE r.rolname = current_user
 """
 
     @staticmethod

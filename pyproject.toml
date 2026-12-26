@@ -115,6 +115,11 @@ vibe-skills = "vibey.cli.skills.services.cli_support:CliSupport.deprecated_alias
 vibey-bootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main"
 azbootstrap = "vibey.infrastructure.bootstrap.services.scaffold:Scaffold.main_azbootstrap"
 
+[project.entry-points.pytest11]
+# pytest loads it everywhere vibey is installed; it does nothing unless the ini or
+# VIBEY_HARNESS_ROUTE switches routing on (#460, ADR-0045 section 10).
+vibey_harness_route = "vibey.cli.engine.services.pytest_harness_route_plugin:PytestHarnessRoutePlugin"
+
 [project.optional-dependencies]
 # kopf pulls the whole Kubernetes client stack. Nobody running `vibey
 # worker` on a laptop needs it, so the operator is an extra rather than a
@@ -353,6 +358,8 @@ asyncio_mode = "auto"
 # tests/conftest.py (`pytest_xdist_auto_num_workers`, `XdistWorkerBudget`). It was a flat
 # `--maxprocesses=8`, which left cores idle on a larger machine.
 addopts = "-m 'not paid' -n auto --dist=loadgroup"
+# One root test run at a time on this machine (sub-doctrine 8.e, #460).
+vibey_harness_route = "locked"
 # No single test may hang the suite (tests/meta/test_a_hung_test_names_itself.py). A test
 # still running at `faulthandler_timeout` has every thread's stack dumped, and at `timeout`
 # it FAILS, named, and the suite carries on. Generous on purpose: the slowest honest test is
@@ -384,6 +391,7 @@ include = [
     "tests/**/*.py",
     "scripts/**/*.py",
     "docs/plans/qwenstorm-3.0.0/tools/**/*.py",
+    "packaging/single-file/*.py",
 ]
 
 [tool.ruff.lint]
@@ -441,6 +449,13 @@ name = "scripts"
 paths = ["scripts"]
 mypy_path = ""
 
+# The single-file executable's entry script (ADR-0019 step 2). `mypy_path` because the
+# directory's name is not a Python identifier.
+[[tool.vibey.static_gates]]
+name = "single-file"
+paths = ["packaging/single-file"]
+mypy_path = "packaging/single-file"
+
 # What a test without the `integration` or `paid` marker may not reach (#402,
 # tests/support/isolation.py). The loop binaries of this repository are not listed.
 [tool.vibey.test_isolation]
@@ -484,7 +499,7 @@ gh = ["runners"]
 bootstrap = ["gh"]
 runners = []
 skills = []
-explorer = ["engine"]
+explorer = ["engine", "bootstrap"]
 
 # Imports the composition-root contract tolerates today, each a context reaching the package-root
 # facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching

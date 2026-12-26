@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.tracking_issue_interface import (
@@ -179,9 +180,12 @@ def test_a_paginated_listing_that_is_not_an_array_is_refused():
 
 def test_the_cli_raises_and_resolves_through_the_class(monkeypatch, capsys):
     forge = FakeForge()
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.tracking_issue.GhTransport", lambda: forge
-    )
+
+    class Wired(TrackingIssue):
+        def __init__(self) -> None:
+            super().__init__(transport=forge)
+
+    services = CliServices(tracking_issue=Wired)
     monkeypatch.setenv("GH_REPO", REPO)
     assert (
         Cli.main(
@@ -200,17 +204,39 @@ def test_the_cli_raises_and_resolves_through_the_class(monkeypatch, capsys):
                 "e1",
                 "--label",
                 "x",
-            ]
+            ],
+            services=services,
         )
         == 0
     )
     assert "opened #1 for k" in capsys.readouterr().out
-    assert Cli.main(["tracking-issue", "raise", "--key", "k", "--title", "T", "--body", "B"]) == 0
+    assert (
+        Cli.main(
+            ["tracking-issue", "raise", "--key", "k", "--title", "T", "--body", "B"],
+            services=services,
+        )
+        == 0
+    )
     assert "updated #1 for k" in capsys.readouterr().out
-    assert Cli.main(["tracking-issue", "resolve", "--key", "k", "--comment", "done"]) == 0
+    assert (
+        Cli.main(
+            ["tracking-issue", "resolve", "--key", "k", "--comment", "done"], services=services
+        )
+        == 0
+    )
     assert "closed #1 for k" in capsys.readouterr().out
-    assert Cli.main(["tracking-issue", "resolve", "--key", "k", "--comment", "done"]) == 0
+    assert (
+        Cli.main(
+            ["tracking-issue", "resolve", "--key", "k", "--comment", "done"], services=services
+        )
+        == 0
+    )
     assert "nothing open for k" in capsys.readouterr().out
     forge.fail = "issues?state=open"
-    assert Cli.main(["tracking-issue", "resolve", "--key", "k", "--comment", "done"]) == 1
+    assert (
+        Cli.main(
+            ["tracking-issue", "resolve", "--key", "k", "--comment", "done"], services=services
+        )
+        == 1
+    )
     assert "HTTP 502" in capsys.readouterr().out

@@ -1153,26 +1153,16 @@ def test_a_failed_review_falls_back_to_the_records_reason(tmp_path):
     assert case["code"] == "model_busy" and case["reason"] == "busy all along"
 
 
-def test_the_default_reviewer_is_local_review_and_the_default_client_is_ollama(
-    tmp_path, monkeypatch
-):
-    from vibey.infrastructure.gh.services.local_review import LocalReview
+def test_the_default_reviewer_is_local_review_and_the_default_client_is_ollama(tmp_path, capsys):
+    from vibey.infrastructure.gh.services.ollama_client import OllamaClient
 
-    reviewer = FakeReviewer(answer_by_diff)
-    monkeypatch.setattr(LocalReview, "review", reviewer)
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.ollama_client.OllamaClient", lambda url: FakeClient(url)
-    )
-    git = FakeGit()
-    canary = ReviewCanary(
-        config=lambda: repository(tmp_path),
-        loader=lambda root: CorpusLoader(root, run=git),
-        run=git,
-        environ={},
-        out=lambda _: None,
-    )
-    measured = canary.run(["ctl-rename"], record=False)
-    assert len(reviewer.calls) == 1 and measured["conditions"]["ollama_version"] == "0.35.0"
+    canary = ReviewCanary(config=lambda: repository(tmp_path), environ={}, out=lambda _: None)
+
+    # `--help` is answered by the reviewer's own parser, before it reaches for a model.
+    with pytest.raises(SystemExit) as stopped:
+        canary._review(["--help"])
+    assert stopped.value.code == 0 and "local" in capsys.readouterr().out.lower()
+    assert isinstance(canary._connect("http://127.0.0.1:1"), OllamaClient)
 
 
 # --------------------------------------------------------------------------- rendering

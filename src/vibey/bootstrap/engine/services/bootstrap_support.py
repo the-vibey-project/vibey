@@ -62,6 +62,7 @@ from vibey.application.engine.services.gate_answer_service import GateAnswerServ
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
 from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
+from vibey.application.engine.services.information_probe import InformationProbe
 from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
 from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
     AcpBootstrapInterface,
@@ -123,6 +124,7 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
 from vibey.application.engine.services.media_handler import MediaHandler
@@ -220,6 +222,7 @@ from vibey.domain.engine.services.input_store_location import InputStoreLocation
 from vibey.domain.engine.services.interfaces.queue_reap_config_interface import (
     QueueReapConfigInterface,
 )
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
@@ -247,6 +250,7 @@ from vibey.infrastructure.engine.repositories.file_media_review_store import Fil
 from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
     FileVisualInventoryRepository,
 )
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
     HashAddressedInputStore,
 )
@@ -302,6 +306,7 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
 )
+from vibey.infrastructure.engine.services.ledger_measurement_sink import LedgerMeasurementSink
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
@@ -309,6 +314,7 @@ from vibey.infrastructure.engine.services.local_endpoint_environment import Loca
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
@@ -873,6 +879,8 @@ limit, not a policy limit -- about 1.4 million years."""
             allow_list=allow_list,
             local_engines=local.enabled_engines,
             metrics=metrics,
+            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
             dispatch=BootstrapSupport._engine_dispatch(
                 resources, project, local.enabled_engines, adapters, allow_list
             ),
@@ -1319,6 +1327,7 @@ limit, not a policy limit -- about 1.4 million years."""
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
             # the default -- a person waits for the reading -- unless the operator said otherwise.
             design_research_settings: DesignResearchConfig = declared.design.research
+            measure_settings: MeasureConfig = declared.measure
             if skipped_toml:
                 # A vibey.toml the surfaces could not use is still the operator's word on the
                 # reaper: its [queue] table is read on its own, and a malformed one fails the
@@ -1326,6 +1335,8 @@ limit, not a policy limit -- about 1.4 million years."""
                 queue_settings = ConfigLoader.queue_config().load(vibey_toml, environ=os.environ)
                 reap_settings = queue_settings.reap
                 defect_settings = queue_settings.defect
+                # The same for [measure]: it names the ledger the fleet's measurements join.
+                measure_settings = MeasureConfigLoader().load(vibey_toml, environ=os.environ)
             bus_inspector: BusInspectorPortInterface | None = None
             bus_port: BusPortInterface
             if bus_settings.url and bus_settings.username and bus_settings.password:
@@ -1426,9 +1437,20 @@ limit, not a policy limit -- about 1.4 million years."""
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
                 engine_health_service = EngineHealthService(engine_health_repo)
+                design_specs = FileDesignSpecRepository(projects)
                 conductor_preflight = ConductorPreflight(
                     health=engine_health_service,
                     feasibility=VibeyGhFeasibilityAdapter(),
+                    probes=(
+                        InformationProbe(
+                            projects=projects,
+                            specs=design_specs,
+                            secrets=selected.secrets,
+                            required_secrets=(
+                                resolved_config.secrets.required if resolved_config else ()
+                            ),
+                        ),
+                    ),
                 )
                 engine_selector = EngineSelector(
                     health_service=engine_health_service,
@@ -1475,7 +1497,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     gates=gates,
                     ledger=ledger,
                     design_ledger=store.design_ledger,
-                    design_specs=FileDesignSpecRepository(projects),
+                    design_specs=design_specs,
                     visual_inventories=FileVisualInventoryRepository(projects),
                     build_ledger=store.build_ledger,
                     review_ledger=store.review_ledger,
@@ -1536,6 +1558,11 @@ limit, not a policy limit -- about 1.4 million years."""
                     wakeup=store.wakeup,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
+                    measurements=LedgerMeasurementSink(
+                        ledger,
+                        FleetLedgerProject(store.orm, project_id=measure_settings.fleet_project_id),
+                    ),
+                    measure=measure_settings,
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,

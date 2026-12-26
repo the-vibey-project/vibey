@@ -60,3 +60,20 @@ async def test_a_failed_run_still_disposes_the_engine(
     with pytest.raises(MigrationChecksumError):
         await PostgresMigrator(engines=engines).apply_url(database_url, _migrations())
     assert engines.disposed == 1
+
+
+async def test_a_connector_opens_the_driver_connection(
+    pg_conn: asyncpg.Connection, database_url: str
+) -> None:
+    """`vibey migrate`'s passwords come from its connector (a password file), which a URL
+    alone would not read."""
+    dialled: list[str] = []
+
+    async def connect(dsn: str) -> asyncpg.Connection:
+        dialled.append(dsn)
+        return await asyncpg.connect(dsn)
+
+    applied = await PostgresMigrator().apply_url(database_url, _migrations(), connect=connect)
+
+    assert applied == tuple(m.version for m in _migrations())
+    assert dialled == [database_url]

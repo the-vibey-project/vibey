@@ -30,7 +30,7 @@ why = "Publishes a finished project to GitHub; skipped with a stated reason when
 [[exception]]
 id = "qwenloop-storm-discovery"
 where = "src/vibey/infrastructure/qwenloop/services/github.py"
-importers = ["src/vibey/cli/qwenloop/controllers/qwenloop_app.py"]
+importers = ["src/vibey/cli/qwenloop/services/qwenloop_composition.py"]
 why = "Repository discovery for the opt-in engine's storm mode; reads None when `gh` cannot answer."
 
 [[exception]]

@@ -557,6 +557,20 @@ async def test_fakes_answer_saturated_when_the_lock_stays_taken(faked: FakeRig) 
     assert result.status is Status.SATURATED and faked.executor.calls == []
 
 
+async def test_fakes_do_not_start_a_run_abandoned_while_it_waited(faked: FakeRig) -> None:
+    faked.lock.seize({"cwd": "/elsewhere"})
+    request = faked.request()
+    waiting = asyncio.create_task(faked.instance.handle(request))
+    await asyncio.sleep(0.01)
+    await faked.instance.abandon_current()
+    faked.lock._release()
+    result = await waiting
+
+    assert result.outcome is Outcome.ABANDONED
+    assert faked.executor.calls == [] and faked.store.answer(request.request_id) is None
+    assert (await faked.instance.handle(request)).outcome is Outcome.PASSED
+
+
 async def test_fakes_sweep_a_dead_recorders_attempt_quickly(faked: FakeRig) -> None:
     first = await faked.instance.handle(faked.request())
     held = faked.store.attempts(first.key or "")[0]
