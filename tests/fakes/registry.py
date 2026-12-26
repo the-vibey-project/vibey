@@ -44,6 +44,7 @@ from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.harness_instance import ScriptedHarnessInstance
+from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -460,6 +461,9 @@ from vibey.infrastructure.engine.services.interfaces.queued_sms_interface import
 from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
     QueuedTrackerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
+    ReuseFastPathInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
@@ -516,6 +520,9 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 )
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_request_builder_interface import (
+    TestHarnessRequestBuilderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.test_harness_run_executor_interface import (
     TestHarnessRunExecutorInterface,
@@ -1077,6 +1084,14 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=ScriptedHarnessInstance,
         note="scripted answers, abandon and failure on cue",
     ),
+    FakeRegistration(
+        port=TestHarnessRequestBuilderInterface,
+        build=FixedRequestBuilder,
+        note="builds requests with a fixed environment and clock",
+    ),
+    FakeRegistration(
+        port=ReuseFastPathInterface, build=ScriptedFastPath, note="scripted repeat answers"
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1140,6 +1155,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     EnvironmentProbeInterface,
     DatabaseVersionReaderInterface,
     HarnessInstanceInterface,
+    TestHarnessRequestBuilderInterface,
+    ReuseFastPathInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
