@@ -94,3 +94,26 @@ excludes = "Not an install: the tag and the release notes, the book and the pape
 grace_hours = 2
 probe = { url = "https://api.github.com/repos/the-vibey-project/vibey/releases/tags/vibey-v{version}", accept = "application/vnd.github+json" }
 enabled = true
+
+[[channel]]
+name = "single-file"
+ecosystem = "single-file"
+publisher = "release-asset"
+branches = ["main"]
+definition = [
+  "packaging/single-file/build.sh",
+  "packaging/single-file/vibey.spec",
+  "packaging/single-file/entry.py",
+]
+# No Windows asset until there is a Windows build (8.h names Arch Linux and macOS).
+assets = [
+  "vibey-{version}-linux-x86_64",
+  "vibey-{version}-linux-aarch64",
+  "vibey-{version}-macos-arm64",
+  "vibey-{version}-macos-x86_64",
+]
+excludes = "PostgreSQL, Ollama and its model, and the vendor engine CLIs (Claude Code, Codex); the optional extras; the executables are not code-signed; vibey doctor reports what is missing."
+grace_hours = 2
+probe = { url = "https://github.com/the-vibey-project/vibey/releases/download/vibey-v{version}/SHA256SUMS" }
+# Declared and off until a release job uploads the assets.
+enabled = false
