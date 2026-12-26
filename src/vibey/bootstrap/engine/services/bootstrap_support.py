@@ -61,6 +61,7 @@ from vibey.application.engine.services.gate_answer_service import GateAnswerServ
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
 from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
+from vibey.application.engine.services.information_probe import InformationProbe
 from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
 from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
     AcpBootstrapInterface,
@@ -1409,9 +1410,20 @@ limit, not a policy limit -- about 1.4 million years."""
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
                 engine_health_service = EngineHealthService(engine_health_repo)
+                design_specs = FileDesignSpecRepository(projects)
                 conductor_preflight = ConductorPreflight(
                     health=engine_health_service,
                     feasibility=VibeyGhFeasibilityAdapter(),
+                    probes=(
+                        InformationProbe(
+                            projects=projects,
+                            specs=design_specs,
+                            secrets=selected.secrets,
+                            required_secrets=(
+                                resolved_config.secrets.required if resolved_config else ()
+                            ),
+                        ),
+                    ),
                 )
                 engine_selector = EngineSelector(
                     health_service=engine_health_service,
@@ -1458,7 +1470,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     gates=gates,
                     ledger=ledger,
                     design_ledger=store.design_ledger,
-                    design_specs=FileDesignSpecRepository(projects),
+                    design_specs=design_specs,
                     visual_inventories=FileVisualInventoryRepository(projects),
                     build_ledger=store.build_ledger,
                     review_ledger=store.review_ledger,
