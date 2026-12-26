@@ -2614,6 +2614,19 @@ Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_i
 retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
 them, or says `no parked operations`.
 
+### `vibey surface requeue`
+
+Grant one parked operation: publish its retained request to the lane again and mark the row
+answered, once. The id is the first column of `dead-letters`. It prints
+`granted <surface>.<operation> (op <op_id>) as request <request_id>` and exits 0. It exits 1,
+publishing nothing, when the id is unknown, the row is already answered or did not keep its
+request (only the original caller holds the value), or no AMQP URL is configured. Nothing
+waits for the outcome: read it in the ledger or in `dead-letters`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--by WHO` | `$USER`, else `operator` | Who grants it, recorded on the row and the ledger. |
+
 ## `vibey-gh slots`
 
 How many runs of one local model may run at once on this device, measured per device
