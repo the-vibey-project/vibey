@@ -180,6 +180,8 @@ spec:
                 secretKeyRef:
                   name: vibey-amqp
                   key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: "direct"
             - name: VIBEY_DOCS_URL
               value: "http://vibey-vibey-bookstack.vibey.svc.cluster.local:80"
             - name: VIBEY_DOCS_TOKEN_ID

@@ -95,6 +95,9 @@ profile keda-project --show-only templates/keda-scaledobject.yaml -- \
 # All sovereign surfaces disabled: proves the chart still installs without
 # them and matches the non-surfaces baseline.
 profile surfaces-off -- --set surfaces.enabled=false
+# The queue-mode install: one lane Deployment per surface, and a worker that holds no surface
+# credential. Rendered whole, so another template's change to it shows here.
+profile surface-lanes -- --set surfaceLanes.transport=queue
 # A managed database through an existing Secret (ADR-0055, review of #1100): no
 # `migrate` init container and no owner key unless the Secret names one, so an
 # upgrade never strands the worker on a key the Secret does not have.

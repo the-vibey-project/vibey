@@ -501,6 +501,8 @@ spec:
                 secretKeyRef:
                   name: vibey-vibey-rabbitmq
                   key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: "direct"
           volumeMounts:
             - name: worktrees
               mountPath: /work

@@ -233,7 +233,8 @@ surface (ADR-0047 §14, lane S29). Called as `include "vibey.surfaceEnv" (dict "
 `only` is "" for every surface, which is what the worker renders, or one surface's name
 (tracker, docs, secrets, files, email, sms, messaging, configuration, cache, bus, blob, siem),
 which renders just that surface. Any other value fails the render. The queue reaper's variables
-belong to the worker, not to a surface, so only the all-surfaces render carries them.
+belong to the worker, not to a surface, so only the all-surfaces render carries them, and a
+narrowed render that passes "reaper" true (the worker's, when the surfaces run in lanes).
 Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
 */}}
 {{- define "vibey.surfaceEnv" -}}
@@ -378,7 +379,7 @@ Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
                   key: password
             {{- end }}
             {{- end }}
-            {{- if eq $only "" }}
+            {{- if or (eq $only "") .reaper }}
             {{- /* The queue reaper's thresholds, as code (ADR-0056). The same ones judge the
                    PostgreSQL job queue, so they are set with or without a broker. */}}
             {{- with $root.Values.worker.queueReap }}

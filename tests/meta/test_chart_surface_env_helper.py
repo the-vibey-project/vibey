@@ -72,5 +72,7 @@ def test_an_unknown_surface_fails_the_render() -> None:
 def test_the_queue_reaper_is_the_workers_own_not_a_surfaces() -> None:
     helper = _helper()
     reaper = helper.index("VIBEY_QUEUE_REAP_ENABLED")
-    opened = helper.rindex('{{- if eq $only "" }}', 0, reaper)
+    # Only the all-surfaces render, or one that asks for them (the worker's, when the surfaces
+    # run in lanes; #1017): a lane's own narrowed render never carries them.
+    opened = helper.rindex('{{- if or (eq $only "") .reaper }}', 0, reaper)
     assert helper.index("{{- end }}", reaper) > reaper > opened

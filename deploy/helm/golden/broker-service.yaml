@@ -180,6 +180,8 @@ spec:
                 secretKeyRef:
                   name: vibey-vibey-rabbitmq
                   key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: "direct"
             - name: VIBEY_TRACKER_URL
               value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
             - name: VIBEY_TRACKER_TOKEN
