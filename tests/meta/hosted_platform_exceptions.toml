@@ -1,0 +1,46 @@
+# vibey#1587 (part of #143): no hub or engine path requires an account on a hosted platform.
+#
+# A hosted platform, as this file uses the words, is a third-party service a person must hold
+# an account with, or send data to, for the hub or the engine to do its job. Services on the
+# operator's own machines and plain documentation links are not. The operator has not ratified
+# that definition; it is what the guard holds until they say otherwise.
+#
+# Every place that does reach one is listed here with why it is not a requirement, and which
+# modules may import it. `tests/meta/test_no_hosted_account_on_a_hub_path.py` fails on a
+# reference that is not listed, on an entry that no longer matches, and on a new importer.
+
+[[exception]]
+id = "workflows-dispatch"
+where = "src/vibey/infrastructure/engine/services/gh_remote_workflow_forge.py"
+importers = ["src/vibey/cli/engine/services/workflows_command.py"]
+why = "Opt-in runs on GitHub-hosted runners (ADR-0085); the hub answers 503 until the operator enables it."
+
+[[exception]]
+id = "state-sync-branch"
+where = "src/vibey/infrastructure/engine/services/gh_state_remote.py"
+importers = ["src/vibey/cli/engine/services/state_command.py"]
+why = "`vibey state sync` over `gh api` (ADR-0086), run only when the operator asks."
+
+[[exception]]
+id = "github-publisher"
+where = "src/vibey/infrastructure/engine/services/git_hub_publisher.py"
+importers = ["src/vibey/bootstrap/engine/services/bootstrap_support.py"]
+why = "Publishes a finished project to GitHub; skipped with a stated reason when `gh` is absent or signed out."
+
+[[exception]]
+id = "qwenloop-storm-discovery"
+where = "src/vibey/infrastructure/qwenloop/services/github.py"
+importers = ["src/vibey/cli/qwenloop/controllers/qwenloop_app.py"]
+why = "Repository discovery for the opt-in engine's storm mode; reads None when `gh` cannot answer."
+
+[[exception]]
+id = "gh-subprocess"
+where = "src/vibey/infrastructure/engine/services/gh_cli_subprocess_executor.py"
+importers = ["src/vibey/infrastructure/engine/services/gh_remote_workflow_forge.py", "src/vibey/infrastructure/engine/services/gh_state_remote.py"]
+why = "Runs `gh` with its own declared environment, for the two opt-in paths above."
+
+# The one requirement that is real. The default engine is a paid CLI and needs its vendor's
+# account (ADR-0107, sub-doctrine 8.b); `gptossloop` is the sovereign engine that needs none.
+[engine]
+default = "claudeloop"
+account_free = "gptossloop"

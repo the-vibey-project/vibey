@@ -31,8 +31,8 @@
   },
   "tests/cli/claudeloop/test_backend_profiles_cli.py": {
     "setattr": 2,
-    "patch": 6,
-    "mock": 6
+    "patch": 3,
+    "mock": 3
   },
   "tests/cli/claudeloop/test_cli_commands.py": {
     "setattr": 24,
@@ -49,28 +49,8 @@
     "patch": 27,
     "mock": 28
   },
-  "tests/cli/claudeloop/test_run_cmd.py": {
-    "setattr": 0,
-    "patch": 72,
-    "mock": 70
-  },
   "tests/cli/codexloop/test_app.py": {
     "setattr": 8,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/codexloop/test_asyncio.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/codexloop/test_ops_commands.py": {
-    "setattr": 24,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/codexloop/test_wind_down_cmd.py": {
-    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
@@ -456,13 +436,13 @@
   },
   "tests/infrastructure/bootstrap/repositories/test_enhanced_config_repository.py": {
     "setattr": 0,
-    "patch": 50,
-    "mock": 22
+    "patch": 1,
+    "mock": 0
   },
   "tests/infrastructure/bootstrap/repositories/test_secrets_repository.py": {
     "setattr": 0,
-    "patch": 34,
-    "mock": 21
+    "patch": 6,
+    "mock": 0
   },
   "tests/infrastructure/bootstrap/sb_lock/test_sb_lock.py": {
     "setattr": 0,
@@ -478,11 +458,6 @@
     "setattr": 0,
     "patch": 0,
     "mock": 18
-  },
-  "tests/infrastructure/bootstrap/services/test_application_bootstrap.py": {
-    "setattr": 0,
-    "patch": 30,
-    "mock": 23
   },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,
@@ -682,11 +657,6 @@
   "tests/infrastructure/codexloop/test_handoff_marker.py": {
     "setattr": 0,
     "patch": 2,
-    "mock": 0
-  },
-  "tests/infrastructure/codexloop/test_lock.py": {
-    "setattr": 4,
-    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/codexloop/test_logging_redact.py": {
@@ -921,7 +891,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_reconcile.py": {
-    "setattr": 38,
+    "setattr": 4,
     "patch": 0,
     "mock": 0
   },
@@ -1032,7 +1002,7 @@
   },
   "tests/infrastructure/ledger/test_tier_manager.py": {
     "setattr": 0,
-    "patch": 2,
+    "patch": 1,
     "mock": 0
   },
   "tests/infrastructure/loops/test_snapshot_pruner.py": {
@@ -1087,11 +1057,6 @@
   },
   "tests/infrastructure/qwenloop/test_dispatch_benchmark.py": {
     "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/qwenloop/test_github.py": {
-    "setattr": 11,
     "patch": 0,
     "mock": 0
   },
@@ -1187,8 +1152,8 @@
   },
   "tests/infrastructure/test_sovereign_surfaces.py": {
     "setattr": 0,
-    "patch": 15,
-    "mock": 16
+    "patch": 10,
+    "mock": 12
   },
   "tests/infrastructure/test_supervisor_installer.py": {
     "setattr": 5,
@@ -1357,11 +1322,6 @@
   },
   "tests/support/plugins/qwenloop.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/system/codexloop/test_bootstrap.py": {
-    "setattr": 13,
     "patch": 0,
     "mock": 0
   },

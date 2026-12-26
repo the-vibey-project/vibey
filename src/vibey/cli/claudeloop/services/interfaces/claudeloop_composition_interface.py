@@ -1,0 +1,23 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""What `ClaudeloopComposition` offers: the collaborators a claudeloop command reads."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+@runtime_checkable
+class ClaudeloopCompositionInterface(Protocol):
+    """Each attribute is a call a command makes; production is the default."""
+
+    configure_logging: Callable[..., None]
+    load_config: Callable[..., Any]
+    parse_plan_file: Callable[[Path], Any]
+    build_runner: Callable[..., Any]
+    run_from_plan_file: Callable[..., Awaitable[Any]]
+    run_stream_ui: Callable[..., None]
+    start_ui_thread: Callable[[Callable[[], None]], None]

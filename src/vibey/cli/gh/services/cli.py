@@ -6,6 +6,7 @@ import dataclasses
 import json
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ from vibey.infrastructure.gh.services.branch_tracer import BranchTracer
 from vibey.infrastructure.gh.services.changelog import Changelog
 from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
+from vibey.infrastructure.gh.services.command_meter import CommandMeter
 from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
@@ -95,6 +97,7 @@ if TYPE_CHECKING:
     )
     from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
     from vibey.infrastructure.gh.services.state_vector import StateVector
+    from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 
 
 class Cli(CliInterface):
@@ -743,7 +746,9 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _report_superseded(args: argparse.Namespace) -> int:
+    def _report_superseded(
+        args: argparse.Namespace, reporter: Callable[..., SupersededReport] | None = None
+    ) -> int:
         import subprocess
 
         from vibey.infrastructure.gh.services.superseded_report import SupersededReport
@@ -771,7 +776,7 @@ class Cli(CliInterface):
                     "evaluated for this release; check it by hand",
                     file=sys.stderr,
                 )
-        report = SupersededReport.report_superseded(
+        report = (reporter or SupersededReport.report_superseded)(
             cfg, args.index, args.project, args.version, changed
         )
         if report.governance:
@@ -795,6 +800,15 @@ class Cli(CliInterface):
             print(f"\n  Yank at: {report.manage_url}")
         # A publish has already succeeded by the time this runs. Reporting a bookkeeping failure
         # as a failed release would misrepresent it, so problems are printed, not fatal.
+        checklist = report.checklist_markdown(args.version)
+        if args.checklist_out and checklist:
+            # The release is already published: a failed write is reported, never fatal.
+            try:
+                Path(args.checklist_out).write_text(checklist, encoding="utf-8")
+            except OSError as error:
+                print(f"vibey-gh: could not write the yank checklist: {error}", file=sys.stderr)
+            else:
+                print(f"vibey-gh: wrote the yank checklist to {args.checklist_out}")
         return 0
 
     @staticmethod
@@ -947,6 +961,30 @@ class Cli(CliInterface):
                 f"{prefix} resume with --since {manifest['resume_since']} (or --since {ForgeSnapshot.RESUME})"
             )
         return 0 if manifest["complete"] else 1
+
+    @staticmethod
+    def _release_surface_check(args: argparse.Namespace) -> int:
+        """Exit 0 when the site is complete, 1 when it is not, 2 when nothing was asked."""
+        from vibey.infrastructure.gh.services.release_surface_check import ReleaseSurfaceCheck
+
+        prefix = "vibey-gh release-surface-check:"
+        if not (args.paper or args.book):
+            print(f"{prefix} pass --paper, --book or both", file=sys.stderr)
+            return 2
+        problems = ReleaseSurfaceCheck().problems(
+            Path(args.site_dir), paper=args.paper, book=args.book
+        )
+        if args.paper and args.paper_source:
+            from vibey.infrastructure.gh.services.paper_artifact_check import PaperArtifactCheck
+
+            check = PaperArtifactCheck(pdf_min_bytes=args.pdf_min_bytes)
+            problems += check.problems(Path(args.site_dir), Path(args.paper_source))
+        for problem in problems:
+            print(f"{prefix} {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"{prefix} the release surfaces are complete")
+        return 0
 
     @staticmethod
     def _forge_state(args: argparse.Namespace) -> int:
@@ -1266,6 +1304,7 @@ class Cli(CliInterface):
         `install` and `uninstall` do the same for the heartbeat timer, which is what tells the
         gate the runner is there.
         """
+        from vibey.infrastructure.gh.services.service_scheduler import ServiceScheduler
         from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
         cfg = InfrastructureGhConfig.load_config()
@@ -1312,6 +1351,13 @@ class Cli(CliInterface):
             )
             return 1
         if args.action == "cleanup":
+            if plan.scheduler == ServiceScheduler.SYSTEMD:
+                print(
+                    "vibey-gh runner: cleanup looks for launchd agents only; stray systemd"
+                    " units are not checked",
+                    file=sys.stderr,
+                )
+                return 1
             lines = runner.remove(runner.strays(plan), apply=args.apply)
         else:
             lines = runner.uninstall(plan, apply=args.apply)
@@ -1451,7 +1497,9 @@ class Cli(CliInterface):
             result = estimator.estimate(
                 args.operation, start=args.start, payload_bytes=args.payload_bytes
             )
-        except ValueError as exc:
+            if args.record_run:
+                Cli._predict(args.record_run, result, cfg)
+        except (OSError, TypeError, ValueError) as exc:
             print(f"vibey-gh estimate: {exc}", file=sys.stderr)
             return 2
         if args.json:
@@ -1459,6 +1507,56 @@ class Cli(CliInterface):
         else:
             print("\n".join(result.lines()))
         return result.exit_code
+
+    @staticmethod
+    def _predict(run: str, estimate: OperationEstimate, cfg: GhConfig) -> None:
+        """Keep what was predicted for `run`, for `grade-run` to judge."""
+        from vibey.infrastructure.gh.models.feasibility_prediction import FeasibilityPrediction
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+
+        PredictionLedger().predict(
+            FeasibilityPrediction(
+                run=run,
+                operation=estimate.operation,
+                start=estimate.start,
+                stages=tuple(stage.name for stage in estimate.stages),
+                verdict=estimate.verdict.verdict,
+                blocked_at=estimate.verdict.blocked_at,
+                confidence=estimate.verdict.confidence,
+                recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            ),
+            cfg.root / cfg.estimate.prediction_ledger,
+        )
+
+    @staticmethod
+    def _grade_run(args: argparse.Namespace) -> int:
+        """Record what a predicted run did, and say how the prediction turned out."""
+        from vibey.infrastructure.gh.models.run_outcome import RunOutcome
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+        from vibey.infrastructure.gh.services.prediction_grader import PredictionGrader
+
+        cfg = InfrastructureGhConfig.load_config()
+        path = cfg.root / cfg.estimate.prediction_ledger
+        ledger, grader = PredictionLedger(), PredictionGrader()
+        try:
+            ledger.record_outcome(
+                RunOutcome(
+                    run=args.run,
+                    failed_at=args.failed_at,
+                    source=args.source,
+                    recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                ),
+                path,
+            )
+            pairs = ledger.pairs(path)
+        except (OSError, TypeError, ValueError) as exc:
+            print(f"vibey-gh grade-run: {exc}", file=sys.stderr)
+            return 2
+        for prediction, outcome in pairs:
+            if prediction.run == args.run:
+                print(f"vibey-gh grade-run: {args.run}: {grader.grade(prediction, outcome)}")
+        print(f"vibey-gh grade-run: {grader.describe(grader.tally(pairs))}")
+        return 0
 
     @staticmethod
     def _forecast(args: argparse.Namespace) -> int:
@@ -1469,10 +1567,12 @@ class Cli(CliInterface):
         from vibey.infrastructure.gh.repositories.delivery_estimate_ledger import (
             DeliveryEstimateLedger,
         )
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
         from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
         from vibey.infrastructure.gh.services.delivery_estimator import DeliveryEstimator
         from vibey.infrastructure.gh.services.delivery_source_reader import DeliverySourceReader
         from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+        from vibey.infrastructure.gh.services.prediction_grader import PredictionGrader
         from vibey.infrastructure.gh.services.work_history_calculator import WorkHistoryCalculator
 
         cfg = InfrastructureGhConfig.load_config()
@@ -1526,13 +1626,17 @@ class Cli(CliInterface):
                 ),
                 problems=(*source.problems, *billing_problems),
             )
+            grader = PredictionGrader()
+            track = grader.tally(
+                PredictionLedger().pairs(cfg.root / cfg.estimate.prediction_ledger)
+            )
             if not args.no_record:
                 ledger.record(forecast, ledger_path)
             report_path = (
                 Path(args.report) if args.report else cfg.root / cfg.estimate.forecast_report
             )
             if not args.no_report:
-                ledger.write_report(forecast, report_path)
+                ledger.write_report(forecast, report_path, grader.describe(track))
             summary = Path(args.summary) if args.summary else Cli._summary_path()
             if summary is not None:
                 summary.parent.mkdir(parents=True, exist_ok=True)
@@ -1541,7 +1645,8 @@ class Cli(CliInterface):
             print(f"vibey-gh forecast: {exc}", file=sys.stderr)
             return 1
         if args.json:
-            print(json.dumps(forecast.as_dict(), indent=2, sort_keys=True, ensure_ascii=False))
+            document = {**forecast.as_dict(), "feasibility_predictions": track.to_dict()}
+            print(json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False))
         else:
             print("\n".join(forecast.lines()))
         return 1 if args.strict and forecast.problems else 0
@@ -2410,6 +2515,11 @@ class Cli(CliInterface):
                 " previous release is reported superseded — Article V.4, zero exceptions"
             ),
         )
+        y.add_argument(
+            "--checklist-out",
+            default="",
+            help="also write the list as a Markdown yank checklist; no file when nothing is listed",
+        )
         y.set_defaults(func=Cli._report_superseded)
 
         local = sub.add_parser(
@@ -2696,6 +2806,22 @@ class Cli(CliInterface):
         fq.add_argument("--native-id", help="the object's native id, as the record holds it")
         fq.set_defaults(func=Cli._forge_state)
 
+        rs = sub.add_parser(
+            "release-surface-check",
+            help="fail unless a built channel site holds one paper and one book (#1599)",
+        )
+        rs.add_argument("--site-dir", required=True, help="the built channel site")
+        rs.add_argument("--paper", action="store_true", help="this project publishes a paper")
+        rs.add_argument("--book", action="store_true", help="this project publishes a book")
+        rs.add_argument(
+            "--paper-source",
+            help="the paper's Markdown; also checks paper.pdf is a PDF and paper.docx is it (#1628)",
+        )
+        rs.add_argument(
+            "--pdf-min-bytes", type=int, default=1024, help="the smallest paper.pdf accepted"
+        )
+        rs.set_defaults(func=Cli._release_surface_check)
+
         ci_ = sub.add_parser(
             "corpus-index",
             help="build the governance corpus index — chunked, hashed, deterministic (#249)",
@@ -2767,10 +2893,10 @@ class Cli(CliInterface):
         )
         rn_sub = rn.add_subparsers(dest="action", required=True)
         rn_install = rn_sub.add_parser(
-            "install", help="render the LaunchAgent and supervisor; print the next commands"
+            "install", help="render the unit and supervisor; print the next commands"
         )
         rn_install.add_argument(
-            "--load", action="store_true", help="also (re)load the LaunchAgent with launchctl"
+            "--load", action="store_true", help="also (re)load the unit with launchctl or systemctl"
         )
         rn_sub.add_parser(
             "check", help="compare the installed runner and its credential with the tree"
@@ -2970,7 +3096,25 @@ class Cli(CliInterface):
             action="store_true",
             help="read no observations: the duration is unknown",
         )
+        es.add_argument(
+            "--record-run",
+            metavar="RUN",
+            help="keep this prediction under RUN, for `grade-run` to judge (default: not kept)",
+        )
         es.set_defaults(func=Cli._estimate)
+
+        gr = sub.add_parser(
+            "grade-run",
+            help="record what a run did and grade the prediction `estimate --record-run` kept",
+        )
+        gr.add_argument("--run", required=True, help="the name given to --record-run")
+        did = gr.add_mutually_exclusive_group(required=True)
+        did.add_argument("--completed", action="store_true", help="the run completed")
+        did.add_argument("--failed-at", metavar="STAGE", help="the stage the run failed at")
+        gr.add_argument(
+            "--source", required=True, help="the run, log or page that shows what happened"
+        )
+        gr.set_defaults(func=Cli._grade_run)
 
         fc = sub.add_parser(
             "forecast",
@@ -3299,4 +3443,7 @@ class Cli(CliInterface):
             adapter.set_defaults(func=Cli._surface)
 
         args = parser.parse_args(argv)
+        if args.cmd in CommandMeter.MEASURED_COMMANDS:
+            meter = CommandMeter.for_repository(InfrastructureGhConfig.load_config())
+            return meter.run(args.cmd, getattr(args, "action", None), lambda: int(args.func(args)))
         return int(args.func(args))

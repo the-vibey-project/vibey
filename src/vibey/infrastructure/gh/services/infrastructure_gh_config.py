@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from vibey.infrastructure.gh.models.branch_sync_config import BranchSyncConfig
+from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.github_release_config import GithubReleaseConfig
 from vibey.infrastructure.gh.models.local_models_config import LocalModelsConfig
 from vibey.infrastructure.gh.models.pr_automation_observability_config import (
@@ -217,6 +218,13 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
     )
 
     ADAPTED_PLATFORM_KINDS = ("github", "gitlab", "forgejo", "bitbucket")
+    # 8.b's paid defaults: `[platform] kind = "paid"` declares a paid forge without naming
+    # which, and that is always GitHub. vibey keeps its own copy in
+    # `vibey.domain.engine.services.paid_defaults` (the gh context may not import the engine
+    # context, ADR-0115). The default kind stays forgejo (8.a): a paid default is never a
+    # default over sovereign.
+    PAID_PLATFORM_KIND = "paid"
+    PAID_DEFAULT_PLATFORM_KIND = ForgeKind.GITHUB.value
 
     _HOST_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?")
 
@@ -716,6 +724,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
         from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
         from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
         from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
+        from vibey.infrastructure.gh.models.forgejo_rules_profile import ForgejoRulesProfile
         from vibey.infrastructure.gh.models.gh_config import GhConfig
         from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
         from vibey.infrastructure.gh.models.marketplace_config import MarketplaceConfig
@@ -996,6 +1005,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             social_signals=InfrastructureGhConfig._social_signals(data.get("social_signals", {})),
             announce=AnnounceConfig.from_table(data.get("announce", {})),
             estimate=EstimateConfig.from_table(data.get("estimate", {})),
+            measurement_log=str(data.get("measure", {}).get("log", GhConfig.measurement_log)),
             local_models=LocalModelsConfig.from_table(data.get("local_models", {})),
             runners=InfrastructureGhConfig._runners(data.get("runners", {})),
             workflow_names=InfrastructureGhConfig._workflow_names(data.get("workflow_names", {})),
@@ -1034,6 +1044,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             ),
             rulesets=RulesetsConfig(
                 enabled=rulesets_data.get("enabled", True),
+                forgejo=ForgejoRulesProfile.from_table(rulesets_data.get("forgejo", {})),
                 integration=InfrastructureGhConfig._ruleset(
                     rulesets_data.get("integration", {}),
                     InfrastructureGhConfig.DEFAULT_INTEGRATION_RULESET_CHECKS,
