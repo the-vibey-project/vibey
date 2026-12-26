@@ -574,18 +574,18 @@ async def test_build_app_defaults_to_in_memory_surfaces() -> None:
         side_effect=FileNotFoundError,
     ):
         async with InMemoryApp().open_app() as resources:
-            assert isinstance(resources.tracker, InMemoryTracker)
-            assert isinstance(resources.docs, InMemoryDocs)
-            assert isinstance(resources.secrets, InMemorySecrets)
-            assert isinstance(resources.files, InMemoryFiles)
-            assert isinstance(resources.email, InMemoryEmail)
-            assert isinstance(resources.sms, InMemorySms)
-            assert isinstance(resources.messaging, InMemoryMessaging)
-            assert isinstance(resources.config_store, InMemoryConfigStore)
-            assert isinstance(resources.cache, InMemoryCache)
-            assert isinstance(resources.bus, InMemoryBus)
-            assert isinstance(resources.blob, InMemoryBlob)
-            assert isinstance(resources.siem, InMemorySiem)
+            assert isinstance(resources.tracker.inner, InMemoryTracker)
+            assert isinstance(resources.docs.inner, InMemoryDocs)
+            assert isinstance(resources.secrets.inner, InMemorySecrets)
+            assert isinstance(resources.files.inner, InMemoryFiles)
+            assert isinstance(resources.email.inner, InMemoryEmail)
+            assert isinstance(resources.sms.inner, InMemorySms)
+            assert isinstance(resources.messaging.inner, InMemoryMessaging)
+            assert isinstance(resources.config_store.inner, InMemoryConfigStore)
+            assert isinstance(resources.cache.inner, InMemoryCache)
+            assert isinstance(resources.bus.inner, InMemoryBus)
+            assert isinstance(resources.blob.inner, InMemoryBlob)
+            assert isinstance(resources.siem.inner, InMemorySiem)
             assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
@@ -628,18 +628,18 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
     )
 
     async with InMemoryApp(config=cfg).open_app() as resources:
-        assert isinstance(resources.tracker, PlaneTrackerAdapter)
-        assert isinstance(resources.docs, BookStackDocsAdapter)
-        assert isinstance(resources.secrets, OpenBaoSecretsAdapter)
-        assert isinstance(resources.files, NextcloudFilesAdapter)
-        assert isinstance(resources.email, ForwardEmailAdapter)
-        assert isinstance(resources.sms, KannelSmsAdapter)
-        assert isinstance(resources.messaging, MatrixMessagingAdapter)
-        assert isinstance(resources.config_store, InfisicalConfigStoreAdapter)
-        assert isinstance(resources.cache, RedisCacheAdapter)
-        assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
-        assert isinstance(resources.blob, GarageBlobAdapter)
-        assert isinstance(resources.siem, WazuhSiemAdapter)
+        assert isinstance(resources.tracker.inner, PlaneTrackerAdapter)
+        assert isinstance(resources.docs.inner, BookStackDocsAdapter)
+        assert isinstance(resources.secrets.inner, OpenBaoSecretsAdapter)
+        assert isinstance(resources.files.inner, NextcloudFilesAdapter)
+        assert isinstance(resources.email.inner, ForwardEmailAdapter)
+        assert isinstance(resources.sms.inner, KannelSmsAdapter)
+        assert isinstance(resources.messaging.inner, MatrixMessagingAdapter)
+        assert isinstance(resources.config_store.inner, InfisicalConfigStoreAdapter)
+        assert isinstance(resources.cache.inner, RedisCacheAdapter)
+        assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
+        assert isinstance(resources.blob.inner, GarageBlobAdapter)
+        assert isinstance(resources.siem.inner, WazuhSiemAdapter)
         assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
@@ -672,7 +672,7 @@ async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_al
     ):
         migrator_cls.from_environ.return_value = migrator
         async with BootstrapSupport.build_app() as resources:
-            assert isinstance(resources.bus, (RabbitMqBusAdapter, BusDispatchAdapter))
+            assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
             assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 

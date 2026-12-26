@@ -44,4 +44,7 @@ async def test_the_composed_worker_samples_the_queue(
     migrated_pool: asyncpg.Pool, database_url: str
 ) -> None:
     async with BootstrapSupport.build_app(url=database_url) as resources:
-        assert [source.name for source in resources.measurement_sources] == ["postgres.job"]
+        assert [source.name for source in resources.measurement_sources] == [
+            "postgres.job",
+            "surfaces",
+        ]

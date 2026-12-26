@@ -59,9 +59,9 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
     ):
         migrator_cls.from_environ.return_value = MagicMock(apply=AsyncMock())
         async with BootstrapSupport.build_app(config=cfg) as resources:
-            assert isinstance(resources.messaging, InMemoryMessaging)
-            assert isinstance(resources.email, InMemoryEmail)
-            assert isinstance(resources.sms, InMemorySms)
+            assert isinstance(resources.messaging.inner, InMemoryMessaging)
+            assert isinstance(resources.email.inner, InMemoryEmail)
+            assert isinstance(resources.sms.inner, InMemorySms)
 
             project_config = {
                 "notifications": {
@@ -84,13 +84,13 @@ async def test_build_app_hands_the_sovereign_ports_to_notifications() -> None:
                 "email": [True],
                 "sms": [True],
             }
-            assert len(resources.messaging.sent) == 1
-            assert resources.messaging.sent[0]["channel_id"] == "!ops:matrix.test"
-            assert "[vibey] Run Completed\ndone" in resources.messaging.sent[0]["message"]
-            assert len(resources.email.sent) == 1
-            assert resources.email.sent[0]["to"] == "ops@example.org"
-            assert len(resources.sms.sent_sms) == 1
-            assert resources.sms.sent_sms[0]["phone_number"] == "+15551234567"
+            assert len(resources.messaging.inner.sent) == 1
+            assert resources.messaging.inner.sent[0]["channel_id"] == "!ops:matrix.test"
+            assert "[vibey] Run Completed\ndone" in resources.messaging.inner.sent[0]["message"]
+            assert len(resources.email.inner.sent) == 1
+            assert resources.email.inner.sent[0]["to"] == "ops@example.org"
+            assert len(resources.sms.inner.sent_sms) == 1
+            assert resources.sms.inner.sent_sms[0]["phone_number"] == "+15551234567"
 
 
 @pytest.mark.asyncio
@@ -128,7 +128,7 @@ async def test_build_app_without_a_room_sends_no_matrix_message() -> None:
                 config=project_config,
             )
             assert res == {"enabled": False, "webhooks": []}
-            assert resources.messaging.sent == []
+            assert resources.messaging.inner.sent == []
 
 
 @pytest.mark.asyncio
@@ -170,5 +170,5 @@ async def test_the_room_is_declared_by_the_environment(
                 "webhooks": [],
                 "messaging": True,
             }
-            assert len(resources.messaging.sent) == 1
-            assert resources.messaging.sent[0]["channel_id"] == "!env:matrix.test"
+            assert len(resources.messaging.inner.sent) == 1
+            assert resources.messaging.inner.sent[0]["channel_id"] == "!env:matrix.test"

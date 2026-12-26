@@ -53,7 +53,7 @@ class SurfaceMeter(SurfaceMeterInterface):
     def monotonic(self) -> Callable[[], float]:
         return self._monotonic
 
-    def wrap(self, surface: str, port: P, protocol: type[P]) -> P:
+    def wrap(self, surface: str, port: P, protocol: type) -> P:
         """`port`, timed: an instance of `protocol` that forwards every member to it."""
         cls = self._classes.get(protocol)
         if cls is None:

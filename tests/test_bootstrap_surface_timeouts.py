@@ -54,20 +54,20 @@ def _all_surfaces(**extra: object) -> VibeyConfig:
 
 def _timeouts(resources: AppResources) -> dict[str, float]:
     """The bound each of the twelve real adapters holds, by surface name."""
-    bus: Any = getattr(resources.bus, "_delegate", resources.bus)
+    bus: Any = getattr(resources.bus.inner, "_delegate", resources.bus.inner)
     return {
-        "tracker": resources.tracker._timeout,  # type: ignore[attr-defined]
-        "docs": resources.docs._timeout,  # type: ignore[attr-defined]
-        "secrets": resources.secrets._timeout,  # type: ignore[attr-defined]
-        "files": resources.files._timeout,  # type: ignore[attr-defined]
-        "email": resources.email._timeout,  # type: ignore[attr-defined]
-        "sms": resources.sms._timeout,  # type: ignore[attr-defined]
-        "messaging": resources.messaging._timeout,  # type: ignore[attr-defined]
-        "config_store": resources.config_store._timeout,  # type: ignore[attr-defined]
-        "cache": resources.cache._timeout,  # type: ignore[attr-defined]
+        "tracker": resources.tracker.inner._timeout,  # type: ignore[attr-defined]
+        "docs": resources.docs.inner._timeout,  # type: ignore[attr-defined]
+        "secrets": resources.secrets.inner._timeout,  # type: ignore[attr-defined]
+        "files": resources.files.inner._timeout,  # type: ignore[attr-defined]
+        "email": resources.email.inner._timeout,  # type: ignore[attr-defined]
+        "sms": resources.sms.inner._timeout,  # type: ignore[attr-defined]
+        "messaging": resources.messaging.inner._timeout,  # type: ignore[attr-defined]
+        "config_store": resources.config_store.inner._timeout,  # type: ignore[attr-defined]
+        "cache": resources.cache.inner._timeout,  # type: ignore[attr-defined]
         "bus": bus._api._timeout,
-        "blob": resources.blob._timeout,  # type: ignore[attr-defined]
-        "siem": resources.siem._timeout,  # type: ignore[attr-defined]
+        "blob": resources.blob.inner._timeout,  # type: ignore[attr-defined]
+        "siem": resources.siem.inner._timeout,  # type: ignore[attr-defined]
     }
 
 
@@ -124,4 +124,4 @@ async def test_the_environment_declares_the_adapter_timeout(
     a, b, c, d = _database()
     with a, b, c, d:  # type: ignore[attr-defined]
         async with BootstrapSupport.build_app() as resources:
-            assert resources.tracker._timeout == 9  # type: ignore[attr-defined]
+            assert resources.tracker.inner._timeout == 9  # type: ignore[attr-defined]
