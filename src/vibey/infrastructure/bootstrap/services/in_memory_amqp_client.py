@@ -107,6 +107,22 @@ class InMemoryAmqpClient(InMemoryAmqpClientInterface):
         if (queue, routing_key) not in bindings:
             bindings.append((queue, routing_key))
 
+    async def delete_queue(self, name: str) -> None:
+        self._check_open()
+        self._queues.pop(name, None)
+        for tag, consumer in list(self._consumers.items()):
+            if consumer.queue == name:
+                del self._consumers[tag]
+        for exchange in self._exchanges.values():
+            exchange.bindings[:] = [b for b in exchange.bindings if b[0] != name]
+        for delivery, (queue, _, _) in list(self._unsettled.items()):
+            if queue == name:
+                del self._unsettled[delivery]
+
+    async def delete_exchange(self, name: str) -> None:
+        self._check_open()
+        self._exchanges.pop(name, None)
+
     async def publish(
         self,
         exchange: str,

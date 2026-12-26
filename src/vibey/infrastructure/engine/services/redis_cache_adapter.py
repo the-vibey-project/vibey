@@ -56,5 +56,11 @@ class RedisCacheAdapter(RedisCacheAdapterInterface, CachePortInterface):
             parts += (b"EX", str(ttl_seconds).encode())
         await asyncio.to_thread(self._roundtrip, *parts)
 
+    async def server_version(self) -> str:
+        told = str(await asyncio.to_thread(self._roundtrip, b"INFO", b"server"))
+        fields = dict(line.split(":", 1) for line in told.splitlines() if ":" in line)
+        # Valkey reports a compatibility `redis_version` as well, so its own comes first.
+        return fields.get("valkey_version") or fields.get("redis_version") or "unknown"
+
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._roundtrip, b"DEL", key.encode())

@@ -2,7 +2,7 @@
 {{- $fullName := include "vibey.fullname" . }}
 
 {{- /* -------------------------------------------------------------------------- */}}
-{{- /* 1. Redis (Cache)                                                           */}}
+{{- /* 1. Valkey (Cache, Redis protocol)                                          */}}
 {{- /* -------------------------------------------------------------------------- */}}
 {{- if .Values.surfaces.redis.enabled }}
 apiVersion: v1

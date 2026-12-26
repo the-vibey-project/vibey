@@ -161,6 +161,9 @@ class FakeChannel:
             raise self.delete_failure
         self.deleted.append(name)
 
+    async def exchange_delete(self, name: str) -> None:
+        self.deleted.append(f"exchange:{name}")
+
     async def set_qos(self, *, prefetch_count: int) -> None:
         self.prefetch = prefetch_count
 
@@ -295,6 +298,18 @@ async def test_a_connection_whose_channel_fails_is_closed_again(
     connector.channel_failure = None
     await client.connect()
     assert len(connector.connections) == 2
+
+
+async def test_a_deleted_queue_is_not_declared_again(connector: FakeConnector) -> None:
+    client = _client(connector)
+    await client.declare_queue("gone", exclusive=True)
+    await client.delete_queue("gone")
+    await client.delete_exchange("x")
+    await client.bind("gone", "x", "k")
+    channel = connector.connections[0].channels[0]
+    assert channel.deleted == ["gone", "exchange:x"]
+    # Forgotten, so a later bind asks the broker for it rather than reusing the old object.
+    assert channel.fetched == [("gone", False)]
 
 
 async def test_declares_and_binds_map_to_the_channel(connector: FakeConnector) -> None:
