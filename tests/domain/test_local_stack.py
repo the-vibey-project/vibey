@@ -114,7 +114,14 @@ def test_resolve_exclude_drops_the_model():
 def test_resolve_expands_a_group_name():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH, only=("services",))
-    assert {e.key for e in resolved} == {"postgres", "ollama", "model", "docker"}
+    assert {e.key for e in resolved} == {
+        "postgres",
+        "rabbitmq",
+        "valkey",
+        "ollama",
+        "model",
+        "docker",
+    }
 
 
 # 8. Resolve rejects unknown name and lists known ones
@@ -349,3 +356,36 @@ def test_toolchain_package_names_per_os(key: str, arch: str, brew: str, binary: 
     assert spec.macos.package == PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))
     for recipe in (spec.arch, spec.macos):
         assert (recipe.service, recipe.probe, recipe.post_install) == (None, None, ())
+
+
+def test_bus_and_cache_are_default_services_after_postgres():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys[:3] == ["postgres", "rabbitmq", "valkey"]
+    assert catalog.get("rabbitmq").arch.package.binaries == ()
+
+
+def test_rabbitmq_probe_is_privileged_on_arch_only():
+    spec = LocalStackCatalogue().get("rabbitmq")
+    assert spec.arch.probe.argv == ("rabbitmq-diagnostics", "-q", "ping")
+    assert spec.arch.probe.privileged and not spec.macos.probe.privileged
+
+
+def test_bus_and_cache_hints_name_the_vibey_variables():
+    catalog = LocalStackCatalogue()
+    for recipe in (catalog.get("rabbitmq").arch, catalog.get("rabbitmq").macos):
+        assert recipe.hint == (
+            "export VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/"
+            "  # guest works on loopback only"
+        )
+    for recipe in (catalog.get("valkey").arch, catalog.get("valkey").macos):
+        assert recipe.hint == "export VIBEY_CACHE_URL=redis://localhost:6379/0"
+
+
+def test_valkey_serves_the_redis_protocol_on_both_oses():
+    spec = LocalStackCatalogue().get("valkey")
+    for recipe in (spec.arch, spec.macos):
+        assert recipe.probe.argv == ("valkey-cli", "ping")
+        assert recipe.package.names == ("valkey",)
+    assert "8.b" in spec.note
