@@ -804,11 +804,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_gh_retry.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_heartbeat_timer.py": {
     "setattr": 2,
     "patch": 0,
