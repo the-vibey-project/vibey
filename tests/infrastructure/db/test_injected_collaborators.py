@@ -68,7 +68,7 @@ _CASES: list[tuple[Any, tuple[Any, ...], dict[str, Any], dict[str, str]]] = [
     (
         PostgresProjectRepository,
         (_STUB,),
-        {"drafts": _STUB, "rows": _STUB},
+        {"orm": _STUB, "drafts": _STUB, "rows": _STUB},
         {"drafts": "_drafts", "rows": "_rows"},
     ),
     (PostgresQueueReapStore, (_STUB,), {"drafts": _STUB}, {"drafts": "_drafts"}),

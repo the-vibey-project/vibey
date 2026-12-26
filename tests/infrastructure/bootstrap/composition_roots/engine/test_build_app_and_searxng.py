@@ -70,7 +70,7 @@ async def test_an_explicit_bus_mode_is_used_and_the_weekly_recompute_runs(
     with a, b, c, d:
         async with BootstrapSupport.build_app(config=_config(mode)) as resources:
             await asyncio.sleep(0.05)  # lets the recompute task take its first turn
-            assert isinstance(resources.bus, BusDispatchAdapter) is dispatching
+            assert isinstance(resources.bus.inner, BusDispatchAdapter) is dispatching
     assert cache_file.read_text(encoding="utf-8") == "{}"
 
 
