@@ -914,14 +914,39 @@ away instead of waiting for it.
 
 ## `vibey install`
 
-Install local dependencies that vibey can manage explicitly. Choose at least one target;
-with several they run in the order PostgreSQL, database, model, and the first that fails
-stops the rest. Every target is safe to run again. `scripts/install.sh --full` runs all three
-([ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
+Install what vibey needs on this machine. With no target it installs the default local stack of a
+default OS (Arch Linux, Fedora, macOS): PostgreSQL, RabbitMQ, Valkey, Ollama, the local model,
+and the toolchain, plus Docker on Arch and macOS. It asks before pulling the model. Each
+dependency is printed with its state, a `fix:` line when it is not ready and a `then:` line when
+there is a next step, and the exit code is 0 only when all are ready. On any other system, bare
+`vibey install` exits 1; `--postgres` and named dependencies still run there.
 
 ```bash
+vibey install                          # the whole default stack
+vibey install --check                  # report it; install nothing
+vibey install --only docker            # one dependency
+vibey install --with cluster           # the default stack plus helm, kubectl and minikube
 vibey install --postgres --database --model
 ```
+
+| Stack option | Default | What it does |
+|---|---|---|
+| `--only NAME` | all defaults | Install only this dependency or group, and what it requires (repeatable). |
+| `--with NAME` | none | Add an opt-in dependency or group (repeatable): `gh`, `helm`, `kubectl`, `minikube`, or a group. |
+| `--ollama` | off | Same as `--only ollama --only model`. |
+| `--rabbitmq` | off | Same as `--only rabbitmq`. |
+| `--yes`, `-y` | off | Pull the model without asking. Without it a model that is not there is asked about, with its download size, and a "no" skips it. |
+| `--no-model` | off | Leave the local model out. |
+| `--model-name NAME` | `vibey models --default-tag` | The model the stack pulls. |
+| `--check` | off | Report each dependency and install nothing. |
+
+An unknown name, or a `VIBEY_OLLAMA_VARIANT` that is not one, exits 2. With `--postgres`, a stack
+option makes `--postgres` mean `--only postgres`.
+
+The three targets below are the separate steps `scripts/install.sh --full` runs, in the order
+PostgreSQL, database, model; the first that fails stops the rest. Every target is safe to run
+again, and `--database` and `--model` do not combine with the stack options
+([ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -940,9 +965,8 @@ A host with none of the four is refused. The application floor is PostgreSQL 14,
 SQL and runtime contract is tested against 14, 15, 16, 17 and 18 in CI. The command does not
 create a database or a role, and it does not invent or persist a DSN. `vibey install --database`
 creates both, below; otherwise create the database, then set
-`VIBEY_PG_URL` (and run [`vibey migrate`](#vibey-migrate)) once the server is ready. Without
-`--postgres`, `vibey install` prints ``choose an install target with `vibey install --postgres` ``
-and exits 2. [`vibey doctor --install-postgres`](#vibey-doctor) runs the same steps.
+`VIBEY_PG_URL` (and run [`vibey migrate`](#vibey-migrate)) once the server is ready.
+[`vibey doctor --install-postgres`](#vibey-doctor) runs the same steps.
 | `--database` | off | On the local PostgreSQL (which must be accepting connections), make the owner role and the application role of [database roles](configuration.md#database-roles) and the database the owner owns, then migrate as `vibey migrate` does and print the ledger guard. |
 | `--model` | off | Pull the model the local loop runs (`vibey models --default-tag`) into the Ollama at `VIBEY_OLLAMA_URL`, unless it is already there. |
 | `--db-name` | `vibey` | With `--database`: the database. |
@@ -2738,7 +2762,7 @@ On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of 
 local stack, one `stack:<name>` line per default dependency the catalogue has a
 recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
 when it is missing or stopped. The check installs and starts nothing and never changes
-the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+the exit code. On any other system
 one line says only PostgreSQL is checked. `--cluster` does not print the section.
 
 <a id="vibey-doctor-json"></a>
@@ -3123,7 +3147,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
-| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`, `install`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 
