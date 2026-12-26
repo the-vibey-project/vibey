@@ -32,6 +32,7 @@ from vibey.application.qwenloop.services.interfaces.ollama_probe_interface impor
 from vibey.application.qwenloop.services.storm import Storm
 from vibey.capabilities.runners.services.bundle_spec import BundleSpec
 from vibey.cli.qwenloop.controllers.interfaces.qwenloop_app_interface import QwenloopAppInterface
+from vibey.cli.qwenloop.services.model_bench_command import ModelBenchCommand
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.backend_choice import BackendChoice
@@ -794,6 +795,22 @@ class QwenloopApp(QwenloopAppInterface):
             raise typer.BadParameter(
                 f"recoverable deletion is required; move this directory to Trash: {target}"
             )
+
+    @staticmethod
+    @model_app.command()
+    def bench(
+        entry: str,
+        turns: Annotated[int, typer.Option("--turns", min=1)] = 10,
+        repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+        evidence_file: Annotated[Path | None, typer.Option("--evidence-file")] = None,
+        base_url: QwenloopApp.BaseUrlOption = None,
+    ) -> None:
+        """Replay a fixed session against a catalogue model and time every turn."""
+        ModelBenchCommand(
+            server_for=lambda tag: QwenloopApp._attach(
+                QwenloopApp._load_config(base_url=base_url, model=tag)
+            ),
+        ).run(entry, turns=turns, repo=repo, evidence_file=evidence_file)
 
     @staticmethod
     @app.command()
