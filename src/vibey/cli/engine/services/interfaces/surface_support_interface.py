@@ -6,11 +6,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from vibey.cli.engine.services.interfaces.surface_dead_letters_command_interface import (
         SurfaceDeadLettersCommandInterface,
     )
     from vibey.cli.engine.services.interfaces.surface_ping_command_interface import (
         SurfacePingCommandInterface,
+    )
+    from vibey.cli.engine.services.interfaces.surface_requeue_command_interface import (
+        SurfaceRequeueCommandInterface,
     )
     from vibey.cli.engine.services.interfaces.surface_serve_command_interface import (
         SurfaceServeCommandInterface,
@@ -51,4 +56,12 @@ class SurfaceSupportInterface(Protocol):
     @staticmethod
     def surface_ping(name: str | None = ..., all_: bool = ..., as_json: bool = ...) -> None:
         """Ask a surface's lane who it is."""
+        ...
+
+    @classmethod
+    def requeue_instance(cls) -> SurfaceRequeueCommandInterface: ...
+
+    @staticmethod
+    def surface_requeue(dead_letter_id: UUID, answered_by: str | None = ...) -> None:
+        """Grant a parked operation: send it to its lane again."""
         ...
