@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The 100% branch floors cannot be emptied from under their gates (#1522, part of #114).
 
 `test_tools_matrix_covers_every_package.py` and `test_gate_ladder.py` already pin the CI steps.
