@@ -7,7 +7,8 @@ from typing import Any, Protocol, runtime_checkable
 @runtime_checkable
 class AsyncEngineFactoryInterface(Protocol):
     def url(self, dsn: str) -> str:
-        """The DSN with the asyncpg driver named, when it is a plain PostgreSQL one."""
+        """The DSN with the asyncpg driver named, when it is a plain PostgreSQL one, and
+        `sslmode` spelled as that driver's dialect takes it."""
         ...
 
     def create(self, dsn: str, **options: Any) -> Any:

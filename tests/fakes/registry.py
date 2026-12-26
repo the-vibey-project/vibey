@@ -23,6 +23,7 @@ from tests.fakes.build import (
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
+from tests.fakes.database_engines import InMemoryDatabaseEngines
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
@@ -331,6 +332,9 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
+from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
+    AsyncEngineFactoryInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -731,6 +735,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=DirectSurfaceFactoryInterface, build=partial(DirectSurfaceFactory, None)),
     FakeRegistration(port=SurfaceLaneClientInterface, build=RecordingSurfaceLaneClient),
     FakeRegistration(port=PostgresOrmInterface, build=FakeOrm),
+    FakeRegistration(port=AsyncEngineFactoryInterface, build=InMemoryDatabaseEngines),
     FakeRegistration(
         port=PostgresSurfaceOperationRepositoryInterface, build=InMemorySurfaceOperationRepository
     ),
@@ -1060,6 +1065,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SurfaceGuardedExecutorInterface,
     SurfaceLaneClientInterface,
     SurfaceLedgerRecorderInterface,
+    AsyncEngineFactoryInterface,
     PostgresOrmInterface,
     PostgresSurfaceOperationRepositoryInterface,
     PostgresSurfaceDeadLetterRepositoryInterface,

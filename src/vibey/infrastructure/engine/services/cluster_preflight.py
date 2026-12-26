@@ -17,15 +17,15 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import asyncpg
-
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
-from vibey.infrastructure.engine.repositories.asyncpg_connector import AsyncpgConnector
-from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.services.database_check import DatabaseCheck
 from vibey.infrastructure.engine.services.database_security_checks import DatabaseSecurityChecks
 from vibey.infrastructure.engine.services.interfaces.cluster_preflight_interface import (
     ClusterPreflightInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.database_check_interface import (
+    DatabaseCheckInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
     DatabaseSecurityChecksInterface,
@@ -33,10 +33,6 @@ from vibey.infrastructure.engine.services.interfaces.database_security_checks_in
 from vibey.infrastructure.engine.services.interfaces.engine_auth_check_interface import (
     EngineAuthCheckInterface,
 )
-from vibey.infrastructure.engine.services.interfaces.postgres_connector_interface import (
-    PostgresConnectorInterface,
-)
-from vibey.infrastructure.engine.services.postgres import Postgres
 
 
 class ClusterPreflight(ClusterPreflightInterface):
@@ -114,62 +110,15 @@ class ClusterPreflight(ClusterPreflightInterface):
             return ClusterCheck("workspace-writable", False, f"{workspace}: {exc}")
         return ClusterCheck("workspace-writable", True, str(workspace))
 
-    @staticmethod
-    async def check_database(
-        dsn: str, *, connector: PostgresConnectorInterface = AsyncpgConnector.asyncpg_connector()
-    ) -> tuple[ClusterCheck, asyncpg.Connection | None]:
-        try:
-            conn: asyncpg.Connection = await connector.connect(dsn)
-        except (OSError, asyncpg.PostgresError) as exc:
-            return ClusterCheck("database", False, f"cannot connect: {exc}"), None
-        try:
-            server_version_num = await conn.fetchval("SHOW server_version_num")
-        except asyncpg.PostgresError as exc:
-            await conn.close()
-            return ClusterCheck("database", False, f"version check failed: {exc}"), None
-        version = Postgres.parse_postgres_server_version(server_version_num)
-        if version is None:
-            return ClusterCheck(
-                "database", False, "server returned an unreadable PostgreSQL version"
-            ), conn
-        if not version.supported:
-            return (
-                ClusterCheck(
-                    "database",
-                    False,
-                    f"PostgreSQL {version} is below vibey's {Postgres.POSTGRES_MIN_MAJOR}+ support floor",
-                ),
-                conn,
-            )
-        return ClusterCheck("database", True, f"PostgreSQL {version}; connected"), conn
-
-    @staticmethod
-    async def check_migrations(conn: asyncpg.Connection, migrations_dir: Path) -> ClusterCheck:
-        """The worker applies migrations at startup, so a pending migration
-        here means startup did not finish or the image is older than the
-        database expects."""
-        expected = {m.version for m in Migrator.discover_migrations(migrations_dir)}
-        if not expected:
-            return ClusterCheck("migrations", False, f"no migrations found at {migrations_dir}")
-        try:
-            rows = await conn.fetch("SELECT version FROM schema_migration")
-        except asyncpg.PostgresError as exc:
-            return ClusterCheck("migrations", False, f"schema_migration unreadable: {exc}")
-        applied = {str(r["version"]) for r in rows}
-        pending = sorted(expected - applied)
-        if pending:
-            return ClusterCheck("migrations", False, f"pending: {', '.join(pending)}")
-        return ClusterCheck("migrations", True, f"{len(applied)} applied")
-
     def __init__(
         self,
         *,
         engine_auth: EngineAuthCheckInterface,
         database_security: DatabaseSecurityChecksInterface | None = None,
-        connector: PostgresConnectorInterface = AsyncpgConnector.asyncpg_connector(),
+        database: DatabaseCheckInterface | None = None,
     ) -> None:
         self._engine_auth = engine_auth
-        self._connector = connector
+        self._database = DatabaseCheck() if database is None else database
         self._database_security = (
             database_security if database_security is not None else DatabaseSecurityChecks()
         )
@@ -189,14 +138,9 @@ class ClusterPreflight(ClusterPreflightInterface):
             ClusterPreflight.check_workspace_writable(workspace),
             self._engine_auth.check(environ),
         ]
-        db_check, conn = await ClusterPreflight.check_database(dsn, connector=self._connector)
-        checks.append(db_check)
-        if conn is not None:
-            try:
-                checks.append(await ClusterPreflight.check_migrations(conn, migrations_dir))
-                checks.extend(await self._database_security.run(conn, dsn))
-            finally:
-                await conn.close()
+        checks.extend(
+            await self._database.run(dsn, migrations_dir, security=self._database_security)
+        )
         return tuple(checks)
 
     @staticmethod

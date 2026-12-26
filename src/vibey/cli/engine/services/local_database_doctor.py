@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import typer
@@ -12,14 +12,12 @@ from vibey.cli.engine.services.interfaces.local_database_doctor_interface import
 )
 
 if TYPE_CHECKING:
-    import asyncpg
-
-    from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
+    from vibey.infrastructure.engine.services.interfaces.database_check_interface import (
+        DatabaseCheckInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
         DatabaseSecurityChecksInterface,
     )
-
-type Connect = Callable[[str], Awaitable[tuple[ClusterCheck, asyncpg.Connection | None]]]
 
 
 class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
@@ -35,14 +33,14 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
     def __init__(
         self,
         *,
-        connect: Connect | None = None,
+        database: DatabaseCheckInterface | None = None,
         checks: Callable[[], DatabaseSecurityChecksInterface] | None = None,
     ) -> None:
-        self._connect = connect
+        self._database = database
         self._checks = checks
 
     async def security_lines(self) -> tuple[list[str], bool]:
-        from vibey.infrastructure.engine.services.cluster_preflight import ClusterPreflight
+        from vibey.infrastructure.engine.services.database_check import DatabaseCheck
         from vibey.infrastructure.engine.services.database_security_checks import (
             DatabaseSecurityChecks,
         )
@@ -50,13 +48,12 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
         dsn = os.environ.get("VIBEY_PG_URL", "").strip()
         if not dsn:
             return [f"UNKNOWN {'ledger-guard':<20} VIBEY_PG_URL is not set; nothing to check"], True
-        connected, conn = await (self._connect or ClusterPreflight.check_database)(dsn)
-        if conn is None:
-            return [f"FAIL {'ledger-guard':<20} {connected.detail}"], False
-        try:
-            found = await (self._checks or DatabaseSecurityChecks)().run(conn, dsn)
-        finally:
-            await conn.close()
+        database = self._database or DatabaseCheck()
+        security = (self._checks or DatabaseSecurityChecks)()
+        results = await database.run(dsn, None, security=security)
+        found = [check for check in results if check.name != "database"]
+        if not found:
+            return [f"FAIL {'ledger-guard':<20} {results[0].detail}"], False
         return [f"{check.mark} {check.name:<20} {check.detail}" for check in found], all(
             check.ok for check in found
         )
