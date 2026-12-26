@@ -18,8 +18,6 @@ from tests.fakes.app import InMemoryApp
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.sockets import InMemoryRedis
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
-from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
-from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -70,12 +68,6 @@ from vibey.infrastructure.engine.services.interfaces.garage_blob_adapter_interfa
 )
 from vibey.infrastructure.engine.services.interfaces.in_memory_blob_interface import (
     InMemoryBlobInterface,
-)
-from vibey.infrastructure.engine.services.interfaces.in_memory_bus_interface import (
-    InMemoryBusInterface,
-)
-from vibey.infrastructure.engine.services.interfaces.in_memory_cache_interface import (
-    InMemoryCacheInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.in_memory_config_store_interface import (
     InMemoryConfigStoreInterface,
@@ -919,24 +911,6 @@ async def test_redis_adapter_closed_connection_raises() -> None:
         await _redis(InMemoryRedis(hang_up=True)).get("k")
 
 
-@pytest.mark.asyncio
-async def test_in_memory_cache_satisfies_port() -> None:
-    cache: CachePortInterface = InMemoryCache()
-    assert isinstance(cache, InMemoryCacheInterface)
-    assert await cache.get("missing") is None
-    await cache.set("k", "v")
-    assert await cache.get("k") == "v"
-    await cache.set("k", "v2", ttl_seconds=60)
-    assert await cache.get("k") == "v2"
-    await cache.set("k", "v3")
-    assert await cache.get("k") == "v3"
-    await cache.set("gone", "x", ttl_seconds=0)
-    assert await cache.get("gone") is None
-    await cache.delete("k")
-    assert await cache.get("k") is None
-    await cache.delete("absent")
-
-
 # ----------------------------------------------------
 # 6. Bus surface (RabbitMQ)
 # ----------------------------------------------------
@@ -1079,20 +1053,6 @@ async def test_rabbitmq_adapter_http_error_becomes_runtime_error() -> None:
         await adapter.publish("jobs", {"a": 1})
     with pytest.raises(RuntimeError):
         await adapter.consume("jobs")
-
-
-@pytest.mark.asyncio
-async def test_in_memory_bus_satisfies_port() -> None:
-    bus: BusPortInterface = InMemoryBus()
-    assert isinstance(bus, InMemoryBusInterface)
-    assert await bus.consume("empty") is None
-    await bus.declare_queue("jobs")
-    await bus.publish("jobs", {"a": 1})
-    assert await bus.consume("jobs") == {"a": 1}
-    assert await bus.consume("jobs") is None
-    await bus.declare_queue("plain", dead_letter=False)
-    await bus.publish("plain", {"b": 2})
-    assert await bus.consume("plain") == {"b": 2}
 
 
 @pytest.mark.asyncio

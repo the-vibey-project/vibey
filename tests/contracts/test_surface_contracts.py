@@ -14,28 +14,49 @@ are the adapters' declared seams.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import asyncio
+import os
+from collections.abc import Awaitable, Callable
+from typing import cast
+from uuid import uuid4
 
 import pytest
 
+from tests.contracts.conftest import RealSurface, surface_backends
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
+from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
+from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
+from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
+from vibey.application.engine.services.interfaces.config_store_port_interface import (
+    ConfigStorePortInterface,
+)
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
+from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
     IssueTrackerPortInterface,
 )
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
+from vibey.application.engine.services.interfaces.secrets_port_interface import (
+    SecretsPortInterface,
+)
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
+from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
 from vibey.infrastructure.engine.services.forward_email_adapter import ForwardEmailAdapter
+from vibey.infrastructure.engine.services.in_memory_blob import InMemoryBlob
+from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
+from vibey.infrastructure.engine.services.in_memory_files import InMemoryFiles
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecrets
 from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
 from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTracker
@@ -202,3 +223,183 @@ async def test_siem_same_key_is_one_document(name: str) -> None:
     await port.send_event("vibey-audit", {"n": 1}, idempotency_key="k")
     await port.send_event("vibey-audit", {"n": 2}, idempotency_key="k")
     assert documents() == 1
+
+
+@pytest.mark.parametrize("name", ["memory"])
+async def test_cache_ttl_expires_by_the_injected_clock(name: str) -> None:
+    now = [100.0]
+    cache = InMemoryCache(clock=lambda: now[0])
+    await cache.set("k", "v", ttl_seconds=10)
+    now[0] += 9.9
+    assert await cache.get("k") == "v"
+    now[0] += 0.1
+    assert await cache.get("k") is None
+
+
+# Every port has one contract over its in-memory surface -- what an unconfigured vibey runs --
+# and, opted in with VIBEY_TEST_*, its real adapter. Only what a port documents is asserted,
+# through the port's own methods.
+
+
+def _surface(table: str, memory: Callable[[], object]) -> Callable[..., object]:
+    @pytest.fixture(params=surface_backends())
+    def port(request: pytest.FixtureRequest) -> object:
+        if request.param == "memory":
+            return memory()
+        return RealSurface(os.environ).build(table)
+
+    return port
+
+
+blob = _surface("blob", InMemoryBlob)
+bus = _surface("bus", InMemoryBus)
+config_store = _surface("config_store", InMemoryConfigStore)
+docs = _surface("docs", InMemoryDocs)
+email = _surface("email", InMemoryEmail)
+files = _surface("files", InMemoryFiles)
+messaging = _surface("messaging", InMemoryMessaging)
+secrets = _surface("secrets", InMemorySecrets)
+siem = _surface("siem", InMemorySiem)
+sms = _surface("sms", InMemorySms)
+tracker = _surface("tracker", InMemoryTracker)
+
+
+@pytest.fixture(params=surface_backends())
+def expiring_cache(
+    request: pytest.FixtureRequest,
+) -> tuple[CachePortInterface, Callable[[str], Awaitable[None]]]:
+    """A cache and a way to wait for a one-second entry of `key` to be gone."""
+    if request.param == "memory":
+        now = [0.0]
+        clocked = InMemoryCache(clock=lambda: now[0])
+
+        async def advance(key: str) -> None:
+            now[0] += 1.0
+
+        return clocked, advance
+    real = cast(CachePortInterface, RealSurface(os.environ).build("cache"))
+
+    async def wait(key: str) -> None:
+        for _ in range(50):
+            if await real.get(key) is None:
+                return
+            await asyncio.sleep(0.1)
+
+    return real, wait
+
+
+def _name() -> str:
+    return f"contract-{uuid4().hex}"
+
+
+async def test_blob_returns_what_was_put_and_overwrites(blob: BlobPortInterface) -> None:
+    key = _name()
+    with pytest.raises(FileNotFoundError):
+        await blob.get_blob("vibey-contract", key)
+    await blob.put_blob("vibey-contract", key, b"one")
+    assert await blob.get_blob("vibey-contract", key) == b"one"
+    await blob.put_blob("vibey-contract", key, b"two", "text/plain")
+    assert await blob.get_blob("vibey-contract", key) == b"two"
+
+
+async def test_bus_delivers_in_order_and_then_nothing(bus: BusPortInterface) -> None:
+    queue, undeclared = _name(), _name()
+    assert await bus.consume(undeclared) is None
+    await bus.declare_queue(queue, dead_letter=False)
+    await bus.declare_queue(queue, dead_letter=False)
+    try:
+        await bus.publish(queue, {"n": 1})
+        await bus.publish(queue, {"n": 2})
+        assert await bus.consume(queue) == {"n": 1}
+        assert await bus.consume(queue) == {"n": 2}
+        assert await bus.consume(queue) is None
+    finally:
+        await bus.delete_queue(queue)
+    await bus.delete_queue(queue)
+
+
+async def test_cache_holds_the_last_value_until_deleted(
+    expiring_cache: tuple[CachePortInterface, Callable[[str], Awaitable[None]]],
+) -> None:
+    cache, _ = expiring_cache
+    key = _name()
+    assert await cache.get(key) is None
+    await cache.set(key, "one")
+    await cache.set(key, "two")
+    assert await cache.get(key) == "two"
+    await cache.delete(key)
+    await cache.delete(key)
+    assert await cache.get(key) is None
+
+
+async def test_cache_entry_with_a_ttl_expires(
+    expiring_cache: tuple[CachePortInterface, Callable[[str], Awaitable[None]]],
+) -> None:
+    cache, pass_the_ttl = expiring_cache
+    expiring, kept = _name(), _name()
+    await cache.set(expiring, "v", ttl_seconds=1)
+    await cache.set(kept, "v", ttl_seconds=1)
+    await cache.set(kept, "v")  # set again without a TTL: it no longer expires
+    await pass_the_ttl(expiring)
+    assert await cache.get(expiring) is None
+    assert await cache.get(kept) == "v"
+    await cache.delete(kept)
+
+
+async def test_config_store_reads_back_what_it_created(
+    config_store: ConfigStorePortInterface,
+) -> None:
+    key = _name()
+    await config_store.create_config(key, "value")
+    assert await config_store.get_config(key) == "value"
+
+
+async def test_secrets_reads_back_what_was_stored(secrets: SecretsPortInterface) -> None:
+    key = _name()
+    await secrets.set_secret(key, "s3cret")
+    assert await secrets.get_secret(key) == "s3cret"
+
+
+async def test_files_downloads_what_was_uploaded(files: FilesPortInterface) -> None:
+    path = _name()
+    assert await files.upload_file(path, b"payload")
+    assert await files.download_file(path) == b"payload"
+
+
+async def test_tracker_knows_the_status_of_a_created_ticket(
+    tracker: IssueTrackerPortInterface,
+) -> None:
+    ticket = await tracker.create_ticket(_name(), "contract")
+    assert ticket
+    assert await tracker.get_ticket_status(ticket)
+
+
+async def test_docs_updates_a_page_it_created(docs: DocsPortInterface) -> None:
+    page = await docs.create_page(_name(), "first")
+    assert page
+    await docs.update_page(page, "second")
+
+
+async def test_email_is_accepted(email: EmailPortInterface) -> None:
+    to = "ops@example.org"
+    if not isinstance(email, InMemoryEmail):
+        (to,) = RealSurface(os.environ).require("email", "to")
+    await email.send_email(to, "vibey contract", "body")
+
+
+async def test_sms_is_accepted(sms: SmsPortInterface) -> None:
+    to = "+15550100"
+    if not isinstance(sms, InMemorySms):
+        (to,) = RealSurface(os.environ).require("sms", "to")
+    await sms.send_sms(to, "vibey contract")
+
+
+async def test_message_is_accepted(messaging: MessagingPortInterface) -> None:
+    room = "!room:test"
+    if not isinstance(messaging, InMemoryMessaging):
+        (room,) = RealSurface(os.environ).require("messaging", "room_id")
+    await messaging.send_message(room, "vibey contract")
+
+
+async def test_audit_event_is_accepted(siem: SiemPortInterface) -> None:
+    await siem.send_event("vibey-contract", {"contract": _name()})
