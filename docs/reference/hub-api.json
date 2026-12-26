@@ -446,7 +446,21 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "alert_counters": {
+                      "type": "object"
+                    },
+                    "latency": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "alert_counters",
+                    "latency"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -536,7 +550,54 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sessions": {
+                      "items": {
+                        "properties": {
+                          "closed": {
+                            "type": "boolean"
+                          },
+                          "cwd": {
+                            "type": "string"
+                          },
+                          "session_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "closed",
+                          "cwd",
+                          "session_id",
+                          "title",
+                          "updated_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next_cursor",
+                    "sessions"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -589,7 +650,17 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "session_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "session_id"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -676,7 +747,45 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "attach": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "mode": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "newest_seq": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "session_id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "attach",
+                    "mode",
+                    "newest_seq",
+                    "session_id",
+                    "title"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -781,7 +890,43 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "payload": {
+                            "type": "object"
+                          },
+                          "seq": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "payload",
+                          "seq"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "last_seq": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "last_seq"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -853,7 +998,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "stored": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "stored"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -921,7 +1076,95 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "gates": {
+                      "items": {
+                        "properties": {
+                          "default_answer": {},
+                          "gate_id": {
+                            "type": "string"
+                          },
+                          "grant_key": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "is_spend": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "project_id": {
+                            "type": "string"
+                          },
+                          "prompt": {
+                            "type": "string"
+                          },
+                          "requires_scope": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "default_answer",
+                          "gate_id",
+                          "grant_key",
+                          "is_spend",
+                          "kind",
+                          "options",
+                          "project_id",
+                          "prompt",
+                          "requires_scope"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "project_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reply": {
+                      "type": "string"
+                    },
+                    "tool_calls": {
+                      "items": {
+                        "properties": {
+                          "arguments": {
+                            "type": "object"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "result": {}
+                        },
+                        "required": [
+                          "arguments",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "gates",
+                    "project_id",
+                    "reply",
+                    "tool_calls"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -973,7 +1216,35 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "device_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "paired_at": {
+                        "type": "number"
+                      },
+                      "scopes": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "device_id",
+                      "name",
+                      "paired_at",
+                      "scopes"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -1029,7 +1300,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "revoked": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "revoked"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1107,7 +1388,120 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "gates": {
+                      "items": {
+                        "properties": {
+                          "answerable_here": {
+                            "type": "boolean"
+                          },
+                          "gate_id": {
+                            "type": "string"
+                          },
+                          "host_command": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "prompt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "answerable_here",
+                          "gate_id",
+                          "host_command",
+                          "kind",
+                          "options",
+                          "prompt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "open_gates": {
+                      "type": "integer"
+                    },
+                    "project": {
+                      "properties": {
+                        "cycle": {
+                          "type": "integer"
+                        },
+                        "max_cycles": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "phase": {
+                          "type": "string"
+                        },
+                        "project_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "recent": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "work": {
+                      "properties": {
+                        "queued": {
+                          "type": "integer"
+                        },
+                        "running": {
+                          "type": "integer"
+                        },
+                        "running_kinds": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "waiting": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "queued",
+                        "running",
+                        "running_kinds",
+                        "waiting"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "gates",
+                    "open_gates",
+                    "project",
+                    "recent",
+                    "text",
+                    "work"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1159,7 +1553,40 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "properties": {
+                          "detail": {
+                            "type": "string"
+                          },
+                          "mark": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "detail",
+                          "mark",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "checks",
+                    "scope"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1220,7 +1647,75 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "gates": {
+                      "items": {
+                        "properties": {
+                          "answer_with": {
+                            "type": "string"
+                          },
+                          "default_answer": {},
+                          "gate_id": {
+                            "type": "string"
+                          },
+                          "job_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "project_id": {
+                            "type": "string"
+                          },
+                          "project_name": {
+                            "type": "string"
+                          },
+                          "prompt": {
+                            "type": "string"
+                          },
+                          "raised_at": {
+                            "type": "string"
+                          },
+                          "timeout_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "answer_with",
+                          "default_answer",
+                          "gate_id",
+                          "job_id",
+                          "kind",
+                          "options",
+                          "project_id",
+                          "project_name",
+                          "prompt",
+                          "raised_at",
+                          "timeout_at"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "gates"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1294,7 +1789,57 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "answer": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "answered_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "answered_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "gate_id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "answer",
+                    "answered_at",
+                    "answered_by",
+                    "gate_id",
+                    "kind",
+                    "project_id",
+                    "replayed",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1346,7 +1891,63 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "lanes": {
+                      "items": {
+                        "properties": {
+                          "cwd": {
+                            "type": "string"
+                          },
+                          "engine": {
+                            "type": "string"
+                          },
+                          "events_path": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "last_event_at": {
+                            "type": "number"
+                          },
+                          "offset": {
+                            "type": "integer"
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "cwd",
+                          "engine",
+                          "events_path",
+                          "id",
+                          "label",
+                          "last_event_at",
+                          "offset",
+                          "outcome",
+                          "state"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "lanes"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1410,7 +2011,36 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "events_path": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "integer"
+                    },
+                    "lines": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "events_path",
+                    "from",
+                    "lines",
+                    "offset",
+                    "truncated"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1462,7 +2092,97 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "default_loop": {
+                      "type": "string"
+                    },
+                    "efforts": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "ladder": {
+                      "properties": {
+                        "build_attempts": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "exhausted_after": {
+                          "type": "integer"
+                        },
+                        "phase_base": {
+                          "type": "object"
+                        },
+                        "rotates_when_effort_rises": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "build_attempts",
+                        "exhausted_after",
+                        "phase_base",
+                        "rotates_when_effort_rises"
+                      ],
+                      "type": "object"
+                    },
+                    "loops": {
+                      "items": {
+                        "properties": {
+                          "by_effort": {
+                            "type": "object"
+                          },
+                          "declared_only": {
+                            "type": "boolean"
+                          },
+                          "default": {
+                            "type": "boolean"
+                          },
+                          "engines": {
+                            "items": {
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "loop": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "by_effort",
+                          "declared_only",
+                          "default",
+                          "engines",
+                          "loop",
+                          "tier"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "paid_default": {
+                      "type": "string"
+                    },
+                    "paid_default_engine": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "default_loop",
+                    "efforts",
+                    "ladder",
+                    "loops",
+                    "paid_default",
+                    "paid_default_engine"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1514,7 +2234,32 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "fingerprint",
+                    "key",
+                    "scopes"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1574,7 +2319,36 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "number"
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "uri": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "expires_at",
+                    "fingerprint",
+                    "scopes",
+                    "uri"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1629,7 +2403,48 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "cycle": {
+                        "type": "integer"
+                      },
+                      "max_cycles": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "open_gates": {
+                        "type": "integer"
+                      },
+                      "phase": {
+                        "type": "string"
+                      },
+                      "project_id": {
+                        "type": "string"
+                      },
+                      "repo_path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "created_at",
+                      "cycle",
+                      "max_cycles",
+                      "name",
+                      "open_gates",
+                      "phase",
+                      "project_id",
+                      "repo_path"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -1679,7 +2494,25 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "outcome",
+                    "project_id"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1752,7 +2585,106 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "account": {
+                      "type": "string"
+                    },
+                    "already_abandoned": {
+                      "type": "boolean"
+                    },
+                    "by": {
+                      "type": "string"
+                    },
+                    "cancelled_jobs": {
+                      "items": {
+                        "properties": {
+                          "job_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "job_id",
+                          "kind",
+                          "state"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "cycle": {
+                      "type": "integer"
+                    },
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "withdrawn_gates": {
+                      "items": {
+                        "properties": {
+                          "gate_id": {
+                            "type": "string"
+                          },
+                          "job_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "gate_id",
+                          "job_id",
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "written": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "already_abandoned",
+                    "by",
+                    "cancelled_jobs",
+                    "cycle",
+                    "dry_run",
+                    "from",
+                    "name",
+                    "project_id",
+                    "reason",
+                    "to",
+                    "withdrawn_gates",
+                    "written"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1816,7 +2748,107 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "caps": {
+                      "properties": {
+                        "max_cycle_dollars": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "max_cycle_turns": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "max_cycle_dollars",
+                        "max_cycle_turns"
+                      ],
+                      "type": "object"
+                    },
+                    "cycle": {
+                      "type": "integer"
+                    },
+                    "exhausted": {
+                      "type": "boolean"
+                    },
+                    "history": {
+                      "items": {
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "new": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "old": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "by",
+                          "field",
+                          "new",
+                          "old"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "spend": {
+                      "properties": {
+                        "dollars": {
+                          "type": "number"
+                        },
+                        "turns": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "dollars",
+                        "turns"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "caps",
+                    "cycle",
+                    "exhausted",
+                    "history",
+                    "name",
+                    "project_id",
+                    "spend"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1880,7 +2912,46 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "inputs": {
+                      "items": {
+                        "properties": {
+                          "digest": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "digest",
+                          "kind",
+                          "name",
+                          "size"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "skipped": {}
+                  },
+                  "required": [
+                    "inputs",
+                    "project_id",
+                    "skipped"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -1955,7 +3026,29 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "digest": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "digest",
+                    "kind",
+                    "name",
+                    "size"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2084,7 +3177,99 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "properties": {
+                          "causation_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "correlation_id": {
+                            "type": "string"
+                          },
+                          "cycle": {
+                            "type": "integer"
+                          },
+                          "digest": {
+                            "type": "string"
+                          },
+                          "engine_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "event_id": {
+                            "type": "string"
+                          },
+                          "job_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "payload": {
+                            "type": "object"
+                          },
+                          "phase": {
+                            "type": "string"
+                          },
+                          "produced_at": {
+                            "type": "string"
+                          },
+                          "project_id": {
+                            "type": "string"
+                          },
+                          "provenance": {
+                            "type": "string"
+                          },
+                          "seq": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "causation_id",
+                          "correlation_id",
+                          "cycle",
+                          "digest",
+                          "engine_id",
+                          "event_id",
+                          "job_id",
+                          "kind",
+                          "payload",
+                          "phase",
+                          "produced_at",
+                          "project_id",
+                          "provenance",
+                          "seq"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "truncated"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2171,7 +3356,100 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "events": {
+                      "items": {
+                        "properties": {
+                          "causation_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "correlation_id": {
+                            "type": "string"
+                          },
+                          "cycle": {
+                            "type": "integer"
+                          },
+                          "digest": {
+                            "type": "string"
+                          },
+                          "engine_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "event_id": {
+                            "type": "string"
+                          },
+                          "job_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "payload": {
+                            "type": "object"
+                          },
+                          "phase": {
+                            "type": "string"
+                          },
+                          "produced_at": {
+                            "type": "string"
+                          },
+                          "project_id": {
+                            "type": "string"
+                          },
+                          "provenance": {
+                            "type": "string"
+                          },
+                          "seq": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "causation_id",
+                          "correlation_id",
+                          "cycle",
+                          "digest",
+                          "engine_id",
+                          "event_id",
+                          "job_id",
+                          "kind",
+                          "payload",
+                          "phase",
+                          "produced_at",
+                          "project_id",
+                          "provenance",
+                          "seq"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "last_seq": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "project_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "last_seq",
+                    "project_id"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2235,7 +3513,88 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "jobs": {
+                      "items": {
+                        "properties": {
+                          "bump_named": {
+                            "type": "boolean"
+                          },
+                          "bump_seq": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "claimable_here": {
+                            "type": "boolean"
+                          },
+                          "job_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "phase": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "priority": {
+                            "type": "integer"
+                          },
+                          "run_after": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "waiting_on": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "work_item_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bump_named",
+                          "bump_seq",
+                          "claimable_here",
+                          "job_id",
+                          "kind",
+                          "phase",
+                          "position",
+                          "priority",
+                          "run_after",
+                          "state",
+                          "waiting_on",
+                          "work_item_id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jobs",
+                    "project_id"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2309,7 +3668,109 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "type": "string"
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    },
+                    "kept": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "moved": {
+                      "items": {
+                        "properties": {
+                          "bump_seq": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "job_id": {
+                            "type": "string"
+                          },
+                          "previous": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bump_seq",
+                          "job_id",
+                          "previous"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "named": {
+                      "type": "boolean"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "skipped": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "swept": {
+                      "items": {
+                        "properties": {
+                          "bump_seq": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "job_id": {
+                            "type": "string"
+                          },
+                          "previous": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bump_seq",
+                          "job_id",
+                          "previous"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "target": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "by",
+                    "changed",
+                    "kept",
+                    "moved",
+                    "named",
+                    "note",
+                    "skipped",
+                    "swept",
+                    "target"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2373,7 +3834,122 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "active_worktrees": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "circuits": {
+                      "items": {
+                        "properties": {
+                          "capacity_state": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "circuit": {
+                            "type": "string"
+                          },
+                          "conformance_ok": {
+                            "type": "boolean"
+                          },
+                          "consecutive_fail": {
+                            "type": "integer"
+                          },
+                          "cost_usd_cycle": {
+                            "type": "number"
+                          },
+                          "engine_id": {
+                            "type": "string"
+                          },
+                          "installed": {
+                            "type": "boolean"
+                          },
+                          "selected_count": {
+                            "type": "integer"
+                          },
+                          "version": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "capacity_state",
+                          "circuit",
+                          "conformance_ok",
+                          "consecutive_fail",
+                          "cost_usd_cycle",
+                          "engine_id",
+                          "installed",
+                          "selected_count",
+                          "version"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "cycle": {
+                      "type": "integer"
+                    },
+                    "deployment_decision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "integration_branch": {
+                      "type": "string"
+                    },
+                    "max_cycles": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "type": "string"
+                    },
+                    "project_id": {
+                      "type": "string"
+                    },
+                    "queue_depth": {
+                      "additionalProperties": {
+                        "type": "integer"
+                      },
+                      "type": "object"
+                    },
+                    "repo_path": {
+                      "type": "string"
+                    },
+                    "visual_decision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "active_worktrees",
+                    "circuits",
+                    "cycle",
+                    "deployment_decision",
+                    "integration_branch",
+                    "max_cycles",
+                    "name",
+                    "phase",
+                    "project_id",
+                    "queue_depth",
+                    "repo_path",
+                    "visual_decision"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2437,7 +4013,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2501,7 +4087,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2564,7 +4160,48 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "audited": {
+                      "type": "boolean"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "framing": {
+                      "type": "string"
+                    },
+                    "hosts": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "untrusted": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "audited",
+                    "content_type",
+                    "framing",
+                    "hosts",
+                    "text",
+                    "truncated",
+                    "untrusted",
+                    "url"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2629,7 +4266,59 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "audited": {
+                      "type": "boolean"
+                    },
+                    "backend": {
+                      "type": "string"
+                    },
+                    "framing": {
+                      "type": "string"
+                    },
+                    "notice": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "results": {
+                      "items": {
+                        "properties": {
+                          "snippet": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "snippet",
+                          "title",
+                          "url"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "untrusted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "audited",
+                    "backend",
+                    "framing",
+                    "notice",
+                    "results",
+                    "untrusted"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2693,7 +4382,44 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "stderr": {
+                      "type": "string"
+                    },
+                    "stdout": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail",
+                    "exit_code",
+                    "request_id",
+                    "state",
+                    "stderr",
+                    "stdout",
+                    "url"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2760,7 +4486,44 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "exit_code": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "stderr": {
+                      "type": "string"
+                    },
+                    "stdout": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail",
+                    "exit_code",
+                    "request_id",
+                    "state",
+                    "stderr",
+                    "stdout",
+                    "url"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
@@ -2822,6 +4585,14 @@
                   "additionalProperties": {
                     "type": "string"
                   },
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
                   "title": "Response Live Probe Health Live Get",
                   "type": "object"
                 }
@@ -2843,7 +4614,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "type": "object"
+                }
               }
             },
             "description": "Successful Response"
