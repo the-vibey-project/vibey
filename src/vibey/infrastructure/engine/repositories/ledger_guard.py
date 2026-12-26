@@ -86,6 +86,9 @@ class LedgerGuard(LedgerGuardInterface):
                     "acp_session_event": ("SELECT", "INSERT"),
                     # Read by the cluster preflight's migrations check; written only by the owner.
                     "schema_migration": ("SELECT",),
+                    # The forge-state ledger (migration 0027): appended and read, no more.
+                    "forge_record": ("SELECT", "INSERT"),
+                    "forge_capture": ("SELECT", "INSERT"),
                 }
             ),
             # `vibey queue bump` draws bump_seq with nextval().

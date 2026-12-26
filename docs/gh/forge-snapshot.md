@@ -21,8 +21,8 @@ and it is deliberately narrow:
 
 - **Read-only.** It never writes to the forge. Every call is a `GET` listing.
 - **GitHub by default, any adapted forge on request.** `--forge` reads another forge through its adapter, into the same envelope (see [one envelope](#one-envelope-on-every-forge)).
-- **Files only.** Nothing goes into the vibey ledger yet. That writer needs the storage tiers
-  of vibey#114, and will take these same records, already sealed, unchanged.
+- **Files only, from this command.** The ledger store exists (vibey#1573, ADR-0112) and no
+  command writes through it yet.
 - **Native payloads.** Only the envelope is neutral. A payload is never translated, so no
   meaning is lost to a mapping a later slice might want to draw differently.
 
@@ -410,7 +410,9 @@ This slice is S1 of vibey#136. The rest, in order:
 - **S2, a `--verify` walk:** shipped (#1570); see [Verifying a snapshot](#verifying-a-snapshot).
 - **S3, more classes:** the exclusions above that the REST API can serve, starting with
   timelines, commit comments and repository metadata.
-- **S4, the vibey ledger writer:** a second store that writes these records into the ledger,
-  in a table of their own, tiered as vibey#114 describes. Blocked on #114.
+- **S4, the vibey ledger writer:** the store is built (vibey#1573): `LedgerSnapshotStore`
+  writes the same sealed records into `forge_record`, redacting credentials before it seals
+  them. Still owed: a command that uses it, per-class redaction paths with counts in the
+  manifest, and tiering (vibey#114). Records are not published.
 - **S5, the round trip:** restore a snapshot into a clean Forgejo, capture it again, and
   compare. The acceptance proof of #136, and it needs a Forgejo to run against.
