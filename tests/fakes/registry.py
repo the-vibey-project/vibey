@@ -385,6 +385,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
+    MachineLockInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
 )
@@ -1078,6 +1081,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    MachineLockInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1353,4 +1357,5 @@ PENDING: Mapping[str, str] = {
     "runners.SleeperInterface": "fakes-tenant-common",
     "runners.StateBusInterface": "fakes-tenant-common",
     "runners.StreamUiInterface": "fakes-tenant-common",
+    "driver.MachineLockInterface": "fakes-test-harness",
 }
