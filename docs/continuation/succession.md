@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 126, the newest 0125 — Anchoring the ledger chain's head.
+- **Decision records:** 126, the newest 0126 — Proposals that park before any project exists.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
