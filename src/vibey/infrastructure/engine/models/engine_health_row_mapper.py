@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import asyncpg
+from collections.abc import Mapping
+from typing import Any
 
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.domain.engine.models.engine_id import EngineId
@@ -35,7 +36,7 @@ class EngineHealthRowMapper:
     ) -> None:
         self._engines = engines
 
-    def to_record(self, row: asyncpg.Record) -> EngineHealthRecord:
+    def to_record(self, row: Mapping[str, Any]) -> EngineHealthRecord:
         return EngineHealthRecord(
             project_id=row["project_id"],
             engine_id=self._engines.parse(row["engine_id"]),

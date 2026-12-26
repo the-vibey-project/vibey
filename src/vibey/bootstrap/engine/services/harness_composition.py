@@ -29,8 +29,15 @@ from vibey.infrastructure.engine.services.environment_probe import EnvironmentPr
 from vibey.infrastructure.engine.services.file_test_run_store import FileTestRunStore
 from vibey.infrastructure.engine.services.harness_child_environment import HarnessChildEnvironment
 from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
+from vibey.infrastructure.engine.services.interfaces.harness_instance_interface import (
+    HarnessInstanceInterface,
+)
+from vibey.infrastructure.engine.services.jsonl_measurement_sink import JsonlMeasurementSink
 from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
 from vibey.infrastructure.engine.services.machine_lock import MachineLock
+from vibey.infrastructure.engine.services.measuring_harness_instance import (
+    MeasuringHarnessInstance,
+)
 from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 from vibey.infrastructure.engine.services.reuse_fast_path import ReuseFastPath
 from vibey.infrastructure.engine.services.supervisor_spawner import SupervisorSpawner
@@ -68,7 +75,7 @@ class HarnessComposition(HarnessCompositionInterface):
         self._reuse: TestReusePolicy | None = None
         self._builder: TestHarnessRequestBuilder | None = None
         self._fast_paths: dict[str, ReuseFastPath] = {}
-        self._instances: dict[str, HarnessInstance] = {}
+        self._instances: dict[str, HarnessInstanceInterface] = {}
         self._client: LocalHarnessClient | None = None
 
     @classmethod
@@ -161,9 +168,10 @@ class HarnessComposition(HarnessCompositionInterface):
             )
         return self._fast_paths[backend]
 
-    def instance(self, backend: str = "local") -> HarnessInstance:
+    def instance(self, backend: str = "local") -> HarnessInstanceInterface:
+        """The instance, its every answer measured into the state folder (8.g, #651)."""
         if backend not in self._instances:
-            self._instances[backend] = HarnessInstance(
+            instance = HarnessInstance(
                 settings=self._settings,
                 store=self.store(),
                 lock=self.lock(),
@@ -180,6 +188,12 @@ class HarnessComposition(HarnessCompositionInterface):
                 instance_environ=self._environ,
                 backend=backend,
                 pid=os.getpid(),
+            )
+            self._instances[backend] = MeasuringHarnessInstance(
+                instance,
+                store=self.store(),
+                measurements=JsonlMeasurementSink(self._settings.state_dir / "measurements.jsonl"),
+                clock=self._clock,
             )
         return self._instances[backend]
 

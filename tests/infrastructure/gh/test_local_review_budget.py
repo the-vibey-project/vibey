@@ -18,7 +18,6 @@ is retried; and a part that cannot be answered leaves no verdict at all.
 from __future__ import annotations
 
 import json
-import time
 import urllib
 import urllib.error
 from collections.abc import Mapping
@@ -26,6 +25,8 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from tests.fakes.local_review import LocalReviewHarness
 from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-not-found]
     _answer,
     _diff,
@@ -35,6 +36,7 @@ from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-n
     _verdict,
     _whole_verdict,
 )
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.model_busy import ModelBusy
 from vibey.infrastructure.gh.models.pr_automation_fallback_config import PrAutomationFallbackConfig
 from vibey.infrastructure.gh.models.review_refused import ReviewRefused
@@ -49,14 +51,21 @@ WHOLE = ["--role", "sovereign", "--scope", "full"]
 
 
 @pytest.fixture
-def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+def harness() -> LocalReviewHarness:
+    """The seams of one review: a test sets the model it speaks to. That model is free the
+    moment it is asked unless the test says otherwise, so no one-token probe reaches it."""
+    return LocalReviewHarness()
+
+
+@pytest.fixture
+def slept(harness: LocalReviewHarness) -> list[float]:
     """The backoff, recorded rather than slept."""
     waits: list[float] = []
-    monkeypatch.setattr(time, "sleep", waits.append)
+    harness.sleep = waits.append
     return waits
 
 
-def _requests(monkeypatch: pytest.MonkeyPatch, answer: dict) -> list[tuple[dict, Any]]:
+def _requests(harness: LocalReviewHarness, answer: dict) -> list[tuple[dict, Any]]:
     """Every review request as sent, with the timeout it was sent with."""
     sent: list[tuple[dict, Any]] = []
 
@@ -64,7 +73,7 @@ def _requests(monkeypatch: pytest.MonkeyPatch, answer: dict) -> list[tuple[dict,
         sent.append((json.loads(request.data), timeout))
         return _answer(request, answer)
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    harness.opener = fake_urlopen
     return sent
 
 
@@ -111,7 +120,7 @@ def test_a_deadline_is_both_rates_or_neither(fields):
 
 
 def test_each_request_is_sent_with_the_deadline_for_its_own_size_and_the_reserve_as_its_cap(
-    monkeypatch,
+    harness,
 ):
     """The reserve is the most the model may write (`num_predict`), and the time it is
     given grows with the request: a larger diff, a longer deadline."""
@@ -119,10 +128,19 @@ def test_each_request_is_sent_with_the_deadline_for_its_own_size_and_the_reserve
     deadline = RequestDeadline(
         floor_seconds=30, prompt_tokens_per_second=200, output_tokens_per_second=20
     )
-    sent = _requests(monkeypatch, _verdict())
+    sent = _requests(harness, _verdict())
 
     for diff in ("+ small\n", "+ larger\n" * 4000):
-        LocalReview.call_ollama("http://h:1", "m", diff, 10**6, 30, sizer=sizer, deadline=deadline)
+        LocalReview.call_ollama(
+            "http://h:1",
+            "m",
+            diff,
+            10**6,
+            30,
+            sizer=sizer,
+            deadline=deadline,
+            opener=harness.opener,
+        )
 
     (small, small_timeout), (large, large_timeout) = sent
     for payload in (small, large):
@@ -133,13 +151,19 @@ def test_each_request_is_sent_with_the_deadline_for_its_own_size_and_the_reserve
     assert large_timeout == deadline.seconds(sizer.tokens(total), 16384)
 
 
-def test_a_sizer_with_no_reserve_sends_no_cap(monkeypatch):
+def test_a_sizer_with_no_reserve_sends_no_cap(harness):
     """`num_predict: 0` is not "no reserve" to a runner, so none is sent: with nothing
     reserved there is nothing to enforce, and the request is what it was before."""
-    sent = _requests(monkeypatch, _verdict())
+    sent = _requests(harness, _verdict())
 
     LocalReview.call_ollama(
-        "http://h:1", "m", "+ a\n", 100, 5, sizer=ContextSizer(reserve_tokens=0)
+        "http://h:1",
+        "m",
+        "+ a\n",
+        100,
+        5,
+        sizer=ContextSizer(reserve_tokens=0),
+        opener=harness.opener,
     )
 
     ((payload, timeout),) = sent
@@ -273,20 +297,20 @@ def test_the_probe_speaks_through_the_familys_ollama_client():
 # --- busy and slow, through a review -------------------------------------------------------
 
 
-def test_a_busy_model_is_retried_after_the_backoff_and_then_named(monkeypatch, tmp_path, slept):
+def test_a_busy_model_is_retried_after_the_backoff_and_then_named(tmp_path, slept, harness):
     """A queue, not a verdict on the request: waiting and asking again can succeed. The
     review request itself is never sent while the model is busy."""
     asked: list[object] = []
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: asked.append(a))
+    harness.opener = lambda *a, **k: asked.append(a)
 
-    def busy(self, base_url, model, num_ctx):
+    def busy(num_ctx):
         raise ModelBusy("the local model did not come free within 900s")
 
-    monkeypatch.setattr(SlotWait, "wait", busy)
+    harness.behave(busy)
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), "--outcome", str(record)]
-    assert LocalReview.review([*argv, "--retry-backoff-seconds", "7"]) == 1
+    assert harness.review([*argv, "--retry-backoff-seconds", "7"]) == 1
 
     assert asked == [] and slept == [7]
     said = _outcome(record)
@@ -294,43 +318,43 @@ def test_a_busy_model_is_retried_after_the_backoff_and_then_named(monkeypatch, t
     assert said["reason"] == "the local model did not come free within 900s (2 attempts)"
 
 
-def test_a_model_that_comes_free_on_the_retry_gives_its_verdict(monkeypatch, tmp_path, slept):
+def test_a_model_that_comes_free_on_the_retry_gives_its_verdict(tmp_path, slept, harness):
     waits: list[int] = []
 
-    def busy_once(self, base_url, model, num_ctx):
+    def busy_once(num_ctx):
         waits.append(num_ctx)
         if len(waits) == 1:
             raise ModelBusy("busy")
         return 12.0
 
-    monkeypatch.setattr(SlotWait, "wait", busy_once)
-    sent = _requests(monkeypatch, _verdict())
+    harness.behave(busy_once)
+    sent = _requests(harness, _verdict())
     record = tmp_path / "outcome.json"
 
-    assert LocalReview.review(["--diff", str(_diff(tmp_path)), "--outcome", str(record)]) == 0
+    assert harness.review(["--diff", str(_diff(tmp_path)), "--outcome", str(record)]) == 0
     assert len(sent) == 1 and slept == [30]
     # Each wait asks for the window the request it precedes will use.
     assert waits == [sent[0][0]["options"]["num_ctx"]] * 2
     assert (_outcome(record)["code"], _outcome(record)["attempts"]) == ("reviewed", 2)
 
 
-def test_a_request_slow_on_its_own_input_is_not_retried_and_says_why(monkeypatch, tmp_path, slept):
+def test_a_request_slow_on_its_own_input_is_not_retried_and_says_why(tmp_path, slept, harness):
     """The model came free, the request started, and the deadline still ran out: at
     temperature 0 the same request runs the same way again, so asking again only costs
     another deadline (#1312: 9,943 then 10,017 tokens, both cut off)."""
-    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 3.0)
+    harness.behave(lambda num_ctx: 3.0)
     calls: list[object] = []
 
     def times_out(request, timeout=None):
         calls.append(timeout)
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(urllib.request, "urlopen", times_out)
+    harness.opener = times_out
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), "--outcome", str(record), "--timeout", "45"]
     argv += ["--prompt-tokens-per-second", "200", "--output-tokens-per-second", "20"]
-    assert LocalReview.review(argv) == 1
+    assert harness.review(argv) == 1
 
     assert len(calls) == 1 and slept == []
     said = _outcome(record)
@@ -340,10 +364,10 @@ def test_a_request_slow_on_its_own_input_is_not_retried_and_says_why(monkeypatch
     assert "slow on this input, not unreachable or busy" in said["reason"]
 
 
-def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(monkeypatch, tmp_path, slept):
+def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(tmp_path, slept, harness):
     """Part 1 passed; part 2 ran past its deadline. A pass needs every part, so there is no
     verdict -- never a pass on the half that answered -- and the record says how far it got."""
-    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 0.0)
+    harness.behave(lambda num_ctx: 0.0)
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(2)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
@@ -355,11 +379,11 @@ def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(monkeypatch, tm
             raise TimeoutError("timed out")
         return _answer(request, _verdict())
 
-    monkeypatch.setattr(urllib.request, "urlopen", second_part_is_slow)
+    harness.opener = second_part_is_slow
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(diff), "--max-chars", str(len(files[0]) + 10), "--outcome"]
-    assert LocalReview.review([*argv, str(record)]) == 1
+    assert harness.review([*argv, str(record)]) == 1
 
     said = _outcome(record)
     assert (said["code"], said["parts"], said["attempts"]) == ("model_timeout", 2, 2)
@@ -367,24 +391,22 @@ def test_a_part_that_cannot_be_answered_leaves_no_verdict_at_all(monkeypatch, tm
     assert len(calls) == 2 and slept == []
 
 
-def test_every_part_of_a_whole_review_fits_its_window_beside_the_reserve(
-    monkeypatch, capsys, tmp_path
-):
+def test_every_part_of_a_whole_review_fits_its_window_beside_the_reserve(capsys, tmp_path, harness):
     """The planner sizes each part against the window less the reserve the model may now
     fill, the declared documents and the instructions: no request is sent that the window
     cannot hold beside everything the model may write."""
-    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 0.0)
+    harness.behave(lambda num_ctx: 0.0)
     context = _documents(tmp_path, **{"README.md": "r" * 9000})
     files = [_file_diff(f"f{n}.py", ["+ changed line\n" * 300]) for n in range(6)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
-    sent = _requests(monkeypatch, _whole_verdict())
+    sent = _requests(harness, _whole_verdict())
     window, reserve = 12288, 4096
 
     argv = ["--diff", str(diff), *WHOLE, "--context-dir", str(context)]
     argv += ["--context-paths", "README.md", "--max-chunks", "16"]
     argv += ["--context-window", str(window), "--reasoning-reserve", str(reserve)]
-    assert LocalReview.review(argv) == 0
+    assert harness.review(argv) == 0
 
     sizer = ContextSizer(ceiling_tokens=window, reserve_tokens=reserve, chars_per_token=3)
     assert len(sent) > 1
@@ -461,15 +483,17 @@ def test_the_review_step_is_rendered_with_the_declared_rates_and_wait(tmp_path):
     assert "__VIBEY_GH_FALLBACK_" not in rendered
 
 
-def test_the_cli_forwards_the_rates_and_the_wait(monkeypatch):
+def test_the_cli_forwards_the_rates_and_the_wait():
     from vibey.cli.gh.services.cli import Cli
 
     seen: list[list[str]] = []
-    monkeypatch.setattr(LocalReview, "review", lambda argv: seen.append(argv) or 0)
+    services = CliServices(
+        local_review=StandIn.over(LocalReview, review=lambda argv: seen.append(argv) or 0)
+    )
 
     argv = ["local-review", "--prompt-tokens-per-second", "250"]
     argv += ["--output-tokens-per-second", "18", "--slot-wait-seconds", "0"]
-    assert Cli.main(argv) == 0
+    assert Cli.main(argv, services=services) == 0
     assert seen == [
         ["--prompt-tokens-per-second", "250", "--output-tokens-per-second", "18"]
         + ["--slot-wait-seconds", "0"]
