@@ -22,6 +22,7 @@ from vibey.infrastructure.gh.services.interfaces.snapshot_store_interface import
     SnapshotStoreInterface,
 )
 from vibey.infrastructure.gh.services.record_checker import RecordChecker
+from vibey.infrastructure.gh.services.record_sealer import RecordSealer
 
 
 class JsonlSnapshotStore(JsonlSnapshotStoreInterface, SnapshotStoreInterface):
@@ -62,6 +63,7 @@ class JsonlSnapshotStore(JsonlSnapshotStoreInterface, SnapshotStoreInterface):
         observations: Sequence[Observation],
     ) -> AppendOutcome:
         loaded = self._load(forge_class)
+        sealer = RecordSealer(self._forge, self._repository)
         lines: list[str] = []
         unchanged = 0
         for native_id, payload in observations:
@@ -70,19 +72,9 @@ class JsonlSnapshotStore(JsonlSnapshotStoreInterface, SnapshotStoreInterface):
             if loaded.latest.get(key) == content:
                 unchanged += 1
                 continue
-            record: dict[str, Any] = {
-                "schema": ForgeSnapshot.RECORD_SCHEMA,
-                "forge": self._forge,
-                "repository": self._repository,
-                "class": forge_class,
-                "native_class": native_class,
-                "native_id": native_id,
-                "captured_at": captured_at,
-                "payload": payload,
-                "payload_sha256": content,
-                "prev": loaded.head,
-            }
-            record["sha256"] = ForgeSnapshot.digest(record)
+            record = sealer.seal(
+                forge_class, native_class, native_id, captured_at, payload, loaded.head
+            )
             lines.append(ForgeSnapshot.canonical_bytes(record).decode() + "\n")
             loaded.records += 1
             loaded.head = record["sha256"]

@@ -90,6 +90,10 @@ class StateSyncSupport(StateSyncSupportInterface):
             "job_outbox",
             # A second copy of events, which are synced; each deployment seals its own.
             "ledger_segment",
+            # Chains of what one deployment captured: two deployments' chains for one
+            # repository would claim the same positions, so they are not merged.
+            "forge_record",
+            "forge_capture",
         }
     )
 
