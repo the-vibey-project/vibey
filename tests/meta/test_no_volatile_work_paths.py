@@ -147,7 +147,7 @@ ALLOWED: tuple[tuple[str, str, str], ...] = (
         "a CI runner's scratch, as above (the template vibey-gh renders)",
     ),
     (
-        "deploy/docker/Dockerfile",
+        "deploy/docker/Dockerfile*",
         r"/tmp/codex",
         "an image build's scratch, deleted in the same layer",
     ),
