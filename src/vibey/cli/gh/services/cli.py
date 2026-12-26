@@ -2069,9 +2069,9 @@ class Cli(CliInterface):
                         ),
                     )
                 )
-                status, payload = WebhookDispatcher(secret, delivery_dir=state_dir).dispatch(
-                    args.delivery, signature, body
-                )
+                status, payload = WebhookDispatcher(
+                    secret, args.services.surfaces.invoke, state_dir
+                ).dispatch(args.delivery, signature, body)
                 if status == 200:
                     capability_exit = int(payload["exit_code"])
         except (json.JSONDecodeError, TypeError, ValueError) as exc:

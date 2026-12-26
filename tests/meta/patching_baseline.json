@@ -74,11 +74,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/gh/test_surfaces.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/skills/test_cli.py": {
     "setattr": 0,
     "patch": 4,
@@ -886,11 +881,6 @@
   },
   "tests/infrastructure/gh/test_protected_paths.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_push_scope.py": {
-    "setattr": 5,
     "patch": 0,
     "mock": 0
   },

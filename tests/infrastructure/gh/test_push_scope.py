@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.push_verdict import PushVerdict
 from vibey.infrastructure.gh.services.interfaces.push_scope_interface import PushScopeInterface
@@ -313,14 +314,14 @@ def test_the_command_prints_the_token_only_when_there_is_nothing_to_judge(
     for everything -- prints no token, and the full gate runs. The declared ref is the
     configuration's own default here, `[pr_automation.fallback] heartbeat_ref`."""
     monkeypatch.chdir(objects.root)
-    monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert Cli.main(["push-scope"]) == 0
+    services = CliServices(stdin=_Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
+    assert Cli.main(["push-scope"], services=services) == 0
     out, err = capsys.readouterr()
     assert out.strip() == PushScope.NO_CODE
     assert "nothing for the pre-push gate to judge" in err
 
-    monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.code, "refs/heads/main") + "\n"))
-    assert Cli.main(["push-scope"]) == 1
+    services = CliServices(stdin=_Stdin(_line(objects.code, "refs/heads/main") + "\n"))
+    assert Cli.main(["push-scope"], services=services) == 1
     out, err = capsys.readouterr()
     assert out == "" and err == ""
 
@@ -330,19 +331,19 @@ def test_the_command_exempts_the_ref_the_configuration_declares(objects, monkeyp
         '[pr_automation.fallback]\nheartbeat_ref = "refs/vibey/pulse"\n', encoding="utf-8"
     )
     monkeypatch.chdir(objects.root)
-    monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert Cli.main(["push-scope"]) == 1
+    services = CliServices(stdin=_Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
+    assert Cli.main(["push-scope"], services=services) == 1
     assert capsys.readouterr().out == ""
-    monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, "refs/vibey/pulse") + "\n"))
-    assert Cli.main(["push-scope"]) == 0
+    services = CliServices(stdin=_Stdin(_line(objects.heartbeat, "refs/vibey/pulse") + "\n"))
+    assert Cli.main(["push-scope"], services=services) == 0
     assert capsys.readouterr().out.strip() == PushScope.NO_CODE
 
 
 def test_a_configuration_that_cannot_be_read_exempts_nothing(objects, monkeypatch, capsys):
     (objects.root / ".vibey-gh.toml").write_text("[pr_automation.fallback\n", encoding="utf-8")
     monkeypatch.chdir(objects.root)
-    monkeypatch.setattr("sys.stdin", _Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
-    assert Cli.main(["push-scope"]) == 1
+    services = CliServices(stdin=_Stdin(_line(objects.heartbeat, HEARTBEAT) + "\n"))
+    assert Cli.main(["push-scope"], services=services) == 1
     out, err = capsys.readouterr()
     assert out == "" and "no heartbeat ref could be read" in err
 
