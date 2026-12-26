@@ -10,6 +10,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.conversation_state import ConversationState
     from vibey.infrastructure.gh.models.evaluation import Evaluation
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
+    )
 
 
 @runtime_checkable
@@ -64,7 +67,7 @@ class ConversationInterface(Protocol):
         ...
 
     @staticmethod
-    def fetch_subject(number: int) -> dict[str, Any]:
+    def fetch_subject(number: int, *, forge: ForgeAdapterInterface | None = ...) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both."""
         ...
 
@@ -72,9 +75,13 @@ class ConversationInterface(Protocol):
     def updated_state(subject: dict[str, Any], payload: dict[str, Any]) -> ConversationState: ...
 
     @staticmethod
-    def record(number: int, payload: dict[str, Any]) -> ConversationState: ...
+    def record(
+        number: int, payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = ...
+    ) -> ConversationState: ...
 
     @staticmethod
-    def reply(number: int, body: str, cfg: GhConfig) -> bool:
+    def reply(
+        number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = ...
+    ) -> bool:
         """Post the answer. A trusted step does this; the agent is never given the tool."""
         ...
