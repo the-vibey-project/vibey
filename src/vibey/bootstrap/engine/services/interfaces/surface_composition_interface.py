@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.interfaces.surface_lane_host_interface import (
         SurfaceLaneHostInterface,
     )
+    from vibey.infrastructure.engine.services.interfaces.surface_requeuer_interface import (
+        SurfaceRequeuerInterface,
+    )
 
 
 @runtime_checkable
@@ -42,6 +45,10 @@ class SurfaceCompositionInterface(Protocol):
         self, surface: SurfaceName, resources: SurfaceLaneResourcesInterface
     ) -> SurfaceLaneHostInterface:
         """The lane of one surface, on its own broker connection and lease."""
+        ...
+
+    def requeuer(self, resources: SurfaceLaneResourcesInterface) -> SurfaceRequeuerInterface:
+        """What grants a parked operation; raises without an AMQP URL."""
         ...
 
     async def aclose(self) -> None:

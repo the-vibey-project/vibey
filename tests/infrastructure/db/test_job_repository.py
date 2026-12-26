@@ -661,3 +661,34 @@ async def test_a_listed_project_is_claimed_through_the_one_claim(
 
     assert claimed is not None and claimed.id == job.id
     assert await repo.claimable_projects() == ()
+
+
+async def test_recover_leased_scopes_to_one_project_or_takes_all(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresJobRepository(migrated_pool)
+    async with migrated_pool.acquire() as conn:
+        other = await conn.fetchval(
+            "INSERT INTO project (name, repo_path, config) VALUES ('other', '/tmp/other', '{}') "
+            "RETURNING id"
+        )
+    for subject in ("a1", "a2"):
+        await repo.enqueue(_request(project_id, subject))
+    await repo.enqueue(_request(other, "b1"))
+    for owner, project in (("w1", project_id), ("w2", project_id), ("w3", other)):
+        leased = await repo.claim(project, owner=owner, lease=LEASE)
+        assert leased is not None
+        await repo.assign_engine(leased.id, owner=owner, engine_id=EngineId.CLAUDELOOP)
+
+    assert await repo.count_leased(None) == 3
+    assert await repo.count_leased(project_id) == 2
+    assert await repo.recover_leased(project_id) == 2
+    assert await repo.count_leased(None) == 1
+    assert await repo.recover_leased(None) == 1
+    assert await repo.recover_leased(None) == 0
+
+    async with migrated_pool.acquire() as conn:
+        rows = await conn.fetch("SELECT * FROM job")
+    assert {
+        (r["state"], r["lease_owner"], r["lease_expires_at"], r["assigned_engine"]) for r in rows
+    } == {("ready", None, None, None)}

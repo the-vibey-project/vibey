@@ -2614,6 +2614,19 @@ Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_i
 retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
 them, or says `no parked operations`.
 
+### `vibey surface requeue`
+
+Grant one parked operation: publish its retained request to the lane again and mark the row
+answered, once. The id is the first column of `dead-letters`. It prints
+`granted <surface>.<operation> (op <op_id>) as request <request_id>` and exits 0. It exits 1,
+publishing nothing, when the id is unknown, the row is already answered or did not keep its
+request (only the original caller holds the value), or no AMQP URL is configured. Nothing
+waits for the outcome: read it in the ledger or in `dead-letters`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--by WHO` | `$USER`, else `operator` | Who grants it, recorded on the row and the ledger. |
+
 ## `vibey-gh slots`
 
 How many runs of one local model may run at once on this device, measured per device
@@ -2719,6 +2732,13 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 `--record` the target project's `engine_environment`, so a credential that project
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
+
+On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
+local stack, one `stack:<name>` line per default dependency the catalogue has a
+recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
+when it is missing or stopped. The check installs and starts nothing and never changes
+the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+one line says only PostgreSQL is checked. `--cluster` does not print the section.
 
 <a id="vibey-doctor-json"></a>
 
@@ -3102,6 +3122,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 
