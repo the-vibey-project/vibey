@@ -145,6 +145,15 @@ def test_a_missing_heartbeat_is_a_fact_not_a_failure(fake):
     assert "no sovereign heartbeat" in verdict.reason
 
 
+def test_without_a_git_seam_the_probe_asks_real_git_in_its_own_repository(tmp_path):
+    remote, clone = tmp_path / "remote.git", tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", str(clone)], check=True)
+    subprocess.run(["git", "-C", str(clone), "remote", "add", "origin", str(remote)], check=True)
+    answer = SovereignHeartbeat(REF, cwd=str(clone)).probe(max_age_minutes=5)
+    assert not answer.ready
+
+
 @pytest.mark.parametrize("raw", [(1, "1000"), (0, "not-a-timestamp"), (0, "")])
 def test_an_unreadable_heartbeat_never_reports_ready(fake, raw):
     fake({"log": raw})
