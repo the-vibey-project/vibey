@@ -9,6 +9,8 @@ would have caught it, and it talks to the network on purpose.
 
 from __future__ import annotations
 
+import argparse
+import contextlib
 import json
 import urllib
 import urllib.error
@@ -16,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.yank_config import YankConfig
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -328,3 +331,74 @@ def test_governance_paths_load_from_toml(tmp_path):
     assert not SupersededReport.governance_changed(
         cfg.yank.governance_paths, ["docs/constitution.md"]
     )
+
+
+# --- the Article V.4 checklist (#702) ----------------------------------------------------
+
+_MANAGE = "https://pypi.org/manage/project/p/releases/"
+
+
+def _superseded(index="pypi", governance=True):
+    return SupersededReport(
+        index, superseded=("2.1.0", "2.0.0"), manage_url=_MANAGE, governance=governance
+    )
+
+
+def test_checklist_names_article_v4_for_governance():
+    assert _superseded().checklist_markdown("2.2.0") == (
+        "## Releases superseded by 2.2.0 on PyPI\n"
+        "\n"
+        "**Article V.4 — a ratified governance change.** Every previous release is named,"
+        " zero exceptions, no retention window. This is the maintainer's immediate next act.\n"
+        "\n"
+        "PyPI offers no yank API (see vibey_gh/yank.py), so each release is yanked by hand at"
+        f" {_MANAGE} — Options, Yank.\n"
+        "\n"
+        "- [ ] 2.1.0\n"
+        "- [ ] 2.0.0\n"
+    )
+    heading = _superseded("testpypi").checklist_markdown("2.2.0").splitlines()[0]
+    assert heading == "## Releases superseded by 2.2.0 on TestPyPI"
+
+
+def test_checklist_for_housekeeping():
+    text = _superseded(governance=False).checklist_markdown("2.2.0")
+    assert "Retention housekeeping: releases older than the configured keep window." in text
+    assert "Article V.4" not in text
+
+
+def test_an_empty_report_has_no_checklist():
+    assert SupersededReport("pypi").checklist_markdown("1.0.0") == ""
+
+
+def _args(out):
+    return argparse.Namespace(
+        index="pypi", project="p", version="2.2.0", governance_since="", checklist_out=str(out)
+    )
+
+
+@pytest.mark.parametrize(("superseded", "written"), [(("2.0.0",), True), ((), False)])
+def test_cli_writes_the_checklist_only_when_there_is_one(tmp_path, capsys, superseded, written):
+    report = SupersededReport("pypi", superseded=superseded, manage_url=_MANAGE)
+    out = tmp_path / "yank.md"
+    assert Cli._report_superseded(_args(out), reporter=lambda *a, **k: report) == 0
+    printed = capsys.readouterr().out
+    assert out.is_file() is written
+    assert (f"vibey-gh: wrote the yank checklist to {out}" in printed) is written
+    if written:
+        assert out.read_text(encoding="utf-8") == report.checklist_markdown("2.2.0")
+
+
+def test_cli_reports_an_unwritable_checklist_without_failing_the_release(tmp_path, capsys):
+    report = _superseded()
+    assert Cli._report_superseded(_args(tmp_path), reporter=lambda *a, **k: report) == 0
+    assert "could not write the yank checklist" in capsys.readouterr().err
+
+
+def test_the_parser_accepts_checklist_out(tmp_path, capsys):
+    """A directory with no config leaves yanking off, so nothing is read and nothing written."""
+    out = tmp_path / "yank.md"
+    argv = ["report-superseded", "--index", "pypi", "--project", "p", "--version", "2.2.0"]
+    with contextlib.chdir(tmp_path):
+        assert Cli.main([*argv, "--checklist-out", str(out)]) == 0
+    assert not out.exists()

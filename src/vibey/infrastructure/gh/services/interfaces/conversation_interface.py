@@ -13,6 +13,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
         ForgeAdapterInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
+        InteractionPolicyInterface,
+    )
 
 
 @runtime_checkable
@@ -55,6 +58,7 @@ class ConversationInterface(Protocol):
         cfg: GhConfig,
         *,
         stored: ConversationState | None = ...,
+        interaction: InteractionPolicyInterface | None = ...,
     ) -> Evaluation:
         """Decide whether one comment gets a response, and how far that response may reach."""
         ...
