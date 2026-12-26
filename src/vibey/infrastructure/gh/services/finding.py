@@ -150,6 +150,7 @@ class Finding(FindingInterface):
             "ledger",
             "report",
             "billing_ledger",
+            "predictions",
             "phi_floor",
             "phi_epsilon",
             "phi_exponent",

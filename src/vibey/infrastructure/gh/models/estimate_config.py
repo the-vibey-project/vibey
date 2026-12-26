@@ -47,6 +47,7 @@ class EstimateConfig:
     forecast_ledger: str = ".vibey/delivery-estimates.jsonl"
     forecast_report: str = "docs/estimate.md"
     forecast_billing_ledger: str = ".vibey/billing-ledger.jsonl"
+    prediction_ledger: str = ".vibey/feasibility-predictions.jsonl"
     forecast_phi_floor: float = 0.1
     forecast_phi_epsilon: float = 0.01
     forecast_phi_exponent: float = 1.0
@@ -87,6 +88,8 @@ class EstimateConfig:
             raise ValueError("estimate.forecast ledger and report paths must be non-empty")
         if not self.forecast_billing_ledger.strip():
             raise ValueError("estimate.forecast billing ledger path must be non-empty")
+        if not self.prediction_ledger.strip():
+            raise ValueError("estimate.forecast predictions path must be non-empty")
         floor = InfrastructureGhConfig._finite_forecast_number(
             "estimate.forecast_phi_floor", self.forecast_phi_floor
         )
@@ -146,6 +149,9 @@ class EstimateConfig:
             forecast_report=str(forecast.get("report", "docs/estimate.md")),
             forecast_billing_ledger=str(
                 forecast.get("billing_ledger", ".vibey/billing-ledger.jsonl")
+            ),
+            prediction_ledger=str(
+                forecast.get("predictions", ".vibey/feasibility-predictions.jsonl")
             ),
             forecast_phi_floor=InfrastructureGhConfig._finite_forecast_number(
                 "estimate.forecast.phi_floor", forecast.get("phi_floor", 0.1)

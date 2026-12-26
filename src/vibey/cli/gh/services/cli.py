@@ -1482,7 +1482,9 @@ class Cli(CliInterface):
             result = estimator.estimate(
                 args.operation, start=args.start, payload_bytes=args.payload_bytes
             )
-        except ValueError as exc:
+            if args.record_run:
+                Cli._predict(args.record_run, result, cfg)
+        except (OSError, TypeError, ValueError) as exc:
             print(f"vibey-gh estimate: {exc}", file=sys.stderr)
             return 2
         if args.json:
@@ -1492,17 +1494,69 @@ class Cli(CliInterface):
         return result.exit_code
 
     @staticmethod
+    def _predict(run: str, estimate: OperationEstimate, cfg: GhConfig) -> None:
+        """Keep what was predicted for `run`, for `grade-run` to judge."""
+        from vibey.infrastructure.gh.models.feasibility_prediction import FeasibilityPrediction
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+
+        PredictionLedger().predict(
+            FeasibilityPrediction(
+                run=run,
+                operation=estimate.operation,
+                start=estimate.start,
+                stages=tuple(stage.name for stage in estimate.stages),
+                verdict=estimate.verdict.verdict,
+                blocked_at=estimate.verdict.blocked_at,
+                confidence=estimate.verdict.confidence,
+                recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            ),
+            cfg.root / cfg.estimate.prediction_ledger,
+        )
+
+    @staticmethod
+    def _grade_run(args: argparse.Namespace) -> int:
+        """Record what a predicted run did, and say how the prediction turned out."""
+        from vibey.infrastructure.gh.models.run_outcome import RunOutcome
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+        from vibey.infrastructure.gh.services.prediction_grader import PredictionGrader
+
+        cfg = InfrastructureGhConfig.load_config()
+        path = cfg.root / cfg.estimate.prediction_ledger
+        ledger, grader = PredictionLedger(), PredictionGrader()
+        try:
+            ledger.record_outcome(
+                RunOutcome(
+                    run=args.run,
+                    failed_at=args.failed_at,
+                    source=args.source,
+                    recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                ),
+                path,
+            )
+            pairs = ledger.pairs(path)
+        except (OSError, TypeError, ValueError) as exc:
+            print(f"vibey-gh grade-run: {exc}", file=sys.stderr)
+            return 2
+        for prediction, outcome in pairs:
+            if prediction.run == args.run:
+                print(f"vibey-gh grade-run: {args.run}: {grader.grade(prediction, outcome)}")
+        print(f"vibey-gh grade-run: {grader.describe(grader.tally(pairs))}")
+        return 0
+
+    @staticmethod
     def _forecast(args: argparse.Namespace) -> int:
         """Refresh the append-only delivery estimate and its human report."""
         from vibey.infrastructure.gh.models.phi_config import PhiConfig
         from vibey.infrastructure.gh.repositories.delivery_estimate_ledger import (
             DeliveryEstimateLedger,
         )
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
         from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
         from vibey.infrastructure.gh.services.delivery_estimator import DeliveryEstimator
         from vibey.infrastructure.gh.services.delivery_source_reader import DeliverySourceReader
         from vibey.infrastructure.gh.services.gh_transport import GhTransport
         from vibey.infrastructure.gh.services.github_state import GithubState
+        from vibey.infrastructure.gh.services.prediction_grader import PredictionGrader
         from vibey.infrastructure.gh.services.work_history_calculator import WorkHistoryCalculator
 
         cfg = InfrastructureGhConfig.load_config()
@@ -1553,13 +1607,17 @@ class Cli(CliInterface):
                 ),
                 problems=(*source.problems, *billing_problems),
             )
+            grader = PredictionGrader()
+            track = grader.tally(
+                PredictionLedger().pairs(cfg.root / cfg.estimate.prediction_ledger)
+            )
             if not args.no_record:
                 ledger.record(forecast, ledger_path)
             report_path = (
                 Path(args.report) if args.report else cfg.root / cfg.estimate.forecast_report
             )
             if not args.no_report:
-                ledger.write_report(forecast, report_path)
+                ledger.write_report(forecast, report_path, grader.describe(track))
             summary = Path(args.summary) if args.summary else Cli._summary_path()
             if summary is not None:
                 summary.parent.mkdir(parents=True, exist_ok=True)
@@ -1568,7 +1626,8 @@ class Cli(CliInterface):
             print(f"vibey-gh forecast: {exc}", file=sys.stderr)
             return 1
         if args.json:
-            print(json.dumps(forecast.as_dict(), indent=2, sort_keys=True, ensure_ascii=False))
+            document = {**forecast.as_dict(), "feasibility_predictions": track.to_dict()}
+            print(json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False))
         else:
             print("\n".join(forecast.lines()))
         return 1 if args.strict and forecast.problems else 0
@@ -2997,7 +3056,25 @@ class Cli(CliInterface):
             action="store_true",
             help="read no observations: the duration is unknown",
         )
+        es.add_argument(
+            "--record-run",
+            metavar="RUN",
+            help="keep this prediction under RUN, for `grade-run` to judge (default: not kept)",
+        )
         es.set_defaults(func=Cli._estimate)
+
+        gr = sub.add_parser(
+            "grade-run",
+            help="record what a run did and grade the prediction `estimate --record-run` kept",
+        )
+        gr.add_argument("--run", required=True, help="the name given to --record-run")
+        did = gr.add_mutually_exclusive_group(required=True)
+        did.add_argument("--completed", action="store_true", help="the run completed")
+        did.add_argument("--failed-at", metavar="STAGE", help="the stage the run failed at")
+        gr.add_argument(
+            "--source", required=True, help="the run, log or page that shows what happened"
+        )
+        gr.set_defaults(func=Cli._grade_run)
 
         fc = sub.add_parser(
             "forecast",
