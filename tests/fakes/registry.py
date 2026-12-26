@@ -1180,6 +1180,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
     FakeRegistration(
         port=MachineLoadReaderInterface,
@@ -1262,6 +1263,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
