@@ -115,13 +115,14 @@ class ScriptedGithub:
     def __init__(
         self,
         *,
-        names: Sequence[str] = (),
-        issues: Sequence[RepoItem] = (),
-        pull_requests: Sequence[RepoItem] = (),
+        names: Sequence[str] | None = (),
+        issues: Sequence[RepoItem] | None = (),
+        pull_requests: Sequence[RepoItem] | None = (),
     ) -> None:
-        self.names = list(names)
-        self.issues = list(issues)
-        self.pull_requests = list(pull_requests)
+        """None for any of them is a `gh` call that failed."""
+        self.names = None if names is None else list(names)
+        self.issues = None if issues is None else list(issues)
+        self.pull_requests = None if pull_requests is None else list(pull_requests)
 
     def list_repo_names(self, owner: str) -> list[str] | None:
         del owner

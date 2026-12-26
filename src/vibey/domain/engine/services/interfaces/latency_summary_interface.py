@@ -13,7 +13,13 @@ if TYPE_CHECKING:
 @runtime_checkable
 class LatencySummaryInterface(Protocol):
     def readings(
-        self, samples: Sequence[float], *, errors: int, window_seconds: float
+        self,
+        samples: Sequence[float],
+        *,
+        errors: int,
+        window_seconds: float,
+        count: int | None = None,
+        slowest: float | None = None,
     ) -> tuple[Reading, ...]:
         """COUNT and ERRORS always; throughput and latency percentiles when there is data."""
         ...
