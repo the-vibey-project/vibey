@@ -77,6 +77,12 @@ basis = "measured"
 timeout_minutes = 30
 basis = "unmeasured"
 
+[jobs.linux-platform]
+# The suite on a pinned Ubuntu 26.04 runner, and the runner image build (#1116). No measurement
+# yet: 30 is the floor for a full-suite job.
+timeout_minutes = 30
+basis = "unmeasured"
+
 [jobs.postgres-compatibility]
 # n=12 p90=1.5 max=1.6, slowest cell: "PostgreSQL 18 compatibility" (5 cells). Test-suite floor 15.
 timeout_minutes = 15

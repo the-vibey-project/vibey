@@ -46,6 +46,7 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "noloss": ("uv-lock", "lint"),
     "postgres-compatibility": ("uv-lock", "lint"),
     "python-compatibility": ("uv-lock", "lint"),
+    "linux-platform": ("uv-lock", "lint"),
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "image-arm64": ("lint",),
@@ -697,6 +698,7 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         "noloss",
         "postgres-compatibility",
         "python-compatibility",
+        "linux-platform",
         "image",
         "image-arm64",
         "cluster-smoke",
@@ -736,7 +738,8 @@ def _required_checks() -> dict[str, list[str]]:
     return {
         name: list(spec["required_checks"])
         for name, spec in config["rulesets"].items()
-        if isinstance(spec, dict)
+        # `[rulesets.forgejo]` is the per-rule Forgejo declaration (ADR-0096), not a ruleset.
+        if isinstance(spec, dict) and name != "forgejo"
     }
 
 

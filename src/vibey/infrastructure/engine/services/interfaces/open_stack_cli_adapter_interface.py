@@ -8,10 +8,15 @@ from typing import Protocol, runtime_checkable
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
 
 
 @runtime_checkable
-class OpenStackCliAdapterInterface(CloudClientPortInterface, Protocol):
+class OpenStackCliAdapterInterface(
+    CloudClientPortInterface, CloudPlanPreviewPortInterface, Protocol
+):
     """The self-hosted OpenStack implementation of the cloud port, over the `openstack` CLI."""
 
     async def preflight(self) -> bool:

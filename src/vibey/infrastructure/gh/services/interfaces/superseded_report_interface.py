@@ -14,6 +14,10 @@ class SupersededReportInterface(Protocol):
     @property
     def ok(self) -> bool: ...
 
+    def checklist_markdown(self, version: str) -> str:
+        """The list as a Markdown task list; "" when nothing is superseded."""
+        ...
+
     @staticmethod
     def governance_changed(patterns: tuple[str, ...], changed: list[str]) -> bool:
         """Did this release ratify a governance change? fnmatch globs over changed paths."""
