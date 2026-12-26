@@ -1,0 +1,22 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+# Rendered by `vibey-gh runner install` from the repository's [runners] table. Do not edit:
+# edit the table and re-install; `vibey-gh runner check` reports drift.
+#
+# A user service, not a system one: the runner's gh login and its Docker access are the
+# user's. It stops at logout unless lingering is on (`loginctl enable-linger`).
+
+[Unit]
+Description=vibey sovereign review runner (__RUNNER_LABEL__)
+
+[Service]
+WorkingDirectory=__INSTALL_DIR__
+ExecStart=__SUPERVISOR__
+__ENVIRONMENT__
+# `always`, not `on-failure`: the supervisor exits 0 on battery, and must come back.
+Restart=always
+RestartSec=__THROTTLE__
+StandardOutput=append:__LOG__
+StandardError=append:__LOG__
+
+[Install]
+WantedBy=default.target
