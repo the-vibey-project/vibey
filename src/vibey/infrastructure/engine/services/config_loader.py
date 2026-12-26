@@ -170,6 +170,14 @@ it to `record_gap` for that worker."""
         ("engines", "paid_daily_cap", "VIBEY_ENGINES_PAID_DAILY_CAP", int),
     )
 
+    _ENGINE_EVIDENCE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
+        ("engines.evidence", "enabled", "VIBEY_ENGINES_EVIDENCE_ENABLED", bool),
+        ("engines.evidence", "floor", "VIBEY_ENGINES_EVIDENCE_FLOOR", float),
+        ("engines.evidence", "ceiling", "VIBEY_ENGINES_EVIDENCE_CEILING", float),
+        ("engines.evidence", "min_samples", "VIBEY_ENGINES_EVIDENCE_MIN_SAMPLES", int),
+        ("engines.evidence", "success_share", "VIBEY_ENGINES_EVIDENCE_SUCCESS_SHARE", float),
+        ("engines.evidence", "window", "VIBEY_ENGINES_EVIDENCE_WINDOW", int),
+    )
     _TELEMETRY_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
         ("telemetry", "max_spans", "VIBEY_TELEMETRY_MAX_SPANS", int),
         ("telemetry", "max_samples", "VIBEY_TELEMETRY_MAX_SAMPLES", int),
@@ -195,6 +203,7 @@ it to `record_gap` for that worker."""
             *ConfigLoader._QUEUE_DEFECT_ENV_VARS,
             *ConfigLoader._DESIGN_RESEARCH_ENV_VARS,
             *ConfigLoader._ENGINE_DISPATCH_ENV_VARS,
+            *ConfigLoader._ENGINE_EVIDENCE_ENV_VARS,
             *ConfigLoader._TELEMETRY_ENV_VARS,
         ):
             raw = environ.get(variable)
@@ -211,6 +220,11 @@ it to `record_gap` for that worker."""
                     section[key] = int(value)
                 except ValueError:
                     raise ValueError(f"{variable} must be an integer") from None
+            elif cast is float:
+                try:
+                    section[key] = float(value)
+                except ValueError:
+                    raise ValueError(f"{variable} must be a number") from None
             elif cast is bool:
                 lowered = value.lower()
                 if lowered not in ConfigLoader._TRUE | ConfigLoader._FALSE:
