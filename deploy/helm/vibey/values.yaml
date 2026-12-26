@@ -281,6 +281,57 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# The RabbitMQ broker is core infrastructure: it runs with every surface off. Its image,
+# credentials, storage and resources are at surfaces.rabbitmq.*.
+broker:
+  # Run the broker in this release. surfaces.rabbitmq.enabled=false also switches it off.
+  enabled: true
+  # A Secret naming a broker you run yourself, read when the chart runs none.
+  existingSecret: ""
+  # Its key holding the AMQP URL (amqp://user:pass@host:5672/vhost).
+  existingSecretUrlKey: amqp-url
+  # Its key holding the management URL with credentials, for KEDA's RabbitMQ scaler.
+  existingSecretKedaHostKey: keda-host
+  # The vhost vibey uses. The chart creates no vhost: the in-cluster broker has only "/",
+  # so another one must already exist. Plane stays on "/" whatever this says.
+  vhost: "/"
+  # The prefix on every queue and exchange name vibey declares.
+  prefix: vibey
+
+queue:
+  # Where the job queue lives: postgres, or rabbitmq (ADR-0044).
+  backend: postgres
+
+engines:
+  # How an engine is run: subprocess, or service (a loop service reached over the broker).
+  invocation: subprocess
+
+surfaceLanes:
+  # direct: the worker reaches each surface itself. queue: one lane per surface, fed by
+  # RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047). Stays direct until the default flips.
+  transport: direct
+  # Requests and limits of each lane pod.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # Which lanes run in queue mode. A lane is always one replica (8.f), so there is no
+  # replica key.
+  lanes:
+    tracker: {enabled: true}
+    docs: {enabled: true}
+    secrets: {enabled: true}
+    files: {enabled: true}
+    email: {enabled: true}
+    sms: {enabled: true}
+    messaging: {enabled: true}
+    configuration: {enabled: true}
+    cache: {enabled: true}
+    blob: {enabled: true}
+    siem: {enabled: true}
+
 surfaces:
   # Master toggle for all 18 sovereign operational surfaces (ADR-0042, ADR-0043).
   # Enabled by default: all operational dependencies run in-cluster on sovereign defaults.
@@ -486,13 +537,13 @@ surfaces:
       limits:
         memory: 1Gi
 
-  # 9. Cache: Redis
+  # 9. Cache: Valkey — serves the Redis protocol (the operator's ruling of 2026-09-22; 8.a: BSD-3-Clause)
   redis:
     enabled: true
     image:
-      repository: redis
-      tag: 8-alpine
-      digest: "sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d"
+      repository: valkey/valkey
+      tag: 9.1-alpine
+      digest: "sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc"
     storage:
       size: 2Gi
       storageClass: ""
