@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 123, the newest 0124 — Starvation, aging and fairness of the claim order.
+- **Decision records:** 125, the newest 0128 — Always measured: every loop, lane, queue, surface, test run and model records its measurements, and vibey tunes itself from them.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

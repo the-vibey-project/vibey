@@ -17,7 +17,7 @@ bending a protocol to fit an outcome.
 
 - **Mode when GitHub runs it weekly:** act — may open a draft pull request; never merges, approves, releases or deletes.
 - **What it is for:** Keep every weekly measurement and every registered study running without breaking its protocol.
-- **Decision records:** 123, the newest 0124 — Starvation, aging and fairness of the claim order.
+- **Decision records:** 125, the newest 0128 — Always measured: every loop, lane, queue, surface, test run and model records its measurements, and vibey tunes itself from them.
 - **Lanes it keeps usable:** [Review canary](https://github.com/the-vibey-project/vibey/actions/workflows/review-canary.yml), [Minimum specs](https://github.com/the-vibey-project/vibey/actions/workflows/minimum-specs.yml), [Host health](https://github.com/the-vibey-project/vibey/actions/workflows/host-health.yml), [Autonomy scorecard](https://github.com/the-vibey-project/vibey/actions/workflows/autonomy-scorecard.yml), [First hour](https://github.com/the-vibey-project/vibey/actions/workflows/first-hour.yml), [Continuation prompts](https://github.com/the-vibey-project/vibey/actions/workflows/continuation-prompts.yml).
 <!-- END GENERATED continuation:state -->
 

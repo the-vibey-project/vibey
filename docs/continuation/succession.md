@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 123, the newest 0124 — Starvation, aging and fairness of the claim order.
+- **Decision records:** 125, the newest 0128 — Always measured: every loop, lane, queue, surface, test run and model records its measurements, and vibey tunes itself from them.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt
