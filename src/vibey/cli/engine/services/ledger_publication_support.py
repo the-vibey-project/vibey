@@ -90,14 +90,17 @@ class LedgerPublicationSupport(LedgerPublicationSupportInterface):
     def ledger_export(
         project_id: Annotated[UUID, typer.Argument(help="The project whose ledger to publish.")],
         out: Annotated[
-            Path,
+            Path | None,
             typer.Option(
                 "--out",
                 "-o",
                 dir_okay=False,
-                help="The shard file to write (JSON Lines). Replaced if it exists.",
+                help="The shard file to write (JSON Lines). Replaced if it exists. Required "
+                "for the public shard; with --billing it defaults to the billing ledger "
+                "vibey-gh forecast reads ([estimate.forecast] billing_ledger in the "
+                "repository's .vibey-gh.toml, default .vibey/billing-ledger.jsonl).",
             ),
-        ],
+        ] = None,
         billing: Annotated[
             bool,
             typer.Option(
@@ -106,7 +109,8 @@ class LedgerPublicationSupport(LedgerPublicationSupportInterface):
             ),
         ] = False,
     ) -> None:
-        """Write a project's public shard, or the explicit operator billing projection."""
+        """Write a project's public shard, or the operator billing projection, by default
+        where vibey-gh forecast reads it."""
         # A module-level function because typer builds a command's options from a
         # plain function's signature. It holds no logic; the command class does.
         asyncio.run(
