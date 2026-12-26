@@ -83,6 +83,14 @@ from tests.fakes.qwenloop import (
     ScriptedInferenceServer,
 )
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.runners import (
+    FakeSleeper,
+    InMemoryControlChannel,
+    InMemoryRunStateStore,
+    InMemorySessionLock,
+    InMemoryStateBus,
+    RecordingStreamUi,
+)
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
@@ -316,6 +324,33 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
+)
+from vibey.application.runners.services.interfaces.clock_interface import (
+    ClockInterface as RunnerClockInterface,
+)
+from vibey.application.runners.services.interfaces.control_inbox_interface import (
+    ControlInboxInterface as RunnerControlInboxInterface,
+)
+from vibey.application.runners.services.interfaces.logger_interface import (
+    LoggerInterface as RunnerLoggerInterface,
+)
+from vibey.application.runners.services.interfaces.run_control_interface import (
+    RunControlInterface as RunnerRunControlInterface,
+)
+from vibey.application.runners.services.interfaces.run_state_store_interface import (
+    RunStateStoreInterface as RunnerRunStateStoreInterface,
+)
+from vibey.application.runners.services.interfaces.session_lock_interface import (
+    SessionLockInterface as RunnerSessionLockInterface,
+)
+from vibey.application.runners.services.interfaces.sleeper_interface import (
+    SleeperInterface as RunnerSleeperInterface,
+)
+from vibey.application.runners.services.interfaces.state_bus_interface import (
+    StateBusInterface as RunnerStateBusInterface,
+)
+from vibey.application.runners.services.interfaces.stream_ui_interface import (
+    StreamUiInterface as RunnerStreamUiInterface,
 )
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
@@ -559,6 +594,15 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=RunnerClockInterface, build=FakeClock),
+    FakeRegistration(port=RunnerControlInboxInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerLoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=RunnerRunControlInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerRunStateStoreInterface, build=InMemoryRunStateStore),
+    FakeRegistration(port=RunnerSessionLockInterface, build=InMemorySessionLock),
+    FakeRegistration(port=RunnerSleeperInterface, build=FakeSleeper),
+    FakeRegistration(port=RunnerStateBusInterface, build=InMemoryStateBus),
+    FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -1344,13 +1388,4 @@ PENDING: Mapping[str, str] = {
     "qwenloop.RunStoreInterface": "fakes-tenant-qwen-1",
     "qwenloop.ToolExecutorInterface": "fakes-tenant-qwen-1",
     "qwenloop.TurnDispatcherInterface": "fakes-tenant-qwen-1",
-    "runners.ClockInterface": "fakes-tenant-common",
-    "runners.ControlInboxInterface": "fakes-tenant-common",
-    "runners.LoggerInterface": "fakes-tenant-common",
-    "runners.RunControlInterface": "fakes-tenant-common",
-    "runners.RunStateStoreInterface": "fakes-tenant-common",
-    "runners.SessionLockInterface": "fakes-tenant-common",
-    "runners.SleeperInterface": "fakes-tenant-common",
-    "runners.StateBusInterface": "fakes-tenant-common",
-    "runners.StreamUiInterface": "fakes-tenant-common",
 }
