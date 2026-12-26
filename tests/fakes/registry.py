@@ -83,6 +83,7 @@ from tests.fakes.qwenloop import (
     ScriptedInferenceServer,
 )
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.skip_store import InMemorySkipStore
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
@@ -314,6 +315,7 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
     WorkPlanProducerInterface,
 )
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.explorer.services.interfaces.skip_store_interface import SkipStoreInterface
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
@@ -559,6 +561,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -1081,6 +1084,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "explorer.SkipRegistryInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
