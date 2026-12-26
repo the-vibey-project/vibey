@@ -935,7 +935,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_reconcile.py": {
-    "setattr": 38,
+    "setattr": 4,
     "patch": 0,
     "mock": 0
   },
