@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.capacity_interface import CapacityInterface
 
 
@@ -11,9 +11,12 @@ class Capacity(CapacityInterface):
     """``codexloop capacity`` — print plan windows or say they are unavailable."""
 
     @staticmethod
-    def capacity() -> None:
+    def capacity(
+        ctx: typer.Context,
+    ) -> None:
         """Show ChatGPT plan windows when known; say so honestly when not."""
-        windows = Bootstrap.read_capacity_windows()
+        composition = CodexloopComposition.current(ctx)
+        windows = composition.read_capacity_windows()
         if windows is None:
             typer.echo("plan windows unavailable")
             return
