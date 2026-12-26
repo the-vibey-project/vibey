@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 122, the newest 0122 — The ledger segment codec, chunk size, content address and hash walk.
+- **Decision records:** 123, the newest 0125 — Anchoring the ledger chain's head.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

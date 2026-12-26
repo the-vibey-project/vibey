@@ -245,4 +245,5 @@ nav:
           - "0120 — The gates are a declared ladder, run in parallel": architecture/decisions/0120-the-gates-are-a-declared-ladder.md
           - "0121 — pr-af is removed; vibey's own lanes review": architecture/decisions/0121-pr-af-is-removed.md
           - "0122 — The ledger segment codec, chunk rule, content address and hash walk": architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk.md
+          - "0125 — Anchoring the ledger chain's head": architecture/decisions/0125-anchoring-the-ledger-chains-head.md
   - Research paper: paper.md
