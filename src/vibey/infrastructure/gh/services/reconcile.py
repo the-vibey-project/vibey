@@ -15,6 +15,10 @@ from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import 
     ForgeAdapterInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.reconcile_interface import ReconcileInterface
+from vibey.infrastructure.gh.services.interfaces.subprocess_git_runner_interface import (
+    SubprocessGitRunnerInterface,
+)
+from vibey.infrastructure.gh.services.subprocess_git_runner import SubprocessGitRunner
 
 
 class Reconcile(ReconcileInterface):
@@ -139,32 +143,42 @@ class Reconcile(ReconcileInterface):
         )
 
     @staticmethod
-    def _git_at(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    def _git_at(
+        root: Path, *args: str, git: SubprocessGitRunnerInterface | None = None
+    ) -> subprocess.CompletedProcess[str]:
         """Git in a named directory. `merge_forward` does its work in a throwaway
         worktree, and `cwd` rather than `-C` keeps the subcommand in argv[1] where
         every caller -- and every test that drives this by intercepting the command --
         already looks for it."""
-        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+        return (git or SubprocessGitRunner()).run(args, cwd=root)
 
     @staticmethod
-    def _git(cfg: GhConfig, *args: str) -> subprocess.CompletedProcess[str]:
-        return Reconcile._git_at(cfg.root, *args)
+    def _git(
+        cfg: GhConfig, *args: str, git: SubprocessGitRunnerInterface | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        return Reconcile._git_at(cfg.root, *args, git=git)
 
     @staticmethod
-    def unique_commits(cfg: GhConfig, branch: str) -> int:
+    def unique_commits(
+        cfg: GhConfig, branch: str, *, git: SubprocessGitRunnerInterface | None = None
+    ) -> int:
         """Commits on `branch` whose patch is not already on the integration branch.
 
         `git cherry` compares by patch id, so a commit that the rewrite re-created upstream
         under a new SHA is correctly recognised as already present.
         """
-        run = Reconcile._git(cfg, "cherry", f"origin/{cfg.integration_branch}", f"origin/{branch}")
+        run = Reconcile._git(
+            cfg, "cherry", f"origin/{cfg.integration_branch}", f"origin/{branch}", git=git
+        )
         if run.returncode:
             # An unreadable ref is not a licence to guess; report work so it is left alone.
             return 1
         return sum(1 for line in run.stdout.splitlines() if line.startswith("+"))
 
     @staticmethod
-    def is_behind(cfg: GhConfig, branch: str) -> bool:
+    def is_behind(
+        cfg: GhConfig, branch: str, *, git: SubprocessGitRunnerInterface | None = None
+    ) -> bool:
         """Whether the integration tip is missing from this branch."""
         run = Reconcile._git(
             cfg,
@@ -172,11 +186,14 @@ class Reconcile(ReconcileInterface):
             "--is-ancestor",
             f"origin/{cfg.integration_branch}",
             f"origin/{branch}",
+            git=git,
         )
         return run.returncode != 0
 
     @staticmethod
-    def merge_forward(cfg: GhConfig, branch: str) -> tuple[bool, str]:
+    def merge_forward(
+        cfg: GhConfig, branch: str, *, git: SubprocessGitRunnerInterface | None = None
+    ) -> tuple[bool, str]:
         """Merge the integration branch into `branch` locally and publish the result.
 
         GitHub's update-branch endpoint refuses a branch it considers conflicting — which is
@@ -187,8 +204,8 @@ class Reconcile(ReconcileInterface):
         """
         if not Reconcile.rebasable(branch, cfg):
             raise ValueError(f"refusing to merge into protected or unsafe branch {branch!r}")
-        Reconcile._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, branch)
-        before = Reconcile._git(cfg, "rev-parse", f"origin/{branch}").stdout.strip()
+        Reconcile._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, branch, git=git)
+        before = Reconcile._git(cfg, "rev-parse", f"origin/{branch}", git=git).stdout.strip()
         if not before:
             return False, "branch no longer exists"
         # A THROWAWAY WORKTREE, never the operator's own checkout. This runs unattended from
@@ -202,11 +219,11 @@ class Reconcile(ReconcileInterface):
         work = Path(tempfile.mkdtemp(prefix="vibey-gh-merge-forward-"))
         try:
             if Reconcile._git(
-                cfg, "worktree", "add", "--quiet", "--detach", str(work), before
+                cfg, "worktree", "add", "--quiet", "--detach", str(work), before, git=git
             ).returncode:
                 return False, "could not check the branch out"
-            Reconcile._git_at(work, "config", "user.name", "vibey[bot]")
-            Reconcile._git_at(work, "config", "user.email", "adam@matthewsteinberger.com")
+            Reconcile._git_at(work, "config", "user.name", "vibey[bot]", git=git)
+            Reconcile._git_at(work, "config", "user.email", "adam@matthewsteinberger.com", git=git)
             # The whole point of merging here rather than letting GitHub do it: this tree
             # carries the repository's own `.gitattributes`, so a path declared `merge=union`
             # -- the changelog every branch appends to -- resolves instead of conflicting.
@@ -217,14 +234,15 @@ class Reconcile(ReconcileInterface):
                 "-m",
                 f"chore: merge {cfg.integration_branch} into {branch}",
                 f"origin/{cfg.integration_branch}",
+                git=git,
             )
             if merge.returncode:
-                Reconcile._git_at(work, "merge", "--abort")
+                Reconcile._git_at(work, "merge", "--abort", git=git)
                 return False, "merge conflicted; left for ordinary conflict resolution"
-            after = Reconcile._git_at(work, "rev-parse", "HEAD").stdout.strip()
+            after = Reconcile._git_at(work, "rev-parse", "HEAD", git=git).stdout.strip()
             if after == before:
                 return False, "already current"
-            push = Reconcile._git_at(work, "push", "origin", f"HEAD:refs/heads/{branch}")
+            push = Reconcile._git_at(work, "push", "origin", f"HEAD:refs/heads/{branch}", git=git)
             if push.returncode:
                 return False, f"push refused: {push.stderr.strip()}"
             return True, f"merged {cfg.integration_branch} forward as {after[:7]}"
@@ -232,7 +250,7 @@ class Reconcile(ReconcileInterface):
             # Always, including on the early returns above. A worktree left behind keeps its
             # administrative entry in the repository, and the next run refuses to add one at
             # a path Git still believes is registered.
-            Reconcile._git(cfg, "worktree", "remove", "--force", str(work))
+            Reconcile._git(cfg, "worktree", "remove", "--force", str(work), git=git)
             shutil.rmtree(work, ignore_errors=True)
 
     @staticmethod
@@ -282,7 +300,9 @@ class Reconcile(ReconcileInterface):
         return facts
 
     @staticmethod
-    def measure(cfg: GhConfig, facts: BranchFacts) -> BranchFacts:
+    def measure(
+        cfg: GhConfig, facts: BranchFacts, *, git: SubprocessGitRunnerInterface | None = None
+    ) -> BranchFacts:
         """Fill in the patch-identity count for a branch worth measuring.
 
         A fork's ref is not in this repository, so neither Git question can be asked of it.
@@ -297,25 +317,27 @@ class Reconcile(ReconcileInterface):
             number=facts.number,
             branch=facts.branch,
             fork=facts.fork,
-            unique_commits=Reconcile.unique_commits(cfg, facts.branch),
-            behind=Reconcile.is_behind(cfg, facts.branch),
+            unique_commits=Reconcile.unique_commits(cfg, facts.branch, git=git),
+            behind=Reconcile.is_behind(cfg, facts.branch, git=git),
         )
 
     @staticmethod
-    def rebase_branch(cfg: GhConfig, branch: str) -> tuple[bool, str]:
+    def rebase_branch(
+        cfg: GhConfig, branch: str, *, git: SubprocessGitRunnerInterface | None = None
+    ) -> tuple[bool, str]:
         """Replay a branch onto the current integration tip, dropping duplicated commits."""
         if not Reconcile.rebasable(branch, cfg):
             raise ValueError(f"refusing to rebase protected or unsafe branch {branch!r}")
-        Reconcile._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, branch)
-        before = Reconcile._git(cfg, "rev-parse", f"origin/{branch}").stdout.strip()
+        Reconcile._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, branch, git=git)
+        before = Reconcile._git(cfg, "rev-parse", f"origin/{branch}", git=git).stdout.strip()
         if not before:
             return False, "branch no longer exists"
-        if Reconcile._git(cfg, "checkout", "--quiet", "--detach", before).returncode:
+        if Reconcile._git(cfg, "checkout", "--quiet", "--detach", before, git=git).returncode:
             return False, "could not check the branch out"
-        if Reconcile._git(cfg, "rebase", f"origin/{cfg.integration_branch}").returncode:
-            Reconcile._git(cfg, "rebase", "--abort")
+        if Reconcile._git(cfg, "rebase", f"origin/{cfg.integration_branch}", git=git).returncode:
+            Reconcile._git(cfg, "rebase", "--abort", git=git)
             return False, "rebase conflicted; left for ordinary conflict resolution"
-        after = Reconcile._git(cfg, "rev-parse", "HEAD").stdout.strip()
+        after = Reconcile._git(cfg, "rev-parse", "HEAD", git=git).stdout.strip()
         if after == before:
             return False, "already on the current tip"
         push = Reconcile._git(
@@ -324,6 +346,7 @@ class Reconcile(ReconcileInterface):
             f"--force-with-lease=refs/heads/{branch}:{before}",
             "origin",
             f"HEAD:refs/heads/{branch}",
+            git=git,
         )
         if push.returncode:
             return False, f"push refused: {push.stderr.strip()}"
@@ -390,7 +413,11 @@ class Reconcile(ReconcileInterface):
 
     @staticmethod
     def reconcile(
-        cfg: GhConfig, *, dry_run: bool = False, forge: ForgeAdapterInterface | None = None
+        cfg: GhConfig,
+        *,
+        dry_run: bool = False,
+        forge: ForgeAdapterInterface | None = None,
+        git: SubprocessGitRunnerInterface | None = None,
     ) -> list[dict[str, Any]]:
         """Decide and, unless `dry_run`, apply an action for every open pull request."""
         outcomes: list[dict[str, Any]] = []
@@ -398,7 +425,7 @@ class Reconcile(ReconcileInterface):
             return outcomes
         forge = ForgeSelector().resolve(forge, cfg)
         for raw in Reconcile.open_pull_requests(cfg, forge=forge):
-            decision = Reconcile.decide(Reconcile.measure(cfg, raw), cfg)
+            decision = Reconcile.decide(Reconcile.measure(cfg, raw, git=git), cfg)
             outcome: dict[str, Any] = {
                 "pr": decision.number,
                 "branch": decision.branch,
@@ -408,7 +435,7 @@ class Reconcile(ReconcileInterface):
             }
             if not dry_run:
                 if decision.action == Reconcile.REBASE:
-                    changed, detail = Reconcile.rebase_branch(cfg, decision.branch)
+                    changed, detail = Reconcile.rebase_branch(cfg, decision.branch, git=git)
                     outcome["applied"] = changed
                     outcome["detail"] = detail
                 elif decision.action == Reconcile.CLOSE:
@@ -425,7 +452,7 @@ class Reconcile(ReconcileInterface):
                         # server-side at all), and decides that without this repository's merge
                         # drivers. The same merge often succeeds here, so try it rather than
                         # leaving the branch stuck.
-                        applied, detail = Reconcile.merge_forward(cfg, decision.branch)
+                        applied, detail = Reconcile.merge_forward(cfg, decision.branch, git=git)
                     outcome["applied"] = applied
                     outcome["detail"] = detail
                 elif decision.notify:
