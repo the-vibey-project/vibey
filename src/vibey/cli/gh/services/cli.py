@@ -70,6 +70,7 @@ from vibey.infrastructure.gh.services.review_composer import ReviewComposer
 from vibey.infrastructure.gh.services.review_timings import ReviewTimings
 from vibey.infrastructure.gh.services.ruleset_drift import RulesetDrift
 from vibey.infrastructure.gh.services.skip_marker_guard import SkipMarkerGuard
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 from vibey.infrastructure.gh.services.verdict import Verdict
 from vibey.infrastructure.gh.services.versioning import Versioning
@@ -100,7 +101,9 @@ class Cli(CliInterface):
     """`vibey-gh` — the command the hooks and the CI workflows call."""
 
     @staticmethod
-    def _cloud_clutter(cfg: GhConfig, surveyed: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def _cloud_clutter(
+        cfg: GhConfig, surveyed: bool, survey_of: type[TidyReport]
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Sub-doctrine 9.a's cloud clutter classes, named for `check`: merged-and-undeleted
         remote branches (a closed pull request's head among them, once its work landed),
         draft releases, orphan tags. Returns `(clutter, unsurveyable)` — the second is why
@@ -122,9 +125,7 @@ class Cli(CliInterface):
         """
         if not surveyed or not cfg.tidy.enabled:
             return (), ()
-        from vibey.infrastructure.gh.services.tidy_report import TidyReport
-
-        report = TidyReport.survey(cfg, local=False, refresh=False)
+        report = survey_of.survey(cfg, local=False, refresh=False)
         clutter = tuple(
             f"{label}: {', '.join(items)}"
             for label, items in (
@@ -173,7 +174,9 @@ class Cli(CliInterface):
         # `--quiet` prints nothing, so two forge round trips are worth paying for only when
         # they can still move the exit code — which is exactly when `[tidy] fail_check` is on.
         clutter, unsurveyable = Cli._cloud_clutter(
-            cfg, surveyed=args.ci and (not args.quiet or cfg.tidy.fail_check)
+            cfg,
+            surveyed=args.ci and (not args.quiet or cfg.tidy.fail_check),
+            survey_of=args.services.tidy_report,
         )
         clutter_ok = not clutter or not cfg.tidy.fail_check
         # Same reasoning for the settings audit: a `--quiet` run is worth the round trips only
@@ -819,10 +822,9 @@ class Cli(CliInterface):
 
     @staticmethod
     def _tidy(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.tidy_report import TidyReport
 
         cfg = InfrastructureGhConfig.load_config()
-        report = TidyReport.survey(cfg, local=not args.ci)
+        report = args.services.tidy_report.survey(cfg, local=not args.ci)
         for problem in report.problems:
             print(f"vibey-gh tidy: {problem}", file=sys.stderr)
             return 1
@@ -845,7 +847,7 @@ class Cli(CliInterface):
             print("vibey-gh tidy: clean — no technical clutter (9.a)")
             return 0
         if args.apply:
-            for action in TidyReport.apply(cfg, report):
+            for action in args.services.tidy_report.apply(cfg, report):
                 print(f"vibey-gh tidy: {action}")
             # Drafts and orphan tags remain: reported above, removed only by a human.
             return 0

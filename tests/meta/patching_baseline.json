@@ -934,11 +934,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_tidy.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_tracking_issue.py": {
     "setattr": 1,
     "patch": 0,

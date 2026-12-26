@@ -24,8 +24,9 @@ class TidyReportInterface(Protocol):
         """Cloud-and-clone technical cleanliness, the doctrine's bar."""
         ...
 
-    @staticmethod
+    @classmethod
     def survey(
+        cls,
         cfg: GhConfig,
         local: bool = ...,
         refresh: bool = ...,

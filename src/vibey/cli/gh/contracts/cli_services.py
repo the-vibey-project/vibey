@@ -25,6 +25,7 @@ from vibey.infrastructure.gh.services.reconcile import Reconcile
 from vibey.infrastructure.gh.services.release_result import ReleaseResult
 from vibey.infrastructure.gh.services.sovereign import Sovereign
 from vibey.infrastructure.gh.services.superseded_report import SupersededReport
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 from vibey.infrastructure.gh.services.verdict import Verdict
 
 
@@ -45,6 +46,7 @@ class CliServices:
     promote: type[Promote] = Promote
     conversation: type[Conversation] = Conversation
     diff: type[Diff] = Diff
+    tidy_report: type[TidyReport] = TidyReport
     surfaces: type[Surfaces] = Surfaces
     release_result: type[ReleaseResult] = ReleaseResult
     # None reads the process's own standard input.

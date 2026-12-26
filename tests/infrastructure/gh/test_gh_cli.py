@@ -126,7 +126,9 @@ def test_check_says_when_pin_version_cannot_pin_without_failing_for_it(repo, cap
     Cli.main(["install"])
     Cli.main(["check", "--ci", "--apply"])
     capsys.readouterr()
-    args = argparse.Namespace(ci=True, quiet=False, commits=None, apply=False)
+    args = argparse.Namespace(
+        ci=True, quiet=False, commits=None, apply=False, services=CliServices()
+    )
     assert Cli._check(args, resolver=_Resolved(FLOATING)) == 0
     assert f"  notice: {FLOATING.notice}\n" in capsys.readouterr().err
 
@@ -136,7 +138,9 @@ def test_check_reports_drift_against_the_pin_it_resolved(repo, capsys):
     Cli.main(["install"])
     Cli.main(["check", "--ci", "--apply"])
     capsys.readouterr()
-    args = argparse.Namespace(ci=True, quiet=False, commits=None, apply=False)
+    args = argparse.Namespace(
+        ci=True, quiet=False, commits=None, apply=False, services=CliServices()
+    )
     assert Cli._check(args, resolver=_Resolved(FallbackPin("1.0.0"))) == 1
     err = capsys.readouterr().err
     assert ".github/workflows/merge-train.yml is out of date" in err
