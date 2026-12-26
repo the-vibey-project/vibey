@@ -20,6 +20,7 @@ from uuid import UUID
 
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
 from vibey.application.engine.services.interfaces.engine_health_service_interface import (
     EngineHealthServiceInterface,
 )
@@ -29,6 +30,7 @@ from vibey.application.engine.services.interfaces.engine_selector_interface impo
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
+from vibey.domain.engine.models.adapter_exclusion import AdapterExclusion
 from vibey.domain.engine.models.available import Available
 from vibey.domain.engine.models.candidate import Candidate
 from vibey.domain.engine.models.circuit_state import CircuitState
@@ -36,6 +38,7 @@ from vibey.domain.engine.models.dispatch_load import DispatchLoad
 from vibey.domain.engine.models.dispatched_selection import DispatchedSelection
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.engine_runtime import EngineRuntime
+from vibey.domain.engine.models.exclusion_reason import ExclusionReason
 from vibey.domain.engine.models.job_requirement import JobRequirement
 from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
 from vibey.domain.engine.models.selection import Selection
@@ -131,13 +134,26 @@ class EngineSelector(EngineSelectorInterface):
         Returns (engine_id, Selection with updated cursor state).
         Raises NoEligibleEngine if no engines meet requirements.
         """
-        candidates = await self._candidates(project_id, requirement, allow_list, affinity_engine)
+        return await self.select_from(
+            await self.weighted_candidates(
+                project_id,
+                requirement,
+                allow_list=allow_list,
+                cost_aware=cost_aware,
+                affinity_engine=affinity_engine,
+            )
+        )
+
+    async def select_from(self, weighted: WeightedCandidates) -> tuple[EngineId, Selection]:
+        """SWRR over `weighted`'s candidates, sovereign tier first, then the cursor update:
+        `select_engine`'s second half (ADR-0005). No candidate raises `NoEligibleEngine`."""
+        self._require_candidates(weighted)
         # Sovereign before paid (sub-doctrine 8.a, ADR-0038): SWRR runs within the
         # most-preferred tier that can win a round. This replaced a hard-coded
         # "qwenloop only when nothing paid is eligible" filter -- the standby rule
         # ADR-0015 recorded as an open tension with 8.a.
-        selection = Rotation.select(Rotation.preferred_tier(candidates))
-        await self._commit(project_id, selection)
+        selection = Rotation.select(Rotation.preferred_tier(weighted.candidates))
+        await self._commit(weighted.project_id, selection)
         return selection.engine_id, selection
 
     async def select_dispatched(
@@ -157,8 +173,11 @@ class EngineSelector(EngineSelectorInterface):
         `SlotHeld` when the plan is to hold the job for a local slot -- before any cursor
         moves -- and `NoEligibleEngine` as `select_engine` does.
         """
-        candidates = await self._candidates(project_id, requirement, allow_list, affinity_engine)
-        plan = self._dispatcher.plan(candidates, policy, load)
+        weighted = await self.weighted_candidates(
+            project_id, requirement, allow_list=allow_list, affinity_engine=affinity_engine
+        )
+        self._require_candidates(weighted)
+        plan = self._dispatcher.plan(weighted.candidates, policy, load)
         if isinstance(plan, SlotHold):
             raise SlotHeld(plan)
         selection = Rotation.select(plan.candidates)
@@ -180,14 +199,72 @@ class EngineSelector(EngineSelectorInterface):
         )
         await self._cursor_repository.update_many(project_id, updated_cursors)
 
-    async def _candidates(
+    @staticmethod
+    def _require_candidates(weighted: WeightedCandidates) -> None:
+        if weighted.candidates:
+            return
+        why = weighted.rejections
+        raise NoEligibleEngine(
+            f"No engines meet requirements for project {weighted.project_id}"
+            + (f" ({'; '.join(why)})" if why else " (no engine has a health record)")
+        )
+
+    @staticmethod
+    def _exclusion(
+        record: EngineHealthRecord,
+        descriptor: EngineDescriptor,
+        *,
+        state: CircuitState | None,
+        auth_valid: bool,
+        requirement: JobRequirement,
+    ) -> AdapterExclusion | None:
+        """The first `Rotation.eligible` rule this row fails, in that order, or None.
+
+        An open circuit is named with its capacity state and never a time, so a credits
+        refusal cannot grow a deadline here (non-negotiable 2). A circuit state a newer
+        vibey wrote reads as open: this selector cannot tell whether it admits a run.
+        """
+        engine = descriptor.engine_id.value
+        if not record.installed:
+            return AdapterExclusion(engine, ExclusionReason.NOT_INSTALLED)
+        if not record.conformance_ok:
+            return AdapterExclusion(engine, ExclusionReason.CONFORMANCE_FAILED)
+        if not auth_valid:
+            return AdapterExclusion(engine, ExclusionReason.AUTHENTICATION_STALE)
+        if state is None or state is CircuitState.OPEN:
+            return AdapterExclusion(
+                engine,
+                ExclusionReason.CIRCUIT_OPEN,
+                capacity_state=record.capacity_state,
+                detail=f"unrecognized circuit state {record.circuit}" if state is None else "",
+            )
+        if descriptor.engine_id in requirement.excluded:
+            return AdapterExclusion(engine, ExclusionReason.EXCLUDED_BY_JOB)
+        missing = requirement.capabilities - descriptor.capabilities
+        if missing:
+            names = ", ".join(sorted(capability.value for capability in missing))
+            return AdapterExclusion(
+                engine, ExclusionReason.MISSING_CAPABILITY, detail=f"missing {names}"
+            )
+        return None
+
+    async def weighted_candidates(
         self,
         project_id: UUID,
         requirement: JobRequirement,
-        allow_list: frozenset[EngineId] | None,
-        affinity_engine: EngineId | None,
-    ) -> list[Candidate]:
-        """One SWRR candidate per eligible engine. Raises NoEligibleEngine when none is."""
+        allow_list: frozenset[EngineId] | None = None,
+        cost_aware: bool = False,
+        affinity_engine: EngineId | None = None,
+    ) -> WeightedCandidates:
+        """Every eligible engine as an SWRR candidate, and why each other pool engine is not.
+
+        `select_engine`'s first half (ADR-0046 §2). It never raises `NoEligibleEngine`: no
+        candidate is an answer, and `select_from` turns it into one. The pool is
+        `allow_list`, or every health row when it is None. A pool engine with no health row,
+        or one `Rotation.eligible` refuses, gets one `AdapterExclusion` naming the first rule
+        it fails. A row or pool member this worker has no descriptor for is skipped: this
+        worker could never run it.
+        """
         # Get health records
         health_records = await self._health_service.list_for_project(project_id)
 
@@ -195,6 +272,7 @@ class EngineSelector(EngineSelectorInterface):
         now = datetime.now(UTC)
         runtimes = []
         unreadable: list[EngineId] = []
+        exclusions: list[AdapterExclusion] = []
         for record in health_records:
             # A health row a newer vibey wrote for an engine this one does not know
             # (vibey#287; #281's `claudeloop-local` is the first) is not a candidate:
@@ -206,15 +284,26 @@ class EngineSelector(EngineSelectorInterface):
             if descriptor is None:
                 continue
             state = self._circuit_state(record, now=now)
-            if state is None:
-                unreadable.append(engine_id)
-                continue
 
             # Check auth TTL
             auth_valid = (
                 record.auth_ok_at is not None
                 and (now - record.auth_ok_at) < EngineSelector.AUTH_TTL
             )
+
+            if allow_list is None or engine_id in allow_list:
+                exclusion = self._exclusion(
+                    record,
+                    descriptor,
+                    state=state,
+                    auth_valid=auth_valid,
+                    requirement=requirement,
+                )
+                if exclusion is not None:
+                    exclusions.append(exclusion)
+            if state is None:
+                unreadable.append(engine_id)
+                continue
 
             circuit = Circuit(
                 state=state,
@@ -235,6 +324,15 @@ class EngineSelector(EngineSelectorInterface):
                 )
             )
 
+        known = {runtime.engine_id for runtime in runtimes} | set(unreadable)
+        rowless = sorted((allow_list or frozenset()) - known, key=lambda engine: engine.value)
+        exclusions.extend(
+            AdapterExclusion(engine.value, ExclusionReason.NO_HEALTH_ROW)
+            for engine in rowless
+            if engine in self._descriptors
+        )
+        ordered = tuple(sorted(exclusions, key=lambda exclusion: exclusion.engine_id))
+
         # Filter to eligible engines
         eligible_runtimes = Rotation.eligible(
             runtimes, requirement=requirement, allow_list=allow_list
@@ -244,16 +342,8 @@ class EngineSelector(EngineSelectorInterface):
                 Rotation.rejections(runtimes, requirement=requirement, allow_list=allow_list)
             )
             why += [f"{engine.value}: its circuit state could not be read" for engine in unreadable]
-            known = {runtime.engine_id for runtime in runtimes} | set(unreadable)
-            if allow_list is not None:
-                why += [
-                    f"{engine.value}: no health record for this project yet"
-                    for engine in sorted(allow_list - known, key=lambda e: e.value)
-                ]
-            raise NoEligibleEngine(
-                f"No engines meet requirements for project {project_id}"
-                + (f" ({'; '.join(why)})" if why else " (no engine has a health record)")
-            )
+            why += [f"{engine.value}: no health record for this project yet" for engine in rowless]
+            return WeightedCandidates(project_id, (), ordered, tuple(why))
 
         # Get rotation cursors. A cursor a newer vibey keeps for an engine this one
         # does not know (vibey#287) is left out, so it neither counts toward "every
@@ -300,4 +390,4 @@ class EngineSelector(EngineSelectorInterface):
                     tier=runtime.descriptor.tier,
                 )
             )
-        return candidates
+        return WeightedCandidates(project_id, tuple(candidates), ordered)
