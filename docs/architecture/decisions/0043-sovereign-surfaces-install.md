@@ -1,6 +1,6 @@
 # 0043 — Sovereign operational surfaces deploy into the Kubernetes cluster with reconciled health
 
-**Status:** proposed · **Date:** 2026-09-22 · **Cites:** sub-doctrine 8.b, ADR-0016, ADR-0025, ADR-0042 ·
+**Status:** accepted — sub-doctrine 8.b, which it cites, is ratified · **Date:** 2026-09-22 · **Cites:** sub-doctrine 8.b, ADR-0016, ADR-0025, ADR-0042 ·
 **Related:** ADR-0002, ADR-0015, ADR-0018, ADR-0027, ADR-0037, ADR-0038 ·
 **Evidence:** live-tested Garage SigV4, Kannel sendsms, Synapse homeserver init, Loki filesystem mode, Wazuh indexer; Helm chart `deploy/helm/vibey`
 

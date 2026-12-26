@@ -1,6 +1,6 @@
 # 0046 — Standing authority to act unattended is bounded by a gate a human defined, never by the agent's own judgement
 
-**Status:** proposed · **Date:** 2026-09-22 · **Cites:** sub-doctrines 12.b, 12.c, 12.d which this record implements, and 10.f · **Related:** ADR-0020, ADR-0028, ADR-0039, ADR-0045 · **Evidence:** the QwenStorm run of 2026-09-22–23, in which fifteen lanes finished `completed` and none was publishable; the repairs and refusals are in `docs/plans/qwenstorm-3.0.0/tools/lane-repair.py` and the run log in `progress.log`
+**Status:** accepted — sub-doctrines 12.b, 12.c, 12.d and 10.f, which it cites, are ratified · **Date:** 2026-09-22 · **Cites:** sub-doctrines 12.b, 12.c, 12.d which this record implements, and 10.f · **Related:** ADR-0020, ADR-0028, ADR-0039, ADR-0045 · **Evidence:** the QwenStorm run of 2026-09-22–23, in which fifteen lanes finished `completed` and none was publishable; the repairs and refusals are in `docs/plans/qwenstorm-3.0.0/tools/lane-repair.py` and the run log in `progress.log`
 
 **Owes:** nothing new as conduct — 12.d is the conduct and is ratified separately (ADR-0020:
 the record argues, the canon states). It owes the advertised ADR count in `CLAUDE.md`,
