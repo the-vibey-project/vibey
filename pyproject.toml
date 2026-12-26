@@ -446,7 +446,7 @@ mypy_path = ""
 [tool.vibey.layout]
 root = "src/vibey"
 layers = ["domain", "application", "infrastructure", "cli", "tui", "capabilities", "jsonrpc", "mcp", "bootstrap"]
-contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills"]
+contexts = ["engine", "claudeloop", "codexloop", "qwenloop", "runners", "gh", "bootstrap", "skills", "explorer"]
 shell_folders = ["models", "contracts"]
 behaviour_folders = ["services", "repositories", "controllers"]
 interface_folder = "interfaces"
@@ -472,6 +472,7 @@ gh = ["runners"]
 bootstrap = ["gh"]
 runners = []
 skills = []
+explorer = ["engine", "bootstrap"]
 
 # Imports the composition-root contract tolerates today, each a context reaching the package-root
 # facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching

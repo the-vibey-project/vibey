@@ -27,3 +27,18 @@ class FakeClock:
         if instant.utcoffset() is None:
             raise ValueError("a clock reads instants with a timezone")
         return instant
+
+
+class FakeMonotonicClock:
+    """A monotonic clock a test moves by hand; `sleep` records and advances it."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds

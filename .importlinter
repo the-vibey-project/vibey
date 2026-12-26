@@ -99,6 +99,7 @@ forbidden_modules =
     vibey.*.claudeloop
     vibey.*.codexloop
     vibey.*.qwenloop
+    vibey.*.explorer
 ignore_imports =
     vibey.*.engine.** -> vibey.domain.engine.models.vibey_version
 
@@ -116,6 +117,7 @@ forbidden_modules =
     vibey.*.gh
     vibey.*.bootstrap
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.claudeloop.** -> vibey.domain.engine.models.vibey_version
 
@@ -133,6 +135,7 @@ forbidden_modules =
     vibey.*.gh
     vibey.*.bootstrap
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.codexloop.** -> vibey.domain.engine.models.vibey_version
 
@@ -150,6 +153,7 @@ forbidden_modules =
     vibey.*.gh
     vibey.*.bootstrap
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.qwenloop.** -> vibey.domain.engine.models.vibey_version
 
@@ -168,6 +172,7 @@ forbidden_modules =
     vibey.*.gh
     vibey.*.bootstrap
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.runners.** -> vibey.domain.engine.models.vibey_version
 
@@ -185,6 +190,7 @@ forbidden_modules =
     vibey.*.qwenloop
     vibey.*.bootstrap
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.gh.** -> vibey.domain.engine.models.vibey_version
 
@@ -202,6 +208,7 @@ forbidden_modules =
     vibey.*.qwenloop
     vibey.*.runners
     vibey.*.skills
+    vibey.*.explorer
 ignore_imports =
     vibey.*.bootstrap.** -> vibey.domain.engine.models.vibey_version
 
@@ -220,8 +227,26 @@ forbidden_modules =
     vibey.*.runners
     vibey.*.gh
     vibey.*.bootstrap
+    vibey.*.explorer
 ignore_imports =
     vibey.*.skills.** -> vibey.domain.engine.models.vibey_version
+
+[importlinter:contract:context-explorer]
+name = explorer imports another context only along a declared edge
+type = forbidden
+unmatched_ignore_imports_alerting = none
+allow_indirect_imports = true
+source_modules =
+    vibey.*.explorer
+forbidden_modules =
+    vibey.*.claudeloop
+    vibey.*.codexloop
+    vibey.*.qwenloop
+    vibey.*.runners
+    vibey.*.gh
+    vibey.*.skills
+ignore_imports =
+    vibey.*.explorer.** -> vibey.domain.engine.models.vibey_version
 
 # An interface declares a seam and never imports the code that consumes it (ADR-0016, ADR-0117):
 # its siblings in services/, repositories/ and controllers/ are forbidden to it. It may import
