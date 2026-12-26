@@ -382,6 +382,7 @@ include = [
     "tests/**/*.py",
     "scripts/**/*.py",
     "docs/plans/qwenstorm-3.0.0/tools/**/*.py",
+    "packaging/single-file/*.py",
 ]
 
 [tool.ruff.lint]
@@ -438,6 +439,13 @@ mypy_path = "docs/plans/qwenstorm-3.0.0/tools"
 name = "scripts"
 paths = ["scripts"]
 mypy_path = ""
+
+# The single-file executable's entry script (ADR-0019 step 2). `mypy_path` because the
+# directory's name is not a Python identifier.
+[[tool.vibey.static_gates]]
+name = "single-file"
+paths = ["packaging/single-file"]
+mypy_path = "packaging/single-file"
 
 # The one tree's declared shape (ADR-0115, ADR-0118, ADR-0119). `scripts/source_shape.py` and
 # `tests/meta/test_source_shape.py` read it; a new layer, context or folder is a change to this
