@@ -425,22 +425,22 @@ async def test_email_is_accepted(email: EmailPortInterface) -> None:
     to = "ops@example.org"
     if not isinstance(email, InMemoryEmail):
         (to,) = RealSurface(os.environ).require("email", "to")
-    await email.send_email(to, "vibey contract", "body")
+    assert await email.send_email(to, "vibey contract", "body") is None
 
 
 async def test_sms_is_accepted(sms: SmsPortInterface) -> None:
     to = "+15550100"
     if not isinstance(sms, InMemorySms):
         (to,) = RealSurface(os.environ).require("sms", "to")
-    await sms.send_sms(to, "vibey contract")
+    assert await sms.send_sms(to, "vibey contract") is None
 
 
 async def test_message_is_accepted(messaging: MessagingPortInterface) -> None:
     room = "!room:test"
     if not isinstance(messaging, InMemoryMessaging):
         (room,) = RealSurface(os.environ).require("messaging", "room_id")
-    await messaging.send_message(room, "vibey contract")
+    assert await messaging.send_message(room, "vibey contract") is None
 
 
 async def test_audit_event_is_accepted(siem: SiemPortInterface) -> None:
-    await siem.send_event("vibey-contract", {"contract": _name()})
+    assert await siem.send_event("vibey-contract", {"contract": _name()}) is None
