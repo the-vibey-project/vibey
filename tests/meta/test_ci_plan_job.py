@@ -171,6 +171,8 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "gates",
         "chart",
         "cluster-smoke",
+        "installer-smoke-arch",
+        "installer-smoke-macos",
         # The nightly's two (SP1-B Task 4, tests/meta/test_ci_nightly.py): `lint` reads `tier`
         # on a schedule only, and `nightly-report` runs on a schedule only.
         "lint",

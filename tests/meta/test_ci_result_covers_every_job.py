@@ -123,6 +123,8 @@ GATED_BY_LINT = {
     "image",
     "image-arm64",
     "cluster-smoke",
+    "installer-smoke-arch",
+    "installer-smoke-macos",
 }
 # `plan` is neither: it has no `needs` at all (it must never wait on, or be cut by, another
 # job) and it gates nothing itself: the jobs read its outputs (SP1-B). tests/meta/test_ci_plan_job.py
