@@ -293,6 +293,8 @@ summary with its assumptions beside it."""
             EventKind.LANE_CAPACITY_CHANGED,
             # An iteration's distance to done and which way it moved: the operator's own work.
             EventKind.TRAJECTORY_RECORDED,
+            # Where the operator found a piece of work and what it offers to pay.
+            EventKind.PROJECT_SOURCE_RECORDED,
         }
     )
 
