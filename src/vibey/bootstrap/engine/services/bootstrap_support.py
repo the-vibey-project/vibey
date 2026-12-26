@@ -43,6 +43,7 @@ from vibey.application.engine.services.deploy_acceptance_handler import DeployAc
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_plan_handler import DeployPlanHandler
 from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
 from vibey.application.engine.services.deploy_review_routing_handler import (
     DeployReviewRoutingHandler,
@@ -1148,6 +1149,16 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
+            ),
+            "deploy.plan": DeployPlanHandler(
+                # A plan may run in any deployment phase, so it records in the job's own.
+                ledgers={
+                    Phase.DEPLOY_DESIGN: deploy_design_ledger,
+                    Phase.DEPLOY_EXECUTE: deploy_execute_ledger,
+                    Phase.DEPLOY_REVIEW: resources.deploy_review_ledger,
+                },
+                cloud_client=azure,
+                spec_provider=deploy_state.load_spec,
             ),
             "deploy.demo": DeployReviewDemoHandler(
                 ledger=resources.deploy_review_ledger,

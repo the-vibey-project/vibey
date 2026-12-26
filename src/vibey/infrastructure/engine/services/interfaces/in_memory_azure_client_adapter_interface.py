@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
     from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
     from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
+    from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 
 
 @runtime_checkable
@@ -20,3 +21,5 @@ class InMemoryAzureClientAdapterInterface(Protocol):
     async def get_resource_status(self, scope: Any, resource_id: str) -> AzureResourceStatus: ...
 
     async def delete_resource(self, scope: Any, resource_id: str, consent: Any) -> None: ...
+
+    async def preview_plan(self, spec: Any) -> tuple[NormalizedResourceChange, ...]: ...

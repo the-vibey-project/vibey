@@ -124,6 +124,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -979,6 +982,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
     ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(
+        port=CloudPlanPreviewPortInterface,
+        build=FaultyCloudClient,
+        note="delegates to InMemoryAzureClientAdapter.preview_plan",
+    ),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
@@ -1129,6 +1137,9 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.DeployDesignHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployExecuteHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployInterviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeployPlanHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanEvaluatorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanReportInterface": ExemptReason.VALUE_CONTRACT,
     "engine.DeployReviewDemoHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewRoutingHandlerInterface": ExemptReason.CLASS_CONTRACT,
