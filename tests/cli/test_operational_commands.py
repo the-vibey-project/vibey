@@ -2834,7 +2834,11 @@ async def test_recorded_spend_is_visible_to_the_budget_brake(tmp_path: Path) -> 
     async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("brake", tmp_path, max_cycles=1, config={})
         record = Main._build_spend_recorder(
-            resources.ledger, project.project_id, project.cycle, Phase.DESIGN
+            resources.ledger,
+            project.project_id,
+            project.cycle,
+            Phase.DESIGN,
+            engine_id=EngineId.CLAUDELOOP,
         )
         await record(2, 0.6916597)
 
