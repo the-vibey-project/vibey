@@ -14,26 +14,37 @@ from __future__ import annotations
 import os
 import subprocess
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from types import MappingProxyType
+from typing import cast
 from urllib.parse import urlsplit
 
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
+from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
+from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import ForgeReaderInterface
 from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import (
     ForgeSelectorInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+    GitHubPipelinesInterface,
+)
+from vibey.infrastructure.gh.services.not_supported import NotSupported
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 
@@ -84,6 +95,71 @@ class ForgeSelector(ForgeSelectorInterface):
         if cfg is not None:
             return self.select(cfg)
         return self.current()
+
+    def automation(
+        self, cfg: GhConfig | None = None, *, retry: GhRetryInterface | None = None
+    ) -> ForgeAdapterInterface:
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.select(replace(cfg, platform=self._automation_platform(cfg)))
+        if retry is not None and isinstance(adapter, GitHubForge):
+            transport = replace(cast(GhTransport, adapter.transport), retry=retry)
+            return replace(adapter, transport=transport)
+        return adapter
+
+    def pipelines(
+        self, cfg: GhConfig | None = None, *, repository: str | None = None
+    ) -> GitHubPipelinesInterface:
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.automation(cfg)
+        if not isinstance(adapter, GitHubForge):
+            kind = ForgeKind(self._automation_platform(cfg).kind)
+            raise ValueError(  # noqa: TRY004 - a configuration this command cannot serve
+                NotSupported(kind, "reading workflow runs", "GitHub Actions only").problem
+            )
+        if repository is None:
+            repository, problem = adapter.repository_name()
+            if problem:
+                raise RuntimeError(problem)
+        return GitHubPipelines(adapter.transport, repository, adapter.root)
+
+    @staticmethod
+    def _automation_platform(cfg: GhConfig) -> PlatformConfig:
+        """`cfg.platform` when the file declared a forge (or a caller built one naming a
+        forge other than the default), else GitHub."""
+        platform = cfg.platform
+        if platform.declared or platform.kind != PlatformConfig.kind:
+            return platform
+        return replace(platform, kind=ForgeKind.GITHUB.value)
+
+    def snapshot_reader(
+        self, cfg: GhConfig, *, forge: str, repository: str, per_page: int
+    ) -> ForgeReaderInterface:
+        """The snapshot reader for `forge`: GitHub's own, or one over that forge's adapter.
+
+        The platform table is used only when it names the same forge; another forge starts from
+        that forge's own defaults, so a GitHub host in the file is never handed to a Forgejo
+        reader, nor the other way round.
+        """
+        platform = self._platform_for(cfg, forge)
+        adapter = self.select(replace(cfg, platform=replace(platform, repository=repository)))
+        if isinstance(adapter, GitHubForge):
+            return GithubForgeReader(adapter.transport, repository, per_page=per_page)
+        return ForgeAdapterReader(
+            forge=forge, repository=repository, adapter=adapter, per_page=per_page
+        )
+
+    def repository_for(self, cfg: GhConfig, forge: str) -> tuple[str, str]:
+        """The repository `forge-snapshot` reads when `--repo` names none, and a problem.
+
+        GitHub is asked for its own; another forge must be told, in `[platform] repository`.
+        """
+        if forge != ForgeKind.GITHUB.value:
+            return cfg.platform.repository, ""
+        return self.select(replace(cfg, platform=self._platform_for(cfg, forge))).repository_name()
+
+    @staticmethod
+    def _platform_for(cfg: GhConfig, forge: str) -> PlatformConfig:
+        return cfg.platform if cfg.platform.kind == forge else PlatformConfig(kind=forge)
 
     @staticmethod
     def _github(cfg: GhConfig) -> ForgeAdapterInterface:

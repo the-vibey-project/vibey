@@ -21,20 +21,22 @@ it the default (sub-doctrine 12.d).
 
 from __future__ import annotations
 
-import json
-import subprocess
 from dataclasses import dataclass
 from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.verdict_interface import VerdictInterface
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
 from vibey.infrastructure.gh.services.reconcile import Reconcile
 from vibey.infrastructure.gh.services.versioning import Versioning
 
-type PullRequest = dict[str, Any]  # Any: gh JSON, as `_gh_json` says; `judge` checks each field
+type PullRequest = dict[str, Any]  # Any: a forge's facts; `judge` checks each field
 
 
 @dataclass
@@ -70,59 +72,42 @@ class Verdict(VerdictInterface):
         return self.reason is None
 
     @staticmethod
-    def _gh_json(*args: str) -> Any:
-        """Parsed JSON from `gh`. Any, not object: the shape differs per subcommand and the
-        callers below index into it."""
-        r = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
-        if r.returncode:
-            raise RuntimeError(f"gh {' '.join(args)}: {r.stderr.strip()}")
-        return json.loads(r.stdout or "null")
-
-    @staticmethod
-    def _gh(*args: str) -> tuple[bool, str]:
-        """Run `gh` and report whether it worked. Never raises: these are courtesy actions
-        around a merge decision that has already been made, and failing to apply a label is
-        not a reason to abandon the train."""
-        r = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
-        return r.returncode == 0, (r.stdout or "") + (r.stderr or "")
-
-    @staticmethod
-    def hold_for_review(verdict: Verdict, cfg: GhConfig, label: str = NEEDS_REVIEW_LABEL) -> None:
+    def hold_for_review(
+        verdict: Verdict,
+        cfg: GhConfig,
+        label: str = NEEDS_REVIEW_LABEL,
+        *,
+        forge: ForgeAdapterInterface | None = None,
+    ) -> None:
         """Label a held pull request and mention the owner, once.
 
         Once is the important part. Repeating the mention every week would train the owner to
         ignore it, which is the opposite of the point, so an existing notification is detected
-        before another is posted.
+        before another is posted. Every answer here is ignored: these are courtesies around a
+        merge decision already made, and a failed label is no reason to abandon the train.
         """
-        number = str(verdict.number)
+        forge = ForgeSelector().resolve(forge, cfg)
+        number = verdict.number
         if label:
-            ok, _ = Verdict._gh("pr", "edit", number, "--add-label", label)
+            ok, _ = forge.add_label(number, label)
             if not ok:
                 # The usual reason is that the label does not exist yet in this repository.
-                Verdict._gh(
-                    "label",
-                    "create",
+                forge.create_label(
                     label,
-                    "--color",
-                    "D93F0B",
-                    "--description",
-                    "Outside contribution awaiting the code owner",
+                    colour="D93F0B",
+                    description="Outside contribution awaiting the code owner",
+                    update_existing=False,
                 )
-                Verdict._gh("pr", "edit", number, "--add-label", label)
+                forge.add_label(number, label)
 
         owner = cfg.owner
         if not owner:
             return
-        ok, existing = Verdict._gh(
-            "pr", "view", number, "--json", "comments", "-q", ".comments[].body"
-        )
-        if ok and Verdict._NOTIFIED_MARKER in existing:
+        bodies, problem = forge.change_request_comment_bodies(number)
+        if not problem and any(Verdict._NOTIFIED_MARKER in body for body in bodies):
             return
-        Verdict._gh(
-            "pr",
-            "comment",
+        forge.comment_on_change_request(
             number,
-            "--body",
             # Built from the verdict's own reason, so the owner is told the actual cause: an
             # untrusted author and a trusted author's external-repair label are different
             # things, and naming the wrong one sends the owner looking in the wrong place.
@@ -269,60 +254,44 @@ class Verdict(VerdictInterface):
             return f"it carries the {PrAutomation.EXTERNAL_REPAIR_LABEL} label (outside code under a trusted account)"
         return ""
 
-    _PR_FIELDS = (
-        "number,title,state,isDraft,mergeable,mergeStateStatus,reviewDecision,"
-        "statusCheckRollup,author,labels,headRefOid,headRefName,baseRefName,isCrossRepository,"
-        # body: so the caller can see whether the squash commit will carry the Made-With
-        # trailer, and supply one when it will not. A bot's pull request body never has it.
-        "body,"
-        # changedFiles: GitHub's own count, against which the protected-paths listing is
-        # checked for truncation.
-        "changedFiles"
-    )
-
     @staticmethod
-    def pull_request(number: int, cfg: GhConfig | None = None) -> PullRequest:
-        pr: PullRequest = Verdict._gh_json("pr", "view", str(number), "--json", Verdict._PR_FIELDS)
-        Verdict._include_exact_head_gate(pr)
+    def pull_request(
+        number: int,
+        cfg: GhConfig | None = None,
+        *,
+        forge: ForgeAdapterInterface | None = None,
+    ) -> PullRequest:
+        forge = ForgeSelector().resolve(forge, cfg)
+        facts, problem = forge.change_request_facts(number)
+        if problem or facts is None:
+            raise RuntimeError(problem or f"the forge answered nothing for #{number}")
+        Verdict._include_exact_head_gate(facts, forge)
         if cfg is not None and cfg.protected_paths:
-            Verdict._include_changed_paths(pr)
-        return pr
+            Verdict._include_changed_paths(facts, forge)
+        return facts
 
     @staticmethod
-    def _include_changed_paths(pr: PullRequest) -> None:
+    def _include_changed_paths(pr: PullRequest, forge: ForgeAdapterInterface) -> None:
         """Every path the pull request changes, for `[merge_train] protected_paths`.
 
-        Paginated REST, because `pr view --json files` is one GraphQL page of at most 100. Left
-        absent when the listing fails or cannot be read, and `judge` then refuses the merge
-        rather than assuming the files it never saw were clean.
+        The forge lists every page of them. Left absent when the listing fails or cannot be
+        read, and `judge` then refuses the merge rather than assuming the files it never saw
+        were clean.
 
         A module-level function, beside the `_include_exact_head_gate` it mirrors: this module
         is the merge train's functions and has not yet converged on classes (vibey ADR-0016,
         tenants converge module by module), and the decision itself lives in
         `ProtectedPathsGuard`, behind its interface.
         """
-        run = subprocess.run(
-            [
-                "gh",
-                "api",
-                "--paginate",
-                f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/files?per_page=100",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if run.returncode:
+        listing, problem = forge.changed_paths(int(pr["number"]))
+        if problem or listing is None:
             return
-        try:
-            paths, listed = Verdict._PROTECTED_PATHS.parse_listing(run.stdout)
-        except (TypeError, ValueError):
-            return
+        paths, listed = listing
         pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] = list(paths)
         pr[ProtectedPathsGuard.LISTED_FILES_KEY] = listed
 
     @staticmethod
-    def _include_exact_head_gate(pr: PullRequest) -> None:
+    def _include_exact_head_gate(pr: PullRequest, forge: ForgeAdapterInterface) -> None:
         """GitHub may omit a freshly API-created check from a PR rollup for a few seconds.
 
         The checks are already durable on the exact commit. Reading that authoritative endpoint
@@ -336,37 +305,27 @@ class Verdict(VerdictInterface):
         sha = str(pr.get("headRefOid") or "")
         if not sha:
             return
-        repository = Verdict._gh_json("repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
-        response = Verdict._gh_json("api", f"repos/{repository}/commits/{sha}/check-runs")
-        for item in response.get("check_runs", []):
-            name = item.get("name")
-            if (
-                name in Verdict.GATES
-                and item.get("status") == "completed"
-                and item.get("conclusion") == "success"
-            ):
-                rollup.append({"name": name, "status": "COMPLETED", "conclusion": "SUCCESS"})
+        checks, problem = forge.get_check_results(sha)
+        if problem:
+            raise RuntimeError(problem)
+        for check in checks:
+            if check.name in Verdict.GATES and check.conclusion == "success":
+                rollup.append({"name": check.name, "status": "COMPLETED", "conclusion": "SUCCESS"})
 
     @staticmethod
-    def open_pull_requests(cfg: GhConfig, number: int | None = None) -> list[PullRequest]:
+    def open_pull_requests(
+        cfg: GhConfig,
+        number: int | None = None,
+        *,
+        forge: ForgeAdapterInterface | None = None,
+    ) -> list[PullRequest]:
+        forge = ForgeSelector().resolve(forge, cfg)
         if number is not None:
-            return [Verdict.pull_request(number, cfg)]
-        numbers = Verdict._gh_json(
-            "pr",
-            "list",
-            "--base",
-            cfg.integration_branch,
-            "--state",
-            "open",
-            "--json",
-            "number",
-            "--jq",
-            "sort_by(.number)",
-        )
-        out: list[PullRequest] = []
-        for entry in numbers or []:
-            out.append(Verdict.pull_request(int(entry["number"]), cfg))
-        return out
+            return [Verdict.pull_request(number, cfg, forge=forge)]
+        numbers, problem = forge.open_change_request_numbers(base=cfg.integration_branch)
+        if problem:
+            raise RuntimeError(problem)
+        return [Verdict.pull_request(n, cfg, forge=forge) for n in numbers]
 
     @staticmethod
     def method_for(pr: PullRequest, cfg: GhConfig, default: str = "squash") -> str:
@@ -380,13 +339,9 @@ class Verdict(VerdictInterface):
         )
 
     @staticmethod
-    def delete_head_branch(pr: PullRequest) -> bool:
+    def delete_head_branch(pr: PullRequest, *, forge: ForgeAdapterInterface | None = None) -> bool:
         """Best-effort deletion after a successful merge; never called for permanent refs."""
-        repository = Verdict._gh_json("repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
-        head = str(pr["headRefName"])
-        ok, _ = Verdict._gh(
-            "api", f"repos/{repository}/git/refs/heads/{head}", "--method", "DELETE"
-        )
+        ok, _ = ForgeSelector().resolve(forge).delete_branch(str(pr["headRefName"]))
         return ok
 
     @staticmethod
@@ -395,15 +350,17 @@ class Verdict(VerdictInterface):
         method: str = "squash",
         squash_body: str | None = None,
         admin_fallback: bool = False,
+        *,
+        forge: ForgeAdapterInterface | None = None,
     ) -> tuple[bool, bool, str]:
         """(merged, bypassed, error). A plain merge, and by default nothing else: it is refused
         while a ruleset's approving-review requirement is unmet, and that refusal is the gate
         working. Only with `admin_fallback` -- the `--admin-fallback` flag a person passes for
         one run, never a configuration default, because the train runs unattended in CI and in
-        the storm tools (ADR-0053, sub-doctrine 12.d) -- is it retried with `--admin`, which
-        succeeds only if the token really carries the admin role.
+        the storm tools (ADR-0053, sub-doctrine 12.d) -- is it retried bypassing the rules,
+        which succeeds only if the token really carries the admin role.
 
-        `error` is the failing attempt's stderr, "" on success. It used to be discarded, and
+        `error` is the failing attempt's own words, "" on success. It used to be discarded, and
         every failure surfaced as "the ruleset refused it" — which sent a real token-scope
         problem on a live repository into an hour of ruleset archaeology, because the one
         string that named the actual cause was captured and thrown away.
@@ -414,44 +371,47 @@ class Verdict(VerdictInterface):
         rejects the very commit the train just created — observed as a promotion blocked by
         five trailer-less dependabot commits it could do nothing about.
         """
-        # Never ask GitHub to delete the head branch. In particular, the promotion PR's head
+        # Never ask the forge to delete the head branch. In particular, the promotion PR's head
         # is `develop`; deleting it after a develop -> main merge would destroy a permanent
         # branch even though the merge itself was correct.
-        base = ["gh", "pr", "merge", str(number), f"--{method}"]
-        if squash_body is not None and method == "squash":
-            base += ["--body", squash_body]
-        first = subprocess.run(base, capture_output=True, text=True, check=False)
-        if first.returncode == 0:
-            merged, error = Verdict._confirm_merged(number)
+        forge = ForgeSelector().resolve(forge)
+        body = squash_body if method == "squash" else None
+        ok, first = forge.merge_change_request(number, method=method, commit_body=body)
+        if ok:
+            merged, error = Verdict._confirm_merged(number, forge)
             return merged, False, error
         if not admin_fallback:
-            detail = (first.stderr or first.stdout).strip() or "GitHub refused the merge"
-            return False, False, " ".join(detail.split())[:300]
-        second = subprocess.run(base + ["--admin"], capture_output=True, text=True, check=False)
-        if second.returncode == 0:
-            merged, error = Verdict._confirm_merged(number)
+            return False, False, Verdict._one_line(first)
+        ok, second = forge.merge_change_request(
+            number, method=method, commit_body=body, bypass_rules=True
+        )
+        if ok:
+            merged, error = Verdict._confirm_merged(number, forge)
             return merged, True, error
-        detail = (second.stderr or second.stdout or first.stderr or first.stdout).strip()
-        return False, True, " ".join(detail.split())[:300]
+        return False, True, Verdict._one_line(second or first)
 
     @staticmethod
-    def _confirm_merged(number: int) -> tuple[bool, str]:
-        """(merged, error) as GitHub reports the pull request now, never as an exit code says.
+    def _one_line(detail: str) -> str:
+        return " ".join((detail.strip() or "the forge refused the merge").split())[:300]
+
+    @staticmethod
+    def _confirm_merged(number: int, forge: ForgeAdapterInterface) -> tuple[bool, str]:
+        """(merged, error) as the forge reports the pull request now, never as an exit code says.
 
         `gh pr merge` exits 0 when it only ENABLED AUTO-MERGE, which it does when auto-merge is
         allowed and a requirement -- the approving review -- is still unmet. Read as merged, the
         train then deleted the head branch, and GitHub closed the pull request: #1295 and #1298
         on 2026-10-01, both while the run printed "merged 1" (12.e). Only MERGED is a merge; an
-        OPEN pull request is queued and left exactly as it is, branch included, so GitHub can
+        OPEN pull request is queued and left exactly as it is, branch included, so the forge can
         merge it itself once the requirement is met.
         """
-        ok, out = Verdict._gh("pr", "view", str(number), "--json", "state", "--jq", ".state")
-        state = out.strip()
-        if not ok or not state:
-            return False, f"could not confirm #{number} merged: {' '.join(out.split())[:200]}"
+        facts, problem = forge.change_request_facts(number)
+        state = str((facts or {}).get("state") or "")
+        if problem or not state:
+            return False, f"could not confirm #{number} merged: {' '.join(problem.split())[:200]}"
         if state == "MERGED":
             return True, ""
         return False, (
-            f"GitHub did not merge #{number}: it is {state}, so the merge was only queued "
+            f"the forge did not merge #{number}: it is {state}, so the merge was only queued "
             "(auto-merge enabled) and waits on the base branch's requirements"
         )

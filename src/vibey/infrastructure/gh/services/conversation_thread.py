@@ -4,9 +4,12 @@ from __future__ import annotations
 from typing import Any, cast
 from urllib.parse import urlparse
 
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.interfaces.conversation_thread_interface import (
     ConversationThreadInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
 )
 
 
@@ -18,8 +21,9 @@ class ConversationThread(ConversationThreadInterface):
     disagree about what kind of thread they are looking at or which comment a mention is.
     """
 
-    def __init__(self, subject: dict[str, Any]) -> None:
+    def __init__(self, subject: dict[str, Any], forge: ForgeAdapterInterface | None = None) -> None:
         self._subject = subject
+        self._forge = forge
 
     @property
     def number(self) -> int:
@@ -27,7 +31,10 @@ class ConversationThread(ConversationThreadInterface):
 
     @property
     def is_pull_request(self) -> bool:
-        """Read from the thread's own URL: `.../pull/N` for a pull request, else an issue.
+        """The adapter's `isPullRequest` flag, else read from the thread's own URL.
+
+        The flag is the answer on every forge. The URL rule, `.../pull/N` for a pull request,
+        remains for a subject built without it.
 
         `gh issue view` serves a pull request as readily as an issue and has no field that
         names the difference. `isPullRequest`, which this was once read from, is not one of
@@ -35,6 +42,9 @@ class ConversationThread(ConversationThreadInterface):
         requested, never present, and every thread read as an issue: no trusted request on
         a pull request was ever allowed to change a file. The URL is the field that says.
         """
+        flag = self._subject.get("isPullRequest")
+        if isinstance(flag, bool):
+            return flag
         path = urlparse(str(self._subject.get("url") or "")).path
         segments = [part for part in path.split("/") if part]
         return len(segments) >= 2 and segments[-2] == "pull"
@@ -69,16 +79,19 @@ class ConversationThread(ConversationThreadInterface):
 
     def _review_comment(self, wanted: str) -> dict[str, Any]:
         """A review comment by number, confirmed to belong to this pull request."""
-        endpoint = f"repos/{GithubState.repository()}/pulls/comments/{wanted}"
-        try:
-            found = GithubState.gh_json("api", endpoint)
-        except RuntimeError as exc:
+        forge = ForgeSelector().resolve(self._forge)
+        found: dict[str, Any] | None = None
+        name, problem = forge.repository_name()
+        if not problem:
+            found, problem = forge.for_repository(name).review_comment(self.number, wanted)
+        if problem:
             raise RuntimeError(
-                f"comment {wanted} is neither on #{self.number} nor a review comment on it: {exc}"
-            ) from exc
+                f"comment {wanted} is neither on #{self.number} nor a review comment on it: "
+                f"{problem}"
+            )
         # The endpoint is repository-wide, so a review comment from any other pull request
         # resolves too. Answering it here would put one thread's request on another.
-        pull = str(found.get("pull_request_url") or "") if isinstance(found, dict) else ""
+        pull = str((found or {}).get("pull_request_url") or "")
         if pull.rstrip("/").rsplit("/", 1)[-1] != str(self.number):
             raise RuntimeError(f"review comment {wanted} is not on pull request #{self.number}")
         return cast(dict[str, Any], found)

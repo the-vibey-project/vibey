@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.outcome_table import OutcomeTable
 from vibey.infrastructure.gh.services.outcome_vocabulary import OutcomeVocabulary
 from vibey.infrastructure.gh.services.review_outcome import ReviewOutcome
@@ -73,6 +74,12 @@ class _Forge:
             raise listed
         return {"artifacts": listed}
 
+    def survey(self, args: Sequence[str], **_: Any) -> tuple[Any, str]:
+        try:
+            return self.json(args), ""
+        except (RuntimeError, ValueError) as error:
+            return [], str(error)
+
     def run(self, args: Sequence[str], **_: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(list(args))
         run_id, name = int(args[2]), args[args.index("--name") + 1]
@@ -95,7 +102,11 @@ def _run(run_id: int, status: str = "completed", conclusion: str | None = "failu
 
 
 def _reader(forge: _Forge, repository: str = "owner/repo") -> ReviewOutcomeReader:
-    return ReviewOutcomeReader(repository, transport=forge, clock=lambda: 1_790_000_000.0)
+    return ReviewOutcomeReader(
+        repository,
+        pipelines=GitHubPipelines(forge, repository),
+        clock=lambda: 1_790_000_000.0,
+    )
 
 
 def test_the_vocabulary_is_closed_and_describes_every_code():
@@ -346,7 +357,9 @@ def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
     class _Reader(ReviewOutcomeReader):
         def __init__(self, repository: str = "", *, workflow: str = "pr-review.yml") -> None:
             built.append((repository, workflow))
-            super().__init__(repository, workflow=workflow, transport=forge)
+            super().__init__(
+                repository, workflow=workflow, pipelines=GitHubPipelines(forge, repository)
+            )
 
     monkeypatch.setattr(
         "vibey.infrastructure.gh.services.review_outcome_reader.ReviewOutcomeReader", _Reader
@@ -393,8 +406,7 @@ def test_the_seams_are_satisfied():
     assert isinstance(table.runs[0], RunRecordInterface)
 
 
-def test_the_real_transport_is_the_default(monkeypatch):
-    from vibey.infrastructure.gh.services.gh_transport import GhTransport
-
-    reader = ReviewOutcomeReader()
-    assert isinstance(reader._gh, GhTransport)  # the default seam
+def test_the_default_reads_through_the_github_adapter(monkeypatch):
+    monkeypatch.setenv("GH_REPO", "o/r")
+    reader = ReviewOutcomeReader("o/r")
+    assert reader._pipelines.repository == "o/r"  # the default seam

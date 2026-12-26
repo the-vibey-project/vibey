@@ -9,6 +9,7 @@ import pytest
 
 from vibey.infrastructure.gh.services.delivery_source_reader import DeliverySourceReader
 from vibey.infrastructure.gh.services.delivery_source_snapshot import DeliverySourceSnapshot
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.interfaces.delivery_source_reader_interface import (
     DeliverySourceReaderInterface,
 )
@@ -35,6 +36,10 @@ class Transport:
         )
 
 
+def _forge(transport: Transport) -> GitHubForge:
+    return GitHubForge(root=Path("."), repository="owner/repo", transport=transport)
+
+
 def _git_runner(args, cwd):
     del cwd
     if args[0] == "log":
@@ -54,7 +59,7 @@ def test_source_reader_collects_explicit_github_and_git_history() -> None:
             {"number": 3, "state": "OPEN", "mergedAt": None, "labels": [{"name": "size/S"}]},
         ],
     )
-    reader = DeliverySourceReader(transport=transport, git_run=_git_runner)
+    reader = DeliverySourceReader(forge=_forge(transport), git_run=_git_runner)
     snapshot = reader.read("owner/repo", root=Path("."), limit=25)
     assert isinstance(reader, DeliverySourceReaderInterface)
     assert isinstance(snapshot, DeliverySourceSnapshotInterface)
@@ -77,7 +82,7 @@ def test_source_reader_preserves_forge_and_git_failures() -> None:
         del cwd
         return subprocess.CompletedProcess(args, 1, "", "git unavailable")
 
-    snapshot = DeliverySourceReader(transport=transport, git_run=failed_git).read(
+    snapshot = DeliverySourceReader(forge=_forge(transport), git_run=failed_git).read(
         "owner/repo", root=Path(".")
     )
     assert snapshot.issues == () and snapshot.pull_requests == ()
@@ -88,15 +93,18 @@ def test_source_reader_preserves_forge_and_git_failures() -> None:
     assert snapshot.source_revision == "unknown"
 
 
-def test_source_reader_rejects_invalid_limit_and_tolerates_non_lists() -> None:
+def test_source_reader_rejects_invalid_limit_and_reports_non_lists() -> None:
     with pytest.raises(ValueError, match="positive"):
-        DeliverySourceReader().read("owner/repo", root=Path("."), limit=0)
+        DeliverySourceReader(forge=_forge(Transport([]))).read(
+            "owner/repo", root=Path("."), limit=0
+        )
     reader = DeliverySourceReader(
-        transport=Transport({"not": "a list"}, pr_value={"not": "a list"}),
+        forge=_forge(Transport({"not": "a list"}, pr_value={"not": "a list"})),
         git_run=_git_runner,
     )
     snapshot = reader.read("owner/repo", root=Path("."))
     assert snapshot.issues == () and snapshot.pull_requests == ()
+    assert any("other than a list" in problem for problem in snapshot.problems)
 
 
 def test_snapshot_fingerprint_changes_with_history() -> None:
@@ -107,7 +115,7 @@ def test_snapshot_fingerprint_changes_with_history() -> None:
 
 
 def test_source_reader_default_git_adapter_preserves_unavailable_history(tmp_path: Path) -> None:
-    snapshot = DeliverySourceReader(transport=Transport([], pr_value=[])).read(
+    snapshot = DeliverySourceReader(forge=_forge(Transport([], pr_value=[]))).read(
         "owner/repo", root=tmp_path
     )
     assert snapshot.source_revision == "unknown"

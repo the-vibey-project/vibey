@@ -16,10 +16,12 @@ from typing import Any
 import pytest
 
 from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.tracking_issue_interface import (
     TrackingIssueInterface,
 )
+from vibey.infrastructure.gh.services.paginated_json import PaginatedJson
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
 REPO = "o/r"
@@ -40,9 +42,20 @@ class FakeForge:
     # --- the transport surface ------------------------------------------------------
 
     def run(self, args: Sequence[str], *, cwd=None, stdin=None) -> subprocess.CompletedProcess:
-        self.calls.append(tuple(args))
+        if "--method" not in args:
+            self.calls.append(tuple(args))
         if self.fail and self.fail in " ".join(args):
             return subprocess.CompletedProcess(list(args), 1, "", "HTTP 502")
+        if tuple(args[:2]) == ("issue", "comment"):
+            body = args[args.index("--body") + 1]
+            self.comments.setdefault(int(args[2]), []).append({"body": body})
+            return subprocess.CompletedProcess(list(args), 0, "", "")
+        if "--method" in args:
+            try:
+                answer = self.json(args, stdin=stdin)
+            except RuntimeError as error:
+                return subprocess.CompletedProcess(list(args), 1, "", str(error))
+            return subprocess.CompletedProcess(list(args), 0, json.dumps(answer), "")
         path = next(a for a in args if a.startswith("repos/"))
         if path in self.extra:
             return subprocess.CompletedProcess(list(args), 0, self.extra[path], "")
@@ -79,12 +92,19 @@ class FakeForge:
     def probe(self, *a, **k):  # pragma: no cover - interface completeness only
         raise AssertionError("not used")
 
-    def survey(self, *a, **k):  # pragma: no cover - interface completeness only
-        raise AssertionError("not used")
+    def survey(self, args: Sequence[str], *, cwd=None, stdin=None) -> tuple[Any, str]:
+        try:
+            return self.json(args, cwd=cwd, stdin=stdin), ""
+        except RuntimeError as error:
+            return [], str(error)
+
+
+def github(forge: FakeForge) -> GitHubForge:
+    return GitHubForge(root=".", repository=REPO, transport=forge)
 
 
 def tracker(forge: FakeForge) -> TrackingIssue:
-    return TrackingIssue(transport=forge, repository=lambda: REPO)
+    return TrackingIssue(forge=github(forge))
 
 
 def test_the_fake_is_a_transport_and_the_tracker_honours_its_interface():
@@ -169,9 +189,9 @@ def test_a_listing_the_forge_refused_raises_rather_than_opening_a_duplicate():
 
 def test_a_paginated_listing_that_is_not_an_array_is_refused():
     with pytest.raises(TypeError, match="JSON array"):
-        TrackingIssue.decode_pages('{"jobs": []}')
-    assert TrackingIssue.decode_pages(' [ {"a": 1}, 2 ]\n[{"b": 2}] ') == [{"a": 1}, {"b": 2}]
-    assert TrackingIssue.decode_pages("") == []
+        PaginatedJson.decode('{"jobs": []}')
+    assert PaginatedJson.decode(' [ {"a": 1}, 2 ]\n[{"b": 2}] ') == [{"a": 1}, {"b": 2}]
+    assert PaginatedJson.decode("") == []
 
 
 # ---------------------------------------------------------------------------- command
@@ -180,7 +200,7 @@ def test_a_paginated_listing_that_is_not_an_array_is_refused():
 def test_the_cli_raises_and_resolves_through_the_class(monkeypatch, capsys):
     forge = FakeForge()
     monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.tracking_issue.GhTransport", lambda: forge
+        "vibey.infrastructure.gh.services.forge_selector.GhTransport", lambda **_: forge
     )
     monkeypatch.setenv("GH_REPO", REPO)
     assert (

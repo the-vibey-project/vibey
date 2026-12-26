@@ -1,11 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-import json
-import subprocess
-
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.promotion_interface import PromotionInterface
 from vibey.infrastructure.gh.services.interfaces.promotion_pull_request_interface import (
     PromotionPullRequestInterface,
@@ -13,11 +14,12 @@ from vibey.infrastructure.gh.services.interfaces.promotion_pull_request_interfac
 
 
 class PromotionPullRequest(PromotionPullRequestInterface):
-    """Implements `PromotionPullRequestInterface` with `gh`, against the repository at
-    `cfg.root` — the same directory every other `gh` call in this module resolves from."""
+    """Implements `PromotionPullRequestInterface` through the forge adapter for the
+    repository at `cfg.root`."""
 
-    def __init__(self, cfg: GhConfig) -> None:
+    def __init__(self, cfg: GhConfig, forge: ForgeAdapterInterface | None = None) -> None:
         self._cfg = cfg
+        self._forge = forge
 
     def title(self, version: str) -> str:
         return f"chore(release): {version}"
@@ -81,45 +83,17 @@ class PromotionPullRequest(PromotionPullRequestInterface):
         return match.group(1) if match else None
 
     def read(self, number: int) -> tuple[str, str]:
-        # Its own call, never a wider `pr list`: the list answers "is there one", and
+        # Its own call, never a wider listing: the listing answers "is there one", and
         # folding the words into it would make every caller of that question pay for them.
-        run = self._gh("pr", "view", str(number), "--json", "title,body")
-        if run.returncode:
-            raise RuntimeError(self._detail(run, "gh pr view"))
-        try:
-            data = json.loads(run.stdout or "null")
-        except json.JSONDecodeError:
-            data = None
-        if isinstance(data, dict):
-            return str(data.get("title") or ""), str(data.get("body") or "")
-        raise RuntimeError(f"gh pr view {number} did not return a title and body")
+        text, problem = self._adapter().change_request_text(number)
+        if text is None:
+            raise RuntimeError(problem)
+        return text
 
     def write(self, number: int, title: str, body: str) -> None:
-        from vibey.infrastructure.gh.services.promote import Promote
-
-        edit = self._gh("pr", "edit", str(number), "--title", title, "--body", body)
-        if edit.returncode == 0:
-            return
-        detail = self._detail(edit, "gh pr edit")
-        if not Promote._PROJECTS_CLASSIC.search(detail):
-            raise RuntimeError(detail)
-        # `{owner}` and `{repo}` are gh's own placeholders, filled from the repository at
-        # `cfg.root` exactly as `gh pr edit` would have resolved it. `-f` sends the text
-        # as a raw string, so a body that happens to start with `@` is not read as a file.
-        patch = self._gh(
-            "api",
-            f"repos/{{owner}}/{{repo}}/pulls/{number}",
-            "--method",
-            "PATCH",
-            "-f",
-            f"title={title}",
-            "-f",
-            f"body={body}",
-        )
-        if patch.returncode:
-            raise RuntimeError(
-                f"{detail}; the REST fallback failed too — {self._detail(patch, 'gh api')}"
-            )
+        ok, problem = self._adapter().update_change_request(number, title=title, body=body)
+        if not ok:
+            raise RuntimeError(problem)
 
     def refresh(self, number: int, result: PromotionInterface) -> None:
         current: tuple[str, str] | None
@@ -151,17 +125,8 @@ class PromotionPullRequest(PromotionPullRequestInterface):
             moved = f" (opened as {result.previous}, now {result.version})"
         result.say(f"reusing #{number}; refreshed its title and body{moved}")
 
-    def _gh(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["gh", *args], cwd=self._cfg.root, capture_output=True, text=True, check=False
-        )
-
-    @staticmethod
-    def _detail(run: subprocess.CompletedProcess[str], what: str) -> str:
-        # gh names the actual refusal on stderr; hiding it turns a token-scope problem
-        # into guessing, which is the lesson the version-bump push above already records.
-        text = " ".join(((run.stderr or run.stdout) or "").split())[:300]
-        return text or f"{what} exited {run.returncode}"
+    def _adapter(self) -> ForgeAdapterInterface:
+        return ForgeSelector().resolve(self._forge, self._cfg)
 
     @staticmethod
     def _same(current: tuple[str, str], wanted: tuple[str, str]) -> bool:

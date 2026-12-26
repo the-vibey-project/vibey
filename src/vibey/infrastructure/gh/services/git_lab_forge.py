@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import quote
@@ -22,6 +22,9 @@ from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
+from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
 from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
 from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -86,6 +89,30 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
             head for pull in pulls if isinstance(head := pull.get("source_branch"), str)
         )
         return heads, problem
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        rows, problem = self._pages(f"projects/{self._project()}/issues?scope=all", most=limit)
+        return DeliverySources.issues([self._delivery_row(row) for row in rows]), problem
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        path = f"projects/{self._project()}/merge_requests?scope=all&state=all"
+        rows, problem = self._pages(path, most=limit)
+        return DeliverySources.pull_requests([self._delivery_row(row) for row in rows]), problem
+
+    @staticmethod
+    def _delivery_row(row: Mapping[str, Any]) -> dict[str, Any]:
+        """One listed object in the shape the forecast reads: GitLab's states and its plain
+        label names are translated, and its per-project `iid` is the number."""
+        state = str(row.get("state", ""))
+        labels = row.get("labels")
+        return {
+            "number": row.get("iid"),
+            "state": {"opened": "OPEN", "merged": "MERGED"}.get(state, "CLOSED"),
+            "mergedAt": row.get("merged_at"),
+            "labels": [{"name": name} for name in labels] if isinstance(labels, list) else [],
+        }
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         # GitLab: /projects/:id/releases
@@ -626,6 +653,64 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
                 return (), problem
             facts.append(GitLabFacts().issue(raw, notes))
         return tuple(facts), ""
+
+    def open_issue_bodies(self) -> tuple[tuple[dict[str, Any], ...], str]:
+        rows, problem = self._pages(self._open_issue_path())
+        return tuple(
+            {"number": int(row["iid"]), "body": str(row.get("description") or "")} for row in rows
+        ), problem
+
+    def open_issue_summaries(self, *, limit: int) -> tuple[tuple[dict[str, Any], ...], str]:
+        rows, problem = self._pages(self._open_issue_path(), most=limit)
+        return tuple(
+            {
+                "number": int(row["iid"]),
+                "title": str(row.get("title") or ""),
+                "body": str(row.get("description") or ""),
+                "labels": [{"name": str(label)} for label in row.get("labels") or []],
+                "createdAt": str(row.get("created_at") or ""),
+            }
+            for row in rows
+        ), problem
+
+    def _open_issue_path(self) -> str:
+        return f"projects/{self._project()}/issues?state=opened"
+
+    def issue_comment_bodies(self, number: int) -> tuple[tuple[str, ...], str]:
+        path = f"projects/{self._project()}/issues/{number}/notes?sort=asc"
+        notes, problem = self._pages(path)
+        return tuple(str(n.get("body") or "") for n in notes if not n.get("system")), problem
+
+    def create_issue(self, title: str, body: str, labels: Sequence[str]) -> tuple[int | None, str]:
+        payload = {"title": title, "description": body}
+        if labels:
+            payload["labels"] = ",".join(labels)
+        path = f"projects/{self._project()}/issues"
+        value, problem = self.transport.survey([path, "POST", json.dumps(payload)], cwd=self.root)
+        if problem:
+            return None, problem
+        number = value.get("iid") if isinstance(value, dict) else None
+        if not isinstance(number, int):
+            return None, "GitLab did not name the issue it opened"
+        return number, ""
+
+    def update_issue(self, number: int, title: str, body: str) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/issues/{number}"
+        return self._sent(path, "PUT", {"title": title, "description": body})
+
+    def close_issue(self, number: int) -> tuple[bool, str]:
+        path = f"projects/{self._project()}/issues/{number}"
+        return self._sent(path, "PUT", {"state_event": "close"})
+
+    def edit_issue_labels(
+        self, number: int, *, add: Sequence[str], remove: Sequence[str]
+    ) -> tuple[bool, str]:
+        changes = {}
+        if add:
+            changes["add_labels"] = ",".join(add)
+        if remove:
+            changes["remove_labels"] = ",".join(remove)
+        return self._sent(f"projects/{self._project()}/issues/{number}", "PUT", changes)
 
     def review_comment(self, number: int, comment_id: str) -> tuple[dict[str, Any] | None, str]:
         path = f"projects/{self._project()}/merge_requests/{number}/notes/{comment_id}"

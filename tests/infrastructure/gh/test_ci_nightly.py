@@ -16,10 +16,11 @@ import json
 
 import pytest
 
-from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
+from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge, github
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.nightly_verdict import NightlyVerdict
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.interfaces.ci_nightly_interface import CiNightlyInterface
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
@@ -35,7 +36,9 @@ JOBS = f"repos/{REPO}/actions/runs/{RUN}/jobs?per_page=100"
 
 
 def nightly(forge: FakeForge) -> CiNightly:
-    return CiNightly(transport=forge, repository=lambda: REPO)
+    return CiNightly(
+        pipelines=GitHubPipelines(forge, REPO), tracker=TrackingIssue(forge=github(forge))
+    )
 
 
 def green_run(sha: str = TIP, **over: str) -> dict:
@@ -279,7 +282,9 @@ def test_the_run_is_read_for_its_branch_and_commit() -> None:
 
 
 def wire(monkeypatch, forge: FakeForge) -> None:
-    monkeypatch.setattr("vibey.infrastructure.gh.services.ci_nightly.GhTransport", lambda: forge)
+    monkeypatch.setattr(
+        "vibey.infrastructure.gh.services.forge_selector.GhTransport", lambda **_: forge
+    )
     monkeypatch.setenv("GH_REPO", REPO)
 
 

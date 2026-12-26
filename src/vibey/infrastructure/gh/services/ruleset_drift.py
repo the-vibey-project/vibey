@@ -37,7 +37,7 @@ from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import G
 from vibey.infrastructure.gh.services.interfaces.ruleset_drift_interface import (
     RulesetDriftInterface,
 )
-from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
+from vibey.infrastructure.gh.services.paginated_json import PaginatedJson
 
 
 class RulesetDrift(RulesetDriftInterface):
@@ -63,7 +63,7 @@ class RulesetDrift(RulesetDriftInterface):
         # The listing omits every ruleset's rules and bypass actors, so each is re-read.
         return [
             self._transport.json(["api", f"repos/{repository}/rulesets/{item['id']}"])
-            for item in TrackingIssue.decode_pages(run.stdout)
+            for item in PaginatedJson.decode(run.stdout)
         ]
 
     def compare(self, cfg: GhConfig, live: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:

@@ -279,7 +279,7 @@ def test_forgejo_adapter_covers_list_and_mutation_paths():
     assert odd == ((), expected)
     assert _forgejo(ScriptedTransport(([], "down"))).get_reviews(7) == ((), "down")
     assert _forgejo(ScriptedTransport(({}, ""))).get_reviews(7) == ((), "")
-    statuses = [{"context": "CI", "state": "success"}]
+    statuses = [{"context": "CI", "status": "success"}]
     checks = _forgejo(ScriptedTransport((statuses, ""))).get_check_results("abc")
     assert checks == ((CheckResult("CI", "abc", "success"),), "")
     odd = _forgejo(ScriptedTransport(({}, ""))).get_check_results("abc")

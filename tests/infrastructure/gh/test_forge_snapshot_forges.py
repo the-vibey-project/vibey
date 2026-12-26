@@ -25,6 +25,7 @@ from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
+from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 FORGEJO_LISTS = ("issue", "change-request", "release", "label")
 
@@ -189,12 +190,14 @@ def test_the_platform_table_is_used_only_when_it_names_the_forge_asked_for(tmp_p
     (tmp_path / ".vibey-gh.toml").write_text(
         '[platform]\nkind = "github"\nhost = "ghe.example.com"\n'
     )
-    other = Cli._adapter_reader("forgejo", REPO, 100)
+    cfg = InfrastructureGhConfig.load_config()
+    other = ForgeSelector().snapshot_reader(cfg, forge="forgejo", repository=REPO, per_page=100)
     assert other.adapter.transport == ForgejoTransport()
     (tmp_path / ".vibey-gh.toml").write_text(
         '[platform]\nkind = "forgejo"\nhost = "git.example.com"\n'
     )
-    same = Cli._adapter_reader("forgejo", REPO, 100)
+    cfg = InfrastructureGhConfig.load_config()
+    same = ForgeSelector().snapshot_reader(cfg, forge="forgejo", repository=REPO, per_page=100)
     assert same.adapter.transport.host == "git.example.com"
     assert same.repository == REPO and same.forge == "forgejo"
 

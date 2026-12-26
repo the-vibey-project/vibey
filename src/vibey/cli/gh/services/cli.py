@@ -35,9 +35,9 @@ from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.gates_command import GatesCommand
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.impact_command import ImpactCommand
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface import (
@@ -81,9 +81,6 @@ from vibey.infrastructure.gh.services.versioning import Versioning
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.provenance import Provenance
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
-    from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import (
-        ForgeReaderInterface,
-    )
     from vibey.infrastructure.gh.services.interfaces.heartbeat_timer_interface import (
         HeartbeatTimerInterface,
     )
@@ -637,17 +634,18 @@ class Cli(CliInterface):
         try:
             # Every triage call is a read or a label edit, safe to repeat, so a transient forge
             # failure is asked again (`[forge_retry]`) instead of failing the hourly sweep.
-            transport = GhTransport(retry=GhRetry(InfrastructureGhConfig.load_config().forge_retry))
+            cfg = InfrastructureGhConfig.load_config()
+            forge = ForgeSelector().automation(cfg, retry=GhRetry(cfg.forge_retry))
             if args.action == "sweep":
-                items = IssueTriage.triage(transport=transport)
+                items = IssueTriage.triage(forge=forge)
                 print(IssueTriage.summary(items), end="")
             elif args.action in {"bump", "unbump"}:
-                IssueTriage.set_bump(args.issue, args.action == "bump", transport=transport)
+                IssueTriage.set_bump(args.issue, args.action == "bump", forge=forge)
                 print(
                     f"vibey-gh: {'bumped' if args.action == 'bump' else 'unbumped'} issue #{args.issue}"
                 )
             elif args.action == "ensure-labels":
-                IssueTriage.ensure_labels(transport)
+                IssueTriage.ensure_labels(forge)
                 print("vibey-gh: issue triage labels are ready")
             else:  # pragma: no cover
                 raise ValueError(f"unknown action: {args.action}")
@@ -859,10 +857,8 @@ class Cli(CliInterface):
 
         from vibey.infrastructure.gh.models.snapshot_store_error import SnapshotStoreError
         from vibey.infrastructure.gh.repositories.jsonl_snapshot_store import JsonlSnapshotStore
+        from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
         from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
-        from vibey.infrastructure.gh.services.gh_transport import GhTransport
-        from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
-        from vibey.infrastructure.gh.services.github_state import GithubState
         from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
 
         prefix = "vibey-gh forge-snapshot:"
@@ -882,24 +878,20 @@ class Cli(CliInterface):
         # bare `forge-snapshot` does for every caller that never named a forge.
         forge = args.forge or "github"
         try:
-            repository = args.repo or (
-                GithubState.repository()
-                if forge == "github"
-                else InfrastructureGhConfig.load_config().platform.repository
-            )
+            cfg = InfrastructureGhConfig.load_config()
+            repository, problem = (args.repo, "")
             if not repository:
-                raise ValueError("name it with --repo, or with [platform] repository")
+                repository, problem = ForgeSelector().repository_for(cfg, forge)
+            if not repository:
+                raise ValueError(problem or "name it with --repo, or with [platform] repository")
         except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             print(f"{prefix} could not tell which repository to read: {exc}", file=sys.stderr)
             return 1
         out = Path(args.out)
         try:
-            if forge == "github":
-                reader: ForgeReaderInterface = GithubForgeReader(
-                    GhTransport(), repository, per_page=args.per_page
-                )
-            else:
-                reader = Cli._adapter_reader(forge, repository, args.per_page)
+            reader = ForgeSelector().snapshot_reader(
+                cfg, forge=forge, repository=repository, per_page=args.per_page
+            )
             store = JsonlSnapshotStore(out, forge=reader.forge, repository=reader.repository)
             capture = ForgeSnapshot(
                 reader,
@@ -955,29 +947,6 @@ class Cli(CliInterface):
                 f"{prefix} resume with --since {manifest['resume_since']} (or --since {ForgeSnapshot.RESUME})"
             )
         return 0 if manifest["complete"] else 1
-
-    @staticmethod
-    def _adapter_reader(forge: str, repository: str, per_page: int) -> ForgeReaderInterface:
-        """A snapshot reader over the adapter `[platform]` selects for `forge` (#1572).
-
-        The platform table is used only when it names the same forge; another forge starts from
-        that forge's own defaults, so a GitHub host in the file is never handed to a Forgejo reader.
-        Module-level beside `_forge_snapshot`, its only caller.
-        """
-        from dataclasses import replace
-
-        from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
-        from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
-        from vibey.infrastructure.gh.services.platform_config import PlatformConfig
-
-        cfg = InfrastructureGhConfig.load_config()
-        platform = cfg.platform if cfg.platform.kind == forge else PlatformConfig(kind=forge)
-        adapter = ForgeSelector().select(
-            replace(cfg, platform=replace(platform, repository=repository))
-        )
-        return ForgeAdapterReader(
-            forge=forge, repository=repository, adapter=adapter, per_page=per_page
-        )
 
     @staticmethod
     def _forge_state(args: argparse.Namespace) -> int:
@@ -1494,6 +1463,8 @@ class Cli(CliInterface):
     @staticmethod
     def _forecast(args: argparse.Namespace) -> int:
         """Refresh the append-only delivery estimate and its human report."""
+        from dataclasses import replace
+
         from vibey.infrastructure.gh.models.phi_config import PhiConfig
         from vibey.infrastructure.gh.repositories.delivery_estimate_ledger import (
             DeliveryEstimateLedger,
@@ -1501,15 +1472,17 @@ class Cli(CliInterface):
         from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
         from vibey.infrastructure.gh.services.delivery_estimator import DeliveryEstimator
         from vibey.infrastructure.gh.services.delivery_source_reader import DeliverySourceReader
-        from vibey.infrastructure.gh.services.gh_transport import GhTransport
-        from vibey.infrastructure.gh.services.github_state import GithubState
+        from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
         from vibey.infrastructure.gh.services.work_history_calculator import WorkHistoryCalculator
 
         cfg = InfrastructureGhConfig.load_config()
         try:
-            repository = args.repo or cfg.platform.repository or GithubState.repository()
-            host = cfg.platform.host if cfg.platform.host != "github.com" else None
-            source = DeliverySourceReader(transport=GhTransport(host=host)).read(
+            platform = replace(cfg.platform, repository=args.repo or cfg.platform.repository)
+            forge = ForgeSelector().select(replace(cfg, platform=platform))
+            repository, problem = forge.repository_name()
+            if problem:
+                raise ValueError(problem)
+            source = DeliverySourceReader(forge=forge).read(
                 repository, root=cfg.root, limit=args.limit
             )
             history = WorkHistoryCalculator(cfg.estimate.forecast_size_weights).calculate(source)

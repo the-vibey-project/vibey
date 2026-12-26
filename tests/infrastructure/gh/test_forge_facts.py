@@ -122,7 +122,7 @@ def test_forgejo_facts_decide_the_review_and_the_rollup():
     assert facts.check_name("Upper (Push)") == "Upper (Push)"
     done = {
         "context": "CI (pull_request)",
-        "state": "success",
+        "status": "success",
         "created_at": "t1",
         "updated_at": "t2",
         "target_url": "u",
@@ -136,11 +136,11 @@ def test_forgejo_facts_decide_the_review_and_the_rollup():
         "detailsUrl": "u",
     }
     assert facts.rollup_entry(done) == entry
-    pending = facts.rollup_entry({"context": "CI", "state": "pending"})
+    pending = facts.rollup_entry({"context": "CI", "status": "pending"})
     assert pending["status"] == "IN_PROGRESS" and pending["conclusion"] is None
     assert (pending["startedAt"], pending["completedAt"], pending["detailsUrl"]) == ("", "", "")
     conclusions = {
-        state: facts.rollup_entry({"context": "CI", "state": state})["conclusion"]
+        state: facts.rollup_entry({"context": "CI", "status": state})["conclusion"]
         for state in ("failure", "error", "warning", "skipped")
     }
     assert conclusions == {
@@ -149,7 +149,7 @@ def test_forgejo_facts_decide_the_review_and_the_rollup():
         "warning": "NEUTRAL",
         "skipped": None,
     }
-    assert facts.rollup_entry({"context": "CI", "state": "skipped"})["status"] == "COMPLETED"
+    assert facts.rollup_entry({"context": "CI", "status": "skipped"})["status"] == "COMPLETED"
     ada = {"user": {"login": "ada"}, "state": "APPROVED"}
     bo_dismissed = {"user": {"login": "bo"}, "state": "REQUEST_CHANGES", "dismissed": True}
     ada_comment = {"user": {"login": "ada"}, "state": "COMMENT"}
@@ -165,11 +165,11 @@ def test_forgejo_facts_decide_the_review_and_the_rollup():
 
 def test_forgejo_check_result_and_comment():
     facts = ForgejoFacts()
-    assert facts.check_result({"context": "CI (push)", "state": "error"}, "abc") == CheckResult(
+    assert facts.check_result({"context": "CI (push)", "status": "error"}, "abc") == CheckResult(
         "CI", "abc", "failure"
     )
     states = {
-        state: facts.check_result({"context": "CI", "state": state}, "abc").conclusion
+        state: facts.check_result({"context": "CI", "status": state}, "abc").conclusion
         for state in ("success", "warning", "pending")
     }
     assert states == {"success": "success", "warning": "neutral", "pending": ""}
@@ -320,7 +320,7 @@ def test_the_facts_feed_the_unchanged_merge_judge(tmp_path):
         "head": {"ref": "topic", "sha": "abc", "repo_id": 1},
         "base": {"ref": "develop", "repo_id": 1},
     }
-    statuses = [{"context": f"{gate} (pull_request)", "state": "success"} for gate in gates]
+    statuses = [{"context": f"{gate} (pull_request)", "status": "success"} for gate in gates]
     reviews = [{"user": {"login": "bo"}, "state": "APPROVED"}]
     assert Verdict.judge(ForgejoFacts().change_request(pull, statuses, reviews), cfg).ready
     mr = {**MR, "source_project_id": 1, "target_project_id": 1}

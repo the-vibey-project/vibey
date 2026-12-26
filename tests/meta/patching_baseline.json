@@ -779,11 +779,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_conversation.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_corpus.py": {
     "setattr": 1,
     "patch": 0,
@@ -830,7 +825,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh.py": {
-    "setattr": 6,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -840,7 +835,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_internals.py": {
-    "setattr": 9,
+    "setattr": 8,
     "patch": 0,
     "mock": 0
   },
@@ -869,16 +864,7 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_issue_automation.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_issue_triage.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 2
-  },
+  "tests/infrastructure/gh/test_issue_triage.py": {"setattr": 0, "patch": 4, "mock": 0},
   "tests/infrastructure/gh/test_local_authority.py": {
     "setattr": 2,
     "patch": 0,
@@ -925,7 +911,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_protected_paths.py": {
-    "setattr": 5,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
