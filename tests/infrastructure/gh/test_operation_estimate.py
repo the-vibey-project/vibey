@@ -339,7 +339,7 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
-    monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
+    monkeypatch.setattr(FitSupport, "machine_sampler", lambda platform_name="": Machines())
     stub = _StubRunner(models)
     for module in ("ollama_model_sampler", "fit_loop", "operation_estimator"):
         monkeypatch.setattr(f"vibey.infrastructure.gh.services.{module}.OllamaModelSampler", stub)

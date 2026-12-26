@@ -81,6 +81,9 @@ from vibey.infrastructure.gh.services.versioning import Versioning
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.provenance import Provenance
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
+    from vibey.infrastructure.gh.services.interfaces.estimate_probes_interface import (
+        EstimateProbesInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import (
         ForgeReaderInterface,
     )
@@ -1440,10 +1443,13 @@ class Cli(CliInterface):
         return int(getattr(commands, args.slots_action)(args))
 
     @staticmethod
-    def _estimate(args: argparse.Namespace) -> int:
+    def _estimate(
+        args: argparse.Namespace, *, probes: EstimateProbesInterface | None = None
+    ) -> int:
         # Module-level like every other handler in this file: argparse dispatches through
         # `set_defaults(func=...)`. It only resolves configuration and prints; the estimate
         # itself is `OperationEstimator`'s (ADR-0016).
+        from vibey.infrastructure.gh.services.estimate_probes import EstimateProbes
         from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
         from vibey.infrastructure.gh.services.fit_loop import FitLoop
         from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
@@ -1463,13 +1469,21 @@ class Cli(CliInterface):
             args.base_url, fallback=cfg.pr_automation.fallback.base_url
         )
         model = args.model or cfg.estimate.model or cfg.pr_automation.fallback.model
-        # Read, never written: the fit loop's own observations inform the duration.
+        # The fit loop's own observations inform the duration and are never written here;
+        # the hardware series appends its own sample lines to the same journal.
         if args.no_journal:
             journal = None
         elif args.journal:
             journal = Path(args.journal)
         else:
             journal = FitLoop.default_journal()
+        try:
+            measured_by = (probes or EstimateProbes()).build(
+                cfg, stage_names=pipeline.names, journal=journal
+            )
+        except ValueError as exc:
+            print(f"vibey-gh estimate: {exc}", file=sys.stderr)
+            return 2
         estimator = OperationEstimator(
             model,
             base_url=base_url,
@@ -1477,6 +1491,7 @@ class Cli(CliInterface):
             journal=journal,
             pipeline=pipeline,
             evaluator=evaluator,
+            probes=measured_by,
         )
         try:
             result = estimator.estimate(
@@ -2989,13 +3004,15 @@ class Cli(CliInterface):
         es_journal = es.add_mutually_exclusive_group()
         es_journal.add_argument(
             "--journal",
-            help="the fit journal whose observations inform the duration; read, never written"
+            help="the fit journal: its observations inform the duration, and the hardware"
+            " series appends one sample to it"
             " (default: $VIBEY_GH_FIT_JOURNAL, else ~/.local/state/vibey-gh/fit.jsonl)",
         )
         es_journal.add_argument(
             "--no-journal",
             action="store_true",
-            help="read no observations: the duration is unknown",
+            help="no journal: the duration and the hardware series are unknown, and nothing"
+            " is written",
         )
         es.set_defaults(func=Cli._estimate)
 
