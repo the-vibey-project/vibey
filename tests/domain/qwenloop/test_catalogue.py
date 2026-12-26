@@ -188,3 +188,55 @@ def test_the_new_qwen_entries_are_never_claimed_as_loaded() -> None:
         assert set(entry.unverified) == {"llama.cpp", "ollama"}
         assert "not load-tested" in entry.evidence
         assert "opt-in alternative" in entry.evidence
+
+
+# (revision, filename, size, sha256) as the Hugging Face API listed them on 2026-12-26.
+QWEN_GGUF_PINS = {
+    "qwen3.6-27b": (
+        "82d411acf4a06cfb8d9b073a5211bf410bfc29bf",
+        "Qwen3.6-27B-Q4_K_M.gguf",
+        16_817_244_384,
+        "5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0",
+    ),
+    "qwen3.6-35b-a3b": (
+        "a483e9e6cbd595906af30beda3187c2663a1118c",
+        "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+        22_134_528_992,
+        "ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61",
+    ),
+    "qwen3.8-27b": (
+        "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+        "Qwen3.8-27B-UD-Q4_K_M.gguf",
+        16_564_259_744,
+        "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+    ),
+}
+
+
+def test_each_new_qwen_entry_pins_a_gguf_beside_its_ollama_tag() -> None:
+    catalogue = ModelCatalogue()
+    for name, pin in QWEN_GGUF_PINS.items():
+        entry = catalogue.get(name)
+        assert entry.ollama is not None
+        assert entry.gguf is not None
+        assert (
+            entry.gguf.revision,
+            entry.gguf.filename,
+            entry.gguf.size,
+            entry.gguf.sha256,
+        ) == pin
+        assert f"{entry.gguf.repository}@{pin[0][:12]} {pin[1]}" in entry.evidence
+
+
+def test_the_new_qwen_entries_state_what_the_base_models_publish() -> None:
+    catalogue = ModelCatalogue()
+    stated = {
+        name: (entry.total_params_b, entry.active_params_b, entry.context_window)
+        for name, entry in ((name, catalogue.get(name)) for name in NEW_QWEN)
+    }
+
+    assert stated == {
+        "qwen3.6-27b": (27.8, 27.8, 262_144),
+        "qwen3.6-35b-a3b": (36.0, 3.0, 262_144),
+        "qwen3.8-27b": (27.8, 27.8, 262_144),
+    }

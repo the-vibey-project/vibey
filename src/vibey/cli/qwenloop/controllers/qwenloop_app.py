@@ -38,6 +38,7 @@ from vibey.domain.qwenloop.models.backend_choice import BackendChoice
 from vibey.domain.qwenloop.models.effort import Effort
 from vibey.domain.qwenloop.models.hardware import Hardware
 from vibey.domain.qwenloop.models.mcp_limits import McpLimits
+from vibey.domain.qwenloop.models.model_entry import ModelEntry
 from vibey.domain.qwenloop.models.model_profile import ModelProfile
 from vibey.domain.qwenloop.models.qwen_config import QwenConfig
 from vibey.domain.qwenloop.models.run_state import RunState
@@ -47,6 +48,7 @@ from vibey.domain.qwenloop.models.server_info import ServerInfo
 from vibey.domain.qwenloop.models.tool_limits import ToolLimits
 from vibey.domain.qwenloop.models.tool_protocol import ToolProtocol
 from vibey.domain.qwenloop.services.config_support import ConfigSupport
+from vibey.domain.qwenloop.services.model_catalogue import ModelCatalogue
 from vibey.domain.qwenloop.services.model_support import ModelSupport
 from vibey.infrastructure.qwenloop.controllers.llama_cpp_server import LlamaCppServer
 from vibey.infrastructure.qwenloop.controllers.open_ai_compat_server import OpenAICompatServer
@@ -55,6 +57,9 @@ from vibey.infrastructure.qwenloop.controllers.vllm_server import VllmServer
 from vibey.infrastructure.qwenloop.models.capability_refused import CapabilityRefused
 from vibey.infrastructure.qwenloop.models.profiles import Profiles
 from vibey.infrastructure.qwenloop.repositories.file_run_store import FileRunStore
+from vibey.infrastructure.qwenloop.repositories.interfaces.model_cache_interface import (
+    ModelCacheInterface,
+)
 from vibey.infrastructure.qwenloop.repositories.model_cache import ModelCache
 from vibey.infrastructure.qwenloop.services.capability_loader import CapabilityLoader
 from vibey.infrastructure.qwenloop.services.direct_turn_dispatcher import DirectTurnDispatcher
@@ -762,12 +767,114 @@ class QwenloopApp(QwenloopAppInterface):
 
     @staticmethod
     @model_app.command()
-    def verify(profile: str = Profiles.PORTABLE.name) -> None:
-        selected = Profiles.PROFILES[profile]
+    def verify(
+        entry: Annotated[
+            str | None,
+            typer.Argument(help="A catalogue entry, e.g. gpt-oss-20b. Unset: --profile."),
+        ] = None,
+        profile: str = Profiles.PORTABLE.name,
+        backend: str = typer.Option("all", "--backend", help="all, llama.cpp or ollama."),
+    ) -> None:
+        """Prove an installed artifact is the pinned one."""
+        if entry is not None:
+            QwenloopApp._verify_catalogued(entry, backend)
+            return
         try:
-            typer.echo(str(ModelCache().verify(selected)))
+            typer.echo(str(ModelCache().verify(Profiles.PROFILES[profile])))
         except (FileNotFoundError, ValueError) as exc:
             raise typer.BadParameter(str(exc)) from exc
+
+    @staticmethod
+    def _verify_catalogued(entry: str, backend: str) -> None:
+        """Report on the catalogue entry named `entry`; exit 1 when a check failed."""
+        if backend not in ("all", "llama.cpp", "ollama"):
+            raise typer.BadParameter("--backend must be all, llama.cpp or ollama")
+        try:
+            selected = ModelCatalogue().get(entry)
+        except KeyError as exc:
+            raise typer.BadParameter(str(exc.args[0])) from exc
+        lines, ok = QwenloopApp._verify_entry(selected, QwenloopApp._load_config(), backend=backend)
+        for line in lines:
+            typer.echo(line)
+        if not ok:
+            raise typer.Exit(code=1)
+
+    @staticmethod
+    def _verify_entry(
+        entry: ModelEntry,
+        config: QwenConfig,
+        *,
+        backend: str = "all",
+        cache: ModelCacheInterface | None = None,
+        served: Callable[[str], str] | None = None,
+    ) -> tuple[list[str], bool]:
+        """One report line per fact about `entry`'s artifacts, and whether each checked passed.
+
+        An artifact the entry does not pin fails only when its backend was asked for by name.
+        """
+        name = QwenloopApp._identity.name
+        lines: list[str] = []
+        ok = True
+        if backend in ("all", "llama.cpp"):
+            gguf = entry.gguf
+            if gguf is None:
+                lines.append(f"llama.cpp: {entry.name} pins no GGUF")
+                ok = ok and backend != "llama.cpp"
+            else:
+                try:
+                    path = (cache or ModelCache()).verify(gguf)
+                    lines.append(f"llama.cpp: {gguf.name} ok ({path})")
+                except FileNotFoundError:
+                    fix = (
+                        f"{name} model install --profile portable"
+                        if gguf.name == Profiles.PORTABLE.name
+                        else f"none yet: {name} model install installs the portable profile only"
+                    )
+                    lines += [f"llama.cpp: {gguf.name} not installed", f"fix: {fix}"]
+                    ok = False
+                except ValueError as exc:
+                    lines.append(f"llama.cpp: {gguf.name} FAILED: {exc}")
+                    ok = False
+        if backend in ("all", "ollama"):
+            if entry.ollama is None:
+                lines.append(f"ollama: {entry.name} pins no Ollama tag")
+                ok = ok and backend != "ollama"
+            else:
+                tag = entry.ollama.tag
+                check = served or (
+                    lambda wanted: asyncio.run(
+                        QwenloopApp._attach(replace(config, model=wanted)).check()
+                    )
+                )
+                try:
+                    lines.append(f"ollama: {check(tag)} served by {config.endpoint_url}")
+                except RuntimeError as exc:
+                    lines += [f"ollama: {tag} not served: {exc}", f"fix: ollama pull {tag}"]
+                    ok = False
+        lines += [f"{n}: never load-tested for {entry.name} (unverified)" for n in entry.unverified]
+        return lines, ok
+
+    @staticmethod
+    def _doctor_model_lines(
+        choice: BackendChoice, *, cache: ModelCacheInterface | None = None
+    ) -> list[str]:
+        """What a managed server would load, and whether it is on disk. Nothing is hashed."""
+        profile = Profiles.NVIDIA_BF16 if choice.backend is Backend.VLLM else Profiles.PORTABLE
+        lines = [
+            f"backend: {choice.backend.value} ({choice.reason})",
+            f"selected: {profile.name} "
+            f"(the managed {profile.backend.value} server loads its pinned profile)",
+        ]
+        if profile.filename is None:
+            return [
+                *lines,
+                "installed: through vLLM's own Hugging Face cache (doctor does not check it)",
+            ]
+        path = (cache or ModelCache()).installed(profile)
+        if path is None:
+            fix = f"fix: {QwenloopApp._identity.name} model install --profile portable"
+            return [*lines, "installed: no", fix]
+        return [*lines, f"installed: {path}"]
 
     @staticmethod
     @model_app.command()
@@ -809,6 +916,8 @@ class QwenloopApp(QwenloopAppInterface):
         if choice.backend is Backend.OPENAI_COMPAT:
             QwenloopApp._doctor_endpoint(QwenloopApp._attach(config), choice)
             return
+        for line in QwenloopApp._doctor_model_lines(choice):
+            typer.echo(line)
         portable = shutil.which("llama-server") is not None
         nvidia = shutil.which("vllm") is not None
         typer.echo(f"llama-server: {'ok' if portable else 'missing'}")
