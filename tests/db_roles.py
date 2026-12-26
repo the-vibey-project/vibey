@@ -118,11 +118,11 @@ class TestDatabaseRoles:
 
         from vibey.infrastructure.engine.repositories.migrator import Migrator
 
+        await Migrator.apply_migrations(
+            owner_dsn, Migrator.discover_migrations(Path(str(migrations_dir)))
+        )
         owner = await asyncpg.connect(owner_dsn)
         try:
-            await Migrator.apply_migrations(
-                owner, Migrator.discover_migrations(Path(str(migrations_dir)))
-            )
             await self.grant(owner)
         finally:
             await owner.close()

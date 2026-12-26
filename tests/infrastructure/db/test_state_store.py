@@ -118,11 +118,11 @@ async def _seed(conn: asyncpg.Connection) -> UUID:
     return pid
 
 
-async def _wipe(conn: asyncpg.Connection) -> None:
+async def _wipe(conn: asyncpg.Connection, database_url: str) -> None:
     await conn.execute("DROP SCHEMA public CASCADE")
     await conn.execute("CREATE SCHEMA public")
     await Migrator.apply_migrations(
-        conn, Migrator.discover_migrations(BootstrapSupport.migrations_dir())
+        database_url, Migrator.discover_migrations(BootstrapSupport.migrations_dir())
     )
 
 
@@ -153,7 +153,7 @@ async def test_a_snapshot_restored_into_an_empty_database_reads_back_the_same(
     assert isinstance(row["ewma_failure"], Decimal)
 
     async with owner_pool.acquire() as conn:
-        await _wipe(conn)
+        await _wipe(conn, database_url)
     assert await store.is_empty()
     empty = await store.snapshot()
     await store.apply(SnapshotDiffer().diff(empty, before))

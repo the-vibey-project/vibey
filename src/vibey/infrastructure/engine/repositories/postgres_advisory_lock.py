@@ -4,23 +4,29 @@ IntegrationLock implementation that lets multiple workers safely share one
 integration branch.
 
 Session-level advisory locks live on the connection that took them, so a
-held lock pins its pooled connection out of the pool until release. That
-is deliberate: releasing the connection back would silently drop the lock
-the moment another query reused the session. try_acquire never blocks
-(``pg_try_advisory_lock``) -- contention is the caller's cue to defer the
-job, not to wait.
+held lock keeps an autocommit connection of the ORM seam open, on an
+``AsyncExitStack``, until release. That is deliberate: handing it back
+would silently drop the lock the moment another query reused the session,
+and autocommit keeps the holder from sitting "idle in transaction" while a
+worker integrates. try_acquire never blocks (``pg_try_advisory_lock``) --
+contention is the caller's cue to defer the job, not to wait.
 """
 
 from __future__ import annotations
 
 import hashlib
-from typing import Any
+from contextlib import AsyncExitStack
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import BigInteger, func, literal
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.sql import Select, select
 
 from vibey.infrastructure.engine.repositories.interfaces.postgres_advisory_lock_interface import (
     PostgresAdvisoryLockInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
 
 
@@ -32,9 +38,9 @@ class PostgresAdvisoryLock(PostgresAdvisoryLockInterface):
         digest = hashlib.sha256(f"vibey.integrate:{project_id}:{cycle}".encode()).digest()
         return int.from_bytes(digest[:8], "big", signed=True)
 
-    def __init__(self, pool: asyncpg.Pool) -> None:
-        self._pool = pool
-        self._held: dict[tuple[UUID, int], Any] = {}
+    def __init__(self, orm: PostgresOrmInterface) -> None:
+        self._orm = orm
+        self._held: dict[tuple[UUID, int], tuple[AsyncExitStack, AsyncConnection]] = {}
 
     async def try_acquire(self, project_id: UUID, cycle: int) -> bool:
         key = (project_id, cycle)
@@ -42,21 +48,26 @@ class PostgresAdvisoryLock(PostgresAdvisoryLockInterface):
             # Another loop sharing this instance holds the branch; treat
             # it as contention rather than silently re-entering.
             return False
-        conn = await self._pool.acquire()
-        acquired = await conn.fetchval(
-            "SELECT pg_try_advisory_lock($1)", PostgresAdvisoryLock.lock_key(project_id, cycle)
-        )
-        if not acquired:
-            await self._pool.release(conn)
+        stack = AsyncExitStack()
+        conn = await stack.enter_async_context(self._orm.autocommit())
+        if not await conn.scalar(self._call("pg_try_advisory_lock", project_id, cycle)):
+            await stack.aclose()
             return False
-        self._held[key] = conn
+        self._held[key] = (stack, conn)
         return True
 
     async def release(self, project_id: UUID, cycle: int) -> None:
-        conn = self._held.pop((project_id, cycle), None)
-        if conn is None:
+        held = self._held.pop((project_id, cycle), None)
+        if held is None:
             return
-        await conn.fetchval(
-            "SELECT pg_advisory_unlock($1)", PostgresAdvisoryLock.lock_key(project_id, cycle)
-        )
-        await self._pool.release(conn)
+        stack, conn = held
+        try:
+            await conn.scalar(self._call("pg_advisory_unlock", project_id, cycle))
+        finally:
+            await stack.aclose()
+
+    def _call(self, function: str, project_id: UUID, cycle: int) -> Select[tuple[object]]:
+        # Bound as BigInteger: the asyncpg dialect binds a bare int as int4,
+        # which a 64-bit key does not fit.
+        key = literal(PostgresAdvisoryLock.lock_key(project_id, cycle), BigInteger())
+        return select(getattr(func, function)(key))

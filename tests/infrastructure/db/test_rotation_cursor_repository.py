@@ -4,9 +4,12 @@
 Requires VIBEY_TEST_DATABASE_URL (or defaults to localhost vibey_test).
 """
 
-from uuid import UUID
+from dataclasses import replace
+from uuid import UUID, uuid4
 
 import asyncpg
+import pytest
+from sqlalchemy.exc import IntegrityError
 
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.domain.engine.models.engine_id import EngineId
@@ -189,3 +192,19 @@ async def test_fk_constraint_with_cascade_exists(
         )
     assert row is not None
     assert row["confdeltype"] == b"c"  # 'c' = CASCADE (asyncpg returns bytes for char)
+
+
+async def test_a_failing_second_write_leaves_the_first_cursor_unchanged(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    """One transaction: the second cursor names a project that does not exist."""
+    repo = PostgresRotationCursorRepository(migrated_pool)
+    (first,) = await repo.initialize_for_project(project_id, (EngineId.CLAUDELOOP,))
+
+    with pytest.raises(IntegrityError):
+        await repo.update_many(
+            project_id,
+            (replace(first, current=9), replace(first, project_id=uuid4())),
+        )
+
+    assert await repo.list_for_project(project_id) == (first,)

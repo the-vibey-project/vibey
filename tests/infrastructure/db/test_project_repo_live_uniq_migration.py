@@ -24,11 +24,13 @@ async def _project(conn: asyncpg.Connection, name: str, path: str, phase: str) -
 
 
 async def test_before_0021_an_abandoned_project_reserves_its_checkout(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     """The defect, pinned where it lived: under 0001's index the abandoned row still
     counts, so a fresh project in its checkout is refused."""
-    await Migrator.apply_migrations(pg_conn, tuple(m for m in MIGRATIONS if m.version < VERSION))
+    await Migrator.apply_migrations(
+        database_url, tuple(m for m in MIGRATIONS if m.version < VERSION)
+    )
     await _project(pg_conn, "gone", "/work/triaged-963", "abandoned")
 
     with pytest.raises(asyncpg.exceptions.UniqueViolationError) as refused:
@@ -38,16 +40,16 @@ async def test_before_0021_an_abandoned_project_reserves_its_checkout(
 
 
 async def test_0021_frees_an_abandoned_checkout_and_keeps_a_live_one_held(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     before = tuple(m for m in MIGRATIONS if m.version < VERSION)
     assert [m.version for m in MIGRATIONS if m.version >= VERSION][0] == VERSION
-    await Migrator.apply_migrations(pg_conn, before)
+    await Migrator.apply_migrations(database_url, before)
     await _project(pg_conn, "gone", "/work/abandoned", "abandoned")
     await _project(pg_conn, "live", "/work/live", "build")
     await _project(pg_conn, "finished", "/work/done", "done")
 
-    applied = await Migrator.apply_migrations(pg_conn, MIGRATIONS)
+    applied = await Migrator.apply_migrations(database_url, MIGRATIONS)
 
     assert VERSION in applied
     # Every row the old index admitted survives the new one untouched.
@@ -68,10 +70,10 @@ async def test_0021_frees_an_abandoned_checkout_and_keeps_a_live_one_held(
 
 
 async def test_after_0021_a_retry_can_itself_be_abandoned_and_retried_again(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     """Any number of abandoned projects may share a checkout, beside at most one live."""
-    await Migrator.apply_migrations(pg_conn, MIGRATIONS)
+    await Migrator.apply_migrations(database_url, MIGRATIONS)
     path = "/work/again"
     for name in ("one", "two", "three"):
         await _project(pg_conn, name, path, "abandoned")

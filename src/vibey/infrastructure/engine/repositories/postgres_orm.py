@@ -22,6 +22,10 @@ from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_int
     AsyncEngineFactoryInterface,
 )
 from vibey.infrastructure.engine.models.unsupported_database_url import UnsupportedDatabaseUrl
+from vibey.infrastructure.engine.repositories.append_only_guard import AppendOnlyGuard
+from vibey.infrastructure.engine.repositories.interfaces.append_only_guard_interface import (
+    AppendOnlyGuardInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
@@ -35,7 +39,10 @@ class PostgresOrm(PostgresOrmInterface):
     migration runner.
     """
 
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(
+        self, engine: AsyncEngine, *, guard: AppendOnlyGuardInterface | None = None
+    ) -> None:
+        (AppendOnlyGuard() if guard is None else guard).install(engine)
         self._engine = engine
         self._sessions = async_sessionmaker(engine, expire_on_commit=False)
 

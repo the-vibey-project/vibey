@@ -1,68 +1,68 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections.abc import Callable
+from typing import Any
 from uuid import UUID
+
+from sqlalchemy import ColumnElement, Select, Text, cast, literal, select
 
 from vibey.domain.engine.models.actor import Actor
 from vibey.domain.engine.models.actor_scope import ActorScope
 from vibey.domain.engine.services.interfaces.ledger_query_interface import LedgerQueryInterface
-from vibey.infrastructure.engine.models.search_statement import SearchStatement
 from vibey.infrastructure.engine.repositories.interfaces.ledger_search_compiler_interface import (
     LedgerSearchCompilerInterface,
 )
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 
 class LedgerSearchCompiler(LedgerSearchCompilerInterface):
-    """Turns a `LedgerQuery` into one statement over the `event` table.
+    """Turns a `LedgerQuery` into one `SELECT` over the `event` table, every value bound.
 
     A `project_id` of None is every project the deployment holds. `seq` is not a global
     order, so that form orders by time, then project, then `seq`.
     """
 
+    def __init__(self) -> None:
+        self._events = OrmTables().table("event")
+
     def compile(
         self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int
-    ) -> SearchStatement:
+    ) -> Select[Any]:
         from vibey.infrastructure.engine.repositories.ledger_search_repository import (
             LedgerSearchRepository,
         )
 
-        args: list[object] = []
-
-        def bind(value: object) -> str:
-            # A closure rather than a method: it exists only to number the
-            # placeholders of the one statement being built, in `args`.
-            args.append(value)
-            return f"${len(args)}"
-
-        where: list[str] = []
-        order = "seq DESC"
+        events = self._events
+        where: list[ColumnElement[bool]] = []
+        order: tuple[ColumnElement[Any], ...]
         if project_id is None:
-            order = "produced_at DESC, project_id ASC, seq DESC"
-        else:
-            where.append(f"project_id = {bind(project_id)}")
-        if query.event_id is not None:
-            where.append(f"event_id = {bind(query.event_id)}")
-        if query.digest is not None:
-            where.append(f"digest = {bind(query.digest)}")
-        if query.actor is not None:
-            where.append(self._actor(query.actor, bind))
-        if query.since is not None:
-            where.append(f"produced_at >= {bind(query.since)}")
-        if query.until is not None:
-            where.append(f"produced_at < {bind(query.until)}")
-        if query.kinds:
-            kinds = sorted(kind.value for kind in query.kinds)
-            where.append(f"kind = ANY({bind(kinds)}::text[])")
-        if query.text is not None:
-            pattern = bind(self.contains_pattern(query.text))
-            where.append(
-                f"payload::text ILIKE {pattern} ESCAPE '{LedgerSearchRepository.LIKE_ESCAPE}'"
+            order = (
+                events.c["produced_at"].desc(),
+                events.c["project_id"].asc(),
+                events.c["seq"].desc(),
             )
-        # B608 below: only fixed clause text and $n placeholders are joined here,
-        # every value is in `args`. Bandit cannot see that from the string shape.
-        clause = f" WHERE {' AND '.join(where)}" if where else ""
-        sql = f"SELECT * FROM event{clause} ORDER BY {order} LIMIT {bind(fetch)}"  # nosec B608
-        return SearchStatement(sql=sql, args=tuple(args))
+        else:
+            order = (events.c["seq"].desc(),)
+            where.append(events.c["project_id"] == project_id)
+        if query.event_id is not None:
+            where.append(events.c["event_id"] == query.event_id)
+        if query.digest is not None:
+            where.append(events.c["digest"] == query.digest)
+        if query.actor is not None:
+            where.append(self._actor(query.actor))
+        if query.since is not None:
+            where.append(events.c["produced_at"] >= query.since)
+        if query.until is not None:
+            where.append(events.c["produced_at"] < query.until)
+        if query.kinds:
+            where.append(events.c["kind"].in_(sorted(kind.value for kind in query.kinds)))
+        if query.text is not None:
+            where.append(
+                cast(events.c["payload"], Text).ilike(
+                    self.contains_pattern(query.text),
+                    escape=LedgerSearchRepository.LIKE_ESCAPE,
+                )
+            )
+        return select(events).where(*where).order_by(*order).limit(fetch)
 
     @staticmethod
     def contains_pattern(needle: str) -> str:
@@ -80,10 +80,11 @@ class LedgerSearchCompiler(LedgerSearchCompilerInterface):
         )
         return f"%{escaped}%"
 
-    @staticmethod
-    def _actor(actor: Actor, bind: Callable[[object], str]) -> str:
+    def _actor(self, actor: Actor) -> ColumnElement[bool]:
+        events = self._events
         if actor.scope is ActorScope.SELF:
-            return "engine_id IS NULL"
+            return events.c["engine_id"].is_(None)
         if actor.scope is ActorScope.ENGINE:
-            return f"engine_id = {bind(actor.name)}"
-        return f"provenance = {bind(actor.name)}::provenance"
+            return events.c["engine_id"] == actor.name
+        # Typed as the column's enum, so PostgreSQL compares provenance to provenance.
+        return events.c["provenance"] == literal(actor.name, events.c["provenance"].type)

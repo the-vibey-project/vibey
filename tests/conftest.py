@@ -177,12 +177,11 @@ class WorkerDatabase:
                 if not exists:
                     await conn.execute(f'CREATE DATABASE "{_TEMPLATE_DB}"')
 
-                tmpl_conn = await asyncpg.connect(
-                    self.replace_dbname(base_dsn, _TEMPLATE_DB),
-                )
+                template_dsn = self.replace_dbname(base_dsn, _TEMPLATE_DB)
+                migrations = Migrator.discover_migrations(_MIGRATIONS_DIR)
+                await Migrator.apply_migrations(template_dsn, migrations)
+                tmpl_conn = await asyncpg.connect(template_dsn)
                 try:
-                    migrations = Migrator.discover_migrations(_MIGRATIONS_DIR)
-                    await Migrator.apply_migrations(tmpl_conn, migrations)
                     # Roles are cluster-wide; grants live in the database, so the clone
                     # below inherits them from the template.
                     await _ROLES.ensure(conn)
