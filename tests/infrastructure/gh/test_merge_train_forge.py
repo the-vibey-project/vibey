@@ -193,7 +193,7 @@ def test_a_forgejo_shaped_forge_runs_the_same_train():
             "head": {"sha": "abc", "ref": "feat/x", "repo_id": 1},
             "base": {"ref": "develop", "repo_id": 1},
         },
-        [{"context": gate, "state": "success"} for gate in Verdict.GATES],
+        [{"context": gate, "status": "success"} for gate in Verdict.GATES],
         [],
     )
     forge = RecordingForge(change_request_facts=(facts, ""))
