@@ -73,7 +73,11 @@ from tests.fakes.ledger_publication import (
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
-from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
+from tests.fakes.measurement import (
+    InMemoryFleetLedgerProject,
+    InMemoryMeasurements,
+    ScriptedMeasurementSource,
+)
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -418,6 +422,9 @@ from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface im
 )
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.interfaces.fleet_ledger_project_interface import (
+    FleetLedgerProjectInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
@@ -721,6 +728,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
     FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=FleetLedgerProjectInterface, build=InMemoryFleetLedgerProject),
     FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -1281,6 +1289,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 
 DRIVER_SEAMS: tuple[type, ...] = (
     AppsApiInterface,
+    FleetLedgerProjectInterface,
     AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,

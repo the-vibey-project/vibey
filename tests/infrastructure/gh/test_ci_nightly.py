@@ -17,6 +17,7 @@ import json
 import pytest
 
 from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.nightly_verdict import NightlyVerdict
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
@@ -278,14 +279,18 @@ def test_the_run_is_read_for_its_branch_and_commit() -> None:
 # ------------------------------------------------------------------------------ the command
 
 
-def wire(monkeypatch, forge: FakeForge) -> None:
-    monkeypatch.setattr("vibey.infrastructure.gh.services.ci_nightly.GhTransport", lambda: forge)
+def wire(monkeypatch, forge: FakeForge) -> CliServices:
+    class Wired(CiNightly):
+        def __init__(self) -> None:
+            super().__init__(transport=forge)
+
     monkeypatch.setenv("GH_REPO", REPO)
+    return CliServices(ci_nightly=Wired)
 
 
 def test_the_cli_reports(monkeypatch, capsys) -> None:
     forge = red_forge([job("gates", "failure")])
-    wire(monkeypatch, forge)
+    services = wire(monkeypatch, forge)
     status = Cli.main(
         [
             "ci-nightly",
@@ -298,7 +303,8 @@ def test_the_cli_reports(monkeypatch, capsys) -> None:
             "CI result",
             "--label",
             "ci",
-        ]
+        ],
+        services=services,
     )
     assert status == 0
     assert capsys.readouterr().out.startswith("vibey-gh: red — Nightly CI is red on develop")
@@ -307,8 +313,14 @@ def test_the_cli_reports(monkeypatch, capsys) -> None:
 
 def test_the_cli_reports_an_unknown_result_without_an_issue_number(monkeypatch, capsys) -> None:
     forge = red_forge([])
-    wire(monkeypatch, forge)
-    assert Cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "cancelled"]) == 0
+    services = wire(monkeypatch, forge)
+    assert (
+        Cli.main(
+            ["ci-nightly", "report", "--run-id", str(RUN), "--result", "cancelled"],
+            services=services,
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert out.startswith("vibey-gh: unknown") and "#" not in out
 
@@ -316,15 +328,23 @@ def test_the_cli_reports_an_unknown_result_without_an_issue_number(monkeypatch, 
 def test_the_cli_fails_loudly_when_the_run_cannot_be_read(monkeypatch, capsys) -> None:
     forge = FakeForge()
     forge.fail = "actions/runs"
-    wire(monkeypatch, forge)
-    assert Cli.main(["ci-nightly", "report", "--run-id", str(RUN), "--result", "failure"]) == 1
+    services = wire(monkeypatch, forge)
+    assert (
+        Cli.main(
+            ["ci-nightly", "report", "--run-id", str(RUN), "--result", "failure"], services=services
+        )
+        == 1
+    )
     assert "HTTP 502" in capsys.readouterr().out
 
 
 def test_the_cli_prints_the_watermark(monkeypatch, capsys) -> None:
     forge = FakeForge()
     forge.extra[RUNS] = green_run()
-    wire(monkeypatch, forge)
-    status = Cli.main(["ci-nightly", "last-green", "--workflow-ref", REF, "--branch", "develop"])
+    services = wire(monkeypatch, forge)
+    status = Cli.main(
+        ["ci-nightly", "last-green", "--workflow-ref", REF, "--branch", "develop"],
+        services=services,
+    )
     assert status == 0
     assert capsys.readouterr().out == f"last_green={TIP}\n"

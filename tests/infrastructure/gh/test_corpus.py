@@ -80,14 +80,11 @@ def test_cli_builds_and_checks(tmp_path: Path, monkeypatch, capsys):
     assert "corpus drift" in capsys.readouterr().err
 
 
-def test_overlapping_patterns_never_duplicate_a_document(tmp_path: Path, monkeypatch):
+def test_overlapping_patterns_never_duplicate_a_document(tmp_path: Path):
     """The dedupe guard: if a future pattern edit makes two entries match one file,
     the document indexes once, in constitutional order."""
     cfg = _law(tmp_path)
-    monkeypatch.setattr(
-        CorpusSupport, "CORPUS_DOCUMENTS", ("docs/constitution.md", "docs/const*.md")
-    )
-    index = CorpusSupport.build(cfg)
+    index = CorpusSupport.build(cfg, ("docs/constitution.md", "docs/const*.md"))
     assert index["documents"].count("docs/constitution.md") == 1
 
 
