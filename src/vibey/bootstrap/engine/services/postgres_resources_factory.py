@@ -151,13 +151,13 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                         conn, endpoints, MigrationCatalog.packaged().migrations()
                     )
 
-                projects = PostgresProjectRepository(pool, notifications=notifications)
+                projects = PostgresProjectRepository(pool, orm=orm, notifications=notifications)
                 ledger = PostgresLedgerRepository(orm, telemetry=telemetry)
                 yield Persistence(
                     projects=projects,
                     ledger=ledger,
                     jobs=PostgresJobRepository(
-                        pool, reap_thresholds=reap_thresholds, telemetry=telemetry
+                        orm, pool=pool, reap_thresholds=reap_thresholds, telemetry=telemetry
                     ),
                     gates=PostgresHumanGateRepository(orm, telemetry=telemetry),
                     design_ledger=PostgresDesignLedger(ledger),
@@ -166,7 +166,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
                     ledger_search=PostgresLedgerSearchRepository(orm),
                     engine_health_repo=PostgresEngineHealthRepository(orm),
-                    rotation_cursors=PostgresRotationCursorRepository(pool),
+                    rotation_cursors=PostgresRotationCursorRepository(orm),
                     handoffs=PostgresHandoffRepository(orm),
                     integration_lock=PostgresAdvisoryLock(orm),
                     wakeup=JobWakeupOpener(endpoints.app_url),

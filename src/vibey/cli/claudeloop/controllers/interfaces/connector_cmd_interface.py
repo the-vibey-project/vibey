@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -15,4 +15,4 @@ class ConnectorCmdInterface(Protocol):
     def rm(name: str = ..., run_id: str | None = ...) -> None: ...
 
     @staticmethod
-    def list_cmd(run_id: str | None = ...) -> None: ...
+    def list_cmd(ctx: Any, run_id: str | None = ...) -> None: ...

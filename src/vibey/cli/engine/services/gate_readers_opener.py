@@ -26,12 +26,11 @@ class GateReadersOpener(GateReadersOpenerInterface):
     @asynccontextmanager
     async def open(self, dsn: str) -> AsyncIterator[GateReaders]:
         pool = await asyncpg.create_pool(dsn, min_size=1, max_size=2)
-        # The gate reader is on the ORM seam, the project reader not yet (#598).
         orm = PostgresOrm.from_dsn(dsn, pool_size=2)
         try:
             yield GateReaders(
                 gates=PostgresHumanGateRepository(orm),
-                projects=PostgresProjectRepository(pool),
+                projects=PostgresProjectRepository(pool, orm=orm),
             )
         finally:
             await orm.dispose()

@@ -23,7 +23,7 @@ import shutil
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import tempfile
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +51,7 @@ from vibey.infrastructure.engine.services.classify_support import ClassifySuppor
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_process_launcher import EngineProcessLauncher
+from vibey.infrastructure.engine.services.events_tail import EventsTail
 from vibey.infrastructure.engine.services.executable_locator import ExecutableLocator
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
@@ -64,6 +65,9 @@ from vibey.infrastructure.engine.services.interfaces.engine_launcher_interface i
 from vibey.infrastructure.engine.services.interfaces.engine_process_launcher_interface import (
     EngineProcessLauncherInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.events_tail_interface import (
+    EventsTailInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
 )
@@ -72,6 +76,9 @@ from vibey.infrastructure.engine.services.interfaces.loop_process_adapter_interf
 )
 from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_interface import (
     OrchestratorPythonEnvInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
+    ProcessGroupKillerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
     ProcessReaperInterface,
@@ -82,11 +89,18 @@ from vibey.infrastructure.engine.services.interfaces.run_inbox_interface import 
 from vibey.infrastructure.engine.services.interfaces.session_log_interface import (
     SessionLogInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
+    SyncCommandRunnerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
     WorktreeFilesInterface,
 )
 from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
+from vibey.infrastructure.engine.services.process_group_killer import ProcessGroupKiller
 from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
@@ -95,6 +109,7 @@ from vibey.infrastructure.engine.services.run_inbox import RunInbox
 from vibey.infrastructure.engine.services.session_log import SessionLog
 from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
 from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
+from vibey.infrastructure.engine.services.sync_command_runner import SyncCommandRunner
 
 
 @dataclass(slots=True, frozen=True)
@@ -107,10 +122,12 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
 
     logger = structlog.get_logger(__name__)
 
-    _active_processes: ClassVar[dict[object, asyncio.subprocess.Process]] = {}
+    _active_processes: ClassVar[dict[object, SpawnedProcessInterface]] = {}
 
     @staticmethod
-    def _signal_group(process: asyncio.subprocess.Process, signum: int) -> None:
+    def _signal_group(
+        process: SpawnedProcessInterface, signum: int, killer: ProcessGroupKillerInterface
+    ) -> None:
         """Signal the process group a session leads.
 
         Module-level because both `stop` and the classmethod `end_active_sessions` need it
@@ -119,7 +136,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         whose only member is a zombie. Neither leaves anything to signal.
         """
         with suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signum)
+            killer.killpg(process.pid, signum)
 
     _diagnostic_files: ClassVar[dict[object, tuple[TextIO, TextIO]]] = {}
 
@@ -240,6 +257,18 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         default_factory=ExecutableLocator, compare=False, repr=False
     )
     """Where a program is on this machine."""
+    runner: SyncCommandRunnerInterface = field(
+        default_factory=SyncCommandRunner, compare=False, repr=False
+    )
+    """Runs the `--help` fetch, the one command this adapter waits for synchronously."""
+    killer: ProcessGroupKillerInterface = field(
+        default_factory=ProcessGroupKiller, compare=False, repr=False
+    )
+    """Signals a session's or a probe's process group."""
+    events_tail: Callable[..., EventsTailInterface] = field(
+        default=EventsTail, compare=False, repr=False
+    )
+    """Builds what follows a run's `events.jsonl`, from the path and `opener=`."""
     _reaper: ProcessReaperInterface = field(init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -264,6 +293,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
                 grace_seconds=self.kill_grace_seconds,
                 event="engine_process_not_reaped",
                 context={"engine": self.descriptor.engine_id.value},
+                killer=self.killer,
             ),
         )
 
@@ -322,7 +352,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         cwd: Path | None = None,
         start_new_session: bool = False,
         session: Mapping[str, str] | None = None,
-    ) -> asyncio.subprocess.Process:
+    ) -> SpawnedProcessInterface:
         """Start a process with the engine's allow-listed environment.
 
         There is no way to pass another environment, and no way to inherit the
@@ -341,7 +371,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         )
 
     async def _communicate(
-        self, process: asyncio.subprocess.Process, *, timeout: float
+        self, process: SpawnedProcessInterface, *, timeout: float
     ) -> tuple[bytes, bytes]:
         """Collect a probe's output. On a timeout, a cancellation or any other failure,
         kill its whole group and reap it within `kill_grace_seconds`, then re-raise.
@@ -393,13 +423,8 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             # the process that will actually run.
             env = self._engine_environment()
             env.update({"COLUMNS": "250", "LINES": "50", "NO_COLOR": "1"})
-            result = subprocess.run(  # nosec B603 - fixed argv, never shell=True
-                [binary_path, "run", "--help"],
-                capture_output=True,
-                text=True,
-                timeout=self.help_timeout,
-                env=env,
-                check=False,
+            result = self.runner.run(
+                (binary_path, "run", "--help"), timeout=self.help_timeout, env=env
             )
             text = (result.stdout or "") + (result.stderr or "")
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -649,6 +674,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             self.descriptor,
             files=self._files_of(handle.run_dir),
             events_wait_seconds=self.events_wait_seconds,
+            events_tail=self.events_tail,
         )
         async for event in tailer.tail(
             handle.run_dir, run_id=handle.run_id, exit_code=lambda: self.run_exit_code(handle)
@@ -752,7 +778,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
             remaining_work=tuple(remaining_work),
         )
 
-    async def _end_session(self, process: asyncio.subprocess.Process) -> None:
+    async def _end_session(self, process: SpawnedProcessInterface) -> None:
         """End a stopped session and everything it started.
 
         The runner gets `stop_grace_seconds` to exit on its stop file. Then its whole
@@ -765,7 +791,7 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         if process.returncode is None:
             with suppress(TimeoutError):
                 await asyncio.wait_for(process.wait(), timeout=self.stop_grace_seconds)
-        LoopProcessAdapter._signal_group(process, signal.SIGTERM)
+        LoopProcessAdapter._signal_group(process, signal.SIGTERM, self.killer)
         if process.returncode is None:
             with suppress(TimeoutError):
                 await asyncio.wait_for(process.wait(), timeout=self.stop_grace_seconds)
@@ -773,7 +799,10 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
 
     @classmethod
     async def end_active_sessions(
-        cls, *, grace_seconds: float = ProcessReaper.DEFAULT_KILL_GRACE_SECONDS
+        cls,
+        *,
+        grace_seconds: float = ProcessReaper.DEFAULT_KILL_GRACE_SECONDS,
+        killer: ProcessGroupKillerInterface | None = None,
     ) -> int:
         """End every session this process still has running; return how many.
 
@@ -782,7 +811,10 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         outlives the worker that started it. Its job's lease expires and another
         worker picks the job up: every job is idempotent under replay.
         """
-        reaper = ProcessReaper(grace_seconds=grace_seconds, event="engine_session_not_reaped")
+        killer = killer or ProcessGroupKiller()
+        reaper = ProcessReaper(
+            grace_seconds=grace_seconds, event="engine_session_not_reaped", killer=killer
+        )
         loop = asyncio.get_running_loop()
         ended = 0
         # Never raises: this runs in the worker's shutdown, and housekeeping that crashed
@@ -797,11 +829,11 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
                     "engine_session_unreapable", run_id=str(run_id), reason="no pid"
                 )
                 continue
-            LoopProcessAdapter._signal_group(process, signal.SIGTERM)
+            LoopProcessAdapter._signal_group(process, signal.SIGTERM, killer)
             if getattr(process, "_loop", loop) is not loop:
                 # Another loop's process cannot be awaited here; its group is killed and
                 # that loop's own child watcher reaps it.
-                LoopProcessAdapter._signal_group(process, signal.SIGKILL)
+                LoopProcessAdapter._signal_group(process, signal.SIGKILL, killer)
                 ended += 1
                 continue
             try:
