@@ -255,6 +255,7 @@ from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetL
 from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
     HashAddressedInputStore,
 )
+from vibey.infrastructure.engine.repositories.job_queue_sampler import JobQueueSampler
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
@@ -1567,6 +1568,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         measure_settings,
                     ),
                     measure=measure_settings,
+                    measurement_sources=(JobQueueSampler(store.orm, clock=clock),),
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,
