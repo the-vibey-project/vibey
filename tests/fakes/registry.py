@@ -124,6 +124,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -979,6 +982,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
     ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(
+        port=CloudPlanPreviewPortInterface,
+        build=FaultyCloudClient,
+        note="delegates to InMemoryAzureClientAdapter.preview_plan",
+    ),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
