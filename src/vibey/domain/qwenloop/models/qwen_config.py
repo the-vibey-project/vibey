@@ -32,6 +32,8 @@ class QwenConfig:
     model: str = ConfigSupport.DEFAULT_ENDPOINT_MODEL
     # How long doctor, health, and start wait for an endpoint's model list.
     endpoint_timeout_seconds: int = 5
+    # How long the shell tool lets one command run before killing it (ADR-0045 §11).
+    shell_timeout_seconds: int = 120
     turn_dispatch_mode: str = "auto"
     hybrid_concurrency: int = 2
     turn_queue_url: str = ""
