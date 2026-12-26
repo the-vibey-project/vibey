@@ -9,6 +9,8 @@ import json
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.cli.gh.services.result import Result
 from vibey.cli.gh.services.surfaces import Surfaces
@@ -25,11 +27,12 @@ def test_registry_has_complete_five_surface_parity():
     assert all(value == Surfaces.SURFACES for value in matrix.values())
 
 
-def test_sdk_invokes_real_cli_and_validates(monkeypatch):
-    monkeypatch.setattr(
-        "vibey.cli.gh.services.cli.Cli.main", lambda argv: (print(" ".join(argv)), 7)[1]
-    )
-    result = Surfaces.invoke("version", ["--explain"])
+def test_sdk_invokes_real_cli_and_validates():
+    def echo(argv):
+        print(" ".join(argv))
+        return 7
+
+    result = Surfaces.invoke("version", ["--explain"], main=echo)
     assert result.exit_code == 7 and "version --explain" in result.stdout
     with pytest.raises(ValueError, match="unknown"):
         Surfaces.invoke("missing")
@@ -42,29 +45,29 @@ def test_sdk_captures_argparse_system_exit():
     assert result.exit_code == 2 and "unrecognized arguments" in result.stderr
 
 
-def test_api_lists_and_invokes_all_capabilities(monkeypatch):
-    monkeypatch.setattr(Surfaces, "invoke", _result)
-    status, listing = Surfaces.api_dispatch("GET", "/v1/capabilities")
+def test_api_lists_and_invokes_all_capabilities():
+    surfaces = StandIn.over(Surfaces, invoke=_result)
+    status, listing = surfaces.api_dispatch("GET", "/v1/capabilities")
     assert status == 200 and set(listing["capabilities"]) == set(Surfaces.CAPABILITIES)
     for capability in Surfaces.CAPABILITIES:
-        status, payload = Surfaces.api_dispatch(
+        status, payload = surfaces.api_dispatch(
             "POST", f"/v1/capabilities/{capability}", b'{"arguments":["--help"]}'
         )
         assert status == 200 and payload["capability"] == capability
-    assert Surfaces.api_dispatch("GET", "/missing")[0] == 404
-    assert Surfaces.api_dispatch("POST", "/v1/capabilities/version", b"{")[0] == 400
-    assert Surfaces.api_dispatch("POST", "/v1/capabilities/version", b'{"arguments":1}')[0] == 400
-    assert Surfaces.api_dispatch("POST", "/v1/capabilities/nope")[0] == 400
+    assert surfaces.api_dispatch("GET", "/missing")[0] == 404
+    assert surfaces.api_dispatch("POST", "/v1/capabilities/version", b"{")[0] == 400
+    assert surfaces.api_dispatch("POST", "/v1/capabilities/version", b'{"arguments":1}')[0] == 400
+    assert surfaces.api_dispatch("POST", "/v1/capabilities/nope")[0] == 400
 
 
-def test_mcp_protocol_lists_and_invokes_all_capabilities(monkeypatch):
-    monkeypatch.setattr(Surfaces, "invoke", _result)
-    initialized = Surfaces.mcp_dispatch({"id": 1, "method": "initialize"})
+def test_mcp_protocol_lists_and_invokes_all_capabilities():
+    surfaces = StandIn.over(Surfaces, invoke=_result)
+    initialized = surfaces.mcp_dispatch({"id": 1, "method": "initialize"})
     assert initialized["result"]["serverInfo"]["name"] == "vibey-gh"
-    listed = Surfaces.mcp_dispatch({"id": 2, "method": "tools/list"})
+    listed = surfaces.mcp_dispatch({"id": 2, "method": "tools/list"})
     assert {tool["name"] for tool in listed["result"]["tools"]} == set(Surfaces.CAPABILITIES)
     for capability in Surfaces.CAPABILITIES:
-        response = Surfaces.mcp_dispatch(
+        response = surfaces.mcp_dispatch(
             {
                 "id": 3,
                 "method": "tools/call",
@@ -72,9 +75,9 @@ def test_mcp_protocol_lists_and_invokes_all_capabilities(monkeypatch):
             }
         )
         assert "result" in response
-    assert Surfaces.mcp_dispatch({"id": 4, "method": "unknown"})["error"]["code"] == -32601
+    assert surfaces.mcp_dispatch({"id": 4, "method": "unknown"})["error"]["code"] == -32601
     assert (
-        Surfaces.mcp_dispatch(
+        surfaces.mcp_dispatch(
             {"id": 5, "method": "tools/call", "params": {"name": "nope", "arguments": {}}}
         )["error"]["code"]
         == -32602
@@ -108,15 +111,15 @@ def test_webhook_authentication_replay_validation_and_full_parity(tmp_path):
 
 
 def test_cli_projects_api_mcp_sdk_and_webhook(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(Surfaces, "invoke", _result)
+    services = CliServices(surfaces=StandIn.over(Surfaces, invoke=_result))
     for name in ("api", "mcp", "sdk"):
-        assert Cli.main([name, "version", "--arguments", '["--help"]']) == 0
+        assert Cli.main([name, "version", "--arguments", '["--help"]'], services=services) == 0
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_SECRET", "secret")
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_STATE_DIR", str(tmp_path / "deliveries"))
-    assert Cli.main(["webhook", "version", "--delivery", "delivery"]) == 0
-    assert Cli.main(["webhook", "version", "--delivery", "delivery"]) == 1
+    assert Cli.main(["webhook", "version", "--delivery", "delivery"], services=services) == 0
+    assert Cli.main(["webhook", "version", "--delivery", "delivery"], services=services) == 1
     assert capsys.readouterr().out.count("version") == 4
-    assert Cli.main(["api", "version", "--arguments", "{}"]) == 1
+    assert Cli.main(["api", "version", "--arguments", "{}"], services=services) == 1
     assert "JSON array" in capsys.readouterr().err
 
 
@@ -124,9 +127,9 @@ def test_cli_surface_adapters_propagate_capability_failures(monkeypatch, tmp_pat
     def failed(capability, arguments):
         return Result(capability, 7, "", "failed")
 
-    monkeypatch.setattr(Surfaces, "invoke", failed)
+    services = CliServices(surfaces=StandIn.over(Surfaces, invoke=failed))
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_SECRET", "secret")
     monkeypatch.setenv("VIBEY_GH_WEBHOOK_STATE_DIR", str(tmp_path / "deliveries"))
     for name in ("api", "mcp", "sdk"):
-        assert Cli.main([name, "version"]) == 7
-    assert Cli.main(["webhook", "version", "--delivery", "failed-delivery"]) == 7
+        assert Cli.main([name, "version"], services=services) == 7
+    assert Cli.main(["webhook", "version", "--delivery", "failed-delivery"], services=services) == 7

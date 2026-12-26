@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from vibey.infrastructure.gh.models.review_answer import ReviewAnswer
@@ -24,9 +25,16 @@ class OllamaReviewTransport(OllamaReviewTransportInterface):
 
     ROUTE = "direct-ollama"
 
-    def __init__(self, base_url: str, *, chat: SizedChatInterface | None = None) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        chat: SizedChatInterface | None = None,
+        opener: Callable[..., Any] | None = None,
+    ) -> None:
         self._base_url = base_url
         self._chat = chat
+        self._opener = opener
 
     @property
     def route(self) -> str:
@@ -59,6 +67,7 @@ class OllamaReviewTransport(OllamaReviewTransportInterface):
             deadline=deadline,
             slot=slot,
             log=log,
+            opener=self._opener,
         )
         where = f"direct Ollama at {self._base_url.rstrip('/')}"
         return ReviewAnswer(verdict, self.ROUTE, where)

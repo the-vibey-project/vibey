@@ -187,13 +187,12 @@ def test_garbage_state_reads_as_empty(tmp_path: Path):
     assert FailoverSupport._read_state(tmp_path / "missing.json") == {}
 
 
-def test_a_foreign_pid_is_not_our_seat(monkeypatch):
+def test_a_foreign_pid_is_not_our_seat():
     def deny(pid, sig):
         raise PermissionError
 
-    monkeypatch.setattr(os, "kill", deny)
-    assert FailoverSupport._seat_alive({"pid": 1}) is False
-    assert FailoverSupport._seat_alive({"pid": "not-an-int"}) is False
+    assert FailoverSupport._seat_alive({"pid": 1}, kill=deny) is False
+    assert FailoverSupport._seat_alive({"pid": "not-an-int"}, kill=deny) is False
 
 
 def test_the_loop_runs_until_told_once(tmp_path: Path):
