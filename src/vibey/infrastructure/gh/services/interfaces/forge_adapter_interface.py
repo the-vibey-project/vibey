@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+    from vibey.infrastructure.gh.models.branch_access import BranchAccess
     from vibey.infrastructure.gh.models.check_result import CheckResult
     from vibey.infrastructure.gh.models.forge_comment import ForgeComment
     from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -256,4 +257,11 @@ class ForgeAdapterInterface(Protocol):
 
     def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
         """Replace the protection `rules_id` with what `document` declares, and a problem."""
+        ...
+
+    # --- Agency (#134) ---
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        """What this identity may do to `branch`, and a problem. `(None, "")` when the forge
+        says the branch does not exist."""
         ...

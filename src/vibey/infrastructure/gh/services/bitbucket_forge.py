@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import quote
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -504,6 +505,13 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
 
     def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
         return None, self._no_branch_rules()
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        reason = (
+            "Bitbucket states branch restrictions, not whether this identity "
+            "may merge into a branch"
+        )
+        return None, NotSupported(ForgeKind.BITBUCKET, "branch_access", reason).problem
 
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         return False, self._no_branch_rules()
