@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_transport import ScriptedGhTransport
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.models.realign_config import RealignConfig
@@ -1130,7 +1131,7 @@ def test_merge_train_trust_without_an_owner():
     assert "PR automation gates have not passed" in verdict.reason
 
 
-def test_event_driven_merge_guards_and_single_pr_lookup(monkeypatch):
+def test_event_driven_merge_guards_and_single_pr_lookup():
     cfg = GhConfig(root=Path.cwd(), owner="owner", trusted_authors=("owner",))
     trusted_without_gate = Verdict.judge(
         {"number": 1, "title": "t", "author": {"login": "owner"}}, cfg
@@ -1161,9 +1162,9 @@ def test_event_driven_merge_guards_and_single_pr_lookup(monkeypatch):
     assert not outsider.ready
     assert outsider.held_for_review
     assert Verdict.judge(_green("owner"), cfg).ready
-    monkeypatch.setattr(Verdict, "_gh_json", lambda *a: {"number": 9})
-    assert Verdict.pull_request(9) == {"number": 9, "statusCheckRollup": []}
-    assert Verdict.open_pull_requests(cfg, 9) == [{"number": 9, "statusCheckRollup": []}]
+    gh = ScriptedGhTransport(respond=lambda _args: (0, '{"number": 9}', ""))
+    assert Verdict.pull_request(9, gh=gh) == {"number": 9, "statusCheckRollup": []}
+    assert Verdict.open_pull_requests(cfg, 9, gh=gh) == [{"number": 9, "statusCheckRollup": []}]
     assert Verdict.method_for({"baseRefName": "main"}, cfg, "squash") == "rebase"
     assert Verdict.method_for({"baseRefName": "develop"}, cfg, "merge") == "merge"
 

@@ -6,11 +6,13 @@ import dataclasses
 import json
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TextIO
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.interfaces.cli_interface import CliInterface
 from vibey.cli.gh.services.surfaces import Surfaces
 from vibey.cli.gh.services.webhook_dispatcher import WebhookDispatcher
@@ -27,11 +29,9 @@ from vibey.infrastructure.gh.services.branch_tracer import BranchTracer
 from vibey.infrastructure.gh.services.changelog import Changelog
 from vibey.infrastructure.gh.services.ci_areas_command import CiAreasCommand
 from vibey.infrastructure.gh.services.ci_nightly import CiNightly
-from vibey.infrastructure.gh.services.contributor_setup import ContributorSetup
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
 from vibey.infrastructure.gh.services.cover_changed_command import CoverChangedCommand
-from vibey.infrastructure.gh.services.diff import Diff
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
@@ -53,27 +53,25 @@ from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import 
 from vibey.infrastructure.gh.services.interfaces.marketplace_renderer_interface import (
     MarketplaceRendererInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
+    ProfileDriftInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.revision_reader_interface import (
     RevisionReaderInterface,
 )
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
-from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 from vibey.infrastructure.gh.services.operation_estimate import OperationEstimate
 from vibey.infrastructure.gh.services.operation_estimator import OperationEstimator
 from vibey.infrastructure.gh.services.pin_actions import PinActions
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
-from vibey.infrastructure.gh.services.profile_drift import ProfileDrift
 from vibey.infrastructure.gh.services.promote import Promote
 from vibey.infrastructure.gh.services.promotion import Promotion
-from vibey.infrastructure.gh.services.realign import Realign
-from vibey.infrastructure.gh.services.reconcile import Reconcile
-from vibey.infrastructure.gh.services.release_result import ReleaseResult
 from vibey.infrastructure.gh.services.report import Report
 from vibey.infrastructure.gh.services.review_canary import ReviewCanary
 from vibey.infrastructure.gh.services.review_composer import ReviewComposer
 from vibey.infrastructure.gh.services.review_timings import ReviewTimings
-from vibey.infrastructure.gh.services.ruleset_drift import RulesetDrift
 from vibey.infrastructure.gh.services.skip_marker_guard import SkipMarkerGuard
+from vibey.infrastructure.gh.services.tidy_report import TidyReport
 from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 from vibey.infrastructure.gh.services.verdict import Verdict
 from vibey.infrastructure.gh.services.versioning import Versioning
@@ -104,7 +102,9 @@ class Cli(CliInterface):
     """`vibey-gh` — the command the hooks and the CI workflows call."""
 
     @staticmethod
-    def _cloud_clutter(cfg: GhConfig, surveyed: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def _cloud_clutter(
+        cfg: GhConfig, surveyed: bool, survey_of: type[TidyReport]
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Sub-doctrine 9.a's cloud clutter classes, named for `check`: merged-and-undeleted
         remote branches (a closed pull request's head among them, once its work landed),
         draft releases, orphan tags. Returns `(clutter, unsurveyable)` — the second is why
@@ -126,9 +126,7 @@ class Cli(CliInterface):
         """
         if not surveyed or not cfg.tidy.enabled:
             return (), ()
-        from vibey.infrastructure.gh.services.tidy_report import TidyReport
-
-        report = TidyReport.survey(cfg, local=False, refresh=False)
+        report = survey_of.survey(cfg, local=False, refresh=False)
         clutter = tuple(
             f"{label}: {', '.join(items)}"
             for label, items in (
@@ -141,7 +139,9 @@ class Cli(CliInterface):
         return clutter, report.problems
 
     @staticmethod
-    def _settings_drift(cfg: GhConfig, surveyed: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def _settings_drift(
+        cfg: GhConfig, surveyed: bool, drift: Callable[[], ProfileDriftInterface]
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """`(drift, not_surveyed)` for the declared repository settings against the live ones.
 
         Surveyed under `--ci` alone, like the cloud clutter: it costs forge round trips a
@@ -150,7 +150,7 @@ class Cli(CliInterface):
         """
         if not surveyed:
             return (), ()
-        return ProfileDrift().survey(cfg)
+        return drift().survey(cfg)
 
     @staticmethod
     def _check(
@@ -177,13 +177,17 @@ class Cli(CliInterface):
         # `--quiet` prints nothing, so two forge round trips are worth paying for only when
         # they can still move the exit code — which is exactly when `[tidy] fail_check` is on.
         clutter, unsurveyable = Cli._cloud_clutter(
-            cfg, surveyed=args.ci and (not args.quiet or cfg.tidy.fail_check)
+            cfg,
+            surveyed=args.ci and (not args.quiet or cfg.tidy.fail_check),
+            survey_of=args.services.tidy_report,
         )
         clutter_ok = not clutter or not cfg.tidy.fail_check
         # Same reasoning for the settings audit: a `--quiet` run is worth the round trips only
         # when `[repository_profile] fail_check` lets the result move the exit code.
         drift, drift_unsurveyed = Cli._settings_drift(
-            cfg, surveyed=args.ci and (not args.quiet or cfg.repository_profile.fail_check)
+            cfg,
+            surveyed=args.ci and (not args.quiet or cfg.repository_profile.fail_check),
+            drift=args.services.profile_drift,
         )
         drift_ok = not drift or not cfg.repository_profile.fail_check
         clean = (
@@ -292,7 +296,7 @@ class Cli(CliInterface):
         # A module function like `_install` beside it: argparse hands a handler the parsed
         # namespace and nothing else, and the work is in `ContributorSetup`.
         cfg = InfrastructureGhConfig.load_config()
-        setup = setup or ContributorSetup(cfg)
+        setup = setup or args.services.contributor_setup(cfg)
         report = (
             setup.check()
             if args.check
@@ -308,12 +312,18 @@ class Cli(CliInterface):
             message = args.file.read_text(encoding="utf-8")
             args.file.write_text(Report.normalize_commit_message(message), encoding="utf-8")
         else:
-            print(Report.normalize_commit_message(sys.stdin.read()), end="")
+            print(
+                Report.normalize_commit_message((args.services.stdin or sys.stdin).read()), end=""
+            )
         return 0
 
     @staticmethod
     def _provenance_message(args: argparse.Namespace) -> int:
-        message = args.file.read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        message = (
+            args.file.read_text(encoding="utf-8")
+            if args.file
+            else (args.services.stdin or sys.stdin).read()
+        )
         normalized = Report.normalize_provenance_message(message)
         if args.file:
             args.file.write_text(normalized, encoding="utf-8")
@@ -439,13 +449,14 @@ class Cli(CliInterface):
 
     @staticmethod
     def _merge_train(args: argparse.Namespace) -> int:
+        train = args.services.merge_train
         cfg = InfrastructureGhConfig.load_config()
         if Cli._held_for_the_sabbath(args, cfg):
             return 0
         prs = (
-            Verdict.open_pull_requests(cfg, number=args.pr)
+            train.open_pull_requests(cfg, number=args.pr)
             if args.pr is not None
-            else Verdict.open_pull_requests(cfg)
+            else train.open_pull_requests(cfg)
         )
         if not prs:
             print(f"vibey-gh: no open pull requests into {cfg.integration_branch}")
@@ -455,7 +466,7 @@ class Cli(CliInterface):
         merged = skipped = 0
         rows: list[tuple[int, str, str]] = []
         for pr in prs:
-            v = Verdict.judge(pr, cfg)
+            v = train.judge(pr, cfg)
 
             if not v.ready:
                 # A conflicting or behind head is the one obstacle the train can clear for
@@ -472,7 +483,7 @@ class Cli(CliInterface):
                 if v.restackable and cfg.restack_conflicts and not args.dry_run:
                     head = str(pr.get("headRefName") or "")
                     try:
-                        moved, detail = Reconcile.merge_forward(cfg, head)
+                        moved, detail = args.services.reconcile.merge_forward(cfg, head)
                     except ValueError as exc:
                         # A protected or otherwise unwritable ref. Never a reason to stop the
                         # train; the pull request is simply reported as it was before.
@@ -491,7 +502,7 @@ class Cli(CliInterface):
                 # fix and needs no notification; this one waits on somebody who does not
                 # know yet (ADR-0053).
                 if v.held_for_review and not args.dry_run and args.label != "":
-                    Verdict.hold_for_review(v, cfg, label=args.label)
+                    train.hold_for_review(v, cfg, label=args.label)
                 print(f"  #{v.number} skipped — {v.reason}")
                 rows.append((v.number, v.title, f"skipped — {v.reason}"))
                 skipped += 1
@@ -502,7 +513,7 @@ class Cli(CliInterface):
                 rows.append((v.number, v.title, f"would {args.method}-merge"))
                 continue
 
-            method = Verdict.method_for(pr, cfg, args.method)
+            method = train.method_for(pr, cfg, args.method)
             # A squash commit takes its body from the pull request, and a bot's pull request
             # never carries the Made-With trailer — so supply a body that does, or the
             # provenance check rejects the very commit this train creates. A rebase preserves
@@ -511,16 +522,16 @@ class Cli(CliInterface):
             if method == "squash" and cfg.trailer not in (pr.get("body") or ""):
                 existing = (pr.get("body") or "").strip()
                 squash_body = (existing + "\n\n" if existing else "") + cfg.trailer
-            ok, bypassed, error = Verdict.merge(
+            ok, bypassed, error = train.merge(
                 v.number, method, squash_body, admin_fallback=args.admin_fallback
             )
             if ok:
                 note = " (review requirement bypassed)" if bypassed else ""
                 cleanup = ""
-                if Verdict.should_delete_head(pr, cfg):
+                if train.should_delete_head(pr, cfg):
                     cleanup = (
                         "; deleted merged topic branch"
-                        if Verdict.delete_head_branch(pr)
+                        if train.delete_head_branch(pr)
                         else "; topic-branch cleanup failed"
                     )
                 print(f"  #{v.number} {method}-merged{note}{cleanup}")
@@ -541,34 +552,39 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _read_json(value: str) -> dict[str, object]:
-        parsed = json.loads(Cli._read_text(value))
+    def _read_json(value: str, stdin: TextIO | None = None) -> dict[str, object]:
+        parsed = json.loads(Cli._read_text(value, stdin))
         if not isinstance(parsed, dict):
             raise TypeError("input JSON must be an object")
         return parsed
 
     @staticmethod
     def _pr_automation(args: argparse.Namespace) -> int:
+        automation = args.services.pr_automation
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action == "evaluate":
-                print(PrAutomation.evaluate_pr(args.pr, args.head_sha, cfg).to_json())
+                print(automation.evaluate_pr(args.pr, args.head_sha, cfg).to_json())
             elif args.action == "repair-budget":
-                print(json.dumps(PrAutomation.repair_budget(args.pr, cfg), sort_keys=True))
+                print(json.dumps(automation.repair_budget(args.pr, cfg), sort_keys=True))
             elif args.action == "ready-draft":
-                result = PrAutomation.ready_draft(args.pr, args.head_sha, cfg)
+                result = automation.ready_draft(args.pr, args.head_sha, cfg)
                 print(json.dumps(result, sort_keys=True))
             elif args.action in {"record-review", "record-repair"}:
                 kind = args.action.removeprefix("record-")
-                state = PrAutomation.record(args.pr, Cli._read_json(args.input), kind)
+                state = automation.record(
+                    args.pr, Cli._read_json(args.input, args.services.stdin), kind
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "combine":
                 # An empty --sovereign is how the workflow says the sovereign lane produced no
                 # verdict; the composer then refuses a wider-half-only answer rather than
                 # passing a review whose diff half nobody carried. An empty --paid is the paid
                 # lane returning nothing -- or, under `--half none`, no paid review declared.
-                sovereign = Cli._read_json(args.sovereign) if args.sovereign else None
-                paid = Cli._read_json(args.paid) if args.paid else None
+                sovereign = (
+                    Cli._read_json(args.sovereign, args.services.stdin) if args.sovereign else None
+                )
+                paid = Cli._read_json(args.paid, args.services.stdin) if args.paid else None
                 composer = dataclasses.replace(
                     ReviewComposer.review_composer(),
                     sovereign_repair=cfg.pr_automation.sovereign_repair.enabled,
@@ -578,13 +594,13 @@ class Cli(CliInterface):
                 )
                 print(json.dumps(envelope, ensure_ascii=False))
             elif args.action == "mirror-fork":
-                print(json.dumps(PrAutomation.mirror_fork(args.pr, cfg), sort_keys=True))
+                print(json.dumps(automation.mirror_fork(args.pr, cfg), sort_keys=True))
             elif args.action == "self-heal":
-                numbers = [args.pr] if args.pr else PrAutomation.exhausted_pull_requests(cfg)
-                results = [PrAutomation.self_heal(number, cfg) for number in numbers]
+                numbers = [args.pr] if args.pr else automation.exhausted_pull_requests(cfg)
+                results = [automation.self_heal(number, cfg) for number in numbers]
                 print(json.dumps(results, sort_keys=True))
             elif args.action == "ensure-labels":
-                PrAutomation.ensure_labels()
+                automation.ensure_labels()
                 print("vibey-gh: PR automation labels are ready")
             else:  # pragma: no cover - argparse constrains this
                 raise ValueError(f"unknown action: {args.action}")
@@ -595,13 +611,14 @@ class Cli(CliInterface):
 
     @staticmethod
     def _issue_automation(args: argparse.Namespace) -> int:
+        automation = args.services.issue_automation
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action == "evaluate":
-                print(IssueAutomation.evaluate_issue(args.issue, cfg).to_json())
+                print(automation.evaluate_issue(args.issue, cfg).to_json())
             elif args.action == "context":
-                document = IssueAutomation.context(
-                    IssueAutomation.fetch_issue(args.issue), max_bytes=args.max_bytes
+                document = automation.context(
+                    automation.fetch_issue(args.issue), max_bytes=args.max_bytes
                 )
                 if args.output:
                     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -610,20 +627,19 @@ class Cli(CliInterface):
                 else:
                     print(document, end="")
             elif args.action == "record-solution":
-                state = IssueAutomation.record(args.issue, Cli._read_json(args.input))
+                state = automation.record(
+                    args.issue, Cli._read_json(args.input, args.services.stdin)
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "list-eligible":
                 print(
                     json.dumps(
-                        [
-                            json.loads(item.to_json())
-                            for item in IssueAutomation.eligible_issues(cfg)
-                        ],
+                        [json.loads(item.to_json()) for item in automation.eligible_issues(cfg)],
                         sort_keys=True,
                     )
                 )
             elif args.action == "ensure-labels":
-                IssueAutomation.ensure_labels()
+                automation.ensure_labels()
                 print("vibey-gh: issue automation labels are ready")
             else:  # pragma: no cover - argparse constrains this
                 raise ValueError(f"unknown action: {args.action}")
@@ -634,20 +650,21 @@ class Cli(CliInterface):
 
     @staticmethod
     def _issue_triage(args: argparse.Namespace) -> int:
+        issue_triage = args.services.issue_triage
         try:
             # Every triage call is a read or a label edit, safe to repeat, so a transient forge
             # failure is asked again (`[forge_retry]`) instead of failing the hourly sweep.
             transport = GhTransport(retry=GhRetry(InfrastructureGhConfig.load_config().forge_retry))
             if args.action == "sweep":
-                items = IssueTriage.triage(transport=transport)
-                print(IssueTriage.summary(items), end="")
+                items = issue_triage.triage(transport=transport)
+                print(issue_triage.summary(items), end="")
             elif args.action in {"bump", "unbump"}:
-                IssueTriage.set_bump(args.issue, args.action == "bump", transport=transport)
+                issue_triage.set_bump(args.issue, args.action == "bump", transport=transport)
                 print(
                     f"vibey-gh: {'bumped' if args.action == 'bump' else 'unbumped'} issue #{args.issue}"
                 )
             elif args.action == "ensure-labels":
-                IssueTriage.ensure_labels(transport)
+                issue_triage.ensure_labels(transport)
                 print("vibey-gh: issue triage labels are ready")
             else:  # pragma: no cover
                 raise ValueError(f"unknown action: {args.action}")
@@ -660,7 +677,9 @@ class Cli(CliInterface):
     def _github_release(args: argparse.Namespace) -> int:
         cfg = InfrastructureGhConfig.load_config()
         try:
-            result = ReleaseResult.publish(cfg, target=args.target, version=args.version)
+            result = args.services.release_result.publish(
+                cfg, target=args.target, version=args.version
+            )
         except (RuntimeError, ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -711,7 +730,7 @@ class Cli(CliInterface):
         if Cli._held_for_the_sabbath(args, cfg):
             return 0
         try:
-            result = Promote.promote(
+            result = args.services.promote.promote(
                 cfg,
                 dry_run=args.dry_run,
                 method=args.method,
@@ -737,7 +756,7 @@ class Cli(CliInterface):
     @staticmethod
     def _realign(args: argparse.Namespace) -> int:
         try:
-            _changed, message = Realign.realign(InfrastructureGhConfig.load_config())
+            _changed, message = args.services.realign.realign(InfrastructureGhConfig.load_config())
         except RuntimeError as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -747,8 +766,6 @@ class Cli(CliInterface):
     @staticmethod
     def _report_superseded(args: argparse.Namespace) -> int:
         import subprocess
-
-        from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 
         cfg = InfrastructureGhConfig.load_config()
         changed: list[str] | None = None
@@ -773,7 +790,7 @@ class Cli(CliInterface):
                     "evaluated for this release; check it by hand",
                     file=sys.stderr,
                 )
-        report = SupersededReport.report_superseded(
+        report = args.services.superseded_report.report_superseded(
             cfg, args.index, args.project, args.version, changed
         )
         if report.governance:
@@ -810,10 +827,9 @@ class Cli(CliInterface):
 
     @staticmethod
     def _tidy(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.tidy_report import TidyReport
 
         cfg = InfrastructureGhConfig.load_config()
-        report = TidyReport.survey(cfg, local=not args.ci)
+        report = args.services.tidy_report.survey(cfg, local=not args.ci)
         for problem in report.problems:
             print(f"vibey-gh tidy: {problem}", file=sys.stderr)
             return 1
@@ -836,7 +852,7 @@ class Cli(CliInterface):
             print("vibey-gh tidy: clean — no technical clutter (9.a)")
             return 0
         if args.apply:
-            for action in TidyReport.apply(cfg, report):
+            for action in args.services.tidy_report.apply(cfg, report):
                 print(f"vibey-gh tidy: {action}")
             # Drafts and orphan tags remain: reported above, removed only by a human.
             return 0
@@ -863,7 +879,6 @@ class Cli(CliInterface):
         from vibey.infrastructure.gh.services.gh_transport import GhTransport
         from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
         from vibey.infrastructure.gh.services.github_state import GithubState
-        from vibey.infrastructure.gh.services.json_forge_inventory import JsonForgeInventory
 
         prefix = "vibey-gh forge-snapshot:"
         if (args.out is None) == (args.verify is None):
@@ -905,7 +920,7 @@ class Cli(CliInterface):
                 reader,
                 store,
                 clock_skew=timedelta(seconds=args.clock_skew),
-                inventory=JsonForgeInventory(),
+                inventory=args.services.forge_inventory(),
             )
             manifest = capture.capture(classes=classes, since=args.since)
         except (SnapshotStoreError, OSError) as exc:
@@ -1122,7 +1137,7 @@ class Cli(CliInterface):
         except (OSError, ValueError) as exc:
             print(f"vibey-gh push-scope: no heartbeat ref could be read ({exc})", file=sys.stderr)
             return 1
-        verdict = PushScope(refs=(declared,)).judge(sys.stdin.read())
+        verdict = PushScope(refs=(declared,)).judge((args.services.stdin or sys.stdin).read())
         if verdict.carries_code:
             return 1
         print(
@@ -1160,7 +1175,6 @@ class Cli(CliInterface):
         and, under Actions, writes `ready=` to `$GITHUB_OUTPUT` so a job `if:` can consume it.
         """
         from vibey.infrastructure.gh.models.readiness import Readiness
-        from vibey.infrastructure.gh.services.sovereign import Sovereign
 
         cfg = InfrastructureGhConfig.load_config()
         fallback = cfg.pr_automation.fallback
@@ -1192,9 +1206,9 @@ class Cli(CliInterface):
             if clone is None:
                 result = Readiness(False, f"heartbeat withheld: {problem}")
             else:
-                result = Sovereign.beat(
+                result = args.services.sovereign.beat(
                     fallback.heartbeat_ref,
-                    readiness=Cli._lane_readiness(cfg),
+                    readiness=(args.services.lane_readiness or Cli._lane_readiness)(cfg),
                     remote=args.remote,
                     cwd=str(clone),
                 )
@@ -1215,7 +1229,7 @@ class Cli(CliInterface):
                     True, f"the sovereign lane runs on a GitHub-hosted runner ({fallback.runs_on})"
                 )
             else:
-                result = Sovereign.probe(
+                result = args.services.sovereign.probe(
                     fallback.heartbeat_ref,
                     max_age_minutes=fallback.heartbeat_max_age_minutes,
                     remote=args.remote,
@@ -1358,7 +1372,6 @@ class Cli(CliInterface):
         from pathlib import Path
 
         from vibey.infrastructure.gh.services.fit_loop import FitLoop
-        from vibey.infrastructure.gh.services.fit_support import FitSupport
         from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 
         # The runner the model is read from: --base-url, else VIBEY_OLLAMA_URL, else the one
@@ -1367,8 +1380,8 @@ class Cli(CliInterface):
             args.base_url,
             fallback=InfrastructureGhConfig.load_config().pr_automation.fallback.base_url,
         )
-        machine = FitSupport.sample_machine()
-        model = FitSupport.sample_model(args.model, base_url)
+        machine = args.services.fit_support.sample_machine()
+        model = args.services.fit_support.sample_model(args.model, base_url)
         # The decision is recorded with everything needed to re-derive it, and prior
         # observations in the journal inform this projection — which is what makes repeated
         # Unless --no-journal:
@@ -1429,10 +1442,8 @@ class Cli(CliInterface):
         # Module-level like every other handler here: argparse dispatches through
         # `set_defaults(func=...)`. It only resolves configuration; the work is `SlotCommands`'
         # (ADR-0016).
-        from vibey.infrastructure.gh.services.slot_commands import SlotCommands
-
         cfg = InfrastructureGhConfig.load_config()
-        commands = SlotCommands(
+        commands = args.services.slot_commands(
             cfg.local_models,
             fallback_model=cfg.pr_automation.fallback.model,
             fallback_url=cfg.pr_automation.fallback.base_url,
@@ -1646,11 +1657,10 @@ class Cli(CliInterface):
         clock, and the names, addresses and links from configuration.
         """
         from vibey.infrastructure.gh.models.provenance import Provenance
-        from vibey.infrastructure.gh.services.revision_reader import RevisionReader
 
         if not args.provenance:
             return None
-        selected = reader if reader is not None else RevisionReader(Path.cwd())
+        selected = reader if reader is not None else args.services.revision_reader(Path.cwd())
         sha, committed_at, committed_unix = selected.read(args.revision or "HEAD")
         now = datetime.now(UTC).replace(microsecond=0)
         return Provenance(
@@ -1836,8 +1846,6 @@ class Cli(CliInterface):
 
     @staticmethod
     def _local_triage(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.local_review import LocalReview
-
         forwarded: list[str] = []
         if args.issue:
             forwarded += ["--issue", args.issue]
@@ -1847,12 +1855,10 @@ class Cli(CliInterface):
             forwarded += ["--max-chars", str(args.max_chars)]
         if args.timeout is not None:
             forwarded += ["--timeout", str(args.timeout)]
-        return LocalReview.triage(forwarded)
+        return int(args.services.local_review.triage(forwarded))
 
     @staticmethod
     def _local_review(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.local_review import LocalReview
-
         forwarded: list[str] = []
         for flag, value in (
             ("--diff", args.diff),
@@ -1888,13 +1894,11 @@ class Cli(CliInterface):
             forwarded.append(
                 "--split-added-hunks" if args.split_added_hunks else "--no-split-added-hunks"
             )
-        return LocalReview.review(forwarded)
+        return int(args.services.local_review.review(forwarded))
 
     @staticmethod
     def _review_outcomes(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
-
-        reader = ReviewOutcomeReader(args.repo or "", workflow=args.workflow)
+        reader = args.services.review_outcome_reader(args.repo or "", workflow=args.workflow)
         try:
             table = reader.tabulate(args.runs)
         except (RuntimeError, ValueError) as error:
@@ -1911,7 +1915,7 @@ class Cli(CliInterface):
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action in ("evaluate", "context"):
-                subject = Conversation.fetch_subject(args.subject)
+                subject = args.services.conversation.fetch_subject(args.subject)
                 # Resolved, never guessed: an ID naming no comment on this thread or its review
                 # is an error here, not a licence to answer the newest comment in its place.
                 comment = ConversationThread(subject).comment(args.comment_id or "")
@@ -1930,12 +1934,14 @@ class Cli(CliInterface):
                     else:
                         print(document, end="")
             elif args.action == "reply":
-                body = Cli._read_text(args.body)
-                if not Conversation.reply(args.subject, body, cfg):
+                body = Cli._read_text(args.body, args.services.stdin)
+                if not args.services.conversation.reply(args.subject, body, cfg):
                     raise RuntimeError("could not post the reply")
                 print(f"vibey-gh: replied on #{args.subject}")
             else:  # record-response
-                state = Conversation.record(args.subject, Cli._read_json(args.input))
+                state = args.services.conversation.record(
+                    args.subject, Cli._read_json(args.input, args.services.stdin)
+                )
                 print(json.dumps(asdict(state), sort_keys=True))
         except (OSError, RuntimeError, TypeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
@@ -1943,10 +1949,10 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _read_text(value: str) -> str:
+    def _read_text(value: str, stdin: TextIO | None = None) -> str:
         """A literal value, the contents of a file at that path, or stdin for `-`."""
         if value == "-":
-            return sys.stdin.read()
+            return (stdin or sys.stdin).read()
         path = Path(value)
         try:
             is_file = path.is_file()
@@ -1960,7 +1966,7 @@ class Cli(CliInterface):
     def _reconcile(args: argparse.Namespace) -> int:
         cfg = InfrastructureGhConfig.load_config()
         try:
-            outcomes = Reconcile.reconcile(cfg, dry_run=args.dry_run)
+            outcomes = args.services.reconcile.reconcile(cfg, dry_run=args.dry_run)
         except (RuntimeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -1987,10 +1993,10 @@ class Cli(CliInterface):
     @staticmethod
     def _rulesets(args: argparse.Namespace) -> int:
         if args.check:
-            return RulesetDrift.dispatch(args)
+            return int(args.services.ruleset_drift.dispatch(args))
         cfg = InfrastructureGhConfig.load_config()
         try:
-            outcomes = Diff.reconcile(cfg, dry_run=args.dry_run)
+            outcomes = args.services.diff.reconcile(cfg, dry_run=args.dry_run)
         except (RuntimeError, ValueError, json.JSONDecodeError) as exc:
             print(f"vibey-gh: {exc}", file=sys.stderr)
             return 1
@@ -2023,7 +2029,7 @@ class Cli(CliInterface):
                 raise TypeError("arguments must be a JSON array")
             capability_exit = 0
             if args.cmd == "api":
-                status, payload = Surfaces.api_dispatch(
+                status, payload = args.services.surfaces.api_dispatch(
                     "POST",
                     f"/v1/capabilities/{args.capability}",
                     json.dumps({"arguments": arguments}).encode(),
@@ -2031,7 +2037,7 @@ class Cli(CliInterface):
                 if status == 200:
                     capability_exit = int(payload["exit_code"])
             elif args.cmd == "mcp":
-                payload = Surfaces.mcp_dispatch(
+                payload = args.services.surfaces.mcp_dispatch(
                     {
                         "jsonrpc": "2.0",
                         "id": 1,
@@ -2044,7 +2050,7 @@ class Cli(CliInterface):
                     result_text = payload["result"]["content"][0]["text"]
                     capability_exit = int(json.loads(result_text)["exit_code"])
             elif args.cmd == "sdk":
-                result = Surfaces.invoke(args.capability, arguments)
+                result = args.services.surfaces.invoke(args.capability, arguments)
                 status, payload = 200, result.as_dict()
                 capability_exit = result.exit_code
             else:
@@ -2064,9 +2070,9 @@ class Cli(CliInterface):
                         ),
                     )
                 )
-                status, payload = WebhookDispatcher(secret, delivery_dir=state_dir).dispatch(
-                    args.delivery, signature, body
-                )
+                status, payload = WebhookDispatcher(
+                    secret, args.services.surfaces.invoke, state_dir
+                ).dispatch(args.delivery, signature, body)
                 if status == 200:
                     capability_exit = int(payload["exit_code"])
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
@@ -2076,7 +2082,7 @@ class Cli(CliInterface):
         return capability_exit if status == 200 else 1
 
     @staticmethod
-    def main(argv: list[str] | None = None) -> int:
+    def main(argv: list[str] | None = None, *, services: CliServices | None = None) -> int:
         BranchTracer.enable()
         parser = argparse.ArgumentParser(prog="vibey-gh", description=__doc__)
         sub = parser.add_subparsers(dest="cmd", required=True)
@@ -3251,7 +3257,9 @@ class Cli(CliInterface):
             "ci-nightly",
             help="the nightly full CI run: its last-green watermark and its red tracking issue",
         )
-        CiNightly.declare(cn).set_defaults(func=CiNightly.dispatch)
+        CiNightly.declare(cn).set_defaults(
+            func=lambda args: args.services.ci_nightly.dispatch(args)
+        )
 
         pa = sub.add_parser(
             "pin-actions",
@@ -3263,13 +3271,17 @@ class Cli(CliInterface):
             "skip-marker-check",
             help="refuse a GitHub skip marker in a pull request's commits, title or body",
         )
-        SkipMarkerGuard.declare(sm).set_defaults(func=SkipMarkerGuard.dispatch)
+        SkipMarkerGuard.declare(sm).set_defaults(
+            func=lambda args: args.services.skip_marker_guard.dispatch(args)
+        )
 
         ac = sub.add_parser(
             "advisory-check",
             help="fail on npm advisories at [advisories] audit_level, less the declared exceptions",
         )
-        AdvisoryGate.declare(ac).set_defaults(func=AdvisoryGate.dispatch)
+        AdvisoryGate.declare(ac).set_defaults(
+            func=lambda args: args.services.advisory_gate.dispatch(args)
+        )
 
         cl = sub.add_parser(
             "changelog",
@@ -3281,13 +3293,17 @@ class Cli(CliInterface):
             "branch-health",
             help="open, update or close the tracking issue for a red permanent branch",
         )
-        BranchHealth.declare(bh).set_defaults(func=BranchHealth.dispatch)
+        BranchHealth.declare(bh).set_defaults(
+            func=lambda args: args.services.branch_health.dispatch(args)
+        )
 
         ti = sub.add_parser(
             "tracking-issue",
             help="open, update or close the one issue that tracks a named condition",
         )
-        TrackingIssue.declare(ti).set_defaults(func=TrackingIssue.dispatch)
+        TrackingIssue.declare(ti).set_defaults(
+            func=lambda args: args.services.tracking_issue.dispatch(args)
+        )
 
         # A thin delegate for people. The delegated approver never comes this way: it runs
         # `python -m vibey.infrastructure.gh.approval_check`, so this module is not on its trust path.
@@ -3295,7 +3311,9 @@ class Cli(CliInterface):
             "approve-check",
             help="exit 0 only if every [unattended_approval] condition holds for a pull request",
         )
-        ApprovalCheck.declare(ac).set_defaults(func=ApprovalCheck.dispatch)
+        ApprovalCheck.declare(ac).set_defaults(
+            func=lambda args: args.services.approval_check.dispatch(args)
+        )
 
         # The trigger the delegated approver never had: judge every open pull request and wake one
         # independent reviewer for each the grant admits.
@@ -3326,4 +3344,5 @@ class Cli(CliInterface):
             adapter.set_defaults(func=Cli._surface)
 
         args = parser.parse_args(argv)
+        args.services = services or CliServices()
         return int(args.func(args))

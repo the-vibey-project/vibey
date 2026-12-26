@@ -94,8 +94,9 @@ class TidyReport(TidyReportInterface):
                 return True
         return False
 
-    @staticmethod
+    @classmethod
     def survey(
+        cls,
         cfg: GhConfig,
         local: bool = True,
         refresh: bool = True,
@@ -124,10 +125,8 @@ class TidyReport(TidyReportInterface):
         kept = TidyReport._kept(cfg)
         problems: list[str] = []
         if refresh:
-            TidyReport._git(root, "fetch", "--prune", "--quiet", "origin")
-        kept_remote = [
-            f"origin/{b}" for b in kept if TidyReport._git(root, "rev-parse", f"origin/{b}")
-        ]
+            cls._git(root, "fetch", "--prune", "--quiet", "origin")
+        kept_remote = [f"origin/{b}" for b in kept if cls._git(root, "rev-parse", f"origin/{b}")]
         if not kept_remote:
             return TidyReport(problems=("no kept branch resolves on origin; refusing to judge",))
         if forge is None:
@@ -142,16 +141,14 @@ class TidyReport(TidyReportInterface):
         # working on as clutter is worse than saying nothing about the class.
         remote_merged: list[str] = []
         if judged:
-            for line in TidyReport._git(
-                root, "branch", "-r", "--format=%(refname:short)"
-            ).splitlines():
+            for line in cls._git(root, "branch", "-r", "--format=%(refname:short)").splitlines():
                 name = line.strip()
                 short = name.removeprefix("origin/")
                 if not name.startswith("origin/") or "HEAD" in short:
                     continue
                 if short in kept or short in pr_heads:
                     continue
-                tip = TidyReport._git(root, "rev-parse", name).strip()
+                tip = cls._git(root, "rev-parse", name).strip()
                 if tip and TidyReport._contained(root, tip, kept_remote):
                     remote_merged.append(short)
 
@@ -163,11 +160,11 @@ class TidyReport(TidyReportInterface):
         drafts = [release.label for release in releases if release.draft]
 
         orphan_tags: list[str] = []
-        for tag in TidyReport._git(root, "tag", "--list").splitlines():
+        for tag in cls._git(root, "tag", "--list").splitlines():
             tag = tag.strip()
             if not tag:
                 continue
-            tip = TidyReport._git(root, "rev-parse", f"{tag}^{{commit}}").strip()
+            tip = cls._git(root, "rev-parse", f"{tag}^{{commit}}").strip()
             if tip and not TidyReport._contained(root, tip, kept_remote):
                 orphan_tags.append(tag)
 
@@ -177,9 +174,9 @@ class TidyReport(TidyReportInterface):
         stashes = 0
         untracked = 0
         if local:
-            current = TidyReport._git(root, "branch", "--show-current").strip()
+            current = cls._git(root, "branch", "--show-current").strip()
             fmt = "%(refname:short)\t%(upstream:track)"
-            for line in TidyReport._git(root, "branch", "--format=" + fmt).splitlines():
+            for line in cls._git(root, "branch", "--format=" + fmt).splitlines():
                 name, _, track = line.partition("\t")
                 name = name.strip()
                 if not name or name == current or name in kept:
@@ -189,13 +186,11 @@ class TidyReport(TidyReportInterface):
                     continue
                 if not judged or name in pr_heads:
                     continue
-                tip = TidyReport._git(root, "rev-parse", name).strip()
+                tip = cls._git(root, "rev-parse", name).strip()
                 if tip and TidyReport._contained(root, tip, kept_remote):
                     local_merged.append(name)
             main = str(Path(root).resolve())
-            for block in (
-                TidyReport._git(root, "worktree", "list", "--porcelain").strip().split("\n\n")
-            ):
+            for block in cls._git(root, "worktree", "list", "--porcelain").strip().split("\n\n"):
                 lines = block.splitlines()
                 path = next(
                     (
@@ -209,11 +204,9 @@ class TidyReport(TidyReportInterface):
                     continue
                 if any(ln.startswith("prunable") for ln in lines):
                     prunable.append(path)
-            stashes = len(TidyReport._git(root, "stash", "list").splitlines())
+            stashes = len(cls._git(root, "stash", "list").splitlines())
             untracked = len(
-                TidyReport._git(
-                    root, "status", "--porcelain", "--untracked-files=normal"
-                ).splitlines()
+                cls._git(root, "status", "--porcelain", "--untracked-files=normal").splitlines()
             )
 
         return TidyReport(

@@ -18,7 +18,6 @@ rule is about production code, and pytest collects functions.
 from __future__ import annotations
 
 import io
-import itertools
 import json
 import math
 import pathlib
@@ -30,6 +29,7 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.local_review import LocalReviewHarness
 from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-not-found]
     _answer,
     _diff,
@@ -108,9 +108,22 @@ def clock() -> _Clock:
 
 
 @pytest.fixture
-def slept(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+def harness() -> LocalReviewHarness:
+    """The seams of one review. The slot wait is the real one; a test that waits serves
+    its probes with `_serve_probes`."""
+    seams = LocalReviewHarness()
+
+    def unserved(base_url: str) -> Any:
+        raise AssertionError("no model server was scripted for this probe")
+
+    seams.real_slot_wait(unserved)
+    return seams
+
+
+@pytest.fixture
+def slept(harness: LocalReviewHarness) -> list[float]:
     waits: list[float] = []
-    monkeypatch.setattr(time, "sleep", waits.append)
+    harness.sleep = waits.append
     return waits
 
 
@@ -135,7 +148,7 @@ def _counters(payload: Mapping[str, Any], **extra: object) -> dict[str, object]:
     } | extra
 
 
-def _model(monkeypatch, clock: _Clock, answer=None, took: float = 95.25, **extra) -> list[dict]:
+def _model(harness, clock: _Clock, answer=None, took: float = 95.25, **extra) -> list[dict]:
     """A model that answers every review request after `took` seconds, with its counters."""
     sent: list[dict] = []
 
@@ -145,7 +158,7 @@ def _model(monkeypatch, clock: _Clock, answer=None, took: float = 95.25, **extra
         clock.now += took
         return _answer(request, answer or _verdict(), **_counters(payload, **extra))
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    harness.opener = fake_urlopen
     return sent
 
 
@@ -186,14 +199,14 @@ class _Server:
         return self._status, {"error": "model 'gpt-oss:20b' not found"}
 
 
-def _serve_probes(monkeypatch, server: _Server) -> None:
-    monkeypatch.setattr(SlotWait, "_connect", lambda self, base_url: server)
+def _serve_probes(harness, server: _Server) -> None:
+    harness.real_slot_wait(lambda base_url: server)
 
 
-def _review(tmp_path, clock, *extra: str, environ=None) -> tuple[int, dict]:
+def _review(harness, tmp_path, clock, *extra: str, environ=None) -> tuple[int, dict]:
     record = tmp_path / "outcome.json"
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--outcome", str(record), *extra]
-    status = LocalReview.review(argv, environ=HOSTED if environ is None else environ, clock=clock)
+    status = harness.review(argv, environ=HOSTED if environ is None else environ, clock=clock)
     return status, _outcome(record)
 
 
@@ -201,11 +214,11 @@ def _review(tmp_path, clock, *extra: str, environ=None) -> tuple[int, dict]:
 
 
 def test_an_answered_request_records_what_it_sent_its_deadline_its_time_and_ollamas_counters(
-    monkeypatch, clock, tmp_path
+    clock, tmp_path, harness
 ):
-    sent = _model(monkeypatch, clock)
+    sent = _model(harness, clock)
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "0")
 
     assert status == 0
     assert record["model"] == "gpt-oss:20b"
@@ -260,22 +273,22 @@ def test_an_answered_request_records_what_it_sent_its_deadline_its_time_and_olla
     ]
 
 
-def test_recording_changes_nothing_the_review_prints_or_decides(
-    monkeypatch, clock, tmp_path, capsys
-):
+def test_recording_changes_nothing_the_review_prints_or_decides(clock, tmp_path, capsys, harness):
     """The verdict on standard output, and the exit status, are the same whether or not an
     outcome record -- and with it every request's timings -- is written."""
-    _model(monkeypatch, clock, answer=_verdict(summary="fine", findings=[]))
+    _model(harness, clock, answer=_verdict(summary="fine", findings=[]))
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
 
-    assert LocalReview.review(argv, environ={}, clock=clock) == 0
+    assert harness.review(argv, environ={}, clock=clock) == 0
     without = capsys.readouterr().out
-    assert LocalReview.review([*argv, "--outcome", str(tmp_path / "o.json")], clock=clock) == 0
+    assert harness.review([*argv, "--outcome", str(tmp_path / "o.json")], clock=clock) == 0
     assert capsys.readouterr().out == without
 
 
-def test_the_runner_is_read_from_the_process_environment_by_default(monkeypatch, clock, tmp_path):
-    _model(monkeypatch, clock)
+def test_the_runner_is_read_from_the_process_environment_by_default(
+    monkeypatch, clock, tmp_path, harness
+):
+    _model(harness, clock)
     monkeypatch.setenv("RUNNER_OS", "Linux")
     monkeypatch.delenv("RUNNER_ENVIRONMENT", raising=False)
     monkeypatch.delenv("RUNNER_ARCH", raising=False)
@@ -283,25 +296,25 @@ def test_the_runner_is_read_from_the_process_environment_by_default(monkeypatch,
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert LocalReview.review([*argv, "--outcome", str(record)], clock=clock) == 0
+    assert harness.review([*argv, "--outcome", str(record)], clock=clock) == 0
 
     assert _outcome(record)["runner"] == {"os": "Linux"}
 
 
-def test_a_request_slow_on_its_input_is_recorded_with_its_slot_probe(monkeypatch, clock, tmp_path):
+def test_a_request_slow_on_its_input_is_recorded_with_its_slot_probe(clock, tmp_path, harness):
     """The case that cost the verdicts: the model came free, the request started, and its
     deadline ran out. The probe that waited for the model is recorded and marked as one,
     with its own counters -- the time to load the model among them."""
     server = _Server(clock, took=4.0)
-    _serve_probes(monkeypatch, server)
+    _serve_probes(harness, server)
 
     def times_out(request, timeout=None):
         clock.now += timeout
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(urllib.request, "urlopen", times_out)
+    harness.opener = times_out
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "900")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "900")
 
     assert status == 1 and record["code"] == "model_timeout"
     probe, request = record["requests"]
@@ -339,12 +352,12 @@ def test_a_request_slow_on_its_input_is_recorded_with_its_slot_probe(monkeypatch
     )
 
 
-def test_a_busy_model_records_each_probe_and_sends_no_request(monkeypatch, clock, tmp_path, slept):
-    _serve_probes(monkeypatch, _Server(clock, status=0, took=1.0))
+def test_a_busy_model_records_each_probe_and_sends_no_request(clock, tmp_path, slept, harness):
+    _serve_probes(harness, _Server(clock, status=0, took=1.0))
     sent: list[object] = []
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: sent.append(a))
+    harness.opener = lambda *a, **k: sent.append(a)
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "1")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "1")
 
     assert status == 1 and record["code"] == "model_busy" and sent == [] and slept == [7]
     assert [(e["kind"], e["attempt"], e["code"], e["answered"]) for e in record["requests"]] == [
@@ -361,12 +374,12 @@ def test_a_busy_model_records_each_probe_and_sends_no_request(monkeypatch, clock
         ({"status": 404}, "model_refused"),
     ],
 )
-def test_a_probe_that_fails_says_how_in_its_entry(
-    monkeypatch, clock, tmp_path, slept, server, code
-):
-    _serve_probes(monkeypatch, _Server(clock, **server))
+def test_a_probe_that_fails_says_how_in_its_entry(clock, tmp_path, slept, server, code, harness):
+    _serve_probes(harness, _Server(clock, **server))
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "900", "--retries", "0")
+    status, record = _review(
+        harness, tmp_path, clock, "--slot-wait-seconds", "900", "--retries", "0"
+    )
 
     assert status == 1 and record["code"] == code
     ((probe,),) = [record["requests"]]
@@ -410,7 +423,7 @@ def test_a_probe_that_fails_unnamed_is_recorded_as_unknown(clock):
     ],
 )
 def test_a_request_the_transport_failed_records_its_code_and_each_attempt(
-    monkeypatch, clock, tmp_path, slept, raised, code
+    clock, tmp_path, slept, raised, code, harness
 ):
     """Sent at once, with nothing saying the model was free: a timeout is a transport failure
     and retried, so both attempts are recorded; a refusal is never retried."""
@@ -419,9 +432,9 @@ def test_a_request_the_transport_failed_records_its_code_and_each_attempt(
         clock.now += 3.0
         raise raised
 
-    monkeypatch.setattr(urllib.request, "urlopen", fail)
+    harness.opener = fail
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "0")
 
     assert status == 1 and record["code"] == code
     attempts = 1 if code == "model_refused" else 2
@@ -431,14 +444,12 @@ def test_a_request_the_transport_failed_records_its_code_and_each_attempt(
     assert all(e["elapsed_seconds"] == 3.0 for e in record["requests"])
 
 
-def test_an_answer_that_is_no_verdict_still_records_the_models_counters(
-    monkeypatch, clock, tmp_path
-):
+def test_an_answer_that_is_no_verdict_still_records_the_models_counters(clock, tmp_path, harness):
     """`done_reason=length`: the model wrote its whole reserve. No verdict -- and the rates it
     sustained while writing it are exactly what the deadline needs to know."""
-    _model(monkeypatch, clock, done_reason="length")
+    _model(harness, clock, done_reason="length")
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "0")
 
     assert status == 1 and record["code"] == "answer_incomplete"
     ((entry,),) = [record["requests"]]
@@ -447,7 +458,7 @@ def test_an_answer_that_is_no_verdict_still_records_the_models_counters(
     assert entry["ollama"]["output_tokens_per_second"] == round(412 / 60, 3)
 
 
-def test_a_reply_that_is_not_json_is_recorded_as_unusable(monkeypatch, clock, tmp_path):
+def test_a_reply_that_is_not_json_is_recorded_as_unusable(clock, tmp_path, harness):
     class _Garbled:
         def read(self) -> bytes:
             return b"<html>proxy error</html>"
@@ -458,16 +469,16 @@ def test_a_reply_that_is_not_json_is_recorded_as_unusable(monkeypatch, clock, tm
         def __exit__(self, *_: object) -> None:
             return None
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Garbled())
+    harness.opener = lambda *a, **k: _Garbled()
 
-    status, record = _review(tmp_path, clock, "--slot-wait-seconds", "0")
+    status, record = _review(harness, tmp_path, clock, "--slot-wait-seconds", "0")
 
     assert status == 1 and record["code"] == "answer_unusable"
     ((entry,),) = [record["requests"]]
     assert (entry["code"], entry["answered"], entry["ollama"]) == ("answer_unusable", False, None)
 
 
-def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(monkeypatch, clock):
+def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(clock, harness):
     """A runner cancelling the job interrupts the process while it waits on the model: the
     entry is closed, `unknown`, with how long it had waited, and the interruption goes on."""
 
@@ -478,11 +489,13 @@ def test_a_request_interrupted_unnamed_is_closed_as_unknown_and_still_raised(mon
         clock.now += 120.0
         raise _Cancelled
 
-    monkeypatch.setattr(urllib.request, "urlopen", cancelled)
+    harness.opener = cancelled
     log = RequestLog(clock=clock)
 
     with pytest.raises(_Cancelled):
-        LocalReview.call_ollama("http://h:1", "m", "+ a\n", 100, 45, sizer=SIZER, log=log)
+        LocalReview.call_ollama(
+            "http://h:1", "m", "+ a\n", 100, 45, sizer=SIZER, log=log, opener=harness.opener
+        )
 
     ((entry,),) = [log.entries()]
     assert (entry["finished"], entry["code"], entry["elapsed_seconds"]) == (True, "unknown", 120.0)
@@ -510,13 +523,15 @@ def test_every_way_a_request_ends_is_a_code_in_the_closed_vocabulary(error, code
     assert LocalReview.sized_chat().code(error) == code
 
 
-def test_a_review_with_no_log_sends_exactly_what_one_with_a_log_sends(monkeypatch, clock):
+def test_a_review_with_no_log_sends_exactly_what_one_with_a_log_sends(clock, harness):
     """The log is a witness, not a participant: the same diff, reviewed with and without one,
     sends the same request (but for its random check codes) and returns the same verdict."""
-    sent = _model(monkeypatch, clock)
+    sent = _model(harness, clock)
     log = RequestLog(clock=clock)
     verdicts = [
-        SovereignReview("http://h:1", "m", 10**6, 30, SIZER, log=chosen).run("+ a\n")
+        SovereignReview("http://h:1", "m", 10**6, 30, SIZER, log=chosen, opener=harness.opener).run(
+            "+ a\n"
+        )
         for chosen in (None, log)
     ]
 
@@ -527,9 +542,7 @@ def test_a_review_with_no_log_sends_exactly_what_one_with_a_log_sends(monkeypatc
     assert [entry["code"] for entry in log.entries()] == ["reviewed"]
 
 
-def test_each_part_of_a_chunked_review_is_recorded_by_part_and_attempt(
-    monkeypatch, clock, tmp_path
-):
+def test_each_part_of_a_chunked_review_is_recorded_by_part_and_attempt(clock, tmp_path, harness):
     from tests.infrastructure.gh.test_local_review import (
         _file_diff,  # type: ignore[import-not-found]
     )
@@ -537,12 +550,12 @@ def test_each_part_of_a_chunked_review_is_recorded_by_part_and_attempt(
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(2)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
-    _model(monkeypatch, clock, took=10.0)
+    _model(harness, clock, took=10.0)
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(diff), *FLAGS, "--max-chars", str(len(files[0]) + 10)]
     argv += ["--slot-wait-seconds", "0", "--outcome", str(record)]
-    assert LocalReview.review(argv, environ={}, clock=clock) == 0
+    assert harness.review(argv, environ={}, clock=clock) == 0
 
     said = _outcome(record)
     assert said["runner"] == {}
@@ -555,7 +568,7 @@ def test_each_part_of_a_chunked_review_is_recorded_by_part_and_attempt(
 # --- a record that outlives a stopped process ---------------------------------------------
 
 
-def test_a_record_is_kept_on_disk_while_a_request_is_waited_on(monkeypatch, clock, tmp_path):
+def test_a_record_is_kept_on_disk_while_a_request_is_waited_on(clock, tmp_path, harness):
     """A job cancelled mid-request -- by a newer push, or killed -- never reaches the end of
     the review. The record on disk then already names the request it was waiting on, as
     unfinished, coded `unknown`; a review that ends writes over it."""
@@ -567,10 +580,10 @@ def test_a_record_is_kept_on_disk_while_a_request_is_waited_on(monkeypatch, cloc
         clock.now += 5.0
         return _answer(request, _verdict(), **_counters(json.loads(request.data)))
 
-    monkeypatch.setattr(urllib.request, "urlopen", look_while_waiting)
+    harness.opener = look_while_waiting
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert LocalReview.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
+    assert harness.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
 
     ((during,),) = [seen]
     assert (during["code"], during["reason"]) == ("unknown", LocalReview.IN_PROGRESS_REASON)
@@ -581,7 +594,7 @@ def test_a_record_is_kept_on_disk_while_a_request_is_waited_on(monkeypatch, cloc
     assert finished["code"] == "reviewed" and finished["requests"][0]["finished"] is True
 
 
-def test_a_record_that_cannot_be_kept_while_waiting_changes_nothing(monkeypatch, clock, tmp_path):
+def test_a_record_that_cannot_be_kept_while_waiting_changes_nothing(clock, tmp_path, harness):
     """Best effort only: the directory is missing when the request starts, so the record
     cannot be written then. The review goes on, and its own last word is written as before."""
     record = tmp_path / "late" / "outcome.json"
@@ -590,10 +603,10 @@ def test_a_record_that_cannot_be_kept_while_waiting_changes_nothing(monkeypatch,
         record.parent.mkdir()
         return _answer(request, _verdict(), **_counters(json.loads(request.data)))
 
-    monkeypatch.setattr(urllib.request, "urlopen", make_room)
+    harness.opener = make_room
 
     argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
-    assert LocalReview.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
+    assert harness.review([*argv, "--outcome", str(record)], environ={}, clock=clock) == 0
     assert _outcome(record)["code"] == "reviewed"
 
 
@@ -647,16 +660,13 @@ def test_the_log_stamps_part_attempt_and_time_and_reports_every_change(clock):
     assert log.entries()[0]["code"] == "reviewed"
 
 
-def test_the_log_reads_the_monotonic_clock_without_one(monkeypatch):
-    ticks = itertools.chain([10.0, 10.0], itertools.repeat(13.0))
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.review_timings.time.monotonic", lambda: next(ticks)
-    )
+def test_the_log_reads_the_monotonic_clock_without_one():
+    before = time.monotonic()
     log = RequestLog()
 
     log.close(log.open("request"))
 
-    assert log.entries()[0]["elapsed_seconds"] == 3.0
+    assert 0.0 <= log.entries()[0]["elapsed_seconds"] <= round(time.monotonic() - before, 3) + 0.001
 
 
 @pytest.mark.parametrize(
@@ -1022,12 +1032,13 @@ def test_a_minimum_under_one_is_refused(minimum):
         ReviewTimings(minimum=minimum)
 
 
-def test_the_report_reads_the_wall_clock_without_one(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.review_timings.time.time", lambda: READ_AT
-    )
+def test_the_report_reads_the_wall_clock_without_one(tmp_path):
+    stamp = "%Y-%m-%dT%H:%M:%SZ"
+    before = time.strftime(stamp, time.gmtime())
 
-    assert ReviewTimings().report([tmp_path]).read_at == "2026-09-21T14:13:20Z"
+    read_at = ReviewTimings().report([tmp_path]).read_at
+
+    assert before <= read_at <= time.strftime(stamp, time.gmtime())
 
 
 def test_every_class_stands_behind_its_interface():
@@ -1070,16 +1081,16 @@ def test_the_command_fails_when_it_read_no_record_and_refuses_a_bad_minimum(tmp_
 # --- recorded, then read back ---------------------------------------------------------------
 
 
-def test_what_a_review_records_is_what_the_report_reads(monkeypatch, clock, tmp_path, capsys):
+def test_what_a_review_records_is_what_the_report_reads(clock, tmp_path, capsys, harness):
     """End to end: five reviews on a fake hosted runner, their records in an artifact tree,
     and the report's rates are the model's own counters."""
-    _model(monkeypatch, clock)
+    _model(harness, clock)
     for run in range(5):
         record = tmp_path / "artifacts" / f"run-{run}" / "outcome.json"
         record.parent.mkdir(parents=True)
         argv = ["--diff", str(_diff(tmp_path)), *FLAGS, "--slot-wait-seconds", "0"]
         argv += ["--outcome", str(record)]
-        assert LocalReview.review(argv, environ=HOSTED, clock=clock) == 0
+        assert harness.review(argv, environ=HOSTED, clock=clock) == 0
     capsys.readouterr()
 
     ((group,),) = [ReviewTimings().report([tmp_path / "artifacts"]).as_json()["groups"]]

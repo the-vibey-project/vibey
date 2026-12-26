@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_git import ScriptedGitRunner
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
 from vibey.infrastructure.gh.models.branch_facts import BranchFacts
@@ -38,6 +39,30 @@ def facts(**changes) -> BranchFacts:
 
 def completed(code=0, out="", err=""):
     return subprocess.CompletedProcess([], code, out, err)
+
+
+def history(unique=1, behind=True, done=None, refuse=()):
+    """Git for one reconcile pass: each branch's unique commits, whether it is behind,
+    and a note in `done` for every branch rebased or merged forward."""
+
+    def run(argv):
+        verb = argv[1]
+        branch = argv[-1].removeprefix("origin/")
+        if verb == "cherry":
+            count = unique(branch) if callable(unique) else unique
+            return completed(out="+ a\n" * count)
+        if verb == "merge-base":
+            return completed(1 if (behind(branch) if callable(behind) else behind) else 0)
+        if verb == "rev-parse":
+            return completed(out="old\n" if "origin/" in argv[-1] else "new\n")
+        if verb in refuse:
+            return completed(1, err="boom")
+        if verb == "push" and done is not None:
+            kind = "rebase" if any(a.startswith("--force") for a in argv) else "merge"
+            done.append(f"{kind} {argv[-1].removeprefix('HEAD:refs/heads/')}")
+        return completed()
+
+    return ScriptedGitRunner(run)
 
 
 # ------------------------------------------------------------------------ policy
@@ -216,46 +241,46 @@ def test_an_automation_branch_already_current_is_left_alone(tmp_path):
 # -------------------------------------------------------------------------- git
 
 
-def test_patch_identity_decides_what_counts_as_unique(tmp_path, monkeypatch):
+def test_patch_identity_decides_what_counts_as_unique(tmp_path):
     config = cfg(tmp_path)
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(out="+ aaa\n- bbb\n+ ccc\n"))
-    assert Reconcile.unique_commits(config, "topic") == 2
+    git = ScriptedGitRunner(lambda argv: completed(out="+ aaa\n- bbb\n+ ccc\n"))
+    assert Reconcile.unique_commits(config, "topic", git=git) == 2
 
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(out="- bbb\n"))
-    assert Reconcile.unique_commits(config, "topic") == 0
+    git = ScriptedGitRunner(lambda argv: completed(out="- bbb\n"))
+    assert Reconcile.unique_commits(config, "topic", git=git) == 0
 
     # An unreadable ref must never be reported as "nothing unique", which would close a PR.
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(1, err="bad ref"))
-    assert Reconcile.unique_commits(config, "topic") == 1
+    git = ScriptedGitRunner(lambda argv: completed(1, err="bad ref"))
+    assert Reconcile.unique_commits(config, "topic", git=git) == 1
 
 
-def test_measure_only_runs_git_for_branches_that_could_be_acted_on(tmp_path, monkeypatch):
+def test_measure_only_runs_git_for_branches_that_could_be_acted_on(tmp_path):
     config = cfg(tmp_path)
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: 5)
-    monkeypatch.setattr(Reconcile, "is_behind", lambda c, b: True)
-    assert Reconcile.measure(config, facts()).unique_commits == 5
+    git = ScriptedGitRunner(lambda argv: completed(out="+ a\n" * 5 if argv[1] == "cherry" else ""))
+    measured = Reconcile.measure(config, facts(), git=git)
+    assert measured.unique_commits == 5 and measured.behind is False
+    idle = ScriptedGitRunner()
     for skipped in (facts(branch="develop"), facts(branch="-x")):
-        assert Reconcile.measure(config, skipped) is skipped
+        assert Reconcile.measure(config, skipped, git=idle) is skipped
     # A fork's ref is not in this repository, so neither Git question can be asked of it.
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: pytest.fail("no git on a fork"))
-    monkeypatch.setattr(Reconcile, "is_behind", lambda c, b: pytest.fail("no git on a fork"))
-    measured = Reconcile.measure(config, facts(fork=True))
+    measured = Reconcile.measure(config, facts(fork=True), git=idle)
     assert measured.fork and measured.behind and measured.unique_commits == 1
+    assert idle.calls == []
 
 
-def test_rebase_replays_a_branch_and_refuses_to_force_over_newer_work(tmp_path, monkeypatch):
+def test_rebase_replays_a_branch_and_refuses_to_force_over_newer_work(tmp_path):
     config = cfg(tmp_path)
     calls: list[list[str]] = []
 
-    def run(args, **kwargs):
+    def run(args):
         calls.append(args)
         if args[:2] == ["git", "rev-parse"]:
             remote = any(str(a).startswith("origin/") for a in args)
             return completed(out=("old\n" if remote else "new\n"))
         return completed()
 
-    monkeypatch.setattr(subprocess, "run", run)
-    changed, detail = Reconcile.rebase_branch(config, "vibey-gh/issue/1")
+    git = ScriptedGitRunner(run)
+    changed, detail = Reconcile.rebase_branch(config, "vibey-gh/issue/1", git=git)
     assert changed and "onto the new tip" in detail
     pushed = next(c for c in calls if c[:2] == ["git", "push"])
     assert "--force-with-lease=refs/heads/vibey-gh/issue/1:old" in pushed
@@ -275,11 +300,11 @@ def test_delete_refuses_a_protected_or_unsafe_branch(tmp_path, branch):
         Reconcile.delete_branch(cfg(tmp_path), branch)
 
 
-def test_rebase_reports_every_way_it_can_decline(tmp_path, monkeypatch):
+def test_rebase_reports_every_way_it_can_decline(tmp_path):
     config = cfg(tmp_path)
 
     def responder(**outcomes):
-        def run(args, **kwargs):
+        def run(args):
             if args[:2] == ["git", "rev-parse"]:
                 return completed(out=outcomes.get("rev", "old") + "\n")
             for key in ("checkout", "rebase", "push"):
@@ -289,34 +314,43 @@ def test_rebase_reports_every_way_it_can_decline(tmp_path, monkeypatch):
 
         return run
 
-    monkeypatch.setattr(subprocess, "run", responder(rev=""))
-    assert Reconcile.rebase_branch(config, "vibey-gh/a") == (False, "branch no longer exists")
+    git = ScriptedGitRunner(responder(rev=""))
+    assert Reconcile.rebase_branch(config, "vibey-gh/a", git=git) == (
+        False,
+        "branch no longer exists",
+    )
 
-    monkeypatch.setattr(subprocess, "run", responder(checkout=True))
-    assert Reconcile.rebase_branch(config, "vibey-gh/a")[1] == "could not check the branch out"
+    git = ScriptedGitRunner(responder(checkout=True))
+    assert (
+        Reconcile.rebase_branch(config, "vibey-gh/a", git=git)[1]
+        == "could not check the branch out"
+    )
 
-    monkeypatch.setattr(subprocess, "run", responder(rebase=True))
-    assert "conflicted" in Reconcile.rebase_branch(config, "vibey-gh/a")[1]
+    git = ScriptedGitRunner(responder(rebase=True))
+    assert "conflicted" in Reconcile.rebase_branch(config, "vibey-gh/a", git=git)[1]
 
     # Identical before and after means the branch was already current.
-    monkeypatch.setattr(subprocess, "run", responder())
-    assert Reconcile.rebase_branch(config, "vibey-gh/a") == (False, "already on the current tip")
+    git = ScriptedGitRunner(responder())
+    assert Reconcile.rebase_branch(config, "vibey-gh/a", git=git) == (
+        False,
+        "already on the current tip",
+    )
 
-    def diverged(args, **kwargs):
+    def diverged(args):
         if args[:2] == ["git", "rev-parse"]:
             return completed(out=("old\n" if "origin/" in " ".join(args) else "new\n"))
         return completed(1, err="stale") if args[1] == "push" else completed()
 
-    monkeypatch.setattr(subprocess, "run", diverged)
-    assert "push refused" in Reconcile.rebase_branch(config, "vibey-gh/a")[1]
+    git = ScriptedGitRunner(diverged)
+    assert "push refused" in Reconcile.rebase_branch(config, "vibey-gh/a", git=git)[1]
 
 
-def test_behind_is_ancestry_of_the_integration_tip(tmp_path, monkeypatch):
+def test_behind_is_ancestry_of_the_integration_tip(tmp_path):
     config = cfg(tmp_path)
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(0))
-    assert Reconcile.is_behind(config, "topic") is False
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(1))
-    assert Reconcile.is_behind(config, "topic") is True
+    git = ScriptedGitRunner(lambda argv: completed(0))
+    assert Reconcile.is_behind(config, "topic", git=git) is False
+    git = ScriptedGitRunner(lambda argv: completed(1))
+    assert Reconcile.is_behind(config, "topic", git=git) is True
 
 
 def test_update_branch_uses_githubs_own_endpoint_and_reports_refusals(
@@ -337,21 +371,21 @@ def test_update_branch_uses_githubs_own_endpoint_and_reports_refusals(
     assert not applied and "422" in detail
 
 
-def test_a_branch_github_refuses_is_merged_forward_locally(tmp_path, monkeypatch):
+def test_a_branch_github_refuses_is_merged_forward_locally(tmp_path):
     """GitHub computes mergeability without this repository's merge drivers, so it calls a
     branch conflicting that merges cleanly here. The fallback is a merge, never a rewrite."""
     config = cfg(tmp_path)
     calls: list = []
 
-    def run(args, **kwargs):
+    def run(args):
         calls.append(args)
         if args[:2] == ["git", "rev-parse"]:
             remote = any(str(a).startswith("origin/") for a in args)
             return completed(out=("old\n" if remote else "new\n"))
         return completed()
 
-    monkeypatch.setattr(subprocess, "run", run)
-    applied, detail = Reconcile.merge_forward(config, "feature/theirs")
+    git = ScriptedGitRunner(run)
+    applied, detail = Reconcile.merge_forward(config, "feature/theirs", git=git)
     assert applied and "merged develop forward" in detail
     pushed = next(c for c in calls if c[:2] == ["git", "push"])
     assert "HEAD:refs/heads/feature/theirs" in pushed
@@ -368,7 +402,7 @@ def test_a_branch_github_refuses_is_merged_forward_locally(tmp_path, monkeypatch
     assert "--force" in removed
 
 
-def test_the_scratch_worktree_is_removed_even_when_the_merge_never_runs(tmp_path, monkeypatch):
+def test_the_scratch_worktree_is_removed_even_when_the_merge_never_runs(tmp_path):
     """The cleanup is in a `finally` because every failure path returns early. A worktree
     left registered makes the NEXT run fail at `worktree add`, which would turn one
     conflicted branch into a train that can no longer restack anything."""
@@ -378,7 +412,7 @@ def test_the_scratch_worktree_is_removed_even_when_the_merge_never_runs(tmp_path
 
         # Both loop variables are bound as defaults, not closed over: `calls` is rebound
         # each iteration too, and a closure captures the NAME (ruff B023).
-        def run(args, _failing=failing, _calls=calls, **kwargs):
+        def run(args, _failing=failing, _calls=calls):
             _calls.append(args)
             if args[:2] == ["git", "rev-parse"]:
                 return completed(out=("old\n" if "origin/" in " ".join(args) else "new\n"))
@@ -386,17 +420,17 @@ def test_the_scratch_worktree_is_removed_even_when_the_merge_never_runs(tmp_path
                 return completed(1, err="boom")
             return completed()
 
-        monkeypatch.setattr(subprocess, "run", run)
-        applied, _ = Reconcile.merge_forward(config, "feature/x")
+        git = ScriptedGitRunner(run)
+        applied, _ = Reconcile.merge_forward(config, "feature/x", git=git)
         assert not applied
         assert any(c[:3] == ["git", "worktree", "remove"] for c in calls), failing
 
 
-def test_merging_forward_reports_every_way_it_can_decline(tmp_path, monkeypatch):
+def test_merging_forward_reports_every_way_it_can_decline(tmp_path):
     config = cfg(tmp_path)
 
     def responder(**outcomes):
-        def run(args, **kwargs):
+        def run(args):
             if args[:2] == ["git", "rev-parse"]:
                 return completed(out=outcomes.get("rev", "old") + "\n")
             for key in ("worktree", "merge", "push"):
@@ -406,26 +440,31 @@ def test_merging_forward_reports_every_way_it_can_decline(tmp_path, monkeypatch)
 
         return run
 
-    monkeypatch.setattr(subprocess, "run", responder(rev=""))
-    assert Reconcile.merge_forward(config, "feature/x") == (False, "branch no longer exists")
+    git = ScriptedGitRunner(responder(rev=""))
+    assert Reconcile.merge_forward(config, "feature/x", git=git) == (
+        False,
+        "branch no longer exists",
+    )
 
-    monkeypatch.setattr(subprocess, "run", responder(worktree=True))
-    assert Reconcile.merge_forward(config, "feature/x")[1] == "could not check the branch out"
+    git = ScriptedGitRunner(responder(worktree=True))
+    assert (
+        Reconcile.merge_forward(config, "feature/x", git=git)[1] == "could not check the branch out"
+    )
 
-    monkeypatch.setattr(subprocess, "run", responder(merge=True))
-    assert "conflicted" in Reconcile.merge_forward(config, "feature/x")[1]
+    git = ScriptedGitRunner(responder(merge=True))
+    assert "conflicted" in Reconcile.merge_forward(config, "feature/x", git=git)[1]
 
     # Identical before and after means the base was already in the branch.
-    monkeypatch.setattr(subprocess, "run", responder())
-    assert Reconcile.merge_forward(config, "feature/x") == (False, "already current")
+    git = ScriptedGitRunner(responder())
+    assert Reconcile.merge_forward(config, "feature/x", git=git) == (False, "already current")
 
-    def diverged(args, **kwargs):
+    def diverged(args):
         if args[:2] == ["git", "rev-parse"]:
             return completed(out=("old\n" if "origin/" in " ".join(args) else "new\n"))
         return completed(1, err="stale") if args[1] == "push" else completed()
 
-    monkeypatch.setattr(subprocess, "run", diverged)
-    assert "push refused" in Reconcile.merge_forward(config, "feature/x")[1]
+    git = ScriptedGitRunner(diverged)
+    assert "push refused" in Reconcile.merge_forward(config, "feature/x", git=git)[1]
 
 
 @pytest.mark.parametrize("branch", ["develop", "main", "-x", "a:b"])
@@ -495,7 +534,7 @@ def test_delete_branch_reports_whether_github_accepted_it(monkeypatch, tmp_path,
 # ----------------------------------------------------------------- orchestration
 
 
-def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
+def test_reconcile_applies_one_action_per_pull_request(tmp_path):
     config = cfg(tmp_path)
     counts = {
         "vibey-gh/issue/dup": 0,
@@ -504,11 +543,9 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
         "theirs": 1,
         "vibey-gh/issue/current": 1,
     }
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: counts[b])
-    monkeypatch.setattr(Reconcile, "is_behind", lambda c, b: b != "vibey-gh/issue/current")
     done: list[str] = []
-    monkeypatch.setattr(
-        Reconcile, "rebase_branch", lambda c, b: done.append(f"rebase {b}") or (True, "ok")
+    git = history(
+        unique=counts.__getitem__, behind=lambda b: b != "vibey-gh/issue/current", done=done
     )
     requests = (
         ChangeRequest(1, "vibey-gh/issue/dup", "", ""),
@@ -525,7 +562,7 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
         delete_branch=lambda b: (done.append(f"delete {b}") or True, ""),
     )
 
-    outcomes = Reconcile.reconcile(config, forge=forge)
+    outcomes = Reconcile.reconcile(config, forge=forge, git=git)
     assert [o["action"] for o in outcomes] == [
         Reconcile.CLOSE,
         Reconcile.REBASE,
@@ -541,7 +578,7 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
         "update #4",
     ]
     assert outcomes[0]["deleted"] is True
-    assert outcomes[1]["applied"] is True and outcomes[1]["detail"] == "ok"
+    assert outcomes[1]["applied"] is True and "onto the new tip" in outcomes[1]["detail"]
     assert outcomes[2]["applied"] is True
     # The fork was moved forward by merge, never rewritten.
     assert outcomes[3]["applied"] is True and not outcomes[3]["delete_branch"]
@@ -550,80 +587,67 @@ def test_reconcile_applies_one_action_per_pull_request(monkeypatch, tmp_path):
     assert "already current" in outcomes[4]["reason"]
 
 
-def test_a_closed_duplicate_keeps_its_branch_when_deletion_is_disabled(monkeypatch, tmp_path):
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: 0)
+def test_a_closed_duplicate_keeps_its_branch_when_deletion_is_disabled(tmp_path):
     forge = RecordingForge(
         open_change_request_branches=((ChangeRequest(1, "vibey-gh/a", "", ""),), ""),
         comment_on_change_request=(True, ""),
         close_change_request=(True, ""),
     )
-    outcome = Reconcile.reconcile(cfg(tmp_path, delete_duplicate_branches=False), forge=forge)[0]
+    outcome = Reconcile.reconcile(
+        cfg(tmp_path, delete_duplicate_branches=False), forge=forge, git=history(0)
+    )[0]
     assert outcome["action"] == Reconcile.CLOSE and outcome["applied"] is True
     assert "deleted" not in outcome
 
 
-def test_a_contributor_is_notified_when_updating_their_branch_is_disabled(monkeypatch, tmp_path):
+def test_a_contributor_is_notified_when_updating_their_branch_is_disabled(tmp_path):
     config = GhConfig(
         root=tmp_path, branch_sync=BranchSyncConfig(update_contributor_branches=False)
     )
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: 1)
-    monkeypatch.setattr(Reconcile, "is_behind", lambda c, b: True)
     told: list = []
     forge = RecordingForge(
         open_change_request_branches=((ChangeRequest(3, "feature/theirs", "", ""),), ""),
         comment_on_change_request=lambda n, body: (told.append(n) or True, ""),
     )
-    outcome = Reconcile.reconcile(config, forge=forge)[0]
+    outcome = Reconcile.reconcile(config, forge=forge, git=history())[0]
     assert outcome["action"] == Reconcile.LEAVE and outcome["notified"] is True
     assert told == [3]
 
 
-def test_a_branch_github_refuses_falls_back_to_a_local_merge(monkeypatch, tmp_path):
+def test_a_branch_github_refuses_falls_back_to_a_local_merge(tmp_path):
     """The refusal is the normal case for the branches that most need updating."""
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: 1)
-    monkeypatch.setattr(Reconcile, "is_behind", lambda c, b: True)
     forge = RecordingForge(
         open_change_request_branches=((ChangeRequest(3, "feature/theirs", "", ""),), ""),
         update_change_request_branch=(False, "merge conflict (HTTP 422)"),
     )
     done: list = []
-    monkeypatch.setattr(
-        Reconcile,
-        "merge_forward",
-        lambda c, b: (done.append(b) or True, "merged develop forward as abc1234"),
-    )
-    outcome = Reconcile.reconcile(cfg(tmp_path), forge=forge)[0]
-    assert done == ["feature/theirs"], "the local merge must be attempted"
+    outcome = Reconcile.reconcile(cfg(tmp_path), forge=forge, git=history(done=done))[0]
+    assert done == ["merge feature/theirs"], "the local merge must be attempted"
     assert outcome["applied"] is True
     assert "merged develop forward" in outcome["detail"]
 
 
-def test_a_fork_github_refuses_is_never_merged_locally(monkeypatch, tmp_path):
+def test_a_fork_github_refuses_is_never_merged_locally(tmp_path):
     """A fork's branch is not this repository's to write to, whatever GitHub answered."""
     fork = ChangeRequest(4, "theirs", "", "", cross_repository=True)
     forge = RecordingForge(
         open_change_request_branches=((fork,), ""),
         update_change_request_branch=(False, "refused"),
     )
-    monkeypatch.setattr(
-        Reconcile, "merge_forward", lambda c, b: pytest.fail("a fork is never written to locally")
-    )
-    outcome = Reconcile.reconcile(cfg(tmp_path), forge=forge)[0]
+    git = history()
+    outcome = Reconcile.reconcile(cfg(tmp_path), forge=forge, git=git)[0]
+    assert git.calls == [], "a fork is never written to locally"
     assert outcome["applied"] is False and outcome["detail"] == "refused"
 
 
-def test_a_dry_run_decides_without_touching_anything(monkeypatch, tmp_path):
-    monkeypatch.setattr(Reconcile, "unique_commits", lambda c, b: 0)
-
-    def exploded(*a, **k):
-        pytest.fail("dry run must not mutate")
-
-    monkeypatch.setattr(Reconcile, "rebase_branch", exploded)
+def test_a_dry_run_decides_without_touching_anything(tmp_path):
+    git = history(0)
     forge = RecordingForge(
         open_change_request_branches=((ChangeRequest(1, "vibey-gh/a", "", ""),), ""),
     )
-    outcomes = Reconcile.reconcile(cfg(tmp_path), dry_run=True, forge=forge)
+    outcomes = Reconcile.reconcile(cfg(tmp_path), dry_run=True, forge=forge, git=git)
     assert outcomes[0]["action"] == Reconcile.CLOSE and "applied" not in outcomes[0]
+    assert not any(argv[1] == "push" for argv, _ in git.calls)
 
 
 def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(monkeypatch, tmp_path):

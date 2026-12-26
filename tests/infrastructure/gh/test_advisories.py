@@ -21,6 +21,8 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.advisories_config import AdvisoriesConfig
 from vibey.infrastructure.gh.models.advisory import Advisory
@@ -616,12 +618,19 @@ def test_a_saved_report_from_an_outage_is_refused_even_when_warned(tmp_path, cap
     assert "::error::.:" in capsys.readouterr().out
 
 
-def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
+def test_the_cli_subcommand_dispatches_through_the_class(tmp_path):
     seen: list[tuple[Any, ...]] = []
-    monkeypatch.setattr(AdvisoryGate, "run", lambda self, *a: seen.append(a) or 0)
-    assert Cli.main(["advisory-check"]) == 0
+    services = CliServices(
+        advisory_gate=StandIn.over(AdvisoryGate, run=lambda *a: seen.append(a) or 0)
+    )
+    assert Cli.main(["advisory-check"], services=services) == 0
     saved = tmp_path / "a.json"
-    assert Cli.main(["advisory-check", "--workspace", APP, "--audit-file", str(saved)]) == 0
+    assert (
+        Cli.main(
+            ["advisory-check", "--workspace", APP, "--audit-file", str(saved)], services=services
+        )
+        == 0
+    )
     assert seen == [(["."], None), ([APP], saved)]
 
 

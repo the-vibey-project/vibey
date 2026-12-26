@@ -74,11 +74,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/gh/test_surfaces.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/skills/test_cli.py": {
     "setattr": 0,
     "patch": 4,
@@ -749,33 +744,13 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_advisories.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_approve_check.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_approver_run.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_branch_health.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_ci_nightly.py": {
     "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_contributor_setup.py": {
-    "setattr": 3,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -805,22 +780,12 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_fit.py": {
-    "setattr": 16,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_fitloop.py": {
-    "setattr": 13,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_forge_github.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_forge_inventory.py": {
-    "setattr": 2,
     "patch": 0,
     "mock": 0
   },
@@ -830,23 +795,13 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_gh_cli.py": {
-    "setattr": 104,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_internals.py": {
-    "setattr": 9,
+    "setattr": 8,
     "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_gh_retry.py": {
-    "setattr": 0,
-    "patch": 2,
     "mock": 0
   },
   "tests/infrastructure/gh/test_heartbeat_timer.py": {
@@ -869,33 +824,8 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_issue_automation.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_issue_triage.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 2
-  },
   "tests/infrastructure/gh/test_local_authority.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_local_review.py": {
-    "setattr": 39,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_local_review_budget.py": {
-    "setattr": 11,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_local_review_sources.py": {
-    "setattr": 3,
     "patch": 0,
     "mock": 0
   },
@@ -904,38 +834,13 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_paper.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_pin_actions.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_pr_automation.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_profile_drift.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_protected_paths.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_push_scope.py": {
-    "setattr": 5,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_reconcile.py": {
-    "setattr": 38,
+    "setattr": 4,
     "patch": 0,
     "mock": 0
   },
@@ -949,38 +854,8 @@
     "patch": 0,
     "mock": 1
   },
-  "tests/infrastructure/gh/test_review_outcome.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_review_timings.py": {
-    "setattr": 12,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_ruleset_drift.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_skip_markers.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_slot_commands.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_slots.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_sovereign.py": {
-    "setattr": 12,
     "patch": 0,
     "mock": 0
   },
@@ -991,21 +866,6 @@
   },
   "tests/infrastructure/gh/test_sovereign_runner.py": {
     "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_tidy.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_tracking_issue.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_yank.py": {
-    "setattr": 6,
     "patch": 0,
     "mock": 0
   },

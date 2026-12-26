@@ -4,11 +4,11 @@
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
@@ -34,6 +34,16 @@ def _journal_stays_in_the_test(monkeypatch, tmp_path):
     """`vibey-gh fit` journals by default, to a file in the user's home. No test may
     reach it."""
     monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
+
+
+def _services(machine: Machine = MACHINE, model: Model | None = MODEL) -> CliServices:
+    """A command line whose two samplers answer as given."""
+    fit = StandIn.over(
+        FitSupport,
+        sample_machine=lambda: machine,
+        sample_model=lambda name, base_url=None: model,
+    )
+    return CliServices(fit_support=fit)
 
 
 def test_available_is_free_memory_plus_unspoken_paging_space():
@@ -151,7 +161,7 @@ def test_an_unmeasured_projection_says_it_is_a_floor_not_a_forecast():
     assert any("τ is unmeasured" in n for n in verdict.notes)
 
 
-def test_sample_machine_reads_the_real_shapes(monkeypatch):
+def test_sample_machine_reads_the_real_shapes():
     def fake(*cmd: str) -> str:
         if "hw.memsize" in cmd:
             return "25769803776\n"
@@ -168,35 +178,33 @@ def test_sample_machine_reads_the_real_shapes(monkeypatch):
             )
         return ""
 
-    monkeypatch.setattr(FitSupport, "_run", fake)
-    machine = FitSupport.sample_machine(platform_name="darwin")
+    machine = FitSupport.sample_machine(platform_name="darwin", run=fake)
     assert machine.total_gb == 25.77
     assert machine.free_gb == pytest.approx(2.95, abs=0.05)
     assert machine.swap_total_gb == 7.0 and machine.swap_used_gb == pytest.approx(6.5, abs=0.01)
 
 
-def test_sample_machine_reports_zero_rather_than_guessing(monkeypatch):
-    monkeypatch.setattr(FitSupport, "_run", lambda *cmd: "")
-    machine = FitSupport.sample_machine(platform_name="darwin")
+def test_sample_machine_reports_zero_rather_than_guessing():
+    machine = FitSupport.sample_machine(platform_name="darwin", run=lambda *cmd: "")
     assert machine.total_gb == 0.0 and machine.free_gb == 0.0
     # Zero is the absence of a measurement, and says so rather than passing for
     # a machine with room for nothing.
     assert not machine.readable
 
 
-def test_sample_model_reads_the_runner(monkeypatch):
-    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/curl")
-    monkeypatch.setattr(
-        FitSupport,
-        "_run",
-        lambda *cmd: (
+def test_sample_model_reads_the_runner():
+    def run(*cmd: str) -> str:
+        return (
             '{"models": [{"name": "qwen2.5-coder:14b", "size": 10520000000,'
             ' "context_length": 9390}]}'
-        ),
-    )
-    model = FitSupport.sample_model("qwen2.5-coder:14b")
+        )
+
+    def sample(name: str) -> Model | None:
+        return FitSupport.sample_model(name, run=run, which=lambda _: "/usr/bin/curl")
+
+    model = sample("qwen2.5-coder:14b")
     assert model is not None and model.size_gb == 10.52 and model.context_length == 9390
-    assert FitSupport.sample_model("not-loaded") is None
+    assert sample("not-loaded") is None
 
 
 @pytest.mark.parametrize(
@@ -208,38 +216,34 @@ def test_sample_model_reads_the_runner(monkeypatch):
         ("/usr/bin/curl", '{"models": ["a bare string", {"name": "other"}]}'),
     ],
 )
-def test_an_unreadable_runner_yields_no_model(monkeypatch, which, body):
-    monkeypatch.setattr(shutil, "which", lambda _: which)
-    monkeypatch.setattr(FitSupport, "_run", lambda *cmd: body)
-    assert FitSupport.sample_model("qwen2.5-coder:14b") is None
+def test_an_unreadable_runner_yields_no_model(which, body):
+    assert (
+        FitSupport.sample_model("qwen2.5-coder:14b", run=lambda *cmd: body, which=lambda _: which)
+        is None
+    )
 
 
-def test_run_survives_a_missing_or_hanging_command(monkeypatch):
+def test_run_survives_a_missing_or_hanging_command():
     def boom(*a, **k):
         raise OSError("no such tool")
 
-    monkeypatch.setattr(subprocess, "run", boom)
-    assert FitSupport._run("nope") == ""
+    assert FitSupport._run("nope", process=boom) == ""
 
     class Failed:
         returncode = 1
         stdout = "ignored"
 
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Failed())
-    assert FitSupport._run("false") == ""
+    assert FitSupport._run("false", process=lambda *a, **k: Failed()) == ""
 
 
 def test_fit_cli_reports_both_sides(monkeypatch, capsys, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(FitSupport, "sample_machine", lambda: MACHINE)
-    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=...: MODEL)
-    assert Cli.main(["fit"]) == 0
+    assert Cli.main(["fit"], services=_services()) == 0
     out = capsys.readouterr().out
     assert "25.77 GB total" in out and "qwen2.5-coder:14b 10.52 GB" in out
     assert "ADMIT" in out and "headroom wanted" in out
 
-    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=...: None)
-    assert Cli.main(["fit"]) == 1
+    assert Cli.main(["fit"], services=_services(model=None)) == 1
     assert "could not be read from the runner" in capsys.readouterr().out
 
 
@@ -553,9 +557,7 @@ def test_the_fit_cli_says_out_loud_that_the_machine_could_not_be_read(
     unknown = Machine(
         total_gb=0.0, free_gb=0.0, swap_used_gb=0.0, swap_total_gb=0.0, readable=False
     )
-    monkeypatch.setattr(FitSupport, "sample_machine", lambda: unknown)
-    monkeypatch.setattr(FitSupport, "sample_model", lambda name, base_url=...: MODEL)
-    assert Cli.main(["fit"]) == 1
+    assert Cli.main(["fit"], services=_services(machine=unknown)) == 1
     out = capsys.readouterr().out
     assert "machine memory could not be read" in out
     assert "FLOOR" in out
@@ -740,12 +742,19 @@ def test_the_runner_is_the_flag_then_the_environment_then_the_fallback(
 def test_sample_model_reads_the_runner_the_environment_names(monkeypatch):
     urls: list[str] = []
     monkeypatch.setenv(FitSupport.OLLAMA_URL_ENV, "http://env-runner:7/")
-    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/curl")
-    monkeypatch.setattr(FitSupport, "_run", lambda *cmd: urls.append(cmd[-1]) or "")
-    assert FitSupport.sample_model("m") is None
+
+    def sample(*args: str) -> Model | None:
+        return FitSupport.sample_model(
+            "m",
+            *args,
+            run=lambda *cmd: urls.append(cmd[-1]) or "",
+            which=lambda _: "/usr/bin/curl",
+        )
+
+    assert sample() is None
     assert urls == ["http://env-runner:7/api/ps", "http://env-runner:7/api/tags"]
     urls.clear()
-    assert FitSupport.sample_model("m", "http://flag:8") is None
+    assert sample("http://flag:8") is None
     assert urls[0] == "http://flag:8/api/ps"
 
 

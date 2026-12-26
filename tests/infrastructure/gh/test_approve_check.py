@@ -21,6 +21,8 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.approval_lane_config import ApprovalLaneConfig
 from vibey.infrastructure.gh.models.approval_tier_config import ApprovalTierConfig
@@ -551,13 +553,10 @@ def test_a_verdict_with_no_head_says_so() -> None:
     assert report.startswith("vibey-gh approve-check: #7 at an unknown head: REFUSED")
 
 
-def test_the_command_is_registered_and_passes_its_arguments(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_command_is_registered_and_passes_its_arguments() -> None:
     calls: list[tuple[Any, ...]] = []
 
     def run(
-        self: ApprovalCheck,
         number: int,
         head: str | None = None,
         approve: bool = False,
@@ -566,10 +565,15 @@ def test_the_command_is_registered_and_passes_its_arguments(
         calls.append((number, head, approve, body))
         return 1
 
-    monkeypatch.setattr(ApprovalCheck, "run", run)
-    assert Cli.main(["approve-check", "12"]) == 1
-    assert Cli.main(["approve-check", "12", "--head", HEAD]) == 1
-    assert Cli.main(["approve-check", "12", "--head", HEAD, "--approve", "--body", "V"]) == 1
+    services = CliServices(approval_check=StandIn.over(ApprovalCheck, run=run))
+    assert Cli.main(["approve-check", "12"], services=services) == 1
+    assert Cli.main(["approve-check", "12", "--head", HEAD], services=services) == 1
+    assert (
+        Cli.main(
+            ["approve-check", "12", "--head", HEAD, "--approve", "--body", "V"], services=services
+        )
+        == 1
+    )
     assert calls == [
         (12, None, False, None),
         (12, HEAD, False, None),
@@ -746,16 +750,16 @@ def test_every_module_the_approver_can_execute_is_forbidden_to_it(module: str) -
 # ------------------------------------------------------------------------- the entry point
 
 
-def test_the_module_entry_point_takes_the_same_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_module_entry_point_takes_the_same_arguments() -> None:
     calls: list[tuple[Any, ...]] = []
 
-    def run(self: ApprovalCheck, number: int, head=None, approve=False, body=None) -> int:
+    def run(number: int, head=None, approve=False, body=None) -> int:
         calls.append((number, head, approve, body))
         return 0
 
-    monkeypatch.setattr(ApprovalCheck, "run", run)
-    assert ApprovalCheck.main(["12"]) == 0
-    assert ApprovalCheck.main(["12", "--head", HEAD, "--approve", "--body", "V"]) == 0
+    check = StandIn.over(ApprovalCheck, run=run)
+    assert check.main(["12"]) == 0
+    assert check.main(["12", "--head", HEAD, "--approve", "--body", "V"]) == 0
     assert calls == [(12, None, False, None), (12, HEAD, True, "V")]
 
 

@@ -6,23 +6,30 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.cli.gh.services.interfaces.result_interface import ResultInterface
 
 
 @runtime_checkable
 class SurfacesInterface(Protocol):
     @staticmethod
-    def invoke(capability: str, arguments: list[str] | None = ...) -> ResultInterface:
+    def invoke(
+        capability: str,
+        arguments: list[str] | None = ...,
+        *,
+        main: Callable[[list[str]], int] | None = ...,
+    ) -> ResultInterface:
         """Python SDK entry point; all remote adapters delegate to this exact behavior."""
         ...
 
-    @staticmethod
-    def api_dispatch(method: str, path: str, body: bytes = ...) -> tuple[int, dict[str, Any]]:
+    @classmethod
+    def api_dispatch(cls, method: str, path: str, body: bytes = ...) -> tuple[int, dict[str, Any]]:
         """Dependency-free JSON API application callable from any WSGI/HTTP adapter."""
         ...
 
-    @staticmethod
-    def mcp_dispatch(request: dict[str, Any]) -> dict[str, Any]:
+    @classmethod
+    def mcp_dispatch(cls, request: dict[str, Any]) -> dict[str, Any]:
         """Handle MCP initialize, tools/list, and tools/call JSON-RPC requests."""
         ...
 

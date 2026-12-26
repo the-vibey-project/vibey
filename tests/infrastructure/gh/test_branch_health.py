@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.branch_health_config import BranchHealthConfig
 from vibey.infrastructure.gh.models.branch_health_verdict import BranchHealthVerdict
@@ -192,26 +194,28 @@ def test_a_job_listing_the_forge_refused_raises(tmp_path):
 # ---------------------------------------------------------------------------- command
 
 
-def test_the_cli_reports_the_verdict(monkeypatch, capsys, tmp_path):
+def test_the_cli_reports_the_verdict(capsys, tmp_path):
     verdicts = iter(
         [
             BranchHealthVerdict("red", "develop is red: gates", 3),
             BranchHealthVerdict("unknown", "x"),
         ]
     )
-    monkeypatch.setattr(BranchHealth, "report", lambda self, run_id: next(verdicts))
-    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
+    services = CliServices(
+        branch_health=StandIn.over(BranchHealth, report=lambda run_id: next(verdicts))
+    )
+    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 0
     assert "red — develop is red: gates (#3)" in capsys.readouterr().out
-    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
+    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 0
     assert capsys.readouterr().out.strip() == "vibey-gh: unknown — x"
 
 
-def test_the_cli_fails_when_the_forge_cannot_be_read(monkeypatch, capsys):
-    def refused(self, run_id):
+def test_the_cli_fails_when_the_forge_cannot_be_read(capsys):
+    def refused(run_id):
         raise RuntimeError("gh api: HTTP 404")
 
-    monkeypatch.setattr(BranchHealth, "report", refused)
-    assert Cli.main(["branch-health", "--run-id", "7"]) == 1
+    services = CliServices(branch_health=StandIn.over(BranchHealth, report=refused))
+    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 1
     assert "HTTP 404" in capsys.readouterr().out
 
 

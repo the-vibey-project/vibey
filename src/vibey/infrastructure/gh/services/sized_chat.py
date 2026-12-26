@@ -7,7 +7,7 @@ import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -108,6 +108,7 @@ class SizedChat(SizedChatInterface):
         deadline: RequestDeadlineInterface | None = None,
         slot: SlotWaitInterface | None = None,
         log: RequestLogInterface | None = None,
+        opener: Callable[..., Any] | None = None,
     ) -> dict[str, Any]:
         from vibey.infrastructure.gh.services.transport_retry import TransportRetry
 
@@ -170,7 +171,7 @@ class SizedChat(SizedChatInterface):
         body: Any = None
         try:
             try:
-                with LocalReview._post(request, seconds) as response:
+                with LocalReview._post(request, seconds, opener=opener) as response:
                     body = json.loads(response.read())
             except urllib.error.HTTPError as error:
                 # Caught here, before anything reads it as a `URLError` (its base class): the

@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 from vibey.infrastructure.gh.models.diff_part import DiffPart
 from vibey.infrastructure.gh.models.model_busy import ModelBusy
@@ -248,7 +248,12 @@ problem in a source: a source is context for the diff, never the thing under rev
         return f"Review this pull request diff.\n\n<diff>\n{diff}\n</diff>"
 
     @staticmethod
-    def _post(request: urllib.request.Request, timeout: int) -> http.client.HTTPResponse:
+    def _post(
+        request: urllib.request.Request,
+        timeout: int,
+        *,
+        opener: Callable[..., Any] | None = None,
+    ) -> http.client.HTTPResponse:
         """`urlopen`, but only over HTTP(S).
 
         `urlopen` also speaks file:, ftp: and data:. The base URL here is operator
@@ -259,7 +264,7 @@ problem in a source: a source is context for the diff, never the thing under rev
         scheme = urllib.parse.urlsplit(request.full_url).scheme
         if scheme not in ("http", "https"):
             raise ValueError(f"refusing a non-HTTP model endpoint: {request.full_url!r}")
-        response: http.client.HTTPResponse = urllib.request.urlopen(  # nosec B310
+        response: http.client.HTTPResponse = (opener or urllib.request.urlopen)(  # nosec B310
             request, timeout=timeout
         )
         return response
@@ -376,6 +381,7 @@ problem in a source: a source is context for the diff, never the thing under rev
         deadline: RequestDeadlineInterface | None = None,
         slot: SlotWaitInterface | None = None,
         log: RequestLogInterface | None = None,
+        opener: Callable[..., Any] | None = None,
     ) -> dict[str, Any]:  # the model's JSON answer, as `SizedChat.ask` returns it
         """One review request. `sizer` sizes it and says whether it fits; the default is
         `vibey.infrastructure.gh.services.fit_support`'s `ContextSizer`, the same rule the triage call uses. `whole` asks the
@@ -385,7 +391,8 @@ problem in a source: a source is context for the diff, never the thing under rev
         `sources` are the reference files, trimmed and named as `review_payload` says.
         `deadline` scales the request's timeout with its size (`timeout` without one), and
         `slot` waits for the model to come free before it is sent (`SizedChat.ask`); `log`
-        records the request and how it ended, changing nothing it decides.
+        records the request and how it ended, changing nothing it decides. `opener` sends the
+        request, `urllib.request.urlopen` without one.
         Raises `ReviewRefused` for a diff past `max_chars` on the diff half, a request that does
         not fit, or a reply that is not a whole answer to all of it."""
         payload = LocalReview.review_payload(
@@ -412,6 +419,7 @@ problem in a source: a source is context for the diff, never the thing under rev
             deadline=deadline,
             slot=slot,
             log=log,
+            opener=opener,
         )
 
     TRANSPORT_ERRORS: tuple[type[Exception], ...] = (urllib.error.URLError, TimeoutError, OSError)
@@ -510,12 +518,18 @@ problem in a source: a source is context for the diff, never the thing under rev
         *,
         environ: Mapping[str, str] | None = None,
         clock: Callable[[], float] | None = None,
+        opener: Callable[..., Any] | None = None,
+        slot_wait: Callable[..., SlotWaitInterface] | None = None,
+        sleep: Callable[[float], None] | None = None,
+        stdin: TextIO | None = None,
     ) -> int:
         """Entry point for `vibey-gh local-review`.
 
         `environ` is where the runner's own `RUNNER_*` statement of itself is read from
         (`os.environ` without one), and `clock` the seam every request's elapsed time is read
-        from (`time.monotonic`); both only ever reach the outcome record."""
+        from (`time.monotonic`); both only ever reach the outcome record. `opener` sends every
+        request, `slot_wait` builds the wait for a free model (`SlotWait`), `sleep` is the
+        retry's backoff and `stdin` is read when no `--diff` is named."""
         from vibey.infrastructure.gh.models.pr_automation_fallback_config import (
             PrAutomationFallbackConfig,
         )
@@ -723,7 +737,9 @@ problem in a source: a source is context for the diff, never the thing under rev
             return status
 
         diff = (
-            pathlib.Path(args.diff).read_text(encoding="utf-8") if args.diff else sys.stdin.read()
+            pathlib.Path(args.diff).read_text(encoding="utf-8")
+            if args.diff
+            else (stdin or sys.stdin).read()
         )
         if not diff.strip():
             # An empty diff is an infrastructure failure, not an approvable change. Fail
@@ -758,7 +774,9 @@ problem in a source: a source is context for the diff, never the thing under rev
             args.timeout,
             LocalReview._sizer(args, parser),
             max_chunks=args.max_chunks,
-            retry=TransportRetry(retries=args.retries, backoff_seconds=args.retry_backoff_seconds),
+            retry=TransportRetry(
+                retries=args.retries, backoff_seconds=args.retry_backoff_seconds, sleep=sleep
+            ),
             whole=LocalReview.whole_review() if whole else None,
             documents=documents,
             max_document_chars=args.max_document_chars,
@@ -773,8 +791,11 @@ problem in a source: a source is context for the diff, never the thing under rev
             ),
             # 0 sends at once, exactly as before the wait existed -- and then a timeout stays a
             # transport failure, retried, since nothing says the model was free when it began.
-            slot=SlotWait(args.slot_wait_seconds, log=log) if args.slot_wait_seconds > 0 else None,
+            slot=(slot_wait or SlotWait)(args.slot_wait_seconds, log=log)
+            if args.slot_wait_seconds > 0
+            else None,
             log=log,
+            opener=opener,
         )
         try:
             verdict, shown, report = sovereign.run(diff)
@@ -888,6 +909,7 @@ the text does not establish one.
         *,
         sizer: ContextSizerInterface | None = None,
         think: str = "",
+        opener: Callable[..., Any] | None = None,
     ) -> dict[str, Any]:  # the model's JSON answer, as `SizedChat.ask` returns it
         """One triage request, sized, sent and read exactly as `call_ollama`'s is."""
         payload_prompt = LocalReview.build_triage_prompt(issue_text, max_chars)
@@ -910,10 +932,16 @@ the text does not establish one.
             timeout=timeout,
             what="issue",
             shown_chars=min(len(issue_text), max_chars),
+            opener=opener,
         )
 
     @staticmethod
-    def triage(argv: list[str] | None = None) -> int:
+    def triage(
+        argv: list[str] | None = None,
+        *,
+        opener: Callable[..., Any] | None = None,
+        stdin: TextIO | None = None,
+    ) -> int:
         """Entry point for `vibey-gh local-triage`.
 
         The issue-solving path's counterpart to `local-review`, with a deliberately smaller
@@ -936,7 +964,9 @@ the text does not establish one.
         args = parser.parse_args(argv)
 
         text = (
-            pathlib.Path(args.issue).read_text(encoding="utf-8") if args.issue else sys.stdin.read()
+            pathlib.Path(args.issue).read_text(encoding="utf-8")
+            if args.issue
+            else (stdin or sys.stdin).read()
         )
         if not text.strip():
             # Same fail-closed rule as review: empty input is an infrastructure failure.
@@ -952,6 +982,7 @@ the text does not establish one.
                 args.timeout,
                 sizer=LocalReview._sizer(args, parser),
                 think=args.think,
+                opener=opener,
             )
         except ReviewRefused as refused:
             print(refused, file=sys.stderr)

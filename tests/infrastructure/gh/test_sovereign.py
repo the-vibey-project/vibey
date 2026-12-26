@@ -14,11 +14,13 @@ import re
 import shlex
 import subprocess
 import sys
-import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
 from vibey.infrastructure.gh.models.lane_state import LaneState
@@ -68,28 +70,52 @@ def gate(tmp_path: Path) -> Path:
     return hook
 
 
-@pytest.fixture
-def fake(monkeypatch, gate):
-    """Drive `_run` from a table keyed on a word of the git argv. The repository's gate is
-    `gate` unless the table answers `rev-parse` itself; every call is recorded, and the
+class FakeGit:
+    """Drive the git seam from a table keyed on a word of the git argv. The repository's gate
+    is `gate` unless the table answers `rev-parse` itself; every call is recorded, and the
     push is the one call made with `stderr=True`."""
 
-    def install(script: dict[str, tuple[int, str]]) -> list[tuple[str, ...]]:
-        calls: list[tuple[str, ...]] = []
-        table = {"rev-parse": (0, str(gate)), **script}
+    def __init__(self, gate: Path) -> None:
+        self.table: dict[str, tuple[int, str]] = {}
+        self.calls: list[tuple[str, ...]] = []
+        self.cwds: list[str | None] = []
+        self._gate = gate
 
-        def run(*cmd: str, cwd=None, stderr=False):
-            calls.append(cmd)
-            assert stderr == ("push" in cmd), cmd
-            for key, result in table.items():
-                if key in cmd:
-                    return result
-            return (0, "")
+    def __call__(self, script: dict[str, tuple[int, str]]) -> list[tuple[str, ...]]:
+        self.table = {"rev-parse": (0, str(self._gate)), **script}
+        self.calls = []
+        return self.calls
 
-        monkeypatch.setattr(Sovereign, "_run", run)
-        return calls
+    def run(self, *cmd: str, cwd: str | None = None, stderr: bool = False) -> tuple[int, str]:
+        self.calls.append(cmd)
+        self.cwds.append(cwd)
+        assert stderr == ("push" in cmd), cmd
+        for key, result in self.table.items():
+            if key in cmd:
+                return result
+        return (0, "")
 
-    return install
+    def beat(self, ref: str, **kwargs: Any) -> Any:
+        return Sovereign.beat(ref, run=self.run, **kwargs)
+
+    def probe(self, ref: str, **kwargs: Any) -> Any:
+        return Sovereign.probe(ref, run=self.run, **kwargs)
+
+    def services(self, *, lane: Any = None, now: float | None = None) -> CliServices:
+        """The command line over this git, this lane and this clock."""
+
+        def probe(ref: str, **kwargs: Any) -> Any:
+            return self.probe(ref, now=now, **kwargs)
+
+        return CliServices(
+            sovereign=StandIn.over(Sovereign, beat=self.beat, probe=probe),
+            lane_readiness=lambda cfg: SERVING if lane is None else lane,
+        )
+
+
+@pytest.fixture
+def fake(gate: Path) -> FakeGit:
+    return FakeGit(gate)
 
 
 def test_the_heartbeat_honours_its_interface():
@@ -98,8 +124,8 @@ def test_the_heartbeat_honours_its_interface():
 
 def test_the_sovereign_lane_is_offered_only_while_the_heartbeat_is_fresh(fake):
     fake({"log": (0, "1000")})
-    assert Sovereign.probe(REF, max_age_minutes=15, now=1300.0).ready
-    verdict = Sovereign.probe(REF, max_age_minutes=15, now=1300.0)
+    assert fake.probe(REF, max_age_minutes=15, now=1300.0).ready
+    verdict = fake.probe(REF, max_age_minutes=15, now=1300.0)
     assert verdict.age_seconds == 300 and "300s old" in verdict.reason
 
 
@@ -107,14 +133,14 @@ def test_a_stale_heartbeat_treats_the_runner_as_offline(fake):
     """The whole point: a machine that has stopped saying it is up is not up. Offering
     the lane anyway queues a job forever against a runner nobody is running."""
     fake({"log": (0, "1000")})
-    verdict = Sovereign.probe(REF, max_age_minutes=15, now=1000.0 + 16 * 60)
+    verdict = fake.probe(REF, max_age_minutes=15, now=1000.0 + 16 * 60)
     assert not verdict.ready
     assert "16m old" in verdict.reason and "treating the runner as offline" in verdict.reason
 
 
 def test_a_missing_heartbeat_is_a_fact_not_a_failure(fake):
     fake({"fetch": (1, "")})
-    verdict = Sovereign.probe(REF, max_age_minutes=15)
+    verdict = fake.probe(REF, max_age_minutes=15)
     assert not verdict.ready and verdict.age_seconds is None
     assert "no sovereign heartbeat" in verdict.reason
 
@@ -122,13 +148,13 @@ def test_a_missing_heartbeat_is_a_fact_not_a_failure(fake):
 @pytest.mark.parametrize("raw", [(1, "1000"), (0, "not-a-timestamp"), (0, "")])
 def test_an_unreadable_heartbeat_never_reports_ready(fake, raw):
     fake({"log": raw})
-    assert not Sovereign.probe(REF, max_age_minutes=15).ready
+    assert not fake.probe(REF, max_age_minutes=15).ready
 
 
 def test_a_future_dated_heartbeat_is_refused(fake):
     """Clock skew must not be able to manufacture readiness."""
     fake({"log": (0, "9000")})
-    verdict = Sovereign.probe(REF, max_age_minutes=15, now=1000.0)
+    verdict = fake.probe(REF, max_age_minutes=15, now=1000.0)
     assert not verdict.ready and "dated in the future" in verdict.reason
 
 
@@ -137,7 +163,7 @@ def test_a_future_dated_heartbeat_is_refused(fake):
 
 def test_a_heartbeat_is_an_empty_commit_on_a_ref_that_is_not_a_branch(fake):
     calls = fake({"hash-object": (0, "tree1"), "commit-tree": (0, "c0ffee")})
-    result = Sovereign.beat(REF, readiness=SERVING)
+    result = fake.beat(REF, readiness=SERVING)
     assert result.ready and result.age_seconds == 0
     assert result.reason.endswith(": 1 runner online; m answers")
     pushed = next(c for c in calls if "push" in c)
@@ -151,7 +177,7 @@ def test_a_heartbeat_never_skips_the_pre_push_gate(fake):
     and the gate lets it through by its own rule (`vibey.infrastructure.gh.services.push_scope`). Nor is it a bare
     `--force`: only the exact value that was read is ever replaced."""
     calls = fake({"hash-object": (0, "t"), "commit-tree": (0, "c")})
-    assert Sovereign.beat(REF, readiness=SERVING).ready
+    assert fake.beat(REF, readiness=SERVING).ready
     argv = [arg for call in calls for arg in call]
     assert "--no-verify" not in argv and "--force" not in argv and "-f" not in argv
     assert not any(arg.startswith("+") for arg in argv)
@@ -160,7 +186,7 @@ def test_a_heartbeat_never_skips_the_pre_push_gate(fake):
 def test_the_gate_is_found_where_git_would_run_it(fake, gate):
     """`core.hooksPath` honoured: the hook's path is asked of git, not assumed."""
     calls = fake({"hash-object": (0, "t"), "commit-tree": (0, "c")})
-    assert Sovereign.beat(REF, readiness=SERVING).ready
+    assert fake.beat(REF, readiness=SERVING).ready
     assert calls[0] == (
         "git",
         "rev-parse",
@@ -188,7 +214,7 @@ def test_no_heartbeat_is_published_without_a_repository_and_its_gate(
     script, cwd = setup(gate, tmp_path)
     calls = fake(script)
     lane = _Lane()
-    result = Sovereign.beat(REF, readiness=lane, cwd=cwd)
+    result = fake.beat(REF, readiness=lane, cwd=cwd)
     assert not result.ready and result.reason.startswith("heartbeat withheld: ")
     assert expected in result.reason and "vibey-gh heartbeat install" in result.reason
     assert lane.asked == 0
@@ -200,7 +226,7 @@ def test_a_lane_that_cannot_serve_publishes_nothing_at_all(fake):
     and the gate falls back to asking a human, which is the honest answer."""
     calls = fake({})
     lane = _Lane(False, "no runner labelled vibey-local-r is online for o/r (none registered)")
-    result = Sovereign.beat(REF, readiness=lane)
+    result = fake.beat(REF, readiness=lane)
     assert not result.ready and lane.asked == 1
     assert result.reason == (
         "heartbeat withheld: no runner labelled vibey-local-r is online for o/r (none registered)"
@@ -210,7 +236,7 @@ def test_a_lane_that_cannot_serve_publishes_nothing_at_all(fake):
 
 def test_a_readiness_that_raises_withholds_the_beat_and_never_raises(fake):
     calls = fake({})
-    result = Sovereign.beat(REF, readiness=_BrokenLane())
+    result = fake.beat(REF, readiness=_BrokenLane())
     assert not result.ready
     assert result.reason == (
         "heartbeat withheld: the lane's readiness could not be read (RuntimeError: the"
@@ -231,7 +257,7 @@ def test_an_earlier_heartbeat_is_replaced_by_compare_and_swap(fake):
             "rev-list": (0, f"{old}\n{EMPTY_TREE}"),
         }
     )
-    assert Sovereign.beat(REF, readiness=SERVING).ready
+    assert fake.beat(REF, readiness=SERVING).ready
     assert next(c for c in calls if "push" in c)[2] == f"--force-with-lease={REF}:{old}"
     assert not any("fetch" in c for c in calls)  # the object was already here
     # The lease's value is read as the push would send it, replacements refused.
@@ -252,7 +278,7 @@ def test_an_earlier_heartbeat_missing_locally_is_fetched_before_it_is_judged(fak
             "rev-list": (0, f"{old}\n{EMPTY_TREE}"),
         }
     )
-    assert Sovereign.beat(REF, readiness=SERVING).ready
+    assert fake.beat(REF, readiness=SERVING).ready
     fetched = next(c for c in calls if "fetch" in c)
     assert fetched == ("git", "fetch", "--no-tags", "--no-write-fetch-head", "origin", REF)
 
@@ -281,7 +307,7 @@ def test_an_earlier_heartbeat_missing_locally_is_fetched_before_it_is_judged(fak
 )
 def test_every_heartbeat_failure_is_reported_rather_than_raised(fake, script, expected):
     calls = fake(script)
-    result = Sovereign.beat(REF, readiness=SERVING)
+    result = fake.beat(REF, readiness=SERVING)
     assert not result.ready and expected in result.reason
     if expected != "could not push":
         assert not any("push" in c for c in calls)
@@ -300,7 +326,7 @@ def test_a_refused_push_carries_what_git_said_with_its_credentials_scrubbed(fake
         " 'https://github_pat_ABCDEFGHIJKLMNOPQRSTUV@github.com/o/r'"
     )
     fake({"hash-object": (0, "t"), "commit-tree": (0, "c"), "push": (1, said)})
-    reason = Sovereign.beat(REF, readiness=SERVING).reason
+    reason = fake.beat(REF, readiness=SERVING).reason
     assert reason.startswith(f"could not push the heartbeat to origin {REF} (exit 1:")
     assert "Permission to o/r.git denied" in reason
     assert "✖ push refused: this repository publishes only" in reason
@@ -312,7 +338,7 @@ def test_a_refused_push_carries_what_git_said_with_its_credentials_scrubbed(fake
 
 def test_a_push_that_times_out_says_so_and_nothing_more(fake):
     fake({"hash-object": (0, "t"), "commit-tree": (0, "c"), "push": (Sovereign.TIMED_OUT, "")})
-    reason = Sovereign.beat(REF, readiness=SERVING).reason
+    reason = fake.beat(REF, readiness=SERVING).reason
     assert f"timed out after 60s (exit {Sovereign.TIMED_OUT})" in reason
     assert "whether it landed is unknown" in reason
 
@@ -328,34 +354,34 @@ def test_a_ref_holding_something_that_is_not_a_heartbeat_is_never_replaced(fake)
             "commit": (0, f"tree {EMPTY_TREE}\nparent {'e' * 40}\n\nsomeone else's"),
         }
     )
-    result = Sovereign.beat(REF, readiness=SERVING)
+    result = fake.beat(REF, readiness=SERVING)
     assert not result.ready
     assert f"holds {foreign}, which is not a heartbeat" in result.reason
     assert "has a parent" in result.reason and "nothing was pushed" in result.reason
     assert not any("push" in c for c in calls)
 
 
-def test_run_reports_a_hung_or_missing_git_by_distinct_codes(monkeypatch):
+def test_run_reports_a_hung_or_missing_git_by_distinct_codes():
     def missing(*a, **k):
         raise OSError("no git here")
 
-    monkeypatch.setattr(subprocess, "run", missing)
-    assert Sovereign._run("git", "status") == (127, "")
+    assert Sovereign._run("git", "status", process=missing) == (127, "")
 
     def hung(*a, **k):
         raise subprocess.TimeoutExpired("git", 60)
 
-    monkeypatch.setattr(subprocess, "run", hung)
-    assert Sovereign._run("git", "push") == (Sovereign.TIMED_OUT, "")
+    assert Sovereign._run("git", "push", process=hung) == (Sovereign.TIMED_OUT, "")
 
     class Failed:
         returncode = 2
         stdout = " out \n"
         stderr = " refused \n"
 
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Failed())
-    assert Sovereign._run("git", "status") == (2, "out")
-    assert Sovereign._run("git", "push", stderr=True) == (2, "refused")
+    def refused(*a, **k):
+        return Failed()
+
+    assert Sovereign._run("git", "status", process=refused) == (2, "out")
+    assert Sovereign._run("git", "push", stderr=True, process=refused) == (2, "refused")
 
 
 # --- end to end: the timer's own clone, its real gate, a bare remote ------------------------
@@ -530,14 +556,15 @@ def test_the_probe_publishes_its_verdict_to_the_job_output(fake, monkeypatch, tm
     out = tmp_path / "gh-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
     fake({"log": (0, "1000")})
-    monkeypatch.setattr(time, "time", lambda: 1100.0)
-    assert Cli.main(["sovereign"]) == 0
+    assert Cli.main(["sovereign"], services=fake.services(now=1100.0)) == 0
     assert "ready=true" in out.read_text(encoding="utf-8")
 
     assert "reason=sovereign runner heartbeat is 100s old" in out.read_text(encoding="utf-8")
 
     fake({"fetch": (1, "")})
-    assert Cli.main(["sovereign"]) == 0  # not available is not an error
+    assert (
+        Cli.main(["sovereign"], services=fake.services(now=1100.0)) == 0
+    )  # not available is not an error
     assert "ready=false" in out.read_text(encoding="utf-8")
     assert "no sovereign heartbeat" in capsys.readouterr().out
     # The reason travels too: with no paid review declared (8.b), "needs a human review"
@@ -553,7 +580,7 @@ def test_the_probe_runs_outside_actions_without_a_job_output(fake, monkeypatch, 
     (tmp_path / ".vibey-gh.toml").write_text("", encoding="utf-8")
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     fake({"fetch": (1, "")})
-    assert Cli.main(["sovereign"]) == 0
+    assert Cli.main(["sovereign"], services=fake.services()) == 0
     assert "vibey-gh sovereign:" in capsys.readouterr().out
 
 
@@ -580,38 +607,27 @@ def test_publishing_a_heartbeat_reports_failure_to_the_operator(
     """`--beat` is the one form that exits non-zero: the timer calling it needs to know its
     heartbeat never landed, or it will believe the lane is offered when it is not."""
     where = _beat_repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: SERVING)
     calls = fake({"hash-object": (0, "t"), "commit-tree": (0, "c")})
-    assert Cli.main(["sovereign", "--beat"]) == 0
+    assert Cli.main(["sovereign", "--beat"], services=fake.services()) == 0
     assert all(call[0] == "git" for call in calls)
     fake({"hash-object": (1, "")})
-    assert Cli.main(["sovereign", "--beat"]) == 1
+    assert Cli.main(["sovereign", "--beat"], services=fake.services()) == 1
     assert "empty tree" in capsys.readouterr().out
     assert where.is_dir()
 
 
 def test_the_beat_pushes_from_the_timers_clone_and_nowhere_else(fake, monkeypatch, tmp_path):
     where = _beat_repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: SERVING)
-    seen: list[str | None] = []
     fake({"hash-object": (0, "t"), "commit-tree": (0, "c")})
-    real_run = Sovereign._run
-
-    def run(*cmd, cwd=None, stderr=False):
-        seen.append(cwd)
-        return real_run(*cmd, cwd=cwd, stderr=stderr)
-
-    monkeypatch.setattr(Sovereign, "_run", run)
-    assert Cli.main(["sovereign", "--beat"]) == 0
-    assert seen and set(seen) == {str(where)}
+    assert Cli.main(["sovereign", "--beat"], services=fake.services()) == 0
+    assert fake.cwds and set(fake.cwds) == {str(where)}
 
 
 def test_a_beat_without_its_clone_is_withheld_and_recorded(fake, monkeypatch, tmp_path, capsys):
     _beat_repo(tmp_path, monkeypatch, clone=False)
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: SERVING)
     calls = fake({})
     record = tmp_path / "logs" / "beat.last.json"
-    assert Cli.main(["sovereign", "--beat", "--record", str(record)]) == 1
+    assert Cli.main(["sovereign", "--beat", "--record", str(record)], services=fake.services()) == 1
     body = json.loads(record.read_text(encoding="utf-8"))
     assert body["published"] is False
     assert "heartbeat-r, does not exist" in body["reason"]
@@ -622,26 +638,24 @@ def test_a_beat_without_its_clone_is_withheld_and_recorded(fake, monkeypatch, tm
 def test_a_beat_with_no_declared_repository_is_withheld(fake, monkeypatch, tmp_path, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: SERVING)
     calls = fake({})
-    assert Cli.main(["sovereign", "--beat"]) == 1
+    assert Cli.main(["sovereign", "--beat"], services=fake.services()) == 1
     assert "heartbeat withheld: runners.repository is empty" in capsys.readouterr().out
     assert calls == []
 
 
 def test_a_withheld_beat_exits_non_zero_and_records_why(fake, monkeypatch, tmp_path, capsys):
     _beat_repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: _Lane(False, "no runner online"))
+    offline = fake.services(lane=_Lane(False, "no runner online"))
     calls = fake({})
     record = tmp_path / "logs" / "beat.last.json"
-    assert Cli.main(["sovereign", "--beat", "--record", str(record)]) == 1
+    assert Cli.main(["sovereign", "--beat", "--record", str(record)], services=offline) == 1
     assert "heartbeat withheld: no runner online" in capsys.readouterr().out
     body = json.loads(record.read_text(encoding="utf-8"))
     assert body["published"] is False and body["reason"] == "heartbeat withheld: no runner online"
     assert not any("push" in call for call in calls)
-    monkeypatch.setattr(Cli, "_lane_readiness", lambda cfg: SERVING)
     fake({"hash-object": (0, "t"), "commit-tree": (0, "c")})
-    assert Cli.main(["sovereign", "--beat", "--record", str(record)]) == 0
+    assert Cli.main(["sovereign", "--beat", "--record", str(record)], services=fake.services()) == 0
     assert json.loads(record.read_text(encoding="utf-8"))["published"] is True
 
 
@@ -660,7 +674,7 @@ def test_the_command_line_reads_the_lane_from_the_declared_runner_and_model(tmp_
 # --- configuration --------------------------------------------------------------------------
 
 
-def test_the_sovereign_lane_is_available_by_default_now(monkeypatch):
+def test_the_sovereign_lane_is_available_by_default_now():
     """8.a: the sovereign path is the preference, so it may not be the one that has to
     be opted into while the paid lane runs automatically. Safe because the probe gates
     scheduling — a repository with no heartbeat simply never offers the lane."""

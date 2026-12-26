@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, TextIO, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.added_hunk_splitter_interface import (
@@ -88,6 +88,7 @@ class LocalReviewInterface(Protocol):
         deadline: RequestDeadlineInterface | None = ...,
         slot: SlotWaitInterface | None = ...,
         log: RequestLogInterface | None = ...,
+        opener: Callable[..., Any] | None = ...,
     ) -> dict[str, Any]:
         """One review request. `sizer` sizes it and says whether it fits; the default is `vibey.infrastructure.gh.services.fit_support`'s `ContextSizer`, the same rule the triage call uses. `whole` asks the whole review instead of the diff half, judged against `documents` (already trimmed to fit; `cut` and `dropped` name the ones that were cut short or left out). `think` is Ollama's reasoning effort, sent only when set; `part` marks one part of a chunked review; `sources` are the reference files, trimmed and named as `review_payload` says. `deadline` scales the request's timeout with its size (`timeout` without one), and `slot` waits for the model to come free before it is sent (`SizedChat.ask`); `log` records the request and how it ended, changing nothing it decides. Raises `ReviewRefused` for a diff past `max_chars` on the diff half, a request that does not fit, or a reply that is not a whole answer to all of it."""
         ...
@@ -107,6 +108,10 @@ class LocalReviewInterface(Protocol):
         *,
         environ: Mapping[str, str] | None = ...,
         clock: Callable[[], float] | None = ...,
+        opener: Callable[..., Any] | None = ...,
+        slot_wait: Callable[..., SlotWaitInterface] | None = ...,
+        sleep: Callable[[float], None] | None = ...,
+        stdin: TextIO | None = ...,
     ) -> int:
         """Entry point for `vibey-gh local-review`."""
         ...
@@ -124,11 +129,17 @@ class LocalReviewInterface(Protocol):
         *,
         sizer: ContextSizerInterface | None = ...,
         think: str = ...,
+        opener: Callable[..., Any] | None = ...,
     ) -> dict[str, Any]:
         """One triage request, sized, sent and read exactly as `call_ollama`'s is."""
         ...
 
     @staticmethod
-    def triage(argv: list[str] | None = ...) -> int:
+    def triage(
+        argv: list[str] | None = ...,
+        *,
+        opener: Callable[..., Any] | None = ...,
+        stdin: TextIO | None = ...,
+    ) -> int:
         """Entry point for `vibey-gh local-triage`."""
         ...

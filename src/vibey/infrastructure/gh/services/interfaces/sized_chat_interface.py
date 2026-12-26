@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -46,6 +46,7 @@ class SizedChatInterface(Protocol):
         deadline: RequestDeadlineInterface | None = ...,
         slot: SlotWaitInterface | None = ...,
         log: RequestLogInterface | None = ...,
+        opener: Callable[..., Any] | None = ...,
     ) -> dict[str, Any]:
         """Size `payload` from everything it sends, refuse it (`ReviewRefused`) when it
         does not fit the window beside the reserve, send it, and return `answer`'s reading

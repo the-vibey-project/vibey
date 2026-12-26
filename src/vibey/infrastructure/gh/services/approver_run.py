@@ -31,7 +31,7 @@ import os
 import re
 import sys
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -166,12 +166,15 @@ class ApproverRun(ApproverRunInterface):
         return parser
 
     @classmethod
-    def dispatch(cls, args: argparse.Namespace) -> int:
+    def dispatch(
+        cls, args: argparse.Namespace, environ: MutableMapping[str, str] | None = None
+    ) -> int:
         from vibey.infrastructure.gh.services.claude_reviewer import ClaudeReviewer
 
-        env = cls.environment(os.environ, args.approver_config_dir)
-        os.environ.clear()
-        os.environ.update(env)
+        environ = os.environ if environ is None else environ
+        env = cls.environment(environ, args.approver_config_dir)
+        environ.clear()
+        environ.update(env)
         root = InfrastructureGhConfig.load_config().root
         reviewer = ClaudeReviewer(
             root=root, env=env, command=args.reviewer_command, timeout=args.timeout

@@ -34,7 +34,9 @@ import fnmatch
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.interfaces.superseded_report_interface import (
@@ -81,7 +83,13 @@ class SupersededReport(SupersededReportInterface):
         return any(fnmatch.fnmatch(path, pattern) for path in changed for pattern in patterns)
 
     @staticmethod
-    def released_versions(index: str, project: str, timeout: int = 30) -> list[str]:
+    def released_versions(
+        index: str,
+        project: str,
+        timeout: int = 30,
+        *,
+        opener: Callable[..., Any] = urllib.request.urlopen,
+    ) -> list[str]:
         """Every version the index holds that is not already yanked.
 
         A release whose files are all yanked is already in the state a yank would put it in, so
@@ -92,7 +100,7 @@ class SupersededReport(SupersededReportInterface):
         try:
             # `url` is _INDEX_JSON[index], a literal https:// template chosen by a two-value
             # key. There is no scheme here a caller could influence.
-            with urllib.request.urlopen(url, timeout=timeout) as response:  # nosec B310
+            with opener(url, timeout=timeout) as response:  # nosec B310
                 payload = json.loads(response.read())
         except urllib.error.HTTPError as error:
             if error.code == 404:
@@ -163,6 +171,8 @@ class SupersededReport(SupersededReportInterface):
         project: str,
         current: str,
         changed_files: list[str] | None = None,
+        *,
+        opener: Callable[..., Any] = urllib.request.urlopen,
     ) -> SupersededReport:
         """Work out what `current` supersedes on `index`, honouring `keep`.
 
@@ -179,7 +189,7 @@ class SupersededReport(SupersededReportInterface):
             return SupersededReport(index, skipped=("disabled",))
 
         try:
-            versions = SupersededReport.released_versions(index, project)
+            versions = SupersededReport.released_versions(index, project, opener=opener)
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
             # Never fail the release over this. The package is already published; a failure here
             # is bookkeeping, and turning it into a red release would misreport a successful
