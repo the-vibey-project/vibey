@@ -237,7 +237,7 @@ def test_unwind_refuses_live(tmp_path: Path) -> None:
         Bootstrap.unwind_savepoint("1", cwd=tmp_path, run_is_live=lambda *a, **k: True)
 
 
-def test_doctor_and_capacity_and_ui(tmp_path: Path) -> None:
+def test_doctor_and_capacity_and_ui(tmp_path: Path, fake_codex_on_path: Path) -> None:
     report = Bootstrap.run_doctor_checks(cwd=tmp_path)
     assert report.auth_mode
     assert Bootstrap.read_capacity_windows(cwd=tmp_path, read_rollout=lambda: None) is None

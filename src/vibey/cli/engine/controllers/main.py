@@ -160,8 +160,12 @@ from vibey.infrastructure.engine.services.engine_container_launcher import Engin
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.gptossloop_visual_provider import GptossloopVisualProvider
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
+    OllamaChatClientInterface,
 )
 from vibey.infrastructure.engine.services.ledger_model_turn_recorder import (
     LedgerModelTurnRecorder,
@@ -247,6 +251,8 @@ class Main(MainInterface):
     app.add_typer(HarnessRunCommand.test_app, name="test")
 
     app.add_typer(HarnessExecuteCommand.harness_app, name="test-harness", hidden=True)
+
+    app.add_typer(HarnessRunCommand.test_app, name="test")
 
     app.add_typer(UltraCommand.ultra_app, name="ultra")
 
@@ -956,7 +962,8 @@ kept under this name for the same reason as `_database_security_section`."""
             typer.echo(f"answered {gate_id} as {outcome.record.answered_by}")
 
     _OLLAMA_MODEL_HELP = (
-        "Local model for --provider gptossloop; ignored by the other providers. Default: "
+        "Local model for --provider gptossloop, and for VISUAL_DESIGN under every provider "
+        "but scripted. Default: "
         f"${OllamaChat.OLLAMA_MODEL_ENV}, else {OllamaChat.DEFAULT_OLLAMA_MODEL}. The server is ${OllamaChat.OLLAMA_URL_ENV}."
     )
 
@@ -1009,6 +1016,28 @@ kept under this name for the same reason as `_database_security_section`."""
         return renamed
 
     @staticmethod
+    def _visual_provider(
+        provider: str,
+        *,
+        ollama_model: str | None,
+        chat: OllamaChatClientInterface | None = None,
+    ) -> VisualInventoryProducerInterface:
+        """VISUAL_DESIGN's inventory producer for a resolved provider name.
+
+        Shared by `work` and `worker`, so the two cannot disagree. `scripted` is the offline
+        fake. Every other provider runs the phase on the local model: no paid visual producer
+        exists, and a declared paid provider relays through the sovereign host (8.b). `chat`
+        is the client DESIGN already holds, so one server serves one model (8.c).
+        """
+        if provider == "scripted":
+            return ScriptedVisualProvider()
+        if provider not in Main._PROVIDERS:
+            raise UnknownProvider(Main._UNKNOWN_PROVIDER)
+        if chat is None:
+            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+        return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
+
+    @staticmethod
     async def _work_once(
         project_id: UUID,
         provider_opt: str | None,
@@ -1024,18 +1053,13 @@ kept under this name for the same reason as `_database_security_section`."""
                 raise WrongPhase(f"project phase {project.phase.value!r} is unknown; upgrade vibey")
             owner = f"cli-{os.getpid()}"
             if project.phase is Phase.VISUAL_DESIGN:
-                visual_provider: VisualInventoryProducerInterface
-                # No live visual producer exists, so the default provider stops at
-                # DESIGN and DECOMPOSE: an unstated provider here is still the scripted one.
-                if provider_opt in (None, "scripted"):
-                    visual_provider = ScriptedVisualProvider()
-                else:
-                    raise WrongPhase(
-                        "no live VisualInventoryProducer is implemented yet; use --provider scripted"
-                    )
+                # 8.b: VISUAL_DESIGN follows --provider as DESIGN does; `_visual_provider` is
+                # the one rule `worker` applies too.
                 worker = BootstrapSupport.build_visual_worker(
                     resources=resources,
-                    provider=visual_provider,
+                    provider=Main._visual_provider(
+                        Main._resolve_provider(provider_opt), ollama_model=ollama_model
+                    ),
                     owner=owner,
                     project=project,
                 )
@@ -1302,6 +1326,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         health=health_repo,
                         ledger=resources.ledger,
                         project_id=project.project_id,
+                        observed_at=resources.clock.now(),
                     )
 
                     async def _fetch_state() -> DashboardState:
@@ -1311,6 +1336,7 @@ kept under this name for the same reason as `_database_security_section`."""
                             health=health_repo,
                             ledger=resources.ledger,
                             project_id=project.project_id,
+                            observed_at=resources.clock.now(),
                         )
 
                     tui_app = VibeyDashboardApp(
@@ -1560,6 +1586,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     health=health_repo,
                     ledger=resources.ledger,
                     project_id=target_id,
+                    observed_at=resources.clock.now(),
                 )
 
                 if as_json:
@@ -1578,6 +1605,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         f"Phase: {state.phase_label} | Cycle: {state.cycle}/{state.max_cycles}{vis}{dep}"
                     )
                     typer.echo(f"Repo: {state.repo_path}")
+                    typer.echo(f"Status: {state.status_line}")
                     typer.echo("\nQueue Depth:")
                     for k, v in state.queue_depth.items():
                         typer.echo(f"  {k.name if isinstance(k, JobState) else k.value}: {v}")
@@ -2896,6 +2924,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         from vibey.application.engine.services.worker_loop import WorkerLoop
         from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
         from vibey.domain.engine.models.engine_id import EngineId
+        from vibey.domain.engine.services.engine import Engine
         from vibey.infrastructure.engine.services.local_endpoint_environment import (
             LocalEndpointEnvironment,
         )
@@ -2906,7 +2935,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         allow_list: frozenset[EngineId] | None = None
         if engines_opt:
             try:
-                allow_list = frozenset(EngineId(e.strip()) for e in engines_opt.split(","))
+                allow_list = frozenset(
+                    EngineId(name)
+                    for name in Engine.expand_loop_keywords(
+                        e.strip() for e in engines_opt.split(",")
+                    )
+                )
             except ValueError as exc:
                 typer.echo(f"Invalid engine: {exc}")
                 raise typer.Exit(2) from exc
@@ -3153,6 +3187,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                     design_provider: DesignProviderInterface
                     decomposer: WorkPlanProducerInterface
+                    # The gptossloop branch fills this with its one client, and VISUAL_DESIGN
+                    # reuses it; under any other provider VISUAL_DESIGN builds its own.
+                    chat: OllamaChatClientInterface | None = None
                     if provider == "claudeloop":
                         claude_process, session_isolation = ClaudeLoopProcessFactory().build(
                             project.config,
@@ -3293,7 +3330,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             resources=resources,
                             project=project,
                             design_provider=design_provider,
-                            visual_provider=ScriptedVisualProvider(),
+                            visual_provider=Main._visual_provider(
+                                provider, ollama_model=ollama_model, chat=chat
+                            ),
                             decomposer=decomposer,
                             owner=f"worker-{os.getpid()}-{i}",
                             engine_adapters=adapters,

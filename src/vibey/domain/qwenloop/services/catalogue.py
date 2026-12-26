@@ -24,26 +24,60 @@ class Catalogue(CatalogueInterface):
         quantization="Q5_K_M",
     )
 
+    QWEN36_27B_GGUF = ModelProfile(
+        name="qwen3.6-27b-q4-k-m",
+        backend=Backend.LLAMA_CPP,
+        repository="unsloth/Qwen3.6-27B-GGUF",
+        revision="82d411acf4a06cfb8d9b073a5211bf410bfc29bf",
+        filename="Qwen3.6-27B-Q4_K_M.gguf",
+        sha256="5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0",
+        size=16_817_244_384,
+        quantization="Q4_K_M",
+    )
+
+    QWEN36_35B_A3B_GGUF = ModelProfile(
+        name="qwen3.6-35b-a3b-ud-q4-k-m",
+        backend=Backend.LLAMA_CPP,
+        repository="unsloth/Qwen3.6-35B-A3B-GGUF",
+        revision="a483e9e6cbd595906af30beda3187c2663a1118c",
+        filename="Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+        sha256="ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61",
+        size=22_134_528_992,
+        quantization="UD-Q4_K_M",
+    )
+
+    QWEN38_27B_GGUF = ModelProfile(
+        name="qwen3.8-27b-ud-q4-k-m",
+        backend=Backend.LLAMA_CPP,
+        repository="unsloth/Qwen3.8-27B-GGUF",
+        revision="4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+        filename="Qwen3.8-27B-UD-Q4_K_M.gguf",
+        sha256="1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        size=16_564_259_744,
+        quantization="UD-Q4_K_M",
+    )
+
     @classmethod
     @functools.cache
     def qwen36_27b(cls) -> ModelEntry:
         return ModelEntry(
             name="qwen3.6-27b",
             family="qwen3.6",
-            total_params_b=27.0,
-            active_params_b=27.0,
+            total_params_b=27.8,
+            active_params_b=27.8,
             license_spdx="Apache-2.0",
             license_osi=True,
             min_ram_gib=24,
-            context_window=131_072,
+            context_window=262_144,
             ollama=OllamaArtifact("qwen3.6:27b"),
-            gguf=None,
+            gguf=Catalogue.QWEN36_27B_GGUF,
             evidence=(
-                "named in operator's tier table of 2026-09-22 (24–32 GB); opt-in alternative to gpt-oss-20b"
-                " under the operator's ruling of 2026-09-22; GGUF from unsloth/Qwen3.6-27B-GGUF to be pinned"
-                " in follow-up; not load-tested"
+                "named in operator's tier table of 2026-09-22 (24–32 GB); opt-in alternative to"
+                " gpt-oss-20b under the operator's ruling of 2026-09-22; GGUF"
+                " unsloth/Qwen3.6-27B-GGUF@82d411acf4a0"
+                " Qwen3.6-27B-Q4_K_M.gguf; not load-tested"
             ),
-            recorded="2026-09-22",
+            recorded="2026-12-26",
             unverified=("llama.cpp", "ollama"),
         )
 
@@ -53,20 +87,22 @@ class Catalogue(CatalogueInterface):
         return ModelEntry(
             name="qwen3.6-35b-a3b",
             family="qwen3.6",
-            total_params_b=35.0,
+            total_params_b=36.0,
             active_params_b=3.0,
             license_spdx="Apache-2.0",
             license_osi=True,
             min_ram_gib=48,
-            context_window=131_072,
+            context_window=262_144,
             ollama=OllamaArtifact("qwen3.6:35b-a3b"),
-            gguf=None,
+            gguf=Catalogue.QWEN36_35B_A3B_GGUF,
             evidence=(
-                "named in operator's tier table of 2026-09-22 (48–64 GB); active params 3.0B from A3B in"
-                " name; opt-in alternative to gpt-oss-20b under the operator's ruling of 2026-09-22; GGUF"
-                " from unsloth/Qwen3.6-35B-A3B-GGUF to be pinned in follow-up; not load-tested"
+                "named in operator's tier table of 2026-09-22 (48–64 GB); the model card states 3B"
+                " activated; opt-in alternative to gpt-oss-20b under the operator's ruling of"
+                " 2026-09-22; GGUF"
+                " unsloth/Qwen3.6-35B-A3B-GGUF@a483e9e6cbd5"
+                " Qwen3.6-35B-A3B-UD-Q4_K_M.gguf; not load-tested"
             ),
-            recorded="2026-09-22",
+            recorded="2026-12-26",
             unverified=("llama.cpp", "ollama"),
         )
 
@@ -76,20 +112,21 @@ class Catalogue(CatalogueInterface):
         return ModelEntry(
             name="qwen3.8-27b",
             family="qwen3.8",
-            total_params_b=27.0,
-            active_params_b=27.0,
+            total_params_b=27.8,
+            active_params_b=27.8,
             license_spdx="Apache-2.0",
             license_osi=True,
             min_ram_gib=24,
-            context_window=131_072,
+            context_window=262_144,
             ollama=OllamaArtifact("qwen3.8:27b"),
-            gguf=None,
+            gguf=Catalogue.QWEN38_27B_GGUF,
             evidence=(
-                "takes sibling Qwen3.6-27B's tier (24 GB) per 2026-09-22 table; opt-in alternative to"
-                " gpt-oss-20b under the operator's ruling of 2026-09-22; GGUF from"
-                " unsloth/Qwen3.8-27B-GGUF to be pinned in follow-up; not load-tested"
+                "takes sibling Qwen3.6-27B's tier (24 GB) per 2026-09-22 table; opt-in alternative"
+                " to gpt-oss-20b under the operator's ruling of 2026-09-22; GGUF"
+                " unsloth/Qwen3.8-27B-GGUF@4af51b3542f7"
+                " Qwen3.8-27B-UD-Q4_K_M.gguf; not load-tested"
             ),
-            recorded="2026-09-22",
+            recorded="2026-12-26",
             unverified=("llama.cpp", "ollama"),
         )
 
