@@ -10,9 +10,11 @@ deliberately honest about how little of that is measurable yet:
   hardware availability (can this machine's memory and paging host the local model?) and
   software availability (does the local runner hold that model?). The paper calls the fit
   "the two-coordinate projection of this space", and that is exactly what is used.
-- **The other sixteen are `unknown`**, each naming what would measure it, and the
+- **The other sixteen come from probes** (`probes`, one per material, #134). A
+  coordinate no probe measured stays `unknown`, naming what would measure it, and the
   reported confidence falls accordingly. None is defaulted: an unmeasured coordinate that
-  quietly read as healthy would turn "we do not know" into "yes" (doctrine 10).
+  quietly read as healthy would turn "we do not know" into "yes" (doctrine 10). The fit's
+  two coordinates go in last, so no probe replaces what the fit read.
 - **Feasibility is judged along the whole path** from `--from` to `--operation`, with
   agency shortfalls reported first (`vibey.infrastructure.gh.services.feasibility`).
 - **Duration** is projected through the family's one graded estimator
@@ -25,12 +27,13 @@ deliberately honest about how little of that is measurable yet:
 **Offline by default.** The command reads this machine's memory, and the model runner
 only when the runner is on this machine (a loopback address). A runner elsewhere is not
 read unless `--online` or `[estimate] offline = false` allows it; its coordinates stay
-`unknown` and say why. The other sixteen coordinates have no probe yet, online or off --
-when they get one, a probe that leaves the machine will sit behind the same switch.
+`unknown` and say why. Every probe is handed the same switch (`offline`): a probe that
+would leave the machine does not while it is on, and its coordinates say so.
 
-Nothing is written: the fit journal is read, never appended to. An estimate is not an
-admission, and recording it as one would put a projection where the loop keeps its
-decisions.
+The estimator writes nothing: the fit journal's observations are read, never appended
+to. An estimate is not an admission, and recording it as one would put a projection where
+the loop keeps its decisions. A probe that keeps a series of its own measurements may
+append those -- measurements, never the estimate -- to the store it was built with.
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ from __future__ import annotations
 import ipaddress
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -54,6 +57,9 @@ from vibey.infrastructure.gh.services.interfaces.feasibility_evaluator_interface
 )
 from vibey.infrastructure.gh.services.interfaces.graded_estimator_interface import (
     GradedEstimatorInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.material_probe_interface import (
+    MaterialProbeInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.memory_sampler_interface import (
     MemorySamplerInterface,
@@ -78,7 +84,8 @@ class OperationEstimator(OperationEstimatorInterface):
     (ADR-0016, ADR-0018): the machine and model samplers are the fit calculus's own, the
     pipeline is the nine default stages, the evaluator reports agency first, the estimator
     is the family's one graded estimator, and `journal` is where the fit loop already
-    keeps its observations (`None` reads none).
+    keeps its observations (`None` reads none). `probes` measure the other materials, in
+    the order given; there are none by default.
     """
 
     def __init__(
@@ -95,6 +102,7 @@ class OperationEstimator(OperationEstimatorInterface):
         model_sampler: ModelSamplerInterface | None = None,
         clock: Callable[[], float] | None = None,
         environ: Mapping[str, str] | None = None,
+        probes: Sequence[MaterialProbeInterface] = (),
     ) -> None:
         self.model_name = model_name
         self.base_url = OllamaModelSampler.resolve_base_url(base_url, environ=environ)
@@ -116,6 +124,7 @@ class OperationEstimator(OperationEstimatorInterface):
             OllamaModelSampler(self.base_url) if model_sampler is None else model_sampler
         )
         self._clock = clock or time.time
+        self._probes: tuple[MaterialProbeInterface, ...] = tuple(probes)
 
     @staticmethod
     def is_local(url: str) -> bool:
@@ -142,7 +151,11 @@ class OperationEstimator(OperationEstimatorInterface):
         runner_read = not self.offline or self.is_local(self.base_url)
         model = self._model_sampler.sample(self.model_name) if runner_read else None
         at = round(self._clock(), 3)
-        state = StateVector.unknown().with_measurements(
+        state = StateVector.unknown()
+        for probe in self._probes:
+            state = state.with_measurements(probe.measure(stages, offline=self.offline, at=at))
+        # The fit's two coordinates go in last, so no probe ever replaces what the fit read.
+        state = state.with_measurements(
             self._fit_coordinates(machine, model, runner_read=runner_read, at=at)
         )
         verdict = self._evaluator.evaluate(state, stages)
