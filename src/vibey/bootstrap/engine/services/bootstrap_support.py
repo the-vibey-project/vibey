@@ -97,6 +97,9 @@ from vibey.application.engine.services.interfaces.host_connector_interface impor
 )
 from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
@@ -123,6 +126,7 @@ from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
 from vibey.application.engine.services.media_handler import MediaHandler
 from vibey.application.engine.services.media_plan_fanout import MediaPlanFanout
@@ -219,6 +223,7 @@ from vibey.domain.engine.services.input_store_location import InputStoreLocation
 from vibey.domain.engine.services.interfaces.queue_reap_config_interface import (
     QueueReapConfigInterface,
 )
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
@@ -246,9 +251,11 @@ from vibey.infrastructure.engine.repositories.file_media_review_store import Fil
 from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
     FileVisualInventoryRepository,
 )
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
     HashAddressedInputStore,
 )
+from vibey.infrastructure.engine.repositories.job_queue_sampler import JobQueueSampler
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
@@ -273,6 +280,9 @@ from vibey.infrastructure.engine.services.configured_media_catalog import Config
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
+    FamilyTelemetryMeasurementSink,
+)
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
@@ -297,9 +307,13 @@ from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface
 from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface import (
     SearxngServeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
+    SpanFactoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
 )
+from vibey.infrastructure.engine.services.ledger_measurement_sink import LedgerMeasurementSink
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
@@ -307,6 +321,7 @@ from vibey.infrastructure.engine.services.local_endpoint_environment import Loca
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
@@ -695,6 +710,27 @@ limit, not a policy limit -- about 1.4 million years."""
         return max(
             BootstrapSupport._engine_run_deadline(config, environ) for config in (*configs, {})
         )
+
+    @staticmethod
+    def compose_measurements(
+        ledger_sink: MeasurementPortInterface, settings: MeasureConfig
+    ) -> MeasurementPortInterface:
+        """The ledger sink, with the family's telemetry after it unless `[measure]` says not.
+
+        The ledger sink is first: a measurement never reaches telemetry without it.
+        """
+        if not settings.family_telemetry:
+            return ledger_sink
+        spans: SpanFactoryInterface | None = None
+        if settings.family_spans:
+            # Imported only when spans are asked for: the module warns at import without
+            # the vibey[azure] extra.
+            from vibey.infrastructure.bootstrap.services.telemetry_manager import (
+                TelemetryManager,
+            )
+
+            spans = TelemetryManager.telemetry_manager_instance()
+        return MeasurementFanOut((ledger_sink, FamilyTelemetryMeasurementSink(spans=spans)))
 
     @staticmethod
     def _independence_policy(
@@ -1303,6 +1339,7 @@ limit, not a policy limit -- about 1.4 million years."""
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
             # the default -- a person waits for the reading -- unless the operator said otherwise.
             design_research_settings: DesignResearchConfig = declared.design.research
+            measure_settings: MeasureConfig = declared.measure
             if skipped_toml:
                 # A vibey.toml the surfaces could not use is still the operator's word on the
                 # reaper: its [queue] table is read on its own, and a malformed one fails the
@@ -1310,6 +1347,8 @@ limit, not a policy limit -- about 1.4 million years."""
                 queue_settings = ConfigLoader.queue_config().load(vibey_toml, environ=os.environ)
                 reap_settings = queue_settings.reap
                 defect_settings = queue_settings.defect
+                # The same for [measure]: it names the ledger the fleet's measurements join.
+                measure_settings = MeasureConfigLoader().load(vibey_toml, environ=os.environ)
             bus_inspector: BusInspectorPortInterface | None = None
             bus_port: BusPortInterface
             if bus_settings.url and bus_settings.username and bus_settings.password:
@@ -1519,6 +1558,17 @@ limit, not a policy limit -- about 1.4 million years."""
                     wakeup=store.wakeup,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
+                    measurements=BootstrapSupport.compose_measurements(
+                        LedgerMeasurementSink(
+                            ledger,
+                            FleetLedgerProject(
+                                store.orm, project_id=measure_settings.fleet_project_id
+                            ),
+                        ),
+                        measure_settings,
+                    ),
+                    measure=measure_settings,
+                    measurement_sources=(JobQueueSampler(store.orm, clock=clock),),
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,

@@ -51,7 +51,11 @@ from tests.fakes.ledger_publication import (
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.local_stack import FakeLocalStackFactory
-from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
+from tests.fakes.measurement import (
+    InMemoryFleetLedgerProject,
+    InMemoryMeasurements,
+    ScriptedMeasurementSource,
+)
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -333,6 +337,9 @@ from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemo
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
+from vibey.infrastructure.engine.repositories.interfaces.fleet_ledger_project_interface import (
+    FleetLedgerProjectInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
@@ -560,6 +567,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=FleetLedgerProjectInterface, build=InMemoryFleetLedgerProject),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
     ),
@@ -1029,6 +1037,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    FleetLedgerProjectInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
@@ -1083,6 +1092,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
 EXEMPT: Mapping[str, ExemptReason] = {
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementTickerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,
