@@ -1114,6 +1114,11 @@ CASES = (
         build=_deployment_choice(None),
     ),
     ReplayCase(
+        name="an automated review raises each finding once",
+        kind="review_demo",
+        build=_review_demo(reviewer=True),
+    ),
+    ReplayCase(
         name="declining deployment finishes the project locally",
         kind="review_deployment_choice",
         build=_deployment_choice({"choice": "local_only"}),
@@ -1164,59 +1169,6 @@ CASES = (
 async def test_a_redelivered_job_leaves_what_one_delivery_left(
     case: ReplayCase, tmp_path: Path
 ) -> None:
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
-# Findings: replays that do NOT leave what one delivery left. Each is a strict xfail naming
-# the finding, so a fix has to remove the mark in the same change (an unexpected pass fails),
-# and none is normalised away in the cases above.
-#
-# F-8-2 (#1889): review.demo with an automated reviewer is a fresh scan on every delivery. It
-# supersedes the earlier scan's findings and raises the same findings again under new ids
-# (the production runner sets no finding id, so each is minted from a uuid4), so a redelivery
-# leaves a RESOLVED twin of every automated finding in the ledger and in deltas.md. The OPEN
-# set is the same; the record the reviewer reads is not. Minting a stable id is NOT the fix: a
-# FindingRaised after its own FindingResolved reads as resolved (projections.build_deltas), so
-# a stable id would make the supersede hide the live finding.
-#
-# (F-8-3, fixed here: review.collect minting a requested change's finding id from a fresh uuid4 so that a
-# redelivery raised every change a second time, is fixed: its case is in CASES.)
-def _known(
-    finding: str,
-    issue: str,
-    build: Callable[[Path], ReplayRig],
-    raises: type[Exception],
-    name: str,
-) -> Any:
-    return pytest.param(
-        build,
-        id=name,
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=raises,
-            reason=f"{finding} {issue}: {_ISSUES[issue]} (see the note above KNOWN_FINDINGS)",
-        ),
-    )
-
-
-_ISSUES = {
-    "#1889": "review.demo rescan re-raises findings under new ids",
-}
-
-KNOWN_FINDINGS = (
-    _known(
-        "F-8-2",
-        "#1889",
-        _review_demo(reviewer=True),
-        AssertionError,
-        "F-8-2 review_demo (automated review)",
-    ),
-)
-
-
-@pytest.mark.parametrize("build", KNOWN_FINDINGS)
-async def test_a_known_finding(build: Callable[[Path], ReplayRig], tmp_path: Path) -> None:
-    case = ReplayCase(name="a known finding", kind="finding", build=build)
     await assert_replay_is_idempotent(case, tmp_path)
 
 
