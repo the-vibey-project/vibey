@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -16,6 +17,7 @@ from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import G
 from vibey.infrastructure.gh.services.interfaces.github_forge_reader_interface import (
     GithubForgeReaderInterface,
 )
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 
 
 class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
@@ -53,6 +55,8 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._pull_requests(spec, since)
         if spec.name == "review":
             return self._reviews(spec, since)
+        if spec.name == "repository-metadata":
+            return self._repository(spec)
         path = spec.endpoint.format(repository=self.repository, per_page=self._per_page)
         if spec.since and since is not None:
             path += f"&since={since}"
@@ -131,6 +135,40 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             items.extend(found)
         return self._observed(spec, items, pulls.high_water)
 
+    def _object(self, path: str) -> tuple[dict[str, Any], str]:
+        """One JSON object the forge serves whole, or why it could not be read."""
+        value, problem = self._transport.survey(["api", path])
+        if problem:
+            return {}, problem
+        if not isinstance(value, dict):
+            return {}, f"`api {path}` did not answer with a JSON object"
+        return value, ""
+
+    def _repository(self, spec: ForgeClass) -> ForgeRead:
+        value, problem = self._object(spec.endpoint.format(repository=self.repository))
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        return self._observed(spec, [value], None)
+
+    @staticmethod
+    def _redacted(payload: Mapping[str, Any], paths: Sequence[str]) -> dict[str, Any]:
+        """A copy of `payload` with the value at each dotted path replaced by the marker
+        the family's redactors write.
+
+        7.c's floor: a credential never reaches a record, and the redaction stays visible
+        in it, because the key is kept and its value says what happened. A path that is
+        absent, or whose value is null, is left as the forge sent it.
+        """
+        copied: dict[str, Any] = copy.deepcopy(dict(payload))
+        for path in paths:
+            *parents, leaf = path.split(".")
+            node: Any = copied
+            for key in parents:
+                node = node.get(key) if isinstance(node, dict) else None
+            if isinstance(node, dict) and node.get(leaf) is not None:
+                node[leaf] = CredentialShapes.REDACTED
+        return copied
+
     @staticmethod
     def _observed(
         spec: ForgeClass, items: Sequence[dict[str, Any]], high_water: str | None
@@ -148,7 +186,7 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
                     spec.native_class,
                     problem=f"the forge listed a {spec.native_class} with no `{spec.id_field}`",
                 )
-            observations.append((str(native_id), item))
+            observations.append((str(native_id), GithubForgeReader._redacted(item, spec.redact)))
         return ForgeRead(spec.name, spec.native_class, tuple(observations), high_water)
 
     @staticmethod

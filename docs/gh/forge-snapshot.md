@@ -137,6 +137,8 @@ Two honest limits:
 | `milestone.jsonl` | `milestone` | `milestone` | `/repos/{repo}/milestones?state=all` | `id` | no |
 | `release.jsonl` | `release` | `release` | `/repos/{repo}/releases` | `id` | no |
 | `tag.jsonl` | `tag` | `tag` | `/repos/{repo}/tags` | `name` | no |
+| `repository-metadata.jsonl` | `repository-metadata` | `repository` | `/repos/{repo}` | `id` | no |
+| `commit-comment.jsonl` | `commit-comment` | `commit_comment` | `/repos/{repo}/comments` | `id` | no |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -294,7 +296,7 @@ nothing in it.
 
 ## What is not captured
 
-A capture holds the nine classes above, and names everything else in the manifest's
+A capture holds the eleven classes above, and names everything else in the manifest's
 `excluded` list with a reason, so that nothing a repository holds is dropped without saying
 so. The list, as this version writes it:
 
@@ -307,7 +309,6 @@ so. The list, as this version writes it:
 | `single-item-detail` | Some fields exist only when one item is fetched by number: an issue's `closed_by`, a change request's `merged_by`, mergeability, and commit, file and line counts. |
 | `deletion` | A deleted artifact is never returned again, and there are no tombstones. |
 | `release-asset-content` | Asset manifests are captured; asset bytes are not downloaded. |
-| `commit-comment` | Comments on commits are not read. |
 | `check-run` | Check runs and suites belong to commits, and are listed one commit at a time. |
 | `commit-status` | Commit statuses belong to commits, and are listed one commit at a time. |
 | `workflow-run` | Actions runs, jobs, logs and artifacts: a slice of their own. |
@@ -315,7 +316,6 @@ so. The list, as this version writes it:
 | `project` | Projects belong to an account, not the repository, and exist only in the GraphQL API. |
 | `ruleset` | Not read. vibey-gh's own are declared in `.vibey-gh.toml` and reconciled by `vibey-gh rulesets`. |
 | `branch-protection` | Needs administration permission to read. |
-| `repository-metadata` | Not read. The settings vibey-gh manages are declared in `[repository_profile]`. |
 | `collaborator` | Needs administration permission, and is personal data. |
 | `git-object` | Commits, trees, blobs and branches, `refs/pull/*` among them, are git itself: `git clone --mirror` is their lossless snapshot. Tags are captured as the forge lists them. |
 | `wiki` | A git repository of its own, kept by cloning it. |
