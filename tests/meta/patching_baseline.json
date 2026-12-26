@@ -994,11 +994,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_yank.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/hub/test_hub_adapters.py": {
     "setattr": 11,
     "patch": 0,

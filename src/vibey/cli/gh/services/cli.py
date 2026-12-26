@@ -749,8 +749,6 @@ class Cli(CliInterface):
     def _report_superseded(args: argparse.Namespace) -> int:
         import subprocess
 
-        from vibey.infrastructure.gh.services.superseded_report import SupersededReport
-
         cfg = InfrastructureGhConfig.load_config()
         changed: list[str] | None = None
         if args.governance_since:
@@ -774,7 +772,7 @@ class Cli(CliInterface):
                     "evaluated for this release; check it by hand",
                     file=sys.stderr,
                 )
-        report = SupersededReport.report_superseded(
+        report = args.services.superseded_report.report_superseded(
             cfg, args.index, args.project, args.version, changed
         )
         if report.governance:

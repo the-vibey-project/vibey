@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The service classes the merge-train and automation commands dispatch to (#480)."""
+"""The service classes the merge-train, automation and release-report commands dispatch to (#480)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
+from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 from vibey.infrastructure.gh.services.verdict import Verdict
 
 
@@ -17,3 +18,4 @@ class CliServices:
     merge_train: type[Verdict] = Verdict
     pr_automation: type[PrAutomation] = PrAutomation
     issue_automation: type[IssueAutomation] = IssueAutomation
+    superseded_report: type[SupersededReport] = SupersededReport

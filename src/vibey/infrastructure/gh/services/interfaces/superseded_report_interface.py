@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.infrastructure.gh.models.gh_config import GhConfig
 
 
@@ -20,7 +22,9 @@ class SupersededReportInterface(Protocol):
         ...
 
     @staticmethod
-    def released_versions(index: str, project: str, timeout: int = ...) -> list[str]:
+    def released_versions(
+        index: str, project: str, timeout: int = ..., *, opener: Callable[..., Any] = ...
+    ) -> list[str]:
         """Every version the index holds that is not already yanked."""
         ...
 
@@ -36,7 +40,13 @@ class SupersededReportInterface(Protocol):
 
     @staticmethod
     def report_superseded(
-        cfg: GhConfig, index: str, project: str, current: str, changed_files: list[str] | None = ...
+        cfg: GhConfig,
+        index: str,
+        project: str,
+        current: str,
+        changed_files: list[str] | None = ...,
+        *,
+        opener: Callable[..., Any] = ...,
     ) -> SupersededReportInterface:
         """Work out what `current` supersedes on `index`, honouring `keep`."""
         ...

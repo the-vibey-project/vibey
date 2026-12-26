@@ -9,13 +9,16 @@ would have caught it, and it talks to the network on purpose.
 
 from __future__ import annotations
 
-import json
-import urllib
 import urllib.error
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from tests.fakes.recording_opener import RecordingOpener
+from vibey.cli.gh.contracts.cli_services import CliServices
+from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.yank_config import YankConfig
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -87,26 +90,19 @@ def test_an_unparseable_current_version_reports_nothing():
     assert SupersededReport.supersede(["1.0.0", "2.0.0"], "not-a-version", keep=0) == []
 
 
-def _index(monkeypatch, payload: dict) -> None:
-    class _Response:
-        def __init__(self) -> None:
-            self._body = json.dumps(payload).encode()
-
-        def read(self) -> bytes:
-            return self._body
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_: object) -> None:
-            return None
-
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response())
+def _index(payload: dict) -> RecordingOpener:
+    return RecordingOpener(payload)
 
 
-def test_releases_already_fully_yanked_are_not_listed_again(monkeypatch):
-    _index(
-        monkeypatch,
+def _failing(error: Exception) -> Callable[..., Any]:
+    def opener(*_: object, **__: object) -> Any:
+        raise error
+
+    return opener
+
+
+def test_releases_already_fully_yanked_are_not_listed_again():
+    opener = _index(
         {
             "releases": {
                 "1.0.0": [{"yanked": True}],
@@ -116,56 +112,55 @@ def test_releases_already_fully_yanked_are_not_listed_again(monkeypatch):
             }
         },
     )
-    assert sorted(SupersededReport.released_versions(SupersededReport.PYPI, "pkg")) == [
+    versions = SupersededReport.released_versions(SupersededReport.PYPI, "pkg", opener=opener)
+    assert sorted(versions) == [
         "1.1.0",
         "1.2.0",
     ]
 
 
-def test_an_unknown_project_has_no_releases(monkeypatch):
-    def raise404(*a, **k):
-        raise urllib.error.HTTPError("u", 404, "Not Found", {}, None)  # type: ignore[arg-type]
+def test_an_unknown_project_has_no_releases():
+    missing = urllib.error.HTTPError("u", 404, "Not Found", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(urllib.request, "urlopen", raise404)
-    assert SupersededReport.released_versions(SupersededReport.PYPI, "nope") == []
+    versions = SupersededReport.released_versions(
+        SupersededReport.PYPI, "nope", opener=_failing(missing)
+    )
+
+    assert versions == []
 
 
-def test_a_non_404_index_error_is_not_swallowed(monkeypatch):
+def test_a_non_404_index_error_is_not_swallowed():
     """A 404 means "no such project", a real answer. A 500 is not, and treating it as "no
     releases" would report success having looked at nothing."""
+    broken = urllib.error.HTTPError("u", 500, "Server Error", {}, None)  # type: ignore[arg-type]
 
-    def raise500(*a, **k):
-        raise urllib.error.HTTPError("u", 500, "Server Error", {}, None)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(urllib.request, "urlopen", raise500)
     with pytest.raises(urllib.error.HTTPError):
-        SupersededReport.released_versions(SupersededReport.PYPI, "pkg")
+        SupersededReport.released_versions(SupersededReport.PYPI, "pkg", opener=_failing(broken))
 
 
-def test_an_unreachable_index_never_fails_the_release(monkeypatch):
-    def boom(*a, **k):
-        raise urllib.error.URLError("down")
-
-    monkeypatch.setattr(urllib.request, "urlopen", boom)
+def test_an_unreachable_index_never_fails_the_release():
     report = SupersededReport.report_superseded(
-        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+        _cfg(pypi=True),
+        SupersededReport.PYPI,
+        "pkg",
+        "1.2.0",
+        opener=_failing(urllib.error.URLError("down")),
     )
     assert not report.ok
     assert report.superseded == ()
 
 
-def test_nothing_superseded_is_reported_as_such(monkeypatch):
-    _index(monkeypatch, {"releases": {"1.2.0": [{"yanked": False}]}})
+def test_nothing_superseded_is_reported_as_such():
+    opener = _index({"releases": {"1.2.0": [{"yanked": False}]}})
     report = SupersededReport.report_superseded(
-        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0", opener=opener
     )
     assert report.skipped == ("nothing superseded",)
 
 
-def test_the_report_names_where_a_human_can_act_on_it(monkeypatch):
+def test_the_report_names_where_a_human_can_act_on_it():
     """The list is only useful with the page that can action it, since nothing else can."""
-    _index(
-        monkeypatch,
+    opener = _index(
         {
             "releases": {
                 "1.0.0": [{"yanked": False}],
@@ -175,7 +170,7 @@ def test_the_report_names_where_a_human_can_act_on_it(monkeypatch):
         },
     )
     report = SupersededReport.report_superseded(
-        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0"
+        _cfg(pypi=True), SupersededReport.PYPI, "pkg", "1.2.0", opener=opener
     )
     assert report.superseded == ("1.1.0", "1.0.0")
     assert report.manage_url == "https://pypi.org/manage/project/pkg/releases/"
@@ -186,18 +181,24 @@ def test_keep_must_not_be_negative():
         YankConfig(keep=-1)
 
 
-def test_the_cli_prints_the_list_and_never_fails_the_release(monkeypatch, capsys):
-    from vibey.cli.gh.services.cli import Cli
+def _reporting(report: SupersededReport) -> CliServices:
+    class _Scripted(SupersededReport):
+        @staticmethod
+        def report_superseded(*_: object, **__: object) -> SupersededReport:
+            return report
 
-    monkeypatch.setattr(
-        SupersededReport,
-        "report_superseded",
-        lambda *a, **k: SupersededReport(
+    return CliServices(superseded_report=_Scripted)
+
+
+def test_the_cli_prints_the_list_and_never_fails_the_release(capsys):
+    services = _reporting(
+        SupersededReport(
             "pypi", superseded=("1.0.0",), problems=("boom",), manage_url="https://example/manage"
-        ),
+        )
     )
     code = Cli.main(
-        ["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"]
+        ["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"],
+        services=services,
     )
     out = capsys.readouterr()
     assert code == 0
@@ -206,16 +207,13 @@ def test_the_cli_prints_the_list_and_never_fails_the_release(monkeypatch, capsys
     assert "boom" in out.err
 
 
-def test_the_cli_reports_a_skip(monkeypatch, capsys):
-    from vibey.cli.gh.services.cli import Cli
-
-    monkeypatch.setattr(
-        SupersededReport,
-        "report_superseded",
-        lambda *a, **k: SupersededReport("pypi", skipped=("disabled",)),
-    )
+def test_the_cli_reports_a_skip(capsys):
+    services = _reporting(SupersededReport("pypi", skipped=("disabled",)))
     assert (
-        Cli.main(["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"])
+        Cli.main(
+            ["report-superseded", "--index", "pypi", "--project", "p", "--version", "1.1.0"],
+            services=services,
+        )
         == 0
     )
     assert "disabled" in capsys.readouterr().out
@@ -282,15 +280,14 @@ def test_governance_paths_match_the_founding_documents_by_default():
     assert not SupersededReport.governance_changed(patterns, [])
 
 
-def test_a_ratified_governance_change_supersedes_everything(monkeypatch):
+def test_a_ratified_governance_change_supersedes_everything():
     """Article V.4: retention window and per-index switches are both overridden.
 
     The config below disables reporting on both indexes and keeps two rollback
     targets — and none of that survives a ratified change to the constitution: the
     rule is law, the config is machinery, and no artifact circulates under
     superseded law."""
-    _index(
-        monkeypatch,
+    opener = _index(
         {
             "releases": {
                 "1.0.0": [{}],
@@ -302,17 +299,27 @@ def test_a_ratified_governance_change_supersedes_everything(monkeypatch):
     )
     cfg = _cfg(pypi=False, testpypi=False, keep=2)
     report = SupersededReport.report_superseded(
-        cfg, SupersededReport.PYPI, "pkg", "1.3.0", changed_files=["docs/constitution.md"]
+        cfg,
+        SupersededReport.PYPI,
+        "pkg",
+        "1.3.0",
+        changed_files=["docs/constitution.md"],
+        opener=opener,
     )
     assert report.governance is True
     assert report.superseded == ("1.2.0", "1.1.0", "1.0.0")
 
 
-def test_an_ordinary_release_never_claims_governance(monkeypatch):
-    _index(monkeypatch, {"releases": {"1.0.0": [{}], "1.1.0": [{}]}})
+def test_an_ordinary_release_never_claims_governance():
+    opener = _index({"releases": {"1.0.0": [{}], "1.1.0": [{}]}})
     cfg = _cfg(pypi=True, keep=0)
     report = SupersededReport.report_superseded(
-        cfg, SupersededReport.PYPI, "pkg", "1.1.0", changed_files=["vibey_gh/cli.py", "README.md"]
+        cfg,
+        SupersededReport.PYPI,
+        "pkg",
+        "1.1.0",
+        changed_files=["vibey_gh/cli.py", "README.md"],
+        opener=opener,
     )
     assert report.governance is False
     assert report.superseded == ("1.0.0",)
