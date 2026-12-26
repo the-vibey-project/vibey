@@ -152,7 +152,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     )
 
                 projects = PostgresProjectRepository(pool, notifications=notifications)
-                ledger = PostgresLedgerRepository(pool, telemetry=telemetry)
+                ledger = PostgresLedgerRepository(orm, telemetry=telemetry)
                 yield Persistence(
                     projects=projects,
                     ledger=ledger,
