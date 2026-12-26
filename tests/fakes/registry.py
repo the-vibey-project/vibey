@@ -1377,6 +1377,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.RecordingSovereignChatInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementTickerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,

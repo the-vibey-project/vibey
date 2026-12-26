@@ -116,7 +116,7 @@ async def test_build_app_hands_out_the_queued_client_and_closes_it() -> None:
     app = InMemoryApp(config=_config(QUEUE))
     async with app.open_app() as resources:
         assert resources.surface_client is not None
-        assert isinstance(resources.tracker, QueuedTracker)
+        assert isinstance(resources.tracker.inner, QueuedTracker)
         assert resources.surface_caller is not None
         assert isinstance(resources, SurfaceLaneResourcesInterface)
 
