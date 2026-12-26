@@ -1,11 +1,20 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
 from datetime import timedelta
+from typing import Any
 from uuid import UUID
 
 import asyncpg
 import pytest
+from sqlalchemy.pool import NullPool
 
+from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
+    JobReadyNotifierInterface,
+)
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
+from vibey.infrastructure.engine.repositories.interfaces.postgres_job_ready_notifier_interface import (
+    PostgresJobReadyNotifierInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_job_ready_notifier import (
     PostgresJobReadyNotifier,
 )
@@ -113,3 +122,56 @@ async def test_waiting_for_any_project_falls_back_to_the_timeout(
         assert notifier._waiters == {}
     finally:
         await notifier.close()
+
+
+class RecordingEngines(AsyncEngineFactory):
+    """The family's factory, recording what it was asked to build."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked: list[tuple[str, dict[str, Any]]] = []
+
+    def create(self, dsn: str, **options: Any) -> Any:
+        self.asked.append((dsn, options))
+        return super().create(dsn, **options)
+
+
+async def test_the_listen_connection_comes_from_the_family_factory(
+    migrated_pool: asyncpg.Pool, project_id: UUID, database_url: str
+) -> None:
+    engines = RecordingEngines()
+    notifier = PostgresJobReadyNotifier(database_url, engines=engines)
+    await notifier.connect()
+    try:
+        assert engines.asked == [(database_url, {"poolclass": NullPool})]
+        wait_task = asyncio.ensure_future(
+            notifier.wait_for_job_ready(project_id, timeout=timedelta(seconds=5))
+        )
+        await asyncio.sleep(0.05)
+        async with migrated_pool.acquire() as conn:
+            await conn.execute(f"NOTIFY vibey_job_ready, '{project_id}'")
+        assert await asyncio.wait_for(wait_task, timeout=2.0) is True
+    finally:
+        await notifier.close()
+
+
+async def test_close_releases_the_connection_and_the_engine(
+    migrated_pool: asyncpg.Pool, project_id: UUID, notifier: PostgresJobReadyNotifier
+) -> None:
+    await notifier.connect()
+    await notifier.close()
+    assert (notifier._conn, notifier._listener, notifier._engine) == (None, None, None)
+    await notifier.close()
+
+    wait_task = asyncio.ensure_future(
+        notifier.wait_for_job_ready(project_id, timeout=timedelta(milliseconds=300))
+    )
+    await asyncio.sleep(0.05)
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(f"NOTIFY vibey_job_ready, '{project_id}'")
+    assert await wait_task is False
+
+
+def test_the_notifier_is_its_declared_contract(notifier: PostgresJobReadyNotifier) -> None:
+    assert isinstance(notifier, PostgresJobReadyNotifierInterface)
+    assert isinstance(notifier, JobReadyNotifierInterface)

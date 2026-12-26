@@ -17,6 +17,8 @@ class Candidate:
     cost_factor: float
     affinity_factor: float
     tier: EngineTier = EngineTier.PAID
+    # From measured runs (8.g); 1.0 until there is evidence.
+    evidence_factor: float = 1.0
 
     @property
     def effective_weight(self) -> int:
@@ -26,6 +28,7 @@ class Candidate:
             * self.fidelity_factor
             * self.cost_factor
             * self.affinity_factor
+            * self.evidence_factor
         )
         if raw <= 0:
             return 0

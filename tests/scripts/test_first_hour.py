@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import first_hour as fh
 from scripts.interfaces import first_hour_interface as contracts
@@ -420,3 +421,32 @@ def test_an_unreadable_comment_source_changes_nothing_and_fails(tmp_path, capsys
 
 def test_the_committed_configuration_loads_from_the_repository_root(capsys):
     assert fh.FirstHourCli(REPO, FixedClock()).run(["check"], {}) == 0
+
+
+def _jobs() -> dict[str, dict]:
+    workflow = Path(__file__).resolve().parents[2] / ".github/workflows/first-hour.yml"
+    return yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
+
+
+def _runs(job: dict) -> str:
+    return "\n".join(step.get("run", "") for step in job["steps"])
+
+
+def test_every_job_that_pushes_may_write_what_it_pushes():
+    """Both scheduled runs ended at a 403: the push used a read-only Actions token."""
+    pushing = [job for job in _jobs().values() if "git push" in _runs(job)]
+
+    assert len(pushing) == 2
+    for job in pushing:
+        assert job["permissions"] == {"contents": "write", "pull-requests": "write"} or job[
+            "permissions"
+        ] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+
+
+def test_the_job_that_runs_the_first_hour_holds_no_write_credential():
+    measure = _jobs()["measure"]
+
+    assert "git push" not in _runs(measure)
+    assert "permissions" not in measure, "the workflow's read-only default applies"
+    checkouts = [s for s in measure["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+    assert [step["with"]["persist-credentials"] for step in checkouts] == [False]
