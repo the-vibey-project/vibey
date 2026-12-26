@@ -253,7 +253,9 @@ def test_unwind_refuses_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         Bootstrap.unwind_savepoint("1", cwd=tmp_path)
 
 
-def test_doctor_and_capacity_and_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_doctor_and_capacity_and_ui(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_codex_on_path: Path
+) -> None:
     report = Bootstrap.run_doctor_checks(cwd=tmp_path)
     assert report.auth_mode
     monkeypatch.setattr(
