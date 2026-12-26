@@ -488,3 +488,66 @@ async def test_the_surface_lane_models_declare_the_migrated_constraints(
             if isinstance(constraint, CheckConstraint | UniqueConstraint)
         }
         assert {row["conname"] for row in migrated} == declared
+
+
+async def test_job_dispatch_migration_adds_generation_and_outbox(
+    pg_conn: asyncpg.Connection,
+) -> None:
+    await Migrator.apply_migrations(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
+    project_id = await pg_conn.fetchval(
+        "INSERT INTO project (name, repo_path, config) VALUES ('demo', '/tmp/demo', '{}') "
+        "RETURNING id"
+    )
+
+    job = await pg_conn.fetchrow(
+        "INSERT INTO job (project_id, cycle, phase, kind, idempotency_key) "
+        "VALUES ($1, 1, 'build', 'build.implement', 'k1') "
+        "RETURNING dispatch_seq, dispatched_at",
+        project_id,
+    )
+    assert job is not None
+    assert (job["dispatch_seq"], job["dispatched_at"]) == (0, None)
+
+    columns = {
+        row["column_name"]
+        for row in await pg_conn.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'job_outbox'"
+        )
+    }
+    assert columns == {
+        "id",
+        "idempotency_key",
+        "payload",
+        "status",
+        "attempt_count",
+        "last_error",
+        "created_at",
+        "sent_at",
+        "claimed_at",
+    }
+
+    insert = (
+        "INSERT INTO job_outbox (id, idempotency_key, payload, status) "
+        "VALUES (gen_random_uuid(), $1, '{}', $2) RETURNING status, attempt_count"
+    )
+    row = await pg_conn.fetchrow(
+        "INSERT INTO job_outbox (id, idempotency_key, payload) "
+        "VALUES (gen_random_uuid(), 'd1', '{}') RETURNING status, attempt_count"
+    )
+    assert row is not None
+    assert (row["status"], row["attempt_count"]) == ("pending", 0)
+    with pytest.raises(asyncpg.CheckViolationError):
+        await pg_conn.execute(insert, "d2", "bogus")
+    with pytest.raises(asyncpg.UniqueViolationError):
+        await pg_conn.execute(insert, "d1", "pending")
+
+    indexes = {
+        row["indexname"]: row["indexdef"]
+        for row in await pg_conn.fetch(
+            "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' "
+            "AND indexname IN ('job_ready_dispatch', 'job_outbox_pending')"
+        )
+    }
+    assert "WHERE (state = 'ready'::job_state)" in indexes["job_ready_dispatch"]
+    assert "WHERE (status = 'pending'::text)" in indexes["job_outbox_pending"]

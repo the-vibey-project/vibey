@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -704,6 +705,31 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         if not isinstance(value, dict):
             return None, "Forgejo answered a branch protection that is not an object"
         return ForgejoBranchRules().document(value, name, branch), ""
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        path = f"repos/{self._repository()}/branches/{quote(branch, safe='')}"
+        found, problem = self.transport.survey([path], cwd=self.root)
+        if problem:
+            return (None, "") if self._absent(problem) else (None, problem)
+        if not isinstance(found, dict):
+            return None, f"Forgejo answered no branch object for {branch}"
+        merge, protected = found.get("user_can_merge"), found.get("protected")
+        basis = (
+            f"Forgejo: user_can_merge={merge!r}, protected={protected!r}; Forgejo reports no"
+            " separate bypass, and user_can_merge already counts any merge whitelist"
+        )
+        access = BranchAccess(
+            branch,
+            merge if isinstance(merge, bool) else None,
+            protected if isinstance(protected, bool) else None,
+            None,
+            basis,
+        )
+        return access, ""
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        reason = "Forgejo does not report the scopes of the token a call is made with"
+        return None, NotSupported(ForgeKind.FORGEJO, "token_scopes", reason).problem
 
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         rules = ForgejoBranchRules()

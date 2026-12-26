@@ -103,6 +103,20 @@ def test_no_criteria_is_the_project_newest_first() -> None:
     assert statement.args == (project_id, 51)
 
 
+def test_a_deployment_wide_search_names_no_project_and_orders_by_time() -> None:
+    statement = LedgerSearchCompiler().compile(None, LedgerQuery(), fetch=51)
+    assert statement.sql == (
+        "SELECT * FROM event ORDER BY produced_at DESC, project_id ASC, seq DESC LIMIT $1"
+    )
+    assert statement.args == (51,)
+
+
+def test_a_deployment_wide_search_keeps_every_criterion() -> None:
+    statement = LedgerSearchCompiler().compile(None, LedgerQuery(digest="d" * 64), fetch=2)
+    assert statement.sql.startswith("SELECT * FROM event WHERE digest = $1 ORDER BY produced_at")
+    assert statement.args == ("d" * 64, 2)
+
+
 def test_every_criterion_is_a_placeholder_and_every_value_an_argument() -> None:
     project_id, event_id = uuid4(), uuid4()
     digest = Ledger.digest_event({})

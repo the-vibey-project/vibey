@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -657,6 +658,19 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
 
     def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
         return None, self._no_branch_rules()
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        reason = "GitLab states push access per branch, not whether this identity may merge into it"
+        return None, NotSupported(ForgeKind.GITLAB, "branch_access", reason).problem
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        token, problem = self.transport.survey(["personal_access_tokens/self"], cwd=self.root)
+        if problem:
+            return None, problem
+        scopes = token.get("scopes") if isinstance(token, dict) else None
+        if not isinstance(scopes, list):
+            return None, "GitLab answered no scope list for this token"
+        return frozenset(str(scope) for scope in scopes), ""
 
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         return False, self._no_branch_rules()

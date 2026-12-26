@@ -27,6 +27,12 @@ def _outside_github_actions(monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _outside_github_actions(monkeypatch):
+    """CI is itself a GitHub runner, which is one of the things the doctor reports on."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+
 def _repo(tmp_path: Path, toml: str = "") -> Path:
     (tmp_path / ".vibey-gh.toml").write_text(toml)
     (tmp_path / ".github" / "workflows").mkdir(parents=True)

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 @runtime_checkable
 class LedgerSearchCompilerInterface(Protocol):
     def compile(
-        self, project_id: UUID, query: LedgerQueryInterface, *, fetch: int
+        self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int
     ) -> SearchStatement: ...
 
     @staticmethod
