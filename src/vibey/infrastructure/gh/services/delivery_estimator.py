@@ -166,7 +166,7 @@ class DeliveryEstimator(DeliveryEstimatorInterface):
                 value = None
             else:
                 value = raw / history.completed_units * history.remaining_units
-                if field not in {"elapsed_seconds", "dollars"}:
+                if field not in {"elapsed_seconds", "dollars", "generation_seconds"}:
                     value = round(value)
             values[field] = value
         return DeliveryEstimate._usage_from_values(values)
