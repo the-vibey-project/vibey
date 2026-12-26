@@ -5,11 +5,17 @@ from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
 
+from vibey.infrastructure.bootstrap.repositories.interfaces.app_configuration_client_factory_interface import (
+    AppConfigurationClientFactoryInterface,
+)
+
 
 @runtime_checkable
 class HealthInterface(Protocol):
     @staticmethod
-    def check_app_config_health() -> dict[str, Any]:
+    def check_app_config_health(
+        client_factory: AppConfigurationClientFactoryInterface | None = None,
+    ) -> dict[str, Any]:
         """Verify Azure App Configuration is reachable and credentials are valid."""
         ...
 

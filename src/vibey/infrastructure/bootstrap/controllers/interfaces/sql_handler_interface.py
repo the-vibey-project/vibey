@@ -6,6 +6,10 @@ from __future__ import annotations
 import logging
 from typing import Protocol, runtime_checkable
 
+from vibey.infrastructure.bootstrap.repositories.interfaces.sql_engine_factory_interface import (
+    SqlEngineFactoryInterface,
+)
+
 
 @runtime_checkable
 class SqlHandlerInterface(Protocol):
@@ -14,4 +18,6 @@ class SqlHandlerInterface(Protocol):
     def emit(self, record: logging.LogRecord) -> None: ...
 
     @staticmethod
-    def make_sql_handler() -> logging.Handler | None: ...
+    def make_sql_handler(
+        engine_factory: SqlEngineFactoryInterface | None = None,
+    ) -> logging.Handler | None: ...

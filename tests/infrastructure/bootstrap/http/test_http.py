@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
-
 from vibey.infrastructure.bootstrap.controllers.http import Http
 
 
@@ -14,8 +12,12 @@ def test_normalize_pem_fixes_escaped_newlines() -> None:
 
 
 def test_request_with_retry_calls_session() -> None:
-    session = MagicMock()
-    session.request.return_value = MagicMock(status_code=200)
-    with patch("vibey.infrastructure.bootstrap.controllers.common.Common.check_ssrf"):
-        Http.request_with_retry("GET", "https://example.com", session=session)
-    session.request.assert_called_once()
+    requests_made: list[tuple[str, str]] = []
+
+    class Session:
+        def request(self, method: str, url: str, **kwargs: object) -> None:
+            requests_made.append((method, url))
+
+    # A literal public address: the SSRF guard judges it without a name lookup.
+    Http.request_with_retry("GET", "https://93.184.216.34", session=Session())
+    assert requests_made == [("GET", "https://93.184.216.34")]

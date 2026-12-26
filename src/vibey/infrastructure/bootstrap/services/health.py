@@ -5,6 +5,12 @@ import logging
 import os
 from typing import Any
 
+from vibey.infrastructure.bootstrap.repositories.app_configuration_client_factory import (
+    AppConfigurationClientFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.app_configuration_client_factory_interface import (
+    AppConfigurationClientFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services.decorators import Decorators
 from vibey.infrastructure.bootstrap.services.interfaces.health_interface import HealthInterface
 
@@ -27,7 +33,9 @@ class Health(HealthInterface):
 
     @staticmethod
     @Decorators.traced(operation="health.check_app_config_health", alert_on_error="warn")
-    def check_app_config_health() -> dict[str, Any]:
+    def check_app_config_health(
+        client_factory: AppConfigurationClientFactoryInterface | None = None,
+    ) -> dict[str, Any]:
         """Verify Azure App Configuration is reachable and credentials are valid."""
         if Health._mock_enabled():
             return {"status": "ok", "mock": True}
@@ -36,17 +44,9 @@ class Health(HealthInterface):
         if not conn and not endpoint:
             return {"status": "not_configured"}
         try:
-            from azure.appconfiguration import (
-                AzureAppConfigurationClient,  # type: ignore[import-not-found]
+            client = (client_factory or AppConfigurationClientFactory()).create(
+                connection_string=conn, endpoint=endpoint
             )
-            from azure.identity import DefaultAzureCredential  # type: ignore[import-not-found]
-        except ImportError:
-            return {"status": "error", "message": "azure-appconfiguration not installed"}
-        try:
-            if conn:
-                client = AzureAppConfigurationClient.from_connection_string(conn)
-            else:
-                client = AzureAppConfigurationClient(endpoint, DefaultAzureCredential())
             # A readiness probe only needs to prove the endpoint answers and the
             # credential is accepted. ``list_configuration_settings`` returns a lazy
             # pager, so ``next(..., None)`` issues exactly one request and stops —
@@ -54,6 +54,8 @@ class Health(HealthInterface):
             # resolves Key Vault references on every probe.
             next(iter(client.list_configuration_settings()), None)
             return {"status": "ok"}
+        except ImportError:
+            return {"status": "error", "message": "azure-appconfiguration not installed"}
         except Exception as exc:  # noqa: BLE001
             return {"status": "error", "message": str(exc)[:200]}
 

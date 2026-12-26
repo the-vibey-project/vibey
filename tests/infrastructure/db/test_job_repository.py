@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import StatementError
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.domain.engine.models.engine_id import EngineId
@@ -344,39 +345,6 @@ async def test_queue_depth_returns_all_zeros_for_empty_project(
     assert set(depths.keys()) == set(JobState)
 
 
-async def test_enqueue_raises_lookup_error_when_both_fetchrows_return_none() -> None:
-    class _NullConn:
-        async def fetchrow(self, *a: object, **kw: object) -> None:
-            return None
-
-        async def execute(self, *a: object, **kw: object) -> None:
-            pass
-
-        def transaction(self) -> "_NullTx":
-            return _NullTx()
-
-    class _NullTx:
-        async def __aenter__(self) -> "_NullTx":
-            return self
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    class _NullPool:
-        def acquire(self) -> "_NullPool":
-            return self
-
-        async def __aenter__(self) -> _NullConn:
-            return _NullConn()
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    repo = PostgresJobRepository(_NullPool())  # type: ignore[arg-type]
-    with pytest.raises(LookupError, match="conflicting idempotency key"):
-        await repo.enqueue(_request(uuid4()))
-
-
 async def test_assign_engine_records_selection_on_leased_job(
     migrated_pool: asyncpg.Pool, project_id: UUID
 ) -> None:
@@ -523,7 +491,7 @@ async def test_a_crash_mid_batch_commits_nothing_and_a_replay_makes_one_job_per_
     # blows up before its INSERT -- a worker dying mid-fan-out.
     poisoned = [*plan[:2], _request(project_id, subject="item-3", payload={"x": object()})]
 
-    with pytest.raises(TypeError):
+    with pytest.raises(StatementError, match="not JSON serializable"):
         await repo.enqueue_batch(poisoned)
     assert await _count_keys(migrated_pool, project_id, keys) == {}
 

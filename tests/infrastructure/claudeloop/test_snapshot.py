@@ -7,7 +7,6 @@ import json
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -206,10 +205,13 @@ def test_copy_transcript_oserror(tmp_path: Path) -> None:
     run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
-    builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=home, clock=clock)
 
-    with patch("shutil.copy2", side_effect=OSError("disk full")):
-        ref = builder.emit("finished", context={"session_id": "sess1", "cwd": cwd})
+    def failing_copy(src: Path, dest: Path) -> None:
+        raise OSError("disk full")
+
+    builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=home, clock=clock, copy2=failing_copy)
+
+    ref = builder.emit("finished", context={"session_id": "sess1", "cwd": cwd})
     assert ref is not None
     payload = json.loads((run_dir.snapshots_root / "latest.json").read_text(encoding="utf-8"))
     assert "transcript_copied" not in payload["claude_session"]
@@ -312,24 +314,19 @@ def test_bundle_copies_transcript_via_src_path(tmp_path: Path) -> None:
     ext_transcript = tmp_path / "ext-transcript.jsonl"
     ext_transcript.write_text('{"x":1}\n', encoding="utf-8")
 
-    # Patch _build_payload to inject a payload with transcript_path but no transcript_copied
-    original_build = builder._build_payload
-
-    def patched_build(reason, ctx):
-        payload = original_build(reason, ctx)
-        payload["claude_session"] = {
-            "found": True,
-            "transcript_path": str(ext_transcript),
-            "session_id": "ext-sess",
-        }
-        return payload
-
-    with patch.object(builder, "_build_payload", side_effect=patched_build):
-        ref = builder.emit("manual", bundle=True)
-    assert ref is not None
-    assert ref.bundle_path is not None
-    bundle_root = run_dir.root / ref.bundle_path
-    assert (bundle_root / "claude" / "ext-transcript.jsonl").is_file()
+    bundle_path = builder._write_bundle(
+        "manual",
+        {
+            "claude_session": {
+                "found": True,
+                "transcript_path": str(ext_transcript),
+                "session_id": "ext-sess",
+            }
+        },
+        {},
+    )
+    assert bundle_path is not None
+    assert (run_dir.root / bundle_path / "claude" / "ext-transcript.jsonl").is_file()
 
 
 def test_bundle_oserror_returns_none(tmp_path: Path) -> None:
@@ -337,23 +334,22 @@ def test_bundle_oserror_returns_none(tmp_path: Path) -> None:
     run_dir = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
     bus = RecordingBus()
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
-    builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
 
-    with patch.object(builder, "_write_bundle", side_effect=OSError("perm")):
-        # _write_bundle is called inside emit; we need to trigger the OSError inside it.
-        # Instead, mock shutil.copytree which is called inside _write_bundle.
-        pass
+    def failing_copytree(src: Path, dest: Path) -> None:
+        raise OSError("fail")
 
-    # Better approach: patch shutil.copytree to fail only when writing bundle
-    with patch(
-        "vibey.infrastructure.claudeloop.services.run_snapshot_builder.shutil.copytree",
-        side_effect=OSError("fail"),
-    ):
-        # Create an attachments dir so copytree is attempted
-        att = run_dir.resources_root / "attachments"
-        att.mkdir(parents=True, exist_ok=True)
-        (att / "x.txt").write_text("x", encoding="utf-8")
-        ref = builder.emit("manual", bundle=True)
+    builder = RunSnapshotBuilder(
+        run_dir,
+        state_bus=bus,
+        home=tmp_path / "home",
+        clock=clock,
+        copytree=failing_copytree,
+    )
+    # Create an attachments dir so copytree is attempted
+    att = run_dir.resources_root / "attachments"
+    att.mkdir(parents=True, exist_ok=True)
+    (att / "x.txt").write_text("x", encoding="utf-8")
+    ref = builder.emit("manual", bundle=True)
     assert ref is not None
     assert ref.bundle_path is None
 
@@ -462,26 +458,18 @@ def test_bundle_no_attachments_dir(tmp_path: Path) -> None:
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
 
-    # _build_payload creates the resources dir via store.ensure(),
-    # so we patch is_dir on the attachments path to return False inside _write_bundle
-    original_write_bundle = RunSnapshotBuilder._write_bundle
+    for path in (
+        run_dir.resources_root / "attachments",
+        run_dir.root / "memories",
+        run_dir.root / "artifacts",
+    ):
+        if path.is_dir():
+            shutil.rmtree(path)
 
-    def patched_write_bundle(self, reason, payload, ctx):
-        att = self._run_dir.resources_root / "attachments"
-        if att.is_dir():
-            shutil.rmtree(att)
-        mem = self._run_dir.root / "memories"
-        if mem.is_dir():
-            shutil.rmtree(mem)
-        art = self._run_dir.root / "artifacts"
-        if art.is_dir():
-            shutil.rmtree(art)
-        return original_write_bundle(self, reason, payload, ctx)
+    bundle_path = builder._write_bundle("manual", {"claude_session": {}}, {})
 
-    with patch.object(RunSnapshotBuilder, "_write_bundle", patched_write_bundle):
-        ref = builder.emit("manual", bundle=True)
-    assert ref is not None
-    assert ref.bundle_path is not None
+    assert bundle_path is not None
+    assert not (run_dir.root / bundle_path / "resources" / "attachments").exists()
 
 
 def test_bundle_copied_file_missing(tmp_path: Path) -> None:
@@ -491,18 +479,16 @@ def test_bundle_copied_file_missing(tmp_path: Path) -> None:
     clock = FakeClock(start=datetime(2026, 8, 12, 16, 0, tzinfo=UTC))
     builder = RunSnapshotBuilder(run_dir, state_bus=bus, home=tmp_path / "home", clock=clock)
 
-    original_build = builder._build_payload
-
-    def patched_build(reason, ctx):
-        payload = original_build(reason, ctx)
-        payload["claude_session"] = {
-            "found": True,
-            "transcript_copied": "snapshots/claude/nonexistent.jsonl",
-            "session_id": "xyz",
-        }
-        return payload
-
-    with patch.object(builder, "_build_payload", side_effect=patched_build):
-        ref = builder.emit("manual", bundle=True)
-    assert ref is not None
-    assert ref.bundle_path is not None
+    bundle_path = builder._write_bundle(
+        "manual",
+        {
+            "claude_session": {
+                "found": True,
+                "transcript_copied": "snapshots/claude/nonexistent.jsonl",
+                "session_id": "xyz",
+            }
+        },
+        {},
+    )
+    assert bundle_path is not None
+    assert not (run_dir.root / bundle_path / "claude").exists()

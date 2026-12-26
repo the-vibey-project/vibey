@@ -69,6 +69,9 @@ from vibey.application.engine.services.interfaces.gate_runner_interface import G
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
 from vibey.application.engine.services.interfaces.telemetry_tracer_interface import (
     TelemetryTracerInterface,
 )
@@ -172,6 +175,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
         independence: VerifyIndependencePolicy | None = None,
         tracer: TelemetryTracerInterface | None = None,
+        measurements: MeasurementPortInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         run_deadline: timedelta | None = None,
         trajectories: TrajectoryClassifierInterface = Cdd.trajectories(),
@@ -191,6 +195,7 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         self._repair = repair
         self._independence = independence
         self._tracer = tracer
+        self._measurements = measurements
         self._isolation = isolation
         self._run_deadline = run_deadline
 
@@ -271,6 +276,8 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 ),
                 effort=Effort.LOW,
                 isolation=self._isolation,
+                supersede_key=str(job.id),
+                attempt=job.attempts,
             )
         )
         run_outcome = await RunOutcome.run_and_record(
@@ -281,6 +288,8 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             correlation=self._correlation,
             tracer=self._tracer,
             deadline=self._run_deadline,
+            measurements=self._measurements,
+            clock=self._clock,
         )
 
         if run_outcome.capacity_rejected:

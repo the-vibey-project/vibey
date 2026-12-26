@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from vibey.infrastructure.bootstrap.controllers.common import Common
@@ -29,13 +30,14 @@ class AsyncClient(AsyncClientInterface):
         client: Any | None = None,
         headers: dict[str, str] | None = None,
         allow_private: bool = False,
+        client_builder: Callable[[], Any] | None = None,
         **kwargs: Any,
     ) -> Any:
         """Async HTTP request with traceparent and SSRF guard."""
         Common.check_ssrf(url, allow_private=allow_private)
         hdrs = Common.inject_traceparent(headers)
         owns_client = client is None
-        c = client or AsyncClient.build_async_client()
+        c = client or (client_builder or AsyncClient.build_async_client)()
         try:
             return await c.request(method.upper(), url, headers=hdrs, **kwargs)
         finally:

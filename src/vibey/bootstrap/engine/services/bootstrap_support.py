@@ -62,6 +62,7 @@ from vibey.application.engine.services.gate_answer_service import GateAnswerServ
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
 from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
+from vibey.application.engine.services.information_probe import InformationProbe
 from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
 from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
     AcpBootstrapInterface,
@@ -72,6 +73,7 @@ from vibey.application.engine.services.interfaces.acp_keep_alive_interface impor
 from vibey.application.engine.services.interfaces.acp_prompt_turn_interface import (
     AcpPromptTurnInterface,
 )
+from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bootstrap_lock_interface import (
     BootstrapLockInterface,
 )
@@ -79,6 +81,7 @@ from vibey.application.engine.services.interfaces.bus_inspector_port_interface i
     BusInspectorPortInterface,
 )
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
+from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
 from vibey.application.engine.services.interfaces.client_channel_interface import (
     ClientChannelInterface,
 )
@@ -86,18 +89,33 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.config_store_port_interface import (
+    ConfigStorePortInterface,
+)
 from vibey.application.engine.services.interfaces.design_provider_interface import (
     DesignProviderInterface,
 )
+from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
 from vibey.application.engine.services.interfaces.doctor_probe_interface import DoctorProbeInterface
+from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
     HostConnectorInterface,
 )
 from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
+from vibey.application.engine.services.interfaces.issue_tracker_port_interface import (
+    IssueTrackerPortInterface,
+)
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.messaging_port_interface import (
+    MessagingPortInterface,
+)
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
@@ -108,12 +126,15 @@ from vibey.application.engine.services.interfaces.sabbath_gate_interface import 
 from vibey.application.engine.services.interfaces.searxng_provisioner_interface import (
     SearxngProvisionerInterface,
 )
+from vibey.application.engine.services.interfaces.secrets_port_interface import SecretsPortInterface
 from vibey.application.engine.services.interfaces.service_loader_interface import (
     ServiceLoaderInterface,
 )
 from vibey.application.engine.services.interfaces.service_units_interface import (
     ServiceUnitsInterface,
 )
+from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
+from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
@@ -123,7 +144,9 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
 from vibey.application.engine.services.media_handler import MediaHandler
 from vibey.application.engine.services.media_plan_fanout import MediaPlanFanout
@@ -220,6 +243,7 @@ from vibey.domain.engine.services.input_store_location import InputStoreLocation
 from vibey.domain.engine.services.interfaces.queue_reap_config_interface import (
     QueueReapConfigInterface,
 )
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
@@ -247,9 +271,11 @@ from vibey.infrastructure.engine.repositories.file_media_review_store import Fil
 from vibey.infrastructure.engine.repositories.file_visual_inventory_repository import (
     FileVisualInventoryRepository,
 )
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.hash_addressed_input_store import (
     HashAddressedInputStore,
 )
+from vibey.infrastructure.engine.repositories.job_queue_sampler import JobQueueSampler
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
@@ -275,6 +301,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
+    FamilyTelemetryMeasurementSink,
+)
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
@@ -299,9 +328,13 @@ from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface
 from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface import (
     SearxngServeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
+    SpanFactoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
 )
+from vibey.infrastructure.engine.services.ledger_measurement_sink import LedgerMeasurementSink
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
@@ -309,6 +342,7 @@ from vibey.infrastructure.engine.services.local_endpoint_environment import Loca
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
@@ -332,6 +366,7 @@ from vibey.infrastructure.engine.services.subprocess_gate_runner import Subproce
 from vibey.infrastructure.engine.services.supervisor_host import SupervisorHost
 from vibey.infrastructure.engine.services.supervisor_installer import SupervisorInstaller
 from vibey.infrastructure.engine.services.supervisor_settings_loader import SupervisorSettingsLoader
+from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
 from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
@@ -701,6 +736,27 @@ limit, not a policy limit -- about 1.4 million years."""
         )
 
     @staticmethod
+    def compose_measurements(
+        ledger_sink: MeasurementPortInterface, settings: MeasureConfig
+    ) -> MeasurementPortInterface:
+        """The ledger sink, with the family's telemetry after it unless `[measure]` says not.
+
+        The ledger sink is first: a measurement never reaches telemetry without it.
+        """
+        if not settings.family_telemetry:
+            return ledger_sink
+        spans: SpanFactoryInterface | None = None
+        if settings.family_spans:
+            # Imported only when spans are asked for: the module warns at import without
+            # the vibey[azure] extra.
+            from vibey.infrastructure.bootstrap.services.telemetry_manager import (
+                TelemetryManager,
+            )
+
+            spans = TelemetryManager.telemetry_manager_instance()
+        return MeasurementFanOut((ledger_sink, FamilyTelemetryMeasurementSink(spans=spans)))
+
+    @staticmethod
     def _independence_policy(
         config: Mapping[str, object], pool: frozenset[EngineId], clock: ClockInterface
     ) -> VerifyIndependencePolicy | None:
@@ -873,6 +929,8 @@ limit, not a policy limit -- about 1.4 million years."""
             allow_list=allow_list,
             local_engines=local.enabled_engines,
             metrics=metrics,
+            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
             dispatch=BootstrapSupport._engine_dispatch(
                 resources, project, local.enabled_engines, adapters, allow_list
             ),
@@ -976,6 +1034,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 skills_context=skills_context,
                 run_deadline=run_deadline,
                 tracer=tracer,
+                measurements=resources.measurements,
                 ultra_ledger=resources.ledger,
                 checkpoint=GitCheckpoint(),
                 specs=resources.design_specs,
@@ -1007,6 +1066,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 ),
                 run_deadline=run_deadline,
                 tracer=tracer,
+                measurements=resources.measurements,
                 isolation=container_isolation.level,
             )
             return _recording(handler, adapter, meter)
@@ -1319,6 +1379,7 @@ limit, not a policy limit -- about 1.4 million years."""
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
             # the default -- a person waits for the reading -- unless the operator said otherwise.
             design_research_settings: DesignResearchConfig = declared.design.research
+            measure_settings: MeasureConfig = declared.measure
             if skipped_toml:
                 # A vibey.toml the surfaces could not use is still the operator's word on the
                 # reaper: its [queue] table is read on its own, and a malformed one fails the
@@ -1326,6 +1387,8 @@ limit, not a policy limit -- about 1.4 million years."""
                 queue_settings = ConfigLoader.queue_config().load(vibey_toml, environ=os.environ)
                 reap_settings = queue_settings.reap
                 defect_settings = queue_settings.defect
+                # The same for [measure]: it names the ledger the fleet's measurements join.
+                measure_settings = MeasureConfigLoader().load(vibey_toml, environ=os.environ)
             bus_inspector: BusInspectorPortInterface | None = None
             bus_port: BusPortInterface
             if bus_settings.url and bus_settings.username and bus_settings.password:
@@ -1400,12 +1463,14 @@ limit, not a policy limit -- about 1.4 million years."""
                 logger=StructlogAppLogger(component="surfaces"),
             )
             selected = surface_composition.select(bus_port)
+            # One meter for every caller of every surface, the notifier's included.
+            surfaces = SurfaceMeter(clock=SystemClock(), instance=platform.node())
 
             notifications = NotificationService(
-                messaging=selected.messaging,
+                messaging=surfaces.wrap("messaging", selected.messaging, MessagingPortInterface),
                 messaging_room=resolved_config.messaging.room_id if resolved_config else None,
-                email=selected.email,
-                sms=selected.sms,
+                email=surfaces.wrap("email", selected.email, EmailPortInterface),
+                sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
                 caller=surface_composition.caller,
             )
             async with factory.open(
@@ -1426,9 +1491,20 @@ limit, not a policy limit -- about 1.4 million years."""
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
                 engine_health_service = EngineHealthService(engine_health_repo)
+                design_specs = FileDesignSpecRepository(projects)
                 conductor_preflight = ConductorPreflight(
                     health=engine_health_service,
                     feasibility=VibeyGhFeasibilityAdapter(),
+                    probes=(
+                        InformationProbe(
+                            projects=projects,
+                            specs=design_specs,
+                            secrets=selected.secrets,
+                            required_secrets=(
+                                resolved_config.secrets.required if resolved_config else ()
+                            ),
+                        ),
+                    ),
                 )
                 engine_selector = EngineSelector(
                     health_service=engine_health_service,
@@ -1475,7 +1551,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     gates=gates,
                     ledger=ledger,
                     design_ledger=store.design_ledger,
-                    design_specs=FileDesignSpecRepository(projects),
+                    design_specs=design_specs,
                     visual_inventories=FileVisualInventoryRepository(projects),
                     build_ledger=store.build_ledger,
                     review_ledger=store.review_ledger,
@@ -1492,18 +1568,24 @@ limit, not a policy limit -- about 1.4 million years."""
                     notifications=notifications,
                     telemetry_tracer=telemetry_tracer,
                     telemetry_metrics=telemetry_metrics,
-                    tracker=selected.tracker,
-                    docs=selected.docs,
-                    secrets=selected.secrets,
-                    files=selected.files,
-                    email=selected.email,
-                    sms=selected.sms,
-                    messaging=selected.messaging,
-                    config_store=selected.config_store,
-                    cache=selected.cache,
-                    bus=bus_port,
-                    blob=selected.blob,
-                    siem=selected.siem,
+                    # Whatever port a surface is composed as -- the lane host's included -- is
+                    # wrapped here, never bypassed, so every caller is measured (8.g, #664).
+                    tracker=surfaces.wrap("tracker", selected.tracker, IssueTrackerPortInterface),
+                    docs=surfaces.wrap("docs", selected.docs, DocsPortInterface),
+                    secrets=surfaces.wrap("secrets", selected.secrets, SecretsPortInterface),
+                    files=surfaces.wrap("files", selected.files, FilesPortInterface),
+                    email=surfaces.wrap("email", selected.email, EmailPortInterface),
+                    sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
+                    messaging=surfaces.wrap(
+                        "messaging", selected.messaging, MessagingPortInterface
+                    ),
+                    config_store=surfaces.wrap(
+                        "config_store", selected.config_store, ConfigStorePortInterface
+                    ),
+                    cache=surfaces.wrap("cache", selected.cache, CachePortInterface),
+                    bus=surfaces.wrap("bus", bus_port, BusPortInterface),
+                    blob=surfaces.wrap("blob", selected.blob, BlobPortInterface),
+                    siem=surfaces.wrap("siem", selected.siem, SiemPortInterface),
                     queue_priority=QueuePriorityService(
                         projects=projects,
                         jobs=jobs,
@@ -1536,6 +1618,17 @@ limit, not a policy limit -- about 1.4 million years."""
                     wakeup=store.wakeup,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
+                    measurements=BootstrapSupport.compose_measurements(
+                        LedgerMeasurementSink(
+                            ledger,
+                            FleetLedgerProject(
+                                store.orm, project_id=measure_settings.fleet_project_id
+                            ),
+                        ),
+                        measure_settings,
+                    ),
+                    measure=measure_settings,
+                    measurement_sources=(JobQueueSampler(store.orm, clock=clock), surfaces),
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,

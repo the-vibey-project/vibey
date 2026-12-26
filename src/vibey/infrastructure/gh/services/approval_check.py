@@ -174,7 +174,9 @@ class ApprovalCheck(ApprovalCheckInterface):
         return cls.dispatch(cls.declare(parser).parse_args(argv))
 
     @staticmethod
-    def read_pull_request(number: int, cfg: GhConfig) -> Mapping[str, Any]:
+    def read_pull_request(
+        number: int, cfg: GhConfig, *, verdict: type[Verdict] = Verdict
+    ) -> Mapping[str, Any]:
         """The pull request as the merge train reads it, with its changed files listed.
 
         `merge_train.pull_request` lists the changed files exactly when the configuration it
@@ -183,7 +185,7 @@ class ApprovalCheck(ApprovalCheckInterface):
         than a second copy of it here.
         """
         guarded = dataclasses.replace(cfg, protected_paths=cfg.unattended_approval.forbidden_paths)
-        return Verdict.pull_request(number, guarded)
+        return verdict.pull_request(number, guarded)
 
     def run(
         self,

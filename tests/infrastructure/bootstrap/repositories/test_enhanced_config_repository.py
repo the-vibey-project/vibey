@@ -7,7 +7,6 @@ App Configuration and Key Vault are the in-memory fakes, handed in through the f
 
 import logging
 import os
-from unittest.mock import patch
 
 import pytest
 
@@ -37,9 +36,9 @@ def _repo(store: InMemoryAppConfiguration, **kwargs: object) -> EnhancedConfigRe
 
 
 @pytest.fixture(autouse=True)
-def _empty_environment():
-    with patch.dict(os.environ, {}, clear=True):
-        yield
+def _empty_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in list(os.environ):
+        monkeypatch.delenv(key)
 
 
 class TestEnhancedConfigRepository:

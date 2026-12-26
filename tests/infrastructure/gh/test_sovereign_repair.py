@@ -18,6 +18,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.automation_state import AutomationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -149,14 +151,10 @@ def test_declared_a_review_with_nothing_to_correct_is_not_repaired(answer):
 
 
 def test_combine_reads_the_declaration_from_the_configuration(monkeypatch, capsys, tmp_path):
-    declared = GhConfig(
-        root=tmp_path,
-        owner="owner",
-        pr_automation=PrAutomationConfig(
-            sovereign_repair=PrAutomationSovereignRepairConfig(enabled=True)
-        ),
+    (tmp_path / ".vibey-gh.toml").write_text(
+        "[pr_automation.sovereign_repair]\nenabled = true\n", encoding="utf-8"
     )
-    monkeypatch.setattr(InfrastructureGhConfig, "load_config", lambda *a, **k: declared)
+    monkeypatch.chdir(tmp_path)
     answer = _sovereign_whole(**{"pass": False}, findings=[FINDING])
     code = Cli.main(
         [
@@ -187,17 +185,15 @@ def _pr(comments: list[Any]) -> dict[str, Any]:
     ("attempts", "remaining"),
     [(None, 3), (0, 3), (2, 1), (3, 0), (5, 0)],
 )
-def test_the_budget_reports_what_is_left_of_the_bounded_attempts(
-    monkeypatch, tmp_path, attempts, remaining
-):
+def test_the_budget_reports_what_is_left_of_the_bounded_attempts(tmp_path, attempts, remaining):
     """The same-run path never passes `evaluate_pr`; the job asks this before it spends."""
     comments = (
         []
         if attempts is None
         else [PrAutomation.state_body(AutomationState("abc", "abc", attempts=attempts), "x")]
     )
-    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda number: _pr(comments))
-    budget = PrAutomation.repair_budget(12, GhConfig(root=tmp_path, owner="owner"))
+    reading = StandIn.over(PrAutomation, fetch_pr=lambda number: _pr(comments))
+    budget = reading.repair_budget(12, GhConfig(root=tmp_path, owner="owner"))
     assert budget == {
         "pr": 12,
         "attempts": attempts or 0,
@@ -206,9 +202,10 @@ def test_the_budget_reports_what_is_left_of_the_bounded_attempts(
     }
 
 
-def test_the_budget_is_asked_from_the_command_line(monkeypatch, capsys):
-    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda number: _pr([]))
-    assert Cli.main(["pr-automation", "repair-budget", "--pr", "12"]) == 0
+def test_the_budget_is_asked_from_the_command_line(capsys):
+    reading = StandIn.over(PrAutomation, fetch_pr=lambda number: _pr([]))
+    services = CliServices(pr_automation=reading)
+    assert Cli.main(["pr-automation", "repair-budget", "--pr", "12"], services=services) == 0
     assert json.loads(capsys.readouterr().out)["remaining"] >= 1
 
 

@@ -7,6 +7,7 @@ import contextlib
 import logging
 import socket
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,6 +15,12 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.blob_handler_interfac
     BlobHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.blob_container_client_factory import (
+    BlobContainerClientFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.blob_container_client_factory_interface import (
+    BlobContainerClientFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -127,7 +134,9 @@ class BlobHandler(_BufferedShipper, BlobHandlerInterface):
         return f"{self._prefix}/{date_path}/{host}-{ts}.jsonl"
 
     @staticmethod
-    def make_blob_handler() -> logging.Handler | None:
+    def make_blob_handler(
+        client_factory: BlobContainerClientFactoryInterface | None = None,
+    ) -> logging.Handler | None:
         container = Failclose.fail_open_env("BLOB_LOG_CONTAINER")
         if not container:
             return None
@@ -138,7 +147,7 @@ class BlobHandler(_BufferedShipper, BlobHandlerInterface):
             return None
 
         try:
-            container_client = BlobHandler._build_container_client(
+            container_client = (client_factory or BlobContainerClientFactory()).create(
                 container=container,
                 account_url=account_url or None,
                 conn_str=conn_str or None,
@@ -169,33 +178,9 @@ class BlobHandler(_BufferedShipper, BlobHandlerInterface):
         )
 
     @staticmethod
-    def _build_container_client(
-        *,
-        container: str,
-        account_url: str | None,
-        conn_str: str | None,
-    ) -> Any:
-        from azure.storage.blob import ContainerClient  # type: ignore[import-not-found]
-
-        if account_url:
-            from vibey.infrastructure.bootstrap.services.identity import Identity
-
-            credential = Identity.build_credential()
-            return ContainerClient(
-                account_url=account_url, container_name=container, credential=credential
-            )
-
-        if conn_str:
-            return ContainerClient.from_connection_string(
-                conn_str=conn_str, container_name=container
-            )
-
-        raise ValueError("Either account_url or conn_str must be provided")
-
-    @staticmethod
-    def _safe_hostname() -> str:
+    def _safe_hostname(gethostname: Callable[[], str] = socket.gethostname) -> str:
         try:
-            raw = socket.gethostname() or "host"
+            raw = gethostname() or "host"
         except Exception:
             raw = "host"
         safe = "".join(c if c.isalnum() or c == "-" else "-" for c in raw.lower())

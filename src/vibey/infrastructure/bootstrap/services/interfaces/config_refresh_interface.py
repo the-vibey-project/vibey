@@ -10,6 +10,6 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class ConfigRefreshInterface(Protocol):
     @staticmethod
-    def refresh_log_flags(settings: Iterable[str] = ...) -> None:
+    def refresh_log_flags(settings: Iterable[str] = ..., facade: object | None = None) -> None:
         """Re-read named settings from App Config, then reapply logging if the effective level changed. Best-effort end-to-end."""
         ...

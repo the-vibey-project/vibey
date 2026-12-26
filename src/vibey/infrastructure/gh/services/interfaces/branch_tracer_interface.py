@@ -3,20 +3,31 @@
 
 from __future__ import annotations
 
+import dis
+import types
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import IO, Protocol, runtime_checkable
+from typing import IO, Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class BranchTracerInterface(Protocol):
     @staticmethod
-    def branch_logging_problems(paths: list[Path]) -> list[str]:
+    def branch_logging_problems(
+        paths: list[Path],
+        *,
+        instructions: Callable[[types.CodeType], Iterable[dis.Instruction]] | None = ...,
+    ) -> list[str]:
         """Return Python sources whose branches cannot be represented by this tracer."""
         ...
 
     @staticmethod
     def enable(
-        *, stream: IO[str] | None = ..., roots: tuple[Path, ...] | None = ...
+        *,
+        stream: IO[str] | None = ...,
+        roots: tuple[Path, ...] | None = ...,
+        interpreter: Any = ...,
+        threads: Any = ...,
     ) -> BranchTracerInterface | None:
         """Enable tracing when requested, returning the active tracer for inspection."""
         ...

@@ -43,31 +43,34 @@ def test_sql_handler_sqlite_roundtrip(sqlite_dsn: str) -> None:
 
 def test_nosql_handler_mongomock_roundtrip() -> None:
     pytest.importorskip("pymongo")
-    from unittest.mock import patch
-
     import mongomock
 
     from vibey.infrastructure.bootstrap.controllers.no_sql_handler import NoSqlHandler
+    from vibey.infrastructure.bootstrap.repositories.document_client_factory import (
+        DocumentClientFactory,
+    )
 
     client = mongomock.MongoClient()
+
+    class MongoMockClients(DocumentClientFactory):
+        def create(self, uri, connect_timeout_ms):
+            return client
+
     collection = client["testdb"]["app_logs"]
-    with patch(
-        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
-        return_value=(client, collection),
-    ):
-        h = NoSqlHandler(
-            uri="mongodb://unused",
-            database="testdb",
-            collection="app_logs",
-            batch_size=3,
-            flush_interval=3600.0,
-        )
-        try:
-            for i in range(5):
-                h.emit(_record(f"doc-{i}"))
-            h.flush()
-        finally:
-            h.close()
+    h = NoSqlHandler(
+        uri="mongodb://unused",
+        database="testdb",
+        collection="app_logs",
+        batch_size=3,
+        flush_interval=3600.0,
+        client_factory=MongoMockClients(),
+    )
+    try:
+        for i in range(5):
+            h.emit(_record(f"doc-{i}"))
+        h.flush()
+    finally:
+        h.close()
 
     docs = list(collection.find({}, {"_id": 0, "message": 1}))
     messages = [d["message"] for d in docs]

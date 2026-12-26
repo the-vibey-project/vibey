@@ -13,6 +13,10 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.sql_handler_interface
     SqlHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.interfaces.sql_engine_factory_interface import (
+    SqlEngineFactoryInterface,
+)
+from vibey.infrastructure.bootstrap.repositories.sql_engine_factory import SqlEngineFactory
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -63,6 +67,7 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
         create_table: bool = False,
+        engine_factory: SqlEngineFactoryInterface | None = None,
     ) -> None:
         super().__init__(
             counter_prefix="sql",
@@ -81,6 +86,7 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
             dsn=dsn,
             table=table,
             pool_size=pool_size,
+            engine_factory=engine_factory or SqlEngineFactory(),
         )
 
         if create_table:
@@ -155,6 +161,7 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
         dsn: str,
         table: str,
         pool_size: int,
+        engine_factory: SqlEngineFactoryInterface,
     ) -> tuple[Any, Any, str]:
         from sqlalchemy import (  # type: ignore[import-untyped]
             Column,
@@ -162,7 +169,6 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
             String,
             Table,
             Text,
-            create_engine,
         )
         from sqlalchemy import text as sa_text  # type: ignore[import-untyped]
 
@@ -174,7 +180,7 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
             _pool_kwargs["max_overflow"] = 0
             _pool_kwargs["pool_timeout"] = 10
 
-        engine = create_engine(dsn, **_pool_kwargs)
+        engine = engine_factory.create(dsn, **_pool_kwargs)
         dialect_name = engine.dialect.name
         if dialect_name == "postgresql":
             try:
@@ -236,7 +242,9 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
             )
 
     @staticmethod
-    def make_sql_handler() -> logging.Handler | None:
+    def make_sql_handler(
+        engine_factory: SqlEngineFactoryInterface | None = None,
+    ) -> logging.Handler | None:
         dsn = Failclose.fail_open_env("SQL_LOG_DSN")
         if not dsn:
             return None
@@ -257,6 +265,7 @@ class SqlHandler(_BufferedShipper, SqlHandlerInterface):
                 flush_interval=flush_interval,
                 max_buffer=max_buffer,
                 create_table=create_table,
+                engine_factory=engine_factory,
             )
         except ImportError:
             logging.getLogger(__name__).debug(
