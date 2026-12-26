@@ -27,6 +27,7 @@ LAYOUT = {
     "interface_folder": "interfaces",
     "context_imports": {"engine": ["gh"], "gh": [], "claudeloop": []},
     "domain": {"forbidden_external": ["httpx"]},
+    "persistence": {"packages": ["sqlalchemy"], "free_layers": ["application", "tui"]},
 }
 
 FILES = {
@@ -122,6 +123,10 @@ def test_a_conforming_tree_keeps_every_contract(tmp_path: Path) -> None:
             {
                 "domain/engine/models/bad.py": "from mini.domain.engine.repositories.store import Store\n"
             },
+        ),
+        (
+            "persistence-free",
+            {"application/engine/services/bad.py": "import sqlalchemy\n\n\nclass Bad:\n    pass\n"},
         ),
         (
             "onion-layers",
