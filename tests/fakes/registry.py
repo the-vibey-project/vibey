@@ -41,6 +41,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -388,6 +389,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
+    MachineLoadReaderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
     MachineLockInterface,
 )
@@ -495,6 +499,9 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 )
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_executor_interface import (
+    TestHarnessRunExecutorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
     TestHarnessRunStoreInterface,
@@ -1038,6 +1045,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(
+        port=MachineLoadReaderInterface,
+        build=FixedMachineLoadReader,
+        note="a fixed machine load, counted",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1094,6 +1106,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     WorkingTreeDigestInterface,
     AtomicFileInterface,
     TestHarnessRunStoreInterface,
+    TestHarnessRunExecutorInterface,
+    MachineLoadReaderInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1373,4 +1387,5 @@ PENDING: Mapping[str, str] = {
     "driver.WorkingTreeDigestInterface": "fakes-test-harness",
     "driver.AtomicFileInterface": "fakes-test-harness",
     "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
+    "driver.TestHarnessRunExecutorInterface": "fakes-test-harness",
 }
