@@ -2325,7 +2325,7 @@ spec:
     spec:
       containers:
         - name: redis
-          image: redis:8-alpine@sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d
+          image: valkey/valkey:9.1-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc
           ports:
             - containerPort: 6379
           readinessProbe:
