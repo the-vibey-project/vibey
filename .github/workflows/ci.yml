@@ -1112,7 +1112,8 @@ jobs:
       - name: helm install
         run: |
           helm install vibey deploy/helm/vibey \
-            -n vibey --create-namespace --wait --timeout 20m
+            -n vibey --create-namespace --wait --timeout 20m \
+            --set surfaceLanes.transport=queue
 
       # Every sovereign operational surface deployed by the chart must become
       # Available. A degraded or crash-looping surface is a broken install.
@@ -1147,6 +1148,22 @@ jobs:
             echo "asserting deployment/$dep is available..."
             kubectl wait --for=condition=available "deployment/$dep" -n vibey --timeout=5m
           done
+
+      # In queue mode vibey reaches a surface only through its lane (ADR-0047 §14), so a
+      # server that is up is not enough. A lane is always one replica.
+      - name: Contract - every surface lane becomes Available
+        run: |
+          for lane in tracker docs secrets files email sms messaging configuration cache blob siem; do
+            echo "asserting deployment/vibey-vibey-surface-$lane is available..."
+            kubectl wait --for=condition=available "deployment/vibey-vibey-surface-$lane" -n vibey --timeout=5m
+            replicas=$(kubectl get deployment "vibey-vibey-surface-$lane" -n vibey -o jsonpath='{.status.replicas}')
+            test "$replicas" = "1"
+          done
+
+      - name: Contract - every surface lane answers a ping from the worker pod
+        run: |
+          kubectl exec -n vibey deploy/vibey-vibey-worker -- vibey surface ping --all | tee /tmp/ping
+          test "$(grep -c ': ok ' /tmp/ping)" = "11"
 
       # A fresh install into an empty namespace has no project. The worker
       # must park and poll, not exit -- exiting is a restart loop that ends
@@ -1323,6 +1340,10 @@ jobs:
             kubectl logs -n vibey "pod/$pod" --previous --tail=100 || true
           done
           kubectl logs -n vibey deployment/vibey-vibey-worker --tail=100 || true
+          for lane in tracker docs secrets files email sms messaging configuration cache blob siem; do
+            echo "--- logs: surface lane $lane ---"
+            kubectl logs -n vibey -l "app.kubernetes.io/component=surface-$lane" --tail=50 || true
+          done
           kubectl logs -n keda deployment/keda-operator --tail=50 || true
 
   # The one check that is red when any job above is red. Only a handful of checks are
