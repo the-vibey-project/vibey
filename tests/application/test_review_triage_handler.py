@@ -1,17 +1,19 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import UUID, uuid4
 
-from tests.application.fakes import FakeJobRepository
+from tests.fakes.design import InMemoryDesignSpecRepository
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.queue import FakeJobRepository
 from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
-from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
-    DesignSpecReaderInterface,
-)
-from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
 from vibey.application.engine.services.review_triage_handler import ReviewTriageHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.effort import Effort
@@ -25,38 +27,12 @@ from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.design_spec import DesignSpec
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
+PROJECT = UUID("00000000-0000-0000-0000-000000000412")
 
 
 class FixedClock(ClockInterface):
     def now(self) -> datetime:
         return NOW
-
-
-class FakeReviewTriageLedger(PhaseLedgerInterface):
-    def __init__(self, events: Sequence[LedgerEvent] = ()) -> None:
-        self._events: list[LedgerEvent] = list(events)
-        self.appended: list[tuple[EventKind, Mapping[str, object]]] = []
-
-    async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return tuple(self._events)
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        self.appended.append((kind, payload))
-
-
-class FakeSpecRepo(DesignSpecReaderInterface):
-    def __init__(self, spec: DesignSpec | None = None) -> None:
-        self.spec = spec
-
-    async def load(self, project_id: UUID, cycle: int) -> DesignSpec | None:
-        return self.spec
 
 
 def _make_spec() -> DesignSpec:
@@ -86,7 +62,7 @@ def _make_event(
 ) -> LedgerEvent:
     return LedgerEvent(
         event_id=uuid4(),
-        project_id=uuid4(),
+        project_id=PROJECT,
         cycle=1,
         phase=Phase.REVIEW,
         seq=seq,
@@ -109,7 +85,7 @@ def _make_job(
 ) -> JobRecord:
     return JobRecord(
         id=uuid4(),
-        project_id=uuid4(),
+        project_id=PROJECT,
         cycle=1,
         phase=phase,
         kind=kind,
@@ -131,13 +107,37 @@ def _make_job(
     )
 
 
-async def test_review_triage_handler_rejects_wrong_kind() -> None:
-    handler = ReviewTriageHandler(
-        ledger=FakeReviewTriageLedger(),
-        specs=FakeSpecRepo(),
-        jobs=FakeJobRepository(),
+def _ledger(events: Sequence[LedgerEvent] = ()) -> InMemoryLedgerRepository:
+    return InMemoryLedgerRepository((PROJECT,), stored=events)
+
+
+async def _specs(spec: DesignSpec | None) -> InMemoryDesignSpecRepository:
+    specs = InMemoryDesignSpecRepository()
+    if spec is not None:
+        await specs.save(PROJECT, 1, spec)
+    return specs
+
+
+def _handler(
+    ledger: InMemoryLedgerRepository,
+    specs: InMemoryDesignSpecRepository,
+    jobs: FakeJobRepository,
+    *,
+    projects: object = None,
+    spec_store: InMemoryDesignSpecRepository | None = None,
+) -> ReviewTriageHandler:
+    return ReviewTriageHandler(
+        ledger=LedgerViews.review(ledger),
+        specs=specs,
+        jobs=jobs,
         clock=FixedClock(),
+        projects=projects,
+        spec_store=spec_store,
     )
+
+
+async def test_review_triage_handler_rejects_wrong_kind() -> None:
+    handler = _handler(_ledger(), await _specs(None), FakeJobRepository())
     outcome = await handler.handle(_make_job(kind="review.demo"))
     assert isinstance(outcome, Failure)
     assert outcome.failure_class == FailureClass.VIBEY
@@ -145,18 +145,12 @@ async def test_review_triage_handler_rejects_wrong_kind() -> None:
 
 async def test_review_triage_handler_no_findings_routes_to_done_and_deployment_gate() -> None:
     jobs = FakeJobRepository()
-    ledger = FakeReviewTriageLedger()
-    handler = ReviewTriageHandler(
-        ledger=ledger,
-        specs=FakeSpecRepo(spec=_make_spec()),
-        jobs=jobs,
-        clock=FixedClock(),
-    )
+    handler = _handler(_ledger(), await _specs(_make_spec()), jobs)
     outcome = await handler.handle(_make_job())
     assert isinstance(outcome, Success)
     assert outcome.result.get("next_phase") == Phase.DONE.value
 
-    enqueued = list(jobs._jobs.values())
+    enqueued = [record for record, _ in jobs.rows()]
     gate_job = next((j for j in enqueued if j.kind == "review.deployment_choice"), None)
     assert gate_job is not None
     # A completed review (no findings, next_phase DONE) must not also queue a
@@ -176,18 +170,12 @@ async def test_review_triage_handler_clear_findings_routes_to_build_fast_loop() 
         ),
     )
     jobs = FakeJobRepository()
-    ledger = FakeReviewTriageLedger(events=events)
-    handler = ReviewTriageHandler(
-        ledger=ledger,
-        specs=FakeSpecRepo(spec=_make_spec()),
-        jobs=jobs,
-        clock=FixedClock(),
-    )
+    handler = _handler(_ledger(events), await _specs(_make_spec()), jobs)
     outcome = await handler.handle(_make_job())
     assert isinstance(outcome, Success)
     assert outcome.result.get("next_phase") == Phase.BUILD.value
 
-    enqueued = list(jobs._jobs.values())
+    enqueued = [record for record, _ in jobs.rows()]
     build_job = next((j for j in enqueued if j.kind == "build.plan"), None)
     assert build_job is not None
 
@@ -207,30 +195,31 @@ async def test_review_triage_handler_unclear_or_critical_sets_max_effort() -> No
         ),
     )
     jobs = FakeJobRepository()
-    ledger = FakeReviewTriageLedger(events=events)
-    handler = ReviewTriageHandler(
-        ledger=ledger,
-        specs=FakeSpecRepo(spec=_make_spec()),
-        jobs=jobs,
-        clock=FixedClock(),
-    )
+    handler = _handler(_ledger(events), await _specs(_make_spec()), jobs)
     outcome = await handler.handle(_make_job())
     assert isinstance(outcome, Success)
     assert outcome.result.get("next_phase") == Phase.DESIGN.value
     assert outcome.result.get("has_critical") is True
 
-    enqueued = list(jobs._jobs.values())
+    enqueued = [record for record, _ in jobs.rows()]
     design_job = next((j for j in enqueued if j.kind == "design.interview"), None)
     assert design_job is not None
     assert design_job.requirement.get("effort") == Effort.MAX.name.lower()
 
 
-class FakeProjectTransitioner:
-    def __init__(self) -> None:
-        self.transitions: list[tuple[UUID, Phase, Phase, int]] = []
-
-    async def transition(self, project_id: UUID, *, expected: Phase, to: Phase, cycle: int) -> None:
-        self.transitions.append((project_id, expected, to, cycle))
+async def _review_project() -> InMemoryProjectRepository:
+    record = ProjectRecord(
+        project_id=PROJECT,
+        name="test-proj",
+        repo_path=Path("/tmp/repo"),
+        phase=Phase.REVIEW,
+        cycle=1,
+        max_cycles=5,
+        config={},
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    return InMemoryProjectRepository(stored=(record,))
 
 
 async def test_review_triage_handler_transitions_project_when_projects_provided() -> None:
@@ -246,22 +235,16 @@ async def test_review_triage_handler_transitions_project_when_projects_provided(
         ),
     )
     jobs = FakeJobRepository()
-    ledger = FakeReviewTriageLedger(events=events)
-    projects = FakeProjectTransitioner()
-    handler = ReviewTriageHandler(
-        ledger=ledger,
-        specs=FakeSpecRepo(spec=_make_spec()),
-        jobs=jobs,
-        clock=FixedClock(),
-        projects=projects,
-    )
+    projects = await _review_project()
+    handler = _handler(_ledger(events), await _specs(_make_spec()), jobs, projects=projects)
     job = _make_job()
     outcome = await handler.handle(job)
     assert isinstance(outcome, Success)
     assert outcome.result.get("next_phase") == Phase.BUILD.value
-    assert len(projects.transitions) == 1
-    assert projects.transitions[0][2] is Phase.BUILD
-    assert projects.transitions[0][3] == 2
+    moved = await projects.get(PROJECT)
+    assert moved is not None
+    assert (moved.phase, moved.cycle) == (Phase.BUILD, 2)
+    assert len(projects.transition_drafts) == 1
 
 
 async def test_review_triage_handler_skips_transition_without_transition_method() -> None:
@@ -274,27 +257,9 @@ async def test_review_triage_handler_skips_transition_without_transition_method(
         ),
     )
     jobs = FakeJobRepository()
-    handler = ReviewTriageHandler(
-        ledger=FakeReviewTriageLedger(events=events),
-        specs=FakeSpecRepo(spec=_make_spec()),
-        jobs=jobs,
-        clock=FixedClock(),
-        projects=object(),
-    )
+    handler = _handler(_ledger(events), await _specs(_make_spec()), jobs, projects=object())
     outcome = await handler.handle(_make_job())
     assert isinstance(outcome, Success)
-
-
-class FakeSpecStore(FakeSpecRepo):
-    def __init__(self, spec: DesignSpec | None = None) -> None:
-        super().__init__(spec)
-        self.saved: list[tuple[int, DesignSpec]] = []
-
-    async def save(self, project_id: UUID, cycle: int, spec: DesignSpec) -> None:
-        self.saved.append((cycle, spec))
-
-    async def publish(self, project_id: UUID, cycle: int, spec: DesignSpec) -> None:
-        raise NotImplementedError
 
 
 async def test_fast_loopback_carries_the_spec_to_the_next_cycle() -> None:
@@ -311,21 +276,14 @@ async def test_fast_loopback_carries_the_spec_to_the_next_cycle() -> None:
         ),
     )
     spec = _make_spec()
-    store = FakeSpecStore(spec=spec)
-    jobs = FakeJobRepository()
-    handler = ReviewTriageHandler(
-        ledger=FakeReviewTriageLedger(events=events),
-        specs=FakeSpecRepo(spec=spec),
-        jobs=jobs,
-        clock=FixedClock(),
-        spec_store=store,
-    )
+    store = await _specs(spec)
+    handler = _handler(_ledger(events), store, FakeJobRepository(), spec_store=store)
 
     outcome = await handler.handle(_make_job())
 
     assert isinstance(outcome, Success)
     assert outcome.result.get("next_phase") == Phase.BUILD.value
-    assert store.saved == [(2, spec)]
+    assert store.specs == {(PROJECT, 1): spec, (PROJECT, 2): spec}
 
 
 async def test_fast_loopback_without_a_loaded_spec_skips_the_carry() -> None:
@@ -339,16 +297,10 @@ async def test_fast_loopback_without_a_loaded_spec_skips_the_carry() -> None:
             seq=1,
         ),
     )
-    store = FakeSpecStore(spec=None)
-    handler = ReviewTriageHandler(
-        ledger=FakeReviewTriageLedger(events=events),
-        specs=FakeSpecRepo(spec=None),
-        jobs=FakeJobRepository(),
-        clock=FixedClock(),
-        spec_store=store,
-    )
+    store = await _specs(None)
+    handler = _handler(_ledger(events), store, FakeJobRepository(), spec_store=store)
 
     outcome = await handler.handle(_make_job())
 
     assert isinstance(outcome, Success)
-    assert store.saved == []
+    assert store.specs == {}
