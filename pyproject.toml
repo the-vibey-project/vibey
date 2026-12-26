@@ -472,7 +472,7 @@ gh = ["runners"]
 bootstrap = ["gh"]
 runners = []
 skills = []
-explorer = ["engine"]
+explorer = ["engine", "bootstrap"]
 
 # Imports the composition-root contract tolerates today, each a context reaching the package-root
 # facade the old project exposed (`vibey_bootstrap`, `vibey_skills`) or the operator reaching
