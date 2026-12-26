@@ -1,8 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import json
-
-import asyncpg
+from collections.abc import Mapping
+from typing import Any
 
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -55,8 +55,10 @@ class EventRowMapper:
         self._engines = engines
         self._provenances = provenances
 
-    def to_event(self, row: asyncpg.Record) -> LedgerEvent:
+    def to_event(self, row: Mapping[str, Any]) -> LedgerEvent:
         engine_id = row["engine_id"]
+        # asyncpg hands a jsonb column back as text, the ORM seam already decoded.
+        payload = row["payload"]
         return LedgerEvent(
             event_id=row["event_id"],
             project_id=row["project_id"],
@@ -70,6 +72,6 @@ class EventRowMapper:
             correlation_id=row["correlation_id"],
             provenance=self._provenances.parse(row["provenance"]),
             produced_at=row["produced_at"],
-            payload=json.loads(row["payload"]),
+            payload=json.loads(payload) if isinstance(payload, str) else dict(payload),
             digest=row["digest"],
         )

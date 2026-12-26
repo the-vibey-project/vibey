@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 .coverage.*
+.hypothesis/
 htmlcov/
 *.egg-info/
 /dist/

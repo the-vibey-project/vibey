@@ -97,7 +97,7 @@ under *Start here*).
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
 - **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
-- **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
+- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
 
 Bare `vibey`, and each bare command group, prints help, with two exceptions:
@@ -204,7 +204,7 @@ Every other command is not guarded: `connect`, `doctor`, `install`, `status`, `w
 `recover`, `operator`, `migrate`, `sabbath`, `explain`, `mcp`, `acp`, `search`, `fetch`,
 `serve`, `inputs add` and `inputs list`, every `deploy` subcommand, `ledger search`, `ledger
 export`, `ledger site` and `ledger show`, `measure show`, `measure ingest`, every `hub`, `supervisor`, `driver`, `state` and
-`searxng` subcommand, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
+`searxng` subcommand, `test run`, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
 `skills`, `snapshots`). Their own checks exit with the codes their sections give; any other
 error surfaces as a Python traceback and exit 1. For example, with `VIBEY_PG_URL` unset,
 `vibey status`, `vibey watch`, `vibey recover --all`, `vibey ledger show`, `vibey deploy status`
@@ -914,14 +914,39 @@ away instead of waiting for it.
 
 ## `vibey install`
 
-Install local dependencies that vibey can manage explicitly. Choose at least one target;
-with several they run in the order PostgreSQL, database, model, and the first that fails
-stops the rest. Every target is safe to run again. `scripts/install.sh --full` runs all three
-([ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
+Install what vibey needs on this machine. With no target it installs the default local stack of a
+default OS (Arch Linux, Fedora, macOS): PostgreSQL, RabbitMQ, Valkey, Ollama, the local model,
+and the toolchain, plus Docker on Arch and macOS. It asks before pulling the model. Each
+dependency is printed with its state, a `fix:` line when it is not ready and a `then:` line when
+there is a next step, and the exit code is 0 only when all are ready. On any other system, bare
+`vibey install` exits 1; `--postgres` and named dependencies still run there.
 
 ```bash
+vibey install                          # the whole default stack
+vibey install --check                  # report it; install nothing
+vibey install --only docker            # one dependency
+vibey install --with cluster           # the default stack plus helm, kubectl and minikube
 vibey install --postgres --database --model
 ```
+
+| Stack option | Default | What it does |
+|---|---|---|
+| `--only NAME` | all defaults | Install only this dependency or group, and what it requires (repeatable). |
+| `--with NAME` | none | Add an opt-in dependency or group (repeatable): `gh`, `helm`, `kubectl`, `minikube`, or a group. |
+| `--ollama` | off | Same as `--only ollama --only model`. |
+| `--rabbitmq` | off | Same as `--only rabbitmq`. |
+| `--yes`, `-y` | off | Pull the model without asking. Without it a model that is not there is asked about, with its download size, and a "no" skips it. |
+| `--no-model` | off | Leave the local model out. |
+| `--model-name NAME` | `vibey models --default-tag` | The model the stack pulls. |
+| `--check` | off | Report each dependency and install nothing. |
+
+An unknown name, or a `VIBEY_OLLAMA_VARIANT` that is not one, exits 2. With `--postgres`, a stack
+option makes `--postgres` mean `--only postgres`.
+
+The three targets below are the separate steps `scripts/install.sh --full` runs, in the order
+PostgreSQL, database, model; the first that fails stops the rest. Every target is safe to run
+again, and `--database` and `--model` do not combine with the stack options
+([ADR-0082](../architecture/decisions/0082-install-copy-reinstall-and-a-core-that-stays.md)).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -940,9 +965,8 @@ A host with none of the four is refused. The application floor is PostgreSQL 14,
 SQL and runtime contract is tested against 14, 15, 16, 17 and 18 in CI. The command does not
 create a database or a role, and it does not invent or persist a DSN. `vibey install --database`
 creates both, below; otherwise create the database, then set
-`VIBEY_PG_URL` (and run [`vibey migrate`](#vibey-migrate)) once the server is ready. Without
-`--postgres`, `vibey install` prints ``choose an install target with `vibey install --postgres` ``
-and exits 2. [`vibey doctor --install-postgres`](#vibey-doctor) runs the same steps.
+`VIBEY_PG_URL` (and run [`vibey migrate`](#vibey-migrate)) once the server is ready.
+[`vibey doctor --install-postgres`](#vibey-doctor) runs the same steps.
 | `--database` | off | On the local PostgreSQL (which must be accepting connections), make the owner role and the application role of [database roles](configuration.md#database-roles) and the database the owner owns, then migrate as `vibey migrate` does and print the ledger guard. |
 | `--model` | off | Pull the model the local loop runs (`vibey models --default-tag`) into the Ollama at `VIBEY_OLLAMA_URL`, unless it is already there. |
 | `--db-name` | `vibey` | With `--database`: the database. |
@@ -1046,6 +1070,9 @@ vibey new my-app --repo ~/src/my-app --max-cycle-dollars 15 --max-cycle-turns 40
 | `--skills-context-budget N` | `6000` | Token budget for skills retrieval (1,000–32,000). Stored only when the mode is not `off`. |
 | `--design-default-scope {narrowest,model}` | unset | Whose appetite a DESIGN question's default follows — see [`[design.interview]`](configuration.md#designinterview). Stored as `design.interview.default_scope`, over whatever `vibey.toml` declares; unset keeps the file's value, and with neither the default is `narrowest`. Any other value exits 2. The triaged-delivery bridge always passes `narrowest`. |
 | `--accept-spec-json FILE` | unset | Skip DESIGN: the reviewed spec JSON (the file `vibey design accept --spec-json` takes) is the design. The project is created, moved into DESIGN with no interview job, the spec saved and accepted at once (visual design declined; the ledger names `new-with-spec`), and BUILD's decomposition enqueued. No interview, no research and no spec synthesis, so nothing waits for a person or a model. A spec that cannot be read is a usage error before any project exists; one the acceptance refuses leaves the project in DESIGN with the spec saved, so `vibey design accept PROJECT --spec-json FILE` can finish it. Prints `design skipped; entered build` where the interview prints its job. |
+| `--source-url URL` | unset | The http(s) URL where the work was found (at most 2048 characters, no whitespace). Appends one `ProjectSourceRecorded` ledger event with `untrusted` provenance and the payload `{"source_url", "source_kind", "offer"}`; it is withheld from publication. |
+| `--source-kind KIND` | `other` | `forge-issue`, `help-wanted`, `bounty`, `proposal` or `other`. Needs `--source-url`. |
+| `--offer TEXT` | unset | What the source says it pays, at most 500 characters, recorded verbatim and never read as a payment. Needs `--source-url`. |
 | `--json` | off | Print one JSON document on stdout instead of the two lines below: `{"project_id": ..., "name": ..., "outcome": ...}`, where `outcome` is the second line (`design job <id>`, or `design skipped; entered <phase>`). A client such as the editor extension reads the project id from it rather than scraping text. |
 | `--ignore-sabbath` | off | Run even while the Sabbath window would rest this command; for this one command only, said on stderr, never stored. The environment alternative is `VIBEY_SABBATH_ENABLED=0`. |
 
@@ -1307,6 +1334,31 @@ computer holds that one) and the hub serves its own certificate (`[hub] lan = tr
 is https, verified against that certificate in your state folder alone, and never follows a
 redirect. A `--host` the record does not back, a LAN hub without its certificate, or a record
 naming anything off the loopback without `--host` is refused before the token is read (exit 2).
+
+## `vibey test run`
+
+Runs tests through the one test harness (sub-doctrine 8.e): one run per machine at a time, and a
+tree that already has a recorded result is answered from the record. `python -m vibey` is the
+same command line as `vibey`.
+
+```
+vibey test run [--gate INCLUDE=MIN]... [--fresh] [--backend auto|local|rabbitmq]
+               [--wait-seconds N] [--cwd DIR] [--config FILE] [--full-output] -- PYTEST_ARGS...
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--gate INCLUDE=MIN` | none | A coverage floor for the files matching `INCLUDE`. Repeatable. |
+| `--fresh` | off | Run again even if a result is on record. `VIBEY_HARNESS_FRESH=1` does the same. |
+| `--backend` | configured | Sets `VIBEY_HARNESS_BACKEND`. Only `local` is available in this build. |
+| `--wait-seconds N` | configured | How long to wait for the run (`VIBEY_HARNESS_WAIT_SECONDS`). |
+| `--cwd DIR` | current directory | The directory to test. |
+| `--config FILE` | `./vibey.toml` if present | The configuration to read. |
+| `--full-output` | off | Print the whole log instead of its tail. |
+
+Exit codes: `0` passed; the run's own code (or `1`) failed; `2` a bad gate or a harness that is
+not configured; `3` the run was set aside (dead-lettered); `75` busy or still running, so try
+again.
 
 ## `vibey sabbath`
 
@@ -1610,11 +1662,15 @@ vibey work 0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10 --provider scripted --max-turns 
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | With no `--provider`, DESIGN runs on `claudeloop`, the Claude Code CLI (ADR-0107). `gptossloop` runs the sovereign local DESIGN provider on Ollama (ADR-0015, ADR-0027, ADR-0064); its research stage searches the web [local first](#local-first-search) and reads material from `$VIBEY_EVIDENCE_DIR`, and with no evidence at all it refuses rather than inventing a source: by default it parks a `research_evidence` gate (see `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE`). `claudeloop` (the default) runs a real, paid session capped by `--max-turns` and `--max-dollars`; its spend is recorded as `budget_spent` ledger events so the budget brake counts it. `scripted` needs no live engine. `qwenloop` is still accepted: it is read as `gptossloop`, with `--provider qwenloop is now --provider gptossloop (ADR-0064) ...` on stderr. Any other value exits 3 with `Error: provider must be 'scripted', 'claudeloop', or 'gptossloop'`. |
 | `--max-turns N` | `1` | Turn cap for this one job (min 1). |
 | `--max-dollars F` | `0.25` | Dollar cap for this one job (0.01–10). |
-| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`; ignored by the other providers. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
+| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and for VISUAL_DESIGN under every provider but `scripted`. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
 | `--ignore-sabbath` | off | Run even while the Sabbath window would rest this command; for this one command only, said on stderr, never stored (see [`vibey sabbath`](#vibey-sabbath)). |
 
-In VISUAL_DESIGN only `--provider scripted` works; any other provider exits
-3 with `Error: no live VisualInventoryProducer is implemented yet; use --provider scripted`.
+In VISUAL_DESIGN, `--provider scripted` runs the offline fake. Every other
+provider, and no `--provider` at all, derives the screen inventory on the local
+model (`$VIBEY_OLLAMA_URL`, `--ollama-model`): there is no paid visual producer,
+so a paid provider relays through the sovereign host. An answer that breaks the
+inventory's rules is asked again, at most `$VIBEY_VISUAL_MAX_ATTEMPTS` answers in
+all (default 3, 1 to 10).
 An unknown `PROJECT_ID` exits 3.
 
 ## `vibey design`
@@ -1930,7 +1986,9 @@ Updating vibey itself (`git pull`, `uv sync`) is not part of this.
 Show the project's name, phase, cycle, visual and deployment decisions,
 repository path, queue depth per job state, and engine circuits (circuit
 state, consecutive failures, cycle cost). Defaults to the most recently
-created project.
+created project. After the repository path, a `Status:` line names what the
+status is about, its status, scope, source and cutoff (ADR-0040); `vibey watch`
+shows the same line.
 
 ```bash
 vibey status --json
@@ -1938,7 +1996,7 @@ vibey status --json
 
 | Option | Default | What it does |
 |---|---|---|
-| `--json` | off | Emit JSON instead: `project_id`, `name`, `phase`, `cycle`, `max_cycles`, `repo_path`, `visual_decision`, `deployment_decision`, `queue_depth`, `circuits` (each with `engine_id`, `installed`, `version`, `conformance_ok`, `circuit`, `capacity_state`, `consecutive_fail`, `cost_usd_cycle`, `selected_count`), `active_worktrees`, and `integration_branch` (the project's own integration branch for the cycle, `vibey/<project8>/<cycle>/integration`). |
+| `--json` | off | Emit JSON instead: `project_id`, `name`, `phase`, `cycle`, `max_cycles`, `repo_path`, `visual_decision`, `deployment_decision`, `queue_depth`, `circuits` (each with `engine_id`, `installed`, `version`, `conformance_ok`, `circuit`, `capacity_state`, `consecutive_fail`, `cost_usd_cycle`, `selected_count`), `active_worktrees`, `evidence` (a list of one claim: `subject`, `status`, `detail`, `source`, `locator`, `scope`, `cutoff`; ADR-0040), and `integration_branch` (the project's own integration branch for the cycle, `vibey/<project8>/<cycle>/integration`). |
 
 ## `vibey engines [PROJECT_ID]`
 
@@ -2487,8 +2545,8 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
 | | `--json` | off | Print `{"project_id": ..., "events": [...]}` on stdout: every field of every event, oldest first, in the shape `ledger search --json` uses. With no project the message goes to stderr and the exit code is 1. |
-| `ledger export PROJECT_ID` | `--out FILE` / `-o` | required | Write the public, redacted ledger projection. A payload that was redacted carries `_redactions`: a list of `{path, class}` entries (the JSON Pointer to what was redacted and why), never a value, a hash or a length; a private segment of a path is published as `[private]`. See [What gets published](../guides/ledger-publication.md). |
-| | `--billing` | off | Write the operator-scoped billing projection consumed by `vibey-gh forecast`; it keeps metered spend fields and operational event kinds only, and not `_redactions`. |
+| `ledger export PROJECT_ID` | `--out FILE` / `-o` | required without `--billing` | Write the public, redacted ledger projection. A payload that was redacted carries `_redactions`: a list of `{path, class}` entries (the JSON Pointer to what was redacted and why), never a value, a hash or a length; a private segment of a path is published as `[private]`. See [What gets published](../guides/ledger-publication.md). |
+| | `--billing` | off | Write the operator-scoped billing projection consumed by `vibey-gh forecast`; it keeps metered spend fields and operational event kinds only, and not `_redactions`. Without `--out` it writes where `vibey-gh forecast` reads: `[estimate.forecast] billing_ledger` in the project repository's `.vibey-gh.toml` (default `.vibey/billing-ledger.jsonl`), and it refuses to replace a file that holds another project's billing. |
 | `ledger site` | `--from FILE` | required | A shard file written by `vibey ledger export`. Needs no database. |
 | | `--out DIR` / `-o` | required | The directory to write the site into. |
 | | `--json-only` | off | Build the JSON surface: `records/<event_id>.json`, `index.json`, `manifest.json`. Required until the human-first record pages exist; without it the command exits 2. An invalid shard exits 1. |
@@ -2738,7 +2796,7 @@ On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of 
 local stack, one `stack:<name>` line per default dependency the catalogue has a
 recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
 when it is missing or stopped. The check installs and starts nothing and never changes
-the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+the exit code. On any other system
 one line says only PostgreSQL is checked. `--cluster` does not print the section.
 
 <a id="vibey-doctor-json"></a>
@@ -2994,7 +3052,7 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | DESIGN and decomposition providers. `claudeloop` is the default (ADR-0107). `gptossloop` uses the sovereign local DESIGN and decomposition providers on Ollama (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; reads `$VIBEY_EVIDENCE_DIR`), recorded in the ledger as `gptossloop`. `claudeloop` uses a live session for both DESIGN and decomposition, capped by `--max-turns` / `--max-dollars`. `scripted` is fully offline. `qwenloop` is still accepted and read as `gptossloop`, with a notice on stderr (ADR-0064). Any other value exits 2. |
 | `--max-turns N` | `25` | Turn cap per claudeloop DESIGN or decomposition session (min 1). |
 | `--max-dollars F` | `2.0` | Dollar cap per claudeloop DESIGN or decomposition session (0.01–10). |
-| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and the model the worker hands gptossloop (below); accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). Ignored by the other providers. |
+| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and the model the worker hands gptossloop (below); accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). Under every provider but `scripted` it also serves VISUAL_DESIGN. |
 | `--project ID` | latest | Project to work on. |
 | `--all-projects` | off | Serve every project ([#1189](https://github.com/the-vibey-project/vibey/issues/1189)). Each pass asks the queue which projects have a job the claim would hand out now, ordered by each project's next job in the claim's own order (bump, priority, due time), and claims through that project's own loop — the same `FOR UPDATE SKIP LOCKED` claim, budgets, Sabbath gate, capacity circuits, phase gates and engine selection a single-project worker uses. A project's loops are built, and its engines preflighted, the first time it has work. A project that cannot be served (an unknown phase, an `--engines` list matching none of its engines, a forbidden `engine_environment`) prints `project <name> refused: its jobs stay queued for a worker that can serve them` and the worker goes on with the others. With nothing queued anywhere it waits on any project's `vibey_job_ready` instead of exiting, so a supervised worker never restart-loops. Parallel loops (`-j`) are clamped to the CPU count only. Exits 2 with `--project`, `--wait-for-project` or `--auto-answer`. This is what `vibey supervisor install` runs. |
 | `--wait-for-project SECONDS` | unset (min 1.0) | Poll every N seconds for a project instead of exiting 1 when none exists yet — for long-lived deployments, where exiting means a restart loop. |
@@ -3014,7 +3072,8 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 
 **What no acceptance flag answers.** The publish interview is answered only by `--auto-publish`. The deployment gates (`deploy_interview`, `deploy_acceptance`, `deploy_demo_review`, `deploy_failure_triage`) and every spending gate (`budget_exhausted`) are never answered by any of these flags, together or alone. `deploy_acceptance` is explicit consent to change real infrastructure, which no flag sends. `--auto-accept-design` never opts into VISUAL_DESIGN, so that stage is never entered by an unattended run.
 
-The VISUAL_DESIGN stage always uses the scripted visual provider.
+The VISUAL_DESIGN stage derives its screen inventory on the local model under
+every provider but `scripted`, which uses the offline fake.
 
 On start the worker preflights every allowed engine — including each local
 engine that is switched on, so a local engine is visible in `vibey engines`
@@ -3087,6 +3146,13 @@ and stores them in `dispatch-benchmark.json` in the runner's user cache folder. 
 back to direct dispatch. `--samples` (default `3`) and `--concurrency` (default `2`) set the size
 of the experiment; `--backend`, `--base-url` and `--model` choose the server as for `run`.
 
+`qwenloop model bench ENTRY` (and the same command on `gptossloop`) replays a fixed session,
+built from files in `--repo` (default `.`), against the catalogue model `ENTRY`, and prints each
+turn's timing and a summary. `--turns` (default 10) sets the number of turns, `--base-url` names
+the endpoint, and `--evidence-file PATH` appends the dated result as one JSON line. An unknown
+entry, an entry with no Ollama tag, a missing bench file, or (with `--evidence-file`) a `--repo`
+with no commit exits 2 before the model is asked. A failed bench exits 1 and records nothing.
+
 The queue reaper (ADR-0056) runs in the same idle iterations: after the lease reap, at
 most once per `[queue.reap] interval_seconds` across all of the worker's loops, the
 worker surfaces claimable, unclaimed work in every project and -- with a broker
@@ -3117,7 +3183,7 @@ runners' own documentation under `docs/<context>/`. The subcommands below are wh
 | `codexloop` | The Codex session runner (paid). | `run`, `resume`, `threads`, `status`, `logs`, `runs`, `prompt`, `stop`, `wind-down`, `capacity`, `doctor`, `watch`, `savepoints`, `unwind`, `reset`, `snapshot`, `model`, `effort`, `approval`, `sandbox`, `cwd`, `api` |
 | `gptossloop` | The local runner on GPT-OSS 20B, the sovereign failover engine; off in vibey unless switched on (ADR-0064, ADR-0107). | `run`, `doctor`, `whoami`, `usage`, `stop`, `wind-down`, `prompt`, `resume`, `status`, `logs`, `watch`, `snapshot`, `reset`, `runs`, `sessions`, `threads`, `agents`, `savepoints`, `unwind`, `capacity`, `models`, `effort`, `preset`, `permission-mode`, `approval`, `sandbox`, `cwd`, `slash`, `hooks`, `config`, `attach`, `unattach`, `folder`, `skill`, `plugin`, `connector`, `memory`, `artifact`, `github`, `research`, `web-search`, `chat`, `response`, `voice`, `speak`, `cloud`, `api`, `model`, `server`, `tool` |
 | `qwenloop` | The same runner on a Qwen model (`qwen3:14b` unless its configuration names another); off in vibey unless switched on. | the same as `gptossloop`; `server` holds `status`, `start`, `turn-worker`, `benchmark` and `stop` ([shared-turn worker](#qwenloop-shared-turn-worker)) |
-| `vibey-gh` | The repository tooling: hooks, provenance, the merge train, promotion, releases, CI helpers and the governance corpus. 64 subcommands. | `check`, `install`, `setup`, `version`, `trailer`, `trailer-key`, `conventional-message`, `provenance-message`, `conventional-check`, `provenance-check`, `sabbath`, `merge-train`, `pr-automation`, `issue-automation`, `issue-triage`, `github-release`, `promote`, `flatten`, `realign`, `report-superseded`, `local-review`, `review-canary`, `review-outcomes`, `review-timings`, `doctor`, `tidy`, `local-authority`, `failover`, `forge-snapshot`, `forge-state`, `corpus-index`, `marketplace`, `push-scope`, `sovereign`, `heartbeat`, `runner`, `fit`, `slots`, `estimate`, `forecast`, `paper`, `paper-figures`, `book`, `local-triage`, `conversation`, `reconcile-branches`, `rulesets`, `ci-areas`, `ci-matrix`, `ci-nightly`, `test-impact`, `cover-changed`, `pin-actions`, `skip-marker-check`, `advisory-check`, `changelog`, `branch-health`, `tracking-issue`, `approve-check`, `announce`, `api`, `mcp`, `sdk`, `webhook` ([vibey-gh CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/cli.md)) |
+| `vibey-gh` | The repository tooling: hooks, provenance, the merge train, promotion, releases, CI helpers and the governance corpus. 65 subcommands. | `check`, `install`, `setup`, `version`, `trailer`, `trailer-key`, `conventional-message`, `provenance-message`, `conventional-check`, `provenance-check`, `sabbath`, `merge-train`, `pr-automation`, `issue-automation`, `issue-triage`, `github-release`, `promote`, `flatten`, `realign`, `report-superseded`, `local-review`, `review-canary`, `review-outcomes`, `review-timings`, `doctor`, `tidy`, `local-authority`, `failover`, `forge-snapshot`, `forge-state`, `release-surface-check`, `corpus-index`, `marketplace`, `push-scope`, `sovereign`, `heartbeat`, `runner`, `fit`, `slots`, `estimate`, `forecast`, `paper`, `paper-figures`, `book`, `local-triage`, `conversation`, `reconcile-branches`, `rulesets`, `ci-areas`, `ci-matrix`, `ci-nightly`, `test-impact`, `cover-changed`, `pin-actions`, `skip-marker-check`, `advisory-check`, `changelog`, `branch-health`, `tracking-issue`, `approve-check`, `announce`, `api`, `mcp`, `sdk`, `webhook` ([vibey-gh CLI reference](https://github.com/the-vibey-project/vibey/blob/develop/docs/gh/cli.md)) |
 | `vibey-skills` | The skills marketplace that ships in the wheel, and skills retrieval. | `list`, `install`, `path`, `marketplace`, `index`, `search`, `packet`, `evaluate` |
 | `vibey-bootstrap` | Scaffolds a project from a template. | `version`, `list`, `scaffold` |
 | `vibe-skills` | Deprecated name of `vibey-skills`: says so on stderr, then runs it. | as `vibey-skills` |
@@ -3144,7 +3210,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
-| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`, `install`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 
@@ -3213,6 +3279,7 @@ Read by [`vibey -w`](#running-a-command-on-the-workflows) and by the hub's
 
 | Variable | Read by | Default and effect |
 |---|---|---|
+| `VIBEY_VISUAL_MAX_ATTEMPTS` | `work`, `worker` | How many model answers VISUAL_DESIGN's inventory judges before the job fails: 1 to 10, default 3. |
 | `VIBEY_EVIDENCE_DIR` | `work --provider gptossloop`, `worker --provider gptossloop` | Unset. A directory of reading material for the gptossloop DESIGN provider's research stage ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). With it unset and no search backend answering, research has no evidence, and what happens is `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` (below). |
 | `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` | every command that opens the queue (`build_app`, through the environment overlay) | Unset: [`[design.research] on_unavailable`](configuration.md#designresearch), default `gate`. `gate` parks a `research_evidence` gate for a person; `record_gap` records the topic as not researched and goes on. Any other value fails the start. `worker --auto-record-research-gaps` and `--autonomous` set it to `record_gap` for that worker. |
 

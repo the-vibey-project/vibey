@@ -88,6 +88,7 @@ class HelpLayout(HelpLayoutInterface):
             (
                 Entry("migrate", "Apply database migrations and reconcile grants"),
                 Entry("state", "Keep this database and its sealed GitHub copy in step"),
+                Entry("test", "Run tests through the one test harness"),
                 Entry("sabbath", "Show the Sabbath window on this host"),
                 Entry("explain", "Explain an error code: its cause and what to do"),
             ),
