@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging as _stdlib_logging
 import os as _os
+from collections.abc import Callable
+from typing import Any
 
 from vibey.bootstrap.bootstrap.services.interfaces.package_facade_interface import (
     PackageFacadeInterface,
@@ -42,7 +44,7 @@ class PackageFacade(PackageFacadeInterface):
     __license__ = "MIT"
 
     @staticmethod
-    def refresh_setting(*names: str) -> None:
+    def refresh_setting(*names: str, last_repo: Callable[[], Any] | None = None) -> None:
         """Re-read named settings from the cached App Configuration repo and
         write their values into ``os.environ``.
 
@@ -64,7 +66,7 @@ class PackageFacade(PackageFacadeInterface):
         except Exception:
             logger.debug("refresh_setting: bootstrap module unavailable")
             return
-        repo = ApplicationBootstrap.get_last_initialized_repo()
+        repo = (last_repo or ApplicationBootstrap.get_last_initialized_repo)()
         if repo is None:
             logger.debug("refresh_setting: no cached repo (initialize_application not called)")
             return

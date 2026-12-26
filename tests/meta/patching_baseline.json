@@ -344,11 +344,6 @@
     "patch": 4,
     "mock": 18
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_config_scaffold_fill.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 8
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_final_tail_fill.py": {
     "setattr": 7,
     "patch": 0,
@@ -363,11 +358,6 @@
     "setattr": 10,
     "patch": 0,
     "mock": 10
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_openai_usage_fill.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 7
   },
   "tests/infrastructure/bootstrap/coverage_fill/test_pdf_telemetry_fill.py": {
     "setattr": 22,

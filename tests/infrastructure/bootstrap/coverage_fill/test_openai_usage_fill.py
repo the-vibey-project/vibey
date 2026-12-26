@@ -9,7 +9,6 @@ and assert that the caller still gets through.
 from __future__ import annotations
 
 import time
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -48,28 +47,29 @@ def test_an_unknown_deployment_gets_the_fallback_price():
     assert Openai._pricing_for("some-model-nobody-has-priced") == Openai._FALLBACK_PRICING
 
 
-def test_recording_usage_that_cannot_be_priced_is_swallowed(monkeypatch):
-    monkeypatch.setattr(Openai, "_compute_cost", MagicMock(side_effect=RuntimeError("bad table")))
-    Openai.record_usage("gpt-4o", 100, 50)  # must not raise
+def test_recording_usage_that_cannot_be_priced_is_swallowed():
+    Openai.record_usage("gpt-4o", "many", 50)  # type: ignore[arg-type]  # must not raise
     assert "ai.calls" not in Counters.counter_snapshot()
 
 
 # ── rate-limit events ──────────────────────────────────────────────────────
 
 
-def test_a_rate_limit_event_is_counted_even_when_alerting_is_broken(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    Openai.record_rate_limit_event("gpt-4o", source="header")
+def broken_alert(*args: object, **kwargs: object) -> None:
+    raise RuntimeError("alerting is down")
+
+
+def test_a_rate_limit_event_is_counted_even_when_alerting_is_broken():
+    Openai.record_rate_limit_event("gpt-4o", source="header", alert=broken_alert)
     assert Counters.counter_snapshot()["ai.rate_limit_events"] == 1
 
 
-def test_a_rate_limit_event_survives_its_own_bookkeeping_failing(monkeypatch):
-    monkeypatch.setattr(
-        Counters, "bump_counter", MagicMock(side_effect=RuntimeError("counters down"))
-    )
-    assert Openai.record_rate_limit_event("gpt-4o", source="header") is None  # must not raise
+def test_a_rate_limit_event_survives_its_own_bookkeeping_failing():
+    unhashable: list[str] = ["gpt-4o"]
+    assert (
+        Openai.record_rate_limit_event(unhashable, source="header") is None  # type: ignore[arg-type]
+    )  # must not raise
+    assert "ai.rate_limit_events" not in Counters.counter_snapshot()
 
 
 # ── TPM limits ─────────────────────────────────────────────────────────────
@@ -107,11 +107,13 @@ def test_acquire_lets_the_call_through_once_max_wait_is_exceeded(monkeypatch):
     monkeypatch.setenv("AI_TPM_LIMIT", "10")
     Openai.record_usage("gpt-4o", 100, 100)  # already far over the cap
     sent: list[str] = []
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", lambda severity, subject, **kw: sent.append(subject)
-    )
 
-    Openai.acquire("gpt-4o", estimated_tokens=50, timeout=0.0)
+    Openai.acquire(
+        "gpt-4o",
+        estimated_tokens=50,
+        timeout=0.0,
+        alert=lambda severity, subject, **kw: sent.append(subject),
+    )
 
     assert any("max-wait exceeded" in s for s in sent)
     assert Counters.counter_snapshot()["ai.rate_limit_events"] == 1
@@ -120,29 +122,26 @@ def test_acquire_lets_the_call_through_once_max_wait_is_exceeded(monkeypatch):
 def test_acquire_lets_the_call_through_even_when_the_alert_fails(monkeypatch):
     monkeypatch.setenv("AI_TPM_LIMIT", "10")
     Openai.record_usage("gpt-4o", 100, 100)
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    assert Openai.acquire("gpt-4o", estimated_tokens=50, timeout=0.0) is None  # must not raise
+    assert (
+        Openai.acquire("gpt-4o", estimated_tokens=50, timeout=0.0, alert=broken_alert) is None
+    )  # must not raise
 
 
 def test_acquire_waits_then_gives_up_recording_the_wait_only_once(monkeypatch):
     monkeypatch.setenv("AI_TPM_LIMIT", "10")
-    monkeypatch.setattr(time, "sleep", MagicMock())  # do not actually wait
+    slept: list[float] = []
     Openai.record_usage("gpt-4o", 100, 100)
 
-    Openai.acquire("gpt-4o", estimated_tokens=50, timeout=0.3)
+    Openai.acquire("gpt-4o", estimated_tokens=50, timeout=0.3, sleep=slept.append)
 
-    time.sleep.assert_called()
+    assert slept
     # "proactive" once for the first wait, "proactive_timeout" once at the end.
     assert Counters.counter_snapshot()["ai.rate_limit_events"] == 2
 
 
 def test_acquire_never_propagates_a_failure_from_its_own_machinery(monkeypatch):
     monkeypatch.setenv("AI_TPM_LIMIT", "10")
-    monkeypatch.setattr(
-        Openai, "_tokens_in_window", MagicMock(side_effect=RuntimeError("state is corrupt"))
-    )
+    Openai._state_instance().recent.append(object())  # type: ignore[arg-type]  # corrupt state
     assert Openai.acquire("gpt-4o", estimated_tokens=50) is None  # must not raise
 
 
@@ -167,11 +166,8 @@ def test_a_threshold_alert_fires_once_then_waits_out_its_cooldown():
     assert Openai._fire_threshold_alert("k", subject="s", context={}) is False
 
 
-def test_a_threshold_alert_reports_fired_even_when_alerting_is_broken(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    assert Openai._fire_threshold_alert("k", subject="s", context={}) is True
+def test_a_threshold_alert_reports_fired_even_when_alerting_is_broken():
+    assert Openai._fire_threshold_alert("k", subject="s", context={}, alert=broken_alert) is True
 
 
 @pytest.mark.parametrize(

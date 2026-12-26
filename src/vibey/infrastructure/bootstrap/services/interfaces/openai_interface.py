@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
 
@@ -19,12 +20,21 @@ class OpenaiInterface(Protocol):
         ...
 
     @staticmethod
-    def record_rate_limit_event(deployment: str, source: str) -> None:
+    def record_rate_limit_event(
+        deployment: str, source: str, alert: Callable[..., None] | None = None
+    ) -> None:
         """Mark a rate-limit-hit event + fire an ERROR alert (deduped)."""
         ...
 
     @staticmethod
-    def acquire(deployment: str, estimated_tokens: int, timeout: float | None = ...) -> None:
+    def acquire(
+        deployment: str,
+        estimated_tokens: int,
+        timeout: float | None = ...,
+        *,
+        alert: Callable[..., None] | None = None,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
         """Soft TPM cap. No-op when ``AI_TPM_LIMIT`` is unset/0."""
         ...
 
