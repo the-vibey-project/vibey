@@ -128,6 +128,12 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_reposit
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_letter_repository_interface import (
+    PostgresSurfaceDeadLetterRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
+    PostgresSurfaceOperationRepositoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
@@ -218,6 +224,9 @@ class AppResources:
     pairing_ledger: PairingLedgerInterface
     acp_session_repository: AcpSessionRepositoryInterface
     web_audit: WebAuditPortInterface
+    # The surface lanes' records (ADR-0047): what each operation came to, and what was parked.
+    surface_operations: PostgresSurfaceOperationRepositoryInterface
+    surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface
     integration_lock: IntegrationLockInterface | None = None
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.

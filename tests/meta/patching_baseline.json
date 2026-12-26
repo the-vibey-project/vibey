@@ -925,7 +925,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_pr_automation.py": {
-    "setattr": 8,
+    "setattr": 5,
     "patch": 0,
     "mock": 0
   },

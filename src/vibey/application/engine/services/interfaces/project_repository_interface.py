@@ -38,5 +38,8 @@ class ProjectRepositoryInterface(Protocol):
         cycle: int | None = ...,
         guard: str | None = ...,
     ) -> ProjectRecord:
-        """Compare-and-set the phase and ledger the move; `ValueError` when not in `expected`."""
+        """Compare-and-set the phase and ledger the move; `ValueError` when not in `expected`.
+
+        A project already in `to` (at `cycle`, when named) is a replayed move: it is
+        returned as it stands and nothing is ledgered."""
         ...

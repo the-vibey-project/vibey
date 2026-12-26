@@ -400,3 +400,11 @@ def test_effort_parser_rejects_unknown_values() -> None:
     assert Effort.parse("EXTREME") is Effort.EXTREME
     with pytest.raises(ValueError, match="expected one of"):
         Effort.parse("eternal")
+
+
+def test_shell_timeout_default_and_validation() -> None:
+    assert QwenConfigParser().parse({}).shell_timeout_seconds == 120
+    assert QwenConfigParser().parse({"shell_timeout_seconds": 600}).shell_timeout_seconds == 600
+    for bad in (0, -1):
+        with pytest.raises(ValueError, match="positive"):
+            QwenConfigParser().parse({"shell_timeout_seconds": bad})

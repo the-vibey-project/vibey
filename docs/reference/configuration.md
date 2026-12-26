@@ -1171,6 +1171,7 @@ apply. An unknown top-level key is refused. The keys (`QwenConfig` in
 | `base_url` | `""` | An OpenAI-compatible endpoint, `/v1` included. Empty: none configured, so `auto` never picks `openai-compat`. |
 | `model` | gptossloop: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`; qwenloop: `qwen3:14b` | The model an `openai-compat` endpoint is asked for. |
 | `endpoint_timeout_seconds` | `5` | How long doctor, health and start wait for an endpoint's model list. |
+| `shell_timeout_seconds` | `120` | How long the shell tool lets one command run before killing it. Above 0. |
 | `turn_dispatch_mode` | `"auto"` | `auto`, `direct`, `hybrid` or `rabbitmq`: how model turns reach the server (below). |
 | `hybrid_concurrency` | `2` | Under `hybrid`, the most turns in flight at once. Above 0. |
 | `turn_queue_url` | `""` | Under `rabbitmq`, the broker URL; required there. |

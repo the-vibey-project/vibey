@@ -62,6 +62,7 @@ class HelpLayout(HelpLayoutInterface):
                 Entry("cost", "Show this cycle's spend against its caps"),
                 Entry("budget", "See, set or remove a project's spending caps"),
                 Entry("ledger", "Search, export or publish the append-only ledger"),
+                Entry("surface", "List the operations a surface lane gave up on"),
                 Entry("ultra", "Run BUILD passes at ULTRA effort"),
                 Entry("retry", "Get a stalled project moving again"),
                 Entry("recover", "Return stuck leased jobs to the ready queue"),
