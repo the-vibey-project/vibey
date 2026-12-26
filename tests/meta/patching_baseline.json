@@ -1046,7 +1046,7 @@
   },
   "tests/infrastructure/ledger/test_tier_manager.py": {
     "setattr": 0,
-    "patch": 2,
+    "patch": 1,
     "mock": 0
   },
   "tests/infrastructure/loops/test_snapshot_pruner.py": {
