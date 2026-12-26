@@ -10,6 +10,9 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.fallback_pin import FallbackPin
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
+    )
 
 
 @runtime_checkable
@@ -39,7 +42,7 @@ class ActionInterface(Protocol):
         ...
 
     @staticmethod
-    def installation_notices() -> tuple[str, ...]:
+    def installation_notices(*, forge: ForgeAdapterInterface | None = ...) -> tuple[str, ...]:
         """Best-effort secret inventory plus settings the GitHub API cannot infer safely."""
         ...
 

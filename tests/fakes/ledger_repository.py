@@ -17,14 +17,11 @@ the same asyncpg exception and SQLSTATE, probed against PostgreSQL 2026-11-11):
 - NaN and the infinities, which ``json.dumps`` writes as tokens JSON does not have:
   ``InvalidTextRepresentationError``.
 
+It also rewrites numbers as jsonb does, by the repository's own ``JsonbPayload``: the
+payload handed back is the one that was digested (vibey#1883).
+
 What it does not model, on purpose:
 
-- jsonb's number rewrites: a float Python renders with an exponent (``1e+16``, every
-  float of magnitude 1e16 and up) comes back from jsonb as an integer, and ``-0.0`` as
-  ``0.0``. The repository digests Python's rendering first, so on PostgreSQL such an
-  event's stored digest is not its stored payload's and the hash chain reports
-  ``digest_mismatch`` -- a defect of the real repository, pinned as a strict xfail in
-  the contract, not one to copy here;
 - concurrency: ``append_event`` serialises appends to one project on the ``event_seq``
   row; this is single-threaded.
 """
@@ -43,6 +40,7 @@ from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
+from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
 
 _NON_FINITE = object()
 """Stands in, while a payload is checked, for a NaN or infinity ``json.dumps`` wrote."""
@@ -109,7 +107,7 @@ class InMemoryLedgerRepository:
             raise failure
         # ConnectionEventAppender.append: redact, then digest what will be stored --
         # never the draft's own digest, which was taken before redaction.
-        payload = CredentialRedactor.redact_payload(draft.payload)
+        payload = JsonbPayload.stored_form(CredentialRedactor.redact_payload(draft.payload))
         digest = Ledger.digest_event(payload)
         # `json.dumps(redacted_payload)` is an argument to the append_event call, so a
         # payload JSON cannot carry raises before any seq is claimed.

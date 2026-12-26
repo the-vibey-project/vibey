@@ -81,6 +81,12 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
     PostgresRotationCursorRepository,
 )
+from vibey.infrastructure.engine.repositories.postgres_surface_dead_letter_repository import (
+    PostgresSurfaceDeadLetterRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_surface_operation_repository import (
+    PostgresSurfaceOperationRepository,
+)
 from vibey.infrastructure.engine.repositories.postgres_ultra_control_store import (
     PostgresUltraControlStore,
 )
@@ -178,6 +184,8 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     web_audit=PostgresWebAudit(pool),
                     ledger_guard=guard,
                     orm=orm,
+                    surface_operations=PostgresSurfaceOperationRepository(orm),
+                    surface_dead_letters=PostgresSurfaceDeadLetterRepository(orm),
                 )
             finally:
                 await orm.dispose()

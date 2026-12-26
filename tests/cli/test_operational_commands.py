@@ -17,8 +17,10 @@ import pytest
 from click.testing import Result
 from typer.testing import CliRunner
 
+from tests.db_roles import TestDatabaseRoles
 from tests.fakes.cloud_cli import ScriptedCloudCli
 from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
+from tests.support.scratch_schema import ScratchSchema
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
@@ -125,18 +127,20 @@ def _database_security_passes(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
+async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
+    """An empty schema for each test, and the worker's migrated one back afterwards, so no
+    later test on this worker depends on whether this one migrated (vibey#1961)."""
     url = os.environ.get(
         "VIBEY_TEST_DATABASE_URL",
         f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
     )
     monkeypatch.setenv("VIBEY_PG_URL", url)
 
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-
-    await conn.close()
+    scratch = ScratchSchema(
+        url, TestDatabaseRoles.from_environ(os.environ), BootstrapSupport.migrations_dir()
+    )
+    async with scratch.emptied():
+        yield
 
 
 async def _seed_status_project(tmp_path: Path) -> UUID:

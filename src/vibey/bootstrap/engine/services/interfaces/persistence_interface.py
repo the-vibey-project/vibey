@@ -76,6 +76,12 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_reposit
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_letter_repository_interface import (
+    PostgresSurfaceDeadLetterRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
+    PostgresSurfaceOperationRepositoryInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
@@ -167,3 +173,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def ledger_guard(self) -> LedgerGuardStatusInterface: ...
+
+    @property
+    def surface_operations(self) -> PostgresSurfaceOperationRepositoryInterface: ...
+
+    @property
+    def surface_dead_letters(self) -> PostgresSurfaceDeadLetterRepositoryInterface: ...

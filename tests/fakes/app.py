@@ -37,6 +37,10 @@ from tests.fakes.queue import (
     InMemoryQueueStore,
 )
 from tests.fakes.queue_reap import InMemoryQueueReapStore
+from tests.fakes.surface_records import (
+    InMemorySurfaceDeadLetterRepository,
+    InMemorySurfaceOperationRepository,
+)
 from tests.fakes.system import FakeClock
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
     NotificationSinkInterface,
@@ -132,6 +136,8 @@ class InMemoryResourcesFactory:
             web_audit=InMemoryWebAudit(events),
             ledger_guard=LedgerGuardStatus(role="memory"),
             orm=FakeOrm(),
+            surface_operations=InMemorySurfaceOperationRepository(clock),
+            surface_dead_letters=InMemorySurfaceDeadLetterRepository(clock),
         )
 
 

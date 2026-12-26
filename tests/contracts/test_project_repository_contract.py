@@ -68,8 +68,32 @@ async def test_transition_compare_and_sets(
 
     assert (moved.phase, moved.cycle) == (Phase.DESIGN, 6)
     with pytest.raises(ValueError, match="is not in expected phase 'intake'"):
-        await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+        await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.BUILD)
     assert await repo.get(record.project_id) == moved
+
+
+async def test_a_replayed_move_returns_the_project_as_it_stands(
+    repo: ProjectRepositoryInterface, tmp_path: Path
+) -> None:
+    """Every job is idempotent under replay (#1888): already in `to` is the move done."""
+    record = await repo.create("p", tmp_path, max_cycles=5, config={})
+    moved = await repo.transition(
+        record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN, cycle=2
+    )
+
+    for cycle in (None, 2):
+        replayed = await repo.transition(
+            record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN, cycle=cycle
+        )
+        assert replayed == moved
+    with pytest.raises(ValueError, match="expected phase"):
+        await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN, cycle=3)
+    assert await repo.get(record.project_id) == moved
+
+
+async def test_an_unknown_project_cannot_be_moved(repo: ProjectRepositoryInterface) -> None:
+    with pytest.raises(ValueError, match="expected phase"):
+        await repo.transition(uuid4(), expected=Phase.INTAKE, to=Phase.DESIGN)
 
 
 async def test_create_starts_at_intake_and_the_latest_is_the_newest(
@@ -106,8 +130,7 @@ async def test_a_move_is_ledgered_once_and_a_replay_appends_nothing(
     record = await repo.create("p", tmp_path, max_cycles=5, config={})
 
     await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
-    with pytest.raises(ValueError, match="expected phase"):
-        await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+    await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
     events = await ledger.all_for_project(record.project_id)  # type: ignore[attr-defined]
     assert [event.kind for event in events] == [EventKind.PHASE_TRANSITIONED]

@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -849,7 +849,7 @@ the next session runs it again. Two runs never overlap.
    `observe`, which says once what is missing), at most once per process, and only with
    [`[acp] install_postgres = "ask"`](configuration.md#acp). Its read-only check is bounded by
    `bootstrap_timeout_seconds`. When it is not ready, the client is asked "Install PostgreSQL
-   with brew, apt-get or dnf? ..." with two options, **Install PostgreSQL** and **Not now**.
+   with brew, pacman, apt-get or dnf? ..." with two options, **Install PostgreSQL** and **Not now**.
    Only the first installs. Once the question is asked, "Not now", no answer within
    [`permission_timeout_seconds`](configuration.md#acp), a `session/cancel`, any other answer or
    a switch to `observe` installs nothing: the tool call ends `failed` and one message says what
@@ -925,17 +925,18 @@ vibey install --postgres --database --model
 
 | Option | Default | What it does |
 |---|---|---|
-| `--postgres` | off | Install and start a local PostgreSQL server (14 or later) with the host's package manager: Homebrew, apt-get or dnf, the first found in that order. |
+| `--postgres` | off | Install and start a local PostgreSQL server (14 or later) with the host's package manager: Homebrew, pacman, apt-get or dnf, the first found in that order. |
 
 What each package manager installs:
 
 | Package manager | Installs | Starts it with | Needs |
 |---|---|---|---|
-| Homebrew | `postgresql@18` (`brew install`, skipped when a supported server is already there) | `brew services start postgresql@18` | your user |
+| Homebrew | `postgresql@17` (`brew install`, skipped when a supported server is already there) | `brew services start postgresql@17` | your user |
+| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role and a `vibey` database for you | `systemctl enable --now postgresql` | root or `sudo` |
 | apt-get | the distribution's default `postgresql` (`apt-get update`, then `apt-get install -y postgresql`) | the host's service manager | root or `sudo` (a password prompt may appear) |
 | dnf | the distribution's default `postgresql-server`, then `postgresql-setup --initdb` on a first install | the host's service manager | root or `sudo` |
 
-A host with none of the three is refused. The application floor is PostgreSQL 14, and the same
+A host with none of the four is refused. The application floor is PostgreSQL 14, and the same
 SQL and runtime contract is tested against 14, 15, 16, 17 and 18 in CI. The command does not
 create a database or a role, and it does not invent or persist a DSN. `vibey install --database`
 creates both, below; otherwise create the database, then set
@@ -947,7 +948,7 @@ and exits 2. [`vibey doctor --install-postgres`](#vibey-doctor) runs the same st
 | `--db-name` | `vibey` | With `--database`: the database. |
 | `--owner-role` | `vibey` | With `--database`: the role that owns the schema and runs `vibey migrate`. |
 | `--app-role` | `vibey_app` | With `--database`: the role every other command connects as (`VIBEY_PG_URL`). |
-| `--admin-user` | you with Homebrew; `postgres` with apt-get or dnf | With `--database`: the account `psql` runs as to create the roles and the database. Another account than yours is reached with `sudo -u` (or, as root without sudo, `runuser -u`). |
+| `--admin-user` | you with Homebrew; `postgres` with pacman, apt-get or dnf | With `--database`: the account `psql` runs as to create the roles and the database. Another account than yours is reached with `sudo -u` (or, as root without sudo, `runuser -u`). |
 | `--wait-seconds` | `30` | With `--model`: how long to wait for Ollama to answer (a service just started may not listen yet). |
 
 **`--database`.** Names must be plain lowercase identifiers (exit 2 otherwise, `E0098`). It runs
@@ -1213,7 +1214,7 @@ vibey up -- --engines claudeloop --auto-answer
 
 | Option | Default | What it does |
 |---|---|---|
-| `--install-postgres` | off | If the database is not reachable, install and start a local PostgreSQL (Homebrew, `apt-get` or `dnf`), then check again. |
+| `--install-postgres` | off | If the database is not reachable, install and start a local PostgreSQL (Homebrew, `pacman`, `apt-get` or `dnf`), then check again. |
 | `--hub` / `--no-hub` | `--hub` | Start the hub, or skip that step. |
 | `--worker` / `--no-worker` | `--worker` | Start the all-projects worker, or skip that step. |
 | `--timeout SECONDS` | `20` | How long to wait for the hub to say where it listens. |
@@ -2569,6 +2570,26 @@ GATE_ID --choice replay` (publish it back to the queue it died on, at least once
 only when that queue is one vibey owns, since its name comes from the message's own
 headers) or `--choice dismiss`; the broker's copy stays on the dead-letter queue either way. Its
 thresholds are [`[queue.reap]`](configuration.md#queuereap).
+
+## `vibey surface`
+
+Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
+
+### `vibey surface dead-letters`
+
+List the operations a surface lane gave up on, newest first. It reads PostgreSQL, not a lane,
+so it works while a lane is down.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--surface NAME` | every surface | Only that surface's operations. An unknown name, or `bus`, is a usage error (exit 2). |
+| `--all` | off | Include the operations a person has already answered. |
+| `--limit`, `-n` | `100` | At most this many, from 1 to 1000. |
+| `--json` | off | One JSON document, `{"dead_letters": [...]}`, with every column of every row. `request` is as stored, already redacted. |
+
+Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_id> attempts=<n>
+retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
+them, or says `no parked operations`.
 
 ## `vibey-gh slots`
 

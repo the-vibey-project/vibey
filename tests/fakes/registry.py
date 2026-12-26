@@ -38,6 +38,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -47,6 +48,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -218,6 +220,12 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
@@ -307,6 +315,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -466,6 +475,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_transport_selector_
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
+    SysfsGpuProbeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
@@ -535,6 +547,10 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(
+        port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
+    ),
     FakeRegistration(
         port=GateNoticeStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().gate_notice_store,
@@ -992,6 +1008,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SiemPortInterface, build=InMemorySiem),
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
+    FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1042,9 +1059,12 @@ DRIVER_SEAMS: tuple[type, ...] = (
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
+    SysfsGpuProbeInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,

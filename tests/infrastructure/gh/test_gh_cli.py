@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.automation_state import AutomationState
 from vibey.infrastructure.gh.models.fallback_pin import FallbackPin
@@ -31,7 +32,9 @@ from vibey.infrastructure.gh.services.verdict import Verdict
 
 
 @pytest.fixture
-def repo(tmp_path: Path, monkeypatch) -> Path:
+def repo(tmp_path: Path, monkeypatch, fake_gh) -> Path:
+    # GitHub is declared and a fake `gh` is first on PATH, so `install`'s secret inventory
+    # never reaches a real forge: the fake has no answer, and install says so.
     def git(*a):
         subprocess.run(["git", *a], cwd=tmp_path, capture_output=True, check=True)
 
@@ -44,6 +47,7 @@ def repo(tmp_path: Path, monkeypatch) -> Path:
     (tmp_path / "content").mkdir()
     (tmp_path / "content" / "a.md").write_text("a\n")
     (tmp_path / ".vibey-gh.toml").write_text(
+        '[platform]\nkind = "github"\n'
         '[fingerprint]\nsources = ["src/*.py"]\n'
         '[version]\nfiles = ["src/__init__.py", "manifest.json"]\n'
         'content_paths = ["content/"]\ncode_paths = ["src/"]\n'
@@ -1298,3 +1302,22 @@ def test_the_class_entry_prints_usage(capsys):
         Cli.main(["--help"])
     assert exited.value.code == 0
     assert "usage:" in capsys.readouterr().out
+
+
+def test_install_lists_secrets_through_the_forge_it_is_given(repo, capsys):
+    forge = RecordingForge(secret_names=(frozenset({"ANTHROPIC_API_KEY"}), ""))
+    resolver = _Resolved(FallbackPin("1.0.0"))
+    assert Cli._install(argparse.Namespace(), resolver=resolver, forge=forge) == 0
+    out = capsys.readouterr().out
+    assert "  notice: configure repository secret AUTOMERGE_TOKEN\n" in out
+    assert "configure repository secret ANTHROPIC_API_KEY" not in out
+    assert ("secret_names",) in forge.calls
+
+
+def test_install_says_when_it_could_not_list_secrets(repo, capsys):
+    assert Cli.main(["install"]) == 0
+    notice = (
+        "  notice: could not list repository secrets "
+        "(gh secret list --json name: no scripted answer); skipping secret/permission checks\n"
+    )
+    assert notice in capsys.readouterr().out

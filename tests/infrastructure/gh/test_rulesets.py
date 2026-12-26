@@ -2,35 +2,32 @@
 """Reconciling repository rulesets from `.vibey-gh.toml`.
 
 The policy half — building a desired ruleset and comparing it against a fetched one — is
-pure and has no I/O, so it is tested directly and exhaustively. The GitHub adapters are
-tested the same way `vibey.infrastructure.gh.services.reconcile` tests them: `subprocess.run` monkeypatched to a
-recorder, never a real network call.
+pure and has no I/O, so it is tested directly and exhaustively. The forge half is tested
+through the adapter: `RecordingForge` for the orchestration, and the real GitHub adapter
+driving a scripted `gh` on PATH for the argv. Never a real network call.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 
-import vibey.infrastructure.gh.services.diff as rs
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.merge_queue_config import MergeQueueConfig
 from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.diff import Diff
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.ruleset_config_interface import (
     RulesetConfigInterface,
 )
 from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
-
-
-def completed(code=0, out="", err=""):
-    return subprocess.CompletedProcess([], code, out, err)
 
 
 def policy(**changes) -> RulesetConfig:
@@ -225,7 +222,7 @@ def template_check_names() -> set[str]:
     new dependency.
     """
     names: set[str] = set()
-    for path in sorted((Path(rs.__file__).parent.parent / "templates" / "workflows").glob("*.yml")):
+    for path in sorted(Action.WORKFLOWS.glob("*.yml")):
         text = Action.render_workflow(path, GhConfig(root=Path(".")))
         workflow = re.search(r"(?m)^name: *(.+)$", text)
         workflow_name = workflow.group(1).strip().strip("\"'") if workflow else ""
@@ -452,185 +449,162 @@ def test_target_enforcement_and_conditions_drift_are_each_detected():
 # -------------------------------------------------------------------------- gh adapters
 
 
-def test_api_raises_with_the_apis_own_reason_on_failure(monkeypatch):
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(1, err="422 already exists"))
-    with pytest.raises(RuntimeError, match="422 already exists"):
-        Diff._api("repos/o/r/rulesets")
-
-
-def test_api_returns_none_for_an_empty_body(monkeypatch):
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(out=""))
-    assert Diff._api("repos/o/r/rulesets/1", "--method", "DELETE") is None
-
-
-def test_fetch_ruleset_refetches_the_named_entry_by_id_for_its_rules(monkeypatch):
+def rulesets_gh(tmp_path: Path, monkeypatch) -> GitHubForge:
+    """The real GitHub adapter, which finds the scripted `gh` first on PATH."""
     monkeypatch.setenv("GH_REPO", "o/r")
-    calls = []
-
-    def fake_api(*args, input_json=None):
-        calls.append(args)
-        if args == ("repos/o/r/rulesets",):
-            return [{"id": 1, "name": "other"}, {"id": 2, "name": "vibey-gh: develop"}]
-        if args == ("repos/o/r/rulesets/2",):
-            return {"id": 2, "name": "vibey-gh: develop", "rules": []}
-        raise AssertionError(f"unexpected call: {args}")
-
-    monkeypatch.setattr(Diff, "_api", fake_api)
-    found = Diff.fetch_ruleset("vibey-gh: develop")
-    assert found == {"id": 2, "name": "vibey-gh: develop", "rules": []}
+    return GitHubForge(root=tmp_path)
 
 
-def test_fetch_ruleset_end_to_end_through_the_real_gh_adapter(monkeypatch):
-    """Exercises the real `_api`, not a stand-in, including a genuine non-empty response."""
-    monkeypatch.setenv("GH_REPO", "o/r")
-
-    def run(args, **kwargs):
-        if args[-1] == "repos/o/r/rulesets":
-            return completed(out=json.dumps([{"id": 2, "name": "vibey-gh: develop"}]))
-        if args[-1] == "repos/o/r/rulesets/2":
-            return completed(out=json.dumps({"id": 2, "name": "vibey-gh: develop", "rules": []}))
-        raise AssertionError(f"unexpected gh invocation: {args}")
-
-    monkeypatch.setattr(subprocess, "run", run)
-    found = Diff.fetch_ruleset("vibey-gh: develop")
-    assert found == {"id": 2, "name": "vibey-gh: develop", "rules": []}
-
-
-def test_fetch_ruleset_returns_none_when_no_ruleset_has_that_name(monkeypatch):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(Diff, "_api", lambda *a, **k: [{"id": 1, "name": "other"}])
-    assert Diff.fetch_ruleset("vibey-gh: develop") is None
+def test_fetch_ruleset_refetches_the_named_entry_by_id_for_its_rules(
+    fake_gh, tmp_path, monkeypatch
+):
+    listing = [{"id": 1, "name": "other"}, {"id": 2, "name": "vibey-gh: develop"}]
+    found = {"id": 2, "name": "vibey-gh: develop", "rules": []}
+    fake_gh.script(
+        {
+            "api repos/o/r/rulesets": {"out": json.dumps(listing)},
+            "api repos/o/r/rulesets/2": {"out": json.dumps(found)},
+        }
+    )
+    forge = rulesets_gh(tmp_path, monkeypatch)
+    assert Diff.fetch_ruleset("vibey-gh: develop", "develop", forge=forge) == found
+    cwd = str(tmp_path.resolve())
+    assert fake_gh.invocations() == [
+        {"argv": ["api", "repos/o/r/rulesets"], "cwd": cwd, "stdin": None},
+        {"argv": ["api", "repos/o/r/rulesets/2"], "cwd": cwd, "stdin": None},
+    ]
 
 
-def test_create_and_update_ruleset_post_the_payload_as_json(monkeypatch):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append((args, k)) or completed())
-    Diff.create_ruleset({"name": "x"})
-    args, kwargs = calls[0]
-    assert args[:2] == ["gh", "api"] and "repos/o/r/rulesets" in args and "POST" in args
-    assert json.loads(kwargs["input"]) == {"name": "x"}
+def test_fetch_ruleset_returns_none_when_no_ruleset_has_that_name(fake_gh, tmp_path, monkeypatch):
+    fake_gh.script({"api repos/o/r/rulesets": {"out": '[{"id": 1, "name": "other"}]'}})
+    forge = rulesets_gh(tmp_path, monkeypatch)
+    assert Diff.fetch_ruleset("vibey-gh: develop", "develop", forge=forge) is None
+    assert fake_gh.calls() == ["api repos/o/r/rulesets"]
 
-    Diff.update_ruleset(7, {"name": "x"})
-    args, kwargs = calls[1]
-    assert "repos/o/r/rulesets/7" in args and "PUT" in args
+
+def test_a_request_body_is_actually_sent(fake_gh, tmp_path, monkeypatch):
+    """`gh api` ignores stdin unless told to read it.
+
+    Every ruleset reconciliation failed in production with HTTP 422 "data cannot be null"
+    while the payload it had built was perfectly good — it simply never left the process.
+    """
+    post = "api repos/o/r/rulesets --method POST --input -"
+    put = "api repos/o/r/rulesets/7 --method PUT --input -"
+    write = {"out": "{}", "read_stdin": True}
+    fake_gh.script({post: write, put: write, "api repos/o/r/rulesets": {"out": "[]"}})
+    forge = rulesets_gh(tmp_path, monkeypatch)
+    Diff.create_ruleset({"name": "x"}, forge=forge)
+    Diff.update_ruleset(7, {"name": "x"}, forge=forge)
+    assert Diff.fetch_ruleset("x", "develop", forge=forge) is None
+    created, updated, read = fake_gh.invocations()
+    assert " ".join(created["argv"]) == post and json.loads(created["stdin"]) == {"name": "x"}
+    assert " ".join(updated["argv"]) == put and json.loads(updated["stdin"]) == {"name": "x"}
+    # A read needs no body and must not claim to have one.
+    assert "--input" not in read["argv"] and read["stdin"] is None
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda forge: Diff.fetch_ruleset("n", "develop", forge=forge),
+        lambda forge: Diff.create_ruleset({"name": "x"}, forge=forge),
+        lambda forge: Diff.update_ruleset(7, {"name": "x"}, forge=forge),
+    ],
+)
+def test_a_forge_that_cannot_name_the_repository_raises_its_problem(call, tmp_path):
+    with pytest.raises(RuntimeError, match="no Forgejo repository is named"):
+        call(ForgejoForge(root=tmp_path))
+
+
+def test_a_failed_read_or_update_raises_the_forges_problem():
+    reading = RecordingForge(branch_rules=(None, "Forgejo API error 500: boom"))
+    with pytest.raises(RuntimeError, match="boom"):
+        Diff.fetch_ruleset("n", "develop", forge=reading)
+    writing = RecordingForge(update_branch_rules=(False, "Forgejo API error 422: no"))
+    with pytest.raises(RuntimeError, match="422"):
+        Diff.update_ruleset(7, {"name": "x"}, forge=writing)
 
 
 # ----------------------------------------------------------------- orchestration
 
 
-def test_reconcile_one_creates_when_nothing_exists(monkeypatch):
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: None)
-    created = []
-    monkeypatch.setattr(Diff, "create_ruleset", lambda payload: created.append(payload))
-    outcome = Diff.reconcile_one("develop", policy())
-    assert outcome["changed"] and outcome["applied"] and created
+def written(forge: RecordingForge) -> list[tuple]:
+    return [call for call in forge.calls if call[0].endswith("branch_rules")]
+
+
+def test_reconcile_one_creates_when_nothing_exists():
+    forge = RecordingForge(branch_rules=(None, ""), create_branch_rules=(True, ""))
+    outcome = Diff.reconcile_one("develop", policy(), forge=forge)
+    assert outcome["changed"] and outcome["applied"]
     assert outcome["ruleset"] == "vibey-gh: develop"
     assert outcome["unexpected_rules"] == []
+    assert ("for_repository", "o/r") in forge.calls
+    assert written(forge) == [
+        ("branch_rules", "vibey-gh: develop", "develop"),
+        ("create_branch_rules", Diff.build_ruleset("develop", policy())),
+    ]
 
 
-def test_reconcile_one_is_a_noop_when_nothing_has_drifted(monkeypatch):
+def test_reconcile_one_is_a_noop_when_nothing_has_drifted():
     desired = Diff.build_ruleset("develop", policy())
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: {**desired, "id": 9})
-    monkeypatch.setattr(
-        Diff, "update_ruleset", lambda rid, payload: pytest.fail("nothing drifted; must not update")
-    )
-    monkeypatch.setattr(
-        Diff, "create_ruleset", lambda payload: pytest.fail("must not create when it exists")
-    )
-    outcome = Diff.reconcile_one("develop", policy())
+    forge = RecordingForge(branch_rules=({**desired, "id": 9}, ""))
+    outcome = Diff.reconcile_one("develop", policy(), forge=forge)
     assert not outcome["changed"] and not outcome["applied"]
 
 
-def test_reconcile_one_updates_the_existing_ruleset_by_id_when_drifted(monkeypatch):
+def test_reconcile_one_updates_the_existing_ruleset_by_id_when_drifted():
     desired = Diff.build_ruleset("develop", policy(required_approvals=1))
     stale = {**desired, "id": 9, "rules": Diff.desired_rules(policy(required_approvals=0))}
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: stale)
-    updated = []
-    monkeypatch.setattr(Diff, "update_ruleset", lambda rid, payload: updated.append((rid, payload)))
-    monkeypatch.setattr(
-        Diff, "create_ruleset", lambda payload: pytest.fail("must not create when it exists")
-    )
-    outcome = Diff.reconcile_one("develop", policy(required_approvals=1))
+    forge = RecordingForge(branch_rules=(stale, ""), update_branch_rules=(True, ""))
+    outcome = Diff.reconcile_one("develop", policy(required_approvals=1), forge=forge)
     assert outcome["changed"] and outcome["applied"]
-    assert updated and updated[0][0] == 9
+    assert written(forge) == [
+        ("branch_rules", "vibey-gh: develop", "develop"),
+        ("update_branch_rules", "9", Diff.diff_ruleset(desired, stale).payload),
+    ]
 
 
-def test_a_dry_run_never_creates_or_updates_anything(monkeypatch):
-    def exploded(*a, **k):
-        pytest.fail("dry run must not apply anything")
-
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: None)
-    monkeypatch.setattr(Diff, "create_ruleset", exploded)
-    monkeypatch.setattr(Diff, "update_ruleset", exploded)
-    outcome = Diff.reconcile_one("develop", policy(), dry_run=True)
+def test_a_dry_run_never_creates_or_updates_anything():
+    forge = RecordingForge(branch_rules=(None, ""))
+    outcome = Diff.reconcile_one("main", policy(), dry_run=True, forge=forge)
     assert outcome["changed"] and not outcome["applied"]
+    assert written(forge) == [("branch_rules", "vibey-gh: main", "main")]
 
 
-def test_a_refused_ruleset_raises_rather_than_skipping_silently(monkeypatch):
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: None)
-
-    def refused(payload):
-        raise RuntimeError("422 required status check contexts must be unique")
-
-    monkeypatch.setattr(Diff, "create_ruleset", refused)
-    with pytest.raises(RuntimeError, match="must be unique"):
-        Diff.reconcile_one("develop", policy())
+def test_a_refused_ruleset_raises_rather_than_skipping_silently():
+    refusal = "forgejo does not support branch rules: no equivalent for merge_queue"
+    forge = RecordingForge(branch_rules=(None, ""), create_branch_rules=(False, refusal))
+    with pytest.raises(RuntimeError, match="does not support branch rules"):
+        Diff.reconcile_one("develop", policy(), forge=forge)
 
 
-def test_reconcile_covers_the_integration_and_release_branches(monkeypatch, tmp_path):
+def test_reconcile_covers_the_integration_and_release_branches(tmp_path):
     cfg = GhConfig(
         root=tmp_path,
         integration_branch="develop",
         release_branch="main",
         rulesets=RulesetsConfig(integration=policy(), release=policy(required_approvals=2)),
     )
-    seen = []
-
-    def record(branch, p, dry_run=False):
-        seen.append((branch, p, dry_run))
-        return {}
-
-    monkeypatch.setattr(Diff, "reconcile_one", record)
-    Diff.reconcile(cfg, dry_run=True)
-    assert seen == [
-        ("develop", cfg.rulesets.integration, True),
-        ("main", cfg.rulesets.release, True),
+    expected = {"develop": cfg.rulesets.integration, "main": cfg.rulesets.release}
+    forge = RecordingForge(
+        branch_rules=lambda name, branch: (
+            Diff.build_ruleset(branch, expected[branch]) | {"id": branch},
+            "",
+        )
+    )
+    outcomes = Diff.reconcile(cfg, dry_run=True, forge=forge)
+    assert [(o["changed"], o["applied"]) for o in outcomes] == [(False, False)] * 2
+    assert written(forge) == [
+        ("branch_rules", "vibey-gh: develop", "develop"),
+        ("branch_rules", "vibey-gh: main", "main"),
     ]
 
 
-def test_reconcile_is_a_noop_when_disabled(monkeypatch, tmp_path):
+def test_reconcile_is_a_noop_when_disabled(tmp_path):
     cfg = GhConfig(root=tmp_path, rulesets=RulesetsConfig(enabled=False))
-    monkeypatch.setattr(
-        Diff, "reconcile_one", lambda *a, **k: pytest.fail("disabled must reconcile nothing")
-    )
-    assert Diff.reconcile(cfg) == []
-
-
-def test_a_request_body_is_actually_sent(monkeypatch):
-    """`gh api` ignores stdin unless told to read it.
-
-    Every ruleset reconciliation failed in production with HTTP 422 "data cannot be null"
-    while the payload it had built was perfectly good — it simply never left the process.
-    """
-    import subprocess
-
-    captured: list = []
-
-    def run(command, **kwargs):
-        captured.append((command, kwargs.get("input")))
-        return subprocess.CompletedProcess(command, 0, "{}", "")
-
-    monkeypatch.setattr(subprocess, "run", run)
-    Diff._api("repos/o/r/rulesets", "--method", "POST", input_json={"name": "x"})
-    command, sent = captured[0]
-    assert "--input" in command and command[command.index("--input") + 1] == "-"
-    assert sent and '"name": "x"' in sent
-
-    # A read needs no body and must not claim to have one.
-    captured.clear()
-    Diff._api("repos/o/r/rulesets")
-    assert "--input" not in captured[0][0]
+    forge = RecordingForge()
+    assert Diff.reconcile(cfg, forge=forge) == []
+    assert forge.calls == []
 
 
 # ----------------------------------------------------------------- allowed merge methods
@@ -996,25 +970,26 @@ def test_a_ruleset_that_does_not_exist_yet_has_nothing_to_remove():
     assert result.changed and result.removed_rules == ()
 
 
-def test_reconcile_one_puts_a_payload_without_the_absent_rule(monkeypatch):
+def test_reconcile_one_puts_a_payload_without_the_absent_rule():
     desired = Diff.build_ruleset("develop", policy(absent_rules=("code_coverage",)))
     live = {
         **desired,
         "id": 9,
         "rules": [*desired["rules"], {"type": "code_coverage", "parameters": {}}],
     }
-    monkeypatch.setattr(Diff, "fetch_ruleset", lambda name: live)
-    updated = []
-    monkeypatch.setattr(Diff, "update_ruleset", lambda rid, payload: updated.append((rid, payload)))
-    outcome = Diff.reconcile_one("develop", policy(absent_rules=("code_coverage",)))
+    declared = policy(absent_rules=("code_coverage",))
+    forge = RecordingForge(branch_rules=(live, ""), update_branch_rules=(True, ""))
+    outcome = Diff.reconcile_one("develop", declared, forge=forge)
     assert outcome["changed"] and outcome["applied"]
     assert outcome["removed_rules"] == ["code_coverage"]
-    assert updated[0][0] == 9
-    assert all(rule["type"] != "code_coverage" for rule in updated[0][1]["rules"])
+    _, rules_id, payload = written(forge)[1]
+    assert rules_id == "9"
+    assert all(rule["type"] != "code_coverage" for rule in payload["rules"])
 
-    updated.clear()
-    dry = Diff.reconcile_one("develop", policy(absent_rules=("code_coverage",)), dry_run=True)
-    assert dry["changed"] and not dry["applied"] and updated == []
+    reading = RecordingForge(branch_rules=(live, ""))
+    dry = Diff.reconcile_one("develop", declared, dry_run=True, forge=reading)
+    assert dry["changed"] and not dry["applied"]
+    assert [call[0] for call in written(reading)] == ["branch_rules"]
 
 
 def test_ruleset_policy_honours_its_interface_for_absent_rules():

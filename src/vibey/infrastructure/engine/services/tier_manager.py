@@ -44,12 +44,14 @@ class TierManager(TierManagerInterface, LedgerTierManagerInterface):
         """Compress all but the newest ``standard_n`` events, then verify each copy.
 
         The current store port exposes one lossless compressed tier. ``mid_tier_n`` and
-        ``archival_enabled`` remain policy inputs for a future physical archival store;
+        ``archive_tier``/``archival_node`` remain policy inputs for a future physical archival store;
         no record is discarded merely because that store is not configured.
         """
         raw = sorted(self._store.raw_events(project_id), key=lambda event: event.seq)
-        keep_raw = max(config.standard_n, 0)
-        candidates = raw[:-keep_raw] if keep_raw else raw
+        # vibey#114: the newest record always stays raw (N > 0), even for a config
+        # object that says less, so a reconcile never empties the hot tier.
+        keep_raw = max(config.standard_n, 1)
+        candidates = raw[:-keep_raw]
         for event in candidates:
             record = self._encode(event)
             existing = self._store.compressed_record(project_id, event.seq)

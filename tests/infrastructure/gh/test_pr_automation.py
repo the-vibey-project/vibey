@@ -163,32 +163,34 @@ def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
     assert "__VIBEY_GH_" not in rendered_intake
 
 
-def test_installation_notices_report_missing_secrets(monkeypatch):
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *a, **k: subprocess.CompletedProcess([], 0, '[{"name":"ANTHROPIC_API_KEY"}]', ""),
-    )
-    notices = Action.installation_notices()
+def test_installation_notices_report_missing_secrets():
+    only_one = RecordingForge(secret_names=(frozenset({"ANTHROPIC_API_KEY"}), ""))
+    notices = Action.installation_notices(forge=only_one)
     assert any("AUTOMERGE_TOKEN" in item for item in notices)
     assert not any("ANTHROPIC_API_KEY" in item for item in notices)
-    monkeypatch.setattr(
-        subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, "not-json", "")
-    )
-    assert any("ANTHROPIC_API_KEY" in item for item in Action.installation_notices())
+    assert ("secret_names",) in only_one.calls
+    none_set = RecordingForge(secret_names=(frozenset(), ""))
+    assert any("ANTHROPIC_API_KEY" in item for item in Action.installation_notices(forge=none_set))
 
 
-def test_installation_notices_degrade_when_gh_is_not_installed(monkeypatch):
+def test_installation_notices_degrade_when_gh_is_not_installed():
     """`install` writes every file BEFORE it asks for notices, so a missing `gh` raising
     FileNotFoundError here turned a finished install into a traceback and exit 1."""
-
-    def missing(*args, **kwargs):
-        raise FileNotFoundError(2, "No such file or directory", "gh")
-
-    monkeypatch.setattr(subprocess, "run", missing)
-    notices = Action.installation_notices()
-    assert "gh not found; skipping secret/permission checks" in notices
+    missing = "the GitHub CLI (`gh`) is not installed"
+    notices = Action.installation_notices(forge=RecordingForge(secret_names=(frozenset(), missing)))
+    expected = f"could not list repository secrets ({missing}); skipping secret/permission checks"
+    assert expected in notices
     assert not any("configure repository secret" in item for item in notices)
+
+
+def test_installation_notices_list_secrets_with_todays_argv(tmp_path, fake_gh):
+    fake_gh.script({"secret list --json name": {"out": '[{"name":"ANTHROPIC_API_KEY"}]'}})
+    notices = Action.installation_notices(forge=GitHubForge(root=tmp_path))
+    assert "configure repository secret AUTOMERGE_TOKEN" in notices
+    assert "configure repository secret ANTHROPIC_API_KEY" not in notices
+    cwd = str(tmp_path.resolve())
+    expected = [{"argv": ["secret", "list", "--json", "name"], "cwd": cwd, "stdin": None}]
+    assert fake_gh.invocations() == expected
 
 
 def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
@@ -208,13 +210,17 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
     bin_dir.mkdir()
     (bin_dir / "git").symlink_to(git)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    (repo / ".vibey-gh.toml").write_text("[install]\nworkflows = []\n")
+    (repo / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n[install]\nworkflows = []\n')
     monkeypatch.chdir(repo)
     monkeypatch.setenv("PATH", str(bin_dir))
     assert shutil.which("gh") is None
     assert Cli.main(["install"]) == 0
     out = capsys.readouterr().out
-    assert "notice: gh not found; skipping secret/permission checks" in out
+    notice = (
+        "notice: could not list repository secrets (the GitHub CLI (`gh`) is not installed); "
+        "skipping secret/permission checks"
+    )
+    assert notice in out
     assert (repo / ".githooks").is_dir()
 
 
@@ -697,38 +703,79 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
         headRepositoryOwner={"login": "alice"},
         headRepository={"name": "fork"},
     )
-    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda n: fork)
+    url = "https://forge.example/alice/fork.git"
+
+    def forge_for(facts, created=(44, "")):
+        return RecordingForge(
+            change_request_with_thread=(facts, ""),
+            fork_clone_url=(url, ""),
+            create_change_request=created,
+            add_label=(True, ""),
+            comment_on_change_request=(True, ""),
+            close_change_request=(True, ""),
+        )
+
     calls = []
-
-    def success(args, **kwargs):
-        calls.append(args)
-        if args[:3] == ["gh", "pr", "create"]:
-            return completed(out="https://github.com/o/r/pull/44\n")
-        return completed()
-
-    monkeypatch.setattr(subprocess, "run", success)
-    result = PrAutomation.mirror_fork(12, cfg(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda args, **kwargs: calls.append(args) or completed())
+    forge = forge_for(fork)
+    result = PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge)
     assert result["replacement_pr"] == 44
-    assert any(command[:3] == ["gh", "pr", "close"] for command in calls)
-
-    monkeypatch.setattr(
-        PrAutomation, "fetch_pr", lambda n: pr(headRepositoryOwner={}, headRepository={})
+    assert ["git", "fetch", "--quiet", url, "abc"] in calls
+    assert all(command[0] == "git" for command in calls)
+    body = (
+        "Repository-owned repair continuation of #12 from @alice.\n\n"
+        "Original head: `abc`. The original contributor retains attribution; this branch "
+        "exists only because privileged automation cannot write to a contributor fork."
     )
-    with pytest.raises(RuntimeError, match="does not expose"):
-        PrAutomation.mirror_fork(12, cfg(tmp_path))
+    note = (
+        "Repairs continue in #44; closing this fork PR only after preserving its exact head "
+        "and attribution."
+    )
+    opened = (
+        "create_change_request",
+        ("base", "develop"),
+        ("body", body),
+        ("head", "vibey-gh/repair/pr-12-abc"),
+        ("title", "Repair #12: change"),
+    )
+    expected = [
+        ("fork_clone_url", "alice", "fork"),
+        opened,
+        ("add_label", 44, PrAutomation.EXTERNAL_REPAIR_LABEL),
+        ("comment_on_change_request", 12, note),
+        ("close_change_request", 12),
+    ]
+    skipped = {"repository_name", "change_request_with_thread"}
+    assert [call for call in forge.calls if call[0] not in skipped] == expected
 
-    monkeypatch.setattr(PrAutomation, "fetch_pr", lambda n: fork)
-    for failure, message in (("fetch", "fetch fork"), ("push", "publish"), ("create", "open")):
+    nameless = forge_for(pr(headRepositoryOwner={}, headRepository={}))
+    with pytest.raises(RuntimeError, match="does not expose"):
+        PrAutomation.mirror_fork(12, cfg(tmp_path), forge=nameless)
+
+    for failure, message, created in (
+        ("fetch", "fetch fork", (44, "")),
+        ("push", "publish", (44, "")),
+        ("create", "could not open replacement pull request: no", (None, "no")),
+    ):
 
         def fail(args, failure=failure, **kwargs):
-            joined = " ".join(args)
-            if failure in joined or (failure == "create" and args[:3] == ["gh", "pr", "create"]):
-                return completed(1, err="no")
-            return completed()
+            return completed(1, err="no") if failure in " ".join(args) else completed()
 
         monkeypatch.setattr(subprocess, "run", fail)
         with pytest.raises(RuntimeError, match=message):
-            PrAutomation.mirror_fork(12, cfg(tmp_path))
+            PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge_for(fork, created))
+
+
+def test_mirror_fork_asks_the_forge_for_the_clone_url_first(tmp_path):
+    fork = pr(headRepositoryOwner={"login": "alice"}, headRepository={"name": "fork"})
+    forge = RecordingForge(
+        change_request_with_thread=(fork, ""),
+        fork_clone_url=("", "the change request names no fork repository"),
+    )
+    with pytest.raises(RuntimeError) as raised:
+        PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge)
+    assert str(raised.value) == "the change request names no fork repository"
+    assert ("fork_clone_url", "alice", "fork") in forge.calls
 
 
 def _workflow(tmp_path: Path, filename: str, name: str, body: str) -> None:
