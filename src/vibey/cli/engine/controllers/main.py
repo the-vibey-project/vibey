@@ -5,6 +5,7 @@ import asyncio
 import functools
 import json
 import os
+import platform
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import sys
@@ -45,6 +46,7 @@ from vibey.application.engine.services.interfaces.visual_inventory_producer_inte
 )
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
+from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.cli.engine.controllers.interfaces.main_interface import MainInterface
@@ -151,9 +153,15 @@ from vibey.infrastructure.engine.services.engine_container_launcher import Engin
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
+    OllamaTransportInterface,
+)
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measuring_ollama_transport import (
+    MeasuringOllamaTransport,
+)
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
 from vibey.infrastructure.engine.services.postgres import Postgres
@@ -161,6 +169,7 @@ from vibey.infrastructure.engine.services.postgres_local_service import Postgres
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 from vibey.infrastructure.engine.services.vm_engine_launcher import VmEngineLauncher
 from vibey.infrastructure.engine.services.wire_log import WireLog
 from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
@@ -868,6 +877,18 @@ kept under this name for the same reason as `_database_security_section`."""
         return DeployConfig.from_mapping({"deploy": stored})
 
     @staticmethod
+    def _ollama_transport(resources: AppResources) -> OllamaTransportInterface:
+        """The local model's transport, measured (8.g) when there is a port to record to."""
+        if resources.measurements is None:
+            return UrllibOllamaTransport()
+        return MeasuringOllamaTransport(
+            UrllibOllamaTransport(),
+            measurements=resources.measurements,
+            clock=resources.clock,
+            instance=platform.node(),
+        )
+
+    @staticmethod
     def _resolve_provider(explicit: str | None) -> str:
         """The provider to run: the operator's explicit choice, else `claudeloop`.
 
@@ -952,7 +973,11 @@ kept under this name for the same reason as `_database_security_section`."""
                 # decomposer to choose -- `worker` does.
                 design_provider = GptossloopDesignProvider.from_environment(
                     os.environ,
-                    chat=OllamaChatClient.from_environment(os.environ, model=ollama_model),
+                    chat=OllamaChatClient.from_environment(
+                        os.environ,
+                        model=ollama_model,
+                        transport=Main._ollama_transport(resources),
+                    ),
                 )
             else:
                 raise UnknownProvider(Main._UNKNOWN_PROVIDER)
@@ -2967,7 +2992,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             GptossloopWorkPlanProducer,
                         )
 
-                        chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+                        chat = OllamaChatClient.from_environment(
+                            os.environ,
+                            model=ollama_model,
+                            transport=Main._ollama_transport(resources),
+                        )
                         design_provider = GptossloopDesignProvider.from_environment(
                             os.environ, chat=chat
                         )

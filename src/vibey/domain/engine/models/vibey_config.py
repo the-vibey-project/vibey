@@ -31,6 +31,7 @@ from vibey.domain.engine.models.visual_config import VisualConfig
 from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
 from vibey.domain.engine.services.features_config import FeaturesConfig
 from vibey.domain.engine.services.loop_services_config import LoopServicesConfig
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.media_config import MediaConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.publish_config import PublishConfig
@@ -72,3 +73,4 @@ class VibeyConfig:
     visual: VisualConfig = field(default_factory=VisualConfig)
     loop_services: LoopServicesConfig = field(default_factory=LoopServicesConfig)
     test_harness: TestHarnessConfig = field(default_factory=TestHarnessConfig)
+    measure: MeasureConfig = field(default_factory=MeasureConfig)
