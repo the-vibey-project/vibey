@@ -42,6 +42,7 @@ from tests.fakes.engines import (
 )
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_client import ScriptedHarnessClient
+from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.harness_fakes import (
@@ -332,6 +333,9 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
+)
+from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
+    HarnessCompositionInterface,
 )
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
@@ -1160,6 +1164,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=RecordingSupervisorSpawner,
         note="records each spawn and starts nothing",
     ),
+    FakeRegistration(
+        port=HarnessCompositionInterface,
+        build=InMemoryHarnessComposition,
+        note="the harness composition over the in-memory harness fakes",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1227,6 +1236,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     ReuseFastPathInterface,
     SupervisorSpawnerInterface,
     HarnessClientInterface,
+    HarnessCompositionInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
