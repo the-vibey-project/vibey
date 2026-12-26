@@ -32,7 +32,9 @@ class IdentityInterface(Protocol):
         ...
 
     @staticmethod
-    def credential_health(scopes: tuple[str, ...] = ...) -> dict[str, Any]:
+    def credential_health(
+        scopes: tuple[str, ...] = ..., credential_builder: Callable[[], Any] | None = None
+    ) -> dict[str, Any]:
         """Acquire a token, measure latency, return a health-check dict."""
         ...
 

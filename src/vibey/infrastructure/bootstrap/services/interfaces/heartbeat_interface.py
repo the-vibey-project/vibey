@@ -5,18 +5,19 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class HeartbeatInterface(Protocol):
     @staticmethod
-    def record_message_settled() -> None:
+    def record_message_settled(lock: AbstractContextManager[Any] | None = None) -> None:
         """Stamp the last-settled time. Best-effort, never raises."""
         ...
 
     @staticmethod
-    def record_consumer_iteration() -> None:
+    def record_consumer_iteration(lock: AbstractContextManager[Any] | None = None) -> None:
         """Stamp the last-iteration time. Best-effort, never raises."""
         ...
 
@@ -42,6 +43,7 @@ class HeartbeatInterface(Protocol):
         interval_seconds: float | None = ...,
         silence_threshold_seconds: float | None = ...,
         resilence_window_seconds: float | None = ...,
+        iteration_age: Callable[[], float | None] | None = None,
     ) -> threading.Thread:
         """Spawn a daemon thread that alerts when consumer iteration stalls."""
         ...

@@ -354,11 +354,6 @@
     "patch": 2,
     "mock": 9
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_observability_fill.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 10
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_pdf_telemetry_fill.py": {
     "setattr": 22,
     "patch": 2,

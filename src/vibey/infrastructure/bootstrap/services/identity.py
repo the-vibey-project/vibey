@@ -130,6 +130,7 @@ class Identity(IdentityInterface):
     @Decorators.traced(operation="identity.credential_health", alert_on_error="warn")
     def credential_health(
         scopes: tuple[str, ...] = ("https://management.azure.com/.default",),
+        credential_builder: Callable[[], Any] | None = None,
     ) -> dict[str, Any]:
         """Acquire a token, measure latency, return a health-check dict."""
         if Identity._mock_enabled():
@@ -137,7 +138,7 @@ class Identity(IdentityInterface):
 
         kind = Identity.credential_kind()
         try:
-            cred = Identity.build_credential()
+            cred = (credential_builder or Identity.build_credential)()
         except Exception as exc:  # noqa: BLE001
             return {"status": "error", "kind": kind.value, "message": str(exc)[:200]}
 

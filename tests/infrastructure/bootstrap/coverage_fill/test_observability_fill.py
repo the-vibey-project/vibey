@@ -12,7 +12,7 @@ import asyncio
 import logging
 import threading
 import time
-from unittest.mock import MagicMock
+from types import SimpleNamespace
 
 import pytest
 
@@ -58,12 +58,17 @@ def test_a_malformed_interval_falls_back_to_its_default(monkeypatch):
     assert Heartbeat._env_float("HEARTBEAT_INTERVAL_SECONDS", 300.0) == 300.0
 
 
-def test_recording_progress_survives_a_broken_state_lock(monkeypatch):
-    broken = MagicMock()
-    broken.__enter__ = MagicMock(side_effect=RuntimeError("lock is wedged"))
-    monkeypatch.setattr(Heartbeat, "_state_lock", broken)
-    Heartbeat.record_message_settled()  # must not raise
-    assert Heartbeat.record_consumer_iteration() is None  # must not raise
+class WedgedLock:
+    def __enter__(self) -> None:
+        raise RuntimeError("lock is wedged")
+
+    def __exit__(self, *exc_info: object) -> None:
+        return None
+
+
+def test_recording_progress_survives_a_broken_state_lock():
+    Heartbeat.record_message_settled(lock=WedgedLock())  # must not raise
+    assert Heartbeat.record_consumer_iteration(lock=WedgedLock()) is None  # must not raise
 
 
 def test_recording_an_iteration_logs_at_debug(caplog):
@@ -93,35 +98,42 @@ def test_a_heartbeat_tick_that_fails_alerts_and_keeps_ticking(caplog):
     assert not thread.is_alive()
 
 
-def test_a_heartbeat_tick_survives_alerting_that_is_also_broken(monkeypatch, caplog):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
+class UnprintableError(RuntimeError):
+    """An error the alert path cannot describe, so building the alert fails."""
+
+    def __str__(self) -> str:
+        raise RuntimeError("alerting is down")
+
+
+def test_a_heartbeat_tick_survives_alerting_that_is_also_broken(caplog):
     ticks = threading.Event()
 
     def broken_snapshot():
         ticks.set()
-        raise RuntimeError("latency store is unreadable")
+        raise UnprintableError
 
     stop = threading.Event()
     with caplog.at_level(logging.ERROR):
         thread = Heartbeat.start_heartbeat(stop, interval_seconds=0.05, snapshot_fn=broken_snapshot)
         assert ticks.wait(3.0)
         time.sleep(0.1)
+        assert thread.is_alive()
         stop.set()
         thread.join(timeout=2.0)
     assert not thread.is_alive()
 
 
-def test_a_silent_consumer_raises_the_watchdog(monkeypatch):
+def test_a_silent_consumer_raises_the_watchdog():
     sent: list[str] = []
     Dispatcher.register_dispatcher(lambda r, s, b: sent.append(s), ["ops@example.com"])
-    monkeypatch.setattr(Heartbeat, "_last_iteration_age_seconds", lambda: 9999.0)
-    monkeypatch.setattr(Heartbeat, "_last_watchdog_alert_at", 0.0, raising=False)
+    Heartbeat._last_watchdog_alert_at = 0.0
 
     stop = threading.Event()
     thread = Heartbeat.start_consumer_watchdog(
-        stop, interval_seconds=0.05, silence_threshold_seconds=1.0
+        stop,
+        interval_seconds=0.05,
+        silence_threshold_seconds=1.0,
+        iteration_age=lambda: 9999.0,
     )
     deadline = time.monotonic() + 3.0
     while Heartbeat._last_watchdog_alert_at == 0.0 and time.monotonic() < deadline:
@@ -133,17 +145,18 @@ def test_a_silent_consumer_raises_the_watchdog(monkeypatch):
     Heartbeat._last_watchdog_alert_at = 0.0
 
 
-def test_the_watchdog_survives_its_own_tick_failing(monkeypatch, caplog):
+def test_the_watchdog_survives_its_own_tick_failing(caplog):
     ticks = threading.Event()
 
     def broken_age():
         ticks.set()
         raise RuntimeError("clock is unreadable")
 
-    monkeypatch.setattr(Heartbeat, "_last_iteration_age_seconds", broken_age)
     stop = threading.Event()
     with caplog.at_level(logging.ERROR):
-        thread = Heartbeat.start_consumer_watchdog(stop, interval_seconds=0.05)
+        thread = Heartbeat.start_consumer_watchdog(
+            stop, interval_seconds=0.05, iteration_age=broken_age
+        )
         assert ticks.wait(3.0)
         time.sleep(0.1)
         stop.set()
@@ -174,24 +187,36 @@ def test_credential_health_short_circuits_in_mock_mode(monkeypatch):
     assert Identity.credential_health() == {"status": "ok", "mock": True}
 
 
+def unbuildable() -> None:
+    raise RuntimeError("no identity endpoint")
+
+
+class Credential:
+    """A credential that answers `get_token` with `answer`, or raises it."""
+
+    def __init__(self, answer: object) -> None:
+        self.answer = answer
+
+    def get_token(self, *scopes: str) -> object:
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
 def test_credential_health_reports_a_credential_that_cannot_be_built(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    monkeypatch.setattr(
-        Identity, "build_credential", MagicMock(side_effect=RuntimeError("no identity endpoint"))
-    )
-    result = Identity.credential_health()
+    result = Identity.credential_health(credential_builder=unbuildable)
     assert result["status"] == "error"
     assert "no identity endpoint" in result["message"]
 
 
 def test_credential_health_reports_latency_on_a_successful_token(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    token = MagicMock(expires_on=1_800_000_000)
-    monkeypatch.setattr(
-        Identity, "build_credential", lambda: MagicMock(get_token=MagicMock(return_value=token))
-    )
+    credential = Credential(SimpleNamespace(expires_on=1_800_000_000))
 
-    result = Identity.credential_health(("https://vault.azure.net/.default",))
+    result = Identity.credential_health(
+        ("https://vault.azure.net/.default",), credential_builder=lambda: credential
+    )
     assert result["status"] == "ok"
     assert isinstance(result["latency_ms"], int)
     assert result["expires_on"] == 1_800_000_000
@@ -200,11 +225,9 @@ def test_credential_health_reports_latency_on_a_successful_token(monkeypatch):
 
 def test_credential_health_reports_a_token_request_that_fails(monkeypatch):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    credential = MagicMock()
-    credential.get_token.side_effect = RuntimeError("AADSTS700016")
-    monkeypatch.setattr(Identity, "build_credential", lambda: credential)
+    credential = Credential(RuntimeError("AADSTS700016"))
 
-    result = Identity.credential_health()
+    result = Identity.credential_health(credential_builder=lambda: credential)
     assert result["status"] == "error"
     assert Counters.counter_snapshot()["identity.token_failed"] == 1
 
@@ -246,21 +269,17 @@ def test_masking_a_signature_it_cannot_bind_yields_nothing():
     assert Decorators._mask_args_for_log(takes_one, (1, 2, 3), {}, ()) == {}
 
 
-def test_the_error_alert_never_breaks_the_raising_path(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
+def test_the_error_alert_never_breaks_the_raising_path():
+    # "loud" is no severity, so building the alert fails inside the decorator.
     assert (
-        Decorators._maybe_alert_error("op", ValueError("x"), "error", logging.getLogger(__name__))
+        Decorators._maybe_alert_error("op", ValueError("x"), "loud", logging.getLogger(__name__))
         is None
     )
 
 
-def test_the_slow_alert_never_breaks_the_calling_path(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    assert Decorators._slow_alert("op", 9.0, 1.0) is None
+def test_the_slow_alert_never_breaks_the_calling_path():
+    # An elapsed time that is no number cannot be formatted into the alert.
+    assert Decorators._slow_alert("op", "nine", 1.0) is None  # type: ignore[arg-type]
 
 
 async def test_an_async_call_is_traced_at_debug_with_masked_arguments(caplog):
@@ -289,25 +308,16 @@ async def test_an_async_failure_is_recorded_alerted_and_re_raised(caplog):
     assert any("svc.explode" in r.getMessage() for r in caplog.records)
 
 
-async def test_a_slow_async_call_raises_the_slow_alert():
-    from vibey.infrastructure.bootstrap.services.decorators import Decorators
-
-    fired: list[tuple] = []
-
+async def test_a_slow_async_call_raises_the_slow_alert(caplog):
     @Decorators.traced(operation="svc.slow", slow_threshold_seconds=0.001)
     async def slow() -> int:
         await asyncio.sleep(0.02)
         return 1
 
-    from vibey.infrastructure.bootstrap.services.decorators import Decorators
-
-    original = Decorators._slow_alert
-    Decorators._slow_alert = lambda *a: fired.append(a)
-    try:
+    with caplog.at_level(logging.WARNING):
         assert await slow() == 1
-    finally:
-        Decorators._slow_alert = original
-    assert fired and fired[0][0] == "svc.slow"
+    assert Counters.counter_snapshot()["alerts.warn"] == 1
+    assert "svc.slow slow" in caplog.text
 
 
 def test_a_slow_sync_call_logs_its_result_when_asked(caplog):
