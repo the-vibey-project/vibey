@@ -8,6 +8,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
+from vibey.domain.engine.models.correlation_id import CorrelationId
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.phase import Phase
@@ -223,3 +224,21 @@ class InMemoryTelemetryMetrics:
 
     def _record(self, method: str, **arguments: object) -> None:
         self.records.append((method, arguments))
+
+
+class RecordingLogScope:
+    """Implements `LogCorrelationScopeInterface`: the ids it was given, and whether one
+    is bound now."""
+
+    def __init__(self) -> None:
+        self.bound_ids: list[str] = []
+        self.active = False
+
+    @contextmanager
+    def bound(self, correlation_id: CorrelationId) -> Iterator[str]:
+        self.bound_ids.append(str(correlation_id.value))
+        self.active = True
+        try:
+            yield str(correlation_id.value)
+        finally:
+            self.active = False
