@@ -43,6 +43,7 @@ from tests.fakes.engines import (
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
+from tests.fakes.k8s import InMemoryAppsApi
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import (
     InMemoryLedgerSearch,
@@ -364,6 +365,7 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -1026,9 +1028,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(port=AppsApiInterface, build=InMemoryAppsApi),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AppsApiInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,

@@ -35,18 +35,23 @@ class HandlersInterface(Protocol):
 
     @staticmethod
     async def on_create(
-        spec: Mapping[str, Any], name: str | None, patch: Any, **_: Any
+        spec: Mapping[str, Any], name: str | None, patch: Any, memo: Any = ..., **_: Any
     ) -> None: ...
 
     @staticmethod
     async def reconcile(
-        spec: Mapping[str, Any], status: Mapping[str, Any], name: str | None, patch: Any, **_: Any
+        spec: Mapping[str, Any],
+        status: Mapping[str, Any],
+        name: str | None,
+        patch: Any,
+        memo: Any = ...,
+        **_: Any,
     ) -> None:
         """Level-triggered: recompute from observed state every interval rather than reacting to events, so a missed event or a restarted operator changes nothing about the outcome."""
         ...
 
     @staticmethod
-    def run(*, namespace: str | None = ...) -> None:
+    def run(*, namespace: str | None = ..., runner: Callable[..., None] | None = ...) -> None:
         """Block running the kopf event loop. Separated so the handlers above stay importable and testable without starting an operator."""
         ...
 
@@ -70,12 +75,22 @@ class HandlersInterface(Protocol):
 
     @staticmethod
     async def on_surface_create(
-        spec: Mapping[str, Any], name: str | None, namespace: str | None, patch: Any, **_: Any
+        spec: Mapping[str, Any],
+        name: str | None,
+        namespace: str | None,
+        patch: Any,
+        memo: Any = ...,
+        **_: Any,
     ) -> None: ...
 
     @staticmethod
     async def reconcile_surface_cron(
-        spec: Mapping[str, Any], name: str | None, namespace: str | None, patch: Any, **_: Any
+        spec: Mapping[str, Any],
+        name: str | None,
+        namespace: str | None,
+        patch: Any,
+        memo: Any = ...,
+        **_: Any,
     ) -> None:
         """Level-triggered like the project reconcile: recompute from observed Deployment state every interval, so a missed event changes nothing."""
         ...

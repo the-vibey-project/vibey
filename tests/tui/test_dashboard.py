@@ -5,8 +5,10 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.app import InMemoryApp
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.domain.engine.models.circuit_state import CircuitState
+from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -146,34 +148,14 @@ async def test_dashboard_app_renders_state() -> None:
         assert "#10" in str(ledger_panel.render())
 
 
-@pytest.mark.integration
 @pytest.mark.asyncio
-async def test_fetch_dashboard_state_from_db(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import os
-
-    import asyncpg
-
+async def test_fetch_dashboard_state_from_db(tmp_path: Path) -> None:
     from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
-    from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
     from vibey.domain.engine.services.job import Job
     from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
     from vibey.tui.engine.controllers.dashboard import Dashboard
 
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-
-    await conn.close()
-
-    async with BootstrapSupport.build_app() as resources:
+    async with InMemoryApp().open_app() as resources:
         project = await resources.projects.create(
             "tui-test-proj",
             tmp_path,
@@ -184,7 +166,7 @@ async def test_fetch_dashboard_state_from_db(
         await health_repo.upsert(
             EngineHealthRecord(
                 project_id=project.project_id,
-                engine_id="claudeloop",
+                engine_id=EngineId.CLAUDELOOP,
                 installed=True,
                 version="1.0.0",
                 conformance_ok=True,
