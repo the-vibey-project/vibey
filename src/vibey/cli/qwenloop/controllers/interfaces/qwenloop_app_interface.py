@@ -10,7 +10,7 @@ from typing import Any, Protocol, runtime_checkable
 @runtime_checkable
 class QwenloopAppInterface(Protocol):
     @staticmethod
-    def root(version: bool = ...) -> None: ...
+    def root(ctx: Any, version: bool = ...) -> None: ...
 
     @staticmethod
     def run(
@@ -104,11 +104,11 @@ class QwenloopAppInterface(Protocol):
     def tool_deny(name: str) -> None: ...
 
     @staticmethod
-    def main() -> None:
+    def main(args: list[str] | None = None) -> None:
         """`qwenloop`: this runner on a Qwen model (ADR-0064)."""
         ...
 
     @staticmethod
-    def gptoss_main() -> None:
+    def gptoss_main(args: list[str] | None = None) -> None:
         """`gptossloop`: this runner on GPT-OSS, the sovereign default engine (ADR-0064)."""
         ...

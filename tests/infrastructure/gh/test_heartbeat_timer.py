@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.heartbeat_plan import (
     HeartbeatPlan,
@@ -864,6 +866,12 @@ def _fake_python(tmp_path: Path, *, knows_push_scope: bool = True) -> Path:
     return python
 
 
+def _nowhere_is_temporary(roots=()) -> CliServices:
+    """A heartbeat timer whose temporary directories are `roots`, not this machine's."""
+    timer = StandIn.over(HeartbeatTimer, temp_roots=lambda: roots)
+    return CliServices(heartbeat_timer=timer)
+
+
 def _toml_repo(tmp_path: Path, monkeypatch, *, knows_push_scope: bool = True) -> Path:
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
@@ -877,7 +885,6 @@ def _toml_repo(tmp_path: Path, monkeypatch, *, knows_push_scope: bool = True) ->
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.chdir(repo)
-    monkeypatch.setattr(HeartbeatTimer, "temp_roots", staticmethod(lambda: ()))
     return home
 
 
@@ -887,7 +894,7 @@ def test_cli_heartbeat_install_writes_and_prints_the_next_commands(tmp_path, mon
     from vibey.cli.gh.services.cli import Cli
 
     home = _toml_repo(tmp_path, monkeypatch)
-    assert Cli.main(["heartbeat", "install"]) == 0
+    assert Cli.main(["heartbeat", "install"], services=_nowhere_is_temporary()) == 0
     out = capsys.readouterr().out
     plist = home / "Library/LaunchAgents" / f"{LABEL}.plist"
     assert f"wrote {plist}" in out and plist.is_file()
@@ -900,7 +907,7 @@ def test_cli_heartbeat_install_refuses_a_gate_that_refuses(tmp_path, monkeypatch
     from vibey.cli.gh.services.cli import Cli
 
     home = _toml_repo(tmp_path, monkeypatch, knows_push_scope=False)
-    assert Cli.main(["heartbeat", "install"]) == 1
+    assert Cli.main(["heartbeat", "install"], services=_nowhere_is_temporary()) == 1
     out = capsys.readouterr().out
     assert "refused: the clone's own pre-push gate did not let a synthetic heartbeat" in out
     assert "invalid choice" in out
@@ -911,8 +918,8 @@ def test_cli_heartbeat_refuses_what_it_cannot_render(tmp_path, monkeypatch, caps
     from vibey.cli.gh.services.cli import Cli
 
     _toml_repo(tmp_path, monkeypatch)
-    monkeypatch.setattr(HeartbeatTimer, "temp_roots", staticmethod(lambda: (tmp_path,)))
-    assert Cli.main(["heartbeat", "install"]) == 1
+    services = _nowhere_is_temporary((tmp_path,))
+    assert Cli.main(["heartbeat", "install"], services=services) == 1
     assert "which a reboot empties" in capsys.readouterr().err
 
 
@@ -925,10 +932,11 @@ def test_cli_heartbeat_status_and_uninstall_go_through_the_service_seam(
 
     home = _toml_repo(tmp_path, monkeypatch)
     service = _Service()
-    install = argparse.Namespace(action="install", load=True, apply=False)
+    services = _nowhere_is_temporary()
+    install = argparse.Namespace(action="install", load=True, apply=False, services=services)
     assert Cli._heartbeat(install, service=service) == 0
     assert f"loaded {LABEL}: a beat every 7m" in capsys.readouterr().out
-    status = argparse.Namespace(action="status", load=False, apply=False)
+    status = argparse.Namespace(action="status", load=False, apply=False, services=services)
     assert Cli._heartbeat(status, service=service) == 1  # no beat recorded yet
     assert "last beat: none recorded" in capsys.readouterr().out
     record = home / "Library/Logs" / f"{LABEL}.last.json"
@@ -936,10 +944,10 @@ def test_cli_heartbeat_status_and_uninstall_go_through_the_service_seam(
     assert Cli._heartbeat(status, service=service) == 0
     refused = _Service({"bootstrap": (5, "denied")})
     assert Cli._heartbeat(install, service=refused) == 1
-    dry = argparse.Namespace(action="uninstall", load=False, apply=False)
+    dry = argparse.Namespace(action="uninstall", load=False, apply=False, services=services)
     assert Cli._heartbeat(dry, service=service) == 0
     assert "dry run: nothing was changed" in capsys.readouterr().out
-    applied = argparse.Namespace(action="uninstall", load=False, apply=True)
+    applied = argparse.Namespace(action="uninstall", load=False, apply=True, services=services)
     assert Cli._heartbeat(applied, service=service) == 0
     assert not (home / "Library/LaunchAgents" / f"{LABEL}.plist").exists()
     assert not (home / ".local/share/vibey-runner/heartbeat-r").exists()

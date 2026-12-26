@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-import vibey.infrastructure.gh.services.slot_commands as slot_commands
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.host_sample import HostSample
 from vibey.infrastructure.gh.models.local_models_config import LocalModelsConfig
@@ -466,8 +466,8 @@ def test_the_cli_dispatches_to_the_slot_commands(
             seen.append(args.slots_action)
             return 0
 
-    monkeypatch.setattr(slot_commands, "SlotCommands", Recorder)
-    assert Cli.main(["slots", "allowed", "--json"]) == 0
+    services = CliServices(slot_commands=Recorder)
+    assert Cli.main(["slots", "allowed", "--json"], services=services) == 0
     assert seen[0][1]["fallback_model"] == "gpt-oss:20b" and seen[1] == "allowed"
 
 

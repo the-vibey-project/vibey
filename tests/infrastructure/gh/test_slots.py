@@ -260,7 +260,7 @@ def test_every_class_honours_its_declared_seam(tmp_path: Path) -> None:
     assert isinstance(SlotGate(SlotVerdict(SlotBounds()), max_age_days=1), SlotGateInterface)
 
 
-def test_run_returns_stdout_or_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_returns_stdout_or_nothing() -> None:
     assert Slots._run(["echo", "hello"]).strip() == "hello"
     assert Slots._run(["false"]) == ""
     assert Slots._run(["/nonexistent/binary-for-this-test"]) == ""
@@ -268,8 +268,7 @@ def test_run_returns_stdout_or_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     def slow(*args: Any, **kwargs: Any) -> Any:
         raise subprocess.TimeoutExpired("x", 1)
 
-    monkeypatch.setattr(subprocess, "run", slow)
-    assert Slots._run(["anything"]) == ""
+    assert Slots._run(["anything"], process=slow) == ""
 
 
 # ---------------------------------------------------------------------------------------
