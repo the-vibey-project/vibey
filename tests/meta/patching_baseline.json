@@ -964,11 +964,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_rulesets.py": {
-    "setattr": 24,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_skip_markers.py": {
     "setattr": 1,
     "patch": 0,
