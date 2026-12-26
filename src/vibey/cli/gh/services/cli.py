@@ -1931,9 +1931,10 @@ class Cli(CliInterface):
                         print(document, end="")
             elif args.action == "reply":
                 body = Cli._read_text(args.body)
-                if not Conversation.reply(args.subject, body, cfg):
-                    raise RuntimeError("could not post the reply")
-                print(f"vibey-gh: replied on #{args.subject}")
+                comment_id, problem = Conversation.reply(args.subject, body, cfg)
+                if problem:
+                    raise RuntimeError(f"could not post the reply: {problem}")
+                print(f"vibey-gh: replied on #{args.subject} (comment {comment_id})")
             else:  # record-response
                 state = Conversation.record(args.subject, Cli._read_json(args.input))
                 print(json.dumps(asdict(state), sort_keys=True))

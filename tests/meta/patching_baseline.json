@@ -780,7 +780,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_conversation.py": {
-    "setattr": 5,
+    "setattr": 3,
     "patch": 0,
     "mock": 0
   },

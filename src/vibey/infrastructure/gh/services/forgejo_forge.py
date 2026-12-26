@@ -598,6 +598,16 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         path = f"repos/{self._repository()}/issues/{number}/comments"
         return self._sent(path, "POST", {"body": body})
 
+    def create_issue_comment(self, number: int, body: str) -> tuple[str, str]:
+        path = f"repos/{self._repository()}/issues/{number}/comments"
+        payload = json.dumps({"body": body})
+        value, problem = self.transport.survey([path, "POST", payload], cwd=self.root)
+        if problem:
+            return "", problem
+        if not isinstance(value, dict) or not value.get("id"):
+            return "", "Forgejo did not return the new comment's id"
+        return str(value["id"]), ""
+
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         comment_id = str(comment.get("id") or "")
         if not comment_id.isdigit():

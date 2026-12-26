@@ -12,17 +12,21 @@ from __future__ import annotations
 
 import json
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RoutedTransport
 from vibey.infrastructure.gh.models.conversation_config import ConversationConfig
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
+from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 
 def cfg(tmp_path: Path, **talk) -> GhConfig:
@@ -596,7 +600,7 @@ def test_recording_counts_the_interaction_and_remembers_the_comment():
     assert [h["kind"] for h in second.history] == ["response", "response"]
 
 
-def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
+def test_record_uses_the_issue_endpoints(monkeypatch, tmp_path):
     monkeypatch.setenv("GH_REPO", "o/r")
     monkeypatch.setattr(Conversation, "fetch_subject", lambda n: subject())
     saved: list = []
@@ -604,12 +608,56 @@ def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
     state = Conversation.record(7, {"comment_id": 42, "summary": "done"})
     assert state.interactions == 1 and saved
 
-    calls: list = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is True
-    assert calls[0][:3] == ["gh", "issue", "comment"]
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed(1))
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is False
+
+LABEL = "> Machine reply from vibey (automated, not a person)."
+
+
+def forgejo(tmp_path: Path, answer: tuple) -> tuple[ForgejoForge, RoutedTransport]:
+    transport = RoutedTransport({"repos/o/r/issues/7/comments POST": answer})
+    return ForgejoForge(root=tmp_path, repository="o/r", transport=transport), transport
+
+
+def test_a_reply_on_a_forgejo_issue_is_labelled_json_and_returns_its_id(tmp_path):
+    forge, transport = forgejo(tmp_path, ({"id": 91}, ""))
+    assert Conversation.reply(7, "@vibey hello", cfg(tmp_path), forge=forge) == ("91", "")
+    path, method, payload = transport.calls[0]
+    assert (path, method) == ("repos/o/r/issues/7/comments", "POST")
+    assert json.loads(payload) == {"body": f"{LABEL}\n\n@vibey hello"}
+
+
+def test_the_machine_label_is_configurable(tmp_path):
+    forge, transport = forgejo(tmp_path, ({"id": 1}, ""))
+    Conversation.reply(7, "hi", cfg(tmp_path, machine_label="> bot speaking"), forge=forge)
+    assert json.loads(transport.calls[0][2]) == {"body": "> bot speaking\n\nhi"}
+
+
+def test_a_reply_the_forge_refuses_is_reported(tmp_path):
+    forge, _ = forgejo(tmp_path, ([], "boom"))
+    assert Conversation.reply(7, "hi", cfg(tmp_path), forge=forge) == ("", "boom")
+
+
+def test_a_reply_without_a_forge_goes_to_the_configured_platform(
+    scripted_gh, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("GH_REPO", "o/r")
+    post = f"api repos/o/r/issues/7/comments --method POST --raw-field body={LABEL}\n\nhi"
+    answer(scripted_gh, {post: {"out": '{"id": 55}'}})
+    declared = replace(cfg(tmp_path), platform=PlatformConfig(kind="github"))
+    assert Conversation.reply(7, "hi", declared) == ("55", "")
+
+
+@pytest.mark.parametrize("label", ["", "  ", "two\nlines"])
+def test_a_machine_label_is_one_visible_line(label):
+    with pytest.raises(ValueError, match="conversation.machine_label"):
+        ConversationConfig(machine_label=label)
+
+
+def test_the_machine_label_is_read_from_the_config_file(tmp_path, monkeypatch):
+    (tmp_path / ".vibey-gh.toml").write_text(
+        '[conversation]\nmachine_label = "> robot"\n', encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    assert InfrastructureGhConfig.load_config(tmp_path).conversation.machine_label == "> robot"
 
 
 def test_fetch_subject_reads_one_thread(monkeypatch):

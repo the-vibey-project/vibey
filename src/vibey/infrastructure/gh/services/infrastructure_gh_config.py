@@ -958,6 +958,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
                 legacy_triggers=tuple(
                     talking.get("legacy_triggers", ConversationConfig().legacy_triggers)
                 ),
+                machine_label=talking.get("machine_label", ConversationConfig().machine_label),
                 model=talking.get("model", "claude-sonnet-5"),
                 max_interactions=talking.get("max_interactions", 10),
                 respond_to_untrusted=talking.get("respond_to_untrusted", False),
