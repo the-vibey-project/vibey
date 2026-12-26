@@ -16,7 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 from vibey.infrastructure.gh.services.promote import Promote
 from vibey.infrastructure.gh.services.promotion import Promotion
 from vibey.infrastructure.gh.services.promotion_pull_request import PromotionPullRequest
@@ -58,6 +60,7 @@ def cfg_for(root: Path) -> GhConfig:
         code_paths=("src/",),
         integration_branch="develop",
         release_branch="main",
+        platform=PlatformConfig(kind="github"),
     )
 
 
@@ -677,3 +680,103 @@ def test_a_changed_version_with_no_stated_reason_still_says_it_changed(tmp_path)
 def test_the_version_a_pull_request_was_opened_at(tmp_path, title, body, expected):
     seam = PromotionPullRequest(cfg_for(tmp_path))
     assert seam.recorded_version(title, body) == expected
+
+
+# ── the forge adapter (#340) ───────────────────────────────────────────────
+
+
+def neutral(**over) -> RecordingForge:
+    answers = {
+        "open_change_request_between": (None, ""),
+        "create_change_request": (7, ""),
+        "wait_for_checks": (True, ""),
+        "merge_change_request": (True, ""),
+    }
+    return RecordingForge(**{**answers, **over})
+
+
+def test_a_promotion_speaks_only_neutral_verbs(project):
+    advance_develop(project)
+    forge = neutral()
+
+    result = Promote.promote(cfg_for(project), wait=True, forge=forge)
+
+    assert result.merged is True and result.pull_request == 7
+    assert [c[0] for c in forge.calls] == [
+        "open_change_request_between",
+        "create_change_request",
+        "wait_for_checks",
+        "merge_change_request",
+    ]
+    assert forge.calls[0][1:] == (("base", "main"), ("head", "develop"))
+    assert forge.calls[2] == (
+        "wait_for_checks",
+        7,
+        ("interval_seconds", 30),
+        ("timeout_seconds", 1800),
+    )
+    assert forge.calls[3] == ("merge_change_request", 7, ("method", "rebase"))
+
+
+def test_a_dry_run_asks_the_forge_nothing(project):
+    advance_develop(project)
+    forge = neutral()
+
+    Promote.promote(cfg_for(project), dry_run=True, forge=forge)
+
+    assert forge.calls == []
+
+
+def test_read_and_write_raise_the_forges_problem_verbatim(tmp_path):
+    forge = RecordingForge(
+        change_request_text=(None, "forge said no"),
+        update_change_request=(False, "forge said no again"),
+    )
+    pull_request = PromotionPullRequest(cfg_for(tmp_path), forge)
+
+    with pytest.raises(RuntimeError, match="^forge said no$"):
+        pull_request.read(7)
+    with pytest.raises(RuntimeError, match="^forge said no again$"):
+        pull_request.write(7, "t", "b")
+
+
+@pytest.mark.parametrize("admin_fallback", [False, True])
+def test_a_refused_merge_bypasses_the_rules_only_when_asked(project, admin_fallback):
+    advance_develop(project)
+    forge = neutral(merge_change_request=(False, "review\nrequired"))
+
+    result = Promote.promote(
+        cfg_for(project), wait=True, admin_fallback=admin_fallback, forge=forge
+    )
+
+    merges = [c[2:] for c in forge.calls if c[0] == "merge_change_request"]
+    plain = (("method", "rebase"),)
+    assert merges == [plain, (("bypass_rules", True), *plain)][: 2 if admin_fallback else 1]
+    assert result.merged is False and result.bypassed is admin_fallback
+    assert "#7 needs a human merge: review required" in result.notes
+
+
+def test_a_refusal_with_no_words_is_still_named(project):
+    forge = RecordingForge(merge_change_request=(False, ""))
+
+    assert Promote.merge(cfg_for(project), 7, forge=forge)[2] == "the forge refused the merge"
+
+
+@pytest.mark.parametrize(
+    ("problem", "note"),
+    [
+        (
+            "checks did not settle",
+            "checks did not pass on #7; leaving it open — checks did not settle",
+        ),
+        ("", "checks did not pass on #7; leaving it open"),
+    ],
+)
+def test_checks_that_do_not_pass_say_why_and_merge_nothing(project, problem, note):
+    advance_develop(project)
+    forge = neutral(wait_for_checks=(False, problem))
+
+    result = Promote.promote(cfg_for(project), wait=True, forge=forge)
+
+    assert note in result.notes
+    assert not [c for c in forge.calls if c[0] == "merge_change_request"]

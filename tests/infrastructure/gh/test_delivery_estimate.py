@@ -75,6 +75,7 @@ def _full_usage() -> BillingUsage:
         tool_invocations=4,
         file_edits=2,
         artifacts_produced=1,
+        generation_seconds=30.0,
     )
 
 
@@ -219,6 +220,7 @@ def test_forecast_unknown_data_is_visible_and_zero_remaining_is_complete() -> No
         "tool_invocations": 0,
         "file_edits": 0,
         "artifacts_produced": 0,
+        "generation_seconds": 0,
     }
 
 
@@ -267,6 +269,7 @@ def test_forecast_grades_prior_per_unit_predictions_and_counts_ungraded() -> Non
         "tool_invocations",
         "file_edits",
         "artifacts_produced",
+        "generation_seconds",
     }
 
 
@@ -366,3 +369,17 @@ def test_prior_record_shape_and_missing_dimension_paths_are_explicit() -> None:
     )
     assert forecast.track_record.time.ungraded == 1
     assert forecast.track_record.dollars.ungraded == 1
+
+
+def test_the_forecast_plans_generation_seconds_as_a_fraction() -> None:
+    forecast = DeliveryEstimator().calculate(
+        _history(),
+        BillingUsage(generation_seconds=3.0),
+        state=StateVector.unknown(),
+        recorded_at="now",
+        source_fingerprint="gen",
+    )
+
+    planned = forecast.billing.planned_low.generation_seconds
+    assert planned == pytest.approx(3.0 / 18 * 4)
+    assert isinstance(planned, float)
