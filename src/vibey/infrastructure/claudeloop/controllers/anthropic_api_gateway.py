@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,17 @@ from vibey.infrastructure.claudeloop.controllers.scalar_param import ScalarParam
 
 class AnthropicApiGateway(AnthropicApiGatewayInterface):
     """Concrete ``ApiGateway`` adapter for the generated REST surface."""
+
+    def __init__(
+        self,
+        *,
+        client_factory: Callable[[str], Any] = Providers.build_client,
+        resolver: Callable[[DiscoveredMethod], Any] = DiscoveredMethod.resolve_callable,
+        payload_loader: Callable[..., dict[str, Any]] = JsonIo.load_json_payload,
+    ) -> None:
+        self._client_factory = client_factory
+        self._resolver = resolver
+        self._payload_loader = payload_loader
 
     @staticmethod
     def _serialize(value: Any) -> Any:
@@ -86,9 +98,9 @@ class AnthropicApiGateway(AnthropicApiGatewayInterface):
             msg = f"method {method.path!r} is not available for provider {provider!r}"
             raise ValueError(msg)
 
-        client = Providers.build_client(provider)
-        payload = JsonIo.load_json_payload(inline=json_body, json_file=json_file)
-        fn = DiscoveredMethod.resolve_callable(method)
+        client = self._client_factory(provider)
+        payload = self._payload_loader(inline=json_body, json_file=json_file)
+        fn = self._resolver(method)
         signature = inspect.signature(fn)
         kwargs = ScalarParam.build_call_kwargs(
             signature,

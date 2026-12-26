@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 
@@ -14,4 +15,4 @@ class ManPageInterface(Protocol):
         ...
 
     @staticmethod
-    def write_man_page() -> None: ...
+    def write_man_page(render: Callable[[], str] | None = ...) -> None: ...
