@@ -45,7 +45,6 @@ from tests.application.replay.harness import (
 )
 from tests.application.test_deploy_design_and_acceptance import _valid_spec
 from tests.application.test_deploy_execute_handler import _sample_spec as _execute_spec
-from tests.application.test_deploy_review_routing import FakeAzureClient as RouteAzure
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
 from tests.application.test_design_synthesis_handler import spec as _synthesized_spec
 from tests.application.test_review_demo_handler import (
@@ -502,7 +501,7 @@ def _deploy_route(action: str) -> Callable[[Path], ReplayRig]:
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_REVIEW)
         projects = CasProjects(project_id, Phase.DEPLOY_REVIEW)
-        azure = RouteAzure()
+        azure = FaultyCloudClient()
         spec = _route_spec()
         consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
         cleanups = CallBatches(

@@ -1,24 +1,24 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from tests.application.fakes import FakeJobRepository
+from tests.fakes.design import InMemoryDesignSpecRepository
 from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
-from vibey.application.engine.services.interfaces.design_spec_reader_interface import (
-    DesignSpecReaderInterface,
-)
-from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
-from vibey.application.engine.services.interfaces.review_artifact_writer_interface import (
-    ReviewArtifactWriterInterface,
-)
 from vibey.application.engine.services.review_demo_handler import ReviewDemoHandler
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.available import Available
@@ -180,7 +180,7 @@ async def test_engine_selector_skips_unrecognized_engines_and_circuits() -> None
 
 
 @pytest.mark.asyncio
-async def test_review_demo_handler_skips_uninterpretable_events() -> None:
+async def test_review_demo_handler_skips_uninterpretable_events(tmp_path: Path) -> None:
     from vibey.application.engine.models.success import Success
 
     spec = DesignSpec(
@@ -200,130 +200,123 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
         walking_skeleton="walking skeleton",
     )
 
-    class FakeSpecRepo(DesignSpecReaderInterface):
-        async def load(self, project_id: UUID, cycle: int) -> DesignSpec | None:
-            return spec
-
-    class FakeReviewLedger(PhaseLedgerInterface):
-        def __init__(self) -> None:
-            self.appended: list[tuple[UUID, int, UUID, EventKind, dict[str, object]]] = []
-
-        async def append_event(self, project_id, cycle, job_id, kind, payload) -> None:
-            self.appended.append((project_id, cycle, job_id, kind, dict(payload)))
-
-        async def all_for_project(self, project_id: UUID):
-            return [
-                # Uninterpretable event
-                LedgerEvent(
-                    event_id=uuid4(),
-                    project_id=project_id,
-                    cycle=1,
-                    phase=UnrecognizedPhase("future-phase"),
-                    seq=1,
-                    kind=EventKind.FINDING_RAISED,
-                    engine_id=None,
-                    job_id=uuid4(),
-                    causation_id=None,
-                    correlation_id=uuid4(),
-                    provenance=Provenance.AGENT,
-                    produced_at=NOW,
-                    payload={"finding_id": "f1", "text": "future finding"},
-                    digest="d1",
-                ),
-                # Interpretable event but empty finding_id
-                LedgerEvent(
-                    event_id=uuid4(),
-                    project_id=project_id,
-                    cycle=1,
-                    phase=Phase.REVIEW,
-                    seq=2,
-                    kind=EventKind.QUESTION_ASKED,
-                    engine_id=None,
-                    job_id=uuid4(),
-                    causation_id=None,
-                    correlation_id=uuid4(),
-                    provenance=Provenance.AGENT,
-                    produced_at=NOW,
-                    payload={},
-                    digest="d2",
-                ),
-                # Automated finding raised and resolved
-                LedgerEvent(
-                    event_id=uuid4(),
-                    project_id=project_id,
-                    cycle=1,
-                    phase=Phase.REVIEW,
-                    seq=3,
-                    kind=EventKind.FINDING_RAISED,
-                    engine_id=None,
-                    job_id=uuid4(),
-                    causation_id=None,
-                    correlation_id=uuid4(),
-                    provenance=Provenance.AGENT,
-                    produced_at=NOW,
-                    payload={"finding_id": "f2", "automated": True},
-                    digest="d3",
-                ),
-                LedgerEvent(
-                    event_id=uuid4(),
-                    project_id=project_id,
-                    cycle=1,
-                    phase=Phase.REVIEW,
-                    seq=4,
-                    kind=EventKind.FINDING_RESOLVED,
-                    engine_id=None,
-                    job_id=uuid4(),
-                    causation_id=None,
-                    correlation_id=uuid4(),
-                    provenance=Provenance.AGENT,
-                    produced_at=NOW,
-                    payload={"finding_id": "f2"},
-                    digest="d4",
-                ),
-                # Automated finding raised but NOT resolved (will be superseded)
-                LedgerEvent(
-                    event_id=uuid4(),
-                    project_id=project_id,
-                    cycle=1,
-                    phase=Phase.REVIEW,
-                    seq=5,
-                    kind=EventKind.FINDING_RAISED,
-                    engine_id=None,
-                    job_id=uuid4(),
-                    causation_id=None,
-                    correlation_id=uuid4(),
-                    provenance=Provenance.AGENT,
-                    produced_at=NOW,
-                    payload={"finding_id": "f3", "automated": True},
-                    digest="d5",
-                ),
-            ]
-
-    class FakeArtifacts(ReviewArtifactWriterInterface):
-        def __init__(self):
-            self.written = {}
-
-        async def write_review_artifacts(self, project_id, cycle, artifacts, *, executable=()):
-            self.written.update(artifacts)
-            return {}
-
-    class FakeReviewer:
-        async def run_automated_reviews(self, project_id, cycle):
-            return ()
-
-    ledger = FakeReviewLedger()
+    job_project = uuid4()
+    specs = InMemoryDesignSpecRepository()
+    await specs.save(job_project, 1, spec)
+    projects = InMemoryProjectRepository(
+        stored=(
+            ProjectRecord(
+                project_id=job_project,
+                name="test",
+                repo_path=tmp_path,
+                phase=Phase.REVIEW,
+                cycle=1,
+                max_cycles=3,
+                config={},
+                created_at=NOW,
+                updated_at=NOW,
+            ),
+        )
+    )
+    events = [
+        # Uninterpretable event
+        LedgerEvent(
+            event_id=uuid4(),
+            project_id=job_project,
+            cycle=1,
+            phase=UnrecognizedPhase("future-phase"),
+            seq=1,
+            kind=EventKind.FINDING_RAISED,
+            engine_id=None,
+            job_id=uuid4(),
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.AGENT,
+            produced_at=NOW,
+            payload={"finding_id": "f1", "text": "future finding"},
+            digest="d1",
+        ),
+        # Interpretable event but empty finding_id
+        LedgerEvent(
+            event_id=uuid4(),
+            project_id=job_project,
+            cycle=1,
+            phase=Phase.REVIEW,
+            seq=2,
+            kind=EventKind.QUESTION_ASKED,
+            engine_id=None,
+            job_id=uuid4(),
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.AGENT,
+            produced_at=NOW,
+            payload={},
+            digest="d2",
+        ),
+        # Automated finding raised and resolved
+        LedgerEvent(
+            event_id=uuid4(),
+            project_id=job_project,
+            cycle=1,
+            phase=Phase.REVIEW,
+            seq=3,
+            kind=EventKind.FINDING_RAISED,
+            engine_id=None,
+            job_id=uuid4(),
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.AGENT,
+            produced_at=NOW,
+            payload={"finding_id": "f2", "automated": True},
+            digest="d3",
+        ),
+        LedgerEvent(
+            event_id=uuid4(),
+            project_id=job_project,
+            cycle=1,
+            phase=Phase.REVIEW,
+            seq=4,
+            kind=EventKind.FINDING_RESOLVED,
+            engine_id=None,
+            job_id=uuid4(),
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.AGENT,
+            produced_at=NOW,
+            payload={"finding_id": "f2"},
+            digest="d4",
+        ),
+        # Automated finding raised but NOT resolved (will be superseded)
+        LedgerEvent(
+            event_id=uuid4(),
+            project_id=job_project,
+            cycle=1,
+            phase=Phase.REVIEW,
+            seq=5,
+            kind=EventKind.FINDING_RAISED,
+            engine_id=None,
+            job_id=uuid4(),
+            causation_id=None,
+            correlation_id=uuid4(),
+            provenance=Provenance.AGENT,
+            produced_at=NOW,
+            payload={"finding_id": "f3", "automated": True},
+            digest="d5",
+        ),
+    ]
+    ledger = InMemoryLedgerRepository((job_project,), stored=events)
     handler = ReviewDemoHandler(
-        specs=FakeSpecRepo(),
-        ledger=ledger,
-        artifacts=FakeArtifacts(),
+        specs=specs,
+        ledger=LedgerViews.review(ledger),
+        artifacts=InMemoryReviewArtifactWriter(projects),
         jobs=FakeJobRepository(),
         clock=FixedClock(),
-        automated_reviewer=FakeReviewer(),  # type: ignore[arg-type]
+        automated_reviewer=ScriptedAutomatedReviewRunner(),
     )
 
     job = JobRecord(
         id=uuid4(),
-        project_id=uuid4(),
+        project_id=job_project,
         cycle=1,
         phase=Phase.REVIEW,
         kind="review.demo",
@@ -346,50 +339,24 @@ async def test_review_demo_handler_skips_uninterpretable_events() -> None:
     outcome = await handler.handle(job)
     assert isinstance(outcome, Success)
     assert any(
-        item[3] is EventKind.FINDING_RESOLVED and item[4]["finding_id"] == "f3"
-        for item in ledger.appended
+        event.kind is EventKind.FINDING_RESOLVED and event.payload["finding_id"] == "f3"
+        for event in ledger.events[len(events) :]
     )
 
 
 @pytest.mark.asyncio
 async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() -> None:
-    from pathlib import Path
-
-    from vibey.application.engine.contracts.project_record import ProjectRecord
     from vibey.application.engine.services.project_kickoff import ProjectKickoff
     from vibey.domain.engine.models.unknown_project import UnknownProject
     from vibey.domain.engine.models.wrong_phase import WrongPhase
 
-    class FakeProjectStore:
-        def __init__(self) -> None:
-            self.projects: dict[UUID, ProjectRecord] = {}
-
-        async def get(self, project_id: UUID) -> ProjectRecord | None:
-            return self.projects.get(project_id)
-
-        async def transition(self, project_id: UUID, expected: Phase, to: Phase) -> ProjectRecord:
-            proj = self.projects[project_id]
-            updated = ProjectRecord(
-                project_id=proj.project_id,
-                name=proj.name,
-                repo_path=proj.repo_path,
-                phase=to,
-                cycle=proj.cycle,
-                max_cycles=proj.max_cycles,
-                config=proj.config,
-                created_at=proj.created_at,
-                updated_at=proj.updated_at,
-            )
-            self.projects[project_id] = updated
-            return updated
-
-    store = FakeProjectStore()
+    store = InMemoryProjectRepository()
     jobs = FakeJobRepository()
     pid = uuid4()
 
     # 1. Unknown project
     with pytest.raises(UnknownProject):
-        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)
 
     # 2. Project in INTAKE transitions to DESIGN
     proj = ProjectRecord(
@@ -403,30 +370,33 @@ async def test_enqueue_design_interview_transitions_and_rejects_wrong_phase() ->
         created_at=NOW,
         updated_at=NOW,
     )
-    store.projects[pid] = proj
+    store.write(proj)
     job_id = await ProjectKickoff.enqueue_design_interview(
         projects=store, jobs=jobs, project_id=pid
-    )  # type: ignore[arg-type]
+    )
     assert job_id is not None
-    assert store.projects[pid].phase == Phase.DESIGN
+    moved = await store.get(pid)
+    assert moved is not None and moved.phase == Phase.DESIGN
 
     # 3. Project already in DESIGN
     job_id2 = await ProjectKickoff.enqueue_design_interview(
         projects=store, jobs=jobs, project_id=pid
-    )  # type: ignore[arg-type]
+    )
     assert job_id2 is not None
 
     # 4. Project in unrecognized phase raises WrongPhase
-    store.projects[pid] = ProjectRecord(
-        project_id=pid,
-        name="test",
-        repo_path=Path("/tmp"),
-        phase=UnrecognizedPhase("future-phase"),
-        cycle=1,
-        max_cycles=3,
-        config={},
-        created_at=NOW,
-        updated_at=NOW,
+    store.write(
+        ProjectRecord(
+            project_id=pid,
+            name="test",
+            repo_path=Path("/tmp"),
+            phase=UnrecognizedPhase("future-phase"),
+            cycle=1,
+            max_cycles=3,
+            config={},
+            created_at=NOW,
+            updated_at=NOW,
+        )
     )
     with pytest.raises(WrongPhase):
-        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)  # type: ignore[arg-type]
+        await ProjectKickoff.enqueue_design_interview(projects=store, jobs=jobs, project_id=pid)
