@@ -18,6 +18,10 @@ from tests.fakes.process import ScriptedCommandExecutor
 from vibey.application.engine.models.scope_provider_mismatch_error import (
     ScopeProviderMismatchError,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
+from vibey.domain.engine.models.change_action import ChangeAction
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
@@ -430,3 +434,109 @@ async def test_az_preflight_is_ready_only_when_the_account_shows(
 
     assert await AzCliClientAdapter(executor=executor).preflight() is ready
     assert executor.calls == [("az", "account", "show", "-o", "none")]
+
+
+# --- preview_plan (#509) ---
+
+_EXISTS = ("az", "group", "exists")
+_WHAT_IF = ("az", "deployment", "group", "what-if")
+
+
+class _ReadingExecutor(ScriptedCommandExecutor):
+    """Reads the template file a what-if names, before the adapter deletes it."""
+
+    def __init__(self, responses: dict[tuple[str, ...], CommandResult]) -> None:
+        super().__init__(responses)
+        self.templates: list[tuple[Path, dict[str, object]]] = []
+
+    async def execute(self, argv: tuple[str, ...]) -> CommandResult:
+        if "--template-file" in argv:
+            path = Path(argv[argv.index("--template-file") + 1])
+            self.templates.append((path, json.loads(path.read_text())))
+        return await super().execute(argv)
+
+
+def _existing_group(what_if: CommandResult) -> _ReadingExecutor:
+    return _ReadingExecutor({_EXISTS: CommandResult(0, "true", ""), _WHAT_IF: what_if})
+
+
+def test_the_adapter_declares_the_preview_port() -> None:
+    assert isinstance(AzCliClientAdapter(), CloudPlanPreviewPortInterface)
+
+
+async def test_preview_of_a_missing_group_creates_every_rendered_resource() -> None:
+    executor = ScriptedCommandExecutor({_EXISTS: CommandResult(0, "false", "")})
+
+    changes = await AzCliClientAdapter(executor=executor).preview_plan(_spec())
+
+    assert [change.action for change in changes] == [ChangeAction.CREATE, ChangeAction.CREATE]
+    assert [change.resource_type for change in changes] == ["Microsoft.App", "Microsoft.App"]
+    assert changes[0].resource_id.endswith("/Microsoft.App/managedEnvironments/vibey-spec-az-1-env")
+    assert changes[1].resource_id.endswith("/Microsoft.App/containerApps/vibey-spec-az-1")
+    assert executor.calls == [
+        (*_EXISTS, "--name", "rg-vibey-dev", "--subscription", "sub-456", "-o", "json")
+    ]
+
+
+async def test_preview_runs_what_if_on_an_existing_group() -> None:
+    prefix = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.App"
+    payload = {
+        "status": "Succeeded",
+        "changes": [
+            {"resourceId": f"{prefix}/containerApps/a", "changeType": "Modify"},
+            {"resourceId": f"{prefix}/managedEnvironments/e", "changeType": "NoChange"},
+            {"resourceId": f"{prefix}/containerApps/old", "changeType": "Delete"},
+        ],
+    }
+    executor = _existing_group(CommandResult(0, json.dumps(payload), ""))
+
+    changes = await AzCliClientAdapter(executor=executor).preview_plan(_spec())
+
+    assert [change.action for change in changes] == [
+        ChangeAction.MODIFY,
+        ChangeAction.NO_CHANGE,
+        ChangeAction.DELETE,
+    ]
+    what_if = executor.calls[1]
+    assert what_if[:4] == _WHAT_IF
+    assert "--no-pretty-print" in what_if
+    [(path, template)] = executor.templates
+    assert template["contentVersion"] == "1.0.0.0"
+    assert path.name.startswith("vibey-arm-") and not path.exists()
+
+
+async def test_preview_tolerates_a_non_object_what_if() -> None:
+    executor = _existing_group(CommandResult(0, "[]", ""))
+
+    assert await AzCliClientAdapter(executor=executor).preview_plan(_spec()) == ()
+
+
+async def test_preview_surfaces_az_failures_and_still_deletes_the_template() -> None:
+    executor = _existing_group(CommandResult(1, "", "AuthorizationFailed"))
+
+    with pytest.raises(AzCliError, match="AuthorizationFailed"):
+        await AzCliClientAdapter(executor=executor).preview_plan(_spec())
+
+    [(path, _template)] = executor.templates
+    assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    ("spec", "error"),
+    [
+        (
+            replace(_spec(), target_scope=replace(_spec().target_scope, provider="openstack")),
+            ScopeProviderMismatchError,
+        ),
+        (_spec(service_type="vm"), UnsupportedTopology),
+    ],
+)
+async def test_preview_refuses_before_any_command(
+    spec: DeploymentSpec, error: type[Exception]
+) -> None:
+    executor = ScriptedCommandExecutor()
+
+    with pytest.raises(error):
+        await AzCliClientAdapter(executor=executor).preview_plan(spec)
+
+    assert executor.calls == []

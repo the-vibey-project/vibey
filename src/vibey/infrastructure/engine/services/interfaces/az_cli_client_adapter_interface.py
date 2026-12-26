@@ -5,6 +5,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
+
 if TYPE_CHECKING:
     from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
     from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
@@ -15,7 +19,7 @@ if TYPE_CHECKING:
 
 
 @runtime_checkable
-class AzCliClientAdapterInterface(Protocol):
+class AzCliClientAdapterInterface(CloudPlanPreviewPortInterface, Protocol):
     @property
     def executor(self) -> CommandExecutorInterface:
         """What every `az` call goes through."""
