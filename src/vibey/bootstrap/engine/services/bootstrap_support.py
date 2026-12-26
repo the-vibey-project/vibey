@@ -863,6 +863,7 @@ limit, not a policy limit -- about 1.4 million years."""
             health=resources.engine_health_service,
             adapters=adapters,
             jobs=resources.jobs,
+            ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
             clock=clock,
             owner=owner,
             allow_list=allow_list,

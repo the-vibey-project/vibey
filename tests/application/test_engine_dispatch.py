@@ -19,6 +19,7 @@ from tests.application.test_engine_selector import (
     FakeRotationCursorRepository,
     _healthy_record,
 )
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
@@ -36,10 +37,12 @@ from vibey.domain.engine.models.dispatch_load import DispatchLoad
 from vibey.domain.engine.models.dispatch_mode import DispatchMode
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_requirement import JobRequirement
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.local_session import LocalSession
 from vibey.domain.engine.models.mode_source import ModeSource
+from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.slot_held import SlotHeld
 from vibey.domain.engine.models.slot_hold import SlotHold
 from vibey.domain.engine.models.slot_occupancy import SlotOccupancy
@@ -48,6 +51,7 @@ from vibey.domain.engine.services.engine_dispatch import EngineDispatch
 from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
 from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
 from vibey.domain.engine.services.overflow_grounds import OverflowGrounds
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -453,7 +457,9 @@ class _Dispatch:
 
 
 async def _provider(
-    policy: EngineDispatchPolicy, store: FakeDispatchStore
+    policy: EngineDispatchPolicy,
+    store: FakeDispatchStore,
+    ledger: InMemoryLedgerRepository | None = None,
 ) -> tuple[SelectingEngineProvider, dict[EngineId, _Adapter], JobRecord, FakeJobRepository]:
     selector, _, project_id = await _selector(LOCAL, PAID)
     adapters = {LOCAL: _Adapter(LOCAL), PAID: _Adapter(PAID)}
@@ -464,6 +470,7 @@ async def _provider(
         health=selector._health_service,  # type: ignore[arg-type]
         adapters=adapters,
         jobs=jobs,
+        ledger=PostgresReviewLedger(ledger or InMemoryLedgerRepository(None), phase=Phase.BUILD),
         clock=FixedClock(),
         owner="w1",
         local_engines=(LOCAL,),
@@ -525,3 +532,27 @@ async def test_a_refused_reservation_defers_and_assigns_nothing() -> None:
 def test_the_shared_judge_is_the_services_default() -> None:
     service = _service(FakeDispatchStore())
     assert service._judge is EngineDispatch.dispatch_measurement_judge()
+
+
+async def test_a_hybrid_selection_ledgers_the_dispatchers_candidates() -> None:
+    store = FakeDispatchStore()
+    ledger = InMemoryLedgerRepository(None)
+    provider, adapters, job, _ = await _provider(_hybrid_policy(), store, ledger)
+
+    assert await provider.select_for(job) is adapters[LOCAL]
+
+    (event,) = [e for e in ledger.events if e.kind is EventKind.ENGINE_SELECTED]
+    assert event.payload["winner"] == LOCAL.value
+    assert [c["engine_id"] for c in event.payload["candidates"]] == [LOCAL.value]
+
+
+async def test_a_held_slot_ledgers_no_engine_selection() -> None:
+    store = FakeDispatchStore()
+    store.taken = {LOCAL: 1}
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, job, _ = await _provider(_hybrid_policy(), store, ledger)
+
+    with pytest.raises(CapacityDeferred):
+        await provider.select_for(job)
+
+    assert not [e for e in ledger.events if e.kind is EventKind.ENGINE_SELECTED]
