@@ -389,3 +389,47 @@ def test_valkey_serves_the_redis_protocol_on_both_oses():
         assert recipe.probe.argv == ("valkey-cli", "ping")
         assert recipe.package.names == ("valkey",)
     assert "8.b" in spec.note
+
+
+def test_openstack_cli_is_opt_in_in_the_cloud_group() -> None:
+    catalog = LocalStackCatalogue()
+    spec = catalog.get("openstack-cli")
+    assert (spec.group, spec.default, spec.requires) == ("cloud", False, ())
+    for host in (HostOs.ARCH, HostOs.MACOS):
+        assert "openstack-cli" not in [e.key for e in catalog.resolve(host)]
+        for extra in (("cloud",), ("openstack-cli",)):
+            assert "openstack-cli" in [e.key for e in catalog.resolve(host, extra=extra)]
+
+
+def test_openstack_cli_brings_the_heat_plugin_on_both_oses() -> None:
+    spec = LocalStackCatalogue().get("openstack-cli")
+    arch = spec.recipe(HostOs.ARCH)
+    macos = spec.recipe(HostOs.MACOS)
+    assert arch is not None and macos is not None
+    assert arch.package == PackageSpec(
+        PackageSource.PACMAN, ("python-openstackclient", "python-heatclient"), ()
+    )
+    assert macos.package == PackageSpec(
+        PackageSource.BREW_FORMULA, ("openstackclient",), ("openstack",)
+    )
+    for recipe in (arch, macos):
+        assert (recipe.service, recipe.probe, recipe.post_install, recipe.hint) == (
+            None,
+            None,
+            (),
+            "",
+        )
+
+
+def test_openstack_cli_note_records_dated_package_evidence() -> None:
+    note = LocalStackCatalogue().get("openstack-cli").note
+    for words in ("python-openstackclient", "python-heatclient", "openstack stack", "2026-12-26"):
+        assert words in note
+
+
+def test_the_azure_cli_is_not_a_catalogue_entry() -> None:
+    for entry in LocalStack.catalogue_entries():
+        assert entry.key not in ("azure-cli", "az")
+        for host in (HostOs.ARCH, HostOs.MACOS):
+            recipe = entry.recipe(host)
+            assert recipe is None or "azure-cli" not in recipe.package.names

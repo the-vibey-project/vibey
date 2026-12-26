@@ -289,3 +289,43 @@ def test_ready_docker_is_left_alone() -> None:
     report = _docker(executor, HostOs.ARCH).install()
     assert (report.state, report.changed) == (DependencyState.READY, False)
     assert executor.calls == [("sudo", "docker", "info")]
+
+
+def _openstack(executor: FakeCommandExecutor, host: HostOs) -> CataloguePackageInstaller:
+    linux = host is HostOs.ARCH
+    packages = HostPackageRunner(
+        executor,
+        platform="linux" if linux else "darwin",
+        os_release="ID=arch\n" if linux else "",
+        effective_uid=1000,
+        user="alice",
+    )
+    clock = FakeTime()
+    services = HostServiceRunner(packages, executor, sleep=clock.sleep, monotonic=clock.monotonic)
+    spec = LocalStackCatalogue().get("openstack-cli")
+    return CataloguePackageInstaller(spec, host, packages, services)
+
+
+def test_openstack_cli_on_arch_installs_the_client_and_the_heat_plugin() -> None:
+    executor = FakeCommandExecutor(on_path=("pacman", "sudo"), responses={("pacman", "-Q"): _NO})
+    report = _openstack(executor, HostOs.ARCH).install()
+    assert (report.state, report.changed) == (DependencyState.READY, True)
+    assert (
+        "sudo",
+        "pacman",
+        "-S",
+        "--needed",
+        "--noconfirm",
+        "python-openstackclient",
+        "python-heatclient",
+    ) in executor.calls
+    assert not [c for c in executor.calls if c[0] in ("curl", "wget", "sh", "bash", "zsh")]
+
+
+def test_openstack_cli_on_macos_installs_the_formula() -> None:
+    executor = FakeCommandExecutor(
+        on_path=("brew",), responses={("brew", "list", "--formula"): _NO}
+    )
+    report = _openstack(executor, HostOs.MACOS).install()
+    assert report.state == DependencyState.READY
+    assert ("brew", "install", "openstackclient") in executor.calls
