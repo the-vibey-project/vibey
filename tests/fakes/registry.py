@@ -49,6 +49,7 @@ from tests.fakes.harness_fakes import (
     InMemoryCoverageDataKeeper,
     InMemoryMachineLock,
     InMemoryTestRunStore,
+    RecordingSupervisorSpawner,
     ScriptedCoverageGates,
     ScriptedEnvironmentProbe,
     ScriptedTestRunExecutor,
@@ -1154,6 +1155,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=ScriptedHarnessClient,
         note="scripted answers, recorded calls, failure on cue",
     ),
+    FakeRegistration(
+        port=SupervisorSpawnerInterface,
+        build=RecordingSupervisorSpawner,
+        note="records each spawn and starts nothing",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1383,7 +1389,6 @@ EXEMPT: Mapping[str, ExemptReason] = {
 }
 
 PENDING: Mapping[str, str] = {
-    "driver.SupervisorSpawnerInterface": "fakes-test-harness",
     "claudeloop.AgentGatewayInterface": "fakes-tenant-claude-1",
     "claudeloop.AuditLogInterface": "fakes-tenant-claude-1",
     "claudeloop.CapacityProbeInterface": "fakes-tenant-claude-1",

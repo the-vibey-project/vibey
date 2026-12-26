@@ -11,7 +11,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from tests.fakes import harness_client as client_fake
-from tests.fakes import harness_requests
+from tests.fakes import harness_fakes, harness_requests
 from vibey.domain.engine.models import answer_status, test_outcome
 from vibey.domain.engine.models import test_run_result as result_model
 from vibey.domain.engine.services import test_harness_codec, test_run_record_codec
@@ -296,3 +296,72 @@ def test_classes_satisfy_their_interfaces(tmp_path: Path) -> None:
     assert isinstance(
         client_fake.ScriptedHarnessClient(), harness_client_interface.HarnessClientInterface
     )
+
+
+class MemoryRig:
+    """The same client over the registered fakes: no file, flock or child process."""
+
+    def __init__(self, *, answer: bool = True, fast: result_model.TestRunResult | None = None):
+        self.cwd = Path("/work")
+        self.settings = dataclasses.replace(
+            test_harness_settings.TestHarnessSettings.from_sources(
+                None,
+                {"HOME": "/memory", "VIBEY_HARNESS_STATE_DIR": "/memory/state"},
+                hostname="h",
+            ),
+            wait_seconds=0,
+        )
+        self.store = harness_fakes.InMemoryTestRunStore()
+        self.builder = harness_requests.FixedRequestBuilder()
+        answers = {} if fast is None else {(str(self.cwd), ("-q",)): fast}
+        self.spawner = harness_fakes.RecordingSupervisorSpawner(
+            on_spawn=self._answer if answer else None
+        )
+        self.lock = harness_fakes.InMemoryMachineLock()
+        self.client = local_harness_client.LocalHarnessClient(
+            settings=self.settings,
+            store=self.store,
+            builder=self.builder,
+            fast_path=harness_requests.ScriptedFastPath(answers),
+            spawner=self.spawner,
+            lock=self.lock,
+            environ={"PATH": "/bin"},
+        )
+
+    def _answer(self, request_file: Path) -> None:
+        request = self.store.take_request(request_file)
+        self.store.put_answer(dataclasses.replace(passed(), request_id=request.request_id))
+
+    async def request(self) -> result_model.TestRunResult:
+        return await self.client.request(
+            cwd=self.cwd, argv=("-q",), gates=(), fresh=False, environ={}
+        )
+
+
+async def test_memory_fast_path_answer_spawns_nothing() -> None:
+    rig = MemoryRig(fast=passed())
+    assert (await rig.request()).output_tail == "ok"
+    assert rig.spawner.calls == []
+
+
+async def test_memory_request_spawns_once_and_returns_the_answer() -> None:
+    rig = MemoryRig()
+    result = await rig.request()
+    request = rig.builder.built[0]
+    assert result.request_id == request.request_id
+    (call,) = rig.spawner.calls
+    assert call.env == {"PATH": "/bin"}
+    assert call.cwd == rig.settings.state_dir
+    assert call.log_path == rig.store.supervisor_log_path(request.request_id)
+
+
+async def test_memory_still_running_names_the_holder() -> None:
+    rig = MemoryRig(answer=False)
+    rig.lock.seize({"pid": 7, "since": "then"})
+    result = await rig.request()
+    assert result.status is answer_status.AnswerStatus.STILL_RUNNING
+    assert result.detail == f"{STILL_GOING} (the machine's test lock is held by pid 7 since then)"
+
+
+async def test_memory_still_running_without_a_holder() -> None:
+    assert (await MemoryRig(answer=False).request()).detail == STILL_GOING

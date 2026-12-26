@@ -5,7 +5,7 @@
 rules, refusing like it to rewrite a terminal attempt. The others
 implement `MachineLockInterface`, `WorkingTreeDigestInterface`,
 `TestHarnessRunExecutorInterface`, `CoverageGatesInterface`, `CoverageDataKeeperInterface`,
-`EnvironmentProbeInterface` and `AtomicFileInterface`."""
+`EnvironmentProbeInterface`, `AtomicFileInterface` and `SupervisorSpawnerInterface`."""
 
 import asyncio
 import dataclasses
@@ -396,3 +396,43 @@ class InMemoryAtomicFile:
 
     def write(self, path: Path, data: bytes) -> None:
         self.written[path] = data
+
+
+@dataclasses.dataclass(frozen=True)
+class SpawnCall:
+    argv: tuple[str, ...]
+    env: dict[str, str]
+    cwd: Path
+    log_path: Path
+
+
+class RecordingSupervisorSpawner:
+    """Starts nothing. `on_spawn` stands in for the supervisor, given the request file."""
+
+    def __init__(
+        self,
+        *,
+        argv_prefix: tuple[str, ...] = ("supervisor",),
+        on_spawn: Callable[[Path], None] | None = None,
+    ) -> None:
+        self._argv_prefix = argv_prefix
+        self._on_spawn = on_spawn
+        self._pids = itertools.count(4000)
+        self.calls: list[SpawnCall] = []
+
+    async def spawn(
+        self,
+        *,
+        request_file: Path,
+        config_path: Path | None,
+        log_path: Path,
+        env: Mapping[str, str],
+        cwd: Path,
+    ) -> int:
+        argv = (*self._argv_prefix, str(request_file))
+        if config_path is not None:
+            argv = (*argv, "--config", str(config_path))
+        self.calls.append(SpawnCall(argv, dict(env), cwd, log_path))
+        if self._on_spawn is not None:
+            self._on_spawn(request_file)
+        return next(self._pids)
