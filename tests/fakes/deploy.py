@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Fakes for the deployment stage set's ports."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
@@ -10,6 +11,10 @@ from vibey.application.engine.models.deploy_step import DeployStep
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
+from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
@@ -57,6 +62,12 @@ class FaultyCloudClient:
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
         await self._inner.delete_resource(scope, resource_id, consent)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
+        self._run(DeployStep.PLAN)
+        if not isinstance(self._inner, CloudPlanPreviewPortInterface):
+            raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
+        return await self._inner.preview_plan(spec)
 
     def _run(self, step: DeployStep) -> None:
         self.steps_run.append(step)

@@ -8,6 +8,8 @@ from vibey.application.engine.models.azure_discovery_result import AzureDiscover
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
 from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
+from vibey.domain.engine.models.change_action import ChangeAction
+from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
@@ -29,7 +31,9 @@ class InMemoryAzureClientAdapter(InMemoryAzureClientAdapterInterface):
             subscription_id=scope.subscription_id,
             resource_group=scope.resource_group,
             location=scope.region,
-            existing_resources=(),
+            existing_resources=tuple(
+                {"resource_id": key, **value} for key, value in sorted(self.resources.items())
+            ),
             policies=(),
         )
 
@@ -66,6 +70,15 @@ class InMemoryAzureClientAdapter(InMemoryAzureClientAdapterInterface):
     ) -> None:
         self._verify_consent(consent, scope.digest())
         self.resources.pop(resource_id, None)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> tuple[NormalizedResourceChange, ...]:
+        """Read-only: what execute_plan would change. Never mutates; needs no consent."""
+        action = ChangeAction.MODIFY if spec.spec_id in self.resources else ChangeAction.CREATE
+        return (
+            NormalizedResourceChange(
+                resource_id=spec.spec_id, resource_type="vibey/deployment", action=action
+            ),
+        )
 
     def _verify_consent(self, consent: DeploymentConsent, expected_digest: str) -> None:
         if not consent.explicit_mutation_authorized:
