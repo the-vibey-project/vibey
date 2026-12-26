@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Per-job selection inputs, the selecting provider, and outcome recording."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -39,14 +40,19 @@ from vibey.application.engine.services.interfaces.spend_metering_ledger_interfac
 from vibey.application.engine.services.rotation_recording_handler import RotationRecordingHandler
 from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
 from vibey.application.engine.services.spend_metering_ledger import SpendMeteringLedger
+from vibey.domain.engine.models.candidate import Candidate
 from vibey.domain.engine.models.credits_exhausted import CreditsExhausted
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.engine_capacity import EngineCapacity
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.job_requirement import JobRequirement
+from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.window_exhausted import WindowExhausted
 from vibey.domain.engine.services.phase_spend import PhaseSpend
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -295,9 +301,14 @@ class _StandbyAdapter(_Adapter):
         return PreflightResult(installed=True, version="0.1.0", auth_ok=True)
 
 
+def _ledger(repository: InMemoryLedgerRepository | None = None) -> PostgresReviewLedger:
+    return PostgresReviewLedger(repository or InMemoryLedgerRepository(None), phase=Phase.BUILD)
+
+
 async def _provider(
     engines: list[EngineId],
     *,
+    repository: InMemoryLedgerRepository | None = None,
     adapters: dict[EngineId, _Adapter] | None = None,
     allow_list: frozenset[EngineId] | None = None,
     metrics: TelemetryMetrics | None = None,
@@ -320,6 +331,7 @@ async def _provider(
         if adapters is not None
         else {engine_id: _Adapter(engine_id) for engine_id in engines},
         jobs=jobs,
+        ledger=_ledger(repository),
         clock=FixedClock(),
         owner="w1",
         allow_list=allow_list,
@@ -431,6 +443,7 @@ async def test_selected_engine_without_a_configured_adapter_defers() -> None:
         health=health,
         adapters={EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP)},
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=FixedClock(),
         owner="w1",
     )
@@ -489,6 +502,7 @@ def _local_provider(
         health=health,
         adapters=adapters,
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=FixedClock(),
         owner="w1",
         allow_list=allow_list,
@@ -888,6 +902,7 @@ async def _failover_provider(
         health=health,
         adapters={engine_id: _Adapter(engine_id) for engine_id in (pool or engines)},
         jobs=jobs,
+        ledger=_ledger(),
         clock=FixedClock(),
         owner="w1",
         failover=guard,
@@ -1483,6 +1498,7 @@ async def _paid_provider(
         health=health,
         adapters=adapters,
         jobs=FakeJobRepository(),
+        ledger=_ledger(),
         clock=_WallClock(),
         owner="w1",
         local_engines=() if local is None else (local.descriptor.engine_id,),
@@ -1557,3 +1573,98 @@ async def test_local_engines_are_not_rechecked_twice() -> None:
     await provider.select_for(_job_for(project_id))
 
     assert local.preflights == 1
+
+
+# ── EngineSelected (vibey#640) ───────────────────────────────────────────────
+
+
+def _selections(repository: InMemoryLedgerRepository) -> list[dict[str, object]]:
+    return [
+        dict(event.payload)
+        for event in repository.events
+        if event.kind is EventKind.ENGINE_SELECTED
+    ]
+
+
+async def test_a_selection_ledgers_its_candidates_weights_and_winner() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider(
+        [EngineId.CLAUDELOOP, EngineId.CODEXLOOP], repository=ledger
+    )
+
+    adapter = await provider.select_for(_job_for(project_id))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "selected"
+    assert payload["winner"] == adapter.descriptor.engine_id.value
+    assert payload["pool"] == ["claudeloop", "codexloop"]
+    candidates = payload["candidates"]
+    assert isinstance(candidates, list)
+    assert sorted(c["engine_id"] for c in candidates) == ["claudeloop", "codexloop"]
+    for candidate in candidates:
+        recomputed = Candidate(
+            engine_id=EngineId(candidate["engine_id"]),
+            base_weight=candidate["base_weight"],
+            current=candidate["current"],
+            order=candidate["order"],
+            health_factor=candidate["health_factor"],
+            fidelity_factor=candidate["fidelity_factor"],
+            cost_factor=candidate["cost_factor"],
+            affinity_factor=candidate["affinity_factor"],
+            tier=EngineTier(candidate["tier"]),
+        )
+        assert candidate["effective_weight"] == recomputed.effective_weight
+
+
+async def test_no_eligible_engine_ledgers_the_refused_selection_then_defers() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider([], repository=ledger)
+
+    with pytest.raises(CapacityDeferred) as excinfo:
+        await provider.select_for(_job_for(project_id))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "no_eligible_engine"
+    assert payload["winner"] is None
+    assert payload["candidates"] == []
+    assert payload["detail"] == excinfo.value.detail
+
+
+async def test_a_winner_without_an_adapter_ledgers_then_defers() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider = SelectingEngineProvider(
+        selector=_SelectsAnEngineWithNoAdapter(),  # type: ignore[arg-type]
+        health=EngineHealthService(FakeEngineHealthRepository()),
+        adapters={EngineId.CLAUDELOOP: _Adapter(EngineId.CLAUDELOOP)},
+        jobs=FakeJobRepository(),
+        ledger=_ledger(ledger),
+        clock=FixedClock(),
+        owner="w1",
+    )
+
+    with pytest.raises(CapacityDeferred):
+        await provider.select_for(_job_for(uuid4()))
+
+    (payload,) = _selections(ledger)
+    assert payload["outcome"] == "no_adapter"
+    assert payload["winner"] == "qwenloop"
+    assert payload["candidates"] == []
+
+
+async def test_a_selection_event_is_vibeys_own_in_the_build_phase_with_no_capacity() -> None:
+    ledger = InMemoryLedgerRepository(None)
+    provider, _, _, project_id = await _provider([EngineId.CLAUDELOOP], repository=ledger)
+    job = _job_for(project_id)
+
+    await provider.select_for(job)
+
+    (event,) = [e for e in ledger.events if e.kind is EventKind.ENGINE_SELECTED]
+    assert (event.phase, event.cycle, event.job_id, event.engine_id) == (
+        Phase.BUILD,
+        job.cycle,
+        job.id,
+        None,
+    )
+    assert event.payload["attempt"] == job.attempts
+    text = json.dumps(dict(event.payload))
+    assert not any(key in text for key in ("resets_at", "capacity_state", "credits"))
