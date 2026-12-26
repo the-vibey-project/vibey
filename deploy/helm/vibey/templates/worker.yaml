@@ -38,7 +38,12 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- $migrate := include "vibey.migrateInitContainer" . }}
-      {{- if or .Values.postgres.enabled $migrate }}
+      {{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+      {{- $waitForBroker := or (eq .Values.queue.backend "rabbitmq") (eq .Values.engines.invocation "service") }}
+      {{- if and $waitForBroker (not $amqpRef) }}
+      {{- fail "queue.backend=rabbitmq and engines.invocation=service need a broker: keep broker.enabled and surfaces.rabbitmq.enabled, or set broker.existingSecret" }}
+      {{- end }}
+      {{- if or .Values.postgres.enabled $migrate $waitForBroker }}
       initContainers:
       {{- if .Values.postgres.enabled }}
         # The `migrate` init container (or, on a single-DSN install, the
@@ -56,6 +61,32 @@ spec:
                 echo "waiting for postgres..."
                 sleep 2
               done
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+      {{- end }}
+      {{- if $waitForBroker }}
+        # The same reason as wait-for-postgres, for a worker that needs the broker to start.
+        # The address comes from the Secret, so an external broker is waited for too.
+        - name: wait-for-rabbitmq
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
           securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
       {{- end }}
       {{- with $migrate }}
@@ -127,6 +158,22 @@ spec:
             - name: VIBEY_FEATURE_QWENLOOP
               value: "1"
             {{- end }}
+            {{- end }}
+            # The queue and the engine invocation, and the broker they and the surfaces use.
+            # Outside the surfaces block: they hold with every surface off.
+            - name: VIBEY_QUEUE_BACKEND
+              value: {{ .Values.queue.backend | quote }}
+            - name: VIBEY_ENGINE_INVOCATION
+              value: {{ .Values.engines.invocation | quote }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ .Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ .Values.broker.prefix | quote }}
+            {{- if $amqpRef }}
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
             {{- end }}
             {{- include "vibey.surfaceEnv" (dict "root" . "only" "") }}
             {{- with .Values.worker.extraEnv }}

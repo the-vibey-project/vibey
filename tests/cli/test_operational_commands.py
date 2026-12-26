@@ -1079,11 +1079,11 @@ def test_doctor_prints_host_health_and_fails_on_its_fail(
     assert "FAIL host-health" in res.output
 
 
-def test_install_requires_an_explicit_postgres_target() -> None:
-    res = runner.invoke(Main.app, ["install"])
+def test_install_rejects_an_unknown_dependency() -> None:
+    res = runner.invoke(Main.app, ["install", "--only", "no-such-dependency"])
 
     assert res.exit_code == 2
-    assert "install --postgres" in res.output
+    assert "known:" in res.output
 
 
 def test_install_postgres_reports_success() -> None:
@@ -2834,7 +2834,11 @@ async def test_recorded_spend_is_visible_to_the_budget_brake(tmp_path: Path) -> 
     async with BootstrapSupport.build_app() as resources:
         project = await resources.projects.create("brake", tmp_path, max_cycles=1, config={})
         record = Main._build_spend_recorder(
-            resources.ledger, project.project_id, project.cycle, Phase.DESIGN
+            resources.ledger,
+            project.project_id,
+            project.cycle,
+            Phase.DESIGN,
+            engine_id=EngineId.CLAUDELOOP,
         )
         await record(2, 0.6916597)
 
