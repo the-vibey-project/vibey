@@ -708,6 +708,10 @@ def _scripted_engine() -> ScriptedEngine:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
+        port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
+    ),
+    FakeRegistration(port=RoutedChatRecorderInterface, build=InMemoryRoutedChatRecorder),
+    FakeRegistration(
         port=TestHarnessTopologyInterface,
         build=InMemoryHarnessTopology,
         note="the real topology over InMemoryAmqpClient (A2)",
