@@ -3,14 +3,14 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class SnapshotSupportInterface(Protocol):
     @staticmethod
     def snapshot(
-        name: str | None = ..., run_id: str | None = ..., restore: str | None = ...
+        ctx: Any, name: str | None = ..., run_id: str | None = ..., restore: str | None = ...
     ) -> None:
         """Create or restore a filesystem snapshot for the active run."""
         ...

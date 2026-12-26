@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, cast
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import typer
 
@@ -39,6 +39,9 @@ from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interfa
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
 from vibey.application.engine.services.interfaces.project_reader_interface import (
     ProjectReaderInterface,
+)
+from vibey.application.engine.services.interfaces.project_store_interface import (
+    ProjectStoreInterface,
 )
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
@@ -113,6 +116,8 @@ from vibey.domain.engine.models.default_scope import DefaultScope
 from vibey.domain.engine.models.deploy_config import DeployConfig
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.intake_source import IntakeSource
+from vibey.domain.engine.models.intake_source_kind import IntakeSourceKind
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
 from vibey.domain.engine.models.job_state import JobState
@@ -124,6 +129,7 @@ from vibey.domain.engine.models.unknown_provider import UnknownProvider
 from vibey.domain.engine.models.vibey_error import VibeyError
 from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
@@ -152,6 +158,16 @@ from vibey.infrastructure.engine.services.engine_container_launcher import Engin
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.gptossloop_visual_provider import GptossloopVisualProvider
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
+    OllamaChatClientInterface,
+)
+from vibey.infrastructure.engine.services.ledger_model_turn_recorder import (
+    LedgerModelTurnRecorder,
+)
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
@@ -327,8 +343,32 @@ class Main(MainInterface):
             return str(job_id)
 
     @staticmethod
+    def _sovereign_turns(
+        *,
+        ledger: PostgresLedgerRepositoryInterface,
+        projects: ProjectStoreInterface,
+        project_id: UUID,
+    ) -> ModelTurnRecorderInterface:
+        """What every local-model client built here ledgers its turns through (7.c).
+
+        Shared by `work` and `worker`, so neither can build a client that leaves its
+        turns unrecorded. The engine is named by the sovereign provider itself.
+        """
+        return LedgerModelTurnRecorder(
+            ledger=ledger,
+            projects=projects,
+            project_id=project_id,
+            engine_id=GptossloopDesignProvider.engine_id,
+        )
+
+    @staticmethod
     def _build_spend_recorder(
-        ledger: PostgresLedgerRepositoryInterface, project_id: UUID, cycle: int, phase: Phase
+        ledger: PostgresLedgerRepositoryInterface,
+        project_id: UUID,
+        cycle: int,
+        phase: Phase,
+        *,
+        engine_id: EngineId,
     ) -> ClaudeloopProcess.SpendRecorder:
         """Record a live run's spend where the budget brake can see it.
 
@@ -353,10 +393,10 @@ class Main(MainInterface):
                     cycle=cycle,
                     phase=phase,
                     kind=EventKind.BUDGET_SPENT,
-                    engine_id=EngineId.CLAUDELOOP,
+                    engine_id=engine_id,
                     job_id=None,
                     causation_id=None,
-                    correlation_id=uuid4(),
+                    correlation_id=DeliveryCorrelation().for_project(project_id).value,
                     provenance=Provenance.TRUSTED,
                     produced_at=datetime.now(UTC),
                     payload=payload,
@@ -365,6 +405,54 @@ class Main(MainInterface):
             )
 
         return record
+
+    @staticmethod
+    def _intake_source(url: str | None, kind: str | None, offer: str | None) -> IntakeSource | None:
+        """The `--source-url` options as a validated source, or None when none was given."""
+        if url is None:
+            if kind is not None or offer is not None:
+                raise typer.BadParameter(
+                    "describes a --source-url; give the URL too",
+                    param_hint="--source-kind/--offer",
+                )
+            return None
+        if kind is not None and kind not in set(IntakeSourceKind):
+            raise typer.BadParameter(
+                f"must be one of {', '.join(IntakeSourceKind)}", param_hint="--source-kind"
+            )
+        chosen = IntakeSourceKind.OTHER if kind is None else IntakeSourceKind(kind)
+        try:
+            return IntakeSource(url, chosen, offer or "")
+        except ValueError as exc:
+            hint = "--offer" if str(exc).startswith("offer") else "--source-url"
+            raise typer.BadParameter(str(exc), param_hint=hint) from exc
+
+    @staticmethod
+    async def _record_source(
+        ledger: PostgresLedgerRepositoryInterface, project: ProjectRecord, source: IntakeSource
+    ) -> None:
+        from vibey.domain.engine.models.provenance import Provenance
+        from vibey.domain.engine.services.ledger import Ledger
+        from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+
+        payload: dict[str, object] = dict(source.to_payload())
+        await ledger.append(
+            LedgerEventDraft(
+                project_id=project.project_id,
+                cycle=project.cycle,
+                # A project is recorded as it is created, so it is in INTAKE.
+                phase=Phase.INTAKE,
+                kind=EventKind.PROJECT_SOURCE_RECORDED,
+                engine_id=None,
+                job_id=None,
+                causation_id=None,
+                correlation_id=DeliveryCorrelation().for_project(project.project_id).value,
+                provenance=Provenance.UNTRUSTED,
+                produced_at=datetime.now(UTC),
+                payload=payload,
+                digest=Ledger.digest_event(payload),
+            )
+        )
 
     @staticmethod
     @app.command("new")
@@ -445,6 +533,30 @@ class Main(MainInterface):
                 ),
             ),
         ] = None,
+        source_url: Annotated[
+            str | None,
+            typer.Option(
+                "--source-url",
+                rich_help_panel="Where the work came from",
+                help="The http(s) URL where this work was found, recorded on the ledger",
+            ),
+        ] = None,
+        source_kind: Annotated[
+            str | None,
+            typer.Option(
+                "--source-kind",
+                rich_help_panel="Where the work came from",
+                help="forge-issue, help-wanted, bounty, proposal or other (the default)",
+            ),
+        ] = None,
+        offer: Annotated[
+            str | None,
+            typer.Option(
+                "--offer",
+                rich_help_panel="Where the work came from",
+                help="What the source says it pays, recorded verbatim; never a payment",
+            ),
+        ] = None,
         ignore_sabbath: Main.IgnoreSabbath = False,
         as_json: Annotated[
             bool,
@@ -464,6 +576,8 @@ class Main(MainInterface):
                 # Before a project exists: a spec that cannot be read must not leave one behind.
                 typer.echo(f"--accept-spec-json {accept_spec_json}: {exc!r}", err=True)
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
+        # Before a project exists: a source that cannot be recorded must not leave one behind.
+        source = Main._intake_source(source_url, source_kind, offer)
 
         async def create() -> tuple[str, str]:
             if skills_context_mode not in {"off", "shadow", "inject"}:
@@ -510,6 +624,8 @@ class Main(MainInterface):
                     max_cycles=max_cycles,
                     config=config,
                 )
+                if source is not None:
+                    await Main._record_source(resources.ledger, project, source)
                 if intake:
                     await resources.design_ledger.append(
                         project.project_id,
@@ -838,7 +954,8 @@ kept under this name for the same reason as `_database_security_section`."""
             typer.echo(f"answered {gate_id} as {outcome.record.answered_by}")
 
     _OLLAMA_MODEL_HELP = (
-        "Local model for --provider gptossloop; ignored by the other providers. Default: "
+        "Local model for --provider gptossloop, and for VISUAL_DESIGN under every provider "
+        "but scripted. Default: "
         f"${OllamaChat.OLLAMA_MODEL_ENV}, else {OllamaChat.DEFAULT_OLLAMA_MODEL}. The server is ${OllamaChat.OLLAMA_URL_ENV}."
     )
 
@@ -891,6 +1008,28 @@ kept under this name for the same reason as `_database_security_section`."""
         return renamed
 
     @staticmethod
+    def _visual_provider(
+        provider: str,
+        *,
+        ollama_model: str | None,
+        chat: OllamaChatClientInterface | None = None,
+    ) -> VisualInventoryProducerInterface:
+        """VISUAL_DESIGN's inventory producer for a resolved provider name.
+
+        Shared by `work` and `worker`, so the two cannot disagree. `scripted` is the offline
+        fake. Every other provider runs the phase on the local model: no paid visual producer
+        exists, and a declared paid provider relays through the sovereign host (8.b). `chat`
+        is the client DESIGN already holds, so one server serves one model (8.c).
+        """
+        if provider == "scripted":
+            return ScriptedVisualProvider()
+        if provider not in Main._PROVIDERS:
+            raise UnknownProvider(Main._UNKNOWN_PROVIDER)
+        if chat is None:
+            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+        return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
+
+    @staticmethod
     async def _work_once(
         project_id: UUID,
         provider_opt: str | None,
@@ -906,18 +1045,13 @@ kept under this name for the same reason as `_database_security_section`."""
                 raise WrongPhase(f"project phase {project.phase.value!r} is unknown; upgrade vibey")
             owner = f"cli-{os.getpid()}"
             if project.phase is Phase.VISUAL_DESIGN:
-                visual_provider: VisualInventoryProducerInterface
-                # No live visual producer exists, so the default provider stops at
-                # DESIGN and DECOMPOSE: an unstated provider here is still the scripted one.
-                if provider_opt in (None, "scripted"):
-                    visual_provider = ScriptedVisualProvider()
-                else:
-                    raise WrongPhase(
-                        "no live VisualInventoryProducer is implemented yet; use --provider scripted"
-                    )
+                # 8.b: VISUAL_DESIGN follows --provider as DESIGN does; `_visual_provider` is
+                # the one rule `worker` applies too.
                 worker = BootstrapSupport.build_visual_worker(
                     resources=resources,
-                    provider=visual_provider,
+                    provider=Main._visual_provider(
+                        Main._resolve_provider(provider_opt), ollama_model=ollama_model
+                    ),
                     owner=owner,
                     project=project,
                 )
@@ -935,7 +1069,11 @@ kept under this name for the same reason as `_database_security_section`."""
                     max_turns=max_turns,
                     max_dollars=max_dollars,
                     spend_recorder=Main._build_spend_recorder(
-                        resources.ledger, project.project_id, project.cycle, project.phase
+                        resources.ledger,
+                        project.project_id,
+                        project.cycle,
+                        project.phase,
+                        engine_id=EngineId.CLAUDELOOP,
                     ),
                 )
                 design_provider = ClaudeLoopDesignProvider(
@@ -953,7 +1091,15 @@ kept under this name for the same reason as `_database_security_section`."""
                 # decomposer to choose -- `worker` does.
                 design_provider = GptossloopDesignProvider.from_environment(
                     os.environ,
-                    chat=OllamaChatClient.from_environment(os.environ, model=ollama_model),
+                    chat=OllamaChatClient.from_environment(
+                        os.environ,
+                        model=ollama_model,
+                        turns=Main._sovereign_turns(
+                            ledger=resources.ledger,
+                            projects=resources.projects,
+                            project_id=project.project_id,
+                        ),
+                    ),
                 )
             else:
                 raise UnknownProvider(Main._UNKNOWN_PROVIDER)
@@ -2766,6 +2912,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         from vibey.application.engine.services.worker_loop import WorkerLoop
         from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
         from vibey.domain.engine.models.engine_id import EngineId
+        from vibey.domain.engine.services.engine import Engine
         from vibey.infrastructure.engine.services.local_endpoint_environment import (
             LocalEndpointEnvironment,
         )
@@ -2776,7 +2923,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         allow_list: frozenset[EngineId] | None = None
         if engines_opt:
             try:
-                allow_list = frozenset(EngineId(e.strip()) for e in engines_opt.split(","))
+                allow_list = frozenset(
+                    EngineId(name)
+                    for name in Engine.expand_loop_keywords(
+                        e.strip() for e in engines_opt.split(",")
+                    )
+                )
             except ValueError as exc:
                 typer.echo(f"Invalid engine: {exc}")
                 raise typer.Exit(2) from exc
@@ -3023,13 +3175,20 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
                     design_provider: DesignProviderInterface
                     decomposer: WorkPlanProducerInterface
+                    # The gptossloop branch fills this with its one client, and VISUAL_DESIGN
+                    # reuses it; under any other provider VISUAL_DESIGN builds its own.
+                    chat: OllamaChatClientInterface | None = None
                     if provider == "claudeloop":
                         claude_process, session_isolation = ClaudeLoopProcessFactory().build(
                             project.config,
                             max_turns=max_turns,
                             max_dollars=max_dollars,
                             spend_recorder=Main._build_spend_recorder(
-                                resources.ledger, project.project_id, project.cycle, project.phase
+                                resources.ledger,
+                                project.project_id,
+                                project.cycle,
+                                project.phase,
+                                engine_id=EngineId.CLAUDELOOP,
                             ),
                         )
                         design_provider = ClaudeLoopDesignProvider(
@@ -3053,7 +3212,15 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             GptossloopWorkPlanProducer,
                         )
 
-                        chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+                        chat = OllamaChatClient.from_environment(
+                            os.environ,
+                            model=ollama_model,
+                            turns=Main._sovereign_turns(
+                                ledger=resources.ledger,
+                                projects=resources.projects,
+                                project_id=project.project_id,
+                            ),
+                        )
                         design_provider = GptossloopDesignProvider.from_environment(
                             os.environ, chat=chat
                         )
@@ -3151,7 +3318,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             resources=resources,
                             project=project,
                             design_provider=design_provider,
-                            visual_provider=ScriptedVisualProvider(),
+                            visual_provider=Main._visual_provider(
+                                provider, ollama_model=ollama_model, chat=chat
+                            ),
                             decomposer=decomposer,
                             owner=f"worker-{os.getpid()}-{i}",
                             engine_adapters=adapters,
