@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.codexloop_prompt_interface import (
     CodexloopPromptInterface,
 )
@@ -17,6 +17,7 @@ class CodexloopPrompt(CodexloopPromptInterface):
 
     @staticmethod
     def prompt(
+        ctx: typer.Context,
         text: str = typer.Argument(..., help="Prompt text to queue."),
         now: bool = typer.Option(False, "--now", help="Apply at the next control poll."),
         next_turn: bool = typer.Option(
@@ -27,12 +28,13 @@ class CodexloopPrompt(CodexloopPromptInterface):
         run_id: str | None = typer.Option(None, "--run-id", help="Target run id."),
     ) -> None:
         """Queue an operator prompt. Requires exactly one of --now / --next-turn."""
+        composition = CodexloopComposition.current(ctx)
         if now == next_turn:
             typer.echo("Specify exactly one of --now or --next-turn.", err=True)
             raise typer.Exit(2)
         timing = PromptTiming.NOW if now else PromptTiming.NEXT_TURN
         try:
-            path = Bootstrap.enqueue_run_control(Prompt(text=text, timing=timing), run_id=run_id)
+            path = composition.enqueue_run_control(Prompt(text=text, timing=timing), run_id=run_id)
         except ConfigurationError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(2) from exc

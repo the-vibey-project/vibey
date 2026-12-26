@@ -19,6 +19,7 @@ from vibey.domain.engine.models.egress_rule_error import EgressRuleError
 from vibey.domain.engine.models.email_config import EmailConfig
 from vibey.domain.engine.models.files_config import FilesConfig
 from vibey.domain.engine.models.isolation_config import IsolationConfig
+from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.notification_webhook_config import NotificationWebhookConfig
 from vibey.domain.engine.models.phase_config import PhaseConfig
@@ -358,7 +359,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             for engine in sorted(Config.LOCAL_ENGINES_ON_BY_DEFAULT)
             if features.enables(engine)
         )
-        enabled = tuple(
+        enabled = Engine.expand_loop_keywords(
             Config._optional(
                 table, "enabled", "engines.enabled", list, list(Config.DEFAULT_ENGINES)
             )
@@ -369,7 +370,14 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
         for engine in enabled:
             if engine not in Config.KNOWN_ENGINES:
                 raise ConfigError("engines.enabled", Config._unknown_engine(engine))
-        weights = Config._optional(table, "weights", "engines.weights", dict, {})
+        weights = dict(Config._optional(table, "weights", "engines.weights", dict, {}))
+        if Loop.PAIDLOOP.value in weights:
+            adapter = Engine.paid_default_engine().value
+            if adapter in weights:
+                raise ConfigError(
+                    "engines.weights", f"paidloop is {adapter}: give one of them a weight"
+                )
+            weights[adapter] = weights.pop(Loop.PAIDLOOP.value)
         for engine in weights:
             if engine not in Config.KNOWN_ENGINES:
                 raise ConfigError("engines.weights", Config._unknown_engine(engine))
@@ -382,7 +390,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             )
         return EnginesConfig(
             enabled=enabled,
-            weights=dict(weights),
+            weights=weights,
             claudeloop_local=ClaudeloopLocalConfig.from_table(local, "engines.claudeloop_local"),
             invocation=invocation,
         )
@@ -395,7 +403,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
                 f"{path}.effort", f"must be one of {Config.VALID_EFFORTS}, got {effort!r}"
             )
         engines_raw = table.get("engines")
-        engines = tuple(engines_raw) if engines_raw is not None else None
+        engines = Engine.expand_loop_keywords(engines_raw) if engines_raw is not None else None
         # A phase's engine list is not otherwise checked against the known engines, so a
         # retired one would be dropped without a word; it is refused instead (ADR-0078).
         for engine in engines or ():
