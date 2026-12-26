@@ -1,11 +1,28 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
+import asyncio
 import hashlib
 import math
-from collections.abc import Mapping
-from typing import Final
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from typing import Any, Final, cast
 
-import asyncpg
+from sqlalchemy import (
+    BigInteger,
+    Integer,
+    Select,
+    case,
+    column,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    table,
+)
+from sqlalchemy import cast as sql_cast
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.pool import NullPool
 
 from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
@@ -17,11 +34,11 @@ from vibey.infrastructure.engine.models.migration_checksum_error import Migratio
 from vibey.infrastructure.engine.models.migration_inside_transaction import (
     MigrationInsideTransaction,
 )
+from vibey.infrastructure.engine.models.schema_migration_orm import SchemaMigrationOrm
 from vibey.infrastructure.engine.repositories.interfaces.postgres_migrator_interface import (
     PostgresMigratorInterface,
 )
-
-type OwnedConnection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
+from vibey.infrastructure.engine.services.interfaces.migrator_interface import Connector
 
 
 class PostgresMigrator(PostgresMigratorInterface):
@@ -59,6 +76,24 @@ class PostgresMigrator(PostgresMigratorInterface):
 
     MAX_LOCK_TIMEOUT_MS: Final = 2_147_483_647
     """Postgres's own ceiling on lock_timeout (INT_MAX milliseconds)."""
+
+    LOCK_NOT_AVAILABLE: Final = "55P03"
+    """The SQLSTATE of a lock wait that ran past lock_timeout."""
+
+    _MIGRATIONS: Final = SchemaMigrationOrm.__table__  # type: ignore[attr-defined]
+    _PG_LOCKS: Final = table(
+        "pg_locks",
+        column("pid"),
+        column("locktype"),
+        column("database"),
+        column("objsubid"),
+        column("granted"),
+        column("classid"),
+        column("objid"),
+    )
+    _PG_DATABASE: Final = table("pg_database", column("oid"), column("datname"))
+    _PG_ROLES: Final = table("pg_roles", column("rolname"), column("rolsuper"))
+    _PG_CLASS: Final = table("pg_class", column("oid"), column("relowner"))
 
     def __init__(
         self,
@@ -109,22 +144,39 @@ class PostgresMigrator(PostgresMigratorInterface):
     def lock_timeout_seconds(self) -> float:
         return self._lock_timeout_seconds
 
-    async def apply_url(
-        self, dsn: str, migrations: tuple[Migration, ...], *, check_only: bool = False
-    ) -> tuple[str, ...]:
-        """`apply` on a connection opened for this one run and closed after it."""
-        engine = self._engines.create(dsn, poolclass=NullPool)
+    @asynccontextmanager
+    async def connected(
+        self, dsn: str, *, connect: Connector | None = None
+    ) -> AsyncIterator[AsyncConnection]:
+        """A connection on its own unpooled engine, closed and disposed on the way out.
+
+        `connect` opens the driver connection in the engine's place, for a caller whose
+        credentials the URL alone cannot carry (`vibey migrate`'s password file)."""
+        options: dict[str, Any] = {"poolclass": NullPool}
+        if connect is not None:
+            options["async_creator"] = lambda: connect(dsn)
+        engine = self._engines.create(dsn, **options)
         try:
             async with engine.connect() as conn:
-                # The driver's own connection, until `apply` takes an AsyncConnection (#604).
-                raw = await conn.get_raw_connection()
-                return await self.apply(raw.driver_connection, migrations, check_only=check_only)
+                yield conn
         finally:
             await engine.dispose()
 
+    async def apply_url(
+        self,
+        dsn: str,
+        migrations: tuple[Migration, ...],
+        *,
+        check_only: bool = False,
+        connect: Connector | None = None,
+    ) -> tuple[str, ...]:
+        """`apply` on a connection opened for this one run and closed after it."""
+        async with self.connected(dsn, connect=connect) as conn:
+            return await self.apply(conn, migrations, check_only=check_only)
+
     async def apply(
         self,
-        conn: OwnedConnection,
+        conn: AsyncConnection,
         migrations: tuple[Migration, ...],
         *,
         check_only: bool = False,
@@ -134,7 +186,7 @@ class PostgresMigrator(PostgresMigratorInterface):
         already-applied migration's file has changed, and MigrationLockTimeout
         if another process held the lock past the configured wait. Returns the
         versions applied this call (empty in check_only mode)."""
-        if conn.is_in_transaction():
+        if conn.in_transaction():
             raise MigrationInsideTransaction()
         await self._acquire(conn)
         try:
@@ -144,29 +196,42 @@ class PostgresMigrator(PostgresMigratorInterface):
             # cannot wedge every later start. A connection that died mid-run
             # took the lock with it: Postgres drops a session's locks when the
             # session ends, and a pool reset unlocks all of them too.
-            await conn.execute("SELECT pg_advisory_unlock($1)", self.LOCK_KEY)
+            async with conn.begin():
+                await conn.execute(select(func.pg_advisory_unlock(self._lock_key())))
 
-    async def may_migrate(self, conn: OwnedConnection) -> bool:
+    async def may_migrate(self, conn: AsyncConnection) -> bool:
         """Whether `conn`'s role may apply migrations: a superuser, a member of the role
         that owns `schema_migration`, or -- on a database never migrated -- a role that
         may create in `public`. The application role of a split install is none of
         these (ADR-0055), even on PostgreSQL 14, where `public` still grants CREATE to
         every role by default."""
-        from vibey.infrastructure.engine.repositories.migrator import Migrator
-
-        return bool(await conn.fetchval(Migrator._MAY_MIGRATE))
+        migrated = func.to_regclass("schema_migration")
+        owner = (
+            select(self._PG_CLASS.c.relowner)
+            .where(self._PG_CLASS.c.oid == migrated)
+            .scalar_subquery()
+        )
+        statement = select(
+            or_(
+                self._PG_ROLES.c.rolsuper,
+                case(
+                    (migrated.is_(None), func.has_schema_privilege("public", "CREATE")),
+                    else_=func.pg_has_role(func.current_user(), owner, "MEMBER"),
+                ),
+            )
+        ).where(self._PG_ROLES.c.rolname == func.current_user())
+        return bool(await conn.scalar(statement))
 
     async def pending(
-        self, conn: OwnedConnection, migrations: tuple[Migration, ...]
+        self, conn: AsyncConnection, migrations: tuple[Migration, ...]
     ) -> tuple[str, ...]:
         """The versions not yet applied, read without DDL and without the lock, so a
         role that may not migrate can still tell a migrated schema from a stale one.
         An applied migration whose file has changed raises MigrationChecksumError, as
         `apply` does."""
         applied: dict[str, str] = {}
-        if await conn.fetchval("SELECT to_regclass('schema_migration') IS NOT NULL"):
-            rows = await conn.fetch("SELECT version, checksum FROM schema_migration")
-            applied = {row["version"]: row["checksum"] for row in rows}
+        if await conn.scalar(select(func.to_regclass("schema_migration").is_not(None))):
+            applied = await self._applied(conn)
         pending: list[str] = []
         for migration in migrations:
             checksum = applied.get(migration.version)
@@ -176,43 +241,100 @@ class PostgresMigrator(PostgresMigratorInterface):
                 raise MigrationChecksumError(migration.version)
         return tuple(pending)
 
-    async def _acquire(self, conn: OwnedConnection) -> None:
-        from vibey.infrastructure.engine.models.migration_lock_timeout import MigrationLockTimeout
-        from vibey.infrastructure.engine.repositories.migrator import Migrator
+    def _lock_key(self) -> Any:
+        """The key bound as bigint: a bare int binds as INTEGER, and it is 64 bits."""
+        return literal(self.LOCK_KEY, BigInteger())
 
-        try:
-            async with conn.transaction():
-                # is_local: the bound applies to this one statement and is gone
-                # at COMMIT, so the migrations never run under it. The advisory
-                # lock is session-level, so it outlives the transaction.
-                await conn.execute(
-                    "SELECT set_config('lock_timeout', $1, true)",
-                    f"{self._lock_timeout_ms}ms",
-                )
-                await conn.execute("SELECT pg_advisory_lock($1)", self.LOCK_KEY)
-        except asyncpg.exceptions.LockNotAvailableError as exc:
-            holders = await conn.fetch(Migrator._LOCK_HOLDERS, self.LOCK_KEY)
-            raise MigrationLockTimeout(
-                self.LOCK_KEY,
-                self._lock_timeout_seconds,
-                tuple(row["pid"] for row in holders),
-            ) from exc
+    def _holders(self) -> Select[Any]:
+        """The backends holding the migration lock. A bigint advisory lock is split
+        across `classid` (the high half) and `objid` (the low), with `objsubid` 1."""
+        locks = self._PG_LOCKS.c
+        database = (
+            select(self._PG_DATABASE.c.oid)
+            .where(self._PG_DATABASE.c.datname == func.current_database())
+            .scalar_subquery()
+        )
+        key = (
+            sql_cast(locks.classid, BigInteger)
+            .op("<<")(literal(32, Integer()))
+            .op("|")(sql_cast(locks.objid, BigInteger))
+        )
+        return (
+            select(locks.pid)
+            .where(
+                locks.locktype == "advisory",
+                locks.database == database,
+                locks.objsubid == 1,
+                locks.granted.is_(True),
+                key == self._lock_key(),
+            )
+            .order_by(locks.pid)
+        )
+
+    async def _applied(self, conn: AsyncConnection) -> dict[str, str]:
+        statement = select(self._MIGRATIONS.c["version"], self._MIGRATIONS.c["checksum"])
+        return {row.version: row.checksum for row in await conn.execute(statement)}
+
+    async def _run_script(self, conn: AsyncConnection, sql: str) -> None:
+        """Run a multi-statement script on the driver connection, inside `conn`'s own
+        transaction. SQLAlchemy's asyncpg dialect prepares every statement it executes,
+        and PostgreSQL refuses to prepare more than one command, so only the driver's
+        simple-query protocol can run a migration file."""
+        raw = await conn.get_raw_connection()
+        driver = cast(Any, raw.driver_connection)
+        await driver.execute(sql)
+
+    async def _acquire(self, conn: AsyncConnection) -> None:
+        # Gathered, not awaited in a `try`: an error leaving SQLAlchemy's greenlet
+        # silences line tracing until the frame is next resumed, so the handling
+        # below would read as never run to the coverage gate.
+        (failure,) = await asyncio.gather(self._lock(conn), return_exceptions=True)
+        if isinstance(failure, BaseException):
+            await self._refuse(conn, failure)
+
+    async def _lock(self, conn: AsyncConnection) -> None:
+        async with conn.begin():
+            # is_local: the bound applies to this one statement and is gone
+            # at COMMIT, so the migrations never run under it. The advisory
+            # lock is session-level, so it outlives the transaction.
+            await conn.execute(
+                select(func.set_config("lock_timeout", f"{self._lock_timeout_ms}ms", True))
+            )
+            await conn.execute(select(func.pg_advisory_lock(self._lock_key())))
+
+    async def _refuse(self, conn: AsyncConnection, failure: BaseException) -> None:
+        """Raise what a failed wait for the lock means: a timeout names its holders,
+        anything else is itself."""
+        from vibey.infrastructure.engine.models.migration_lock_timeout import MigrationLockTimeout
+
+        waited_out = (
+            isinstance(failure, DBAPIError)
+            and getattr(failure.orig, "sqlstate", None) == self.LOCK_NOT_AVAILABLE
+        )
+        if not waited_out:
+            raise failure
+        async with conn.begin():
+            holders = (await conn.execute(self._holders())).scalars().all()
+        raise MigrationLockTimeout(
+            self.LOCK_KEY, self._lock_timeout_seconds, tuple(holders)
+        ) from failure
 
     async def _apply_locked(
         self,
-        conn: OwnedConnection,
+        conn: AsyncConnection,
         migrations: tuple[Migration, ...],
         *,
         check_only: bool,
     ) -> tuple[str, ...]:
         # Inside the lock too: two sessions racing CREATE TABLE IF NOT EXISTS on
-        # a fresh database can still collide on the catalog's unique index.
+        # a fresh database can still collide on the catalog's unique index. Outside
+        # any transaction: the statement is idempotent.
         from vibey.infrastructure.engine.repositories.migrator import Migrator
 
-        await conn.execute(Migrator._ENSURE_SCHEMA_MIGRATION_TABLE)
+        await self._run_script(conn, Migrator._ENSURE_SCHEMA_MIGRATION_TABLE)
 
-        applied_rows = await conn.fetch("SELECT version, checksum FROM schema_migration")
-        applied = {row["version"]: row["checksum"] for row in applied_rows}
+        async with conn.begin():
+            applied = await self._applied(conn)
 
         newly_applied = []
         for migration in migrations:
@@ -224,13 +346,15 @@ class PostgresMigrator(PostgresMigratorInterface):
             if check_only:
                 continue
 
-            async with conn.transaction():
-                await conn.execute(migration.sql)
+            async with conn.begin():
+                # The insert first: it opens the transaction on the driver connection,
+                # so the file and its bookkeeping row commit together or not at all.
                 await conn.execute(
-                    "INSERT INTO schema_migration (version, checksum) VALUES ($1, $2)",
-                    migration.version,
-                    migration.checksum,
+                    insert(self._MIGRATIONS).values(
+                        version=migration.version, checksum=migration.checksum
+                    )
                 )
+                await self._run_script(conn, migration.sql)
             newly_applied.append(migration.version)
 
         return tuple(newly_applied)

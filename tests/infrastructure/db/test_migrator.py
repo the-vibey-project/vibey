@@ -7,7 +7,9 @@ from pathlib import Path
 import asyncpg
 import pytest
 import pytest_asyncio
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint, func, select
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from vibey.domain.engine.models.dead_letter_reason import DeadLetterReason
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
@@ -232,6 +234,22 @@ async def other_conn(
         await conn.close()
 
 
+@pytest_asyncio.fixture
+async def other_sa_conn(
+    pg_conn: asyncpg.Connection, database_url: str
+) -> AsyncIterator[AsyncConnection]:
+    """A second session, as the migrator takes it: another pod."""
+    async with PostgresMigrator().connected(database_url) as conn:
+        yield conn
+
+
+async def _sa_backend_pid(conn: AsyncConnection) -> int:
+    pid = await conn.scalar(select(func.pg_backend_pid()))
+    await conn.rollback()  # no transaction open when the migrator starts
+    assert isinstance(pid, int)
+    return pid
+
+
 async def _backend_pid(conn: asyncpg.Connection) -> int:
     pid = await conn.fetchval("SELECT pg_backend_pid()")
     assert isinstance(pid, int)
@@ -290,15 +308,15 @@ async def test_two_starts_racing_on_one_database_apply_each_migration_once(
 
 
 async def test_a_second_start_waits_for_the_first_then_finds_the_schema_settled(
-    pg_conn: asyncpg.Connection, other_conn: asyncpg.Connection, tmp_path: Path
+    pg_conn: asyncpg.Connection, other_sa_conn: AsyncConnection, tmp_path: Path
 ) -> None:
     _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id int);")
     migrations = Migrator.discover_migrations(tmp_path)
-    waiter_pid = await _backend_pid(other_conn)
+    waiter_pid = await _sa_backend_pid(other_sa_conn)
     await pg_conn.execute("SELECT pg_advisory_lock($1)", LOCK_KEY)
 
     waiter = asyncio.create_task(
-        PostgresMigrator(lock_timeout_seconds=0).apply(other_conn, migrations)
+        PostgresMigrator(lock_timeout_seconds=0).apply(other_sa_conn, migrations)
     )
     try:
         await _until_waiting_on_an_advisory_lock(pg_conn, waiter_pid)
@@ -313,7 +331,7 @@ async def test_a_second_start_waits_for_the_first_then_finds_the_schema_settled(
 
 @pytest.mark.parametrize("wait", [0.2, 0.0001], ids=["bounded", "sub-millisecond-rounds-up"])
 async def test_a_wedged_holder_fails_the_waiter_loudly_and_names_it(
-    pg_conn: asyncpg.Connection, other_conn: asyncpg.Connection, tmp_path: Path, wait: float
+    pg_conn: asyncpg.Connection, other_sa_conn: AsyncConnection, tmp_path: Path, wait: float
 ) -> None:
     # 0.0001s is the case that matters: rounded down it would be 0ms, which
     # Postgres reads as "wait forever", and only the 10s guard would end it.
@@ -325,7 +343,7 @@ async def test_a_wedged_holder_fails_the_waiter_loudly_and_names_it(
     try:
         with pytest.raises(MigrationLockTimeout) as exc_info:
             await asyncio.wait_for(
-                PostgresMigrator(lock_timeout_seconds=wait).apply(other_conn, migrations),
+                PostgresMigrator(lock_timeout_seconds=wait).apply(other_sa_conn, migrations),
                 timeout=10,
             )
     finally:
@@ -339,8 +357,8 @@ async def test_a_wedged_holder_fails_the_waiter_loudly_and_names_it(
     # Nothing ran, and the waiter's session came back clean: no transaction
     # left open, no lock_timeout left behind for whatever it runs next.
     assert await _table_exists(pg_conn, "t") is False
-    assert other_conn.is_in_transaction() is False
-    assert await other_conn.fetchval("SHOW lock_timeout") == "0"
+    assert other_sa_conn.in_transaction() is False
+    assert await other_sa_conn.scalar(select(func.current_setting("lock_timeout"))) == "0"
 
 
 def test_the_timeout_names_no_holder_when_it_let_go_as_the_wait_ended() -> None:
@@ -373,7 +391,7 @@ async def test_the_lock_is_released_when_a_migration_fails(
 
 
 async def test_migrations_do_not_run_under_the_lock_wait_bound(
-    pg_conn: asyncpg.Connection, tmp_path: Path
+    pg_conn: asyncpg.Connection, tmp_path: Path, database_url: str
 ) -> None:
     # The bound is for waiting on another pod. A migration that itself waits
     # on a table lock must not inherit it and fail half-way through a rollout.
@@ -383,23 +401,23 @@ async def test_migrations_do_not_run_under_the_lock_wait_bound(
         "CREATE TABLE seen AS SELECT current_setting('lock_timeout') AS v;",
     )
 
-    await PostgresMigrator(lock_timeout_seconds=7).apply(
-        pg_conn, Migrator.discover_migrations(tmp_path)
+    await PostgresMigrator(lock_timeout_seconds=7).apply_url(
+        database_url, Migrator.discover_migrations(tmp_path)
     )
 
     assert await pg_conn.fetchval("SELECT v FROM seen") == "0"
 
 
 async def test_a_connection_inside_a_transaction_is_refused(
-    pg_conn: asyncpg.Connection, tmp_path: Path
+    pg_conn: asyncpg.Connection, other_sa_conn: AsyncConnection, tmp_path: Path
 ) -> None:
     # Inside an outer transaction nothing commits until after the lock is
     # released, so a second pod could read the old applied set anyway.
     _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id int);")
 
-    async with pg_conn.transaction():
+    async with other_sa_conn.begin():
         with pytest.raises(MigrationInsideTransaction):
-            await PostgresMigrator().apply(pg_conn, Migrator.discover_migrations(tmp_path))
+            await PostgresMigrator().apply(other_sa_conn, Migrator.discover_migrations(tmp_path))
 
     assert await _table_exists(pg_conn, "t") is False
 
@@ -559,3 +577,47 @@ async def test_job_dispatch_migration_adds_generation_and_outbox(
     }
     assert "WHERE (state = 'ready'::job_state)" in indexes["job_ready_dispatch"]
     assert "WHERE (status = 'pending'::text)" in indexes["job_outbox_pending"]
+
+
+async def test_a_failed_file_leaves_no_bookkeeping_row(
+    pg_conn: asyncpg.Connection, tmp_path: Path, database_url: str
+) -> None:
+    _write_migration(tmp_path, "0001_ok.sql", "CREATE TABLE ok (id int);")
+    _write_migration(
+        tmp_path, "0002_half.sql", "CREATE TABLE half (id int); SELECT * FROM no_such_table;"
+    )
+
+    with pytest.raises(asyncpg.exceptions.UndefinedTableError):
+        await PostgresMigrator().apply_url(database_url, Migrator.discover_migrations(tmp_path))
+
+    assert await _table_exists(pg_conn, "half") is False
+    rows = await pg_conn.fetch("SELECT version FROM schema_migration")
+    assert [row["version"] for row in rows] == ["0001_ok"]
+
+
+async def test_the_holder_lookup_names_the_backend_holding_the_lock(
+    pg_conn: asyncpg.Connection, other_sa_conn: AsyncConnection
+) -> None:
+    await pg_conn.execute("SELECT pg_advisory_lock($1)", LOCK_KEY)
+    try:
+        found = (await other_sa_conn.execute(PostgresMigrator()._holders())).scalars().all()
+    finally:
+        await pg_conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)
+
+    assert list(found) == [await _backend_pid(pg_conn)]
+
+
+async def test_any_other_failure_to_take_the_lock_is_raised_as_itself(
+    pg_conn: asyncpg.Connection, other_sa_conn: AsyncConnection, tmp_path: Path
+) -> None:
+    _write_migration(tmp_path, "0001_t.sql", "CREATE TABLE t (id int);")
+    migrations = Migrator.discover_migrations(tmp_path)
+    await other_sa_conn.execute(select(func.set_config("statement_timeout", "100ms", False)))
+    await other_sa_conn.commit()
+    await pg_conn.execute("SELECT pg_advisory_lock($1)", LOCK_KEY)
+
+    try:
+        with pytest.raises(DBAPIError, match="statement timeout"):
+            await PostgresMigrator(lock_timeout_seconds=0).apply(other_sa_conn, migrations)
+    finally:
+        await pg_conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)

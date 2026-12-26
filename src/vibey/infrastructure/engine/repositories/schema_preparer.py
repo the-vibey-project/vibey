@@ -16,24 +16,18 @@ guard inspected from the application's side. Declared by
 `interfaces/database_setup_interface.py` (ADR-0016).
 """
 
-from collections.abc import Awaitable, Callable
-
-import asyncpg
-
 from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
 from vibey.infrastructure.engine.models.migration import Migration
 from vibey.infrastructure.engine.models.schema_not_migrated import SchemaNotMigrated
 from vibey.infrastructure.engine.repositories.interfaces.schema_preparer_interface import (
     SchemaPreparerInterface,
 )
+from vibey.infrastructure.engine.repositories.ledger_guard_inspector import OwnedConnection
 from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
-from vibey.infrastructure.engine.repositories.migrator import OwnedConnection
 from vibey.infrastructure.engine.services.interfaces.ledger_guard_inspector_interface import (
     LedgerGuardInspectorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.migrator_interface import MigratorInterface
-
-type Connector = Callable[[str], Awaitable[asyncpg.Connection]]
 
 
 class SchemaPreparer(SchemaPreparerInterface):
@@ -54,11 +48,15 @@ class SchemaPreparer(SchemaPreparerInterface):
         endpoints: DatabaseEndpoints,
         migrations: tuple[Migration, ...],
     ) -> LedgerGuardStatus:
-        if await self._migrator.may_migrate(app):
+        pending: tuple[str, ...] = ()
+        # Asked on the migrator's own connection, closed before anything migrates.
+        async with self._migrator.connected(endpoints.app_url) as conn:
+            may_migrate = await self._migrator.may_migrate(conn)
+            if not may_migrate:
+                pending = await self._migrator.pending(conn, migrations)
+        if may_migrate:
             await self._migrator.apply_url(endpoints.app_url, migrations)
-        else:
-            pending = await self._migrator.pending(app, migrations)
-            if pending:
-                raise SchemaNotMigrated(pending)
+        if pending:
+            raise SchemaNotMigrated(pending)
         status: LedgerGuardStatus = await self._inspector.inspect(app)
         return status

@@ -1,11 +1,15 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
+import asyncpg
+
 from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_inspector_interface import (
     LedgerGuardInspectorInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_guard import LedgerGuard
 from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerGuardStatus
-from vibey.infrastructure.engine.repositories.migrator import OwnedConnection
+
+# A connection a caller holds: straight from asyncpg, or borrowed from its pool.
+type OwnedConnection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
 
 
 class LedgerGuardInspector(LedgerGuardInspectorInterface):

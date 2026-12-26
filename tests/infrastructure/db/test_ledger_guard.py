@@ -344,32 +344,40 @@ async def test_a_missing_role_is_created_only_when_a_password_is_given(
 
 
 async def test_pending_is_everything_on_a_fresh_database_and_nothing_after(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
     migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
     migrator = PostgresMigrator()
 
-    assert await migrator.pending(pg_conn, migrations) == tuple(m.version for m in migrations)
-    assert await migrator.may_migrate(pg_conn)
-    await migrator.apply(pg_conn, migrations)
-    assert await migrator.pending(pg_conn, migrations) == ()
-    assert await migrator.may_migrate(pg_conn)
+    async with migrator.connected(database_url) as conn:
+        assert await migrator.pending(conn, migrations) == tuple(m.version for m in migrations)
+        assert await migrator.may_migrate(conn)
+    await migrator.apply_url(database_url, migrations)
+    async with migrator.connected(database_url) as conn:
+        assert await migrator.pending(conn, migrations) == ()
+        assert await migrator.may_migrate(conn)
 
 
-async def test_pending_refuses_an_edited_migration(pg_conn: asyncpg.Connection) -> None:
+async def test_pending_refuses_an_edited_migration(
+    pg_conn: asyncpg.Connection, database_url: str
+) -> None:
     migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
-    await PostgresMigrator().apply(pg_conn, migrations)
+    await PostgresMigrator().apply_url(database_url, migrations)
     await pg_conn.execute(
         "UPDATE schema_migration SET checksum = 'edited' WHERE version = $1", migrations[0].version
     )
 
-    with pytest.raises(MigrationChecksumError):
-        await PostgresMigrator().pending(pg_conn, migrations)
+    async with PostgresMigrator().connected(database_url) as conn:
+        with pytest.raises(MigrationChecksumError):
+            await PostgresMigrator().pending(conn, migrations)
 
 
 @split_only
-async def test_the_application_role_may_not_migrate(app_conn: asyncpg.Connection) -> None:
-    assert not await PostgresMigrator().may_migrate(app_conn)
+async def test_the_application_role_may_not_migrate(
+    app_conn: asyncpg.Connection, database_url: str
+) -> None:
+    async with PostgresMigrator().connected(ROLES.app_dsn(database_url)) as conn:
+        assert not await PostgresMigrator().may_migrate(conn)
 
 
 # ── build_app's preparation and `vibey migrate` ─────────────────────────────────
@@ -428,10 +436,11 @@ async def test_a_single_role_install_still_migrates_and_is_reported_unguarded(
         pg_conn, endpoints, Migrator.discover_migrations(MIGRATIONS_DIR)
     )
 
-    assert (
-        await PostgresMigrator().pending(pg_conn, Migrator.discover_migrations(MIGRATIONS_DIR))
-        == ()
-    )
+    async with PostgresMigrator().connected(database_url) as conn:
+        assert (
+            await PostgresMigrator().pending(conn, Migrator.discover_migrations(MIGRATIONS_DIR))
+            == ()
+        )
     assert not status.in_force
 
 
