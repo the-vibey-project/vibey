@@ -43,9 +43,11 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         environ: Mapping[str, str],
         config: Mapping[str, object],
         descriptors: ClaudeloopLocalDescriptorsInterface | None = None,
+        routing_overlay: Mapping[str, str] | None = None,
     ) -> None:
         self._environ = environ
         self._config = config
+        self._routing_overlay = dict(routing_overlay or {})
         self._descriptors = descriptors if descriptors is not None else ClaudeloopLocalDescriptors()
         self._switches = {switch.engine_id: switch for switch in LocalEngines.LOCAL_ENGINE_SWITCHES}
 
@@ -160,7 +162,9 @@ class LocalEngineSettings(LocalEngineSettingsInterface):
         self, engine_id: EngineId, endpoint: LocalEndpointEnvironmentInterface
     ) -> EngineAdapterInterface:
         return LoopProcessAdapter(
-            descriptor=self.descriptor(engine_id), env_overlay=endpoint.overlay_for(engine_id)
+            descriptor=self.descriptor(engine_id),
+            env_overlay=endpoint.overlay_for(engine_id),
+            routing_overlay=self._routing_overlay,
         )
 
     def adapters(

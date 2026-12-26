@@ -100,6 +100,9 @@ class GhConfig:
     documentation: DocumentationConfig = DocumentationConfig()
     marketplace: MarketplaceConfig = MarketplaceConfig()
     estimate: EstimateConfig = EstimateConfig()
+    # Where `vibey-gh` appends its measurements (8.g), repository-relative: the
+    # `.vibey-gh.toml [measure] log` key, not vibey's own `vibey.toml [measure]` table.
+    measurement_log: str = ".vibey/measurements.jsonl"
     local_models: LocalModelsConfig = LocalModelsConfig()
     runners: RunnersConfig = RunnersConfig()
     # Which bundled workflow templates this repository wants installed and kept current.
@@ -151,6 +154,8 @@ class GhConfig:
         A branch namespace only reads as safe next to the branches it must never
         collide with, and those live here rather than in `IssueAutomationConfig`.
         """
+        if not self.measurement_log.strip():
+            raise ValueError("measure.log must be a non-empty path")
         InfrastructureGhConfig._unique_nonempty("install.union_merge_paths", self.union_merge_paths)
         if any(
             Path(value).is_absolute() or ".." in Path(value).parts
