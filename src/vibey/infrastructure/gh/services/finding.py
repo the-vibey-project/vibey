@@ -24,10 +24,13 @@ Everything here reads files already on disk. No network, no credentials, no exec
 from __future__ import annotations
 
 import dataclasses
+import os
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
+from urllib.parse import urlsplit
 
 from vibey.infrastructure.gh.models.advisories_config import AdvisoriesConfig
 from vibey.infrastructure.gh.models.ai_config import AiConfig
@@ -59,8 +62,12 @@ from vibey.infrastructure.gh.models.unattended_approval_config import Unattended
 from vibey.infrastructure.gh.models.workflow_names_config import WorkflowNamesConfig
 from vibey.infrastructure.gh.models.yank_config import YankConfig
 from vibey.infrastructure.gh.services.gate_ladder_service import GateLadderService
+from vibey.infrastructure.gh.services.git_origin_reader import GitOriginReader
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.finding_interface import FindingInterface
+from vibey.infrastructure.gh.services.interfaces.git_origin_reader_interface import (
+    GitOriginReaderInterface,
+)
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 from vibey.infrastructure.gh.services.report import Report
 from vibey.infrastructure.gh.services.repository_profile_config import RepositoryProfileConfig
@@ -308,7 +315,74 @@ class Finding(FindingInterface):
         ]
 
     @staticmethod
-    def diagnose(cfg: GhConfig | None = None, root: Path | None = None) -> list[Finding]:
+    def _check_actions_forge(cfg: GhConfig, env: Mapping[str, str]) -> list[Finding]:
+        """A GitHub runner driving the undeclared Forgejo default talks to the wrong forge.
+
+        Forgejo Actions sets `GITHUB_ACTIONS` too, so the server URL tells the two apart.
+        A warning only: a GitHub mirror may relay a Forgejo source of truth on purpose (8.b).
+        """
+        server = urlsplit(env.get("GITHUB_SERVER_URL", "")).hostname
+        on_github = env.get("GITHUB_ACTIONS") == "true" and server == "github.com"
+        if not on_github or cfg.platform.kind != "forgejo":
+            return []
+        if cfg.platform.host:
+            return [
+                Finding(
+                    "info",
+                    f"[platform] forgejo at {cfg.platform.host} while GitHub Actions runs the "
+                    "automation: a relay, by declaration",
+                )
+            ]
+        return [
+            Finding(
+                "warning",
+                "GitHub Actions is running this repository's automation, but [platform] kind is "
+                "'forgejo' (the default when undeclared), so every command on the forge adapter "
+                'talks to forgejo.local. Declare [platform] kind = "github" in .vibey-gh.toml; '
+                "or, if GitHub relays a Forgejo source of truth on purpose, set [platform] host "
+                "to that Forgejo host.",
+            )
+        ]
+
+    @staticmethod
+    def _check_platform_declared(cfg: GhConfig, origin: GitOriginReaderInterface) -> list[Finding]:
+        """An adopter on a hosted forge who declares no `[platform]` is driven as Forgejo.
+
+        Only a `kind` declares a forge. An unparsable config is `_check_unknown_keys`' to report.
+        """
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+
+        path = cfg.root / InfrastructureGhConfig.CONFIG_NAME
+        if path.is_file():
+            try:
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+            except tomllib.TOMLDecodeError:
+                return []
+            if "kind" in data.get("platform", {}):
+                return []
+        if cfg.platform.kind != "forgejo":
+            return []
+        host = origin.host_of(origin.origin_url(cfg.root))
+        if host not in cfg.platform.hosted_origin_hosts:
+            return []
+        return [
+            Finding(
+                "warning",
+                f"origin is on {host}, a hosted forge, but .vibey-gh.toml declares no "
+                "[platform]: vibey-gh will drive this repository as a self-hosted Forgejo (the "
+                "sovereign default, 8.b). Declare the forge it lives on, e.g. [platform] "
+                'kind = "github".',
+            )
+        ]
+
+    @staticmethod
+    def diagnose(
+        cfg: GhConfig | None = None,
+        root: Path | None = None,
+        *,
+        env: Mapping[str, str] | None = None,
+        origin: GitOriginReaderInterface | None = None,
+    ) -> list[Finding]:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
         cfg = cfg or InfrastructureGhConfig.load_config(root)
@@ -318,4 +392,6 @@ class Finding(FindingInterface):
         findings += Finding._check_ruff_e501(cfg)
         findings += Finding._check_pages_contention(cfg)
         findings += Finding._check_superseded_headers(cfg)
+        findings += Finding._check_actions_forge(cfg, os.environ if env is None else env)
+        findings += Finding._check_platform_declared(cfg, origin or GitOriginReader())
         return findings

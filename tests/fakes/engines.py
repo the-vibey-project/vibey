@@ -18,6 +18,8 @@ from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.services.circuit import Circuit
 from vibey.domain.engine.services.engine import Engine
+from vibey.infrastructure.engine.models.model_turn_end import ModelTurnEnd
+from vibey.infrastructure.engine.models.model_turn_start import ModelTurnStart
 
 
 class FakeEngineHealthRepository:
@@ -175,3 +177,31 @@ class ScriptedFeasibilityEvaluator:
             {"project_id": project_id, "preflights": preflights, "health_records": health_records}
         )
         return self._assessment
+
+
+class RecordingModelTurns:
+    """Implements `ModelTurnRecorderInterface`, keeping what it was told."""
+
+    def __init__(self) -> None:
+        self.starts: list[ModelTurnStart] = []
+        self.ends: list[ModelTurnEnd] = []
+        self._request_failure: BaseException | None = None
+        self._completion_failure: BaseException | None = None
+
+    def fail_next_request(self, exc: BaseException) -> None:
+        self._request_failure = exc
+
+    def fail_next_completion(self, exc: BaseException) -> None:
+        self._completion_failure = exc
+
+    async def requested(self, start: ModelTurnStart) -> None:
+        failure, self._request_failure = self._request_failure, None
+        if failure is not None:
+            raise failure
+        self.starts.append(start)
+
+    async def completed(self, end: ModelTurnEnd) -> None:
+        failure, self._completion_failure = self._completion_failure, None
+        if failure is not None:
+            raise failure
+        self.ends.append(end)

@@ -8,6 +8,7 @@ from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
 from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.chat_chunk import ChatChunk
 from vibey.domain.qwenloop.models.model_profile import ModelProfile
+from vibey.domain.qwenloop.models.repo_item import RepoItem
 from vibey.domain.qwenloop.models.server_info import ServerInfo
 
 
@@ -88,3 +89,48 @@ class ScriptedGitWorktree:
     def restore(self, worktree: Path, path: str) -> None:
         del worktree
         self.restored.append(path)
+
+
+class ScriptedGuttedFileGuard:
+    """A guard held in memory: each call restores the next scripted paths (none once the
+    script is exhausted), or raises the given error, and records the worktrees asked about."""
+
+    def __init__(
+        self, restored: Sequence[tuple[str, ...]] = (), *, error: Exception | None = None
+    ) -> None:
+        self.restored = list(restored)
+        self.error = error
+        self.asked: list[Path] = []
+
+    def restore_gutted(self, worktree: Path) -> tuple[str, ...]:
+        self.asked.append(worktree)
+        if self.error is not None:
+            raise self.error
+        return self.restored.pop(0) if self.restored else ()
+
+
+class ScriptedGithub:
+    """GitHub held in memory: the repositories, issues and pull requests it was given."""
+
+    def __init__(
+        self,
+        *,
+        names: Sequence[str] = (),
+        issues: Sequence[RepoItem] = (),
+        pull_requests: Sequence[RepoItem] = (),
+    ) -> None:
+        self.names = list(names)
+        self.issues = list(issues)
+        self.pull_requests = list(pull_requests)
+
+    def list_repo_names(self, owner: str) -> list[str] | None:
+        del owner
+        return self.names
+
+    def list_open_issues(self, owner: str, repo: str) -> list[RepoItem] | None:
+        del owner, repo
+        return self.issues
+
+    def list_open_pull_requests(self, owner: str, repo: str) -> list[RepoItem] | None:
+        del owner, repo
+        return self.pull_requests

@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from uuid import UUID
 
 from vibey.cli.engine.services.interfaces.ledger_search_presenter_interface import (
@@ -23,10 +23,15 @@ class LedgerSearchPresenter(LedgerSearchPresenterInterface):
     def __init__(self, digest_width: int = LedgerSearchSupport.DEFAULT_DIGEST_WIDTH) -> None:
         self._digest_width = digest_width
 
-    def human(self, result: LedgerSearchResult) -> list[str]:
+    def human(
+        self, result: LedgerSearchResult, *, projects: Mapping[UUID, str] | None = None
+    ) -> list[str]:
         if not result.events:
             return ["no events match"]
-        lines = [self._line(event) for event in result.events]
+        if projects is None:
+            lines = [self._line(event) for event in result.events]
+        else:
+            lines = [f"{projects[e.project_id]} {self._line(e)}" for e in result.events]
         count = len(result.events)
         if result.truncated:
             lines.append(
@@ -34,12 +39,17 @@ class LedgerSearchPresenter(LedgerSearchPresenterInterface):
                 "narrow the search or raise --limit"
             )
         else:
-            lines.append(f"{count} matching event{'' if count == 1 else 's'}")
+            found = f"{count} matching event{'' if count == 1 else 's'}"
+            if projects is not None:
+                spanned = len({event.project_id for event in result.events})
+                found += f" across {spanned} project{'' if spanned == 1 else 's'}"
+            lines.append(found)
         return lines
 
-    def machine(self, project_id: UUID, result: LedgerSearchResult) -> str:
+    def machine(self, project_id: UUID | None, result: LedgerSearchResult) -> str:
+        scope = {"scope": "all-projects"} if project_id is None else {"project_id": str(project_id)}
         document = {
-            "project_id": str(project_id),
+            **scope,
             "truncated": result.truncated,
             "events": [self.record(event) for event in result.events],
         }

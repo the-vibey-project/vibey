@@ -207,6 +207,16 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0120 — The gates are a declared ladder, run in parallel](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0120-the-gates-are-a-declared-ladder/)
 - [0121 — pr-af is removed; vibey's own lanes review](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0121-pr-af-is-removed/)
 - [0122 — The ledger segment codec, chunk rule, content address and hash walk](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk/)
+- [0123 — The ledger rotates through its tiers: copy first, retire only after a ruling](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling/)
+- [0124 — Starvation, aging and fairness of the claim order](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order/)
+- [0125 — Anchoring the ledger chain's head](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0125-anchoring-the-ledger-chains-head/)
+- [0126 — Proposals that park before any project exists](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0126-proposals-that-park-before-any-project-exists/)
+- [0127 — The thorough ledger](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0127-the-thorough-ledger/)
+- [0128 — Always measured](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0128-always-measured/)
+- [0129 — The default local model is chosen by measurement](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0129-the-default-model-is-chosen-by-measurement/)
+- [0130 — Arch Linux and macOS are the default operating systems](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0130-arch-linux-and-macos-are-the-default-operating-systems/)
+- [0131 — The ledger is searchable by anyone](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0131-the-ledger-is-searchable-by-anyone/)
+- [0132 — Stored vocabularies are read forward-compatibly](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly/)
 
 ## Governance
 

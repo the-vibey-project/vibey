@@ -21,6 +21,7 @@ from vibey.cli.engine.services.interfaces.time_bound_parser_interface import (
     TimeBoundParserInterface,
 )
 from vibey.domain.engine.models.invalid_ledger_query import InvalidLedgerQuery
+from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
 from vibey.domain.engine.services.interfaces.actor_resolver_interface import ActorResolverInterface
 from vibey.domain.engine.services.interfaces.event_kind_resolver_interface import (
     EventKindResolverInterface,
@@ -81,21 +82,44 @@ class LedgerSearchCommand(LedgerSearchCommandInterface):
             raise typer.BadParameter(str(exc)) from exc
 
     async def run(
-        self, project_id: UUID | None, query: LedgerQueryInterface, *, as_json: bool
+        self,
+        project_id: UUID | None,
+        query: LedgerQueryInterface,
+        *,
+        as_json: bool,
+        all_projects: bool = False,
     ) -> None:
+        if all_projects and project_id is not None:
+            raise typer.BadParameter("--all-projects searches every project; do not also name one")
         # To stderr, so `--json` stays one parseable document on stdout.
         for note in self._presenter.kind_notes(query.kinds):
             typer.echo(note, err=True)
+        names: dict[UUID, str] | None = None
         async with self._open_app() as resources:
-            target = await self._project(resources, project_id)
-            # The pool the ledger repository already holds, the way the other
-            # read commands reach it; the search needs nothing else.
             searcher: LedgerSearchInterface = resources.ledger_search
-            result = await searcher.search(target, query)
+            if all_projects:
+                # No project is resolved: an empty deployment has nothing to match,
+                # which is an answer, not an error.
+                target = None
+                result = await searcher.search_all(query)
+                names = await self._names(resources, result)
+            else:
+                target = await self._project(resources, project_id)
+                result = await searcher.search(target, query)
         if as_json:
             typer.echo(self._presenter.machine(target, result))
         else:
-            typer.echo("\n".join(self._presenter.human(result)))
+            typer.echo("\n".join(self._presenter.human(result, projects=names)))
+
+    @staticmethod
+    async def _names(resources: AppResources, result: LedgerSearchResult) -> dict[UUID, str]:
+        """Each matched project's name, one lookup a project; an id's first eight
+        characters for a project that has no row."""
+        names: dict[UUID, str] = {}
+        for project_id in dict.fromkeys(event.project_id for event in result.events):
+            project = await resources.projects.get(project_id)
+            names[project_id] = str(project_id)[:8] if project is None else project.name
+        return names
 
     @staticmethod
     async def _project(resources: AppResources, project_id: UUID | None) -> UUID:

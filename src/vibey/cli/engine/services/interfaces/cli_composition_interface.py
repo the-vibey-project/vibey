@@ -5,9 +5,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
 
 if TYPE_CHECKING:
-    from contextlib import AbstractAsyncContextManager
+    from contextlib import AbstractAsyncContextManager, AbstractContextManager
 
+    from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
+        LocalStackFactoryInterface,
+    )
     from vibey.bootstrap.engine.models.app_resources import AppResources
+    from vibey.bootstrap.engine.services.interfaces.surface_composition_interface import (
+        SurfaceCompositionInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
         CloudClientSelectorInterface,
     )
@@ -24,6 +30,22 @@ class CliCompositionInterface(Protocol):
     @property
     def cloud_clients(self) -> CloudClientSelectorInterface:
         """What `vibey worker --cloud cli` asks for the declared target's CLI adapter."""
+        ...
+
+    @property
+    def local_stack(self) -> LocalStackFactoryInterface:
+        """What `vibey doctor` asks about this host's local stack."""
+        ...
+
+    @classmethod
+    def default_local_stack(
+        cls, factory: LocalStackFactoryInterface | None
+    ) -> AbstractContextManager[None]:
+        """The factory used by compositions given none, while the block is open."""
+        ...
+
+    def compose_surfaces(self) -> SurfaceCompositionInterface:
+        """The surface lanes' wiring, from the resolved configuration and the environment."""
         ...
 
     @classmethod

@@ -12,7 +12,8 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class LedgerSearchInterface(Protocol):
-    """Searches one project's ledger (sub-doctrine 7.a, the searchable ledger).
+    """Searches one project's ledger, or every project's (sub-doctrine 7.a, the
+    searchable ledger).
 
     Every criterion is applied by the store, limit included -- a search never
     loads the whole project ledger to filter it afterwards, which is what
@@ -22,4 +23,10 @@ class LedgerSearchInterface(Protocol):
     async def search(self, project_id: UUID, query: LedgerQueryInterface) -> LedgerSearchResult:
         """The most recent `query.limit` matches, oldest first, and whether
         older matches were left out."""
+        ...
+
+    async def search_all(self, query: LedgerQueryInterface) -> LedgerSearchResult:
+        """The most recent `query.limit` matches across every project this deployment
+        holds, oldest first, and whether older matches were left out (7.a). Newest is by
+        `produced_at`, then project id ascending, then `seq`."""
         ...
