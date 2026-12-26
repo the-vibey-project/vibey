@@ -63,6 +63,7 @@ from tests.fakes.harness_instance import ScriptedHarnessInstance
 from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
+from tests.fakes.k8s import InMemoryAppsApi
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import (
     InMemoryLedgerSearch,
@@ -460,6 +461,7 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
 )
@@ -1217,6 +1219,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(port=AppsApiInterface, build=InMemoryAppsApi),
     FakeRegistration(
         port=MachineLoadReaderInterface,
         build=FixedMachineLoadReader,
@@ -1298,6 +1301,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AppsApiInterface,
     FleetLedgerProjectInterface,
     AmqpClientInterface,
     ModelTurnRecorderInterface,

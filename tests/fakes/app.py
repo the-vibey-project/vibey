@@ -51,6 +51,7 @@ from vibey.application.engine.services.interfaces.repository_telemetry_interface
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.models.persistence import Persistence
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.domain.engine.models.reap_thresholds import ReapThresholds
 from vibey.domain.engine.models.vibey_config import VibeyConfig
@@ -60,7 +61,7 @@ from vibey.infrastructure.engine.repositories.ledger_guard_status import LedgerG
 class InMemoryResourcesFactory:
     """Implements `ResourcesFactoryInterface`: one persistence, kept for the factory's life."""
 
-    def __init__(self, clock: FakeClock | None = None) -> None:
+    def __init__(self, clock: FakeClock | SystemClock | None = None) -> None:
         self.clock = clock or FakeClock()
         """The one clock every store stamps its rows with."""
         self._persistence: Persistence | None = None
@@ -94,7 +95,7 @@ class InMemoryResourcesFactory:
     def _wire(
         notifications: NotificationSinkInterface,
         reap_thresholds: ReapThresholds,
-        clock: FakeClock,
+        clock: FakeClock | SystemClock,
     ) -> Persistence:
         notifier = InMemoryJobReadyNotifier()
         queue = InMemoryQueueStore(clock=clock, on_ready=notifier.notify)
