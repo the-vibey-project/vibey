@@ -4,7 +4,13 @@ import pytest
 from vibey.domain.engine.services.interfaces.credential_redactor_interface import (
     CredentialRedactorInterface,
 )
+from vibey.domain.engine.services.private_detail_patterns import PrivateDetailPatterns
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
+from vibey.infrastructure.engine.services.engine_logging import EngineLogging
+from vibey.infrastructure.engine.services.interfaces.payload_redactor_interface import (
+    PayloadRedactorInterface,
+)
+from vibey.infrastructure.engine.services.payload_redactor import PayloadRedactor
 from vibey.infrastructure.runners.services.credential_shape import CredentialShape
 from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 from vibey.infrastructure.runners.services.interfaces.credential_shape_interface import (
@@ -206,3 +212,53 @@ def test_the_credential_redactor_is_redact_payload_behind_the_policys_seam() -> 
         "note": f"use {CredentialShapes.REDACTED}",
         "token": CredentialShapes.REDACTED,
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("mail jane.doe@example.org", "mail [REDACTED]"),
+        ("call (415) 555-0132", "call [REDACTED]"),
+        ("at 1600 Pennsylvania Avenue", "at [REDACTED]"),
+    ],
+)
+def test_a_private_detail_in_free_text_is_redacted(text: str, expected: str) -> None:
+    assert CredentialRedactor.redact_payload({"t": text}) == {"t": expected}
+
+
+def test_a_private_detail_key_is_redacted_whatever_its_value() -> None:
+    payload = {"author_email": "a@b.co", "phone_number": 4155550132, "home_address": {"l": "x"}}
+    assert CredentialRedactor.redact_payload(payload) == {
+        "author_email": CredentialShapes.REDACTED,
+        "phone_number": CredentialShapes.REDACTED,
+        "home_address": CredentialShapes.REDACTED,
+    }
+
+
+def test_a_noreply_address_is_kept_unless_the_patterns_say_otherwise() -> None:
+    payload = {"t": "from noreply@anthropic.com"}
+    assert CredentialRedactor.redact_payload(payload) == payload
+    strict = PayloadRedactor(private_details=PrivateDetailPatterns(public_addresses=()))
+    assert strict.redact(payload) == {"t": "from [REDACTED]"}
+
+
+def test_credentials_and_private_details_in_one_string_are_both_redacted() -> None:
+    payload = {"t": "sk-" + "a" * 20 + " jane@example.org"}
+    assert CredentialRedactor.redact_payload(payload) == {"t": "[REDACTED] [REDACTED]"}
+
+
+def test_private_details_nested_in_lists_and_mappings_are_redacted() -> None:
+    payload = {"a": [{"b": ("jane@example.org", 7)}]}
+    redacted = CredentialRedactor.redact_payload(payload)
+    assert redacted == {"a": [{"b": [CredentialShapes.REDACTED, 7]}]}
+    assert CredentialRedactor.redact_payload(redacted) == redacted
+    assert CredentialRedactor.contains_secret(payload) is True
+
+
+def test_the_log_processor_redacts_private_details() -> None:
+    out = EngineLogging._redact_processor(None, "info", {"event": "x", "who": "jane@example.org"})
+    assert out["who"] == CredentialShapes.REDACTED
+
+
+def test_the_payload_redactor_satisfies_its_interface() -> None:
+    assert isinstance(PayloadRedactor.payload_redactor(), PayloadRedactorInterface)
