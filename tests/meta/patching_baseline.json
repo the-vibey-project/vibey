@@ -779,11 +779,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_conversation.py": {
-    "setattr": 5,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_corpus.py": {
     "setattr": 1,
     "patch": 0,
@@ -866,11 +861,6 @@
   },
   "tests/infrastructure/gh/test_hosted_sovereign_lane.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_issue_automation.py": {
-    "setattr": 6,
     "patch": 0,
     "mock": 0
   },
