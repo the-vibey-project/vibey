@@ -1297,6 +1297,7 @@ class Cli(CliInterface):
         `install` and `uninstall` do the same for the heartbeat timer, which is what tells the
         gate the runner is there.
         """
+        from vibey.infrastructure.gh.services.service_scheduler import ServiceScheduler
         from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
 
         cfg = InfrastructureGhConfig.load_config()
@@ -1343,6 +1344,13 @@ class Cli(CliInterface):
             )
             return 1
         if args.action == "cleanup":
+            if plan.scheduler == ServiceScheduler.SYSTEMD:
+                print(
+                    "vibey-gh runner: cleanup looks for launchd agents only; stray systemd"
+                    " units are not checked",
+                    file=sys.stderr,
+                )
+                return 1
             lines = runner.remove(runner.strays(plan), apply=args.apply)
         else:
             lines = runner.uninstall(plan, apply=args.apply)
@@ -2794,10 +2802,10 @@ class Cli(CliInterface):
         )
         rn_sub = rn.add_subparsers(dest="action", required=True)
         rn_install = rn_sub.add_parser(
-            "install", help="render the LaunchAgent and supervisor; print the next commands"
+            "install", help="render the unit and supervisor; print the next commands"
         )
         rn_install.add_argument(
-            "--load", action="store_true", help="also (re)load the LaunchAgent with launchctl"
+            "--load", action="store_true", help="also (re)load the unit with launchctl or systemctl"
         )
         rn_sub.add_parser(
             "check", help="compare the installed runner and its credential with the tree"

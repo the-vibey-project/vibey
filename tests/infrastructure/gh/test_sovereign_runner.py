@@ -11,6 +11,7 @@ on `PATH`, the same way `test_templates.py` drives the workflow steps.
 from __future__ import annotations
 
 import argparse
+import configparser
 import dataclasses
 import json
 import os
@@ -95,7 +96,7 @@ class _GhStatus:
 
 
 def _runner(
-    tmp_path: Path, cfg: GhConfig | None = None, launchctl=None, gh=None
+    tmp_path: Path, cfg: GhConfig | None = None, launchctl=None, gh=None, platform="darwin"
 ) -> SovereignRunner:
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -105,6 +106,7 @@ def _runner(
         uid=UID,
         launchctl=launchctl or _Launchctl(),
         gh=gh or _GhStatus(),
+        platform=platform,
     )
 
 
@@ -1052,6 +1054,9 @@ def _harness(tmp_path: Path, *, gh_dir: Path | None, **env: str) -> tuple[dict[s
     for name in ("gh", "docker", "curl", "pmset"):
         (bin_dir / name).write_text(_FAKE, encoding="utf-8")
         (bin_dir / name).chmod(0o755)
+    # The supervisor branches on the kernel; the tests choose it, not the machine they run on.
+    (bin_dir / "uname").write_text('#!/bin/sh\necho "${FAKE_OS:-Darwin}"\n', encoding="utf-8")
+    (bin_dir / "uname").chmod(0o755)
     base = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "HOME": str(tmp_path),
@@ -1586,3 +1591,220 @@ def test_the_default_allowlist_has_no_name_an_attacker_can_register():
     for pattern in (p for p in allow if "*" in p):
         assert pattern.startswith("*.") and pattern.count("*") == 1
     assert RunnersConfig(egress_allow=["*.githubusercontent.com", "*.example.org"]).egress_allow
+
+
+# --- the systemd half (Linux) ------------------------------------------------------------
+
+
+def _linux(tmp_path: Path, cfg: GhConfig | None = None, launchctl=None) -> SovereignRunner:
+    return _runner(tmp_path, cfg, launchctl=launchctl, platform="linux")
+
+
+def _unit(plan: RunnerPlan) -> str:
+    return plan.plist.read_text(encoding="utf-8") if plan.plist.is_file() else plan.files[0].text
+
+
+def test_a_linux_plan_renders_a_systemd_user_unit_from_config(tmp_path):
+    plan = _plan(_linux(tmp_path))
+    home = tmp_path / "home"
+    assert plan.scheduler == "systemd"
+    assert plan.plist == home / ".config/systemd/user/org.vibey.runner-r.service"
+    assert plan.log == home / ".local/state/vibey-gh/org.vibey.runner-r.log"
+    parsed = configparser.ConfigParser(strict=False, interpolation=None)
+    parsed.read_string(plan.files[0].text)
+    supervisor = home / ".local/share/vibey-runner/vibey-runner.sh"
+    assert parsed["Service"]["ExecStart"].strip('"') == str(supervisor)
+    assert parsed["Service"]["Restart"] == "always"
+    assert parsed["Service"]["RestartSec"] == "120"
+    assert parsed["Service"]["StandardOutput"] == f"append:{plan.log}"
+    assert parsed["Install"]["WantedBy"] == "default.target"
+
+
+def test_the_systemd_unit_sets_every_variable_the_plist_sets(tmp_path):
+    agent = plistlib.loads(_plan(_runner(tmp_path)).files[0].text.encode())
+    unit = _plan(_linux(tmp_path)).files[0].text
+    found = dict(
+        line.removeprefix('Environment="').removesuffix('"').split("=", 1)
+        for line in unit.splitlines()
+        if line.startswith("Environment=")
+    )
+    assert found == agent["EnvironmentVariables"]
+
+
+def test_systemd_values_are_quoted_not_spliced(tmp_path):
+    cfg = _cfg(tmp_path, install_dir="/srv/a 100%", log_dir="/var/log/b 5%")
+    unit = _plan(_linux(tmp_path, cfg)).files[0].text
+    assert 'ExecStart="/srv/a 100%%/vibey-runner.sh"' in unit
+    assert "WorkingDirectory=/srv/a 100%%\n" in unit
+    assert "StandardOutput=append:/var/log/b 5%%/org.vibey.runner-r.log" in unit
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux"])
+def test_no_placeholder_survives_either_scheduler(tmp_path, platform):
+    plan = _plan(_runner(tmp_path, platform=platform))
+    assert not re.search(r"__[A-Z_]+__", plan.files[0].text)
+
+
+def test_a_declared_scheduler_beats_the_platform(tmp_path):
+    cfg = _cfg(tmp_path, heartbeat_scheduler="systemd")
+    assert _plan(_runner(tmp_path, cfg, platform="darwin")).scheduler == "systemd"
+
+
+def test_a_platform_with_no_scheduler_is_refused(tmp_path):
+    plan, problem = _runner(tmp_path, platform="win32").render()
+    assert plan is None
+    assert problem == (
+        "the sovereign runner is a launchd agent (macOS) or a systemd user service (Linux);"
+        " this platform is win32: set [runners] heartbeat_scheduler"
+    )
+
+
+def test_check_reports_missing_and_drift_for_the_systemd_unit_then_passes(tmp_path):
+    runner = _linux(tmp_path)
+    plan = _plan(runner)
+    assert f"missing: {plan.plist}" in runner.check(plan)
+    lines, done = runner.install(plan, load=False)
+    assert done and f"wrote {plan.plist}" in lines and plan.log.parent.is_dir()
+    _login(tmp_path / "home")
+    assert runner.check(plan) == []
+    plan.plist.write_text("edited\n", encoding="utf-8")
+    assert runner.check(plan) == [f"drift: {plan.plist}"]
+
+
+def test_systemd_next_steps_print_and_never_run(tmp_path):
+    systemctl = _Launchctl()
+    runner = _linux(tmp_path, launchctl=systemctl)
+    plan = _plan(runner)
+    steps = "\n".join(runner.next_steps(plan))
+    assert "systemctl --user daemon-reload" in steps
+    assert "systemctl --user enable --now org.vibey.runner-r.service" in steps
+    assert "systemctl --user restart org.vibey.runner-r.service" in steps
+    assert 'loginctl enable-linger "$USER"' in steps
+    assert "launchctl" not in steps
+    assert systemctl.calls == []
+
+
+def test_systemd_install_with_load_uses_systemctl(tmp_path):
+    systemctl = _Launchctl()
+    runner = _linux(tmp_path, launchctl=systemctl)
+    plan = _plan(runner)
+    lines, done = runner.install(plan, load=True)
+    assert done
+    assert systemctl.calls == [
+        ("systemctl", "--user", "daemon-reload"),
+        ("systemctl", "--user", "enable", "--now", "org.vibey.runner-r.service"),
+        ("systemctl", "--user", "restart", "org.vibey.runner-r.service"),
+    ]
+    assert lines[-1] == f"loaded org.vibey.runner-r from {plan.plist}"
+
+
+def test_systemd_install_reports_a_load_systemd_refuses(tmp_path):
+    systemctl = _Launchctl({"--user": (1, "no bus")})
+    runner = _linux(tmp_path, launchctl=systemctl)
+    lines, done = runner.install(_plan(runner), load=True)
+    assert not done
+    assert lines[-1] == "systemctl --user daemon-reload failed (exit 1): no bus"
+
+
+def test_systemd_uninstall_disables_the_unit_and_moves_it_aside(tmp_path):
+    systemctl = _Launchctl()
+    runner = _linux(tmp_path, launchctl=systemctl)
+    plan = _plan(runner)
+    runner.install(plan, load=False)
+    dry = runner.uninstall(plan, apply=False)
+    assert systemctl.calls == [] and plan.plist.is_file()
+    assert dry[0].startswith("would disable org.vibey.runner-r.service")
+    lines = runner.uninstall(plan, apply=True)
+    assert ("systemctl", "--user", "disable", "--now", "org.vibey.runner-r.service") in (
+        systemctl.calls
+    )
+    assert not plan.plist.exists()
+    retired = tmp_path / "home/.local/share/vibey-runner/retired-units" / plan.plist.name
+    assert retired.is_file() and f"moved {plan.plist} to {retired}" in lines
+
+
+def test_systemd_uninstall_says_when_the_unit_was_not_running(tmp_path):
+    systemctl = _Launchctl({"--user": (1, "not loaded")})
+    runner = _linux(tmp_path, launchctl=systemctl)
+    plan = _plan(runner)
+    runner.install(plan, load=False)
+    lines = runner.uninstall(plan, apply=True)
+    assert lines[0] == "org.vibey.runner-r.service was not disabled (systemctl: not loaded)"
+
+
+def test_cli_cleanup_under_systemd_says_it_looks_for_launchd_agents_only(
+    tmp_path, monkeypatch, capsys
+):
+    repo = _repo(tmp_path, monkeypatch)
+    config = tmp_path / "repo/.vibey-gh.toml"
+    config.write_text(config.read_text().replace('"launchd"', '"systemd"'), encoding="utf-8")
+    assert repo and Cli.main(["runner", "cleanup"]) == 1
+    assert "launchd agents only" in capsys.readouterr().err
+
+
+def test_the_supervisor_on_linux_uses_neither_caffeinate_nor_pmset(tmp_path):
+    env, fake = _harness(
+        tmp_path,
+        gh_dir=_login(tmp_path),
+        FAKE_OS="Linux",
+        VIBEY_POWER_SUPPLY_DIR=str(tmp_path / "no-supplies"),
+    )
+    del env["VIBEY_CAFFEINATED"]
+    inhibit = tmp_path / "bin" / "systemd-inhibit"
+    inhibit.write_text(
+        '#!/bin/sh\necho "systemd-inhibit $*" >> "$FAKE_DIR/calls"\n'
+        'while [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n',
+        encoding="utf-8",
+    )
+    inhibit.chmod(0o755)
+    done = subprocess.run(
+        ["bash", str(SUPERVISOR)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    calls = (fake / "calls").read_text(encoding="utf-8")
+    assert "systemd-inhibit --what=idle:sleep" in calls
+    assert "pmset" not in calls
+    assert "supervisor starting" in done.stdout
+
+
+def test_the_supervisor_on_linux_runs_without_an_inhibitor_and_says_so(tmp_path):
+    env, _ = _harness(
+        tmp_path,
+        gh_dir=_login(tmp_path),
+        FAKE_OS="Linux",
+        VIBEY_POWER_SUPPLY_DIR=str(tmp_path / "no-supplies"),
+    )
+    del env["VIBEY_CAFFEINATED"]
+    refusing = tmp_path / "bin" / "systemd-inhibit"
+    refusing.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    refusing.chmod(0o755)
+    done = subprocess.run(
+        ["bash", str(SUPERVISOR)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert "no sleep inhibitor" in done.stdout
+    assert "supervisor starting" in done.stdout
+
+
+@pytest.mark.parametrize(("online", "stays_down"), [("0", True), ("1", False)])
+def test_the_supervisor_reads_mains_power_from_sysfs_on_linux(tmp_path, online, stays_down):
+    mains = tmp_path / "supplies" / "AC"
+    mains.mkdir(parents=True)
+    (mains / "type").write_text("Mains\n", encoding="utf-8")
+    (mains / "online").write_text(f"{online}\n", encoding="utf-8")
+    code, out, calls, _ = _supervise(
+        tmp_path,
+        gh_dir=_login(tmp_path),
+        FAKE_OS="Linux",
+        VIBEY_POWER_SUPPLY_DIR=str(tmp_path / "supplies"),
+    )
+    assert ("on battery power" in out) is stays_down
+    assert ("gh " in calls) is not stays_down
