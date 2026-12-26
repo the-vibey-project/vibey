@@ -8,6 +8,9 @@ from vibey.application.engine.models.azure_discovery_result import AzureDiscover
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
 from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
 from vibey.domain.engine.models.change_action import ChangeAction
 from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
@@ -18,7 +21,9 @@ from vibey.infrastructure.engine.services.interfaces.in_memory_azure_client_adap
 )
 
 
-class InMemoryAzureClientAdapter(InMemoryAzureClientAdapterInterface):
+class InMemoryAzureClientAdapter(
+    InMemoryAzureClientAdapterInterface, CloudPlanPreviewPortInterface
+):
     """In-memory Azure client test double for deterministic testing."""
 
     def __init__(self) -> None:
