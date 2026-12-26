@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
 from contextvars import ContextVar
 from typing import ClassVar, Self
 
 import typer
 
+from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
+    LocalStackFactoryInterface,
+)
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.bootstrap.engine.services.local_stack_composition import LocalStackComposition
 from vibey.cli.engine.services.interfaces.cli_composition_interface import (
     CliCompositionInterface,
 )
@@ -31,18 +35,39 @@ class CliComposition(CliCompositionInterface):
         "vibey_cli_composition", default=None
     )
 
+    _local_stack_default: ClassVar[ContextVar[LocalStackFactoryInterface | None]] = ContextVar(
+        "vibey_cli_default_local_stack", default=None
+    )
+
     def __init__(
         self,
         *,
         open_app: Callable[[], AbstractAsyncContextManager[AppResources]] | None = None,
         cloud_clients: CloudClientSelectorInterface | None = None,
+        local_stack: LocalStackFactoryInterface | None = None,
     ) -> None:
+        self._local_stack = local_stack
         self._open_app = open_app
         self._cloud_clients = cloud_clients if cloud_clients is not None else CloudClientSelector()
 
     @property
     def cloud_clients(self) -> CloudClientSelectorInterface:
         return self._cloud_clients
+
+    @property
+    def local_stack(self) -> LocalStackFactoryInterface:
+        return self._local_stack or self._local_stack_default.get() or LocalStackComposition()
+
+    @classmethod
+    @contextmanager
+    def default_local_stack(cls, factory: LocalStackFactoryInterface | None) -> Iterator[None]:
+        """What a composition given no factory of its own uses, for as long as the block is
+        open. None means this host's own."""
+        token = cls._local_stack_default.set(factory)
+        try:
+            yield
+        finally:
+            cls._local_stack_default.reset(token)
 
     def open_app(self) -> AbstractAsyncContextManager[AppResources]:
         # Looked up here rather than bound at construction, so this is today's build_app.

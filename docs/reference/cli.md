@@ -2697,6 +2697,13 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
 
+On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
+local stack, one `stack:<name>` line per default dependency the catalogue has a
+recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
+when it is missing or stopped. The check installs and starts nothing and never changes
+the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+one line says only PostgreSQL is checked. `--cluster` does not print the section.
+
 <a id="vibey-doctor-json"></a>
 
 **`--json`.** One document, printed after every check has run:

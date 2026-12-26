@@ -79,6 +79,7 @@ from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
+from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
@@ -2237,6 +2238,8 @@ kept under this name for the same reason as `_database_security_section`."""
                 out.postgres_detail(local_postgres_status.detail)
                 out.finish(False)
                 raise typer.Exit(1)
+            # The rest of the local stack (#686): checked, never installed, never a failure.
+            out.lines(LocalStackDoctor(CliComposition.current().local_stack).lines())
             # The local sections, one `DoctorChecks` pass in the order they have always printed
             # (cli/doctor_probes.py; `vibey acp`'s bootstrap runs the same checks):
             # - the database: ADR-0055's ledger guard and password-less access -- a single-DSN
