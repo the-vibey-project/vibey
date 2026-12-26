@@ -6,10 +6,11 @@ import os
 import signal
 import urllib.error
 import urllib.request
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import suppress
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from platformdirs import user_cache_path
 
@@ -19,6 +20,7 @@ from vibey.domain.qwenloop.models.chat_chunk import ChatChunk
 from vibey.domain.qwenloop.models.model_profile import ModelProfile
 from vibey.domain.qwenloop.models.server_info import ServerInfo
 from vibey.domain.qwenloop.models.tool_call_parse_error import ToolCallParseError
+from vibey.domain.qwenloop.services.reasoning_splitter import ReasoningSplitter
 from vibey.infrastructure.qwenloop.controllers.interfaces.open_ai_server_interface import (
     OpenAiServerInterface,
 )
@@ -35,6 +37,9 @@ class OpenAIServer(OpenAiServerInterface):
     #: Carry tool calls as text (see `text_tool_protocol`) instead of sending the model a
     #: `tools` list. Set by the CLI for a model whose server reports no native tool-calling.
     text_tools: bool = False
+    #: The HTTP seam for model calls; None means `urllib.request.urlopen`, looked up when a
+    #: request is made.
+    opener: Callable[..., Any] | None = None
 
     def __init__(self, cache_dir: Path | None = None) -> None:
         self.cache_dir = cache_dir or user_cache_path("qwenloop")
@@ -141,7 +146,9 @@ class OpenAIServer(OpenAiServerInterface):
         )
         try:
             response = await asyncio.to_thread(
-                urllib.request.urlopen, request, timeout=self.request_timeout_seconds
+                self.opener or urllib.request.urlopen,
+                request,
+                timeout=self.request_timeout_seconds,
             )
         except urllib.error.HTTPError as exc:
             detail = Inference._http_error_detail(exc)
@@ -154,7 +161,8 @@ class OpenAIServer(OpenAiServerInterface):
         choice = data["choices"][0]
         message = choice["message"]
         calls = message.get("tool_calls", [])
-        content = message.get("content") or ""
+        # Reasoning never reaches tool-call or marker parsing (#897): only the answer does.
+        content, thought = ReasoningSplitter().split(message.get("content") or "")
         if not calls:
             parsed, content = Inference._parse_text_tool_calls(content)
             calls = [
@@ -180,7 +188,7 @@ class OpenAIServer(OpenAiServerInterface):
             output_tokens=int(usage.get("completion_tokens", 0)),
             timings=self._server_timings(data.get("timings")),
             finish_reason=self._finish_reason(choice.get("finish_reason")),
-            reasoning=self._reasoning(message),
+            reasoning="\n\n".join(p for p in (self._reasoning(message), thought) if p) or None,
         )
 
     async def stop(self, info: ServerInfo) -> None:
