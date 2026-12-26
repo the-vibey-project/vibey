@@ -220,6 +220,9 @@ class InMemoryRedis:
             if args[2:3] == ["EX"]:
                 self._expires[args[0]] = self._clock() + int(args[3])
             stream.write(b"+OK\r\n")
+        elif command == "INFO":
+            told = b"# Server\r\nredis_version:7.2.4\r\n"
+            stream.write(b"$%d\r\n%s\r\n" % (len(told), told))
         elif command == "DEL":
             stream.write(b":%d\r\n" % (self.store.pop(args[0], None) is not None))
         else:
