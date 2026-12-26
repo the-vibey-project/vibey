@@ -34,10 +34,10 @@ class MutationScope(MutationScopeInterface):
         if not p_str:
             return None
 
-        # Handle absolute paths against worktree_root
-
+        # An absolute path is inside the root only when it is the root or continues it at a
+        # separator: a shared text prefix (`/work/projX` against `/work/proj`) is not containment.
         if p_str.startswith("/"):
-            if not p_str.startswith(self.worktree_root):
+            if p_str != self.worktree_root and not p_str.startswith(f"{self.worktree_root}/"):
                 return None
             rel = p_str[len(self.worktree_root) :].lstrip("/")
         else:
