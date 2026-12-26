@@ -77,6 +77,12 @@ class FaultyCloudClient:
             raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
         return await self._inner.preview_plan(spec)
 
+    async def preview_plan(self, spec: DeploymentSpec) -> Sequence[NormalizedResourceChange]:
+        self._run(DeployStep.PLAN)
+        if not isinstance(self._inner, CloudPlanPreviewPortInterface):
+            raise TypeError(f"{type(self._inner).__name__} cannot preview a plan")
+        return await self._inner.preview_plan(spec)
+
     def _run(self, step: DeployStep) -> None:
         self.steps_run.append(step)
         if step is self._fail_at:
