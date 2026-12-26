@@ -46,6 +46,13 @@ def _no_ambient_actions_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+# Module-level rather than a class (vibey ADR-0016): pytest resolves fixtures by name.
+@pytest.fixture(autouse=True)
+def _measurements_stay_in_tmp(monkeypatch, tmp_path):
+    """No test ever writes a measurement log into the working tree (#649)."""
+    monkeypatch.setenv("VIBEY_MEASURE_LOG", str(tmp_path / "measurements.jsonl"))
+
+
 class _NeverResting:
     """A Sabbath guard that never holds, so a test's outcome does not depend on the day of
     the week it runs on. Tests of the Sabbath itself opt out with `@pytest.mark.sabbath`."""

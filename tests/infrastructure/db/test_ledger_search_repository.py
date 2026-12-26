@@ -4,10 +4,13 @@
 import json
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy import Select
+from sqlalchemy.dialects.postgresql.asyncpg import dialect
 
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
@@ -26,9 +29,6 @@ from vibey.infrastructure.engine.models.event_row_mapper import (
     EventRowMapper,
 )
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
-from vibey.infrastructure.engine.models.search_statement import (
-    SearchStatement,
-)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.ledger_search_compiler import LedgerSearchCompiler
 from vibey.infrastructure.engine.repositories.ledger_search_repository import LedgerSearchRepository
@@ -96,25 +96,37 @@ async def _seqs(pool: asyncpg.Pool, project_id: UUID, query: LedgerQuery) -> lis
 # -- the compiler, without a database --------------------------------------
 
 
+def _compiled(statement: Select[Any]) -> tuple[str, tuple[object, ...]]:
+    """The statement as asyncpg would receive it: its SQL on one line, and its values."""
+    built = statement.compile(dialect=dialect(), compile_kwargs={"render_postcompile": True})
+    text = " ".join(str(built).split())
+    return text[text.index(" FROM event") :], tuple(
+        built.params[n] for n in built.positiontup or ()
+    )
+
+
 def test_no_criteria_is_the_project_newest_first() -> None:
     project_id = uuid4()
-    statement = LedgerSearchCompiler().compile(project_id, LedgerQuery(), fetch=51)
-    assert statement.sql == "SELECT * FROM event WHERE project_id = $1 ORDER BY seq DESC LIMIT $2"
-    assert statement.args == (project_id, 51)
+    text, values = _compiled(LedgerSearchCompiler().compile(project_id, LedgerQuery(), fetch=51))
+    assert (
+        text
+        == " FROM event WHERE event.project_id = $1::UUID ORDER BY event.seq DESC LIMIT $2::INTEGER"
+    )
+    assert values == (project_id, 51)
 
 
 def test_a_deployment_wide_search_names_no_project_and_orders_by_time() -> None:
-    statement = LedgerSearchCompiler().compile(None, LedgerQuery(), fetch=51)
-    assert statement.sql == (
-        "SELECT * FROM event ORDER BY produced_at DESC, project_id ASC, seq DESC LIMIT $1"
-    )
-    assert statement.args == (51,)
+    text, values = _compiled(LedgerSearchCompiler().compile(None, LedgerQuery(), fetch=51))
+    assert "WHERE" not in text
+    assert "ORDER BY event.produced_at DESC, event.project_id ASC, event.seq DESC" in text
+    assert values == (51,)
 
 
 def test_a_deployment_wide_search_keeps_every_criterion() -> None:
-    statement = LedgerSearchCompiler().compile(None, LedgerQuery(digest="d" * 64), fetch=2)
-    assert statement.sql.startswith("SELECT * FROM event WHERE digest = $1 ORDER BY produced_at")
-    assert statement.args == ("d" * 64, 2)
+    query = LedgerQuery(digest="d" * 64)
+    text, values = _compiled(LedgerSearchCompiler().compile(None, query, fetch=2))
+    assert "WHERE event.digest = $1::VARCHAR ORDER BY event.produced_at" in text
+    assert values == ("d" * 64, 2)
 
 
 def test_every_criterion_is_a_placeholder_and_every_value_an_argument() -> None:
@@ -130,31 +142,42 @@ def test_every_criterion_is_a_placeholder_and_every_value_an_argument() -> None:
         text="50%",
         limit=3,
     )
-    statement = LedgerSearchCompiler().compile(project_id, query, fetch=4)
+    text, values = _compiled(LedgerSearchCompiler().compile(project_id, query, fetch=4))
 
-    assert statement.sql == (
-        "SELECT * FROM event WHERE project_id = $1 AND event_id = $2 AND digest = $3"
-        " AND engine_id = $4 AND produced_at >= $5 AND produced_at < $6"
-        " AND kind = ANY($7::text[]) AND payload::text ILIKE $8 ESCAPE '\\'"
-        " ORDER BY seq DESC LIMIT $9"
-    )
-    assert statement.args == (
+    for clause in (
+        "event.project_id = ",
+        "event.event_id = ",
+        "event.digest = ",
+        "event.engine_id = ",
+        "event.produced_at >= ",
+        "event.produced_at < ",
+        "event.kind IN ",
+        "CAST(event.payload AS TEXT) ILIKE ",
+        "ESCAPE ",
+        "ORDER BY event.seq DESC LIMIT ",
+    ):
+        assert clause in text, clause
+    # Every value is bound, and none is in the text.
+    assert len(values) == 10
+    assert set(values) == {
         project_id,
         event_id,
         digest,
         "codexloop",
         T0,
         T0 + timedelta(hours=1),
-        ["FindingRaised", "FindingResolved"],
+        "FindingRaised",
+        "FindingResolved",
         "%50\\%%",
         4,
-    )
+    }
+    assert "codexloop" not in text and "50" not in text.replace(digest, "")
 
 
 _ACTOR_CLAUSES = {
-    ActorScope.ENGINE: ("engine_id = $2", ("x",)),
-    ActorScope.PROVENANCE: ("provenance = $2::provenance", ("x",)),
-    ActorScope.SELF: ("engine_id IS NULL", ()),
+    ActorScope.ENGINE: ("event.engine_id = $2::VARCHAR", ("x",)),
+    ActorScope.PROVENANCE: ("event.provenance = $2::provenance", ("x",)),
+    ActorScope.SELF: ("event.engine_id IS NULL", ()),
 }
 
 
@@ -165,9 +188,9 @@ def test_every_actor_scope_has_its_own_clause(scope: ActorScope) -> None:
     clause, bound = _ACTOR_CLAUSES[scope]
     project_id = uuid4()
     query = LedgerQuery(actor=Actor(scope, "x"))
-    statement = LedgerSearchCompiler().compile(project_id, query, fetch=2)
-    assert f"WHERE project_id = $1 AND {clause} ORDER BY" in statement.sql
-    assert statement.args == (project_id, *bound, 2)
+    text, values = _compiled(LedgerSearchCompiler().compile(project_id, query, fetch=2))
+    assert f"AND {clause} ORDER BY" in text
+    assert values == (project_id, *bound, 2)
 
 
 @pytest.mark.parametrize(
@@ -185,16 +208,17 @@ def test_the_needle_is_matched_literally(needle: str, pattern: str) -> None:
 
 def test_nothing_a_searcher_types_reaches_the_sql_text() -> None:
     hostile = "'; DROP TABLE event; --"
-    statement = LedgerSearchCompiler().compile(uuid4(), LedgerQuery(text=hostile), fetch=2)
-    assert hostile not in statement.sql
-    assert "DROP" not in statement.sql
-    assert f"%{hostile}%" in statement.args
+    query = LedgerQuery(text=hostile)
+    text, values = _compiled(LedgerSearchCompiler().compile(uuid4(), query, fetch=2))
+    assert hostile not in text
+    assert "DROP" not in text
+    assert f"%{hostile}%" in values
 
 
 def test_the_seams_are_satisfied() -> None:
     statement = LedgerSearchRepository.ledger_search_sql().compile(uuid4(), LedgerQuery(), fetch=1)
     assert isinstance(LedgerSearchRepository.ledger_search_sql(), LedgerSearchCompilerInterface)
-    assert isinstance(statement, SearchStatement)
+    assert isinstance(statement, Select)
     assert isinstance(LedgerRepository.event_rows(), EventRowMapper)
 
 
@@ -284,9 +308,9 @@ def test_an_unrecognized_kind_is_bound_as_its_exact_text() -> None:
     query = LedgerQuery(
         kinds=frozenset({EventKind.FINDING_RAISED, UnrecognizedEventKind("FutureKindX")})
     )
-    statement = LedgerSearchCompiler().compile(uuid4(), query, fetch=2)
-    assert "kind = ANY($2::text[])" in statement.sql
-    assert statement.args[1] == ["FindingRaised", "FutureKindX"]
+    text, values = _compiled(LedgerSearchCompiler().compile(uuid4(), query, fetch=2))
+    assert "event.kind IN " in text
+    assert {"FindingRaised", "FutureKindX"} <= set(values)
 
 
 async def test_a_kind_a_newer_vibey_wrote_is_found_and_read_back(
@@ -382,12 +406,12 @@ async def test_a_substituted_compiler_and_row_mapper_are_used(
     seen: list[str] = []
 
     class _Rows:
-        def to_event(self, row: asyncpg.Record) -> LedgerEvent:
+        def to_event(self, row: Mapping[str, Any]) -> LedgerEvent:
             seen.append(str(row["event_id"]))
             return LedgerRepository.event_rows().to_event(row)
 
     class _OnlyTheFirst:
-        def compile(self, project_id: UUID, query: LedgerQuery, *, fetch: int) -> SearchStatement:
+        def compile(self, project_id: UUID, query: LedgerQuery, *, fetch: int) -> Select[Any]:
             return LedgerSearchCompiler().compile(
                 project_id, LedgerQuery(event_id=events[0].event_id), fetch=fetch
             )

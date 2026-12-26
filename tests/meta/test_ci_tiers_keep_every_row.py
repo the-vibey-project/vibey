@@ -46,11 +46,14 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "noloss": ("uv-lock", "lint"),
     "postgres-compatibility": ("uv-lock", "lint"),
     "python-compatibility": ("uv-lock", "lint"),
+    "linux-platform": ("uv-lock", "lint"),
     "docs": ("uv-lock", "lint"),
     "image": ("lint",),
     "image-arm64": ("lint",),
     "cluster-smoke": ("lint",),
     "chart": (),
+    "installer-smoke-arch": ("lint",),
+    "installer-smoke-macos": ("lint",),
 }
 MATRIX_JOBS = {
     "postgres-compatibility": "postgres",
@@ -694,10 +697,13 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         "noloss",
         "postgres-compatibility",
         "python-compatibility",
+        "linux-platform",
         "image",
         "image-arm64",
         "cluster-smoke",
         "chart",
+        "installer-smoke-arch",
+        "installer-smoke-macos",
     }
     assert [row["postgres"] for row in json.loads(outputs["postgres_matrix"])["include"]] == [
         14,
