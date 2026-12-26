@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -40,6 +41,7 @@ class DashboardInterface(Protocol):
         health: EngineHealthRepositoryInterface,
         ledger: Any,
         project_id: UUID,
+        observed_at: datetime | None = None,
     ) -> DashboardState: ...
 
     @staticmethod
