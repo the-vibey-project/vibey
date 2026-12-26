@@ -138,11 +138,19 @@ engineAuth:
   #   key: anthropic
 
 operator:
-  # The kopf operator reconciling VibeyProject custom resources. Off by
-  # default: it is a cluster-scoped controller, and a chart that installs
-  # one without being asked is a surprise.
-  enabled: false
-  # Leave empty to watch cluster-wide.
+  # The kopf operator (ADR-0025, ADR-0043): reconciles VibeyProject custom
+  # resources and keeps the Ready condition of every VibeySurface this chart
+  # installs current. On by default: without it the surfaces' health is
+  # never observed and every VibeySurface carries no status at all.
+  enabled: true
+  # false (the default): watch one namespace -- watchNamespace, or the
+  # release namespace when that is empty -- through a namespaced Role
+  # there. The only cluster-scoped grant left is kopf's read-only discovery
+  # (list/watch CRDs and namespaces). true: watch every namespace, with
+  # every rule in a ClusterRole; watchNamespace must then be empty.
+  clusterWide: false
+  # The namespace a namespaced operator watches. Empty means the release
+  # namespace, which is where the chart puts every VibeySurface.
   watchNamespace: ""
   # The CRD is a cluster-scoped object shared by every release. Turn this
   # off when a second release installs into the same cluster, or when the
