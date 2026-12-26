@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
+from vibey.infrastructure.gh.services.local_review import LocalReview
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 from vibey.infrastructure.gh.services.verdict import Verdict
@@ -21,3 +22,4 @@ class CliServices:
     issue_automation: type[IssueAutomation] = IssueAutomation
     superseded_report: type[SupersededReport] = SupersededReport
     fit_support: type[FitSupport] = FitSupport
+    local_review: type[LocalReview] = LocalReview

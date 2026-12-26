@@ -874,21 +874,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_local_review.py": {
-    "setattr": 39,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_local_review_budget.py": {
-    "setattr": 11,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_local_review_sources.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_operation_estimate.py": {
     "setattr": 2,
     "patch": 0,
@@ -936,11 +921,6 @@
   },
   "tests/infrastructure/gh/test_review_outcome.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_review_timings.py": {
-    "setattr": 12,
     "patch": 0,
     "mock": 0
   },

@@ -1834,8 +1834,6 @@ class Cli(CliInterface):
 
     @staticmethod
     def _local_triage(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.local_review import LocalReview
-
         forwarded: list[str] = []
         if args.issue:
             forwarded += ["--issue", args.issue]
@@ -1845,12 +1843,10 @@ class Cli(CliInterface):
             forwarded += ["--max-chars", str(args.max_chars)]
         if args.timeout is not None:
             forwarded += ["--timeout", str(args.timeout)]
-        return LocalReview.triage(forwarded)
+        return int(args.services.local_review.triage(forwarded))
 
     @staticmethod
     def _local_review(args: argparse.Namespace) -> int:
-        from vibey.infrastructure.gh.services.local_review import LocalReview
-
         forwarded: list[str] = []
         for flag, value in (
             ("--diff", args.diff),
@@ -1886,7 +1882,7 @@ class Cli(CliInterface):
             forwarded.append(
                 "--split-added-hunks" if args.split_added_hunks else "--no-split-added-hunks"
             )
-        return LocalReview.review(forwarded)
+        return int(args.services.local_review.review(forwarded))
 
     @staticmethod
     def _review_outcomes(args: argparse.Namespace) -> int:

@@ -18,6 +18,8 @@ import pathlib
 import pytest
 import yaml
 
+from tests.fakes.gh_cli import StandIn
+from tests.fakes.local_review import LocalReviewHarness
 from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-not-found]
     _documents,
     _file_diff,
@@ -26,6 +28,7 @@ from tests.infrastructure.gh.test_local_review import (  # type: ignore[import-n
     _verdict,
     _whole_verdict,
 )
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.diff_part import DiffPart
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
@@ -35,17 +38,16 @@ from vibey.infrastructure.gh.services.context_sizer import ContextSizer
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.local_review import LocalReview
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
-from vibey.infrastructure.gh.services.slot_wait import SlotWait
 from vibey.infrastructure.gh.services.sovereign_review import SovereignReview
 
 WHOLE = ["--role", "sovereign", "--scope", "full"]
 
 
-@pytest.fixture(autouse=True)
-def _model_free_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    """As in test_local_review: the fake model is free the moment it is asked, so no
-    one-token probe reaches it (the slot wait is pinned in test_local_review_budget.py)."""
-    monkeypatch.setattr(SlotWait, "wait", lambda self, *_: 0.0)
+@pytest.fixture
+def harness() -> LocalReviewHarness:
+    """The seams of one review: a test sets the model it speaks to. That model is free the
+    moment it is asked unless the test says otherwise, so no one-token probe reaches it."""
+    return LocalReviewHarness()
 
 
 def _sources(tmp_path: pathlib.Path, **files: str) -> pathlib.Path:
@@ -78,16 +80,14 @@ def _user(payload: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_sources_arrive_in_their_own_channel_with_rules_saying_what_they_are_for(
-    monkeypatch, tmp_path
-):
-    sent = _model_returns(monkeypatch, _whole_verdict())
+def test_sources_arrive_in_their_own_channel_with_rules_saying_what_they_are_for(tmp_path, harness):
+    sent = _model_returns(harness, _whole_verdict())
     documents = _documents(tmp_path, **{"README.md": "# Tool"})
     sources = _sources(tmp_path, **{"src__a.py": "from x import ProcessReaper\n\nREAPER = 1\n"})
 
     argv = ["--diff", str(_diff_of(tmp_path, "src/a.py")), *WHOLE]
     argv += ["--context-dir", str(documents), "--source-dir", str(sources)]
-    assert LocalReview.review(argv) == 0
+    assert harness.review(argv) == 0
 
     system, user = _system(sent[0]), _user(sent[0])
     assert LocalReview.SOURCE_RULES in system
@@ -104,12 +104,12 @@ def test_sources_arrive_in_their_own_channel_with_rules_saying_what_they_are_for
     assert "not all shown in full" not in user
 
 
-def test_without_sources_every_request_is_exactly_what_it_was(monkeypatch, tmp_path):
-    sent = _model_returns(monkeypatch, _verdict())
+def test_without_sources_every_request_is_exactly_what_it_was(tmp_path, harness):
+    sent = _model_returns(harness, _verdict())
     diff = _diff_of(tmp_path, "src/a.py")
 
-    assert LocalReview.review(["--diff", str(diff)]) == 0
-    assert LocalReview.review(["--diff", str(diff), "--source-dir", str(tmp_path / "none")]) == 0
+    assert harness.review(["--diff", str(diff)]) == 0
+    assert harness.review(["--diff", str(diff), "--source-dir", str(tmp_path / "none")]) == 0
 
     for payload in sent:
         assert _system(payload).endswith(LocalReview.SYSTEM_PROMPT)
@@ -119,26 +119,26 @@ def test_without_sources_every_request_is_exactly_what_it_was(monkeypatch, tmp_p
     assert unsealed[0] == unsealed[1]
 
 
-def test_only_the_files_the_diff_changes_are_shown_in_the_diffs_order(monkeypatch, tmp_path):
-    sent = _model_returns(monkeypatch, _verdict())
+def test_only_the_files_the_diff_changes_are_shown_in_the_diffs_order(tmp_path, harness):
+    sent = _model_returns(harness, _verdict())
     sources = _sources(
         tmp_path, **{"b.py": "B = 1\n", "a.py": "A = 1\n", "unrelated.py": "SECRET = 1\n"}
     )
 
     diff = _diff_of(tmp_path, "b.py", "a.py")
-    assert LocalReview.review(["--diff", str(diff), "--source-dir", str(sources)]) == 0
+    assert harness.review(["--diff", str(diff), "--source-dir", str(sources)]) == 0
 
     user = _user(sent[0])
     assert user.index('<source path="b.py">') < user.index('<source path="a.py">')
     assert "unrelated.py" not in user and "SECRET" not in user
 
 
-def test_the_diff_half_says_which_sources_it_was_shown(monkeypatch, capsys, tmp_path):
-    _model_returns(monkeypatch, _verdict(summary="Adds a flag."))
+def test_the_diff_half_says_which_sources_it_was_shown(capsys, tmp_path, harness):
+    _model_returns(harness, _verdict(summary="Adds a flag."))
     sources = _sources(tmp_path, **{"a.py": "A = 1\n"})
 
     argv = ["--diff", str(_diff_of(tmp_path, "a.py")), "--source-dir", str(sources)]
-    assert LocalReview.review([*argv, "--role", "sovereign"]) == 0
+    assert harness.review([*argv, "--role", "sovereign"]) == 0
 
     out = json.loads(capsys.readouterr().out)
     assert out[ReviewContract.review_contract().scope_field] == [ReviewContract.DIFF_GROUNDABLE]
@@ -149,15 +149,13 @@ def test_the_diff_half_says_which_sources_it_was_shown(monkeypatch, capsys, tmp_
     )
 
 
-def test_a_whole_verdict_names_its_sources_and_still_answers_both_halves(
-    monkeypatch, capsys, tmp_path
-):
-    _model_returns(monkeypatch, _whole_verdict(summary="Adds a flag."))
+def test_a_whole_verdict_names_its_sources_and_still_answers_both_halves(capsys, tmp_path, harness):
+    _model_returns(harness, _whole_verdict(summary="Adds a flag."))
     documents = _documents(tmp_path, **{"README.md": "# Tool"})
     sources = _sources(tmp_path, **{"a.py": "A = 1\n"})
 
     argv = ["--diff", str(_diff_of(tmp_path, "a.py")), *WHOLE, "--context-dir", str(documents)]
-    assert LocalReview.review([*argv, "--source-dir", str(sources)]) == 0
+    assert harness.review([*argv, "--source-dir", str(sources)]) == 0
 
     out = json.loads(capsys.readouterr().out)
     assert out[ReviewContract.review_contract().scope_field] == [
@@ -175,9 +173,9 @@ def test_a_whole_verdict_names_its_sources_and_still_answers_both_halves(
 
 
 def test_documents_keep_priority_and_a_cut_source_never_makes_the_verdict_partial(
-    monkeypatch, capsys, tmp_path
+    capsys, tmp_path, harness
 ):
-    sent = _model_returns(monkeypatch, _whole_verdict())
+    sent = _model_returns(harness, _whole_verdict())
     page = "# Tool\n" * 1500  # 10,500 characters
     documents = _documents(tmp_path, **{"README.md": page})
     code = "".join(f"line_{n} = {n}\n" for n in range(1, 4001))  # ~55,000 characters
@@ -193,7 +191,7 @@ def test_documents_keep_priority_and_a_cut_source_never_makes_the_verdict_partia
 
     argv = ["--diff", str(diff), *WHOLE, "--context-dir", str(documents)]
     argv += ["--source-dir", str(sources), "--context-window", "16384"]
-    assert LocalReview.review([*argv, "--reasoning-reserve", "4096"]) == 0
+    assert harness.review([*argv, "--reasoning-reserve", "4096"]) == 0
 
     user = _user(sent[0])
     assert page in user, "the document is shown whole"
@@ -223,12 +221,12 @@ def test_documents_keep_priority_and_a_cut_source_never_makes_the_verdict_partia
 
 
 def test_a_request_with_no_room_even_for_the_rules_says_nothing_of_sources(
-    monkeypatch, capsys, tmp_path
+    capsys, tmp_path, harness
 ):
     """The diff is never cut for a source, and a request is never pushed over the window
     by a note about sources it does not carry: it is sent as it would be without them, and
     the verdict names every source as not shown."""
-    sent = _model_returns(monkeypatch, _whole_verdict())
+    sent = _model_returns(harness, _whole_verdict())
     room = SovereignReview(
         "http://m",
         "gpt-oss:20b",
@@ -236,6 +234,7 @@ def test_a_request_with_no_room_even_for_the_rules_says_nothing_of_sources(
         30,
         ContextSizer(ceiling_tokens=16384, reserve_tokens=4096),
         whole=LocalReview.whole_review(),
+        opener=harness.opener,
     ).room({}, part=False)
     diff = tmp_path / "pr.diff"
     # A diff that leaves less than one source frame of room beside it.
@@ -244,7 +243,7 @@ def test_a_request_with_no_room_even_for_the_rules_says_nothing_of_sources(
 
     argv = ["--diff", str(diff), *WHOLE, "--source-dir", str(sources)]
     argv += ["--context-window", "16384", "--reasoning-reserve", "4096"]
-    assert LocalReview.review(argv) == 0
+    assert harness.review(argv) == 0
 
     assert "<sources>" not in _user(sent[0])
     assert "reference sources" not in _user(sent[0])
@@ -258,12 +257,12 @@ def test_a_request_with_no_room_even_for_the_rules_says_nothing_of_sources(
     ]
 
 
-def test_max_source_chars_bounds_the_sources_whatever_the_window(monkeypatch, tmp_path):
-    sent = _model_returns(monkeypatch, _verdict())
+def test_max_source_chars_bounds_the_sources_whatever_the_window(tmp_path, harness):
+    sent = _model_returns(harness, _verdict())
     sources = _sources(tmp_path, **{"a.py": "a = 1\n" * 1000, "b.py": "b = 2\n" * 1000})
 
     argv = ["--diff", str(_diff_of(tmp_path, "a.py", "b.py")), "--source-dir", str(sources)]
-    assert LocalReview.review([*argv, "--max-source-chars", "4000"]) == 0
+    assert harness.review([*argv, "--max-source-chars", "4000"]) == 0
 
     user = _user(sent[0])
     blocks = user[user.index("<sources>") : user.index("</sources>")]
@@ -273,10 +272,12 @@ def test_max_source_chars_bounds_the_sources_whatever_the_window(monkeypatch, tm
     assert '<source path="a.py">' in user and '<source path="b.py">' in user
 
 
-def test_a_request_with_its_sources_fitted_is_never_refused_for_not_fitting(tmp_path):
+def test_a_request_with_its_sources_fitted_is_never_refused_for_not_fitting(tmp_path, harness):
     """Sized as sent: the check codes, the rules, the frames and the note at its longest."""
     sizer = ContextSizer(ceiling_tokens=16384, reserve_tokens=4096)
-    review = SovereignReview("http://m", "m", 60000, 30, sizer, whole=LocalReview.whole_review())
+    review = SovereignReview(
+        "http://m", "m", 60000, 30, sizer, whole=LocalReview.whole_review(), opener=harness.opener
+    )
     diff = _file_diff("a.py", ["+ x\n" * 50])
     sources = {"a.py": "a = 1\n" * 20000, "b.py": "b = 1\n" * 20000}
 
@@ -295,14 +296,14 @@ def test_a_request_with_its_sources_fitted_is_never_refused_for_not_fitting(tmp_
     assert cut == ["a.py", "b.py"] and dropped == []
 
 
-def test_a_diff_half_too_long_is_refused_the_same_way_with_sources(monkeypatch, capsys, tmp_path):
-    sent = _model_returns(monkeypatch, _verdict())
+def test_a_diff_half_too_long_is_refused_the_same_way_with_sources(capsys, tmp_path, harness):
+    sent = _model_returns(harness, _verdict())
     sources = _sources(tmp_path, **{"a.py": "A = 1\n"})
     record = tmp_path / "outcome.json"
 
     argv = ["--diff", str(_diff_of(tmp_path, "a.py", body="+ x\n" * 400)), "--max-chars", "1000"]
     argv += ["--max-chunks", "1", "--source-dir", str(sources), "--outcome", str(record)]
-    assert LocalReview.review(argv) == 1
+    assert harness.review(argv) == 1
 
     assert sent == []
     assert "is longer than max_diff_chars" in capsys.readouterr().err
@@ -314,15 +315,15 @@ def test_a_diff_half_too_long_is_refused_the_same_way_with_sources(monkeypatch, 
 # ---------------------------------------------------------------------------
 
 
-def test_each_part_is_shown_only_the_sources_of_its_own_files(monkeypatch, capsys, tmp_path):
+def test_each_part_is_shown_only_the_sources_of_its_own_files(capsys, tmp_path, harness):
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(3)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
     sources = _sources(tmp_path, **{f"f{n}.py": f"DEFINED_IN_F{n} = {n}\n" for n in range(3)})
-    sent = _parts_answering(monkeypatch, lambda index, _: _verdict(summary=f"part {index}"))
+    sent = _parts_answering(lambda index, _: _verdict(summary=f"part {index}"), harness)
 
     argv = ["--diff", str(diff), "--max-chars", str(len(files[0]) + 10)]
-    assert LocalReview.review([*argv, "--source-dir", str(sources)]) == 0
+    assert harness.review([*argv, "--source-dir", str(sources)]) == 0
 
     assert len(sent) == 3
     for index, payload in enumerate(sent):
@@ -338,13 +339,13 @@ def test_each_part_is_shown_only_the_sources_of_its_own_files(monkeypatch, capsy
     assert "never judged: f0.py, f1.py, f2.py." in out["summary"]
 
 
-def test_a_chunked_review_without_sources_records_what_it_always_did(monkeypatch, capsys, tmp_path):
+def test_a_chunked_review_without_sources_records_what_it_always_did(capsys, tmp_path, harness):
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(2)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
-    sent = _parts_answering(monkeypatch, lambda index, _: _verdict())
+    sent = _parts_answering(lambda index, _: _verdict(), harness)
 
-    assert LocalReview.review(["--diff", str(diff), "--max-chars", str(len(files[0]) + 10)]) == 0
+    assert harness.review(["--diff", str(diff), "--max-chars", str(len(files[0]) + 10)]) == 0
 
     assert len(sent) == 2
     out = json.loads(capsys.readouterr().out)
@@ -352,26 +353,26 @@ def test_a_chunked_review_without_sources_records_what_it_always_did(monkeypatch
     assert "reference only" not in out["summary"]
 
 
-def test_a_chunked_review_names_what_no_part_could_show(monkeypatch, capsys, tmp_path):
+def test_a_chunked_review_names_what_no_part_could_show(capsys, tmp_path, harness):
     """A part packed to its budget leaves its sources little room: what one part had to cut
     is named as cut, and a file no part could show is named as left out."""
     files = [_file_diff(f"f{n}.py", ["+ changed\n" * 100]) for n in range(2)]
     diff = tmp_path / "big.diff"
     diff.write_text("".join(files), encoding="utf-8")
     sources = _sources(tmp_path, **{"f0.py": "x = 0\n" * 2000, "f1.py": "y = 1\n" * 2000})
-    _parts_answering(monkeypatch, lambda index, _: _verdict())
+    _parts_answering(lambda index, _: _verdict(), harness)
 
     argv = ["--diff", str(diff), "--max-chars", str(len(files[0]) + 10)]
     argv += ["--source-dir", str(sources), "--max-source-chars", "1000"]
     argv += ["--context-window", "16384", "--reasoning-reserve", "4096"]
-    assert LocalReview.review(argv) == 0
+    assert harness.review(argv) == 0
 
     out = json.loads(capsys.readouterr().out)
     assert [part["sources_cut"] for part in out["review_parts"]] == [["f0.py"], ["f1.py"]]
     assert "never judged: f0.py (cut to fit), f1.py (cut to fit)." in out["summary"]
 
 
-def test_the_chunked_summary_keeps_a_source_no_part_showed_as_left_out(monkeypatch):
+def test_the_chunked_summary_keeps_a_source_no_part_showed_as_left_out():
     """A file shown whole to one part and left out of another is named as shown; one no
     part was shown is named as left out -- and each part is told only of its own."""
     fitted = {"a.py": ({"a.py": "a"}, [], []), "b.py": ({}, [], ["b.py"])}
@@ -380,10 +381,14 @@ def test_the_chunked_summary_keeps_a_source_no_part_showed_as_left_out(monkeypat
         def fit_sources(self, diff, sources, **_):  # type: ignore[override]
             return fitted[next(iter(sources))]
 
-    review = _Review("http://m", "m", 60000, 30, ContextSizer())
     calls: list[dict] = []
-    monkeypatch.setattr(
-        LocalReview, "call_ollama", lambda *_, **kwargs: calls.append(kwargs) or _verdict()
+    review = _Review(
+        "http://m",
+        "m",
+        60000,
+        30,
+        ContextSizer(),
+        call=lambda *_, **kwargs: calls.append(kwargs) or _verdict(),
     )
     parts = [DiffPart("x", ("a.py",)), DiffPart("y", ("b.py",))]
 
@@ -394,8 +399,10 @@ def test_the_chunked_summary_keeps_a_source_no_part_showed_as_left_out(monkeypat
     assert [part["sources_dropped"] for part in composed["review_parts"]] == [[], ["b.py"]]
 
 
-def test_a_note_that_fits_names_every_source_no_room_was_left_for():
-    review = SovereignReview("http://m", "m", 60000, 30, ContextSizer(), max_source_chars=10)
+def test_a_note_that_fits_names_every_source_no_room_was_left_for(harness):
+    review = SovereignReview(
+        "http://m", "m", 60000, 30, ContextSizer(), max_source_chars=10, opener=harness.opener
+    )
     diff = _file_diff("a.py", ["+ x\n"])
 
     kept, cut, dropped = review.fit_sources(diff, {"a.py": "A = 1\n"}, documents={})
@@ -533,14 +540,16 @@ def test_the_source_channel_satisfies_its_declared_seam():
 # ---------------------------------------------------------------------------
 
 
-def test_the_cli_forwards_the_sources_and_their_bound(monkeypatch, tmp_path):
+def test_the_cli_forwards_the_sources_and_their_bound(tmp_path):
     from vibey.cli.gh.services.cli import Cli
 
     seen: list[list[str]] = []
-    monkeypatch.setattr(LocalReview, "review", lambda argv: seen.append(argv) or 0)
+    services = CliServices(
+        local_review=StandIn.over(LocalReview, review=lambda argv: seen.append(argv) or 0)
+    )
 
     argv = ["local-review", "--source-dir", str(tmp_path), "--max-source-chars", "5000"]
-    assert Cli.main(argv) == 0
+    assert Cli.main(argv, services=services) == 0
     assert seen == [["--source-dir", str(tmp_path), "--max-source-chars", "5000"]]
 
 

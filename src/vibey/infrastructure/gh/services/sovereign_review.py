@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -82,6 +82,10 @@ class SovereignReview(SovereignReviewInterface):
     # Where each request is recorded, by part and attempt, with how long it took; None
     # records nothing. Either way, nothing it decides changes.
     log: RequestLogInterface | None = None
+    # Sends each request (`urllib.request.urlopen` without one), and the one-request function
+    # a part is asked with (`LocalReview.call_ollama` without one).
+    opener: Callable[..., Any] | None = None
+    call: Callable[..., dict[str, Any]] | None = None
 
     def fit_sources(
         self,
@@ -187,7 +191,7 @@ class SovereignReview(SovereignReviewInterface):
             self.log.part(1, 1)
         verdict, attempts = self.retry.run(
             functools.partial(
-                LocalReview.call_ollama,
+                self.call or LocalReview.call_ollama,
                 self.base_url,
                 self.model,
                 diff,
@@ -205,6 +209,7 @@ class SovereignReview(SovereignReviewInterface):
                 deadline=self.deadline,
                 slot=self.slot,
                 log=self.log,
+                opener=self.opener,
             )
         )
         return (
@@ -279,7 +284,7 @@ class SovereignReview(SovereignReviewInterface):
             if self.log is not None:
                 self.log.part(index, count)
             ask = functools.partial(
-                LocalReview.call_ollama,
+                self.call or LocalReview.call_ollama,
                 self.base_url,
                 self.model,
                 part.text,
@@ -296,6 +301,7 @@ class SovereignReview(SovereignReviewInterface):
                 deadline=self.deadline,
                 slot=self.slot,
                 log=self.log,
+                opener=self.opener,
             )
             try:
                 answer, took = self.retry.run(ask)
