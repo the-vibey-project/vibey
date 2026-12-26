@@ -57,6 +57,7 @@ from tests.fakes.observability import (
     InMemoryTelemetryTracer,
     RecordedSpan,
     RecordingLogger,
+    RecordingLogScope,
     RecordingNotificationSink,
 )
 from tests.fakes.orm import FakeOrm
@@ -225,6 +226,9 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 )
 from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
     LocalStackFactoryInterface,
+)
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -612,6 +616,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
     FakeRegistration(port=ClockInterface, build=FakeClock),
     FakeRegistration(port=LoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=LogCorrelationScopeInterface, build=RecordingLogScope),
     FakeRegistration(port=NotificationSinkInterface, build=RecordingNotificationSink),
     FakeRegistration(port=TelemetryMetricsInterface, build=InMemoryTelemetryMetrics),
     FakeRegistration(port=TelemetrySpanInterface, build=lambda: RecordedSpan("job")),
