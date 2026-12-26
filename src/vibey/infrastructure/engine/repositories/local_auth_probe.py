@@ -13,7 +13,7 @@ from vibey.infrastructure.engine.models.local_auth_finding import LocalAuthFindi
 from vibey.infrastructure.engine.repositories.interfaces.local_auth_probe_interface import (
     LocalAuthProbeInterface,
 )
-from vibey.infrastructure.engine.repositories.migrator import OwnedConnection
+from vibey.infrastructure.engine.repositories.ledger_guard_inspector import OwnedConnection
 
 type Connector = Callable[..., Awaitable[Any]]
 
