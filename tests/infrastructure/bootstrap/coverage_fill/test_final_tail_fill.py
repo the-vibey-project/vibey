@@ -9,14 +9,14 @@ about a problem is never allowed to become the problem.
 from __future__ import annotations
 
 import logging
+import sys
 import threading
-from unittest.mock import MagicMock
+import time
 
 import pytest
 
 import vibey.infrastructure.bootstrap.services.config_refresh as config_refresh_mod
 from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
-from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
 from vibey.infrastructure.bootstrap.services.budget_guard import BudgetGuard
 from vibey.infrastructure.bootstrap.services.config_refresh import ConfigRefresh
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -42,9 +42,8 @@ def reset():
 
 @pytest.fixture
 def broken_alerting(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
+    """Alerting that cannot be imported, so every caller's alert step raises."""
+    monkeypatch.setitem(sys.modules, "vibey.infrastructure.bootstrap.services.dispatcher", None)
 
 
 # ═══════════════════════════════════════════════════════ alert guards
@@ -74,18 +73,20 @@ def test_a_subscription_alert_that_fails_does_not_propagate(broken_alerting):
     )
 
 
-def test_a_watchdog_alert_that_fails_still_stamps_the_last_alert_time(monkeypatch, broken_alerting):
+def test_a_watchdog_alert_that_fails_still_stamps_the_last_alert_time(broken_alerting):
     from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 
-    monkeypatch.setattr(Heartbeat, "_last_iteration_age_seconds", lambda: 9999.0)
     Heartbeat._last_watchdog_alert_at = 0.0
     stop = threading.Event()
     thread = Heartbeat.start_consumer_watchdog(
-        stop, interval_seconds=0.05, silence_threshold_seconds=1.0
+        stop,
+        interval_seconds=0.05,
+        silence_threshold_seconds=1.0,
+        iteration_age=lambda: 9999.0,
     )
-    deadline = __import__("time").monotonic() + 3.0
-    while Heartbeat._last_watchdog_alert_at == 0.0 and __import__("time").monotonic() < deadline:
-        __import__("time").sleep(0.02)
+    deadline = time.monotonic() + 3.0
+    while Heartbeat._last_watchdog_alert_at == 0.0 and time.monotonic() < deadline:
+        time.sleep(0.02)
     stop.set()
     thread.join(timeout=2.0)
     assert Heartbeat._last_watchdog_alert_at != 0.0
@@ -131,16 +132,7 @@ def test_the_default_trigger_is_a_cron_trigger():
 
 
 def test_without_apscheduler_parsing_a_cron_expression_is_an_import_error(monkeypatch):
-    import builtins as py_builtins
-
-    real_import = py_builtins.__import__
-
-    def refuse(name, *a, **kw):
-        if name.startswith("apscheduler"):
-            raise ImportError("no apscheduler")
-        return real_import(name, *a, **kw)
-
-    monkeypatch.setattr(py_builtins, "__import__", refuse)
+    monkeypatch.setitem(sys.modules, "apscheduler.triggers.cron", None)
     # Pins the two things the message must keep: which feature is missing, and an install
     # that can actually succeed. It read "scheduler.* extra" when the guard named the
     # retired `vibey-bootstrap[scheduler]`; the extra is gone, the distribution is not.
@@ -152,51 +144,61 @@ def test_without_apscheduler_parsing_a_cron_expression_is_an_import_error(monkey
 
 
 def test_a_build_without_the_bootstrap_package_logs_and_moves_on(monkeypatch, caplog):
-    import builtins as py_builtins
-
-    real_import = py_builtins.__import__
-
-    def refuse(name, *a, **kw):
-        if name == "vibey.bootstrap.bootstrap.services.package_facade":
-            raise ImportError("not importable here")
-        return real_import(name, *a, **kw)
-
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    monkeypatch.setattr(py_builtins, "__import__", refuse)
+    monkeypatch.setitem(sys.modules, "vibey.bootstrap.bootstrap.services.package_facade", None)
     with caplog.at_level(logging.DEBUG, logger=config_refresh_mod.__name__):
         ConfigRefresh.refresh_log_flags()
     assert "no bootstrap importable" in caplog.text
 
 
+class UnreachableFacade:
+    def refresh_setting(self, *names: str) -> None:
+        raise RuntimeError("App Config unreachable")
+
+
 def test_a_remote_read_failure_is_counted_even_when_alerting_is_broken(
     monkeypatch, broken_alerting
 ):
-    from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
-
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    monkeypatch.setattr(
-        PackageFacade,
-        "refresh_setting",
-        MagicMock(side_effect=RuntimeError("App Config unreachable")),
-    )
-    ConfigRefresh.refresh_log_flags()
+    ConfigRefresh.refresh_log_flags(facade=UnreachableFacade())
     assert Counters.counter_snapshot()["log_flag_refresh.remote_read_failed"] == 1
+
+
+class RefusesToReapply(logging.Filter):
+    """A logging filter that fails on the re-apply announcement, mid-refresh."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if "re-applying" in record.getMessage():
+            raise RuntimeError("log handling is broken")
+        return True
 
 
 def test_a_refresh_that_crashes_outright_is_counted_not_raised(monkeypatch, caplog):
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
-    monkeypatch.setattr(
-        _StrictLogger,
-        "effective_log_level",
-        MagicMock(side_effect=RuntimeError("level resolver is broken")),
-    )
-    with caplog.at_level(logging.ERROR, logger=config_refresh_mod.__name__):
-        ConfigRefresh.refresh_log_flags()
+    monkeypatch.setenv("LOG_LEVEL", "ERROR")  # differs from the level set below
+    logger = logging.getLogger(config_refresh_mod.__name__)
+    refuses = RefusesToReapply()
+    logger.addFilter(refuses)
+    try:
+        with caplog.at_level(logging.INFO):
+            ConfigRefresh.refresh_log_flags(facade=object())
+    finally:
+        logger.removeFilter(refuses)
     assert Counters.counter_snapshot()["log_flag_refresh.crashed"] == 1
     assert "crashed" in caplog.text
 
 
 # ═══════════════════════════════════════════════════════ subscription
+
+
+class Raises:
+    """A callable that always raises `error`."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def __call__(self, *args: object, **kwargs: object) -> None:
+        raise self.error
 
 
 def test_a_gone_resource_with_no_recreate_handler_gives_up_loudly(caplog):
@@ -209,7 +211,7 @@ def test_a_gone_resource_with_no_recreate_handler_gives_up_loudly(caplog):
         Subscription.renewal_loop(
             RenewableResource(id="s1", handle=object(), expires_at=None),
             stop_event=stop,
-            renew_fn=MagicMock(side_effect=SubscriptionGone("404")),
+            renew_fn=Raises(SubscriptionGone("404")),
             recreate_fn=None,
             interval_seconds=0.01,
             operation="graph.subscription",
@@ -227,8 +229,8 @@ def test_a_recreate_handler_that_also_fails_ends_the_loop(caplog):
         Subscription.renewal_loop(
             RenewableResource(id="s1", handle=object(), expires_at=None),
             stop_event=stop,
-            renew_fn=MagicMock(side_effect=SubscriptionGone("404")),
-            recreate_fn=MagicMock(side_effect=RuntimeError("create quota exceeded")),
+            renew_fn=Raises(SubscriptionGone("404")),
+            recreate_fn=Raises(RuntimeError("create quota exceeded")),
             interval_seconds=0.01,
             operation="graph.subscription",
         )
@@ -244,9 +246,28 @@ def test_the_dlq_alarm_reset_is_test_only(monkeypatch):
         DlqAlarm.reset_state()
 
 
+class DeadLetters:
+    """A Service Bus repository whose dead-letter peek answers `waiting`, or raises it."""
+
+    def __init__(self, waiting: int | Exception) -> None:
+        self.waiting = waiting
+
+    def peek_dead_letter_messages(self, *args: object, **kwargs: object) -> list[dict[str, str]]:
+        if isinstance(self.waiting, Exception):
+            raise self.waiting
+        return [{}] * self.waiting
+
+
+class Mailbox:
+    def __init__(self) -> None:
+        self.sent: list[tuple[object, ...]] = []
+
+    def send_email(self, recipients: list[str], subject: str, body: str) -> None:
+        self.sent.append((recipients, subject, body))
+
+
 def test_a_dlq_peek_that_fails_reports_zeros(caplog):
-    repo = MagicMock()
-    repo.peek_dead_letter_messages.side_effect = RuntimeError("namespace unreachable")
+    repo = DeadLetters(RuntimeError("namespace unreachable"))
     with caplog.at_level(logging.ERROR):
         assert DlqAlarm.check_dlq_growth_rate(repo) == {"current": 0, "delta": 0, "alerted": 0}
     assert "peek failed" in caplog.text
@@ -254,10 +275,9 @@ def test_a_dlq_peek_that_fails_reports_zeros(caplog):
 
 def test_dlq_growth_is_reported_even_when_alerting_is_broken(broken_alerting):
     DlqAlarm.reset_state()
-    repo = MagicMock()
-    repo.peek_dead_letter_messages.return_value = [{}] * 2
+    repo = DeadLetters(2)
     DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=1)
-    repo.peek_dead_letter_messages.return_value = [{}] * 20
+    repo.waiting = 20
     result = DlqAlarm.check_dlq_growth_rate(repo, alert_threshold=1)
     assert result["delta"] == 18 and result["alerted"] == 0  # the alert itself failed
 
@@ -279,9 +299,8 @@ def test_a_digest_without_a_resubmit_url_says_how_to_resubmit():
 
 
 def test_a_digest_peek_that_fails_still_mails_the_pending_alerts(caplog):
-    repo = MagicMock()
-    repo.peek_dead_letter_messages.side_effect = RuntimeError("namespace unreachable")
-    email = MagicMock()
+    repo = DeadLetters(RuntimeError("namespace unreachable"))
+    email = Mailbox()
     Dispatcher.alert_dev_team(AlertSeverity.ERROR, "something was already wrong")
 
     with caplog.at_level(logging.ERROR):
@@ -300,7 +319,7 @@ def test_a_digest_peek_that_fails_still_mails_the_pending_alerts(caplog):
         "skipped_reason": None,
         "pending_alert_count": 1,
     }
-    email.send_email.assert_called_once()
+    assert len(email.sent) == 1
 
 
 # ═══════════════════════════════════════════════════════ governance
@@ -320,18 +339,10 @@ def test_the_module_level_budget_check_uses_the_default_guard():
 
 
 def test_app_config_health_needs_the_appconfiguration_extra(monkeypatch):
-    import builtins as py_builtins
-
-    real_import = py_builtins.__import__
-
-    def refuse(name, *a, **kw):
-        if "appconfiguration" in name or name == "azure.identity":
-            raise ImportError("not installed")
-        return real_import(name, *a, **kw)
-
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "0")
     monkeypatch.setenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x")
-    monkeypatch.setattr(py_builtins, "__import__", refuse)
+    monkeypatch.setitem(sys.modules, "azure.appconfiguration", None)
+    monkeypatch.setitem(sys.modules, "azure.identity", None)
     assert Health.check_app_config_health()["status"] == "error"
 
 

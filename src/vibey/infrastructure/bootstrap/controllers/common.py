@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+from collections.abc import Callable, Iterable
+from typing import Any
 from urllib.parse import urlparse
 
 from vibey.infrastructure.bootstrap.controllers.interfaces.common_interface import CommonInterface
@@ -25,7 +27,12 @@ class Common(CommonInterface):
         return out
 
     @staticmethod
-    def check_ssrf(url: str, *, allow_private: bool = False) -> None:
+    def check_ssrf(
+        url: str,
+        *,
+        allow_private: bool = False,
+        resolver: Callable[[str, None], Iterable[Any]] | None = None,
+    ) -> None:
         parsed = urlparse(url)
         host = parsed.hostname or ""
         if host in Common._BLOCKED_HOSTS:
@@ -33,7 +40,7 @@ class Common(CommonInterface):
         if allow_private:
             return
         try:
-            for info in socket.getaddrinfo(host, None):
+            for info in (resolver or socket.getaddrinfo)(host, None):
                 addr = info[4][0]
                 ip = ipaddress.ip_address(addr)
                 if ip.is_private or ip.is_loopback or ip.is_link_local:

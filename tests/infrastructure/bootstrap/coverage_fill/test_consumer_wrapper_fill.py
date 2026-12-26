@@ -11,10 +11,17 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.fakes.bootstrap_service_bus import (
+    FakeMessage,
+    RecordingLockRenewer,
+    RecordingProcessor,
+    RecordingReceiver,
+    UnreadableBodyMessage,
+    broken_alerting,
+)
 from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
 from vibey.infrastructure.bootstrap.models.network_error import NetworkError
 from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
@@ -32,19 +39,15 @@ def reset():
     Dispatcher.reset_state()
 
 
-def message(body: Any) -> Any:
-    msg = MagicMock()
-    msg.body = body
-    return msg
+def message(body: Any) -> FakeMessage:
+    return FakeMessage(body)
 
 
 # ── body extraction ────────────────────────────────────────────────────────
 
 
 def test_a_body_property_that_raises_yields_no_body():
-    msg = MagicMock()
-    msg.body = MagicMock(side_effect=RuntimeError("AMQP frame is gone"))
-    assert ConsumerWrapper._msg_body(msg) is None
+    assert ConsumerWrapper._msg_body(UnreadableBodyMessage()) is None
 
 
 def test_a_generator_body_is_joined_into_bytes():
@@ -60,17 +63,17 @@ def test_a_generator_body_that_fails_mid_iteration_yields_no_body():
 
 
 def test_a_string_body_is_parsed_as_json():
-    receiver, processor = MagicMock(), MagicMock()
+    receiver, processor = RecordingReceiver(), RecordingProcessor()
     assert ConsumerWrapper.handle_message(
         receiver, message('{"correlation_id": "x"}'), processor
     ) == (True, False)
-    processor.process.assert_called_once_with({"correlation_id": "x"})
+    assert processor.processed == [{"correlation_id": "x"}]
 
 
 def test_a_body_of_an_unusable_type_is_dead_lettered():
-    receiver, processor = MagicMock(), MagicMock()
+    receiver, processor = RecordingReceiver(), RecordingProcessor()
     assert ConsumerWrapper.handle_message(receiver, message(None), processor) == (False, True)
-    assert receiver.dead_letter_message.call_args.kwargs["reason"] == "invalid_json"
+    assert receiver.dead_lettered[0]["reason"] == "invalid_json"
     assert Counters.counter_snapshot()["sb.dead_lettered"] == 1
 
 
@@ -79,18 +82,16 @@ def test_a_body_of_an_unusable_type_is_dead_lettered():
 
 def test_an_unknown_settle_action_is_logged_rather_than_raised(caplog):
     with caplog.at_level(logging.WARNING):
-        ConsumerWrapper._settle(MagicMock(), MagicMock(), action="teleport")
+        ConsumerWrapper._settle(RecordingReceiver(), message(b"{}"), action="teleport")
     assert "lock likely lost" in caplog.text
 
 
-def test_a_settle_failure_survives_alerting_that_is_also_broken(monkeypatch, caplog):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    receiver = MagicMock()
-    receiver.complete_message.side_effect = RuntimeError("message lock lost")
+def test_a_settle_failure_survives_alerting_that_is_also_broken(caplog):
+    receiver = RecordingReceiver(failure=RuntimeError("message lock lost"))
     with caplog.at_level(logging.WARNING):
-        ConsumerWrapper._settle(receiver, MagicMock(), action="complete")  # must not raise
+        ConsumerWrapper._settle(
+            receiver, message(b"{}"), action="complete", alert=broken_alerting
+        )  # must not raise
     assert "lock likely lost" in caplog.text
 
 
@@ -98,92 +99,82 @@ def test_a_settle_failure_survives_alerting_that_is_also_broken(monkeypatch, cap
 
 
 def test_a_lock_renewer_that_will_not_register_does_not_stop_processing(caplog):
-    renewer = MagicMock()
-    renewer.register_message.side_effect = RuntimeError("receiver already closed")
-    receiver, processor = MagicMock(), MagicMock()
+    renewer = RecordingLockRenewer(register_error=RuntimeError("receiver already closed"))
 
     with caplog.at_level(logging.WARNING):
         result = ConsumerWrapper.handle_message(
-            receiver, message(b'{"correlation_id": "x"}'), processor, lock_renewer=renewer
+            RecordingReceiver(),
+            message(b'{"correlation_id": "x"}'),
+            RecordingProcessor(),
+            lock_renewer=renewer,
         )
     assert result == (True, False)
     assert "lock_renewer registration failed" in caplog.text
 
 
 def test_the_lock_renewer_is_closed_even_when_closing_it_fails():
-    renewer = MagicMock()
-    renewer.close.side_effect = RuntimeError("already closed")
-    receiver, processor = MagicMock(), MagicMock()
+    renewer = RecordingLockRenewer(close_error=RuntimeError("already closed"))
 
     assert ConsumerWrapper.handle_message(
-        receiver, message(b"{}"), processor, lock_renewer=renewer
-    ) == (
-        True,
-        False,
-    )
-    renewer.close.assert_called_once()
+        RecordingReceiver(), message(b"{}"), RecordingProcessor(), lock_renewer=renewer
+    ) == (True, False)
+    assert renewer.closed == 1
 
 
 def test_a_registered_lock_renewer_gets_a_long_renewal_window():
-    renewer = MagicMock()
-    receiver, processor = MagicMock(), MagicMock()
-    ConsumerWrapper.handle_message(receiver, message(b"{}"), processor, lock_renewer=renewer)
-    assert renewer.register_message.call_args.kwargs["max_lock_renewal_duration"] == 3600
+    renewer = RecordingLockRenewer()
+    ConsumerWrapper.handle_message(
+        RecordingReceiver(), message(b"{}"), RecordingProcessor(), lock_renewer=renewer
+    )
+    assert renewer.registered[0]["max_lock_renewal_duration"] == 3600
 
 
 # ── correlation ────────────────────────────────────────────────────────────
 
 
 def test_extra_correlation_fields_are_bound_only_when_they_are_non_empty_strings():
-    seen: dict[str, Any] = {}
+    record = logging.LogRecord("t", logging.INFO, __file__, 1, "inside", None, None)
 
     def capture(payload):
-        from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+        CorrelationFilter().filter(record)
 
-        seen["cid"] = CorrelationFilter.get_correlation_id()
-
-    processor = MagicMock()
-    processor.process.side_effect = capture
     body = json.dumps(
         {"correlation_id": "cid-1", "tenant": "acme", "empty": "", "numeric": 7}
     ).encode()
 
-    with patch.object(
-        CorrelationFilter, "correlation_scope", wraps=CorrelationFilter.correlation_scope
-    ) as scope:
-        ConsumerWrapper.handle_message(
-            MagicMock(),
-            message(body),
-            processor,
-            extra_correlation_fields=("tenant", "empty", "numeric", "absent"),
-        )
+    ConsumerWrapper.handle_message(
+        RecordingReceiver(),
+        message(body),
+        RecordingProcessor(on_process=capture),
+        extra_correlation_fields=("tenant", "empty", "numeric", "absent"),
+    )
 
-    assert scope.call_args.kwargs == {"tenant": "acme"}
-    assert seen["cid"] == "cid-1"
+    assert getattr(record, "correlation_id", None) == "cid-1"
+    assert getattr(record, "tenant", None) == "acme"
+    assert getattr(record, "empty", None) in (None, "-")
+    assert getattr(record, "numeric", None) in (None, "-")
 
 
 # ── failure paths with broken alerting ─────────────────────────────────────
 
 
-def test_a_dead_letter_still_happens_when_alerting_is_broken(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    receiver, processor = MagicMock(), MagicMock()
-    processor.process.side_effect = InvalidMessageError("permanently bad payload")
+def test_a_dead_letter_still_happens_when_alerting_is_broken():
+    receiver = RecordingReceiver()
+    processor = RecordingProcessor(failure=InvalidMessageError("permanently bad payload"))
 
-    assert ConsumerWrapper.handle_message(receiver, message(b"{}"), processor) == (False, True)
-    receiver.dead_letter_message.assert_called_once()
+    assert ConsumerWrapper.handle_message(
+        receiver, message(b"{}"), processor, alert=broken_alerting
+    ) == (False, True)
+    assert len(receiver.dead_lettered) == 1
     assert Counters.counter_snapshot()["sb.dead_lettered"] == 1
 
 
-def test_an_abandon_still_happens_when_alerting_is_broken(monkeypatch):
-    monkeypatch.setattr(
-        Dispatcher, "alert_dev_team", MagicMock(side_effect=RuntimeError("alerting is down"))
-    )
-    receiver, processor = MagicMock(), MagicMock()
-    processor.process.side_effect = NetworkError("the database blinked")
+def test_an_abandon_still_happens_when_alerting_is_broken():
+    receiver = RecordingReceiver()
+    processor = RecordingProcessor(failure=NetworkError("the database blinked"))
 
-    assert ConsumerWrapper.handle_message(receiver, message(b"{}"), processor) == (False, True)
-    receiver.abandon_message.assert_called_once()
+    assert ConsumerWrapper.handle_message(
+        receiver, message(b"{}"), processor, alert=broken_alerting
+    ) == (False, True)
+    assert len(receiver.abandoned) == 1
     assert Counters.counter_snapshot()["sb.abandoned"] == 1

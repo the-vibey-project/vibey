@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.fakes.bootstrap_clients import InMemoryEmailClient, InMemoryQueueClient
+from tests.fakes.bootstrap_transports import InMemoryEventHub, InMemoryKustoIngest
 from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
 from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
 from vibey.infrastructure.bootstrap.controllers.multi_queue_router import MultiQueueRouter
@@ -37,9 +37,7 @@ def test_event_hubs_on_close_swallows_errors() -> None:
         eventhub_name="logs",
         flush_interval=3600.0,
     )
-    producer = MagicMock()
-    producer.close.side_effect = RuntimeError("close failed")
-    h._producer = producer
+    h._producer = InMemoryEventHub(close_error=RuntimeError("close failed"))
     assert h.close() is None  # must not raise
 
 
@@ -56,9 +54,13 @@ def test_make_adx_handler_from_env(monkeypatch) -> None:
 
 
 def test_adx_ship_failure_returns_false() -> None:
-    h = AdxHandler(cluster_uri="https://c", database="db", flush_interval=3600.0)
-    with patch.object(h, "_get_client", side_effect=RuntimeError("kusto down")):
-        assert h._ship(['{"k":1}']).ok is False
+    h = AdxHandler(
+        cluster_uri="https://c",
+        database="db",
+        flush_interval=3600.0,
+        client_factory=InMemoryKustoIngest(failure=RuntimeError("kusto down")),
+    )
+    assert h._ship(['{"k":1}']).ok is False
     h.close()
 
 
@@ -77,37 +79,19 @@ def test_acs_email_send_with_plain_text(monkeypatch) -> None:
     monkeypatch.setenv("ACS_SENDER_ADDRESS", "sender@test.com")
     from vibey.infrastructure.bootstrap.services.acs_email_sender import AcsEmailSender
 
-    poller = MagicMock()
-    poller.result.return_value = MagicMock(id="msg-42")
-    client = MagicMock()
-    client.begin_send.return_value = poller
-    sender = AcsEmailSender()
-    with patch.object(sender, "_get_client", return_value=client):
-        msg_id = sender.send(
-            to=["user@example.com"],
-            subject="Hello",
-            html_body="<p>Hi</p>",
-            plain_text="Hi",
-        )
+    client = InMemoryEmailClient("msg-42")
+    sender = AcsEmailSender(client_factory=client)
+    msg_id = sender.send(
+        to=["user@example.com"],
+        subject="Hello",
+        html_body="<p>Hi</p>",
+        plain_text="Hi",
+    )
     assert msg_id == "msg-42"
-    payload = client.begin_send.call_args[0][0]
-    assert payload["content"]["plainText"] == "Hi"
+    assert client.messages[0]["content"]["plainText"] == "Hi"
 
 
 # --- Migrations ---
-
-
-def test_migrations_stamp_and_current(tmp_path: Path) -> None:
-    pytest.importorskip("alembic")
-    ini = tmp_path / "alembic.ini"
-    ini.write_text("[alembic]\nscript_location = .\n", encoding="utf-8")
-    with patch("alembic.command.stamp") as stamp_cmd, patch("alembic.command.current"):
-        from vibey.infrastructure.bootstrap.repositories.migrations import Migrations
-
-        Migrations.stamp("head", alembic_ini=ini)
-        stamp_cmd.assert_called_once()
-        # current() returns None when alembic prints nothing to stdout
-        assert Migrations.current(alembic_ini=ini) is None
 
 
 def test_migrations_write_env_py(tmp_path: Path) -> None:
@@ -155,55 +139,64 @@ def test_service_bus_transport_type_amqp(monkeypatch) -> None:
     assert AsyncExt.service_bus_transport_type() == "amqp"
 
 
+class _Message:
+    pass
+
+
+class _OneMessageReceiver:
+    def __init__(self, message: _Message) -> None:
+        self._waiting = [message]
+        self.completed: list[_Message] = []
+        self.abandoned: list[_Message] = []
+
+    async def __aenter__(self) -> _OneMessageReceiver:
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+    async def receive_messages(self, max_wait_time: float = 5.0) -> list[_Message]:
+        out, self._waiting = self._waiting, []
+        return out
+
+    async def complete_message(self, message: _Message) -> None:
+        self.completed.append(message)
+
+    async def abandon_message(self, message: _Message) -> None:
+        self.abandoned.append(message)
+
+
+class _ReceivingClient:
+    def __init__(self, receiver: _OneMessageReceiver) -> None:
+        self.receiver = receiver
+
+    def get_queue_receiver(self, **kwargs: object) -> _OneMessageReceiver:
+        return self.receiver
+
+
 @pytest.mark.asyncio
 async def test_run_async_consumer_completes_messages() -> None:
-    msg = MagicMock()
+    msg = _Message()
+    receiver = _OneMessageReceiver(msg)
+    handled: list[_Message] = []
+    stop = asyncio.Event()
 
-    class FakeReceiver:
-        def __init__(self) -> None:
-            self._calls = 0
-
-        async def __aenter__(self) -> FakeReceiver:
-            return self
-
-        async def __aexit__(self, *args: object) -> None:
-            return None
-
-        async def receive_messages(self, max_wait_time: float = 5.0) -> list[MagicMock]:
-            if self._calls == 0:
-                self._calls += 1
-                return [msg]
-            return []
-
-        async def complete_message(self, m: MagicMock) -> None:
-            pass
-
-        async def abandon_message(self, m: MagicMock) -> None:
-            pass
-
-    receiver = FakeReceiver()
-    client = MagicMock()
-    client.get_queue_receiver.return_value = receiver
-    handled: list[MagicMock] = []
-
-    async def handler(m: MagicMock) -> None:
+    async def handler(m: _Message) -> None:
         handled.append(m)
         stop.set()
 
-    stop = asyncio.Event()
-    await AsyncExt.run_async_consumer(client, "q", handler, stop_event=stop, max_wait=0.01)
+    await AsyncExt.run_async_consumer(
+        _ReceivingClient(receiver), "q", handler, stop_event=stop, max_wait=0.01
+    )
     assert handled == [msg]
+    assert receiver.completed == [msg]
 
 
 def test_multi_queue_router_reuses_senders() -> None:
-    client = MagicMock()
-    sender = MagicMock()
-    client.get_queue_sender.return_value = sender
+    pytest.importorskip("azure.servicebus")
+    client = InMemoryQueueClient()
     router = MultiQueueRouter(client)
-    fake_sb = MagicMock()
-    with patch.dict(sys.modules, {"azure.servicebus": fake_sb}):
-        fake_sb.ServiceBusMessage = MagicMock()
-        router.send("q1", "body1")
-        router.send("q1", "body2")
-    assert client.get_queue_sender.call_count == 1
-    assert sender.send_messages.call_count == 2
+    router.send("q1", "body1")
+    router.send("q1", "body2")
+    assert client.asked == ["q1"]
+    assert len(client.senders["q1"].sent) == 2

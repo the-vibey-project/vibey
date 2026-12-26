@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 from vibey.infrastructure.bootstrap.models.credential_kind import CredentialKind
@@ -129,6 +130,7 @@ class Identity(IdentityInterface):
     @Decorators.traced(operation="identity.credential_health", alert_on_error="warn")
     def credential_health(
         scopes: tuple[str, ...] = ("https://management.azure.com/.default",),
+        credential_builder: Callable[[], Any] | None = None,
     ) -> dict[str, Any]:
         """Acquire a token, measure latency, return a health-check dict."""
         if Identity._mock_enabled():
@@ -136,7 +138,7 @@ class Identity(IdentityInterface):
 
         kind = Identity.credential_kind()
         try:
-            cred = Identity.build_credential()
+            cred = (credential_builder or Identity.build_credential)()
         except Exception as exc:  # noqa: BLE001
             return {"status": "error", "kind": kind.value, "message": str(exc)[:200]}
 
@@ -249,6 +251,7 @@ class Identity(IdentityInterface):
         scope: str,
         *,
         app_client_id: str | None = None,
+        credential_builder: Callable[..., Any] | None = None,
     ) -> str:
         """Return an access token for *tenant_id* / *scope*, using the cache.
 
@@ -278,7 +281,7 @@ class Identity(IdentityInterface):
             return cached
 
         Counters.bump_counter("identity.token_cache.miss")
-        cred = Identity.build_tenant_credential(
+        cred = (credential_builder or Identity.build_tenant_credential)(
             tenant_id,
             app_client_id=app_client_id,
         )

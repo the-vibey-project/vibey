@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import logging
-from unittest.mock import MagicMock, patch
 
+from tests.fakes.bootstrap_transports import InMemoryEventHub
 from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
-from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
 
 
 def _record(msg: str = "hi") -> logging.LogRecord:
@@ -15,19 +14,17 @@ def _record(msg: str = "hi") -> logging.LogRecord:
 
 
 def test_event_hubs_handler_ship() -> None:
+    hub = InMemoryEventHub()
     h = EventHubsHandler(
         fully_qualified_namespace="ns.servicebus.windows.net",
         eventhub_name="logs",
         flush_interval=3600.0,
+        client_factory=hub,
     )
-    producer = MagicMock()
-    batch = MagicMock()
-    producer.create_batch.return_value = batch
-    with patch.object(h, "_get_producer", return_value=producer):
-        with patch.object(h, "_ship", return_value=ShipResult(ok=True, count=1)) as ship:
-            try:
-                h.emit(_record())
-                h.flush()
-            finally:
-                h.close()
-            ship.assert_called()
+    try:
+        h.emit(_record())
+        h.flush()
+    finally:
+        h.close()
+    ((body,),) = hub.sent
+    assert b'"hi"' in body

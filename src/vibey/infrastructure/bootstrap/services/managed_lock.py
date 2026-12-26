@@ -10,7 +10,7 @@ handlers exceeding the lock duration, not a correctness gate.
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -48,11 +48,12 @@ class ManagedLock(ManagedLockInterface):
         msg: Any,
         *,
         max_lock_renewal_seconds: int = DEFAULT_MAX_LOCK_RENEWAL_SECONDS,
+        renewer_factory: Callable[[], Any] | None = None,
     ) -> Generator[None, None, None]:
         """Register the message with an AutoLockRenewer for the block's duration."""
         renewer: Any = None
         try:
-            renewer = ManagedLock._new_auto_lock_renewer()
+            renewer = (renewer_factory or ManagedLock._new_auto_lock_renewer)()
             renewer.register(
                 receiver,
                 msg,
@@ -86,17 +87,19 @@ class ManagedLock(ManagedLockInterface):
         msg: Any,
         *,
         max_lock_renewal_seconds: int = DEFAULT_MAX_LOCK_RENEWAL_SECONDS,
+        renewer_factory: Callable[[], Any] | None = None,
     ) -> None:
         self._receiver = receiver
         self._msg = msg
         self._max = max_lock_renewal_seconds
         self._renewer: Any = None
+        self._renewer_factory = renewer_factory
 
     def start(self) -> None:
         if self._renewer is not None:
             return
         try:
-            self._renewer = ManagedLock._new_auto_lock_renewer()
+            self._renewer = (self._renewer_factory or ManagedLock._new_auto_lock_renewer)()
             self._renewer.register(
                 self._receiver,
                 self._msg,

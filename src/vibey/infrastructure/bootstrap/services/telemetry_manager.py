@@ -5,6 +5,7 @@ import functools
 import importlib
 import logging
 import os
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
@@ -58,7 +59,20 @@ class TelemetryManager(TelemetryManagerInterface):
 
     _missing_package_warned: ClassVar[bool] = False
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        telemetry_available: bool | None = None,
+        configure_monitor: Callable[..., Any] | None = None,
+        trace_api: Any = None,
+        functions_instrumentor: Callable[[], Any] | None = None,
+    ) -> None:
+        """Each argument stands in for what the optional Azure packages would provide;
+        left out, the class's own import results are used."""
+        self._telemetry_available = telemetry_available
+        self._configure_monitor = configure_monitor
+        self._trace_api = trace_api
+        self._functions_instrumentor = functions_instrumentor
         self.tracer: Any = None
         self._configured = False
 
@@ -90,27 +104,28 @@ class TelemetryManager(TelemetryManagerInterface):
                 self._configured = True
                 return True
 
-            if not TelemetryManager.TELEMETRY_AVAILABLE:
+            if not self._available():
                 self._warn_missing_package_once()
                 self._configure_logging()
                 self._configured = True
                 return True
 
             # Configure Azure Monitor
-            TelemetryManager.configure_azure_monitor(
+            (self._configure_monitor or TelemetryManager.configure_azure_monitor)(
                 connection_string=app_insights_connection_string,
                 enable_live_metrics=True,
             )
 
             # Instrument Azure Functions (if available)
-            if (
-                TelemetryManager.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE
-                and TelemetryManager.AzureFunctionsInstrumentor
-            ):
-                TelemetryManager.AzureFunctionsInstrumentor().instrument()
+            instrumentor = self._functions_instrumentor
+            if instrumentor is None and TelemetryManager.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE:
+                instrumentor = TelemetryManager.AzureFunctionsInstrumentor
+            if instrumentor:
+                instrumentor().instrument()
 
             # Get tracer
-            self.tracer = TelemetryManager.trace.get_tracer(__name__)
+            trace_api = self._trace_api or TelemetryManager.trace
+            self.tracer = trace_api.get_tracer(__name__)
 
             # Configure structured logging
             self._configure_logging()
@@ -125,6 +140,11 @@ class TelemetryManager(TelemetryManagerInterface):
             self._configure_logging()
             self._configured = True
             return True
+
+    def _available(self) -> bool:
+        if self._telemetry_available is None:
+            return TelemetryManager.TELEMETRY_AVAILABLE
+        return self._telemetry_available
 
     @classmethod
     def _warn_missing_package_once(cls) -> None:
@@ -240,7 +260,7 @@ class TelemetryManager(TelemetryManagerInterface):
         """Create a new trace span"""
         # Check if telemetry is available and tracer is configured
         has_tracer = bool(getattr(self, "tracer", None))
-        if TelemetryManager.TELEMETRY_AVAILABLE and has_tracer and self.tracer is not None:
+        if self._available() and has_tracer and self.tracer is not None:
             return self.tracer.start_span(name, attributes=attributes)
         return None
 
