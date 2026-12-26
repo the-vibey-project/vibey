@@ -530,6 +530,7 @@ def _slow(tmp_path, launchctl, seconds: int):
         launchctl=launchctl,
         gh=_GhStatus(),
         sleep=naps.append,
+        platform="darwin",  # launchd settling: CI runs on Linux, which would pick systemd
     )
     return runner, naps
 
