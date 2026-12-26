@@ -1901,9 +1901,19 @@ kept under this name for the same reason as `_database_security_section`."""
                 )
                 typer.echo(f"Phase:      {phase_label}")
                 typer.echo(f"Cycle:      {project.cycle}/{project.max_cycles}")
+                # 10.f: with no stored [deploy] table, say the target is a default rather
+                # than print it as if a person had declared it.
+                if "deploy" in project.config:
+                    target = DeployConfig.from_mapping(project.config).target
+                else:
+                    target = (
+                        f"{DeployConfig().target} (default; this project stored no [deploy] table)"
+                    )
+                typer.echo(f"Target:     {target}")
                 typer.echo(f"Endpoint:   {endpoint}")
 
-        asyncio.run(show_status())
+        with Errors.guard():
+            asyncio.run(show_status())
 
     @staticmethod
     @deploy_app.command("inspect")

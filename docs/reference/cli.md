@@ -2745,7 +2745,7 @@ vibey deploy status
 
 | Subcommand | What it does |
 |---|---|
-| `deploy status` | Prints the project name, its current phase, cycle, and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
+| `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
 | `deploy inspect` | Prints spec id, scope digest, and monthly budget from the most recent `deployment_spec_accepted` decision. When no spec has been accepted it prints the placeholders `default` / `none` / `$100.00`. |
 | `deploy plan` | Placeholder, not yet implemented: prints `Status: NOT EVALUATED` with every check marked "not checked". Reads no IaC changeset and evaluates no budget. |
 | `deploy cancel` | Placeholder, not yet implemented: prints a notice and cancels nothing. No cloud resource, ledger event, or job or phase state is touched. |
