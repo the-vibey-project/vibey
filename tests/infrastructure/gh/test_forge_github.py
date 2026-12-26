@@ -13,6 +13,7 @@ equal and prove nothing, so each one also pins what it expected `gh` to have see
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -401,14 +402,10 @@ def test_the_survey_asks_gh_the_same_questions_and_reports_the_same(
 
 def test_the_survey_says_the_same_thing_when_there_is_no_gh_at_all(witness, clone, monkeypatch):
     """`gh` absent entirely: both sides must say so, and must not have reached the fake."""
-    outer = subprocess.run
-
-    def without_gh(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-            raise FileNotFoundError(2, "No such file or directory: 'gh'")
-        return outer(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", without_gh)
+    only_git = clone.parent / "only-git"
+    only_git.mkdir()
+    (only_git / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", str(only_git))
     cfg = _github_config(clone)
     seen = witness.compare(lambda: Before.survey(cfg), lambda: TidyReport.survey(cfg))
     assert seen["invocations"] == [] and seen["calls"] == []

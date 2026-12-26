@@ -482,22 +482,24 @@ def test_the_interface_import_falls_back_to_the_directory_beside_the_gate(monkey
     # `interfaces` package is not importable, the gate adds its own directory and imports it.
     # Nor may any other directory on the path supply an `interfaces` of its own: scripts/ and the
     # storm tools each have one, and another test leaving one on `sys.path` would be found first.
-    monkeypatch.setattr(
-        sys,
-        "path",
-        [p for p in sys.path if not (Path(p or ".").resolve() / "interfaces").is_dir()],
-    )
-    for name in [n for n in sys.modules if n == "interfaces" or n.startswith("interfaces.")]:
-        monkeypatch.delitem(sys.modules, name)
-    spec = importlib.util.spec_from_file_location(
-        "egress_gate_fallback_import", GATE_DIR / "egress_gate.py"
-    )
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, spec.name, module)
-    spec.loader.exec_module(module)
-    assert str(GATE_DIR) in sys.path
-    assert module.HostPolicy(["github.com"]).allows("github.com", 443)
+    # The path list itself is edited and then put back: `sys.path` is what the gate reads and
+    # writes, so it has to be the real one.
+    before = list(sys.path)
+    sys.path[:] = [p for p in before if not (Path(p or ".").resolve() / "interfaces").is_dir()]
+    try:
+        for name in [n for n in sys.modules if n == "interfaces" or n.startswith("interfaces.")]:
+            monkeypatch.delitem(sys.modules, name)
+        spec = importlib.util.spec_from_file_location(
+            "egress_gate_fallback_import", GATE_DIR / "egress_gate.py"
+        )
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+        assert str(GATE_DIR) in sys.path
+        assert module.HostPolicy(["github.com"]).allows("github.com", 443)
+    finally:
+        sys.path[:] = before
 
 
 class Recorder:
