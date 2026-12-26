@@ -259,6 +259,18 @@ summary with its assumptions beside it."""
             EventKind.HUB_DEVICE_PAIRED,
             EventKind.HUB_DEVICE_REVOKED,
             # Queue operations: who reordered which job, and what the reaper did.
+            # Queue operations: the job lifecycle (7.c), withheld until the operator decides.
+            EventKind.JOB_ENQUEUED,
+            EventKind.JOB_CLAIMED,
+            EventKind.JOB_LEASE_RENEWED,
+            EventKind.JOB_SUCCEEDED,
+            EventKind.JOB_ATTEMPT_FAILED,
+            EventKind.JOB_DEFERRED,
+            EventKind.JOB_PARKED,
+            EventKind.JOB_ATTEMPTS_GRANTED,
+            EventKind.JOB_LEASE_EXPIRED,
+            EventKind.JOB_RELEASED,
+            EventKind.JOB_DISPATCHED,
             EventKind.JOB_PRIORITY_BUMPED,
             EventKind.JOB_PRIORITY_UNBUMPED,
             EventKind.JOB_PRIORITY_REFUSED,
