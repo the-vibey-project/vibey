@@ -64,10 +64,10 @@ class EventsReader:
 
 class FixedBudget:
     def __init__(self, ledger: BudgetLedger) -> None:
-        self._ledger = ledger
+        self.ledger = ledger
 
     async def current(self, project_id: object, cycle: int) -> BudgetLedger:
-        return self._ledger
+        return self.ledger
 
 
 class RecordingEngine(ScriptedEngine):
@@ -98,7 +98,7 @@ class FakeCheckpoint:
 def _handler(
     tmp_path: Path,
     reader: EventsReader | None,
-    budget: BudgetLedger | None = CAPPED,
+    budget: BudgetLedger | FixedBudget | None = CAPPED,
     checkpoint: FakeCheckpoint | None = None,
 ) -> tuple[BuildImplementHandler, RecordingEngine, InMemoryLedgerRepository, FakeJobRepository]:
     engine = RecordingEngine(
@@ -113,7 +113,7 @@ def _handler(
         ledger=LedgerViews.build(ledger),
         jobs=jobs,
         clock=FixedClock(),
-        budget_source=FixedBudget(budget) if budget is not None else None,
+        budget_source=FixedBudget(budget) if isinstance(budget, BudgetLedger) else budget,
         ultra_ledger=reader,
         checkpoint=checkpoint,
     )
@@ -242,3 +242,38 @@ async def test_done_is_a_checkpoint_committed_before_the_next_pass(tmp_path: Pat
     assert checkpoint.commits == [(tmp_path / "item-1", "chore(ultra): pass 4 of item-1")]
     [done] = [e for e in ledger.events if e.kind == EventKind.ULTRA_PASS_COMPLETED.value]
     assert done.payload["commit"] == "c0ffee"
+
+
+async def test_the_chain_runs_pass_after_pass_until_a_stop_ends_it(tmp_path: Path) -> None:
+    """ADR-0063: each pass is fed the job the pass before it enqueued, until Stop."""
+    reader = EventsReader(STARTED)
+    handler, engine, _, jobs = _handler(tmp_path, reader)
+
+    first = await handle_leased(handler, _job(payload={"title": "improve"}))
+    second = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    assert second.payload[Ultra.ULTRA_PAYLOAD_KEY] == 2
+    ran = await handle_leased(handler, second)
+    third = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    reader.events = EventsReader(STARTED, STOPPED).events
+    stopped = await handle_leased(handler, third)
+
+    assert isinstance(first, Success) and isinstance(ran, Success)
+    assert third.payload[Ultra.ULTRA_PAYLOAD_KEY] == 3
+    assert stopped == Success({"work_item_id": "item-1", "ultra": "stopped"})
+    assert engine.efforts == [Effort.ULTRA, Effort.ULTRA]
+
+
+async def test_the_chain_parks_at_the_cap_instead_of_running_the_next_pass(
+    tmp_path: Path,
+) -> None:
+    spent = BudgetLedger(turns_spent=0, dollars_spent=10.0, max_turns=None, max_dollars=10.0)
+    budget = FixedBudget(CAPPED)
+    handler, engine, _, jobs = _handler(tmp_path, EventsReader(STARTED), budget=budget)
+
+    await handle_leased(handler, _job())
+    second = [job for job in jobs._jobs.values() if job.kind == "build.implement"][-1]
+    budget.ledger = spent
+    outcome = await handle_leased(handler, second)
+
+    assert isinstance(outcome, Park) and outcome.request.kind == "budget_exhausted"
+    assert engine.efforts == [Effort.ULTRA]
