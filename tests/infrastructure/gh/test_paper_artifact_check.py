@@ -81,6 +81,9 @@ TITLE_XML = "word/document.xml"
             "paper.docx does not carry the abstract",
         ),
     ],
+    # Named, because a .docx is a zip stamped with the time it was built: ids taken from
+    # the bytes differ between pytest-xdist workers that straddle a second.
+    ids=["not-a-zip", "no-document", "core-not-xml", "no-title", "no-abstract"],
 )
 def test_a_bad_docx_is_named(tmp_path: Path, docx: bytes, said: str) -> None:
     (found,) = PaperArtifactCheck().problems(*_site(tmp_path, docx=docx))
