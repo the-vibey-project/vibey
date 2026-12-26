@@ -244,3 +244,78 @@ async def test_limit_keeps_the_newest_and_reports_truncation(book: Book, project
 
     assert [event.seq for event in result.events] == [4, 5, 6]
     assert result.truncated is True
+
+
+async def _seed_two_projects(
+    book: Book, new_project: NewProject
+) -> tuple[UUID, UUID, list[LedgerEvent]]:
+    """Two projects, one instant shared by both, sorted so the first id is the lower."""
+    first, second = sorted([await new_project(), await new_project()])
+    drafts = [
+        _draft(first, at=0, payload={"note": "oldest"}),
+        _draft(second, at=1, kind=EventKind.FINDING_RAISED, engine_id=EngineId.CODEXLOOP,
+               provenance=Provenance.UNTRUSTED, payload={"note": "needle"}),
+        _draft(first, at=2, payload={"note": "tie"}),
+        _draft(second, at=2, payload={"note": "tie"}),
+        _draft(second, at=3, payload={"note": "newest"}),
+    ]  # fmt: skip
+    return first, second, [await book.ledger.append(draft) for draft in drafts]  # type: ignore[attr-defined]
+
+
+def _ids(events: tuple[LedgerEvent, ...]) -> list[tuple[UUID, int]]:
+    return [(event.project_id, event.seq) for event in events]
+
+
+async def test_search_all_returns_the_newest_matches_across_projects_oldest_first(
+    book: Book, new_project: NewProject
+) -> None:
+    first, second, events = await _seed_two_projects(book, new_project)
+
+    result = await book.search.search_all(LedgerQuery())  # type: ignore[attr-defined]
+
+    # Newest first is time, then project ascending: at the shared instant the lower
+    # project id ranks newer, so oldest first it comes after the higher one.
+    assert _ids(result.events) == [(first, 1), (second, 1), (second, 2), (first, 2), (second, 3)]
+    assert result.truncated is False
+    assert sorted(result.events, key=lambda e: e.event_id) == sorted(
+        events, key=lambda e: e.event_id
+    )
+
+
+async def test_search_all_reports_that_older_matches_were_left_out(
+    book: Book, new_project: NewProject
+) -> None:
+    first, second, _ = await _seed_two_projects(book, new_project)
+
+    cut = await book.search.search_all(LedgerQuery(limit=2))  # type: ignore[attr-defined]
+    exact = await book.search.search_all(LedgerQuery(limit=5))  # type: ignore[attr-defined]
+
+    assert _ids(cut.events) == [(first, 2), (second, 3)]
+    assert cut.truncated is True
+    assert exact.truncated is False
+
+
+async def test_search_all_applies_every_criterion(book: Book, new_project: NewProject) -> None:
+    first, second, events = await _seed_two_projects(book, new_project)
+    needle = events[1]
+    queries = [
+        LedgerQuery(event_id=needle.event_id),
+        LedgerQuery(digest=needle.digest),
+        LedgerQuery(actor=Actor(ActorScope.ENGINE, "codexloop")),
+        LedgerQuery(actor=Actor(ActorScope.PROVENANCE, "untrusted")),
+        LedgerQuery(kinds=frozenset({EventKind.FINDING_RAISED})),
+        LedgerQuery(text="NEEDLE"),
+        LedgerQuery(since=T0 + timedelta(minutes=1), until=T0 + timedelta(minutes=2)),
+    ]
+    for query in queries:
+        result = await book.search.search_all(query)  # type: ignore[attr-defined]
+        assert _ids(result.events) == [(second, needle.seq)], query
+    self_only = LedgerQuery(actor=Actor(ActorScope.SELF, LedgerQuery.SELF_ACTOR))
+    assert (await book.search.search_all(self_only)).events == ()  # type: ignore[attr-defined]
+
+
+async def test_search_all_of_an_empty_deployment_matches_nothing(book: Book) -> None:
+    result = await book.search.search_all(LedgerQuery())  # type: ignore[attr-defined]
+
+    assert result.events == ()
+    assert result.truncated is False

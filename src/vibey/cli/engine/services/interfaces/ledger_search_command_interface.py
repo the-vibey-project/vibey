@@ -29,7 +29,12 @@ class LedgerSearchCommandInterface(Protocol):
         ...
 
     async def run(
-        self, project_id: UUID | None, query: LedgerQueryInterface, *, as_json: bool
+        self,
+        project_id: UUID | None,
+        query: LedgerQueryInterface,
+        *,
+        as_json: bool,
+        all_projects: bool = False,
     ) -> None:
-        """Search `project_id`, or the latest project, and print the result."""
+        """Search `project_id`, the latest project, or every project, and print the result."""
         ...

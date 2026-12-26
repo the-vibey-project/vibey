@@ -34,10 +34,13 @@ from tests.fakes.design import (
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
+    RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
+    ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -47,6 +50,8 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.local_stack import FakeLocalStackFactory
+from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -71,7 +76,12 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
-from tests.fakes.qwenloop import ScriptedInferenceServer
+from tests.fakes.qwenloop import (
+    ScriptedGithub,
+    ScriptedGitWorktree,
+    ScriptedGuttedFileGuard,
+    ScriptedInferenceServer,
+)
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
@@ -158,6 +168,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
 from vibey.application.engine.services.interfaces.failover_event_store_interface import (
     FailoverEventStoreInterface,
 )
+from vibey.application.engine.services.interfaces.feasibility_probe_interface import (
+    FeasibilityProbeInterface,
+)
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
     GateNoticeStoreInterface,
@@ -210,8 +223,17 @@ from vibey.application.engine.services.interfaces.ledger_shard_store_interface i
 from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
     LedgerSiteWriterInterface,
 )
+from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
+    LocalStackFactoryInterface,
+)
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
 )
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
@@ -302,6 +324,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -361,6 +384,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -461,6 +487,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_transport_selector_
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
+    SysfsGpuProbeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
@@ -500,6 +529,13 @@ from vibey.infrastructure.engine.services.surface_text_answer import SurfaceText
 from vibey.infrastructure.engine.services.surface_transport_selector import (
     SurfaceTransportSelector,
 )
+from vibey.infrastructure.qwenloop.services.interfaces.git_worktree_interface import (
+    GitWorktreeInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.github_interface import GithubInterface
+from vibey.infrastructure.qwenloop.services.interfaces.gutted_file_guard_interface import (
+    GuttedFileGuardInterface,
+)
 
 
 class ExemptReason(StrEnum):
@@ -523,6 +559,10 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(
+        port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
+    ),
     FakeRegistration(
         port=GateNoticeStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().gate_notice_store,
@@ -562,6 +602,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
     FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
+    FakeRegistration(port=GitWorktreeInterface, build=ScriptedGitWorktree),
+    FakeRegistration(port=GuttedFileGuardInterface, build=ScriptedGuttedFileGuard),
+    FakeRegistration(port=GithubInterface, build=ScriptedGithub),
     FakeRegistration(
         port=WebAuditPortInterface, build=lambda: InMemoryResourcesFactory.wired().web_audit
     ),
@@ -964,6 +1007,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             )
         ),
     ),
+    FakeRegistration(
+        port=FeasibilityProbeInterface, build=ScriptedFeasibilityProbe, note="scripted readings"
+    ),
     FakeRegistration(port=BlobPortInterface, build=InMemoryBlob),
     FakeRegistration(port=BusPortInterface, build=InMemoryBus),
     FakeRegistration(port=BusInspectorPortInterface, build=InMemoryBus),
@@ -977,9 +1023,13 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SiemPortInterface, build=InMemorySiem),
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
+    FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
+    FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
@@ -1027,9 +1077,12 @@ DRIVER_SEAMS: tuple[type, ...] = (
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
+    SysfsGpuProbeInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,
@@ -1177,6 +1230,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebConnectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,

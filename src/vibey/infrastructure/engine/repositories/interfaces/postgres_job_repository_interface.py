@@ -43,6 +43,14 @@ class PostgresJobRepositoryInterface(Protocol):
 
     async def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> bool: ...
 
+    async def recover_leased(self, project_id: UUID | None) -> int:
+        """Every `leased` job, of one project or all, back to `ready`; how many."""
+        ...
+
+    async def count_leased(self, project_id: UUID | None) -> int:
+        """How many jobs `recover_leased` would put back."""
+        ...
+
     async def defer(
         self, job_id: UUID, *, owner: str, retry_at: datetime, error: Mapping[str, object]
     ) -> bool: ...

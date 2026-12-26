@@ -663,6 +663,15 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
         reason = "GitLab states push access per branch, not whether this identity may merge into it"
         return None, NotSupported(ForgeKind.GITLAB, "branch_access", reason).problem
 
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        token, problem = self.transport.survey(["personal_access_tokens/self"], cwd=self.root)
+        if problem:
+            return None, problem
+        scopes = token.get("scopes") if isinstance(token, dict) else None
+        if not isinstance(scopes, list):
+            return None, "GitLab answered no scope list for this token"
+        return frozenset(str(scope) for scope in scopes), ""
+
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         return False, self._no_branch_rules()
 

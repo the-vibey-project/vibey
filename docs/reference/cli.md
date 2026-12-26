@@ -2482,6 +2482,7 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--text TEXT` | unset | Appears in the payload's JSON text, literally, any case. Must not be empty. |
 | | `--limit N` / `-n` | `50` | At most this many, the latest matches (min 1). |
 | | `--json` | off | Print JSON: every field of every event. |
+| | `--all-projects` | off | Search every project this deployment holds. Each line starts with its project's name; `--json` carries `"scope": "all-projects"` in place of `project_id`. Naming a project as well is a usage error (exit 2). |
 | `ledger show [PROJECT_ID]` | `--limit N` / `-n` | `50` | Show the most recent N events (min 1). |
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
@@ -2493,7 +2494,7 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--json-only` | off | Build the JSON surface: `records/<event_id>.json`, `index.json`, `manifest.json`. Required until the human-first record pages exist; without it the command exits 2. An invalid shard exits 1. |
 
 `ledger search` applies every criterion it is given, in Postgres, to one project's
-ledger (the latest when `PROJECT_ID` is omitted). A malformed criterion is a usage
+ledger (the latest when `PROJECT_ID` is omitted), or with `--all-projects` to every one. A malformed criterion is a usage
 error (exit 2), checked before any connection is opened; an unknown `PROJECT_ID`
 prints `unknown project <id>` and exits 1. It prints one line per event, oldest
 first, then a line saying how many matched and whether older matches were cut.
@@ -2575,6 +2576,29 @@ thresholds are [`[queue.reap]`](configuration.md#queuereap).
 
 Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
 
+### `vibey surface serve`
+
+Run one surface's lane, or with `--all` every lane in this process, until SIGTERM or SIGINT.
+Give exactly one of `NAME` and `--all`; `bus`, or an unknown name, is a usage error (exit 2).
+A lane needs the database and an AMQP URL (`VIBEY_BUS_AMQP_URL`). A second process for the
+same surface waits as a standby. If any lane loses its lease, all of them stop and the exit
+code is 3, for the supervisor to restart the process.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Serve every surface's lane. |
+
+### `vibey surface ping`
+
+Ask a surface's lane, or with `--all` every lane, who it is. It needs the bus and no database.
+Each line reads `surface <name>: ok instance=<instance> backend=<backend> since=<time>` or
+`surface <name>: unavailable (<why>)`. Exit 0 when every lane answered, else 1.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Ask every surface's lane. |
+| `--json` | off | One JSON document, `{"<name>": {"ok": true, ...}}`. |
+
 ### `vibey surface dead-letters`
 
 List the operations a surface lane gave up on, newest first. It reads PostgreSQL, not a lane,
@@ -2590,6 +2614,19 @@ so it works while a lane is down.
 Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_id> attempts=<n>
 retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
 them, or says `no parked operations`.
+
+### `vibey surface requeue`
+
+Grant one parked operation: publish its retained request to the lane again and mark the row
+answered, once. The id is the first column of `dead-letters`. It prints
+`granted <surface>.<operation> (op <op_id>) as request <request_id>` and exits 0. It exits 1,
+publishing nothing, when the id is unknown, the row is already answered or did not keep its
+request (only the original caller holds the value), or no AMQP URL is configured. Nothing
+waits for the outcome: read it in the ledger or in `dead-letters`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--by WHO` | `$USER`, else `operator` | Who grants it, recorded on the row and the ledger. |
 
 ## `vibey-gh slots`
 
@@ -2696,6 +2733,13 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 `--record` the target project's `engine_environment`, so a credential that project
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
+
+On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
+local stack, one `stack:<name>` line per default dependency the catalogue has a
+recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
+when it is missing or stopped. The check installs and starts nothing and never changes
+the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+one line says only PostgreSQL is checked. `--cluster` does not print the section.
 
 <a id="vibey-doctor-json"></a>
 
@@ -3079,6 +3123,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 

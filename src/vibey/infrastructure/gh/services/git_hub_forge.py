@@ -942,6 +942,20 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
             return True, answers, ""
         return None, answers, ""
 
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        run, problem = self._run(["api", "user", "--include"])
+        if run is None:
+            return None, problem
+        if run.returncode != 0:
+            return None, self._failed(run, "gh api user")
+        for line in run.stdout.splitlines():
+            if not line.strip():
+                break  # the headers end at the first blank line
+            name, _, value = line.partition(":")
+            if name.strip().lower() == "x-oauth-scopes":
+                return frozenset(s.strip() for s in value.split(",") if s.strip()), ""
+        return None, ""
+
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         return self._write_rules("", "POST", document)
 

@@ -85,7 +85,7 @@ def test_every_entry_has_package_names_unless_its_source_is_none():
 def test_resolve_defaults_keep_declaration_order():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH)
-    assert [e.key for e in resolved] == [e.key for e in catalog.entries()]
+    assert [e.key for e in resolved] == [e.key for e in catalog.entries() if e.default]
 
 
 # 5. Resolve only pulls in requirements
@@ -114,7 +114,14 @@ def test_resolve_exclude_drops_the_model():
 def test_resolve_expands_a_group_name():
     catalog = LocalStackCatalogue()
     resolved = catalog.resolve(HostOs.ARCH, only=("services",))
-    assert {e.key for e in resolved} == {"postgres", "ollama", "model", "docker"}
+    assert {e.key for e in resolved} == {
+        "postgres",
+        "rabbitmq",
+        "valkey",
+        "ollama",
+        "model",
+        "docker",
+    }
 
 
 # 8. Resolve rejects unknown name and lists known ones
@@ -299,3 +306,86 @@ def test_arch_docker_adds_the_user_to_the_docker_group_through_a_declared_step()
     recipe = LocalStackCatalogue().get("docker").arch
     assert recipe.post_install == (("usermod", "-aG", "docker", "{user}"),)
     assert "log out and back in" in recipe.hint
+
+
+_DEFAULT_HOSTS = (HostOs.ARCH, HostOs.MACOS)
+
+
+def test_toolchain_defaults_are_git_uv_and_llama_server():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys.index("docker") < keys.index("git") < keys.index("uv")
+        assert keys.index("uv") < keys.index("llama-server")
+
+
+def test_github_cli_is_opt_in_under_8b():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        assert "gh" not in [e.key for e in catalog.resolve(host)]
+        assert "gh" in [e.key for e in catalog.resolve(host, extra=("gh",))]
+    assert "8.b" in catalog.get("gh").note
+
+
+def test_cluster_group_is_opt_in_and_minikube_requires_docker():
+    catalog = LocalStackCatalogue()
+    cluster = {"helm", "kubectl", "minikube"}
+    for host in _DEFAULT_HOSTS:
+        assert not cluster & {e.key for e in catalog.resolve(host)}
+        assert cluster <= {e.key for e in catalog.resolve(host, extra=("cluster",))}
+    only = catalog.resolve(HostOs.ARCH, only=("minikube",))
+    assert [e.key for e in only] == ["docker", "minikube"]
+
+
+@pytest.mark.parametrize(
+    ("key", "arch", "brew", "binary"),
+    [
+        ("git", "git", "git", "git"),
+        ("gh", "github-cli", "gh", "gh"),
+        ("uv", "uv", "uv", "uv"),
+        ("llama-server", "llama-cpp", "llama.cpp", "llama-server"),
+        ("helm", "helm", "helm", "helm"),
+        ("kubectl", "kubectl", "kubernetes-cli", "kubectl"),
+        ("minikube", "minikube", "minikube", "minikube"),
+    ],
+)
+def test_toolchain_package_names_per_os(key: str, arch: str, brew: str, binary: str):
+    spec = LocalStackCatalogue().get(key)
+    assert spec.arch is not None and spec.macos is not None
+    assert spec.arch.package == PackageSpec(PackageSource.PACMAN, (arch,), (binary,))
+    assert spec.macos.package == PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))
+    for recipe in (spec.arch, spec.macos):
+        assert (recipe.service, recipe.probe, recipe.post_install) == (None, None, ())
+
+
+def test_bus_and_cache_are_default_services_after_postgres():
+    catalog = LocalStackCatalogue()
+    for host in _DEFAULT_HOSTS:
+        keys = [e.key for e in catalog.resolve(host)]
+        assert keys[:3] == ["postgres", "rabbitmq", "valkey"]
+    assert catalog.get("rabbitmq").arch.package.binaries == ()
+
+
+def test_rabbitmq_probe_is_privileged_on_arch_only():
+    spec = LocalStackCatalogue().get("rabbitmq")
+    assert spec.arch.probe.argv == ("rabbitmq-diagnostics", "-q", "ping")
+    assert spec.arch.probe.privileged and not spec.macos.probe.privileged
+
+
+def test_bus_and_cache_hints_name_the_vibey_variables():
+    catalog = LocalStackCatalogue()
+    for recipe in (catalog.get("rabbitmq").arch, catalog.get("rabbitmq").macos):
+        assert recipe.hint == (
+            "export VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/"
+            "  # guest works on loopback only"
+        )
+    for recipe in (catalog.get("valkey").arch, catalog.get("valkey").macos):
+        assert recipe.hint == "export VIBEY_CACHE_URL=redis://localhost:6379/0"
+
+
+def test_valkey_serves_the_redis_protocol_on_both_oses():
+    spec = LocalStackCatalogue().get("valkey")
+    for recipe in (spec.arch, spec.macos):
+        assert recipe.probe.argv == ("valkey-cli", "ping")
+        assert recipe.package.names == ("valkey",)
+    assert "8.b" in spec.note

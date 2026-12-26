@@ -727,6 +727,10 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         )
         return access, ""
 
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        reason = "Forgejo does not report the scopes of the token a call is made with"
+        return None, NotSupported(ForgeKind.FORGEJO, "token_scopes", reason).problem
+
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
         rules = ForgejoBranchRules()
         payload, problem = rules.protection(document)

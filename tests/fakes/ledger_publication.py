@@ -11,12 +11,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.invalid_ledger_shard import InvalidLedgerShard
 from vibey.application.engine.models.ledger_shard import LedgerShard
 from vibey.application.engine.models.ledger_site_plan import LedgerSitePlan
-from vibey.application.engine.services.interfaces.ledger_reader_interface import (
-    LedgerReaderInterface,
-)
 from vibey.domain.engine.models.actor_scope import ActorScope
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
@@ -27,7 +25,7 @@ from vibey.infrastructure.engine.services.static_site_writer import StaticSiteWr
 class InMemoryLedgerSearch:
     """Implements `LedgerSearchInterface` over any ledger reader."""
 
-    def __init__(self, ledger: LedgerReaderInterface) -> None:
+    def __init__(self, ledger: InMemoryLedgerRepository) -> None:
         self._ledger = ledger
 
     async def search(self, project_id: UUID, query: LedgerQueryInterface) -> LedgerSearchResult:
@@ -35,6 +33,18 @@ class InMemoryLedgerSearch:
         matches = [event for event in events if self._matches(event, query)]
         newest = sorted(matches, key=lambda event: event.seq)[-query.limit :]
         return LedgerSearchResult(events=tuple(newest), truncated=len(matches) > query.limit)
+
+    async def search_all(self, query: LedgerQueryInterface) -> LedgerSearchResult:
+        matches = [event for event in self._ledger.events if self._matches(event, query)]
+        # PostgreSQL compares uuids bytewise, which is `UUID.int` order.
+        newest = sorted(
+            matches,
+            key=lambda event: (event.produced_at, -event.project_id.int, event.seq),
+            reverse=True,
+        )[: query.limit]
+        return LedgerSearchResult(
+            events=tuple(reversed(newest)), truncated=len(matches) > query.limit
+        )
 
     @classmethod
     def _matches(cls, event: LedgerEvent, query: LedgerQueryInterface) -> bool:

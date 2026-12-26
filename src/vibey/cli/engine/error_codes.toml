@@ -860,7 +860,7 @@ class = "vibey.domain.engine.models.surface_lane_unavailable.SurfaceLaneUnavaila
 title = "A surface lane is unavailable"
 cause = "A surface request got no answer from its lane: the lane is not running, or the bus is not reachable."
 fix = '''
-Start the surface's lane (the surface serve command, once it ships), and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker.
+Start the surface's lane with `vibey surface serve <name>`, and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker.
 '''
 
 [[error]]
@@ -957,3 +957,10 @@ class = "vibey.infrastructure.engine.models.test_harness_not_configured.TestHarn
 title = "The test harness cannot run with the backend it was asked for"
 cause = "The configured test-harness backend needs settings or a service that is not there."
 fix = "Follow the remedy the message names, or set `VIBEY_HARNESS_BACKEND=local`."
+
+[[error]]
+code = "E0121"
+class = "vibey.domain.engine.models.malformed_measurement.MalformedMeasurement"
+title = "A measurement record cannot be read"
+cause = "A measurement payload is missing a field or carries one of the wrong type. The message names the field."
+fix = "Correct the record the message names, or write it again with the vibey that produced it."

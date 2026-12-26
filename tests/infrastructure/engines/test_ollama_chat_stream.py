@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.engines import RecordingModelTurns
 from vibey.infrastructure.engine.services.interfaces.ollama_stream_transport_interface import (
     OllamaStreamTransportInterface,
 )
@@ -369,3 +370,19 @@ def test_a_stop_between_lines_ends_the_read_without_the_next_line() -> None:
     assert next(reading) == {"n": 1}
     stop.set()
     assert next(reading, None) is None
+
+
+async def test_a_streamed_exchange_reports_the_final_lines_usage() -> None:
+    stream = FakeStream([{"message": {"content": "{}"}}, _done(eval_count=5, prompt_eval_count=9)])
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(
+        transport=ForbiddenTransport(),
+        stream_transport=stream,
+        wire_log=RecordingWireLog(),
+        turns=turns,
+    )
+
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert (end.input_tokens, end.output_tokens) == (9, 5)
