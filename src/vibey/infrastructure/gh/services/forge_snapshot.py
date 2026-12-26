@@ -188,6 +188,8 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                 # A `committed` event carries its authors' addresses (7.c; SD-01 section 1).
                 redact=("author.email", "committer.email"),
             ),
+            # No cursor: walked whole every capture, the forge's own window being the bound.
+            ForgeClass("traffic", "traffic", "repos/{repository}/traffic"),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
@@ -212,7 +214,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("security-alert", "Security alerts are permission-gated."),
         ("package", "Packages belong to the owning account."),
         ("stargazer-watcher-fork", "Stars, watchers and forks are other accounts' relationships."),
-        ("traffic", "Traffic views are a rolling fourteen-day window."),
         ("pages", "The GitHub Pages site configuration is not read."),
         ("sub-issue", "Sub-issue links and issue types are not read."),
         ("pinned-issue", "Which issues are pinned exists only in the GraphQL API."),

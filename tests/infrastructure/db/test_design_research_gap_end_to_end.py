@@ -62,7 +62,7 @@ async def _design_after_the_interview(
 ) -> tuple[UUID, PostgresJobRepository, PostgresHumanGateRepository, WorkerLoop]:
     """A project in DESIGN whose interview is done: its research, synthesis and spec jobs
     queued as the interview handler queues them, and a worker to run them."""
-    projects = PostgresProjectRepository(pool)
+    projects = PostgresProjectRepository(pool, orm=pool)
     project = await projects.create("research-gaps", repo, max_cycles=10, config={})
     project = await projects.transition(project.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
     project_id = project.project_id
