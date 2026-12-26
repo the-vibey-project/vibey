@@ -2,17 +2,17 @@
 """`[merge_train] protected_paths`: the merge train refuses what only a human may merge (#213).
 
 The guard is pure and tested directly; the merge train's use of it is tested through
-`judge`, and the listing it reads through `subprocess.run` monkeypatched to a recorder.
+`judge`, and the listing it reads through a scripted forge.
 """
 
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.services.finding import Finding
@@ -250,58 +250,51 @@ def test_nothing_changes_for_a_repository_that_protects_nothing(tmp_path):
     assert Verdict.judge(pr, cfg_for(tmp_path, protected_paths=())).ready
 
 
-def _recording(monkeypatch, *, code: int = 0, out: str = "") -> list[list[str]]:
-    calls: list[list[str]] = []
-
-    def run(argv, **_kwargs):
-        calls.append(argv)
-        return subprocess.CompletedProcess(argv, code, out, "")
-
-    def view(*_args):
-        # What `gh pr view` answers: GitHub's count, never the listing the train adds.
+def _recording(listing=None, problem: str = "") -> RecordingForge:
+    def view(number: int):
+        # What the forge answers: its own count, never the listing the train adds.
         pr = ready_pr(statusCheckRollup=[{"name": "PR review / gate"}], changedFiles=2)
         del pr[ProtectedPathsGuard.CHANGED_PATHS_KEY], pr[ProtectedPathsGuard.LISTED_FILES_KEY]
-        return pr
+        return {**pr, "number": number}, ""
 
-    monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(Verdict, "_gh_json", view)
-    return calls
+    return RecordingForge(
+        change_request_facts=view,
+        changed_paths=(listing, problem),
+        get_check_results=((), ""),
+        open_change_request_numbers=((3,), ""),
+    )
 
 
-def test_the_train_reads_every_page_of_the_listing_when_paths_are_protected(tmp_path, monkeypatch):
-    out = json.dumps([{"filename": "tests/live/a.py"}, {"filename": "b.py"}])
-    calls = _recording(monkeypatch, out=out)
-    pr = Verdict.pull_request(7, cfg_for(tmp_path))
-    assert calls == [["gh", "api", "--paginate", "repos/{owner}/{repo}/pulls/7/files?per_page=100"]]
+def test_the_train_reads_the_listing_when_paths_are_protected(tmp_path):
+    forge = _recording((("tests/live/a.py", "b.py"), 2))
+    pr = Verdict.pull_request(7, cfg_for(tmp_path), forge=forge)
+    assert ("changed_paths", 7) in forge.calls
     assert pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] == ["tests/live/a.py", "b.py"]
     assert pr[ProtectedPathsGuard.LISTED_FILES_KEY] == 2
 
 
-@pytest.mark.parametrize("code, out", [(1, ""), (0, "not json"), (0, '{"message": "x"}')])
-def test_a_listing_that_fails_is_left_absent_so_the_judge_refuses(tmp_path, monkeypatch, code, out):
-    _recording(monkeypatch, code=code, out=out)
-    pr = Verdict.pull_request(7, cfg_for(tmp_path))
+@pytest.mark.parametrize("listing, problem", [(None, "rate limited"), (None, "")])
+def test_a_listing_that_fails_is_left_absent_so_the_judge_refuses(tmp_path, listing, problem):
+    forge = _recording(listing, problem)
+    pr = Verdict.pull_request(7, cfg_for(tmp_path), forge=forge)
     assert ProtectedPathsGuard.CHANGED_PATHS_KEY not in pr
     verdict = Verdict.judge(pr, cfg_for(tmp_path))
     assert verdict.reason is not None and "could not be listed" in verdict.reason
 
 
-def test_no_listing_is_fetched_when_nothing_is_protected(tmp_path, monkeypatch):
-    calls = _recording(monkeypatch)
-    Verdict.pull_request(7, cfg_for(tmp_path, protected_paths=()))
-    Verdict.pull_request(7)
-    assert calls == []
+def test_no_listing_is_fetched_when_nothing_is_protected(tmp_path):
+    forge = _recording()
+    Verdict.pull_request(7, cfg_for(tmp_path, protected_paths=()), forge=forge)
+    Verdict.pull_request(7, forge=forge)
+    assert not [c for c in forge.calls if c[0] == "changed_paths"]
 
 
-def test_open_pull_requests_hands_the_configuration_to_every_lookup(tmp_path, monkeypatch):
-    seen: list[tuple[int, GhConfig | None]] = []
-    monkeypatch.setattr(Verdict, "_gh_json", lambda *args: [{"number": 3}])
-    monkeypatch.setattr(
-        Verdict,
-        "pull_request",
-        lambda number, cfg=None: seen.append((number, cfg)) or {"number": number},
-    )
+def test_open_pull_requests_hands_the_configuration_to_every_lookup(tmp_path):
+    forge = _recording((("b.py",), 1))
     cfg = cfg_for(tmp_path)
-    Verdict.open_pull_requests(cfg)
-    Verdict.open_pull_requests(cfg, number=9)
-    assert seen == [(3, cfg), (9, cfg)]
+    Verdict.open_pull_requests(cfg, forge=forge)
+    Verdict.open_pull_requests(cfg, number=9, forge=forge)
+    assert [c for c in forge.calls if c[0] == "changed_paths"] == [
+        ("changed_paths", 3),
+        ("changed_paths", 9),
+    ]
