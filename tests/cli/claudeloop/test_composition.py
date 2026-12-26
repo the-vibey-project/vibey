@@ -10,6 +10,8 @@ import typer
 from typer.testing import CliRunner
 
 from tests.fakes.claudeloop_cli import ClaudeloopRunFakes
+from vibey.application.claudeloop.services.doctor_check import DoctorCheck
+from vibey.application.claudeloop.services.resume_session import ResumeSession
 from vibey.application.claudeloop.services.run_plan import RunPlan
 from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.controllers.app import App
@@ -31,6 +33,17 @@ def test_defaults_are_production() -> None:
     assert composition.parse_plan_file == RunPlan.parse_plan_file
     assert composition.build_runner == RunnerContext.build_runner
     assert composition.run_from_plan_file == RunPlan.run_from_plan_file
+
+
+def test_resume_and_doctor_collaborators_default_to_production() -> None:
+    composition = ClaudeloopComposition()
+
+    assert composition.build_session_catalog == RunnerContext.build_session_catalog
+    assert composition.resolve_most_recent == ResumeSession.resolve_most_recent
+    assert composition.resume_explicit == ResumeSession.resume_explicit
+    assert composition.check_resume_backend == RunnerContext.check_resume_backend
+    assert composition.build_doctor_environment == RunnerContext.build_doctor_environment
+    assert composition.run_doctor == DoctorCheck.run_doctor
 
 
 def test_context_object_is_found() -> None:

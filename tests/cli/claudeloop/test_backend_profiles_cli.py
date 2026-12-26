@@ -6,15 +6,19 @@ refusal to cross backends."""
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import typer
 from click.testing import Result
 from typer.testing import CliRunner
 
-from tests.fakes.claudeloop_cli import ClaudeloopRunFakes
+from tests.fakes.claudeloop_cli import (
+    ClaudeloopResumeFakes,
+    ClaudeloopRunFakes,
+    ScriptedDoctor,
+)
 from vibey.application.claudeloop.contracts.run_result import RunResult
+from vibey.application.claudeloop.services.doctor_check import DoctorCheck
 from vibey.cli.claudeloop.controllers.app import App
 from vibey.cli.claudeloop.services.interfaces.run_outcome_reporter_interface import (
     RunOutcomeReporterInterface,
@@ -167,37 +171,22 @@ def _resume_invoke(
     result: RunResult,
     *,
     check_error: Exception | None = None,
-) -> tuple[Result, MagicMock]:
-    context = MagicMock()
-    context.run_id = "r1"
-    context.trace_id = "t1"
-    context.run_dir.root = tmp_path
-    context.run_dir.stop_summary_path = tmp_path / "stop-summary.md"
-    with (
-        patch("vibey.infrastructure.claudeloop.services.logging.Logging.configure_logging"),
-        patch("vibey.cli.claudeloop.services.resume.RunnerContext") as bootstrap,
-        patch(
-            "vibey.application.claudeloop.services.resume_session.ResumeSession.resume_explicit",
-            new_callable=AsyncMock,
-        ) as run,
-    ):
-        bootstrap.build_runner.return_value = context
-        if check_error is not None:
-            bootstrap.check_resume_backend.side_effect = check_error
-        run.return_value = result
-        outcome = runner.invoke(
-            App.app,
-            ["resume", "--session-id", "sess-1", "--cwd", str(tmp_path), *args],
-            env={**_ENV, "HOME": str(tmp_path)},
-        )
-    return outcome, bootstrap
+) -> tuple[Result, ClaudeloopResumeFakes]:
+    fakes = ClaudeloopResumeFakes(tmp_path, result=result, check_error=check_error)
+    outcome = runner.invoke(
+        App.app,
+        ["resume", "--session-id", "sess-1", "--cwd", str(tmp_path), *args],
+        env={**_ENV, "HOME": str(tmp_path)},
+        obj=fakes.composition(),
+    )
+    return outcome, fakes
 
 
 def test_resume_exits_75_on_a_wind_down_like_run_does(tmp_path: Path) -> None:
     """It used to print "Run failed" and exit 1 — a supervisor could not tell a
     deliberate handoff from a failure without parsing the text."""
     (tmp_path / "handoff.json").write_text("{}")
-    outcome, _bootstrap = _resume_invoke(tmp_path, [], _result(False, "wind-down: operator"))
+    outcome, _fakes = _resume_invoke(tmp_path, [], _result(False, "wind-down: operator"))
     assert outcome.exit_code == 75
     assert "Wound down" in outcome.output
     assert "Handoff:" in outcome.output
@@ -205,29 +194,29 @@ def test_resume_exits_75_on_a_wind_down_like_run_does(tmp_path: Path) -> None:
 
 def test_resume_checks_the_backend_before_building_a_runner(tmp_path: Path) -> None:
     (tmp_path / "claudeloop.toml").write_text(_LOCAL_TABLE)
-    outcome, bootstrap = _resume_invoke(tmp_path, ["--profile", "local"], _result(True, "ok"))
+    outcome, fakes = _resume_invoke(tmp_path, ["--profile", "local"], _result(True, "ok"))
     assert outcome.exit_code == 0, outcome.output
-    kwargs = bootstrap.check_resume_backend.call_args.kwargs
+    kwargs = fakes.checks[0]
     assert kwargs["session_id"] == "sess-1"
     assert kwargs["config"].backend.name == "local"
 
 
 def test_resume_across_backends_is_refused_as_a_usage_error(tmp_path: Path) -> None:
     refusal = BackendProfileError("refusing to resume sess-1: last run against anthropic")
-    outcome, bootstrap = _resume_invoke(tmp_path, [], _result(True, "ok"), check_error=refusal)
+    outcome, fakes = _resume_invoke(tmp_path, [], _result(True, "ok"), check_error=refusal)
     assert outcome.exit_code == 2
     assert "refusing to resume sess-1" in outcome.output
-    bootstrap.build_runner.assert_not_called()
+    assert fakes.builds == []
 
 
 def test_resume_with_an_invalid_profile_is_a_usage_error(tmp_path: Path) -> None:
-    outcome, _bootstrap = _resume_invoke(tmp_path, ["--profile", "nope"], _result(True, "ok"))
+    outcome, _fakes = _resume_invoke(tmp_path, ["--profile", "nope"], _result(True, "ok"))
     assert outcome.exit_code == 2
     assert "Invalid configuration" in outcome.output
 
 
 def test_resume_exits_78_when_the_backend_is_misconfigured(tmp_path: Path) -> None:
-    outcome, _bootstrap = _resume_invoke(
+    outcome, _fakes = _resume_invoke(
         tmp_path, [], _result(False, "backend misconfigured (unreachable): refused")
     )
     assert outcome.exit_code == 78
@@ -239,23 +228,16 @@ def test_resume_exits_78_when_the_backend_is_misconfigured(tmp_path: Path) -> No
 def test_doctor_checks_the_selected_profile(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.chdir(tmp_path)
     (tmp_path / "claudeloop.toml").write_text(_LOCAL_TABLE)
-    from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
-
-    seen: dict[str, object] = {}
-
-    def _fake_run_doctor(env, *, cwd, backend, auth_token):  # type: ignore[no-untyped-def]
-        seen.update(backend=backend, auth_token=auth_token)
-        return [DoctorCheck(name="backend", passed=True, detail="ok")]
-
-    monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
-    monkeypatch.setattr(DoctorCheck, "run_doctor", _fake_run_doctor)
+    doctor = ScriptedDoctor(DoctorCheck(name="backend", passed=True, detail="ok"))
     result = runner.invoke(
-        App.app, ["doctor", "--profile", "local"], env={**_ENV, "HOME": str(tmp_path)}
+        App.app,
+        ["doctor", "--profile", "local"],
+        env={**_ENV, "HOME": str(tmp_path)},
+        obj=doctor.composition(),
     )
     assert result.exit_code == 0, result.output
-    assert seen["backend"].name == "local"  # type: ignore[attr-defined]
-    assert seen["auth_token"] == "ollama"
+    assert doctor.calls[0]["backend"].name == "local"
+    assert doctor.calls[0]["auth_token"] == "ollama"
 
 
 def test_doctor_with_an_unknown_profile_is_a_usage_error(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

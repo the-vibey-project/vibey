@@ -11,6 +11,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from tests.fakes.claudeloop_cli import ScriptedDoctor
 from vibey.cli.claudeloop.controllers.app import App
 
 runner = CliRunner()
@@ -776,29 +777,17 @@ class TestDoctorCommand:
     def test_doctor_all_checks_pass(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
-        monkeypatch.setattr(
-            DoctorCheck,
-            "run_doctor",
-            lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=True, detail="ok")],
-        )
-        result = runner.invoke(App.app, ["doctor"], env=_ENV)
+        doctor = ScriptedDoctor(DoctorCheck(name="claude-cli", passed=True, detail="ok"))
+        result = runner.invoke(App.app, ["doctor"], env=_ENV, obj=doctor.composition())
         assert result.exit_code == 0
 
     def test_doctor_failing_check_exits_nonzero(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
-        monkeypatch.setattr(
-            DoctorCheck,
-            "run_doctor",
-            lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=False, detail="missing")],
-        )
-        result = runner.invoke(App.app, ["doctor"], env=_ENV)
+        doctor = ScriptedDoctor(DoctorCheck(name="claude-cli", passed=False, detail="missing"))
+        result = runner.invoke(App.app, ["doctor"], env=_ENV, obj=doctor.composition())
         assert result.exit_code == 1
 
 
