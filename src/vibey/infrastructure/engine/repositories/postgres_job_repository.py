@@ -349,6 +349,28 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
             self._telemetry.record_leases_reaped(reaped)
         return reaped
 
+    async def recover_leased(self, project_id: UUID | None) -> int:
+        async with self._pool.acquire() as conn:
+            result = await conn.execute(
+                """
+                UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL,
+                    assigned_engine = NULL, run_after = greatest(run_after, now()),
+                    updated_at = now()
+                WHERE state = 'leased' AND ($1::uuid IS NULL OR project_id = $1)
+                """,
+                project_id,
+            )
+            return JobRepositorySupport._rowcount(result)
+
+    async def count_leased(self, project_id: UUID | None) -> int:
+        async with self._pool.acquire() as conn:
+            count = await conn.fetchval(
+                "SELECT count(*) FROM job "
+                "WHERE state = 'leased' AND ($1::uuid IS NULL OR project_id = $1)",
+                project_id,
+            )
+            return int(count)
+
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         async with self._pool.acquire() as conn:
             result = await conn.execute(

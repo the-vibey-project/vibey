@@ -482,6 +482,31 @@ class FakeJobRepository:
             and job.id != exclude
         )
 
+    def _leased(self, project_id: UUID | None) -> list[JobRecord]:
+        return [
+            job
+            for job in self._jobs.values()
+            if job.state is JobState.LEASED and project_id in (None, job.project_id)
+        ]
+
+    async def recover_leased(self, project_id: UUID | None) -> int:
+        self.calls.append("recover_leased")
+        now = self.store.clock.now()
+        leased = self._leased(project_id)
+        for job in leased:
+            self._jobs[job.id] = replace(
+                job,
+                state=JobState.READY,
+                lease_owner=None,
+                lease_expires_at=None,
+                assigned_engine=None,
+                run_after=max(job.run_after, now),
+            )
+        return len(leased)
+
+    async def count_leased(self, project_id: UUID | None) -> int:
+        return len(self._leased(project_id))
+
     async def queue_depth(self, project_id: UUID) -> Mapping[StoredJobState, int]:
         from collections import Counter
 
