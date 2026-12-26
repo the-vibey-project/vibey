@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.gh_config import GhConfig
+    from vibey.infrastructure.gh.services.interfaces.git_origin_reader_interface import (
+        GitOriginReaderInterface,
+    )
 
 
 @runtime_checkable
@@ -19,4 +22,5 @@ class FindingInterface(Protocol):
         root: Path | None = ...,
         *,
         env: Mapping[str, str] | None = ...,
+        origin: GitOriginReaderInterface | None = ...,
     ) -> Sequence[FindingInterface]: ...
