@@ -9,6 +9,7 @@ identity plus token environment names are bound before an API call is made.
 from __future__ import annotations
 
 import dataclasses
+import re
 import sys
 from pathlib import Path
 
@@ -383,3 +384,74 @@ def test_the_survey_is_forge_neutral(fake_gh, tmp_path):
     assert report.remote_merged == ("landed",)
     assert report.draft_releases == ("v2",)
     assert fake_gh.invocations() == []
+
+
+# ----------------------------------------------- `kind = "paid"`: 8.b's default paid forge
+
+_PAID_NOTE = "platform.kind = 'paid' resolves to 'github': GitHub is 8.b's default paid forge"
+
+
+def test_paid_declares_the_default_paid_forge(tmp_path):
+    assert _config(tmp_path, '[platform]\nkind = "paid"\n').platform.kind == "github"
+
+
+def test_paid_resolves_in_the_constructor_too():
+    assert PlatformConfig(kind="paid") == PlatformConfig(kind="github")
+
+
+def test_paid_keeps_the_rest_of_the_table(tmp_path):
+    platform = _config(
+        tmp_path,
+        '[platform]\nkind = "paid"\nhost = "ghe.example.com"\nrepository = "o/n"\n',
+    ).platform
+
+    assert (platform.kind, platform.host, platform.repository) == (
+        "github",
+        "ghe.example.com",
+        "o/n",
+    )
+
+
+def test_the_default_forge_stays_sovereign(tmp_path):
+    assert InfrastructureGhConfig.load_config(tmp_path).platform.kind == "forgejo"
+
+
+def test_paid_is_exact():
+    with pytest.raises(ValueError, match=re.escape("or 'paid' for 8.b's default paid forge")):
+        PlatformConfig(kind="Paid")
+
+
+def test_the_paid_default_is_an_adapted_forge():
+    assert (
+        InfrastructureGhConfig.PAID_DEFAULT_PLATFORM_KIND
+        in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "note"),
+    [
+        ('[platform]\nkind = "paid"\n', _PAID_NOTE),
+        ('[platform]\nkind = "github"\n', ""),
+        ("[platform]\n", ""),
+        ('platform = "paid"\n', ""),
+        (None, ""),
+    ],
+)
+def test_the_declaration_note(tmp_path, text, note):
+    if text is not None:
+        (tmp_path / ".vibey-gh.toml").write_text(text, encoding="utf-8")
+
+    assert PlatformConfig.declaration_note_for(tmp_path) == note
+
+
+@pytest.mark.parametrize(("kind", "notes"), [("paid", [_PAID_NOTE]), ("github", [])])
+def test_doctor_reports_the_paid_resolution_as_info(tmp_path, kind, notes):
+    (tmp_path / ".vibey-gh.toml").write_text(f'[platform]\nkind = "{kind}"\n', encoding="utf-8")
+
+    findings = Finding.diagnose(root=tmp_path, env={})
+
+    assert [
+        f.message for f in findings if f.severity == "info" and "platform.kind" in f.message
+    ] == (notes)
+    assert not any("platform" in f.message for f in findings if f.severity == "error")
