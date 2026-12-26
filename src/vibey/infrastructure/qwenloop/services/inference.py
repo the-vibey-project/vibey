@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import fcntl
 import json
-import os
 import re
-import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -47,12 +45,6 @@ class Inference(InferenceInterface):
         return payload
 
     @staticmethod
-    def _free_port() -> int:
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            return int(sock.getsockname()[1])
-
-    @staticmethod
     def _acquire_profile_lock(cache_dir: Path, profile: str) -> IO[str]:
         directory = cache_dir / "servers"
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -82,16 +74,6 @@ class Inference(InferenceInterface):
             return f"HTTP {exc.code}: {message}"
         text = body.decode("utf-8", errors="replace").strip()
         return f"HTTP {exc.code}: {text or exc.reason}"
-
-    @staticmethod
-    def _pid_alive(pid: int) -> bool:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return True
-        return True
 
     _READ_PARAMETERS: dict[str, object] = {
         "type": "object",
