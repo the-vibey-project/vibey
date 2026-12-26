@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """vibey#1587: the hub and the engine need no account on a hosted platform, save as declared.
 
 A list of names catches what it names and nothing else: a new vendor belongs in `_HOSTS` or
