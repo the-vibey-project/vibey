@@ -38,6 +38,7 @@ def test_the_allocator_hands_out_a_port_that_can_be_bound() -> None:
     port = LoopbackPortAllocator().free_port()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", port))
+        assert sock.getsockname() == ("127.0.0.1", port)
 
 
 async def test_the_spawner_starts_a_group_leader_writing_to_the_log(tmp_path: Path) -> None:
