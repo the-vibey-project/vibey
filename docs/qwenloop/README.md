@@ -245,6 +245,10 @@ Configure the repair bound with `--max-attempts` (default `3`):
 qwenloop run --storm --max-attempts 3
 ```
 
+After each storm attempt, a tracked file that lost most of its lines (the `storm_gutted_*`
+keys below) is restored from git. The next attempt is told which files, and the attempt that
+gutted them is not counted as completed.
+
 The local runner prepares verified, commit-ready work. It does not push or
 create pull requests from inside a model run; remote publication is a separate
 explicitly authorized checkpoint. A marker, verdict, generated file or large
@@ -307,6 +311,8 @@ config file, which beats the default.
 | Endpoint API key | — | `<PREFIX>_API_KEY` | — | none, so no `Authorization` header is sent |
 | Endpoint probe timeout (seconds) | — | — | `endpoint_timeout_seconds` | `5` |
 | Shell tool command timeout (seconds) | — | `<PREFIX>_SHELL_TIMEOUT_SECONDS` | `shell_timeout_seconds` | `120` |
+| Storm guard: shortest file (lines at HEAD) judged gutted | — | — | `storm_gutted_min_lines` | `40` |
+| Storm guard: net lost fraction of a file that means gutted | — | — | `storm_gutted_loss_fraction` | `0.5` |
 | Model request timeout (seconds; `0` waits indefinitely) | — | — | `idle_timeout_seconds` | `900` |
 | Backend | `--backend` | — | `backend` | `auto` |
 | Turn limit | `--max-turns` | — | `max_turns` | `40` |

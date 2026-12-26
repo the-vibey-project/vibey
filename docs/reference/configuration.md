@@ -1172,6 +1172,8 @@ apply. An unknown top-level key is refused. The keys (`QwenConfig` in
 | `model` | gptossloop: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`; qwenloop: `qwen3:14b` | The model an `openai-compat` endpoint is asked for. |
 | `endpoint_timeout_seconds` | `5` | How long doctor, health and start wait for an endpoint's model list. |
 | `shell_timeout_seconds` | `120` | How long the shell tool lets one command run before killing it. Above 0. `<PREFIX>_SHELL_TIMEOUT_SECONDS` in the environment beats it. |
+| `storm_gutted_min_lines` | `40` | The storm guard never judges a file shorter than this at `HEAD` as gutted. At least 1. |
+| `storm_gutted_loss_fraction` | `0.5` | The storm guard judges a file gutted when its net lost lines exceed this fraction of its `HEAD` length. Between 0 and 1. |
 | `turn_dispatch_mode` | `"auto"` | `auto`, `direct`, `hybrid` or `rabbitmq`: how model turns reach the server (below). |
 | `hybrid_concurrency` | `2` | Under `hybrid`, the most turns in flight at once. Above 0. |
 | `turn_queue_url` | `""` | Under `rabbitmq`, the broker URL; required there. |

@@ -11,6 +11,9 @@ if TYPE_CHECKING:
         LocalStackFactoryInterface,
     )
     from vibey.bootstrap.engine.models.app_resources import AppResources
+    from vibey.bootstrap.engine.services.interfaces.surface_composition_interface import (
+        SurfaceCompositionInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
         CloudClientSelectorInterface,
     )
@@ -39,6 +42,10 @@ class CliCompositionInterface(Protocol):
         cls, factory: LocalStackFactoryInterface | None
     ) -> AbstractContextManager[None]:
         """The factory used by compositions given none, while the block is open."""
+        ...
+
+    def compose_surfaces(self) -> SurfaceCompositionInterface:
+        """The surface lanes' wiring, from the resolved configuration and the environment."""
         ...
 
     @classmethod

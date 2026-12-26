@@ -12,10 +12,14 @@ from vibey.cli.engine.services.interfaces.surface_support_interface import Surfa
 
 if TYPE_CHECKING:
     from vibey.cli.engine.services.surface_dead_letters_command import SurfaceDeadLettersCommand
+    from vibey.cli.engine.services.surface_ping_command import SurfacePingCommand
+    from vibey.cli.engine.services.surface_serve_command import SurfaceServeCommand
 
 
 class SurfaceSupport(SurfaceSupportInterface):
     """`vibey surface`: look after the sovereign surfaces' lanes (ADR-0047 §9).
+
+    `serve` runs lanes and `ping` asks each who it is.
 
     `dead-letters` lists the operations a lane gave up on. It reads the database, not a lane,
     so it works while a lane is down. The human reading comes first; `--json` is the same
@@ -30,6 +34,20 @@ class SurfaceSupport(SurfaceSupportInterface):
         )
 
         return SurfaceDeadLettersCommand()
+
+    @classmethod
+    @functools.cache
+    def serve_instance(cls) -> SurfaceServeCommand:
+        from vibey.cli.engine.services.surface_serve_command import SurfaceServeCommand
+
+        return SurfaceServeCommand()
+
+    @classmethod
+    @functools.cache
+    def ping_instance(cls) -> SurfacePingCommand:
+        from vibey.cli.engine.services.surface_ping_command import SurfacePingCommand
+
+        return SurfacePingCommand()
 
     surface_app = typer.Typer(name="surface", invoke_without_command=True)
 
@@ -69,3 +87,31 @@ class SurfaceSupport(SurfaceSupportInterface):
                     as_json=as_json,
                 )
             )
+
+    @staticmethod
+    @surface_app.command("serve")
+    def surface_serve(
+        name: Annotated[str | None, typer.Argument(help="The surface to serve.")] = None,
+        all_: Annotated[
+            bool, typer.Option("--all", help="Serve every surface's lane in this process.")
+        ] = False,
+    ) -> None:
+        """Run a surface's lane until it is stopped."""
+        with Errors.guard():
+            command = SurfaceSupport.serve_instance()
+            names = command.names(name, all_)
+            code = asyncio.run(command.run(names, asyncio.Event()))
+        raise typer.Exit(code)
+
+    @staticmethod
+    @surface_app.command("ping")
+    def surface_ping(
+        name: Annotated[str | None, typer.Argument(help="The surface to ask.")] = None,
+        all_: Annotated[bool, typer.Option("--all", help="Ask every surface's lane.")] = False,
+        as_json: Annotated[bool, typer.Option("--json", help="Print one JSON document.")] = False,
+    ) -> None:
+        """Ask a surface's lane who it is."""
+        with Errors.guard():
+            names = SurfaceSupport.serve_instance().names(name, all_)
+            code = asyncio.run(SurfaceSupport.ping_instance().run(names, as_json=as_json))
+        raise typer.Exit(code)

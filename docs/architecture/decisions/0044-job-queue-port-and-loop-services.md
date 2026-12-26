@@ -200,7 +200,7 @@ forward-compatibility posture as vibey#287.
 
 ### 4. Dispatch lifecycle: a transactional outbox and a dispatch generation
 
-Migration `0014_job_dispatch.sql` adds `job.dispatch_seq bigint NOT NULL DEFAULT 0`
+Migration `0025_job_dispatch.sql` adds `job.dispatch_seq bigint NOT NULL DEFAULT 0`
 and `job.dispatched_at timestamptz`, and creates `job_outbox`. That table has the
 shape of the family's outbox (`vibey_bootstrap/db/outbox.py:31-42`) plus a
 `claimed_at` column. `dispatch_seq` is a **dispatch generation**. A value of 0 means

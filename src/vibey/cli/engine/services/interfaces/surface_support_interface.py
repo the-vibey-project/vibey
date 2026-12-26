@@ -9,6 +9,12 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.surface_dead_letters_command_interface import (
         SurfaceDeadLettersCommandInterface,
     )
+    from vibey.cli.engine.services.interfaces.surface_ping_command_interface import (
+        SurfacePingCommandInterface,
+    )
+    from vibey.cli.engine.services.interfaces.surface_serve_command_interface import (
+        SurfaceServeCommandInterface,
+    )
 
 
 @runtime_checkable
@@ -29,4 +35,20 @@ class SurfaceSupportInterface(Protocol):
         as_json: bool = ...,
     ) -> None:
         """List the operations a surface lane gave up on, newest first."""
+        ...
+
+    @classmethod
+    def serve_instance(cls) -> SurfaceServeCommandInterface: ...
+
+    @classmethod
+    def ping_instance(cls) -> SurfacePingCommandInterface: ...
+
+    @staticmethod
+    def surface_serve(name: str | None = ..., all_: bool = ...) -> None:
+        """Run a surface's lane until it is stopped."""
+        ...
+
+    @staticmethod
+    def surface_ping(name: str | None = ..., all_: bool = ..., as_json: bool = ...) -> None:
+        """Ask a surface's lane who it is."""
         ...

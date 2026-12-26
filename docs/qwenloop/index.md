@@ -105,6 +105,8 @@ Each engine reads its own environment variables: `GPTOSSLOOP_*` for `gptossloop`
 | Endpoint API key | — | `<PREFIX>_API_KEY` | — | none, so no `Authorization` header is sent |
 | Endpoint probe timeout (seconds) | — | — | `endpoint_timeout_seconds` | `5` |
 | Shell tool command timeout (seconds) | — | `<PREFIX>_SHELL_TIMEOUT_SECONDS` | `shell_timeout_seconds` | `120` |
+| Storm guard: shortest file (lines at HEAD) judged gutted | — | — | `storm_gutted_min_lines` | `40` |
+| Storm guard: net lost fraction of a file that means gutted | — | — | `storm_gutted_loss_fraction` | `0.5` |
 | Backend | `--backend` | — | `backend` | `auto` |
 | Turn limit | `--max-turns` | — | `max_turns` | `40` |
 | Consecutive empty replies retried before a run fails | — | — | `max_empty_reply_retries` | `2` |

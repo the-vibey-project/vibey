@@ -169,6 +169,18 @@ that field, so it is withheld rather than published."""
             # left out because a private repository's address is the operator's to share.
             EventKind.PUBLISH_COMPLETED: frozenset({"kind", "draft", "visibility"}),
             EventKind.PUBLISH_SKIPPED: frozenset({"reason"}),
+            EventKind.MEASUREMENT_RECORDED: frozenset(
+                {
+                    "schema",
+                    "measurement_id",
+                    "subject",
+                    "outcome",
+                    "started_at",
+                    "ended_at",
+                    "readings",
+                    "causation_id",
+                }
+            ),
             EventKind.DELIVERY_ESTIMATE_RECORDED: frozenset(
                 {
                     "schema",
@@ -188,7 +200,8 @@ that field, so it is withheld rather than published."""
 
     """The default allowlist: the record of what was decided, asked, answered, assumed,
 found and resolved, and how the phases moved -- and nothing an engine said on the
-way. Kinds absent here are withheld whole; `WITHHELD_KINDS` names every one of them.
+way. A measurement's `instance` (a host name) and `detail` are withheld.
+Kinds absent here are withheld whole; `WITHHELD_KINDS` names every one of them.
 Paths an artifact was written to, research content and raw spend are left out on
 purpose; the forecast is allowlisted because it is an explicitly derived, human-facing
 summary with its assumptions beside it."""
@@ -246,6 +259,18 @@ summary with its assumptions beside it."""
             EventKind.HUB_DEVICE_PAIRED,
             EventKind.HUB_DEVICE_REVOKED,
             # Queue operations: who reordered which job, and what the reaper did.
+            # Queue operations: the job lifecycle (7.c), withheld until the operator decides.
+            EventKind.JOB_ENQUEUED,
+            EventKind.JOB_CLAIMED,
+            EventKind.JOB_LEASE_RENEWED,
+            EventKind.JOB_SUCCEEDED,
+            EventKind.JOB_ATTEMPT_FAILED,
+            EventKind.JOB_DEFERRED,
+            EventKind.JOB_PARKED,
+            EventKind.JOB_ATTEMPTS_GRANTED,
+            EventKind.JOB_LEASE_EXPIRED,
+            EventKind.JOB_RELEASED,
+            EventKind.JOB_DISPATCHED,
             EventKind.JOB_PRIORITY_BUMPED,
             EventKind.JOB_PRIORITY_UNBUMPED,
             EventKind.JOB_PRIORITY_REFUSED,

@@ -244,4 +244,6 @@ nav:
           - "0119 — Nothing but code under src/": architecture/decisions/0119-nothing-but-code-under-src.md
           - "0120 — The gates are a declared ladder, run in parallel": architecture/decisions/0120-the-gates-are-a-declared-ladder.md
           - "0121 — pr-af is removed; vibey's own lanes review": architecture/decisions/0121-pr-af-is-removed.md
+          - "0122 — The ledger segment codec, chunk rule, content address and hash walk": architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk.md
+          - "0124 — Starvation, aging and fairness of the claim order": architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order.md
   - Research paper: paper.md

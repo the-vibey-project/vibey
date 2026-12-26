@@ -85,6 +85,9 @@ class StateSyncSupport(StateSyncSupportInterface):
             # means nothing to another machine, and its payload should not leave this one.
             "surface_operation",
             "surface_dead_letter",
+            # Dispatches not yet handed to this deployment's broker: publishing them from
+            # another machine would deliver the job twice.
+            "job_outbox",
         }
     )
 
