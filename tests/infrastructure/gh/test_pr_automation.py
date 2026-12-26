@@ -163,32 +163,34 @@ def test_rendered_workflow_uses_config_and_is_valid_yaml_shape(tmp_path):
     assert "__VIBEY_GH_" not in rendered_intake
 
 
-def test_installation_notices_report_missing_secrets(monkeypatch):
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *a, **k: subprocess.CompletedProcess([], 0, '[{"name":"ANTHROPIC_API_KEY"}]', ""),
-    )
-    notices = Action.installation_notices()
+def test_installation_notices_report_missing_secrets():
+    only_one = RecordingForge(secret_names=(frozenset({"ANTHROPIC_API_KEY"}), ""))
+    notices = Action.installation_notices(forge=only_one)
     assert any("AUTOMERGE_TOKEN" in item for item in notices)
     assert not any("ANTHROPIC_API_KEY" in item for item in notices)
-    monkeypatch.setattr(
-        subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, "not-json", "")
-    )
-    assert any("ANTHROPIC_API_KEY" in item for item in Action.installation_notices())
+    assert ("secret_names",) in only_one.calls
+    none_set = RecordingForge(secret_names=(frozenset(), ""))
+    assert any("ANTHROPIC_API_KEY" in item for item in Action.installation_notices(forge=none_set))
 
 
-def test_installation_notices_degrade_when_gh_is_not_installed(monkeypatch):
+def test_installation_notices_degrade_when_gh_is_not_installed():
     """`install` writes every file BEFORE it asks for notices, so a missing `gh` raising
     FileNotFoundError here turned a finished install into a traceback and exit 1."""
-
-    def missing(*args, **kwargs):
-        raise FileNotFoundError(2, "No such file or directory", "gh")
-
-    monkeypatch.setattr(subprocess, "run", missing)
-    notices = Action.installation_notices()
-    assert "gh not found; skipping secret/permission checks" in notices
+    missing = "the GitHub CLI (`gh`) is not installed"
+    notices = Action.installation_notices(forge=RecordingForge(secret_names=(frozenset(), missing)))
+    expected = f"could not list repository secrets ({missing}); skipping secret/permission checks"
+    assert expected in notices
     assert not any("configure repository secret" in item for item in notices)
+
+
+def test_installation_notices_list_secrets_with_todays_argv(tmp_path, fake_gh):
+    fake_gh.script({"secret list --json name": {"out": '[{"name":"ANTHROPIC_API_KEY"}]'}})
+    notices = Action.installation_notices(forge=GitHubForge(root=tmp_path))
+    assert "configure repository secret AUTOMERGE_TOKEN" in notices
+    assert "configure repository secret ANTHROPIC_API_KEY" not in notices
+    cwd = str(tmp_path.resolve())
+    expected = [{"argv": ["secret", "list", "--json", "name"], "cwd": cwd, "stdin": None}]
+    assert fake_gh.invocations() == expected
 
 
 def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
@@ -208,13 +210,17 @@ def test_install_finishes_when_gh_is_not_on_path(tmp_path, monkeypatch, capsys):
     bin_dir.mkdir()
     (bin_dir / "git").symlink_to(git)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    (repo / ".vibey-gh.toml").write_text("[install]\nworkflows = []\n")
+    (repo / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n[install]\nworkflows = []\n')
     monkeypatch.chdir(repo)
     monkeypatch.setenv("PATH", str(bin_dir))
     assert shutil.which("gh") is None
     assert Cli.main(["install"]) == 0
     out = capsys.readouterr().out
-    assert "notice: gh not found; skipping secret/permission checks" in out
+    notice = (
+        "notice: could not list repository secrets (the GitHub CLI (`gh`) is not installed); "
+        "skipping secret/permission checks"
+    )
+    assert notice in out
     assert (repo / ".githooks").is_dir()
 
 
