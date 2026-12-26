@@ -245,6 +245,10 @@ Configure the repair bound with `--max-attempts` (default `3`):
 qwenloop run --storm --max-attempts 3
 ```
 
+After each storm attempt, a tracked file that lost most of its lines (the `storm_gutted_*`
+keys below) is restored from git. The next attempt is told which files, and the attempt that
+gutted them is not counted as completed.
+
 The local runner prepares verified, commit-ready work. It does not push or
 create pull requests from inside a model run; remote publication is a separate
 explicitly authorized checkpoint. A marker, verdict, generated file or large
