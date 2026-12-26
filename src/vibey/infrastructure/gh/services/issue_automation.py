@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import re
-import subprocess
 from collections.abc import Sequence
 from dataclasses import asdict
-from typing import Any, cast
+from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.issue_automation_evaluation import IssueAutomationEvaluation
 from vibey.infrastructure.gh.models.issue_state import IssueState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -253,23 +253,27 @@ class IssueAutomation(IssueAutomationInterface):
         return result("solve", "issue is eligible for an autonomous solution", attempt=1)
 
     @staticmethod
-    def fetch_issue(number: int) -> dict[str, Any]:
-        return cast(
-            dict[str, Any],
-            GithubState.gh_json(
-                "issue",
-                "view",
-                str(number),
-                "--repo",
-                GithubState.repository(),
-                "--json",
-                "number,title,body,state,author,labels,comments,createdAt,url",
-            ),
-        )
+    def _bound(forge: ForgeAdapterInterface) -> ForgeAdapterInterface:
+        """`forge` pinned to the repository it names, so every read asks about one place."""
+        name, problem = forge.repository_name()
+        if problem:
+            raise RuntimeError(problem)
+        return forge.for_repository(name)
 
     @staticmethod
-    def evaluate_issue(number: int, cfg: GhConfig) -> IssueAutomationEvaluation:
-        issue = IssueAutomation.fetch_issue(number)
+    def fetch_issue(number: int, *, forge: ForgeAdapterInterface | None = None) -> dict[str, Any]:
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        facts, problem = IssueAutomation._bound(ForgeSelector().resolve(forge)).issue_facts(number)
+        if facts is None or problem:
+            raise RuntimeError(problem)
+        return facts
+
+    @staticmethod
+    def evaluate_issue(
+        number: int, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+    ) -> IssueAutomationEvaluation:
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        issue = IssueAutomation.fetch_issue(number, forge=ForgeSelector().resolve(forge, cfg))
         return IssueAutomation.evaluate(
             issue, cfg, stored=IssueAutomation.parse_state(issue.get("comments") or [])
         )
@@ -373,51 +377,41 @@ class IssueAutomation(IssueAutomationInterface):
         )
 
     @staticmethod
-    def record(number: int, payload: dict[str, Any]) -> IssueState:
-        issue = IssueAutomation.fetch_issue(number)
+    def record(
+        number: int, payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = None
+    ) -> IssueState:
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        forge = ForgeSelector().resolve(forge)
+        issue = IssueAutomation.fetch_issue(number, forge=forge)
         state = IssueAutomation.updated_state(issue, payload)
         summary = str(payload.get("summary") or f"Recorded a solution attempt for #{number}.")
         if state.pull_request:
             summary = f"{summary}\n\nProposed solution: #{state.pull_request} on `{state.branch}`."
-        IssueAutomation.upsert_state(number, state, summary, list(issue.get("comments") or []))
+        IssueAutomation.upsert_state(
+            number, state, summary, list(issue.get("comments") or []), forge=forge
+        )
         return state
 
     @staticmethod
-    def ensure_labels() -> None:
+    def ensure_labels(*, forge: ForgeAdapterInterface | None = None) -> None:
+        # Module-level: cli.py and its tests address these by name (ADR-0016). The results
+        # are ignored on purpose: a label that cannot be made does not stop the run.
+        forge = ForgeSelector().resolve(forge)
         for name, (colour, description) in IssueAutomation.LABEL_DEFINITIONS.items():
-            subprocess.run(
-                [
-                    "gh",
-                    "label",
-                    "create",
-                    name,
-                    "--color",
-                    colour,
-                    "--description",
-                    description,
-                    "--force",
-                ],
-                capture_output=True,
-                check=False,
-            )
+            forge.create_label(name, colour=colour, description=description, update_existing=True)
 
     @staticmethod
-    def eligible_issues(cfg: GhConfig, *, limit: int = 100) -> list[IssueAutomationEvaluation]:
+    def eligible_issues(
+        cfg: GhConfig, *, limit: int = 100, forge: ForgeAdapterInterface | None = None
+    ) -> list[IssueAutomationEvaluation]:
         """Every open issue a recovery sweep should dispatch, evaluated without mutation."""
-        issues = GithubState.gh_json(
-            "issue",
-            "list",
-            "--repo",
-            GithubState.repository(),
-            "--state",
-            "open",
-            "--limit",
-            str(limit),
-            "--json",
-            "number,title,body,state,author,labels,comments,createdAt,url",
-        )
+        # Module-level: cli.py and its tests address these by name (ADR-0016).
+        bound = IssueAutomation._bound(ForgeSelector().resolve(forge, cfg))
+        issues, problem = bound.open_issues(limit=limit)
+        if problem:
+            raise RuntimeError(problem)
         decisions = []
-        for issue in issues or []:
+        for issue in issues:
             decision = IssueAutomation.evaluate(
                 issue, cfg, stored=IssueAutomation.parse_state(issue.get("comments") or [])
             )

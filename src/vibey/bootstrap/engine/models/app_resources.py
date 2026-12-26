@@ -73,6 +73,12 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
@@ -119,6 +125,7 @@ from vibey.domain.engine.models.queue_defect_config import (
 from vibey.domain.engine.services.interfaces.queue_reap_config_interface import (
     QueueReapConfigInterface,
 )
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_interface import (
     LedgerGuardStatusInterface,
 )
@@ -237,6 +244,13 @@ class AppResources:
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.
     ledger_guard: LedgerGuardStatusInterface | None = None
+    # Measurements join the ledger (8.g): a scoped one its project's, any other the fleet
+    # ledger project that `[measure] fleet_project_id` names. None -- a resources object
+    # built without a database -- measures nothing.
+    measurements: MeasurementPortInterface | None = None
+    measure: MeasureConfig = field(default_factory=MeasureConfig)
+    # What `vibey worker` samples every `measure.sample_seconds`; later lanes add sources.
+    measurement_sources: tuple[MeasurementSourceInterface, ...] = ()
     # `[design.research]` as resolved, like `[queue.defect]`: what a research job does when
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.

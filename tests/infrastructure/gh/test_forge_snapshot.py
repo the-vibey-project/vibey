@@ -49,6 +49,7 @@ from vibey.infrastructure.gh.services.interfaces.snapshot_verifier_interface imp
 )
 from vibey.infrastructure.gh.services.record_checker import RecordChecker
 from vibey.infrastructure.gh.services.snapshot_verifier import SnapshotVerifier
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 
 REPO = "acme/widgets"
 API = "https://api.github.com/repos/acme/widgets"
@@ -90,6 +91,8 @@ class World:
     commit_comments: list[dict[str, Any]] = field(default_factory=list)
     check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     statuses: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    timelines: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
+    traffic: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -348,6 +351,44 @@ class World:
                 },
             ]
         }
+        world.timelines = {
+            1: [
+                {
+                    "id": 6001,
+                    "node_id": "LE_6001",
+                    "event": "labeled",
+                    "actor": ada,
+                    "label": {"name": "bug", "color": "d73a4a"},
+                    "created_at": "2026-09-01T08:05:00Z",
+                    "url": f"{API}/issues/events/6001",
+                },
+            ],
+            2: [
+                {
+                    "event": "committed",
+                    "sha": "a" * 40,
+                    "node_id": "C_a",
+                    "message": "Fix the crash",
+                    "author": {"name": "Bo", "email": "bo@example.invalid"},
+                    "committer": {"name": "Bo", "email": "bo@example.invalid"},
+                    "html_url": f"https://github.com/{REPO}/commit/{'a' * 40}",
+                },
+            ],
+        }
+        world.traffic = {
+            "views": {
+                "count": 14,
+                "uniques": 3,
+                "views": [{"timestamp": "2026-09-09T00:00:00Z", "count": 14, "uniques": 3}],
+            },
+            "clones": {
+                "count": 2,
+                "uniques": 1,
+                "clones": [{"timestamp": "2026-09-09T00:00:00Z", "count": 2, "uniques": 1}],
+            },
+            "referrers": [{"referrer": "github.com", "count": 9, "uniques": 2}],
+            "paths": [{"path": "/acme/widgets", "title": "w", "count": 11, "uniques": 3}],
+        }
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -409,6 +450,16 @@ class World:
         out[self.listing(self.path("commit-comment"))] = {
             "out": json.dumps(self._pages(self.commit_comments))
         }
+        for issue in self.issues:
+            events = self._pages(self.timelines.get(issue["number"], []))
+            out[self.listing(self.path("timeline-event", number=issue["number"]))] = {
+                "out": json.dumps(events)
+            }
+        traffic = f"api repos/{REPO}/traffic"
+        for name in ("views", "clones"):
+            out[f"{traffic}/{name}?per=day"] = {"out": json.dumps(self.traffic.get(name, {}))}
+        for name in ("referrers", "paths"):
+            out[f"{traffic}/popular/{name}"] = {"out": json.dumps(self.traffic.get(name, []))}
         heads = [pull.get("head") for pull in self.pulls]
         shas = [h["sha"] for h in heads if isinstance(h, dict) and isinstance(h.get("sha"), str)]
         for sha in dict.fromkeys(shas):
@@ -532,6 +583,8 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "commit-comment": None,
         "check-run": floor,
         "commit-status": floor,
+        "timeline-event": floor,
+        "traffic": None,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
@@ -817,6 +870,8 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "commit-comment": (1, 0, 1),
         "check-run": (1, 0, 1),
         "commit-status": (1, 0, 1),
+        "timeline-event": (1, 0, 1),  # only the updated issue's timeline is walked
+        "traffic": (4, 0, 4),
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -1664,3 +1719,193 @@ def test_one_walk_of_the_change_requests_serves_every_class_that_needs_them(fake
     snapshot(snap).capture(classes=["change-request", "review", *HEAD_CLASSES])
 
     assert sum(call.startswith(f"api repos/{REPO}/pulls?") for call in fake_gh.calls()) == 1
+
+
+# -- timelines ----------------------------------------------------------------------------
+
+TIMELINE_CLASSES = ("issue", "timeline-event")
+
+
+def test_every_issue_timeline_is_read_once_per_issue(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=TIMELINE_CLASSES)
+
+    records = lines(snap / "timeline-event.jsonl")
+    assert [r["native_id"] for r in records] == ["1/labeled/6001", f"2/committed/{'a' * 40}"]
+    assert records[0]["payload"] == world.timelines[1][0]
+    calls = fake_gh.calls()
+    for number in (1, 2):
+        assert World.listing(world.path("timeline-event", number=number)) in calls
+    assert sum(call.startswith(f"api repos/{REPO}/issues?") for call in calls) == 1
+
+
+def test_commit_emails_in_a_timeline_are_redacted_and_say_so(fake_gh, snap):
+    fake_gh.script(World.seeded().answers())
+
+    snapshot(snap).capture(classes=TIMELINE_CLASSES)
+
+    payload = lines(snap / "timeline-event.jsonl")[1]["payload"]
+    redacted = {"name": "Bo", "email": CredentialShapes.REDACTED}
+    assert payload["author"] == redacted and payload["committer"] == redacted
+    assert "bo@example.invalid" not in (snap / "timeline-event.jsonl").read_text("utf-8")
+
+
+def test_a_timeline_event_with_no_identity_is_named_by_its_content(fake_gh, snap):
+    world = World.seeded()
+    reference = {
+        "event": "cross-referenced",
+        "source": {"type": "issue", "issue": {"number": 9, "title": "Elsewhere"}},
+        "created_at": "2026-09-01T09:00:00Z",
+    }
+    world.timelines[1].append(reference)
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=TIMELINE_CLASSES)
+    again = snapshot(snap).capture(classes=TIMELINE_CLASSES)
+
+    ids = [r["native_id"] for r in lines(snap / "timeline-event.jsonl")]
+    assert f"1/cross-referenced/{ForgeSnapshot.digest(reference)}" in ids
+    assert again["classes"]["timeline-event"]["appended"] == 0
+
+
+def test_a_resume_reads_only_the_timelines_of_issues_updated_since(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    resume = snapshot(snap).capture()["resume_since"]
+    world.issues[0] = {**world.issues[0], "updated_at": "2026-09-10T10:00:00Z"}
+    fake_gh.script(world.answers(resume))
+    fake_gh.forget()
+
+    snapshot(snap, clock=Ticks("2026-09-11T00:00:00Z")).capture(
+        classes=TIMELINE_CLASSES, since="resume"
+    )
+
+    calls = fake_gh.calls()
+    assert World.listing(world.path("timeline-event", number=1)) in calls
+    assert World.listing(world.path("timeline-event", number=2)) not in calls
+
+
+@pytest.mark.parametrize(
+    ("spoil", "problem"),
+    [
+        (
+            "listing",
+            "the issues these timelines belong to could not be listed:"
+            " `gh api {path}` failed: HTTP 502: Bad Gateway",
+        ),
+        ("number", "issue 1001 has no number to list its timeline by"),
+        ("timeline", "`gh api {timeline}` failed: HTTP 403"),
+    ],
+)
+def test_a_timeline_that_cannot_be_read_is_could_not_look(fake_gh, snap, spoil, problem):
+    world = World.seeded()
+    answers = world.answers()
+    path = world.path("issue")
+    timeline = world.path("timeline-event", number=1)
+    if spoil == "listing":
+        answers[World.listing(path)] = {"err": "HTTP 502: Bad Gateway\n", "code": 1}
+    elif spoil == "number":
+        world.issues[0] = {**world.issues[0], "number": None}
+        answers = World.seeded().answers()
+        answers[World.listing(path)] = {"out": json.dumps([world.issues])}
+    else:
+        answers[World.listing(timeline)] = {"err": "HTTP 403\n", "code": 1}
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["timeline-event"])["classes"]["timeline-event"]
+
+    assert entry["status"] == "could-not-look"
+    expected = problem.format(path=path, timeline=timeline)
+    if spoil == "timeline":
+        assert entry["problem"].endswith("failed: HTTP 403")
+    else:
+        assert entry["problem"] == expected
+    assert not (snap / "timeline-event.jsonl").exists()
+
+
+# -- traffic ------------------------------------------------------------------------------
+
+
+def test_traffic_is_captured_as_views_clones_referrers_and_paths(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    manifest = snapshot(snap).capture(classes=["traffic"])
+
+    records = lines(snap / "traffic.jsonl")
+    assert [r["native_id"] for r in records] == [
+        "views",
+        "clones",
+        "referrer:github.com",
+        "path:/acme/widgets",
+    ]
+    assert [r["payload"] for r in records] == [
+        world.traffic["views"],
+        world.traffic["clones"],
+        world.traffic["referrers"][0],
+        world.traffic["paths"][0],
+    ]
+    assert manifest["classes"]["traffic"]["cursor"] is None
+
+
+def test_a_new_day_of_traffic_appends_only_what_moved(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["traffic"])
+    day = {"timestamp": "2026-09-10T00:00:00Z", "count": 6, "uniques": 2}
+    views = world.traffic["views"]
+    world.traffic["views"] = {"count": 20, "uniques": 4, "views": [*views["views"], day]}
+    fake_gh.script(world.answers())
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert (entry["observed"], entry["appended"], entry["unchanged"]) == (4, 1, 3)
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["views?per=day", "clones?per=day", "popular/referrers", "popular/paths"]
+)
+def test_traffic_without_push_permission_is_a_named_could_not_look(fake_gh, snap, endpoint):
+    answers = World.seeded().answers()
+    answers[f"api repos/{REPO}/traffic/{endpoint}"] = {
+        "err": "HTTP 403: Must have push access to repository\n",
+        "code": 1,
+    }
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"] == (
+        "could not read traffic (reading it needs push permission):"
+        f" `gh api repos/{REPO}/traffic/{endpoint}` failed: HTTP 403: Must have push access"
+        " to repository"
+    )
+    assert not (snap / "traffic.jsonl").exists()
+
+
+def test_a_popular_listing_of_the_wrong_shape_is_could_not_look(fake_gh, snap):
+    answers = World.seeded().answers()
+    answers[f"api repos/{REPO}/traffic/popular/referrers"] = {"out": '{"referrer": "x"}'}
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["traffic"])["classes"]["traffic"]
+
+    assert entry["problem"] == (
+        "could not read traffic (reading it needs push permission):"
+        f" `api repos/{REPO}/traffic/popular/referrers` did not answer with a list of objects"
+        " naming a `referrer`"
+    )
+
+
+def test_the_command_captures_traffic_alone_when_asked(fake_gh, snap, capsys):
+    fake_gh.script(World.seeded().answers())
+
+    code = Cli.main(["forge-snapshot", "--out", str(snap), "--repo", REPO, "--classes", "traffic"])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "  traffic: 4 observed, 4 appended, 0 unchanged" in out
+    assert "  issue: not selected" in out

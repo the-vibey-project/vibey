@@ -141,6 +141,8 @@ Two honest limits:
 | `commit-comment.jsonl` | `commit-comment` | `commit_comment` | `/repos/{repo}/comments` | `id` | no |
 | `check-run.jsonl` | `check-run` | `check_run` | `/repos/{repo}/commits/{sha}/check-runs?filter=all`, for each captured change request's head | `id` | yes |
 | `commit-status.jsonl` | `commit-status` | `status` | `/repos/{repo}/commits/{sha}/statuses`, for each captured change request's head | `id` | yes |
+| `timeline-event.jsonl` | `timeline-event` | `timeline_event` | `/repos/{repo}/issues/{number}/timeline`, for each captured issue | `{number}/{event}/{id}`, or its `sha`, or its content digest | yes |
+| `traffic.jsonl` | `traffic` | `traffic` | `/repos/{repo}/traffic/views`, `/clones`, `/popular/referrers`, `/popular/paths` | `views`, `clones`, `referrer:{referrer}`, `path:{path}` | no |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -304,7 +306,6 @@ so. The list, as this version writes it:
 
 | Class | Why not |
 |---|---|
-| `timeline-event` | Issue and change-request timelines are one call per item. The state their events produced is inside the captured payloads; the sequence of events is not. |
 | `review-thread` | Whether a review thread is resolved exists only in the GraphQL API. The comments are captured; their thread's resolution is not. |
 | `reaction` | Who reacted, and with what, is one call per item. The per-item totals are captured. |
 | `edit-history` | Earlier versions of an edited body are not read. A later capture records a later edit. |
@@ -326,7 +327,6 @@ so. The list, as this version writes it:
 | `security-alert` | Security alerts and advisories are permission-gated and sensitive. |
 | `package` | Packages belong to the owning account. |
 | `stargazer-watcher-fork` | Other accounts' relationships to the repository, not its own state. |
-| `traffic` | A rolling fourteen-day window the forge discards. |
 | `pages` | The Pages configuration is not read. |
 | `sub-issue` | Sub-issue links and issue types are not read. |
 | `pinned-issue` | Exists only in the GraphQL API. |

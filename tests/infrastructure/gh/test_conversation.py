@@ -16,12 +16,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.conversation_config import ConversationConfig
 from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
 
@@ -202,10 +203,13 @@ def test_a_pull_request_served_by_gh_is_one(scripted_gh, tmp_path):
     an issue and no trusted request was ever allowed to change a file."""
     mention = {"id": "IC_a", "author": {"login": "owner"}, "body": "@vibey-gh fix it"}
     answer(scripted_gh, {VIEW: served(PULL_URL, mention)})
-    thread = Conversation.fetch_subject(7)
-    assert "isPullRequest" not in thread
-    assert ConversationThread(thread).is_pull_request
-    decision = Conversation.evaluate(ConversationThread(thread).comment(""), thread, cfg(tmp_path))
+    thread = Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path))
+    assert thread["isPullRequest"] is True
+    assert not [call for call in asked(scripted_gh) if "isPullRequest" in call]
+    assert ConversationThread(thread, GitHubForge(root=tmp_path)).is_pull_request
+    decision = Conversation.evaluate(
+        ConversationThread(thread, GitHubForge(root=tmp_path)).comment(""), thread, cfg(tmp_path)
+    )
     assert (
         decision.is_pull_request
         and decision.state == Conversation.ACT
@@ -218,7 +222,7 @@ def test_a_pull_request_served_by_gh_is_one(scripted_gh, tmp_path):
 def test_an_issue_served_by_gh_is_answered_only(scripted_gh, tmp_path):
     mention = {"id": "IC_a", "author": {"login": "owner"}, "body": "@vibey-gh fix it"}
     answer(scripted_gh, {VIEW: served(ISSUE_URL, mention)})
-    thread = Conversation.fetch_subject(7)
+    thread = Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path))
     decision = Conversation.evaluate(mention, thread, cfg(tmp_path))
     assert not decision.is_pull_request and decision.state == Conversation.ANSWER
     assert "Untrusted conversation on issue #7" in Conversation.context(
@@ -236,12 +240,12 @@ def test_an_issue_served_by_gh_is_answered_only(scripted_gh, tmp_path):
         ({"url": "https://github.com/pull/pull/issues/7"}, False),
         ({"url": ""}, False),
         ({"url": None}, False),
-        # The fields this was once read from no longer count for anything.
-        ({"url": ISSUE_URL, "isPullRequest": True}, False),
+        # Only the adapter's flag counts: a field of another shape does not.
+        ({"url": PULL_URL, "isPullRequest": None}, True),
         ({"url": ISSUE_URL, "pull_request": {"url": "x"}}, False),
     ],
 )
-def test_pull_request_ness_is_read_from_the_url_alone(changes, expected):
+def test_a_subject_without_the_flag_is_read_from_the_url(changes, expected):
     thread = subject(**changes)
     if changes["url"] is None:
         del thread["url"]
@@ -261,8 +265,8 @@ def test_an_inline_review_comment_is_the_comment_evaluated(scripted_gh, tmp_path
         scripted_gh,
         {VIEW: served(PULL_URL, older), REVIEW: {"out": json.dumps(review_comment())}},
     )
-    thread = Conversation.fetch_subject(7)
-    found = ConversationThread(thread).comment("901")
+    thread = Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path))
+    found = ConversationThread(thread, GitHubForge(root=tmp_path)).comment("901")
     assert found["body"] == "@vibey-gh handle the empty case here"
     assert REVIEW in asked(scripted_gh)
 
@@ -279,10 +283,12 @@ def test_an_inline_review_comment_is_the_comment_evaluated(scripted_gh, tmp_path
     assert "+    return items[0]" in request
 
 
-def test_a_comment_on_the_thread_is_found_without_asking_the_review_api(scripted_gh):
+def test_a_comment_on_the_thread_is_found_without_asking_the_review_api(scripted_gh, tmp_path):
     mine = {"id": "IC_b", "url": f"{PULL_URL}#issuecomment-5001", "body": "x"}
     answer(scripted_gh, {VIEW: served(PULL_URL, mine, "not a comment")})
-    thread = ConversationThread(Conversation.fetch_subject(7))
+    thread = ConversationThread(
+        Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path)), GitHubForge(root=tmp_path)
+    )
     assert thread.comment("5001")["id"] == "IC_b"
     assert thread.comment("IC_b")["id"] == "IC_b"
     assert asked(scripted_gh) == [VIEW]
@@ -294,7 +300,7 @@ def test_no_id_means_the_newest_comment_or_none_at_all():
     assert ConversationThread(subject(comments=None)).comment("") == {}
 
 
-def test_a_comment_id_that_names_nothing_fails_loudly(scripted_gh):
+def test_a_comment_id_that_names_nothing_fails_loudly(scripted_gh, tmp_path):
     """It must never quietly become the newest comment instead."""
     answer(
         scripted_gh,
@@ -303,7 +309,9 @@ def test_a_comment_id_that_names_nothing_fails_loudly(scripted_gh):
             REVIEW: {"err": "gh: Not Found (HTTP 404)\n", "code": 1},
         },
     )
-    thread = ConversationThread(Conversation.fetch_subject(7))
+    thread = ConversationThread(
+        Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path)), GitHubForge(root=tmp_path)
+    )
     with pytest.raises(RuntimeError, match="901 is neither on #7 nor a review comment on it"):
         thread.comment("901")
     with pytest.raises(RuntimeError, match="Not Found"):
@@ -315,23 +323,37 @@ def test_a_comment_id_that_names_nothing_fails_loudly(scripted_gh):
     [
         json.dumps(review_comment(pull_request_url="https://api.github.com/repos/o/r/pulls/8")),
         json.dumps(review_comment(pull_request_url=None)),
-        "null",
     ],
 )
-def test_a_review_comment_from_another_pull_request_is_refused(scripted_gh, reply):
+def test_a_review_comment_from_another_pull_request_is_refused(scripted_gh, tmp_path, reply):
     """The review endpoint is repository-wide; answering another thread's request here would
     put it on the wrong pull request."""
     answer(scripted_gh, {VIEW: served(PULL_URL), REVIEW: {"out": reply}})
     with pytest.raises(RuntimeError, match="review comment 901 is not on pull request #7"):
-        ConversationThread(Conversation.fetch_subject(7)).comment("901")
+        ConversationThread(
+            Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path)),
+            GitHubForge(root=tmp_path),
+        ).comment("901")
+
+
+def test_an_answer_that_is_no_review_comment_is_refused(scripted_gh, tmp_path):
+    answer(scripted_gh, {VIEW: served(PULL_URL), REVIEW: {"out": "null"}})
+    forge = GitHubForge(root=tmp_path)
+    with pytest.raises(RuntimeError, match="nor a review comment on it: .* not an object"):
+        ConversationThread(Conversation.fetch_subject(7, forge=forge), forge).comment("901")
 
 
 @pytest.mark.parametrize("url,wanted", [(ISSUE_URL, "901"), (PULL_URL, "PRRC_kwDOopaque")])
-def test_an_id_the_review_api_cannot_hold_is_refused_without_asking(scripted_gh, url, wanted):
+def test_an_id_the_review_api_cannot_hold_is_refused_without_asking(
+    scripted_gh, tmp_path, url, wanted
+):
     """An issue has no review comments, and the review endpoint takes only a number."""
     answer(scripted_gh, {VIEW: served(url, {"id": 5, "body": "@vibey-gh newest"})})
     with pytest.raises(RuntimeError, match=f"comment {wanted} is not on #7; refusing"):
-        ConversationThread(Conversation.fetch_subject(7)).comment(wanted)
+        ConversationThread(
+            Conversation.fetch_subject(7, forge=GitHubForge(root=tmp_path)),
+            GitHubForge(root=tmp_path),
+        ).comment(wanted)
     assert asked(scripted_gh) == [VIEW]
 
 
@@ -596,26 +618,65 @@ def test_recording_counts_the_interaction_and_remembers_the_comment():
     assert [h["kind"] for h in second.history] == ["response", "response"]
 
 
-def test_record_and_reply_use_the_issue_endpoints(monkeypatch, tmp_path):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(Conversation, "fetch_subject", lambda n: subject())
-    saved: list = []
-    monkeypatch.setattr(GithubState, "upsert_comment", lambda *a, **k: saved.append(a))
-    state = Conversation.record(7, {"comment_id": 42, "summary": "done"})
-    assert state.interactions == 1 and saved
+def test_record_and_reply_use_the_issue_endpoints(tmp_path):
+    forge = RecordingForge(subject_facts=(subject(), ""), comment_on_issue=(True, ""))
+    state = Conversation.record(7, {"comment_id": 42, "summary": "done"}, forge=forge)
+    assert state.interactions == 1
+    assert [c[0] for c in forge.calls].count("comment_on_issue") == 1
 
-    calls: list = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: calls.append(args) or completed())
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is True
-    assert calls[0][:3] == ["gh", "issue", "comment"]
-    monkeypatch.setattr(subprocess, "run", lambda args, **k: completed(1))
-    assert Conversation.reply(7, "hello", cfg(tmp_path)) is False
+    forge = RecordingForge(comment_on_issue=(True, ""))
+    assert Conversation.reply(7, "hello", cfg(tmp_path), forge=forge) is True
+    assert forge.calls[-1] == ("comment_on_issue", 7, "hello")
+    refused = RecordingForge(comment_on_issue=(False, "no"))
+    assert Conversation.reply(7, "hello", cfg(tmp_path), forge=refused) is False
 
 
-def test_fetch_subject_reads_one_thread(monkeypatch):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(GithubState, "gh_json", lambda *a: subject())
-    assert Conversation.fetch_subject(7)["number"] == 7
+def test_reply_is_false_when_the_repository_cannot_be_named(tmp_path):
+    forge = RecordingForge(repository_name=("", "nobody knows"))
+    assert Conversation.reply(7, "hello", cfg(tmp_path), forge=forge) is False
+    assert [c[0] for c in forge.calls] == ["repository_name"]
+
+
+def test_fetch_subject_reads_one_thread():
+    forge = RecordingForge(subject_facts=(subject(), ""))
+    assert Conversation.fetch_subject(7, forge=forge)["number"] == 7
+    assert forge.calls[-2:] == [("for_repository", "o/r"), ("subject_facts", 7)]
+
+
+@pytest.mark.parametrize(
+    ("answers", "problem"),
+    [
+        ({"subject_facts": (None, "gitlab does not support subject_facts")}, "does not support"),
+        ({"repository_name": ("", "nobody knows")}, "nobody knows"),
+    ],
+)
+def test_a_thread_that_cannot_be_read_is_raised_not_answered_as_empty(answers, problem):
+    with pytest.raises(RuntimeError, match=problem):
+        Conversation.fetch_subject(7, forge=RecordingForge(**answers))
+
+
+@pytest.mark.parametrize(("url", "flag"), [(ISSUE_URL, True), (PULL_URL, False)])
+def test_a_forge_flag_decides_pull_request_before_the_url(url, flag):
+    assert ConversationThread(subject(url=url, isPullRequest=flag)).is_pull_request is flag
+
+
+@pytest.mark.parametrize(
+    ("answers", "message"),
+    [
+        (
+            {"review_comment": (None, "gone")},
+            "901 is neither on #7 nor a review comment on it: gone",
+        ),
+        (
+            {"repository_name": ("", "nobody knows")},
+            "901 is neither on #7 nor a review comment on it: nobody knows",
+        ),
+    ],
+)
+def test_a_review_comment_problem_is_reported_with_the_old_prefix(answers, message):
+    thread = ConversationThread(pull_request(), RecordingForge(**answers))
+    with pytest.raises(RuntimeError, match=message):
+        thread.comment("901")
 
 
 # -------------------------------------------------------------------- workflow

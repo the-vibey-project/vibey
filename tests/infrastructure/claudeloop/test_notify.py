@@ -4,8 +4,7 @@
 from __future__ import annotations
 
 import io
-import sys
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 
 from vibey.infrastructure.claudeloop.services.stderr_notifier import StderrNotifier
 
@@ -56,14 +55,13 @@ def test_notify_banner_length_scales_with_message() -> None:
     assert len(medium_banner_line) == 50
 
 
-def test_notify_writes_to_stderr_not_stdout(monkeypatch) -> None:
+def test_notify_writes_to_stderr_not_stdout() -> None:
     """Notification goes to stderr, not stdout."""
     notifier = StderrNotifier()
     stdout_capture = io.StringIO()
     stderr_capture = io.StringIO()
-    monkeypatch.setattr(sys, "stdout", stdout_capture)
-    monkeypatch.setattr(sys, "stderr", stderr_capture)
-    notifier.notify("Alert")
+    with redirect_stdout(stdout_capture), redirect_stderr(stderr_capture):
+        notifier.notify("Alert")
     assert "Alert" in stderr_capture.getvalue()
     assert stdout_capture.getvalue() == ""
 

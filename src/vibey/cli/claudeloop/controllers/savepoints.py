@@ -5,8 +5,8 @@ from pathlib import Path
 
 import typer
 
-from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 from vibey.cli.claudeloop.controllers.interfaces.savepoints_interface import SavepointsInterface
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 
 
 class Savepoints(SavepointsInterface):
@@ -17,11 +17,13 @@ class Savepoints(SavepointsInterface):
     @staticmethod
     @app.callback(invoke_without_command=True)
     def savepoints(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id"),
     ) -> None:
+        composition = ClaudeloopComposition.current(ctx)
         cwd = Path.cwd()
         try:
-            points = BootstrapOps.list_savepoints(cwd, run_id)
+            points = composition.list_savepoints(cwd, run_id)
         except FileNotFoundError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=1) from exc

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from tests.fakes.claudeloop_sdk import ScriptedSessionListing
 from vibey.infrastructure.claudeloop.services.sdk_session_catalog import SdkSessionCatalog
 
 
@@ -79,72 +80,40 @@ def test_git_branch_passthrough() -> None:
 
 
 def test_most_recent_returns_none_when_no_sessions() -> None:
-    from unittest.mock import patch
+    listing = ScriptedSessionListing()
 
-    from vibey.infrastructure.claudeloop.services.sdk_session_catalog import SdkSessionCatalog
-
-    with patch(
-        "vibey.infrastructure.claudeloop.services.sdk_session_catalog.list_sessions",
-        return_value=[],
-    ):
-        catalog = SdkSessionCatalog()
-        result = catalog.most_recent("/repo")
-        assert result is None
+    assert SdkSessionCatalog(list_sessions=listing).most_recent("/repo") is None
+    assert listing.calls == [{"directory": "/repo", "limit": 1}]
 
 
 def test_most_recent_returns_first_session() -> None:
-    from unittest.mock import patch
-
-    from vibey.infrastructure.claudeloop.services.sdk_session_catalog import SdkSessionCatalog
-
-    fake_session = _FakeSDKSessionInfo(
-        session_id="sess-1", cwd="/repo", last_modified=1786328953799
+    listing = ScriptedSessionListing(
+        _FakeSDKSessionInfo(session_id="sess-1", cwd="/repo", last_modified=1786328953799)
     )
-    with patch(
-        "vibey.infrastructure.claudeloop.services.sdk_session_catalog.list_sessions",
-        return_value=[fake_session],
-    ):
-        catalog = SdkSessionCatalog()
-        result = catalog.most_recent("/repo")
-        assert result is not None
-        assert result.session_id == "sess-1"
+
+    result = SdkSessionCatalog(list_sessions=listing).most_recent("/repo")
+
+    assert result is not None
+    assert result.session_id == "sess-1"
 
 
 def test_list_all_returns_all_sessions() -> None:
-    from unittest.mock import patch
-
-    from vibey.infrastructure.claudeloop.services.sdk_session_catalog import SdkSessionCatalog
-
-    sessions = [
+    listing = ScriptedSessionListing(
         _FakeSDKSessionInfo(session_id="sess-1", cwd="/repo"),
         _FakeSDKSessionInfo(session_id="sess-2", cwd="/repo"),
-    ]
-    with patch(
-        "vibey.infrastructure.claudeloop.services.sdk_session_catalog.list_sessions",
-        return_value=sessions,
-    ):
-        catalog = SdkSessionCatalog()
-        result = catalog.list_all("/repo")
-        assert len(result) == 2
-        assert result[0].session_id == "sess-1"
-        assert result[1].session_id == "sess-2"
+    )
+
+    result = SdkSessionCatalog(list_sessions=listing).list_all("/repo")
+
+    assert [ref.session_id for ref in result] == ["sess-1", "sess-2"]
 
 
 def test_list_all_without_cwd_uses_session_cwd() -> None:
-    from unittest.mock import patch
-
-    from vibey.infrastructure.claudeloop.services.sdk_session_catalog import SdkSessionCatalog
-
-    sessions = [
+    listing = ScriptedSessionListing(
         _FakeSDKSessionInfo(session_id="sess-1", cwd="/repo1"),
         _FakeSDKSessionInfo(session_id="sess-2", cwd="/repo2"),
-    ]
-    with patch(
-        "vibey.infrastructure.claudeloop.services.sdk_session_catalog.list_sessions",
-        return_value=sessions,
-    ):
-        catalog = SdkSessionCatalog()
-        result = catalog.list_all(cwd=None)
-        assert len(result) == 2
-        assert result[0].cwd == "/repo1"
-        assert result[1].cwd == "/repo2"
+    )
+
+    result = SdkSessionCatalog(list_sessions=listing).list_all(cwd=None)
+
+    assert [ref.cwd for ref in result] == ["/repo1", "/repo2"]
