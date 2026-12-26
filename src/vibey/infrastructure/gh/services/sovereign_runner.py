@@ -30,6 +30,7 @@ import re
 import shlex
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -46,6 +47,8 @@ from vibey.infrastructure.gh.models.runner_plan import RunnerPlan
 from vibey.infrastructure.gh.services.interfaces.sovereign_runner_interface import (
     SovereignRunnerInterface,
 )
+from vibey.infrastructure.gh.services.service_scheduler import ServiceScheduler
+from vibey.infrastructure.gh.services.systemd_words import SystemdWords
 
 
 class SovereignRunner(SovereignRunnerInterface):
@@ -64,6 +67,11 @@ class SovereignRunner(SovereignRunnerInterface):
     _NO_AMBIENT_TOKEN = "env -u GH_TOKEN -u GITHUB_TOKEN"
 
     _LAUNCHD_BUSY = 5
+
+    # Where a systemd host logs when `log_dir` is left at its macOS default.
+    _LINUX_STATE_DIR = "~/.local/state/vibey-gh"
+
+    _MACOS_LOG_DIR = "~/Library/Logs"
 
     _STORED_TOKEN = re.compile(r"^[ \t]+oauth_token:[ \t]*\S", re.MULTILINE)
 
@@ -86,6 +94,7 @@ class SovereignRunner(SovereignRunnerInterface):
         gh: SovereignRunner.GhStatus | None = None,
         gh_read: SovereignRunner.GhRead | None = None,
         sleep: Callable[[float], None] | None = None,
+        platform: str | None = None,
     ) -> None:
         self._cfg = cfg
         self._runners = cfg.runners
@@ -96,6 +105,7 @@ class SovereignRunner(SovereignRunnerInterface):
         self._gh = gh or self._gh_status
         self._gh_read = gh_read or self._gh_output
         self._sleep = sleep or time.sleep
+        self._platform = platform if platform is not None else sys.platform
 
     # --- paths ----------------------------------------------------------------------------
 
@@ -132,9 +142,19 @@ class SovereignRunner(SovereignRunnerInterface):
                 f" ({self._runners.resolved_gh_config_dir(self._home)}), the operator's own"
                 " login; give the runner a directory of its own"
             )
+        scheduler, problem = ServiceScheduler().choose(
+            self._runners.heartbeat_scheduler,
+            self._platform,
+            "the sovereign runner is a launchd agent (macOS) or a systemd user service (Linux)",
+        )
+        if problem:
+            return None, problem
         label = f"{self._runners.unit_prefix}-{slug.split('/')[1]}"
         install = self._install_dir
-        plist = self._agents_dir / f"{label}.plist"
+        log_dir = self._runners.log_dir
+        if scheduler == ServiceScheduler.SYSTEMD and log_dir == SovereignRunner._MACOS_LOG_DIR:
+            log_dir = SovereignRunner._LINUX_STATE_DIR
+        log = self._expand(log_dir) / f"{label}.log"
         values = {
             "__LABEL__": label,
             "__SUPERVISOR__": str(install / "vibey-runner.sh"),
@@ -157,13 +177,18 @@ class SovereignRunner(SovereignRunnerInterface):
             "__GH_CONFIG_DIR__": str(self._gh_dir),
             "__PATH__": self._runners.path,
             "__THROTTLE__": str(self._runners.throttle_seconds),
-            "__LOG__": str(self._expand(self._runners.log_dir) / f"{label}.log"),
+            "__LOG__": str(log),
         }
         agent = self._read("launch-agent.plist")
         for placeholder, value in values.items():
             agent = agent.replace(placeholder, escape(value))
+        if scheduler == ServiceScheduler.LAUNCHD:
+            unit = RunnerFile(self._agents_dir / f"{label}.plist", agent)
+        else:
+            path = self._expand(self._runners.systemd_user_dir) / f"{label}.service"
+            unit = RunnerFile(path, self._systemd_unit(values, agent))
         files = (
-            RunnerFile(plist, agent),
+            unit,
             RunnerFile(install / "Dockerfile", self._read("Dockerfile")),
             RunnerFile(install / "entrypoint.sh", self._read("entrypoint.sh"), True),
             RunnerFile(install / "vibey-runner.sh", self._read("vibey-runner.sh"), True),
@@ -173,7 +198,28 @@ class SovereignRunner(SovereignRunnerInterface):
                 self._read("egress/interfaces/egress_gate_interface.py"),
             ),
         )
-        return RunnerPlan(label, slug, url, plist, files), ""
+        return RunnerPlan(label, slug, url, unit.path, files, scheduler, log), ""
+
+    def _systemd_unit(self, values: dict[str, str], agent: str) -> str:
+        """The user service. Its environment is read back out of the rendered LaunchAgent, so
+        the two schedulers cannot set the supervisor different variables."""
+        words = SystemdWords()
+        environment = plistlib.loads(agent.encode("utf-8"))["EnvironmentVariables"]
+        rendered = {
+            "__RUNNER_LABEL__": words.text(values["__RUNNER_LABEL__"]),
+            "__INSTALL_DIR__": words.text(values["__INSTALL_DIR__"]),
+            "__SUPERVISOR__": words.argument(values["__SUPERVISOR__"]),
+            "__ENVIRONMENT__": "\n".join(
+                f"Environment={words.environment(f'{name}={value}')}"
+                for name, value in environment.items()
+            ),
+            "__THROTTLE__": values["__THROTTLE__"],
+            "__LOG__": words.text(values["__LOG__"]),
+        }
+        unit = self._read("systemd-runner.service")
+        for placeholder, value in rendered.items():
+            unit = unit.replace(placeholder, value)
+        return unit
 
     def _read(self, name: str) -> str:
         return (self._templates / name).read_text(encoding="utf-8")
@@ -187,6 +233,10 @@ class SovereignRunner(SovereignRunnerInterface):
             rendered.path.write_text(rendered.text, encoding="utf-8")
             rendered.path.chmod(0o755 if rendered.executable else 0o644)
             lines.append(f"wrote {rendered.path}")
+        if plan.log is not None:
+            plan.log.parent.mkdir(parents=True, exist_ok=True)
+        if load and plan.scheduler == ServiceScheduler.SYSTEMD:
+            return self._load_systemd(plan, lines)
         if load:
             # Unloading first makes a re-install pick up the new plist; "not loaded" is the
             # expected answer on a first install, so its status is not a failure.
@@ -199,6 +249,22 @@ class SovereignRunner(SovereignRunnerInterface):
                 else f"launchctl bootstrap failed (exit {code}): {output}"
             )
             return lines, code == 0
+        return lines, True
+
+    def _load_systemd(self, plan: RunnerPlan, lines: list[str]) -> tuple[list[str], bool]:
+        unit = plan.plist.name
+        # `restart` makes a re-install take effect: `enable --now` leaves a running service
+        # on the unit it was started with.
+        for argv in (
+            ("systemctl", "--user", "daemon-reload"),
+            ("systemctl", "--user", "enable", "--now", unit),
+            ("systemctl", "--user", "restart", unit),
+        ):
+            code, output = self._launch(argv)
+            if code != 0:
+                lines.append(f"{' '.join(argv)} failed (exit {code}): {output}")
+                return lines, False
+        lines.append(f"loaded {plan.label} from {plan.plist}")
         return lines, True
 
     def _bootstrap_when_gone(self, service: str, plan: RunnerPlan) -> tuple[int, str]:
@@ -226,7 +292,19 @@ class SovereignRunner(SovereignRunnerInterface):
         gh_dir = q(str(self._gh_dir))
         gh = f"{SovereignRunner._NO_AMBIENT_TOKEN} GH_CONFIG_DIR={gh_dir}"
         version = q(self._runners.runner_version)
-        target = f"gui/{self._uid}"
+        if plan.scheduler == ServiceScheduler.SYSTEMD:
+            unit = q(plan.plist.name)
+            load = [
+                "systemctl --user daemon-reload",
+                f"systemctl --user enable --now {unit} && systemctl --user restart {unit}",
+                'loginctl enable-linger "$USER"   # a user service stops at logout without it',
+            ]
+        else:
+            target = f"gui/{self._uid}"
+            load = [
+                f"launchctl bootout {q(f'{target}/{plan.label}')} 2>/dev/null;"
+                f" launchctl bootstrap {target} {q(str(plan.plist))}"
+            ]
         return [
             f"mkdir -m 700 -p {gh_dir}",
             f"{gh} gh auth login --hostname {host} --with-token --insecure-storage",
@@ -234,10 +312,7 @@ class SovereignRunner(SovereignRunnerInterface):
                 f"docker build --build-arg RUNNER_VERSION={version}"
                 f" -t {q(self._runners.image)} {q(str(self._install_dir))}"
             ),
-            (
-                f"launchctl bootout {q(f'{target}/{plan.label}')} 2>/dev/null;"
-                f" launchctl bootstrap {target} {q(str(plan.plist))}"
-            ),
+            *load,
             "vibey-gh runner check",
             (
                 f"{gh} gh api --hostname {host}"
@@ -418,7 +493,9 @@ class SovereignRunner(SovereignRunnerInterface):
 
     def uninstall(self, plan: RunnerPlan, *, apply: bool) -> list[str]:
         lines = []
-        if plan.plist.is_file():
+        if plan.plist.is_file() and plan.scheduler == ServiceScheduler.SYSTEMD:
+            lines += self._remove_service(plan.plist, apply=apply)
+        elif plan.plist.is_file():
             lines += self.remove((self._describe(plan.plist),), apply=apply)
         for rendered in plan.files[1:]:
             if not rendered.path.is_file():
@@ -429,6 +506,22 @@ class SovereignRunner(SovereignRunnerInterface):
             else:
                 lines.append(f"would delete {rendered.path}")
         return lines or ["nothing to remove"]
+
+    def _remove_service(self, unit: Path, *, apply: bool) -> list[str]:
+        """Disable the user service and move its unit aside; a unit is never deleted."""
+        retired = self._install_dir / SovereignRunner.RETIRED_DIR
+        target = self.free_name(retired, unit)
+        if not apply:
+            return [f"would disable {unit.name} and move {unit} to {target}"]
+        code, output = self._launch(("systemctl", "--user", "disable", "--now", unit.name))
+        said = (
+            f"disabled {unit.name}"
+            if code == 0
+            else f"{unit.name} was not disabled (systemctl: {output})"
+        )
+        retired.mkdir(parents=True, exist_ok=True)
+        os.rename(unit, target)
+        return [said, f"moved {unit} to {target}"]
 
     # --- the default seams ----------------------------------------------------------------
 

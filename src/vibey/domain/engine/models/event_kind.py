@@ -50,6 +50,8 @@ class EventKind(StrEnum):
     # A derived, append-only delivery forecast. It is not spend itself: the payload
     # carries measured usage, planned usage and the material/calculus basis.
     DELIVERY_ESTIMATE_RECORDED = "DeliveryEstimateRecorded"
+    # Where the work a project delivers was found; recorded once, at creation.
+    PROJECT_SOURCE_RECORDED = "ProjectSourceRecorded"
     # One surface operation's outcome and its measurement (7.c, 8.g).
     SURFACE_OPERATION_RECORDED = "SurfaceOperationRecorded"
     # A surface request set aside for a person.
@@ -176,9 +178,16 @@ class EventKind(StrEnum):
     # paid engine chosen and every sovereign adapter in the pool with why it could not take
     # the job. Trusted only. It opens, closes and spends nothing.
     PAID_FALLBACK_DECLARED = "PaidFallbackDeclared"
+    # Engine rotation (7.c): which engine vibey chose for a BUILD job, from which candidates
+    # and at what weights -- or why none could take it. Recorded by vibey, never by a
+    # runner. Trusted only. It opens, closes and spends nothing, and carries no capacity.
+    ENGINE_SELECTED = "EngineSelected"
     # A measurement (8.g); the payload is `MeasurementCodec`'s.
     MEASUREMENT_RECORDED = "MeasurementRecorded"
     # The read prefetch a surface lane's capacity rule settled on, from its measured read
     # latencies (8.g, `domain/lane_capacity.py`). Trusted only. It opens, closes and spends
     # nothing.
     LANE_CAPACITY_CHANGED = "LaneCapacityChanged"
+    # Evidence factors derived for rotation (8.g). Trusted only. It opens, closes and spends
+    # nothing.
+    WEIGHTS_DERIVED = "WeightsDerived"
