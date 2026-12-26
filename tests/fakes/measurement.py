@@ -3,8 +3,10 @@
 
 from collections import deque
 from collections.abc import Sequence
+from uuid import UUID
 
 from vibey.domain.engine.models.measurement import Measurement
+from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.models.subject_kind import SubjectKind
 
 
@@ -54,3 +56,27 @@ class ScriptedMeasurementSource:
         if isinstance(batch, BaseException):
             raise batch
         return batch
+
+
+class InMemoryFleetLedgerProject:
+    """The fleet ledger project with no table: it counts the calls that ensured it."""
+
+    def __init__(self, project_id: UUID = MeasurementScope.FLEET_PROJECT_ID) -> None:
+        self._project_id = project_id
+        self._failure: BaseException | None = None
+        self.ensures = 0
+
+    @property
+    def project_id(self) -> UUID:
+        return self._project_id
+
+    async def ensure(self) -> UUID:
+        failure, self._failure = self._failure, None
+        if failure is not None:
+            raise failure
+        self.ensures += 1
+        return self._project_id
+
+    def fail_next(self, exc: BaseException) -> None:
+        """Make the next `ensure` raise `exc`."""
+        self._failure = exc
