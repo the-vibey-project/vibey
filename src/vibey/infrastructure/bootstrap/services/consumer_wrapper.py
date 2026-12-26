@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from vibey.infrastructure.bootstrap.contracts.message_schema import MessageSchema
@@ -60,6 +61,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
         action: str,
         reason: str | None = None,
         description: str | None = None,
+        alert: Callable[..., None] | None = None,
     ) -> None:
         """Dispatch to the correct receiver method. Catches lock-lost-style errors."""
         try:
@@ -86,7 +88,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
                 from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
                 from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
-                Dispatcher.alert_dev_team(
+                (alert or Dispatcher.alert_dev_team)(
                     AlertSeverity.WARN,
                     subject=f"Service Bus {action} raised: {type(exc).__name__}",
                     context={"action": action, "error": str(exc)[:300]},
@@ -107,6 +109,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
         source: str = "consumer",
         lock_renewer: Any | None = None,
         counter_namespace: str = "sb",
+        alert: Callable[..., None] | None = None,
     ) -> tuple[bool, bool]:
         """Handle one received message end-to-end.
 
@@ -138,6 +141,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
                     action="dead_letter",
                     reason="invalid_json",
                     description=str(exc)[:200],
+                    alert=alert,
                 )
                 return False, True
 
@@ -153,6 +157,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
                         action="dead_letter",
                         reason=type(exc).__name__,
                         description=str(exc)[:200],
+                        alert=alert,
                     )
                     return False, True
 
@@ -184,6 +189,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
                             action="dead_letter",
                             reason=type(exc).__name__,
                             description=str(exc)[:200],
+                            alert=alert,
                         )
                         try:
                             from vibey.infrastructure.bootstrap.models.alert_severity import (
@@ -193,7 +199,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
                                 Dispatcher,
                             )
 
-                            Dispatcher.alert_dev_team(
+                            (alert or Dispatcher.alert_dev_team)(
                                 AlertSeverity.ERROR,
                                 subject=(f"SB dead-lettered ({source}): {type(exc).__name__}"),
                                 context={
@@ -208,14 +214,14 @@ class ConsumerWrapper(ConsumerWrapperInterface):
 
                     # Transient: abandon
                     Counters.bump_counter(f"{counter_namespace}.abandoned")
-                    ConsumerWrapper._settle(receiver, msg, action="abandon")
+                    ConsumerWrapper._settle(receiver, msg, action="abandon", alert=alert)
                     try:
                         from vibey.infrastructure.bootstrap.models.alert_severity import (
                             AlertSeverity,
                         )
                         from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
-                        Dispatcher.alert_dev_team(
+                        (alert or Dispatcher.alert_dev_team)(
                             AlertSeverity.ERROR,
                             subject=(f"SB abandoned ({source}): {type(exc).__name__}"),
                             context={
@@ -230,7 +236,7 @@ class ConsumerWrapper(ConsumerWrapperInterface):
 
                 # 4. Success
                 Counters.bump_counter(f"{counter_namespace}.completed")
-                ConsumerWrapper._settle(receiver, msg, action="complete")
+                ConsumerWrapper._settle(receiver, msg, action="complete", alert=alert)
                 return True, False
         finally:
             if lock_renewer is not None:

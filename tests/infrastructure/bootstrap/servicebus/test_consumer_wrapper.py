@@ -6,25 +6,23 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.fakes.bootstrap_service_bus import FakeMessage, RecordingProcessor, RecordingReceiver
 from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
 from vibey.infrastructure.bootstrap.models.network_error import NetworkError
 from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
 from vibey.infrastructure.bootstrap.services.counters import Counters
 from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
 from vibey.infrastructure.bootstrap.services.validation import Validation
 
 
-def _make_msg(body: Any) -> Any:
-    msg = MagicMock()
+def _make_msg(body: Any) -> FakeMessage:
     if isinstance(body, (bytes, str)):
-        msg.body = body
-    else:
-        msg.body = json.dumps(body).encode("utf-8")
-    return msg
+        return FakeMessage(body)
+    return FakeMessage(json.dumps(body).encode("utf-8"))
 
 
 @pytest.fixture(autouse=True)
@@ -35,89 +33,76 @@ def _reset() -> None:
 
 
 def test_completes_on_success() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
+    receiver, processor = RecordingReceiver(), RecordingProcessor()
     msg = _make_msg({"correlation_id": "x"})
 
     processed, failed = ConsumerWrapper.handle_message(receiver, msg, processor)
     assert processed is True and failed is False
-    receiver.complete_message.assert_called_once_with(msg)
-    receiver.abandon_message.assert_not_called()
-    receiver.dead_letter_message.assert_not_called()
+    assert receiver.completed == [msg]
+    assert receiver.journal == ["complete"]
     assert Counters.counter_snapshot().get("sb.completed", 0) == 1
 
 
 def test_dead_letters_unrecoverable() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
-    processor.process.side_effect = InvalidMessageError("poison")
+    receiver = RecordingReceiver()
+    processor = RecordingProcessor(failure=InvalidMessageError("poison"))
     msg = _make_msg({"correlation_id": "x"})
 
     processed, failed = ConsumerWrapper.handle_message(receiver, msg, processor)
     assert processed is False and failed is True
-    receiver.dead_letter_message.assert_called_once()
-    kwargs = receiver.dead_letter_message.call_args.kwargs
-    assert kwargs["reason"] == "InvalidMessageError"
-    processor.notify_failure.assert_called_once()
+    (dead,) = receiver.dead_lettered
+    assert dead["reason"] == "InvalidMessageError"
+    assert len(processor.notified) == 1
     assert Counters.counter_snapshot().get("sb.dead_lettered", 0) == 1
 
 
 def test_abandons_transient() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
-    processor.process.side_effect = NetworkError("temp")
+    receiver = RecordingReceiver()
+    processor = RecordingProcessor(failure=NetworkError("temp"))
     msg = _make_msg({"correlation_id": "x"})
 
     processed, failed = ConsumerWrapper.handle_message(receiver, msg, processor)
     assert processed is False and failed is True
-    receiver.abandon_message.assert_called_once()
-    receiver.dead_letter_message.assert_not_called()
+    assert receiver.abandoned == [msg]
+    assert receiver.dead_lettered == []
     assert Counters.counter_snapshot().get("sb.abandoned", 0) == 1
 
 
 def test_notify_failure_called_before_dead_letter() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
-    processor.process.side_effect = InvalidMessageError("poison")
-    msg = _make_msg({"correlation_id": "x"})
+    journal: list[str] = []
+    receiver = RecordingReceiver(journal=journal)
+    processor = RecordingProcessor(failure=InvalidMessageError("poison"), journal=journal)
 
-    call_order: list[str] = []
-    processor.notify_failure.side_effect = lambda *a, **k: call_order.append("notify")
-    receiver.dead_letter_message.side_effect = lambda *a, **k: call_order.append("dl")
-
-    ConsumerWrapper.handle_message(receiver, msg, processor)
-    assert call_order == ["notify", "dl"]
+    ConsumerWrapper.handle_message(receiver, _make_msg({"correlation_id": "x"}), processor)
+    assert journal == ["notify", "dead_letter"]
 
 
 def test_notify_failure_swallows_exception() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
-    processor.process.side_effect = InvalidMessageError("poison")
-    processor.notify_failure.side_effect = RuntimeError("notify_failure broke")
-    msg = _make_msg({"correlation_id": "x"})
+    receiver = RecordingReceiver()
+    processor = RecordingProcessor(
+        failure=InvalidMessageError("poison"),
+        notify_error=RuntimeError("notify_failure broke"),
+    )
 
     # Must NOT raise; dead_letter MUST still happen
-    ConsumerWrapper.handle_message(receiver, msg, processor)
-    receiver.dead_letter_message.assert_called_once()
+    ConsumerWrapper.handle_message(receiver, _make_msg({"correlation_id": "x"}), processor)
+    assert len(receiver.dead_lettered) == 1
 
 
 def test_invalid_json_dead_letters() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
-    msg = MagicMock()
-    msg.body = b"not json"
+    receiver, processor = RecordingReceiver(), RecordingProcessor()
 
-    processed, failed = ConsumerWrapper.handle_message(receiver, msg, processor)
+    processed, failed = ConsumerWrapper.handle_message(
+        receiver, FakeMessage(b"not json"), processor
+    )
     assert processed is False and failed is True
-    receiver.dead_letter_message.assert_called_once()
-    kwargs = receiver.dead_letter_message.call_args.kwargs
-    assert kwargs["reason"] == "invalid_json"
-    processor.process.assert_not_called()
+    (dead,) = receiver.dead_lettered
+    assert dead["reason"] == "invalid_json"
+    assert processor.processed == []
 
 
 def test_validates_schema_before_processing() -> None:
-    receiver = MagicMock()
-    processor = MagicMock()
+    receiver, processor = RecordingReceiver(), RecordingProcessor()
     schema = Validation.queue_message_schema(
         required_fields=("correlation_id",), path_field="blob_path"
     )
@@ -125,15 +110,14 @@ def test_validates_schema_before_processing() -> None:
 
     processed, failed = ConsumerWrapper.handle_message(receiver, msg, processor, schema=schema)
     assert processed is False and failed is True
-    processor.process.assert_not_called()
-    receiver.dead_letter_message.assert_called_once()
+    assert processor.processed == []
+    assert len(receiver.dead_lettered) == 1
 
 
 def test_opens_correlation_scope_around_process(caplog: pytest.LogCaptureFixture) -> None:
     from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 
-    receiver = MagicMock()
-    processor = MagicMock()
+    receiver = RecordingReceiver()
     test_logger = logging.getLogger("t.sbtest")
     filt = CorrelationFilter()
     test_logger.addFilter(filt)
@@ -142,7 +126,7 @@ def test_opens_correlation_scope_around_process(caplog: pytest.LogCaptureFixture
         def process(payload: Any) -> None:
             test_logger.info("inside process")
 
-        processor.process.side_effect = process
+        processor = RecordingProcessor(on_process=process)
         msg = _make_msg({"correlation_id": "MY-CID-1234"})
 
         with caplog.at_level(logging.INFO, logger="t.sbtest"):
@@ -159,14 +143,11 @@ def test_records_settle_on_all_paths() -> None:
     """``record_message_settled`` must fire in every finally — success, unrecoverable, transient."""
 
     for case_exc in (None, InvalidMessageError("x"), NetworkError("x")):
-        receiver = MagicMock()
-        processor = MagicMock()
-        if case_exc is not None:
-            processor.process.side_effect = case_exc
+        Heartbeat.reset_state()
         msg = _make_msg({"correlation_id": "x"})
 
-        with patch(
-            "vibey.infrastructure.bootstrap.services.heartbeat.Heartbeat.record_message_settled"
-        ) as fake_settle:
-            ConsumerWrapper.handle_message(receiver, msg, processor)
-            fake_settle.assert_called_once()
+        ConsumerWrapper.handle_message(
+            RecordingReceiver(), msg, RecordingProcessor(failure=case_exc)
+        )
+
+        assert Heartbeat.metrics_snapshot()["last_sb_settle_age_seconds"] is not None

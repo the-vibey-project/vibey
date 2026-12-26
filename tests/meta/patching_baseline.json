@@ -364,11 +364,6 @@
     "patch": 0,
     "mock": 8
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_consumer_wrapper_fill.py": {
-    "setattr": 3,
-    "patch": 1,
-    "mock": 29
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_final_tail_fill.py": {
     "setattr": 7,
     "patch": 0,
@@ -468,16 +463,6 @@
     "setattr": 0,
     "patch": 6,
     "mock": 17
-  },
-  "tests/infrastructure/bootstrap/servicebus/test_consumer_wrapper.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 20
-  },
-  "tests/infrastructure/bootstrap/servicebus/test_dlq.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 18
   },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,
