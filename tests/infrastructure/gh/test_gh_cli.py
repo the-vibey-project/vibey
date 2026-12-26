@@ -997,7 +997,7 @@ def test_conversation_cli_surfaces(repo, tmp_path, capsys):
     assert "wrote" in capsys.readouterr().out
 
     posted: list = []
-    doubles["conversation"]["reply"] = lambda n, body, cfg: posted.append((n, body)) or True
+    doubles["conversation"]["reply"] = lambda n, body, cfg: posted.append((n, body)) or ("5", "")
     body = tmp_path / "answer.md"
     body.write_text("from a file", encoding="utf-8")
     assert (
@@ -1043,7 +1043,7 @@ def test_conversation_cli_reports_failures(repo, capsys):
     doubles = _doubles()
 
     doubles["conversation"]["fetch_subject"] = lambda n: {"number": 7, "comments": []}
-    doubles["conversation"]["reply"] = lambda n, b, c: False
+    doubles["conversation"]["reply"] = lambda n, b, c: ("", "boom")
     assert (
         Cli.main(
             ["conversation", "reply", "--subject", "7", "--body", "x"], services=_services(doubles)

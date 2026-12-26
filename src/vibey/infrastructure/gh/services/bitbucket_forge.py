@@ -382,6 +382,9 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
     def comment_on_issue(self, number: int, body: str) -> tuple[bool, str]:
         return False, self._unsupported("commenting on an issue", BitbucketForge._NO_ISSUES)
 
+    def create_issue_comment(self, number: int, body: str) -> tuple[str, str]:
+        return "", self._unsupported("commenting on an issue", BitbucketForge._NO_ISSUES)
+
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         return False, self._unsupported("editing a comment", BitbucketForge._NO_ISSUES)
 
