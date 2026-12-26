@@ -12,6 +12,28 @@ metadata:
     helm.sh/chart: vibey-0.3.0
 
 ---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: rabbitmq
+type: Opaque
+stringData:
+  username: vibey
+  password: rabbitmqpassword
+  # What a client dials, and what KEDA's RabbitMQ scaler reads. Qualified names, because
+  # KEDA dials from another namespace (ADR-0025).
+  amqp-url: "amqp://vibey:rabbitmqpassword@vibey-vibey-rabbitmq.vibey.svc.cluster.local:5672/%2F"
+  keda-host: "http://vibey:rabbitmqpassword@vibey-vibey-rabbitmq.vibey.svc.cluster.local:15672/"
+
+---
 # Source: vibey/templates/docs.yaml
 apiVersion: v1
 kind: Secret
@@ -103,24 +125,6 @@ stringData:
   password: "vibey"
   db-password-plane: "plane-dev-password"
   db-password-infisical: "infisical-dev-password"
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-type: Opaque
-stringData:
-  username: vibey
-  password: rabbitmqpassword
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -264,6 +268,25 @@ type: Opaque
 stringData:
   access-token: synapse-admin-access-token
   registration-shared-secret: synapse-registration-shared-secret
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vibey-vibey-rabbitmq-conf
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: rabbitmq
+data:
+  20-vibey-reap.conf: |
+    # How long a consumer may hold an unacknowledged delivery before the broker
+    # closes its channel and requeues everything on it (ADR-0056, condition (a)).
+    consumer_timeout = 1800000
 
 ---
 # Source: vibey/templates/kannel.yaml
@@ -482,25 +505,6 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: vibey-vibey-rabbitmq-conf
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-data:
-  20-vibey-reap.conf: |
-    # How long a consumer may hold an unacknowledged delivery before the broker
-    # closes its channel and requeues everything on it (ADR-0056, condition (a)).
-    consumer_timeout = 1800000
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: vibey-vibey-garage-config
   labels:
     app.kubernetes.io/name: vibey
@@ -608,6 +612,25 @@ data:
     opensearch.ssl.verificationMode: none
 
 ---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vibey-vibey-rabbitmq-data
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+
+---
 # Source: vibey/templates/docs.yaml
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -696,25 +719,6 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.3.0
     app.kubernetes.io/component: redis
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 2Gi
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: vibey-vibey-rabbitmq-data
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -949,6 +953,35 @@ spec:
       storage: 5Gi
 
 ---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: ClusterIP
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: 15672
+      targetPort: 15672
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/component: rabbitmq
+
+---
 # Source: vibey/templates/docs.yaml
 apiVersion: v1
 kind: Service
@@ -1174,35 +1207,6 @@ spec:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/component: redis
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-spec:
-  type: ClusterIP
-  ports:
-    - name: amqp
-      port: 5672
-      targetPort: 5672
-      protocol: TCP
-    - name: management
-      port: 15672
-      targetPort: 15672
-      protocol: TCP
-  selector:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/component: rabbitmq
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -1577,6 +1581,89 @@ spec:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/component: wazuh-dashboard
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: rabbitmq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.3.0
+        app.kubernetes.io/component: rabbitmq
+      annotations:
+        # A changed consumer_timeout reaches the broker by restarting it.
+        checksum/rabbitmq-conf: 37bf94938358f1fd6031153af84471b3d8340245e0bc61606ecc70ce65381aa8
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: username
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: password
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            - name: conf
+              mountPath: /etc/rabbitmq/conf.d/20-vibey-reap.conf
+              subPath: 20-vibey-reap.conf
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vibey-vibey-rabbitmq-data
+        - name: conf
+          configMap:
+            name: vibey-vibey-rabbitmq-conf
 
 ---
 # Source: vibey/templates/docs.yaml
@@ -2351,89 +2438,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: vibey-vibey-redis-data
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: vibey
-      app.kubernetes.io/instance: vibey
-      app.kubernetes.io/component: rabbitmq
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: vibey
-        app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "0.1.2"
-        app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
-        app.kubernetes.io/component: rabbitmq
-      annotations:
-        # A changed consumer_timeout reaches the broker by restarting it.
-        checksum/rabbitmq-conf: 37bf94938358f1fd6031153af84471b3d8340245e0bc61606ecc70ce65381aa8
-    spec:
-      containers:
-        - name: rabbitmq
-          image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
-          env:
-            - name: RABBITMQ_DEFAULT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-rabbitmq
-                  key: username
-            - name: RABBITMQ_DEFAULT_PASS
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-rabbitmq
-                  key: password
-          ports:
-            - containerPort: 5672
-            - containerPort: 15672
-          readinessProbe:
-            tcpSocket:
-              port: 5672
-            initialDelaySeconds: 10
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket:
-              port: 5672
-            initialDelaySeconds: 20
-            periodSeconds: 20
-          resources:
-            limits:
-              memory: 512Mi
-            requests:
-              cpu: 100m
-              memory: 128Mi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/rabbitmq
-            - name: conf
-              mountPath: /etc/rabbitmq/conf.d/20-vibey-reap.conf
-              subPath: 20-vibey-reap.conf
-              readOnly: true
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: vibey-vibey-rabbitmq-data
-        - name: conf
-          configMap:
-            name: vibey-vibey-rabbitmq-conf
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -3532,6 +3536,21 @@ spec:
                 secretKeyRef:
                   name: vibey-vibey-dsn
                   key: dsn
+            # The queue and the engine invocation, and the broker they and the surfaces use.
+            # Outside the surfaces block: they hold with every surface off.
+            - name: VIBEY_QUEUE_BACKEND
+              value: "postgres"
+            - name: VIBEY_ENGINE_INVOCATION
+              value: "subprocess"
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
             - name: VIBEY_TRACKER_URL
               value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
             - name: VIBEY_TRACKER_TOKEN
