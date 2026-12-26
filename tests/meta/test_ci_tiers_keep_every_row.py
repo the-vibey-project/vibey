@@ -53,6 +53,7 @@ AREA_JOBS: dict[str, tuple[str, ...]] = {
     "chart": (),
     "installer-smoke-arch": ("lint",),
     "installer-smoke-macos": ("lint",),
+    "arch-install": ("lint",),
 }
 MATRIX_JOBS = {
     "postgres-compatibility": "postgres",
@@ -702,6 +703,7 @@ def test_a_python_only_diff_runs_the_python_jobs_and_the_image() -> None:
         "chart",
         "installer-smoke-arch",
         "installer-smoke-macos",
+        "arch-install",
     }
     assert [row["postgres"] for row in json.loads(outputs["postgres_matrix"])["include"]] == [
         14,

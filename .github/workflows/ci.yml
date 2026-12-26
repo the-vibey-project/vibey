@@ -1101,6 +1101,27 @@ jobs:
       - name: Smoke - the installer reports on Arch Linux
         run: sh scripts/installer_smoke.sh
 
+  # Rung 0 (#1603): the installer really installs, on a clean Arch container that boots
+  # systemd. The smoke above only reports; scripts/arch_install_proof.sh says what must hold.
+  arch-install:
+    name: Install on clean Arch Linux
+    needs: [plan, lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL with vibey and check it with vibey doctor
+        run: sh scripts/arch_install_proof.sh arch-evidence
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: arch-install-evidence
+          path: arch-evidence
+
   installer-smoke-macos:
     name: Installer smoke (macOS)
     needs: [plan, lint]
@@ -1457,6 +1478,7 @@ jobs:
       - chart
       - installer-smoke-arch
       - installer-smoke-macos
+      - arch-install
       - cluster-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 5
