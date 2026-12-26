@@ -38,6 +38,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -302,6 +303,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -460,6 +462,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_transport_selector_
 )
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
+    SysfsGpuProbeInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
@@ -977,6 +982,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SiemPortInterface, build=InMemorySiem),
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
+    FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1027,6 +1033,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
+    SysfsGpuProbeInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
