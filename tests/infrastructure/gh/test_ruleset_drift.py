@@ -12,6 +12,8 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
@@ -314,11 +316,14 @@ def test_a_repository_without_rulesets_says_so_and_passes(tmp_path, capsys):
     assert "disabled" in capsys.readouterr().out
 
 
-def test_the_cli_check_flag_runs_the_read_only_check(monkeypatch):
+def test_the_cli_check_flag_runs_the_read_only_check():
     seen = []
-    monkeypatch.setattr(RulesetDrift, "run", lambda self: seen.append("check") or 1)
-    monkeypatch.setattr(
-        Diff, "reconcile", lambda *a, **k: pytest.fail("--check must never reconcile anything")
+    services = CliServices(
+        ruleset_drift=StandIn.over(RulesetDrift, run=lambda: seen.append("check") or 1),
+        diff=StandIn.over(
+            Diff,
+            reconcile=lambda *a, **k: pytest.fail("--check must never reconcile anything"),
+        ),
     )
-    assert Cli.main(["rulesets", "--check"]) == 1
+    assert Cli.main(["rulesets", "--check"], services=services) == 1
     assert seen == ["check"]

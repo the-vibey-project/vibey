@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import vibey.infrastructure.gh.services.pr_automation as pa
+from tests.fakes.gh_git import ScriptedGitRunner
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.automation_state import AutomationState
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -697,7 +698,7 @@ def test_ready_draft_reports_github_failure(tmp_path):
         PrAutomation.ready_draft(12, "abc", cfg(tmp_path), forge=forge)
 
 
-def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
+def test_mirror_fork_success_and_failures(tmp_path):
     fork = pr(
         author={"login": "alice"},
         headRepositoryOwner={"login": "alice"},
@@ -715,13 +716,16 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
             close_change_request=(True, ""),
         )
 
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **kwargs: calls.append(args) or completed())
+    git = ScriptedGitRunner()
     forge = forge_for(fork)
-    result = PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge)
+    result = PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge, git=git)
     assert result["replacement_pr"] == 44
-    assert ["git", "fetch", "--quiet", url, "abc"] in calls
-    assert all(command[0] == "git" for command in calls)
+    root = cfg(tmp_path).root
+    refspec = PrAutomation.repair_refspec("vibey-gh/repair/pr-12-abc").replace("HEAD", "abc", 1)
+    assert git.calls == [
+        (["git", "fetch", "--quiet", url, "abc"], root),
+        (["git", "push", "origin", refspec], root),
+    ]
     body = (
         "Repository-owned repair continuation of #12 from @alice.\n\n"
         "Original head: `abc`. The original contributor retains attribution; this branch "
@@ -758,12 +762,13 @@ def test_mirror_fork_success_and_failures(monkeypatch, tmp_path):
         ("create", "could not open replacement pull request: no", (None, "no")),
     ):
 
-        def fail(args, failure=failure, **kwargs):
+        def fail(args, failure=failure):
             return completed(1, err="no") if failure in " ".join(args) else completed()
 
-        monkeypatch.setattr(subprocess, "run", fail)
         with pytest.raises(RuntimeError, match=message):
-            PrAutomation.mirror_fork(12, cfg(tmp_path), forge=forge_for(fork, created))
+            PrAutomation.mirror_fork(
+                12, cfg(tmp_path), forge=forge_for(fork, created), git=ScriptedGitRunner(fail)
+            )
 
 
 def test_mirror_fork_asks_the_forge_for_the_clone_url_first(tmp_path):
