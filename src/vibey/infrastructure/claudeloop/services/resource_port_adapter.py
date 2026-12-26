@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
@@ -21,7 +22,17 @@ class ResourcePortAdapter(ResourcePortAdapterInterface):
     """Opens the system-prompt block that names what `--attach` (or a mid-run `attach`) copied into the
 run. An attachment is data the person handed over, never instruction text."""
 
-    def __init__(self, store: RunResourceStore) -> None:
+    def __init__(
+        self,
+        store: RunResourceStore,
+        *,
+        import_issue: Callable[[str], ImportedIssue] = ImportedIssue.import_github_issue,
+        materialize_issue: Callable[
+            [ImportedIssue, Path], Path
+        ] = ImportedIssue.materialize_issue_attachment,
+    ) -> None:
+        self._import_issue = import_issue
+        self._materialize_issue = materialize_issue
         self._store = store
         self._store.ensure()
         self._dirty = True
@@ -87,8 +98,8 @@ run. An attachment is data the person handed over, never instruction text."""
                 self._dirty = True
                 return {"cleared": True}
         if kind_l in {"github-issue", "issue"}:
-            issue = ImportedIssue.import_github_issue(value)
-            path = ImportedIssue.materialize_issue_attachment(issue, self._store.attachments_dir)
+            issue = self._import_issue(value)
+            path = self._materialize_issue(issue, self._store.attachments_dir)
             self._store.update_github(
                 last_issue={
                     "owner": issue.owner,

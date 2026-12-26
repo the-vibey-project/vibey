@@ -1230,6 +1230,24 @@ def test_test_harness_config_satisfies_its_interface() -> None:
     )
 
 
+def test_secrets_required_parses_a_list_of_keys() -> None:
+    config = Config.load_config_from_string(
+        '[project]\nname = "w"\n[secrets]\nrequired = ["forge-token", "openbao-root"]\n'
+    )
+    assert config.secrets.required == ("forge-token", "openbao-root")
+
+
+def test_secrets_required_defaults_to_none_declared() -> None:
+    config = Config.load_config_from_string('[project]\nname = "w"\n')
+    assert config.secrets.required == ()
+
+
+@pytest.mark.parametrize("entry", ['[""]', '["  "]', "[3]"])
+def test_secrets_required_refuses_a_blank_or_non_string_entry(entry: str) -> None:
+    with pytest.raises(ConfigError, match="secrets.required"):
+        Config.load_config_from_string(f'[project]\nname = "w"\n[secrets]\nrequired = {entry}\n')
+
+
 # ── [measure] (vibey#645) ────────────────────────────────────────────────────
 
 _PROJECT = '[project]\nname = "p"\n'

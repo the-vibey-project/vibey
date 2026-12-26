@@ -12,7 +12,7 @@ from vibey.infrastructure.engine.repositories.interfaces.database_role_reconcile
     DatabaseRoleReconcilerInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_guard import LedgerGuard
-from vibey.infrastructure.engine.repositories.migrator import OwnedConnection
+from vibey.infrastructure.engine.repositories.ledger_guard_inspector import OwnedConnection
 from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 from vibey.infrastructure.engine.repositories.role_identifier import RoleIdentifier
 from vibey.infrastructure.engine.repositories.scram_verifier import ScramVerifier

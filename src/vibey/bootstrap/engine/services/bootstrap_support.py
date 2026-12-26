@@ -62,6 +62,7 @@ from vibey.application.engine.services.gate_answer_service import GateAnswerServ
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
 from vibey.application.engine.services.gate_timeout_sweep import GateTimeoutSweep
+from vibey.application.engine.services.information_probe import InformationProbe
 from vibey.application.engine.services.interfaces.acp_agent_interface import AcpAgentInterface
 from vibey.application.engine.services.interfaces.acp_bootstrap_interface import (
     AcpBootstrapInterface,
@@ -126,6 +127,7 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
 from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
@@ -908,6 +910,8 @@ limit, not a policy limit -- about 1.4 million years."""
             allow_list=allow_list,
             local_engines=local.enabled_engines,
             metrics=metrics,
+            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
             dispatch=BootstrapSupport._engine_dispatch(
                 resources, project, local.enabled_engines, adapters, allow_list
             ),
@@ -1464,9 +1468,20 @@ limit, not a policy limit -- about 1.4 million years."""
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
                 engine_health_service = EngineHealthService(engine_health_repo)
+                design_specs = FileDesignSpecRepository(projects)
                 conductor_preflight = ConductorPreflight(
                     health=engine_health_service,
                     feasibility=VibeyGhFeasibilityAdapter(),
+                    probes=(
+                        InformationProbe(
+                            projects=projects,
+                            specs=design_specs,
+                            secrets=selected.secrets,
+                            required_secrets=(
+                                resolved_config.secrets.required if resolved_config else ()
+                            ),
+                        ),
+                    ),
                 )
                 engine_selector = EngineSelector(
                     health_service=engine_health_service,
@@ -1513,7 +1528,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     gates=gates,
                     ledger=ledger,
                     design_ledger=store.design_ledger,
-                    design_specs=FileDesignSpecRepository(projects),
+                    design_specs=design_specs,
                     visual_inventories=FileVisualInventoryRepository(projects),
                     build_ledger=store.build_ledger,
                     review_ledger=store.review_ledger,

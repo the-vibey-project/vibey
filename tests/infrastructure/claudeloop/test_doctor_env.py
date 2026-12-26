@@ -7,70 +7,71 @@ import json
 import subprocess
 import urllib.error
 from pathlib import Path
-from unittest.mock import Mock, patch
+from typing import NoReturn
 
 import pytest
 
+from tests.fakes.claudeloop_doctor import ScriptedHostCommands
 from vibey.infrastructure.claudeloop.services.real_doctor_environment import RealDoctorEnvironment
+
+
+def _env(tmp_path: Path, host: ScriptedHostCommands) -> RealDoctorEnvironment:
+    """An environment with `tmp_path` as home and an SDK that bundles no CLI."""
+    return RealDoctorEnvironment(
+        sdk_package_dir=tmp_path / "no-sdk",
+        run=host.run,
+        which=host.which,
+        home=lambda: tmp_path,
+    )
+
+
+def _cannot_import() -> NoReturn:
+    raise ImportError("no module")
 
 
 def test_find_claude_cli_when_not_in_path() -> None:
     """find_claude_cli returns None when claude is not in PATH."""
-    env = RealDoctorEnvironment()
-    with patch("shutil.which", return_value=None):
-        assert env.find_claude_cli() is None
+    host = ScriptedHostCommands()
+    assert RealDoctorEnvironment(which=host.which).find_claude_cli() is None
+    assert host.lookups == ["claude"]
 
 
 def test_find_claude_cli_when_in_path() -> None:
     """find_claude_cli returns path when claude is in PATH."""
-    env = RealDoctorEnvironment()
-    with patch("shutil.which", return_value="/usr/local/bin/claude"):
-        assert env.find_claude_cli() == "/usr/local/bin/claude"
+    host = ScriptedHostCommands(installed="/usr/local/bin/claude")
+    assert RealDoctorEnvironment(which=host.which).find_claude_cli() == "/usr/local/bin/claude"
 
 
 def test_claude_cli_version_success() -> None:
     """claude_cli_version returns version string when command succeeds."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = "claude 1.2.3\n"
-    with patch("subprocess.run", return_value=mock_result):
-        version = env.claude_cli_version("/path/to/claude")
-        assert version == "claude 1.2.3"
+    host = ScriptedHostCommands("claude 1.2.3\n")
+    env = RealDoctorEnvironment(run=host.run)
+    assert env.claude_cli_version("/path/to/claude") == "claude 1.2.3"
+    assert host.runs == [["/path/to/claude", "--version"]]
 
 
 def test_claude_cli_version_non_zero_exit() -> None:
     """claude_cli_version returns None when command exits non-zero."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 1
-    mock_result.stdout = ""
-    with patch("subprocess.run", return_value=mock_result):
-        assert env.claude_cli_version("/path/to/claude") is None
+    env = RealDoctorEnvironment(run=ScriptedHostCommands(returncode=1).run)
+    assert env.claude_cli_version("/path/to/claude") is None
 
 
 def test_claude_cli_version_timeout() -> None:
     """claude_cli_version returns None on timeout."""
-    env = RealDoctorEnvironment()
-    with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("claude", 10)):
-        assert env.claude_cli_version("/path/to/claude") is None
+    host = ScriptedHostCommands(failure=subprocess.TimeoutExpired("claude", 10))
+    assert RealDoctorEnvironment(run=host.run).claude_cli_version("/path/to/claude") is None
 
 
 def test_claude_cli_version_oserror() -> None:
     """claude_cli_version returns None on OSError."""
-    env = RealDoctorEnvironment()
-    with patch("subprocess.run", side_effect=OSError("Command not found")):
-        assert env.claude_cli_version("/path/to/claude") is None
+    host = ScriptedHostCommands(failure=OSError("Command not found"))
+    assert RealDoctorEnvironment(run=host.run).claude_cli_version("/path/to/claude") is None
 
 
 def test_claude_cli_version_empty_output() -> None:
     """claude_cli_version returns None when output is empty."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = ""
-    with patch("subprocess.run", return_value=mock_result):
-        assert env.claude_cli_version("/path/to/claude") is None
+    env = RealDoctorEnvironment(run=ScriptedHostCommands().run)
+    assert env.claude_cli_version("/path/to/claude") is None
 
 
 def test_is_authenticated_via_api_key(monkeypatch) -> None:
@@ -87,181 +88,75 @@ def test_is_authenticated_via_auth_token(monkeypatch) -> None:
     assert env.is_authenticated() is True
 
 
-def test_is_authenticated_via_claude_auth_status(monkeypatch) -> None:
+def test_is_authenticated_via_claude_auth_status(tmp_path: Path, monkeypatch) -> None:
     """is_authenticated checks claude auth status when no env vars set."""
-    env = RealDoctorEnvironment()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = json.dumps({"loggedIn": True})
-
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        assert env.is_authenticated() is True
+    host = ScriptedHostCommands(json.dumps({"loggedIn": True}), installed="/usr/bin/claude")
+    assert _env(tmp_path, host).is_authenticated() is True
+    assert host.runs == [["/usr/bin/claude", "auth", "status"]]
 
 
 def test_is_authenticated_via_credentials_file(tmp_path: Path, monkeypatch) -> None:
     """is_authenticated checks .claude/.credentials.json as fallback."""
-    env = RealDoctorEnvironment()
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-
-    # Create fake credentials file
-    fake_home = tmp_path / "home"
-    fake_home.mkdir()
-    claude_dir = fake_home / ".claude"
-    claude_dir.mkdir()
-    creds_file = claude_dir / ".credentials.json"
-    creds_file.write_text("{}", encoding="utf-8")
-
-    with (
-        patch("pathlib.Path.home", return_value=fake_home),
-        patch.object(env, "find_claude_cli", return_value=None),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-    ):
-        assert env.is_authenticated() is True
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / ".credentials.json").write_text("{}", encoding="utf-8")
+    assert _env(tmp_path, ScriptedHostCommands()).is_authenticated() is True
 
 
-def test_is_authenticated_false_when_nothing_found(tmp_path: Path, monkeypatch) -> None:
-    """is_authenticated returns False when no auth method found."""
-    env = RealDoctorEnvironment()
+@pytest.mark.parametrize(
+    "host",
+    [
+        ScriptedHostCommands(),
+        ScriptedHostCommands(json.dumps({"loggedIn": False}), installed="/usr/bin/claude"),
+        ScriptedHostCommands("not json", installed="/usr/bin/claude"),
+    ],
+    ids=["nothing-found", "not-logged-in", "invalid-json"],
+)
+def test_is_authenticated_false(tmp_path: Path, monkeypatch, host: ScriptedHostCommands) -> None:
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-
-    fake_home = tmp_path / "home"
-    fake_home.mkdir()
-
-    with (
-        patch("pathlib.Path.home", return_value=fake_home),
-        patch.object(env, "find_claude_cli", return_value=None),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-    ):
-        assert env.is_authenticated() is False
+    assert _env(tmp_path, host).is_authenticated() is False
 
 
-def test_is_authenticated_claude_auth_not_logged_in(monkeypatch) -> None:
-    """is_authenticated handles claude auth status returning loggedIn: false."""
-    env = RealDoctorEnvironment()
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = json.dumps({"loggedIn": False})
-
-    fake_home = Path("/nonexistent")
-    with (
-        patch("pathlib.Path.home", return_value=fake_home),
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        assert env.is_authenticated() is False
-
-
-def test_is_authenticated_claude_auth_invalid_json(monkeypatch) -> None:
-    """is_authenticated handles invalid JSON from claude auth status."""
-    env = RealDoctorEnvironment()
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = "not json"
-
-    fake_home = Path("/nonexistent")
-    with (
-        patch("pathlib.Path.home", return_value=fake_home),
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        assert env.is_authenticated() is False
-
-
-def test_configured_mcp_servers_no_claude_cli() -> None:
+def test_configured_mcp_servers_no_claude_cli(tmp_path: Path) -> None:
     """configured_mcp_servers returns empty list when claude CLI not found."""
-    env = RealDoctorEnvironment()
-    with (
-        patch.object(env, "find_claude_cli", return_value=None),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-    ):
-        assert env.configured_mcp_servers() == []
+    assert _env(tmp_path, ScriptedHostCommands()).configured_mcp_servers() == []
 
 
-def test_configured_mcp_servers_command_fails() -> None:
-    """configured_mcp_servers returns empty list when mcp list fails."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 1
-
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        assert env.configured_mcp_servers() == []
-
-
-def test_configured_mcp_servers_timeout() -> None:
-    """configured_mcp_servers returns empty list on timeout."""
-    env = RealDoctorEnvironment()
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", side_effect=subprocess.TimeoutExpired("claude", 60)),
-    ):
-        assert env.configured_mcp_servers() == []
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        {"returncode": 1},
+        {"failure": subprocess.TimeoutExpired("claude", 60)},
+        {"failure": OSError("Command failed")},
+    ],
+    ids=["non-zero", "timeout", "oserror"],
+)
+def test_configured_mcp_servers_is_empty_when_the_listing_fails(
+    tmp_path: Path, outcome: dict[str, object]
+) -> None:
+    host = ScriptedHostCommands(installed="/usr/bin/claude", **outcome)  # type: ignore[arg-type]
+    assert _env(tmp_path, host).configured_mcp_servers() == []
+    assert host.runs == [["/usr/bin/claude", "mcp", "list"]]
 
 
-def test_configured_mcp_servers_oserror() -> None:
-    """configured_mcp_servers returns empty list on OSError."""
-    env = RealDoctorEnvironment()
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", side_effect=OSError("Command failed")),
-    ):
-        assert env.configured_mcp_servers() == []
-
-
-def test_configured_mcp_servers_success() -> None:
+def test_configured_mcp_servers_success(tmp_path: Path) -> None:
     """configured_mcp_servers parses server names from colon-delimited output."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = "server1: connected\nserver2: connected\nserver3: error\n"
-
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        servers = env.configured_mcp_servers()
-        assert "server1" in servers
-        assert "server2" in servers
-        assert "server3" in servers
+    host = ScriptedHostCommands(
+        "server1: connected\nserver2: connected\nserver3: error\n", installed="/usr/bin/claude"
+    )
+    assert _env(tmp_path, host).configured_mcp_servers() == ["server1", "server2", "server3"]
 
 
-def test_configured_mcp_servers_skips_blank_and_no_colon_lines() -> None:
+def test_configured_mcp_servers_skips_blank_and_no_colon_lines(tmp_path: Path) -> None:
     """configured_mcp_servers skips blank lines and lines without colons."""
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = "server1: ok\n\nno-colon-line\nserver2: ok\n"
-
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value=None),
-        patch("subprocess.run", return_value=mock_result),
-    ):
-        servers = env.configured_mcp_servers()
-        assert servers == ["server1", "server2"]
+    host = ScriptedHostCommands(
+        "server1: ok\n\nno-colon-line\nserver2: ok\n", installed="/usr/bin/claude"
+    )
+    assert _env(tmp_path, host).configured_mcp_servers() == ["server1", "server2"]
 
 
 def test_anthropic_sdk_version_returns_version() -> None:
@@ -282,31 +177,14 @@ def test_api_surface_method_count_returns_int() -> None:
 
 def test_anthropic_sdk_version_import_error() -> None:
     """anthropic_sdk_version returns None when anthropic module cannot be imported."""
-    import sys
-    from unittest.mock import patch
-
-    env = RealDoctorEnvironment()
-    # Mock the import to raise ImportError
-    with (
-        patch.dict(sys.modules, {"anthropic": None}),
-        patch("builtins.__import__", side_effect=ImportError("no module")),
-    ):
-        result = env.anthropic_sdk_version()
-        assert result is None
+    env = RealDoctorEnvironment(sdk_version=_cannot_import)
+    assert env.anthropic_sdk_version() is None
 
 
 def test_api_surface_method_count_import_error() -> None:
     """api_surface_method_count returns None when introspect module cannot be imported."""
-    import sys
-    from unittest.mock import patch
-
-    env = RealDoctorEnvironment()
-    # Mock sys.modules to make introspect unavailable
-    with patch.dict(
-        sys.modules, {"vibey.infrastructure.claudeloop.controllers.discovered_method": None}
-    ):
-        result = env.api_surface_method_count()
-        assert result is None
+    env = RealDoctorEnvironment(api_surface=_cannot_import)
+    assert env.api_surface_method_count() is None
 
 
 # --- bundled CLI fallback (issue #121, S1b) ---
@@ -316,24 +194,16 @@ def test_find_bundled_claude_cli_finds_the_sdk_copy(tmp_path: Path) -> None:
     bundled = tmp_path / "_bundled"
     bundled.mkdir()
     (bundled / "claude").write_text("#!/bin/sh\n")
-    env = RealDoctorEnvironment(sdk_package_dir=tmp_path)
-    with patch(
-        "vibey.infrastructure.claudeloop.services.real_doctor_environment.platform.system",
-        return_value="Linux",
-    ):
-        assert env.find_bundled_claude_cli() == str(bundled / "claude")
+    env = RealDoctorEnvironment(sdk_package_dir=tmp_path, system=lambda: "Linux")
+    assert env.find_bundled_claude_cli() == str(bundled / "claude")
 
 
 def test_find_bundled_claude_cli_uses_the_windows_name(tmp_path: Path) -> None:
     bundled = tmp_path / "_bundled"
     bundled.mkdir()
     (bundled / "claude.exe").write_text("MZ")
-    env = RealDoctorEnvironment(sdk_package_dir=tmp_path)
-    with patch(
-        "vibey.infrastructure.claudeloop.services.real_doctor_environment.platform.system",
-        return_value="Windows",
-    ):
-        assert env.find_bundled_claude_cli() == str(bundled / "claude.exe")
+    env = RealDoctorEnvironment(sdk_package_dir=tmp_path, system=lambda: "Windows")
+    assert env.find_bundled_claude_cli() == str(bundled / "claude.exe")
 
 
 def test_find_bundled_claude_cli_none_when_the_sdk_bundles_nothing(tmp_path: Path) -> None:
@@ -347,18 +217,21 @@ def test_default_sdk_dir_is_the_installed_claude_agent_sdk() -> None:
     assert env._sdk_package_dir == Path(claude_agent_sdk.__file__).parent
 
 
-def test_mcp_listing_falls_back_to_the_bundled_cli_when_claude_is_not_on_path() -> None:
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = "github: npx github-mcp - ✓ Connected\n"
-    with (
-        patch.object(env, "find_claude_cli", return_value=None),
-        patch.object(env, "find_bundled_claude_cli", return_value="/sdk/_bundled/claude"),
-        patch("subprocess.run", return_value=mock_result) as run,
-    ):
-        assert env.configured_mcp_servers() == ["github"]
-    assert run.call_args.args[0][0] == "/sdk/_bundled/claude"
+def _bundled(tmp_path: Path, host: ScriptedHostCommands) -> RealDoctorEnvironment:
+    """An environment whose SDK ships its own CLI under `tmp_path`."""
+    (tmp_path / "_bundled").mkdir()
+    (tmp_path / "_bundled" / "claude").write_text("#!/bin/sh\n")
+    return RealDoctorEnvironment(
+        sdk_package_dir=tmp_path, system=lambda: "Linux", run=host.run, which=host.which
+    )
+
+
+def test_mcp_listing_falls_back_to_the_bundled_cli_when_claude_is_not_on_path(
+    tmp_path: Path,
+) -> None:
+    host = ScriptedHostCommands("github: npx github-mcp - \u2713 Connected\n")
+    assert _bundled(tmp_path, host).configured_mcp_servers() == ["github"]
+    assert host.runs[0][0] == str(tmp_path / "_bundled" / "claude")
 
 
 # --- probe_backend ---
@@ -463,18 +336,10 @@ def test_probe_backend_timeout_is_unreachable() -> None:
     assert status.detail == "cannot reach http://h: TimeoutError"
 
 
-def test_mcp_listing_uses_the_bundled_cli_before_path_like_the_sdk() -> None:
-    env = RealDoctorEnvironment()
-    mock_result = Mock()
-    mock_result.returncode = 0
-    mock_result.stdout = ""
-    with (
-        patch.object(env, "find_claude_cli", return_value="/usr/local/bin/claude"),
-        patch.object(env, "find_bundled_claude_cli", return_value="/sdk/_bundled/claude"),
-        patch("subprocess.run", return_value=mock_result) as run,
-    ):
-        assert env.configured_mcp_servers() == []
-    assert run.call_args.args[0][0] == "/sdk/_bundled/claude"
+def test_mcp_listing_uses_the_bundled_cli_before_path_like_the_sdk(tmp_path: Path) -> None:
+    host = ScriptedHostCommands(installed="/usr/local/bin/claude")
+    assert _bundled(tmp_path, host).configured_mcp_servers() == []
+    assert host.runs[0][0] == str(tmp_path / "_bundled" / "claude")
 
 
 # --- probe_tool_calling ---

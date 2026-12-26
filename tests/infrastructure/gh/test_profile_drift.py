@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import vibey.cli.gh.services.cli as cli
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
@@ -283,7 +283,7 @@ def test_fail_check_is_a_key_that_defaults_to_advisory(tmp_path):
 
 def test_the_survey_is_made_only_when_asked_for(tmp_path):
     config = cfg(tmp_path)
-    assert Cli._settings_drift(config, surveyed=False) == ((), ())
+    assert Cli._settings_drift(config, surveyed=False, drift=ProfileDrift) == ((), ())
 
 
 @pytest.fixture()
@@ -308,51 +308,51 @@ def checkable(tmp_path, monkeypatch):
     return tmp_path
 
 
-def audited(monkeypatch, found, unsurveyed=()):
-    monkeypatch.setattr(cli, "ProfileDrift", lambda: FixedDrift(found, unsurveyed))
+def audited(found, unsurveyed=()) -> CliServices:
+    return CliServices(profile_drift=lambda: FixedDrift(found, unsurveyed))
 
 
-def test_check_ci_prints_the_drift_and_advises_by_default(checkable, monkeypatch, capsys):
-    audited(monkeypatch, ("has_wiki is True, declared False",))
-    assert Cli.main(["check", "--ci"]) == 0
+def test_check_ci_prints_the_drift_and_advises_by_default(checkable, capsys):
+    services = audited(("has_wiki is True, declared False",))
+    assert Cli.main(["check", "--ci"], services=services) == 0
     err = capsys.readouterr().err
     assert "settings drift: has_wiki is True, declared False" in err
     assert "advisory" in err
 
 
-def test_check_ci_fails_on_drift_once_the_adopter_asks_for_it(checkable, monkeypatch, capsys):
+def test_check_ci_fails_on_drift_once_the_adopter_asks_for_it(checkable, capsys):
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[repository_profile]\nfail_check = true\n")
-    audited(monkeypatch, ("has_wiki is True, declared False",))
-    assert Cli.main(["check", "--ci"]) == 1
+    services = audited(("has_wiki is True, declared False",))
+    assert Cli.main(["check", "--ci"], services=services) == 1
     err = capsys.readouterr().err
     assert "settings drift: has_wiki is True, declared False" in err
     assert "advisory" not in err
-    assert Cli.main(["check", "--ci", "--quiet"]) == 1
+    assert Cli.main(["check", "--ci", "--quiet"], services=services) == 1
 
 
-def test_check_ci_never_counts_an_unsurveyed_setting_as_drift(checkable, monkeypatch, capsys):
+def test_check_ci_never_counts_an_unsurveyed_setting_as_drift(checkable, capsys):
     config = checkable / ".vibey-gh.toml"
     config.write_text(config.read_text() + "[repository_profile]\nfail_check = true\n")
-    audited(monkeypatch, (), ("topics was withheld from this token",))
-    assert Cli.main(["check", "--ci"]) == 0
+    services = audited((), ("topics was withheld from this token",))
+    assert Cli.main(["check", "--ci"], services=services) == 0
     assert (
         "settings drift: not surveyed — topics was withheld from this token"
         in capsys.readouterr().err
     )
 
 
-def test_a_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, monkeypatch):
+def test_a_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable):
     def forbidden():
         raise AssertionError("a survey that cannot move the exit code was made")
 
-    monkeypatch.setattr(cli, "ProfileDrift", forbidden)
-    assert Cli.main(["check", "--ci", "--quiet"]) == 0
+    services = CliServices(profile_drift=forbidden)
+    assert Cli.main(["check", "--ci", "--quiet"], services=services) == 0
 
 
-def test_a_check_without_ci_makes_no_survey(checkable, monkeypatch):
+def test_a_check_without_ci_makes_no_survey(checkable):
     def forbidden():
         raise AssertionError("a pre-commit check made forge round trips")
 
-    monkeypatch.setattr(cli, "ProfileDrift", forbidden)
-    assert Cli.main(["check"]) == 0
+    services = CliServices(profile_drift=forbidden)
+    assert Cli.main(["check"], services=services) == 0
