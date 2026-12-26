@@ -113,6 +113,45 @@ interval_min_numbers = 2
 # A sentence ends at one of `.!?` followed by whitespace and an opening character.
 sentence_boundary = "(?<=[.!?])\\s+(?=[A-Z\"'(\\[*`])"
 
+# --- numbers-have-provenance (criteria §5: verifiability; #301: every number is produced by a
+# tracked script from tracked sources, or marked as an assumption)
+# The `## ` sections held to the rule. Widen the list to hold more of the paper to it.
+provenance_scope = ["## What the records measure"]
+# A paragraph that names one of these (a file, or anything under a directory ending in `/`)
+# has said what produces or records its numbers; the path must exist in the checkout.
+provenance_paths = [
+  "scripts/paper_evidence.py",
+  "scripts/paper_figures.py",
+  "scripts/minimum_specs.py",
+  "scripts/autonomy_scorecard.py",
+  "docs/plans/qwenstorm-3.0.0/tools/storm-evidence.py",
+  "docs/architecture/evidence/",
+  "docs/gh/sovereignty-stress-2026-08-30.md",
+  "docs/gh/qwenloop-storm-2026-09-20.json",
+  "docs/plans/qwenstorm-3.0.0/",
+  "docs/runbooks/expansion/evidence/",
+  "docs/runbooks/host-optimization.md",
+  ".vibey/delivery-estimates.jsonl",
+]
+# Otherwise the sentence says the number is assumed, or its paragraph says the source is
+# untracked (matched as whole words, ignoring case).
+assumption_markers = ["assumed", "an assumption"]
+untracked_markers = ["untracked", "never tracked", "not tracked"]
+# Digits that are names, not measurements. Each pattern is removed before a sentence is
+# searched for a number: link targets, code spans, issue and ADR ids, dates, versions,
+# sub-doctrine ids, one-digit math subscripts and figure, table and section numbers.
+number_exclusions = [
+  "\\]\\([^)]*\\)",
+  "`[^`]*`",
+  "#\\d+",
+  "\\bADR-\\d+",
+  "\\b\\d{4}-\\d{2}-\\d{2}\\b",
+  "\\bv?\\d+\\.\\d+\\.\\d+\\b",
+  "\\b\\d{1,2}\\.[a-z]\\b",
+  "_\\{?\\d\\}?",
+  "\\b(?:Fig\\.|Figure|Table|Section|Appendix)\\s*\\d+",
+]
+
 # --- recommended (criteria §4: ORCID; §7: credibility signals): reported, never failing
 orcid_key = "orcid"
 identifier_keys = ["doi", "identifiers"]
