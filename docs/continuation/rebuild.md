@@ -19,7 +19,7 @@ and proves the result passes its own gates, without publishing anything.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Reconstitute the project from any surviving copy if the forge, the runner or the operator is gone.
-- **Decision records:** 124, the newest 0126 — Proposals that park before any project exists.
+- **Decision records:** 126, the newest 0130 — Arch Linux and macOS are the default operating systems, and every change is proven on both.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

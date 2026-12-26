@@ -209,6 +209,8 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0122 — The ledger segment codec, chunk rule, content address and hash walk](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk/)
 - [0124 — Starvation, aging and fairness of the claim order](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order/)
 - [0126 — Proposals that park before any project exists](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0126-proposals-that-park-before-any-project-exists/)
+- [0129 — The default local model is chosen by measurement](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0129-the-default-model-is-chosen-by-measurement/)
+- [0130 — Arch Linux and macOS are the default operating systems](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0130-arch-linux-and-macos-are-the-default-operating-systems/)
 
 ## Governance
 
