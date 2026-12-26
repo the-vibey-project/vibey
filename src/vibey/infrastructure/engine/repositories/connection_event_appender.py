@@ -11,6 +11,7 @@ from vibey.infrastructure.engine.repositories.interfaces.connection_event_append
     ConnectionEventAppenderInterface,
 )
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
+from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
 
 
 class ConnectionEventAppender(ConnectionEventAppenderInterface):
@@ -34,9 +35,14 @@ class ConnectionEventAppender(ConnectionEventAppenderInterface):
         # in the column -- never over the pre-redaction payload the caller
         # built the draft from. A digest over unredacted content would be
         # useless for R6 range integrity once the stored payload differs.
+        # "What lands" is jsonb's rendering, not Python's: jsonb rewrites some
+        # numbers (vibey#1883), so both the digest and the stored text are taken
+        # from the form it will hand back.
         from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 
-        redacted_payload = CredentialRedactor.redact_payload(draft.payload)
+        redacted_payload = JsonbPayload.stored_form(
+            CredentialRedactor.redact_payload(draft.payload)
+        )
         digest = Ledger.digest_event(redacted_payload)
 
         seq = await conn.fetchval(
