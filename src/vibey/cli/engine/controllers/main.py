@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, cast
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import typer
 
@@ -123,6 +123,7 @@ from vibey.domain.engine.models.unknown_provider import UnknownProvider
 from vibey.domain.engine.models.vibey_error import VibeyError
 from vibey.domain.engine.models.visual_decision import VisualDecision
 from vibey.domain.engine.models.wrong_phase import WrongPhase
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
 from vibey.domain.engine.services.gate_auto_answer_policy import GateAutoAnswerPolicy
@@ -327,7 +328,12 @@ class Main(MainInterface):
 
     @staticmethod
     def _build_spend_recorder(
-        ledger: PostgresLedgerRepositoryInterface, project_id: UUID, cycle: int, phase: Phase
+        ledger: PostgresLedgerRepositoryInterface,
+        project_id: UUID,
+        cycle: int,
+        phase: Phase,
+        *,
+        engine_id: EngineId,
     ) -> ClaudeloopProcess.SpendRecorder:
         """Record a live run's spend where the budget brake can see it.
 
@@ -352,10 +358,10 @@ class Main(MainInterface):
                     cycle=cycle,
                     phase=phase,
                     kind=EventKind.BUDGET_SPENT,
-                    engine_id=EngineId.CLAUDELOOP,
+                    engine_id=engine_id,
                     job_id=None,
                     causation_id=None,
-                    correlation_id=uuid4(),
+                    correlation_id=DeliveryCorrelation().for_project(project_id).value,
                     provenance=Provenance.TRUSTED,
                     produced_at=datetime.now(UTC),
                     payload=payload,
@@ -934,7 +940,11 @@ kept under this name for the same reason as `_database_security_section`."""
                     max_turns=max_turns,
                     max_dollars=max_dollars,
                     spend_recorder=Main._build_spend_recorder(
-                        resources.ledger, project.project_id, project.cycle, project.phase
+                        resources.ledger,
+                        project.project_id,
+                        project.cycle,
+                        project.phase,
+                        engine_id=EngineId.CLAUDELOOP,
                     ),
                 )
                 design_provider = ClaudeLoopDesignProvider(
@@ -2943,7 +2953,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             max_turns=max_turns,
                             max_dollars=max_dollars,
                             spend_recorder=Main._build_spend_recorder(
-                                resources.ledger, project.project_id, project.cycle, project.phase
+                                resources.ledger,
+                                project.project_id,
+                                project.cycle,
+                                project.phase,
+                                engine_id=EngineId.CLAUDELOOP,
                             ),
                         )
                         design_provider = ClaudeLoopDesignProvider(
