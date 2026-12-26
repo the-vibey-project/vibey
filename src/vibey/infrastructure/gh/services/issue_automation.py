@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import subprocess
 from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any, cast
@@ -11,11 +10,13 @@ from typing import Any, cast
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.issue_automation_evaluation import IssueAutomationEvaluation
 from vibey.infrastructure.gh.models.issue_state import IssueState
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.issue_automation_interface import (
     IssueAutomationInterface,
 )
@@ -77,6 +78,9 @@ class IssueAutomation(IssueAutomationInterface):
     }
 
     DEFAULT_CONTEXT_BYTES = 100_000
+
+    # Every `gh` call below takes `gh`, and this is what it defaults to (#480).
+    _TRANSPORT = GhTransport()
 
     MAX_SLUG_LENGTH = 40
 
@@ -253,23 +257,27 @@ class IssueAutomation(IssueAutomationInterface):
         return result("solve", "issue is eligible for an autonomous solution", attempt=1)
 
     @staticmethod
-    def fetch_issue(number: int) -> dict[str, Any]:
+    def fetch_issue(number: int, *, gh: GhTransportInterface = _TRANSPORT) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            GithubState.gh_json(
-                "issue",
-                "view",
-                str(number),
-                "--repo",
-                GithubState.repository(),
-                "--json",
-                "number,title,body,state,author,labels,comments,createdAt,url",
+            gh.json(
+                [
+                    "issue",
+                    "view",
+                    str(number),
+                    "--repo",
+                    GithubState.repository(),
+                    "--json",
+                    "number,title,body,state,author,labels,comments,createdAt,url",
+                ]
             ),
         )
 
     @staticmethod
-    def evaluate_issue(number: int, cfg: GhConfig) -> IssueAutomationEvaluation:
-        issue = IssueAutomation.fetch_issue(number)
+    def evaluate_issue(
+        number: int, cfg: GhConfig, *, gh: GhTransportInterface = _TRANSPORT
+    ) -> IssueAutomationEvaluation:
+        issue = IssueAutomation.fetch_issue(number, gh=gh)
         return IssueAutomation.evaluate(
             issue, cfg, stored=IssueAutomation.parse_state(issue.get("comments") or [])
         )
@@ -373,21 +381,28 @@ class IssueAutomation(IssueAutomationInterface):
         )
 
     @staticmethod
-    def record(number: int, payload: dict[str, Any]) -> IssueState:
-        issue = IssueAutomation.fetch_issue(number)
+    def record(
+        number: int,
+        payload: dict[str, Any],
+        *,
+        gh: GhTransportInterface = _TRANSPORT,
+        forge: ForgeAdapterInterface | None = None,
+    ) -> IssueState:
+        issue = IssueAutomation.fetch_issue(number, gh=gh)
         state = IssueAutomation.updated_state(issue, payload)
         summary = str(payload.get("summary") or f"Recorded a solution attempt for #{number}.")
         if state.pull_request:
             summary = f"{summary}\n\nProposed solution: #{state.pull_request} on `{state.branch}`."
-        IssueAutomation.upsert_state(number, state, summary, list(issue.get("comments") or []))
+        IssueAutomation.upsert_state(
+            number, state, summary, list(issue.get("comments") or []), forge=forge
+        )
         return state
 
     @staticmethod
-    def ensure_labels() -> None:
+    def ensure_labels(*, gh: GhTransportInterface = _TRANSPORT) -> None:
         for name, (colour, description) in IssueAutomation.LABEL_DEFINITIONS.items():
-            subprocess.run(
+            gh.run(
                 [
-                    "gh",
                     "label",
                     "create",
                     name,
@@ -396,25 +411,27 @@ class IssueAutomation(IssueAutomationInterface):
                     "--description",
                     description,
                     "--force",
-                ],
-                capture_output=True,
-                check=False,
+                ]
             )
 
     @staticmethod
-    def eligible_issues(cfg: GhConfig, *, limit: int = 100) -> list[IssueAutomationEvaluation]:
+    def eligible_issues(
+        cfg: GhConfig, *, limit: int = 100, gh: GhTransportInterface = _TRANSPORT
+    ) -> list[IssueAutomationEvaluation]:
         """Every open issue a recovery sweep should dispatch, evaluated without mutation."""
-        issues = GithubState.gh_json(
-            "issue",
-            "list",
-            "--repo",
-            GithubState.repository(),
-            "--state",
-            "open",
-            "--limit",
-            str(limit),
-            "--json",
-            "number,title,body,state,author,labels,comments,createdAt,url",
+        issues = gh.json(
+            [
+                "issue",
+                "list",
+                "--repo",
+                GithubState.repository(),
+                "--state",
+                "open",
+                "--limit",
+                str(limit),
+                "--json",
+                "number,title,body,state,author,labels,comments,createdAt,url",
+            ]
         )
         decisions = []
         for issue in issues or []:

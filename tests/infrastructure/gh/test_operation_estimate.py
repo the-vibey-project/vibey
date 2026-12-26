@@ -4,18 +4,19 @@ unknown, the whole path judged, the duration from the shared estimator, cost unk
 
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 
 import pytest
 
 from tests.fakes.material_probe import ScriptedMaterialProbe
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.coordinate import Coordinate
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
 from vibey.infrastructure.gh.services.feasibility import Feasibility
-from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
 from vibey.infrastructure.gh.services.interfaces.material_probe_interface import (
     MaterialProbeInterface,
@@ -332,18 +333,22 @@ def test_a_time_that_was_never_recorded_is_said_to_be_so():
 
 @pytest.fixture
 def repo(monkeypatch, tmp_path):
-    """A repository of its own, the fit's samplers stubbed, and the default journal kept
-    inside the test."""
+    """A repository of its own, and the default journal kept inside the test."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text("")
     monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
-    monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
-    stub = _StubRunner(models)
-    for module in ("ollama_model_sampler", "fit_loop", "operation_estimator"):
-        monkeypatch.setattr(f"vibey.infrastructure.gh.services.{module}.OllamaModelSampler", stub)
-    return tmp_path, models
+    return tmp_path, models, _StubRunner(models)
+
+
+def _services(runner: _StubRunner) -> CliServices:
+    """The command over this machine stand-in and the stubbed model runner."""
+    return CliServices(
+        operation_estimator=functools.partial(
+            OperationEstimator, machine_sampler=Machines(), runner=runner
+        )
+    )
 
 
 class _StubRunner:
@@ -361,84 +366,99 @@ class _StubRunner:
 
 
 def test_the_command_reports_and_exits_unknown(repo, capsys):
-    assert Cli.main(["estimate", "--operation", "develop"]) == 3
+    runner = repo[2]
+    assert Cli.main(["estimate", "--operation", "develop"], services=_services(runner)) == 3
     out = capsys.readouterr().out
     assert "feasible: UNKNOWN" in out and "hardware     availability  1" in out
     assert "default-journal.jsonl" in out
 
 
 def test_the_command_speaks_json(repo, capsys):
-    assert Cli.main(["estimate", "--operation", "main", "--from", "main", "--json"]) == 3
+    runner = repo[2]
+    assert (
+        Cli.main(
+            ["estimate", "--operation", "main", "--from", "main", "--json"],
+            services=_services(runner),
+        )
+        == 3
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["stages"] == ["main"] and data["feasible"] == Feasibility.UNKNOWN
 
 
 def test_the_command_exits_one_on_a_measured_no(repo, capsys):
-    _, models = repo
+    _, models, runner = repo
     models.model = Model(name="llama:405b", size_gb=229.0, context_length=8192)
-    assert Cli.main(["estimate", "--operation", "install"]) == 1
+    assert Cli.main(["estimate", "--operation", "install"], services=_services(runner)) == 1
     assert "feasible: NO" in capsys.readouterr().out
 
 
 def test_the_command_exits_zero_only_on_yes(repo, capsys):
-    root, _ = repo
+    runner = repo[2]
+    root = repo[0]
     (root / ".vibey-gh.toml").write_text(
         '[estimate]\nstages = ["local-review"]\n'
         '[estimate.requirements.local-review]\n"hardware.availability" = 1\n'
     )
-    assert Cli.main(["estimate", "--operation", "local-review"]) == 0
+    assert Cli.main(["estimate", "--operation", "local-review"], services=_services(runner)) == 0
     assert "feasible: YES" in capsys.readouterr().out
 
 
 def test_an_unknown_stage_is_a_usage_error_naming_the_real_ones(repo, capsys):
-    assert Cli.main(["estimate", "--operation", "promote"]) == 2
+    runner = repo[2]
+    assert Cli.main(["estimate", "--operation", "promote"], services=_services(runner)) == 2
     err = capsys.readouterr().err
     assert "'promote' is not a stage" in err and "main-validation" in err
 
 
 def test_a_configuration_that_cannot_be_judged_is_a_usage_error(repo, capsys):
-    root, _ = repo
+    runner = repo[2]
+    root = repo[0]
     (root / ".vibey-gh.toml").write_text('[estimate]\nstages = ["canary"]\n')
-    assert Cli.main(["estimate", "--operation", "canary"]) == 2
+    assert Cli.main(["estimate", "--operation", "canary"], services=_services(runner)) == 2
     assert "'canary' has no requirement vector" in capsys.readouterr().err
 
 
 def test_the_model_and_runner_follow_the_local_lane_unless_told_otherwise(repo, monkeypatch):
-    root, models = repo
-    import vibey.infrastructure.gh.services.fit_loop as fit_loop
+    root, models, runner = repo
 
-    runner = fit_loop.OllamaModelSampler
     (root / ".vibey-gh.toml").write_text(
         '[pr_automation.fallback]\nmodel = "qwen3:14b"\nbase_url = "http://localhost:9999"\n'
     )
-    Cli.main(["estimate", "--operation", "install"])
+    Cli.main(["estimate", "--operation", "install"], services=_services(runner))
     assert models.asked[-1] == "qwen3:14b" and runner.urls[-1] == "http://localhost:9999"
 
     (root / ".vibey-gh.toml").write_text('[estimate]\nmodel = "gpt-oss:20b"\n')
-    Cli.main(["estimate", "--operation", "install"])
+    Cli.main(["estimate", "--operation", "install"], services=_services(runner))
     assert models.asked[-1] == "gpt-oss:20b"
 
-    Cli.main(["estimate", "--operation", "install", "--model", "m", "--base-url", "http://[::1]:1"])
+    Cli.main(
+        ["estimate", "--operation", "install", "--model", "m", "--base-url", "http://[::1]:1"],
+        services=_services(runner),
+    )
     assert models.asked[-1] == "m" and runner.urls[-1] == "http://[::1]:1"
 
 
 def test_a_remote_runner_is_read_only_when_the_command_is_online(repo, capsys):
-    root, models = repo
+    root, models, runner = repo
     remote = ["--base-url", "http://10.0.0.5:11434"]
-    Cli.main(["estimate", "--operation", "install", *remote])
+    Cli.main(["estimate", "--operation", "install", *remote], services=_services(runner))
     assert models.asked == []
     assert "estimate is offline" in capsys.readouterr().out
 
-    Cli.main(["estimate", "--operation", "install", *remote, "--online"])
+    Cli.main(
+        ["estimate", "--operation", "install", *remote, "--online"], services=_services(runner)
+    )
     assert len(models.asked) == 1
 
     (root / ".vibey-gh.toml").write_text("[estimate]\noffline = false\n")
-    Cli.main(["estimate", "--operation", "install", *remote])
+    Cli.main(["estimate", "--operation", "install", *remote], services=_services(runner))
     assert len(models.asked) == 2
 
 
 def test_the_journal_is_chosen_like_the_fits(repo, capsys):
-    root, _ = repo
+    runner = repo[2]
+    root = repo[0]
     journal = _write_journal(
         root / "mine.jsonl",
         {
@@ -449,10 +469,15 @@ def test_the_journal_is_chosen_like_the_fits(repo, capsys):
             "model": "gpt-oss:20b",
         },
     )
-    Cli.main(["estimate", "--operation", "install", "--journal", str(journal), "--json"])
+    Cli.main(
+        ["estimate", "--operation", "install", "--journal", str(journal), "--json"],
+        services=_services(runner),
+    )
     assert json.loads(capsys.readouterr().out)["duration"]["local_service_s"] == 42.0
 
-    Cli.main(["estimate", "--operation", "install", "--no-journal", "--json"])
+    Cli.main(
+        ["estimate", "--operation", "install", "--no-journal", "--json"], services=_services(runner)
+    )
     duration = json.loads(capsys.readouterr().out)["duration"]
     assert duration["journal"] is None and duration["local_service_s"] is None
 

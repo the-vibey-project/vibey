@@ -627,15 +627,20 @@ surfaces:
         limits:
           memory: 512Mi
 
-  # 13. Forge: Gitea
-  gitea:
+  # 13. Forge: Forgejo (sub-doctrine 8.b names Forgejo as the forge default).
+  # The rootful image: HTTP on 3000, OpenSSH on 22, everything under /data.
+  # Formerly surfaces.gitea; that key is now rejected at render time rather
+  # than silently ignored.
+  forgejo:
     enabled: true
     image:
-      repository: gitea/gitea
-      tag: latest
-      digest: "sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef"
-    adminUser: gitea_admin
-    adminPassword: gitea_password
+      repository: codeberg.org/forgejo/forgejo
+      tag: "16.0.5"
+      # The multi-arch index (amd64, arm64, arm/v6), read from the registry.
+      # Bump tag and digest together.
+      digest: "sha256:cf5f5ae6acf2ababca0ee3d255705b83a47f35b25e07fc931d694d60664053fe"
+    adminUser: forgejo_admin
+    adminPassword: forgejo_password
     storage:
       size: 10Gi
       storageClass: ""

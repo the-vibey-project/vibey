@@ -36,8 +36,8 @@ class OllamaModelSampler(OllamaModelSamplerInterface, ModelSamplerInterface):
 
     Where the runner is: `base_url`, else `VIBEY_OLLAMA_URL`, else `fallback_url` (see
     `resolve_base_url`). The transport is `curl`, as it always was here, so the sampler
-    adds no dependency (#135: the sampler reads what the machine already publishes); `run`
-    and `curl` are injectable so a test hands it exact responses without a socket.
+    adds no dependency (#135: the sampler reads what the machine already publishes); `run`,
+    `curl` and `which` are injectable so a test hands it exact responses without a socket.
     """
 
     def __init__(
@@ -49,11 +49,13 @@ class OllamaModelSampler(OllamaModelSamplerInterface, ModelSamplerInterface):
         timeout_s: int = FitSupport.DEFAULT_OLLAMA_TIMEOUT_S,
         run: Callable[..., str] | None = None,
         curl: str | None = None,
+        which: Callable[[str], str | None] | None = None,
     ) -> None:
         self.base_url = self.resolve_base_url(base_url, environ=environ, fallback=fallback_url)
         self._timeout_s = timeout_s
         self._run = run
         self._curl = curl
+        self._which = which
 
     @staticmethod
     def resolve_base_url(
@@ -95,7 +97,7 @@ class OllamaModelSampler(OllamaModelSamplerInterface, ModelSamplerInterface):
     def _request(self, path: str, body: dict[str, str] | None = None) -> object:
         """The runner's JSON answer at `path` — a POST when there is a `body` — or `None`
         when there is no `curl`, no answer, or no JSON in it."""
-        curl = self._curl or shutil.which("curl")
+        curl = self._curl or (self._which or shutil.which)("curl")
         if not curl:
             return None
         command = [curl, "-s", "-m", str(self._timeout_s)]

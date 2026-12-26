@@ -32,6 +32,9 @@ from vibey.infrastructure.gh.services.interfaces.action_interface import ActionI
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.review_contract_interface import (
+    ReviewContractInterface,
+)
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
 
 
@@ -117,8 +120,8 @@ class Action(ActionInterface):
         wanted = set(cfg.managed_workflows)
         return [p for p in every if p.name in wanted]
 
-    @staticmethod
-    def _release_assets(cfg: GhConfig) -> list[tuple[Path, str]]:
+    @classmethod
+    def _release_assets(cls, cfg: GhConfig) -> list[tuple[Path, str]]:
         """Theme files installed only with the release-surfaces workflow.
 
         Source checkouts use ``docs`` directly; wheels force-include the same bytes beside
@@ -127,13 +130,13 @@ class Action(ActionInterface):
         """
         if not any(path.name == "release-surfaces.yml" for path in Action._managed_workflows(cfg)):
             return []
-        if Action.PACKAGED_RELEASE_ASSETS.is_dir():
+        if cls.PACKAGED_RELEASE_ASSETS.is_dir():
             return [
-                (Action.PACKAGED_RELEASE_ASSETS / "vibey.css", "vibey.css"),
-                (Action.PACKAGED_RELEASE_ASSETS / "channel.js", "channel.js"),
-                (Action.PACKAGED_RELEASE_ASSETS / "math.js", "math.js"),
-                (Action.PACKAGED_RELEASE_ASSETS / "analytics.js", "analytics.js"),
-                (Action.PACKAGED_RELEASE_ASSETS / "consent.js", "consent.js"),
+                (cls.PACKAGED_RELEASE_ASSETS / "vibey.css", "vibey.css"),
+                (cls.PACKAGED_RELEASE_ASSETS / "channel.js", "channel.js"),
+                (cls.PACKAGED_RELEASE_ASSETS / "math.js", "math.js"),
+                (cls.PACKAGED_RELEASE_ASSETS / "analytics.js", "analytics.js"),
+                (cls.PACKAGED_RELEASE_ASSETS / "consent.js", "consent.js"),
             ]
         return [
             (Action.SOURCE_RELEASE_ASSETS / "stylesheets" / "vibey.css", "vibey.css"),
@@ -308,7 +311,11 @@ class Action(ActionInterface):
 
     @staticmethod
     def render_workflow(
-        source: Path, cfg: GhConfig, *, fallback_pin: FallbackPin | None = None
+        source: Path,
+        cfg: GhConfig,
+        *,
+        fallback_pin: FallbackPin | None = None,
+        contract: ReviewContractInterface | None = None,
     ) -> str:
         """`source` with this repository's values substituted in.
 
@@ -329,13 +336,13 @@ class Action(ActionInterface):
         wanted = wanted.replace(
             "__VIBEY_GH_REVIEW_SCHEMA__",
             json.dumps(
-                ReviewContract.review_contract().json_schema(), separators=(",", ":")
+                (contract or ReviewContract.review_contract()).json_schema(), separators=(",", ":")
             ).replace("'", r"\u0027"),
         )
         wanted = wanted.replace(
             "__VIBEY_GH_REVIEW_WIDER_SCHEMA__",
             json.dumps(
-                ReviewContract.review_contract().json_schema(
+                (contract or ReviewContract.review_contract()).json_schema(
                     [ReviewContract.REQUIRES_WIDER_CONTEXT]
                 ),
                 separators=(",", ":"),
