@@ -11,6 +11,12 @@ import logging
 import os
 from typing import Any
 
+from vibey.infrastructure.bootstrap.repositories.azure_secret_client_factory import (
+    AzureSecretClientFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.azure_secret_client_factory_interface import (
+    AzureSecretClientFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.repositories.interfaces.secrets_repository_interface import (
     SecretsRepositoryInterface,
 )
@@ -41,7 +47,12 @@ class SecretsRepository(SecretsRepositoryInterface):
 
     logger = logging.getLogger(__name__)
 
-    def __init__(self, vault_url: str | None = None) -> None:
+    def __init__(
+        self,
+        vault_url: str | None = None,
+        *,
+        client_factory: AzureSecretClientFactoryInterface | None = None,
+    ) -> None:
         """
         Initialize the secrets repository.
 
@@ -57,12 +68,8 @@ class SecretsRepository(SecretsRepositoryInterface):
         # Try to initialize Key Vault client
         if self.vault_url:
             try:
-                from azure.identity import DefaultAzureCredential
-                from azure.keyvault.secrets import SecretClient
-
-                self._secret_client = SecretClient(
-                    vault_url=self.vault_url, credential=DefaultAzureCredential()
-                )
+                factory = client_factory or AzureSecretClientFactory()
+                self._secret_client = factory.create(self.vault_url)
                 self._key_vault_available = True
                 SecretsRepository.logger.info(
                     "Azure Key Vault client initialized successfully",
