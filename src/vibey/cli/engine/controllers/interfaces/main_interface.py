@@ -36,6 +36,9 @@ class MainInterface(Protocol):
         skills_context_budget: int = ...,
         design_default_scope: str | None = ...,
         accept_spec_json: Path | None = ...,
+        source_url: str | None = ...,
+        source_kind: str | None = ...,
+        offer: str | None = ...,
         ignore_sabbath: Any = ...,
         as_json: bool = ...,
     ) -> None:
