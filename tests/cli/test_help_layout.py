@@ -51,6 +51,14 @@ def test_every_command_the_root_app_registers_has_a_place_in_the_list() -> None:
     assert HelpLayout().unplaced(Main.app) == []
 
 
+def test_a_hidden_command_or_group_needs_no_place() -> None:
+    app = typer.Typer()
+    app.command("secret", hidden=True)(lambda: None)
+    app.add_typer(typer.Typer(name="inner"), name="inner", hidden=True)
+    app.command("shown")(lambda: None)
+    assert HelpLayout().unplaced(app) == ["shown"]
+
+
 def test_no_entry_names_a_command_that_is_not_registered() -> None:
     placed = {entry.name for panel in HelpLayout.PANELS for entry in panel.entries}
     assert placed - _registered() == set()

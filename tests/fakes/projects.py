@@ -17,6 +17,7 @@ from vibey.application.engine.services.interfaces.notification_sink_interface im
 from vibey.domain.engine.models.checkout_held import CheckoutHeld
 from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.phase_transitioned_draft_builder import (
     PhaseTransitionedDraftBuilder,
 )
@@ -83,7 +84,11 @@ class InMemoryProjectRepository:
 
     async def get_latest(self) -> ProjectRecord | None:
         self.calls.append("get_latest")
-        return next(iter(self._newest_first()), None)
+        prefix = FleetLedgerProject.REPO_PATH_PREFIX
+        return next(
+            (row for row in self._newest_first() if not str(row.repo_path).startswith(prefix)),
+            None,
+        )
 
     async def list_all(self) -> tuple[ProjectRecord, ...]:
         self.calls.append("list_all")

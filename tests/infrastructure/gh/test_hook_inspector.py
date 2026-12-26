@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.hook_inspector import HookInspector
@@ -64,10 +66,7 @@ def test_a_directory_that_is_not_a_clone_has_nothing_to_say(tmp_path: Path) -> N
 def test_git_missing_from_the_machine_says_nothing_rather_than_raising(
     clone: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(*_args: object, **_kwargs: object) -> None:
-        raise FileNotFoundError("git")
-
-    monkeypatch.setattr(subprocess, "run", refuse)
+    monkeypatch.setenv("PATH", "")  # no `git` anywhere
     assert HookInspector().common_dir(GhConfig(root=clone)) is None
 
 
@@ -107,17 +106,12 @@ def test_someone_elses_hook_in_the_slot_is_reported_as_not_the_frameworks(clone:
     )
 
 
-def test_a_hook_that_cannot_be_read_is_not_taken_for_the_frameworks(
-    clone: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_hook_that_cannot_be_read_is_not_taken_for_the_frameworks(clone: Path) -> None:
     common = HookInspector().common_dir(GhConfig(root=clone))
     assert common is not None
     write_hook(common, "pre-commit", HookInspector.MARKER)
 
-    def unreadable(self: Path, *_args: object, **_kwargs: object) -> str:
-        raise OSError("denied")
-
-    monkeypatch.setattr(Path, "read_text", unreadable)
+    (common / "hooks" / "pre-commit").chmod(0)
     assert HookInspector().stages(GhConfig(root=clone))["pre-commit"] == "foreign"
 
 
@@ -166,10 +160,9 @@ class _Stop(Exception):
 
 @pytest.mark.parametrize("flags, frameworks", [([], True), (["--quiet"], False)])
 def test_the_pre_push_mode_of_check_does_not_ask_about_the_frameworks_hooks(
-    monkeypatch: pytest.MonkeyPatch, flags: list[str], frameworks: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str], frameworks: bool
 ) -> None:
     from vibey.cli.gh.services.cli import Cli
-    from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
     seen: list[bool] = []
 
@@ -177,10 +170,9 @@ def test_the_pre_push_mode_of_check_does_not_ask_about_the_frameworks_hooks(
         seen.append(bool(kwargs["frameworks"]))
         raise _Stop
 
-    monkeypatch.setattr(Action, "installed", spy)
-    monkeypatch.setattr(
-        InfrastructureGhConfig, "load_config", lambda *a, **k: GhConfig(root=Path.cwd())
-    )
+    services = CliServices(action=StandIn.over(Action, installed=spy))
+    (tmp_path / ".vibey-gh.toml").write_text("")
+    monkeypatch.chdir(tmp_path)
     with pytest.raises(_Stop):
-        Cli.main(["check", *flags])
+        Cli.main(["check", *flags], services=services)
     assert seen == [frameworks]

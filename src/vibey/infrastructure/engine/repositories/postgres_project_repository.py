@@ -16,6 +16,7 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.interfaces.postgres_project_repository_interface import (
     PostgresProjectRepositoryInterface,
 )
@@ -119,10 +120,14 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         project share a checkout the live one is always the newer -- a checkout is only
         free to take once every project before it there was abandoned -- so of the two it
         is the live one this returns.
+
+        The fleet ledger project is never the answer (#646): it holds measurements, not work.
         """
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM project ORDER BY created_at DESC, id DESC LIMIT 1"
+                "SELECT * FROM project WHERE repo_path NOT LIKE $1 "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                f"{FleetLedgerProject.REPO_PATH_PREFIX}%",
             )
             return self._rows.to_record(row) if row is not None else None
 
