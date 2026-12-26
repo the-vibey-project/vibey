@@ -59,21 +59,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/codexloop/test_asyncio.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/codexloop/test_ops_commands.py": {
-    "setattr": 24,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/codexloop/test_wind_down_cmd.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/gh/test_surfaces.py": {
     "setattr": 5,
     "patch": 0,
@@ -682,11 +667,6 @@
   "tests/infrastructure/codexloop/test_handoff_marker.py": {
     "setattr": 0,
     "patch": 2,
-    "mock": 0
-  },
-  "tests/infrastructure/codexloop/test_lock.py": {
-    "setattr": 4,
-    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/codexloop/test_logging_redact.py": {
@@ -1371,11 +1351,6 @@
   },
   "tests/support/plugins/qwenloop.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/system/codexloop/test_bootstrap.py": {
-    "setattr": 13,
     "patch": 0,
     "mock": 0
   },

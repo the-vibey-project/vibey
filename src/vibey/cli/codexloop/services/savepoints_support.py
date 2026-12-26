@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.savepoints_support_interface import (
     SavepointsSupportInterface,
 )
@@ -15,11 +15,13 @@ class SavepointsSupport(SavepointsSupportInterface):
 
     @staticmethod
     def savepoints(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id", help="Target run id."),
     ) -> None:
         """List numbered git save points."""
+        composition = CodexloopComposition.current(ctx)
         try:
-            points = Bootstrap.list_savepoints(run_id=run_id)
+            points = composition.list_savepoints(run_id=run_id)
         except ConfigurationError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(2) from exc

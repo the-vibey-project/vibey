@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import json
-import time
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
+from vibey.cli.codexloop.services.interfaces.codexloop_composition_interface import (
+    CodexloopCompositionInterface,
+)
 from vibey.cli.codexloop.services.interfaces.watch_support_interface import WatchSupportInterface
 
 
@@ -15,6 +17,7 @@ class WatchSupport(WatchSupportInterface):
 
     @staticmethod
     def watch(
+        ctx: typer.Context,
         run_id: str | None = typer.Argument(None, help="Run id. Defaults to the latest run."),
         replay: bool = typer.Option(
             False,
@@ -35,31 +38,34 @@ class WatchSupport(WatchSupportInterface):
         ),
     ) -> None:
         """Show a snapshot of persisted run state."""
+        composition = CodexloopComposition.current(ctx)
         if replay:
-            Bootstrap.run_stream_ui_for_events(Bootstrap.events_path_for_run(run_id))
+            composition.run_stream_ui_for_events(composition.events_path_for_run(run_id))
             return
         if follow:
-            WatchSupport._follow(run_id, interval=interval)
+            WatchSupport._follow(run_id, interval=interval, composition=composition)
             return
-        state = Bootstrap.read_run_state(run_id)
+        state = composition.read_run_state(run_id)
         if not state:
             typer.echo("no run state")
             raise typer.Exit(1)
         typer.echo(json.dumps(state, indent=2, default=str))
 
     @staticmethod
-    def _follow(run_id: str | None, *, interval: float) -> None:
+    def _follow(
+        run_id: str | None, *, interval: float, composition: CodexloopCompositionInterface
+    ) -> None:
         last: dict[str, object] | None = None
         saw_state = False
         while True:
-            state = Bootstrap.read_run_state(run_id)
+            state = composition.read_run_state(run_id)
             if state and state != last:
                 typer.echo(json.dumps(state, indent=2, default=str))
                 last = state
                 saw_state = True
-            if saw_state and not Bootstrap.run_is_live(run_id):
+            if saw_state and not composition.run_is_live(run_id):
                 return
             if not saw_state and not state:
                 typer.echo("no run state")
                 raise typer.Exit(1)
-            time.sleep(interval)
+            composition.sleep(interval)

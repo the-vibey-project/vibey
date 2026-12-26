@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class SandboxCmdInterface(Protocol):
     @staticmethod
-    def sandbox_cmd(sandbox: str = ..., run_id: str | None = ...) -> None:
+    def sandbox_cmd(ctx: Any, sandbox: str = ..., run_id: str | None = ...) -> None:
         """Queue a sandbox-mode change for the next control boundary."""
         ...

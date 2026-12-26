@@ -11,12 +11,23 @@ from vibey.application.runners.services.interfaces.logger_interface import Logge
 from vibey.infrastructure.codexloop.services.interfaces.advisory_file_lock_interface import (
     AdvisoryFileLockInterface,
 )
+from vibey.infrastructure.codexloop.services.interfaces.process_os_interface import (
+    ProcessOsInterface,
+)
+from vibey.infrastructure.codexloop.services.process_os import ProcessOs
 
 
 class AdvisoryFileLock(AdvisoryFileLockInterface):
     _LOG = logging.getLogger(__name__)
 
-    def __init__(self, directory: Path, *, logger: LoggerInterface | None = None) -> None:
+    def __init__(
+        self,
+        directory: Path,
+        *,
+        logger: LoggerInterface | None = None,
+        process_os: ProcessOsInterface | None = None,
+    ) -> None:
+        self._os = process_os or ProcessOs()
         self._directory = directory
         self._directory.mkdir(parents=True, exist_ok=True)
         self._logger = logger
@@ -28,12 +39,12 @@ class AdvisoryFileLock(AdvisoryFileLockInterface):
         path = self._path(thread_id)
         if path.is_file():
             pid = AdvisoryFileLock._read_pid(path)
-            if pid is None or AdvisoryFileLock._pid_alive(pid):
+            if pid is None or self._pid_alive(pid):
                 # Empty/unreadable/unparseable lockfile, or live/unknown pid: held.
                 return False
             self._log_stale(thread_id, pid, "process is dead")
             path.unlink(missing_ok=True)
-        return AdvisoryFileLock._publish_lock(path)
+        return self._publish_lock(path)
 
     def release(self, thread_id: str) -> None:
         self._path(thread_id).unlink(missing_ok=True)
@@ -54,13 +65,12 @@ class AdvisoryFileLock(AdvisoryFileLockInterface):
             reason,
         )
 
-    @staticmethod
-    def _publish_lock(path: Path) -> bool:
+    def _publish_lock(self, path: Path) -> bool:
         """Atomically publish a non-empty lockfile (write pid, then link into place)."""
         tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
         try:
             tmp.write_text(f"{os.getpid()}\n", encoding="utf-8")
-            os.link(str(tmp), str(path))
+            self._os.link(str(tmp), str(path))
         except FileExistsError:
             return False
         except OSError:
@@ -76,12 +86,11 @@ class AdvisoryFileLock(AdvisoryFileLockInterface):
         except (OSError, ValueError):
             return None
 
-    @staticmethod
-    def _pid_alive(pid: int) -> bool:
+    def _pid_alive(self, pid: int) -> bool:
         if pid <= 0:
             return False
         try:
-            os.kill(pid, 0)
+            self._os.kill(pid, 0)
         except ProcessLookupError:
             return False
         except PermissionError:

@@ -10,14 +10,16 @@ import pytest
 from typer.testing import CliRunner
 
 from vibey.cli.codexloop.controllers.app_support import AppSupport
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.domain.codexloop.models.configuration_error import ConfigurationError
 from vibey.infrastructure.codexloop.services.run_directory import RunDirectory
 
 _RUNNER = CliRunner()
 
 
-def _invoke(*args: str) -> object:
-    return _RUNNER.invoke(AppSupport.app, list(args))
+def _invoke(*args: str, **seams: object) -> object:
+    obj = CodexloopComposition(**seams) if seams else None  # type: ignore[arg-type]
+    return _RUNNER.invoke(AppSupport.app, list(args), obj=obj)
 
 
 def _seed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunDirectory:
@@ -48,29 +50,23 @@ def test_wind_down_with_explicit_reason(tmp_path: Path, monkeypatch: pytest.Monk
     assert payload == {"kind": "wind_down", "reason": "capacity exhausted"}
 
 
-def test_wind_down_configuration_error_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wind_down_configuration_error_exits_2() -> None:
     """ConfigurationError from enqueue raises typer.Exit(2)."""
 
     def boom(*_a: object, **_k: object) -> object:
         raise ConfigurationError("no run directory")
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control", boom
-    )
-    result = _invoke("wind-down")
+    result = _invoke("wind-down", enqueue_run_control=boom)
     assert result.exit_code == 2
     assert "no run directory" in result.output
 
 
-def test_wind_down_value_error_exits_2(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wind_down_value_error_exits_2() -> None:
     """ValueError from enqueue raises typer.Exit(2)."""
 
     def boom(*_a: object, **_k: object) -> object:
         raise ValueError("invalid run_id format")
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control", boom
-    )
-    result = _invoke("wind-down", "--run-id", "bad-id")
+    result = _invoke("wind-down", "--run-id", "bad-id", enqueue_run_control=boom)
     assert result.exit_code == 2
     assert "invalid run_id format" in result.output

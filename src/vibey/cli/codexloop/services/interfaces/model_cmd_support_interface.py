@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class ModelCmdSupportInterface(Protocol):
     @staticmethod
-    def model_cmd(model: str = ..., run_id: str | None = ...) -> None:
+    def model_cmd(ctx: Any, model: str = ..., run_id: str | None = ...) -> None:
         """Queue a model change for the next control boundary."""
         ...
