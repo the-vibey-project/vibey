@@ -265,6 +265,82 @@ class LocalStack(LocalStackInterface):
                 default=False,
                 requires=("docker",),
             ),
+            DependencySpec(
+                key="vscode",
+                title="VS Code (Code - OSS)",
+                group="editor",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(PackageSpec(PackageSource.PACMAN, ("code",), ("code",))),
+                macos=HostRecipe(PackageSpec(PackageSource.BREW_CASK, ("vscodium",), ("codium",))),
+                note="opt-in. VS Code's open-source build, Code - OSS: the sovereign editor (8.b).",
+            ),
+            DependencySpec(
+                key="vscode-paid",
+                title="VS Code (Microsoft)",
+                group="paid-editor",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(PackageSource.AUR, ("visual-studio-code-bin",), ("code",))
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_CASK, ("visual-studio-code",), ("code",))
+                ),
+                note="opt-in and declared: Microsoft's build, the default IDE for paid loops "
+                "(8.b). On Arch it replaces Code - OSS.",
+            ),
+            DependencySpec(
+                key="claude",
+                title="Claude Code CLI",
+                group="paid-engine",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(PackageSpec(PackageSource.AUR, ("claude-code",), ("claude",))),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_CASK, ("claude-code",), ("claude",))
+                ),
+                note="opt-in: paid engines are declared-only (8.b); installing the CLI does "
+                "not enable the engine",
+            ),
+            DependencySpec(
+                key="codex",
+                title="Codex CLI",
+                group="paid-engine",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(PackageSpec(PackageSource.AUR, ("openai-codex-bin",), ("codex",))),
+                macos=HostRecipe(PackageSpec(PackageSource.BREW_CASK, ("codex",), ("codex",))),
+                note="opt-in: paid engines are declared-only (8.b); installing the CLI does "
+                "not enable the engine",
+            ),
+            DependencySpec(
+                key="openstack-cli",
+                title="OpenStack CLI with the Heat plugin",
+                group="cloud",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(
+                        PackageSource.PACMAN, ("python-openstackclient", "python-heatclient"), ()
+                    )
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_FORMULA, ("openstackclient",), ("openstack",))
+                ),
+                note=(
+                    "opt-in: `vibey worker --cloud cli` drives `openstack stack` for "
+                    '[deploy].target = "openstack" (8.b), '
+                    "and `openstack stack` needs the Heat plugin beside the base client. "
+                    "Read 2026-12-26 (archlinux.org, formulae.brew.sh): "
+                    "Arch extra/python-openstackclient 10.8.0-1 (ships /usr/bin/openstack) "
+                    "and extra/python-heatclient 5.3.0-1, both official; "
+                    "Homebrew formula openstackclient 10.8.0 bundles python-heatclient "
+                    "and its test runs `openstack stack list`. "
+                    "Arch declares no binary: an `openstack` on PATH does not prove "
+                    "the Heat plugin is installed."
+                ),
+            ),
         )
 
     @classmethod
