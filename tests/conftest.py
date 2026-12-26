@@ -37,6 +37,7 @@ from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.support.git_environment import InheritedGitEnvironment
+from tests.support.isolation import OutsideServiceGuard
 from tests.support.shard_selection import ShardSelection
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
@@ -324,6 +325,9 @@ class XdistWorkerBudget:
             await connection.close()
 
 
+OUTSIDE_SERVICE_GUARD = OutsideServiceGuard.from_pyproject()
+
+
 def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
     """`-n auto`: one worker per core (xdist's own count), bounded by what the database server
     can connect (`XdistWorkerBudget`, above). Replaces the flat `--maxprocesses=8` addopts cap."""
@@ -340,6 +344,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    OUTSIDE_SERVICE_GUARD.install()
     config.addinivalue_line(
         "markers",
         "real_acp_user_config: runs the real BootstrapSupport.acp_user_config, not the hermetic one",
@@ -395,6 +400,18 @@ class _WeekdayIndependentSabbath:
 
     def location_resolved(self) -> bool:
         return True
+
+
+@pytest.fixture(autouse=True)
+def _outside_service_guard(request: pytest.FixtureRequest) -> Iterator[None]:
+    """A test without the `integration` or `paid` marker may not reach an outside service
+    (#402): the attempt itself fails, naming the test and the target."""
+    node = request.node
+    if node.get_closest_marker("integration") or node.get_closest_marker("paid"):
+        yield
+        return
+    with OUTSIDE_SERVICE_GUARD.armed(node.nodeid):
+        yield
 
 
 @pytest.fixture(autouse=True)

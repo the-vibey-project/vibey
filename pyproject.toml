@@ -439,6 +439,16 @@ name = "scripts"
 paths = ["scripts"]
 mypy_path = ""
 
+# What a test without the `integration` or `paid` marker may not reach (#402,
+# tests/support/isolation.py). The loop binaries of this repository are not listed.
+[tool.vibey.test_isolation]
+forbidden_executables = [
+    "docker", "podman", "psql", "pg_ctl", "pg_ctlcluster", "initdb", "postgres",
+    "ollama", "llama-server", "vllm", "claude", "codex", "cursor-agent", "gemini", "agy",
+    "az", "kubectl", "helm", "minikube", "rabbitmqctl", "redis-server",
+]
+forbidden_unix_socket_names = [".s.PGSQL."]
+
 # The one tree's declared shape (ADR-0115, ADR-0118, ADR-0119). `scripts/source_shape.py` and
 # `tests/meta/test_source_shape.py` read it; a new layer, context or folder is a change to this
 # table and to nothing else. `shell_folders` hold classes with no behaviour (ADR-0117); the other
