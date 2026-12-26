@@ -235,6 +235,8 @@ summary with its assumptions beside it."""
             EventKind.ENGINE_FAILED_OVER,
             EventKind.ENGINE_PROBED,
             EventKind.ENGINE_HANDED_BACK,
+            # Names the operator's engines and their measured outcomes.
+            EventKind.WEIGHTS_DERIVED,
             # Hybrid dispatch names the operator's engines, their slots and the paid cap.
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,

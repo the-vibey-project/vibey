@@ -786,6 +786,21 @@ Copied by `vibey new` with the other dispatch keys, and read by the worker under
 |---|---|---|---|
 | *engine id* | integer ≥ 1 | `1` for a local engine, `2` for a paid one | The engine's concurrent slots under `hybrid`: how many leased BUILD jobs it may hold at once. Keys must be known engines. One is what a default Ollama serves; declare more where the host measured it can carry them (sub-doctrine 8.j). |
 
+### `[engines.evidence]` { #enginesevidence }
+
+The limits within which measured evidence may move rotation weights (sub-doctrine 8.g).
+It is validated now and nothing reads the measurements yet. Each key has an environment
+override, `VIBEY_ENGINES_EVIDENCE_<KEY>`, which beats the file.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Whether evidence may move weights. |
+| `floor` | number above 0, at most 1 | `0.5` | The smallest factor. |
+| `ceiling` | number at least 1 | `1.5` | The largest factor. |
+| `min_samples` | integer ≥ 1 | `20` | Fewer measured runs than this leave the factor at 1. |
+| `success_share` | number 0–1 | `0.5` | How much of the factor is success rate; the rest is latency. |
+| `window` | integer 1–1000 | `50` | The most recent measured runs per engine that are read. |
+
 ### Hybrid engine dispatch { #engine-dispatch }
 
 Sub-doctrine 8.a makes the local tier the preference, and under `singleton` that is all

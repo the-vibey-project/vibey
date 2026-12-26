@@ -182,3 +182,6 @@ class EventKind(StrEnum):
     # latencies (8.g, `domain/lane_capacity.py`). Trusted only. It opens, closes and spends
     # nothing.
     LANE_CAPACITY_CHANGED = "LaneCapacityChanged"
+    # Evidence factors derived for rotation (8.g). Trusted only. It opens, closes and spends
+    # nothing.
+    WEIGHTS_DERIVED = "WeightsDerived"

@@ -727,3 +727,31 @@ def test_an_empty_surfaces_variable_is_unset() -> None:
     ConfigLoader.apply_env_overrides(data, {"VIBEY_SURFACES_TRANSPORT": "  "})
 
     assert data == {"surfaces": {"transport": "direct"}}
+
+
+def test_engines_evidence_environment_overrides(tmp_path: Path) -> None:
+    path = tmp_path / "vibey.toml"
+    path.write_text(
+        '[project]\nname = "x"\n\n[engines.evidence]\nwindow = 50\nfloor = 0.6\nceiling = 1.6\n'
+    )
+
+    evidence = ConfigLoader.load_config_from_path(
+        path,
+        {
+            "VIBEY_ENGINES_EVIDENCE_ENABLED": "off",
+            "VIBEY_ENGINES_EVIDENCE_FLOOR": "0.9",
+            "VIBEY_ENGINES_EVIDENCE_MIN_SAMPLES": "3",
+            "VIBEY_ENGINES_EVIDENCE_SUCCESS_SHARE": "0.25",
+            "VIBEY_ENGINES_EVIDENCE_WINDOW": "10",
+        },
+    ).engines.evidence
+
+    assert evidence.enabled is False
+    assert evidence.window == 10
+    assert (evidence.floor, evidence.ceiling) == (0.9, 1.6)
+    assert (evidence.min_samples, evidence.success_share) == (3, 0.25)
+
+
+def test_a_malformed_evidence_number_names_its_variable() -> None:
+    with pytest.raises(ValueError, match="VIBEY_ENGINES_EVIDENCE_CEILING must be a number"):
+        ConfigLoader.load_config_from_environment({"VIBEY_ENGINES_EVIDENCE_CEILING": "high"})

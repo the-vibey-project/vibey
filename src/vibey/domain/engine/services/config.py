@@ -349,6 +349,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
     def _parse_engines(data: dict[str, Any], features: FeaturesConfig) -> EnginesConfig:
         from vibey.domain.engine.models.claudeloop_local_config import ClaudeloopLocalConfig
         from vibey.domain.engine.models.engines_config import EnginesConfig
+        from vibey.domain.engine.models.evidence_config import EvidenceConfig
 
         table = Config._optional(data, "engines", "engines", dict, {})
         # A local engine that is on by default stays in the pool unless its own switch is
@@ -374,6 +375,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             if engine not in Config.KNOWN_ENGINES:
                 raise ConfigError("engines.weights", Config._unknown_engine(engine))
         local = Config._optional(table, "claudeloop_local", "engines.claudeloop_local", dict, {})
+        evidence = Config._optional(table, "evidence", "engines.evidence", dict, {})
         invocation = Config._optional(table, "invocation", "engines.invocation", str, "subprocess")
         if invocation not in Config.ENGINE_INVOCATIONS:
             raise ConfigError(
@@ -385,6 +387,7 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
             weights=dict(weights),
             claudeloop_local=ClaudeloopLocalConfig.from_table(local, "engines.claudeloop_local"),
             invocation=invocation,
+            evidence=EvidenceConfig.from_table(evidence, "engines.evidence"),
         )
 
     @staticmethod
