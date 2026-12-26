@@ -16,9 +16,6 @@ if TYPE_CHECKING:
 @runtime_checkable
 class GithubStateInterface(Protocol):
     @staticmethod
-    def gh_json(*args: str) -> Any: ...
-
-    @staticmethod
     def marker_pattern(marker: str) -> re.Pattern[str]:
         """The regex that finds one automation's state payload and nothing else's."""
         ...
@@ -32,11 +29,6 @@ class GithubStateInterface(Protocol):
 
     @staticmethod
     def render_body(marker: str, payload: dict[str, Any], heading: str, summary: str) -> str: ...
-
-    @staticmethod
-    def repository() -> str:
-        """The `owner/name` every `gh` call is given explicitly rather than inferring."""
-        ...
 
     @staticmethod
     def upsert_comment(

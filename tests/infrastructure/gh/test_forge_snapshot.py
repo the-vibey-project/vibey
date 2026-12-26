@@ -36,7 +36,6 @@ from vibey.infrastructure.gh.services.forge_class import ForgeClass
 from vibey.infrastructure.gh.services.forge_snapshot import ForgeSnapshot
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.github_forge_reader import GithubForgeReader
-from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import ForgeReaderInterface
 from vibey.infrastructure.gh.services.interfaces.forge_snapshot_interface import (
     ForgeSnapshotInterface,
@@ -1156,13 +1155,6 @@ def test_the_command_exits_one_on_a_snapshot_it_cannot_extend(fake_gh, snap, cap
     assert Cli.main(["forge-snapshot", "--out", str(snap), "--repo", REPO]) == 1
     assert "manifest.json is not JSON" in capsys.readouterr().err
     assert fake_gh.calls() == []
-
-
-def test_the_repository_read_is_the_shared_one(monkeypatch):
-    # The command resolves `owner/name` through `github_state.repository`, the one resolver
-    # every other command uses, rather than growing an eighth.
-    monkeypatch.setenv("GH_REPO", "someone/else")
-    assert GithubState.repository() == "someone/else"
 
 
 def test_the_schema_document_names_every_class_and_every_exclusion():

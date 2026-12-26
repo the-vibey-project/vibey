@@ -29,6 +29,7 @@ from vibey.infrastructure.gh.models.advisory_verdict import AdvisoryVerdict
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.advisories import Advisories
 from vibey.infrastructure.gh.services.advisory_gate import AdvisoryGate
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.advisory_gate_interface import (
     AdvisoryGateInterface,
@@ -136,7 +137,7 @@ def gate_for(
     return AdvisoryGate(
         config=lambda: cfg,
         npm=npm,
-        gh=gh if gh is not None else FakeGh(),
+        reads=GitHubReads(gh if gh is not None else FakeGh()),
         today=lambda: today,
     )
 
@@ -144,7 +145,9 @@ def gate_for(
 def gate_answering(root: Path, npm, **changes: Any) -> AdvisoryGate:
     """A gate over `root` whose npm is the given callable, for failures `gate_for` forbids."""
     cfg = dataclasses.replace(GhConfig(root=root), **changes)
-    return AdvisoryGate(config=lambda: cfg, npm=npm, gh=FakeGh(), today=lambda: TODAY)
+    return AdvisoryGate(
+        config=lambda: cfg, npm=npm, reads=GitHubReads(FakeGh()), today=lambda: TODAY
+    )
 
 
 # The real JSON npm 11.19.0 printed while registry.npmjs.org's advisory endpoint hung.
@@ -159,7 +162,7 @@ UNAVAILABLE = json.dumps(
 
 
 def test_the_gate_implements_its_interface():
-    assert isinstance(AdvisoryGate(gh=FakeGh()), AdvisoryGateInterface)
+    assert isinstance(AdvisoryGate(reads=GitHubReads(FakeGh())), AdvisoryGateInterface)
 
 
 def test_the_default_clock_is_a_utc_date():
@@ -236,7 +239,7 @@ def test_the_span_limit_is_the_configured_one(tmp_path):
 
 def test_the_audit_runs_npm_in_the_workspace_and_reads_a_failing_exit_as_a_report(tmp_path):
     npm = npm_answering(json.dumps(node_forge_report()), returncode=1)
-    report = AdvisoryGate(npm=npm, gh=FakeGh()).audit(tmp_path)
+    report = AdvisoryGate(npm=npm, reads=GitHubReads(FakeGh())).audit(tmp_path)
     assert report["metadata"]["vulnerabilities"]["high"] == 4
     assert npm.seen == [(["npm", "audit", "--json"], tmp_path)]
 
@@ -265,14 +268,14 @@ def test_the_audit_runs_npm_in_the_workspace_and_reads_a_failing_exit_as_a_repor
 )
 def test_an_audit_that_cannot_be_read_is_refused(tmp_path, stdout, message):
     with pytest.raises(RuntimeError, match=message):
-        AdvisoryGate(npm=npm_answering(stdout), gh=FakeGh()).audit(tmp_path)
+        AdvisoryGate(npm=npm_answering(stdout), reads=GitHubReads(FakeGh())).audit(tmp_path)
 
 
 # ---------------------------------------------------------------------- the verdict
 
 
 def judge(report=None, exceptions=(), level="high", today=TODAY, workspace=APP) -> AdvisoryVerdict:
-    return AdvisoryGate(gh=FakeGh()).verdict(
+    return AdvisoryGate(reads=GitHubReads(FakeGh())).verdict(
         node_forge_report() if report is None else report,
         workspace=workspace,
         exceptions=exceptions,
@@ -387,7 +390,7 @@ def test_an_advisory_without_a_ghsa_id_is_reported_by_url_or_source():
 
 def test_the_real_advisory_names_no_patched_node_forge():
     gh = FakeGh()
-    assert AdvisoryGate(gh=gh).patched_version(GHSA, "node-forge") is None
+    assert AdvisoryGate(reads=GitHubReads(gh)).patched_version(GHSA, "node-forge") is None
     assert gh.calls == [["api", f"/advisories/{GHSA}"]]
 
 
@@ -401,7 +404,10 @@ def with_patch(patched: object, *, name: str = "node-forge", ecosystem: str = "n
 @pytest.mark.parametrize("patched", ["1.4.1", {"identifier": "1.4.1"}])
 def test_a_published_patch_is_found_in_either_shape(patched):
     assert (
-        AdvisoryGate(gh=FakeGh(with_patch(patched))).patched_version(GHSA, "node-forge") == "1.4.1"
+        AdvisoryGate(reads=GitHubReads(FakeGh(with_patch(patched)))).patched_version(
+            GHSA, "node-forge"
+        )
+        == "1.4.1"
     )
 
 
@@ -419,7 +425,7 @@ def test_a_published_patch_is_found_in_either_shape(patched):
 )
 def test_an_advisory_database_that_cannot_answer_is_an_error_not_a_no(gh, message):
     with pytest.raises(RuntimeError, match=message):
-        AdvisoryGate(gh=gh).patched_version(GHSA, "node-forge")
+        AdvisoryGate(reads=GitHubReads(gh)).patched_version(GHSA, "node-forge")
 
 
 # ---------------------------------------------------------------------- the command
@@ -536,7 +542,9 @@ def test_a_saved_report_is_judged_in_place_of_running_npm(tmp_path, capsys):
 
     root = repository(tmp_path)
     cfg = GhConfig(root=root)
-    gate = AdvisoryGate(config=lambda: cfg, npm=npm, gh=FakeGh(), today=lambda: TODAY)
+    gate = AdvisoryGate(
+        config=lambda: cfg, npm=npm, reads=GitHubReads(FakeGh()), today=lambda: TODAY
+    )
     assert gate.run([APP], saved) == 0
     assert gate.run([".", APP], saved) == 1
     assert "takes exactly one --workspace" in capsys.readouterr().out

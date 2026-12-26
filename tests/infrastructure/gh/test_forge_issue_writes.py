@@ -18,6 +18,7 @@ from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.review_outcome_reader import ReviewOutcomeReader
@@ -400,3 +401,11 @@ def test_an_unread_run_listing_and_an_unopened_issue_raise() -> None:
 def test_a_job_listing_that_is_not_a_list_is_reported() -> None:
     jobs, problem = GitHubPipelines(Gh((0, '{"jobs": []}', "")), "o/r").run_jobs(7)
     assert jobs == [] and "JSON array" in problem
+
+
+def test_github_reads_name_the_repository_or_say_why_not(monkeypatch) -> None:
+    monkeypatch.setenv("GH_REPO", "o/r")
+    assert GitHubReads(Gh()).own_repository() == "o/r"
+    monkeypatch.delenv("GH_REPO")
+    with pytest.raises(RuntimeError, match="HTTP 401"):
+        GitHubReads(Gh((1, "", "HTTP 401"))).own_repository()

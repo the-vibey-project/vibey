@@ -17,6 +17,7 @@ import pytest
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.action_use import ActionUse
 from vibey.infrastructure.gh.models.pinned_use import PinnedUse
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.interfaces.pin_actions_interface import PinActionsInterface
 from vibey.infrastructure.gh.services.pin_actions import PinActions
 
@@ -44,7 +45,7 @@ class FakeForge:
 
 
 def pinner(forge: FakeForge | None = None) -> PinActions:
-    return PinActions(transport=forge or FakeForge())  # type: ignore[arg-type]
+    return PinActions(reads=GitHubReads(forge or FakeForge()))  # type: ignore[arg-type]
 
 
 def test_it_satisfies_its_interface() -> None:
@@ -320,7 +321,7 @@ def refresher(
     labels: tuple[str, ...] = (),
 ) -> PinActions:
     return PinActions(
-        transport=forge or FakeForge(),  # type: ignore[arg-type]
+        reads=GitHubReads(forge or FakeForge()),  # type: ignore[arg-type]
         issues=issues,  # type: ignore[arg-type]
         hold=hold,
         labels=labels,
@@ -508,7 +509,7 @@ class _BadJson:
 
 def test_resolve_turns_an_undecodable_answer_into_the_error_the_callers_handle() -> None:
     with pytest.raises(RuntimeError, match=r"o/r@v1: .*Expecting value"):
-        PinActions(transport=_BadJson()).resolve("o/r", "v1")  # type: ignore[arg-type]
+        PinActions(reads=GitHubReads(_BadJson())).resolve("o/r", "v1")  # type: ignore[arg-type]
 
 
 def test_announce_opens_one_issue_for_stale_pins_and_exits_0(tmp_path: Path) -> None:
@@ -565,7 +566,7 @@ def test_announce_builds_its_own_tracking_issue_when_none_is_given(
     workflow = tmp_path / "w.yml"
     workflow.write_text(f"  - uses: a/b@{NEW} # v4\n")
     forge = FakeForge({"a/b/commits/v4": {"sha": NEW}})
-    assert PinActions(transport=forge).announce([workflow]) == 0  # type: ignore[arg-type]
+    assert PinActions(reads=GitHubReads(forge)).announce([workflow]) == 0  # type: ignore[arg-type]
     assert len(built) == 1
 
 

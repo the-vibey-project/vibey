@@ -22,6 +22,7 @@ ADAPTER = frozenset(
     for name in (
         "gh_transport.py",
         "git_hub_forge.py",
+        "git_hub_reads.py",
         "github_forge_reader.py",
         "forge_selector.py",
     )
@@ -30,13 +31,8 @@ ADAPTER = frozenset(
 # Still to move onto the adapter (#1577). Remove a line with the move that frees it.
 STILL_DIRECT = frozenset(
     (
-        SERVICES + "advisory_gate.py",
         SERVICES + "approval_check.py",
         SERVICES + "approver_run.py",
-        SERVICES + "github_state.py",
-        SERVICES + "pin_actions.py",
-        SERVICES + "profile_drift.py",
-        SERVICES + "ruleset_drift.py",
         SERVICES + "sabbath_guard.py",
         SERVICES + "sovereign_runner.py",
     )
