@@ -345,6 +345,10 @@ so. The list, as this version writes it:
 | `repository-event` | The activity feed repeats events the artifact classes already hold. |
 | `signing-key` | Signing keys are account material. |
 | `time-tracking` | Tracked time is read one issue at a time. |
+| `attachment` | Files attached to issues and comments are not downloaded. |
+| `git-hook` | Server-side Git hooks need administration permission. |
+| `issue-dependency` | Which issues block or depend on which is not read. |
+| `runner` | Registered runners are machines, not repository history. |
 
 ### Held against the API
 
@@ -356,10 +360,11 @@ excluded classes, records the result as `inventory` in the manifest, and is not 
 while any class the API exposes has no home. A test holds the shipped list to the same rule,
 so adding an API group without deciding what becomes of it fails the suite.
 
-The GitHub list was read in full from GitHub's published OpenAPI description (version and
-date in the file). The Forgejo list was not: the swagger document was reached but cut short,
-so the file says `verified: false` and the manifest repeats it. Replacing it with a complete
-read, on a host that serves the document, is open work.
+The GitHub list was read in full from GitHub's published OpenAPI description, and the Forgejo
+list from the swagger document Codeberg serves (versions and dates in the file). The Forgejo
+path keys were read through a text-extracting fetch in two overlapping passes, not parsed
+from the raw file; re-reading it from a parsed copy on the Forgejo host remains a worthwhile
+check.
 
 A class left out with `--classes` is added to the list for that capture, with the reason
 that it was not selected, and its file and chain are left exactly as they were.

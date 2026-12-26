@@ -91,10 +91,10 @@ def test_the_shipped_list_names_each_native_group_once_and_says_what_it_read():
         assert forge["source"].startswith("https://") and forge["version"] and forge["read"]
 
 
-def test_github_was_read_in_full_and_forgejo_was_not():
+def test_both_forges_lists_were_read_from_their_api_descriptions():
     inventory = JsonForgeInventory()
     assert inventory.verified("github") is True
-    assert inventory.verified("forgejo") is False
+    assert inventory.verified("forgejo") is True
     assert inventory.verified("gitlab") is False
     assert inventory.classes("gitlab") is None
 
@@ -252,3 +252,20 @@ def test_verified_is_true_only_when_the_file_says_true(tmp_path):
     }
     inventory = JsonForgeInventory(write(tmp_path / "a.json", document))
     assert [inventory.verified(name) for name in "abc"] == [True, False, False]
+
+
+def test_the_forgejo_list_holds_the_groups_its_api_description_publishes():
+    document = json.loads(JsonForgeInventory.INVENTORY_PATH.read_text(encoding="utf-8"))
+    natives = {entry["native"] for entry in document["forges"]["forgejo"]["entries"]}
+
+    assert {
+        "actions/runners",
+        "hooks/git",
+        "issues/assets",
+        "issues/dependencies",
+        "pulls/reviews/comments",
+        "new_pin_allowed",
+        "sync_fork",
+    } <= natives
+    # Written from memory in the first, unverified list; the description publishes none of them.
+    assert not natives & {"pulls/comments", "pin_allowed", "merge-upstream", "file-contents"}
