@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -88,7 +89,11 @@ class RunSnapshotBuilder(RunSnapshotBuilderInterface):
         state_bus: StateBusInterface,
         home: Path | None = None,
         clock: Any | None = None,
+        copy2: Callable[[Path, Path], object] = shutil.copy2,
+        copytree: Callable[[Path, Path], object] = shutil.copytree,
     ) -> None:
+        self._copy2 = copy2
+        self._copytree = copytree
         self._run_dir = run_dir
         self._bus = state_bus
         self._home = home
@@ -277,7 +282,7 @@ class RunSnapshotBuilder(RunSnapshotBuilderInterface):
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / f"{session_id}.jsonl"
         try:
-            shutil.copy2(src, dest)
+            self._copy2(src, dest)
         except OSError:
             return None
         return f"snapshots/claude/{session_id}.jsonl"
@@ -299,14 +304,14 @@ class RunSnapshotBuilder(RunSnapshotBuilderInterface):
                     dest = bundle_root / "resources" / name
                     if dest.exists():
                         shutil.rmtree(dest)
-                    shutil.copytree(src, dest)
+                    self._copytree(src, dest)
             for name in ("memories", "artifacts"):
                 src = self._run_dir.root / name
                 if src.is_dir():
                     dest = bundle_root / name
                     if dest.exists():
                         shutil.rmtree(dest)
-                    shutil.copytree(src, dest)
+                    self._copytree(src, dest)
             claude = payload.get("claude_session") or {}
             copied = claude.get("transcript_copied")
             src_path = claude.get("transcript_path")
@@ -315,11 +320,11 @@ class RunSnapshotBuilder(RunSnapshotBuilderInterface):
                 if src_file.is_file():
                     dest = bundle_root / "claude" / src_file.name
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(src_file, dest)
+                    self._copy2(src_file, dest)
             elif src_path and Path(str(src_path)).is_file():
                 dest = bundle_root / "claude" / Path(str(src_path)).name
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(Path(str(src_path)), dest)
+                self._copy2(Path(str(src_path)), dest)
         except OSError:
             return None
         del ctx

@@ -19,41 +19,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/claudeloop/test_app.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_asyncio_bridge.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_backend_profiles_cli.py": {
-    "setattr": 2,
-    "patch": 6,
-    "mock": 6
-  },
-  "tests/cli/claudeloop/test_cli_commands.py": {
-    "setattr": 24,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_man_page.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_resume_cmd.py": {
-    "setattr": 0,
-    "patch": 27,
-    "mock": 28
-  },
-  "tests/cli/claudeloop/test_run_cmd.py": {
-    "setattr": 0,
-    "patch": 72,
-    "mock": 70
-  },
   "tests/cli/codexloop/test_app.py": {
     "setattr": 8,
     "patch": 0,
@@ -324,16 +289,6 @@
     "patch": 1,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/composition_roots/claudeloop/test_bootstrap.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/composition_roots/claudeloop/test_bootstrap_ops.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": {
     "setattr": 1,
     "patch": 4,
@@ -578,76 +533,6 @@
     "setattr": 0,
     "patch": 0,
     "mock": 7
-  },
-  "tests/infrastructure/claudeloop/test_agent_gateway.py": {
-    "setattr": 0,
-    "patch": 10,
-    "mock": 50
-  },
-  "tests/infrastructure/claudeloop/test_api_binder.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 10
-  },
-  "tests/infrastructure/claudeloop/test_api_gateway.py": {
-    "setattr": 0,
-    "patch": 22,
-    "mock": 8
-  },
-  "tests/infrastructure/claudeloop/test_catalog.py": {
-    "setattr": 0,
-    "patch": 4,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_doctor_env.py": {
-    "setattr": 0,
-    "patch": 52,
-    "mock": 11
-  },
-  "tests/infrastructure/claudeloop/test_github_import.py": {
-    "setattr": 0,
-    "patch": 12,
-    "mock": 9
-  },
-  "tests/infrastructure/claudeloop/test_notify.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_options_and_bus.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_progress.py": {
-    "setattr": 6,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_resource_adapter.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_snapshot.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_stream_app.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/claudeloop/test_stream_ui_chat.py": {
-    "setattr": 0,
-    "patch": 13,
-    "mock": 2
-  },
-  "tests/infrastructure/claudeloop/test_translate_extended.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 9
   },
   "tests/infrastructure/codexloop/api/test_gateway.py": {
     "setattr": 9,

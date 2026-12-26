@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
 import pytest
 
+from tests.fakes.claudeloop_api import InMemoryAnthropicClient
 from vibey.infrastructure.claudeloop.controllers.anthropic_api_gateway import AnthropicApiGateway
 from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
 
@@ -76,10 +78,6 @@ def test_invoke_rejects_method_outside_provider_surface() -> None:
 def test_navigate_resource() -> None:
     from types import SimpleNamespace
 
-    from vibey.infrastructure.claudeloop.controllers.anthropic_api_gateway import (
-        AnthropicApiGateway,
-    )
-
     # Create nested mock client structure
     client = SimpleNamespace()
     client.messages = SimpleNamespace()
@@ -112,281 +110,136 @@ def test_collect_paginated_with_data_attribute_none() -> None:
     assert result == []
 
 
-def test_invoke_with_method_none_auto_discovers() -> None:
-    """Test invoke when method parameter is None - auto-discovery path."""
-    from unittest.mock import MagicMock, patch
-
-    gateway = AnthropicApiGateway()
-
-    with (
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
-        ) as mock_client,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
-        ) as mock_load,
-    ):
-        # Set up mocks with proper signature
-        mock_load.return_value = {}
-
-        def mock_fn() -> dict:
-            return {}
-
-        mock_resolve.return_value = mock_fn
-
-        client_mock = MagicMock()
-        client_mock.messages.create.return_value = {"id": "msg_123"}
-        mock_client.return_value = client_mock
-
-        # Call without method parameter - should auto-discover
-        result = gateway.invoke("messages.create", method=None, json_body="{}")
-
-        assert mock_resolve.called
-        assert result == {"id": "msg_123"}
-
-
-def test_invoke_with_json_body() -> None:
-    """Test invoke with inline json_body parameter."""
-    from unittest.mock import MagicMock, patch
-
-    gateway = AnthropicApiGateway()
-    method = DiscoveredMethod(
-        path="messages.create",
-        resource_path=("messages",),
-        method_name="create",
-        qualname="messages.create",
+def _method(path: str, *, is_list: bool = False) -> DiscoveredMethod:
+    head, _, name = path.rpartition(".")
+    return DiscoveredMethod(
+        path=path,
+        resource_path=tuple(head.split(".")),
+        method_name=name,
+        qualname=path,
         is_local_helper=False,
-        is_list=False,
+        is_list=is_list,
     )
 
-    with (
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
-        ) as mock_client,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
-        ) as mock_load,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
-        ) as mock_kwargs,
-    ):
-        mock_load.return_value = {"model": "claude-3-sonnet-20240620"}
-        mock_kwargs.return_value = {"model": "claude-3-sonnet-20240620"}
 
-        def mock_fn(model: str) -> dict:
-            return {}
+def _gateway(
+    client: InMemoryAnthropicClient, **options: Any
+) -> tuple[AnthropicApiGateway, list[str]]:
+    providers: list[str] = []
 
-        mock_resolve.return_value = mock_fn
+    def factory(provider: str) -> InMemoryAnthropicClient:
+        providers.append(provider)
+        return client
 
-        client_mock = MagicMock()
-        client_mock.messages.create.return_value = {"id": "msg_456"}
-        mock_client.return_value = client_mock
+    return AnthropicApiGateway(client_factory=factory, **options), providers
 
-        body = '{"model": "claude-3-sonnet-20240620"}'
-        result = gateway.invoke(
-            "messages.create",
-            method=method,
-            json_body=body,
-        )
 
-        mock_load.assert_called_once_with(
-            inline=body,
-            json_file=None,
-        )
-        assert result == {"id": "msg_456"}
+def test_invoke_with_method_none_auto_discovers() -> None:
+    client = InMemoryAnthropicClient({"messages.create": {"id": "msg_123"}})
+    resolved: list[DiscoveredMethod] = []
+
+    def resolver(method: DiscoveredMethod) -> Any:
+        resolved.append(method)
+        return DiscoveredMethod.resolve_callable(method)
+
+    gateway, providers = _gateway(client, resolver=resolver)
+
+    result = gateway.invoke("messages.create", method=None, json_body="{}")
+
+    assert result == {"id": "msg_123"}
+    assert [method.path for method in resolved] == ["messages.create"]
+    assert providers == ["first-party"]
+
+
+def test_invoke_sends_the_json_body_as_arguments() -> None:
+    client = InMemoryAnthropicClient({"messages.create": {"id": "msg_456"}})
+    gateway, _ = _gateway(client)
+
+    result = gateway.invoke(
+        "messages.create",
+        method=_method("messages.create"),
+        json_body='{"model": "claude-3-sonnet-20240620"}',
+    )
+
+    assert result == {"id": "msg_456"}
+    assert client.calls == [("messages.create", {"model": "claude-3-sonnet-20240620"})]
+
+
+def test_invoke_asks_the_payload_loader_for_the_body() -> None:
+    client = InMemoryAnthropicClient({"messages.create": {}})
+    asked: list[dict[str, Any]] = []
+
+    def loader(**kwargs: Any) -> dict[str, Any]:
+        asked.append(kwargs)
+        return {}
+
+    gateway, _ = _gateway(client, payload_loader=loader)
+
+    gateway.invoke("messages.create", method=_method("messages.create"), json_body="{}")
+
+    assert asked == [{"inline": "{}", "json_file": None}]
 
 
 def test_invoke_with_raw_response() -> None:
-    """Test invoke with raw=True."""
-    from unittest.mock import MagicMock, patch
+    client = InMemoryAnthropicClient({"messages.with_raw_response.create": {"raw": True}})
+    gateway, _ = _gateway(client)
 
-    gateway = AnthropicApiGateway()
-    method = DiscoveredMethod(
-        path="messages.create",
-        resource_path=("messages",),
-        method_name="create",
-        qualname="messages.create",
-        is_local_helper=False,
-        is_list=False,
-    )
+    result = gateway.invoke("messages.create", method=_method("messages.create"), raw=True)
 
-    with (
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
-        ) as mock_client,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
-        ) as mock_load,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
-        ) as mock_kwargs,
-    ):
-        mock_load.return_value = {}
-        mock_kwargs.return_value = {}
-
-        def mock_fn() -> dict:
-            return {}
-
-        mock_resolve.return_value = mock_fn
-
-        client_mock = MagicMock()
-        raw_resource = MagicMock()
-        raw_resource.create.return_value = {"raw": True}
-        client_mock.messages.with_raw_response = raw_resource
-        mock_client.return_value = client_mock
-
-        result = gateway.invoke("messages.create", method=method, raw=True)
-
-        assert result == {"raw": True}
+    assert result == {"raw": True}
 
 
 def test_invoke_with_streaming_response() -> None:
-    """Test invoke with stream=True."""
-    from unittest.mock import MagicMock, patch
+    client = InMemoryAnthropicClient({"messages.with_streaming_response.create": {"stream": True}})
+    gateway, _ = _gateway(client)
 
-    gateway = AnthropicApiGateway()
-    method = DiscoveredMethod(
-        path="messages.create",
-        resource_path=("messages",),
-        method_name="create",
-        qualname="messages.create",
-        is_local_helper=False,
-        is_list=False,
-    )
+    result = gateway.invoke("messages.create", method=_method("messages.create"), stream=True)
 
-    with (
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
-        ) as mock_client,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
-        ) as mock_load,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
-        ) as mock_kwargs,
-    ):
-        mock_load.return_value = {}
-        mock_kwargs.return_value = {}
-
-        def mock_fn() -> dict:
-            return {}
-
-        mock_resolve.return_value = mock_fn
-
-        client_mock = MagicMock()
-        stream_resource = MagicMock()
-        stream_resource.create.return_value = {"stream": True}
-        client_mock.messages.with_streaming_response = stream_resource
-        mock_client.return_value = client_mock
-
-        result = gateway.invoke("messages.create", method=method, stream=True)
-
-        assert result == {"stream": True}
+    assert result == {"stream": True}
 
 
 def test_invoke_with_pagination() -> None:
-    """Test invoke with is_list=True and max_items triggers pagination."""
-    from unittest.mock import MagicMock, patch
+    first_page = _Page(["item1", "item2"], has_more=True, next_data=["item3"])
+    client = InMemoryAnthropicClient({"models.list": first_page})
+    gateway, _ = _gateway(client)
 
-    gateway = AnthropicApiGateway()
-    method = DiscoveredMethod(
-        path="messages.list",
-        resource_path=("messages",),
-        method_name="list",
-        qualname="messages.list",
-        is_local_helper=False,
-        is_list=True,
-    )
+    result = gateway.invoke("models.list", method=_method("models.list", is_list=True), max_items=2)
 
-    with (
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.providers.Providers.build_client"
-        ) as mock_client,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.json_io.JsonIo.load_json_payload"
-        ) as mock_load,
-        patch(
-            "vibey.infrastructure.claudeloop.controllers.scalar_param.ScalarParam.build_call_kwargs"
-        ) as mock_kwargs,
-    ):
-        mock_load.return_value = {}
-        mock_kwargs.return_value = {}
+    assert result == ["item1", "item2"]
 
-        def mock_fn() -> dict:
-            return {}
 
-        mock_resolve.return_value = mock_fn
-
-        client_mock = MagicMock()
-        first_page = _Page(["item1", "item2"], has_more=True, next_data=["item3"])
-        client_mock.messages.list.return_value = first_page
-        mock_client.return_value = client_mock
-
-        result = gateway.invoke("messages.list", method=method, max_items=2)
-
-        # Should use _collect_paginated and respect max_items
-        assert result == ["item1", "item2"]
+def _print_of(reply: Any, **options: Any) -> str:
+    gateway, _ = _gateway(InMemoryAnthropicClient({"messages.create": reply}))
+    return gateway.invoke_and_print("messages.create", json_body="{}", **options)
 
 
 def test_invoke_and_print_with_regular_result() -> None:
-    """Test invoke_and_print with a regular dict result."""
-    from unittest.mock import patch
+    parsed = json.loads(_print_of({"id": "msg_789", "content": "Hello"}))
 
-    gateway = AnthropicApiGateway()
-
-    with patch.object(gateway, "invoke") as mock_invoke:
-        mock_invoke.return_value = {"id": "msg_789", "content": "Hello"}
-
-        result = gateway.invoke_and_print("messages.create")
-
-        import json
-
-        parsed = json.loads(result)
-        assert parsed["id"] == "msg_789"
-        assert parsed["content"] == "Hello"
+    assert parsed == {"id": "msg_789", "content": "Hello"}
 
 
 def test_invoke_and_print_with_streaming_result() -> None:
-    """Test invoke_and_print with a streaming response (has read method)."""
-    from unittest.mock import patch
+    client = InMemoryAnthropicClient({"messages.with_streaming_response.create": _Stream()})
+    gateway, _ = _gateway(client)
 
-    gateway = AnthropicApiGateway()
+    result = gateway.invoke_and_print("messages.create", json_body="{}", stream=True)
 
-    with patch.object(gateway, "invoke") as mock_invoke:
-        stream_mock = _Stream()
-        mock_invoke.return_value = stream_mock
-
-        result = gateway.invoke_and_print("messages.create", stream=True)
-
-        assert result == "chunk"
+    assert result == "chunk"
 
 
-def test_invoke_and_print_with_bytes_stream() -> None:
-    """Test invoke_and_print decodes bytes from stream.read()."""
-    from unittest.mock import MagicMock, patch
+def test_invoke_and_print_with_a_text_stream() -> None:
+    class _TextStream:
+        def read(self) -> str:
+            return "text data"
 
-    gateway = AnthropicApiGateway()
+    assert _print_of(_TextStream()) == "text data"
 
-    with patch.object(gateway, "invoke") as mock_invoke:
-        stream_mock = MagicMock()
-        stream_mock.read.return_value = b"binary data"
-        mock_invoke.return_value = stream_mock
 
-        result = gateway.invoke_and_print("messages.create")
+def test_an_unscripted_method_is_not_there() -> None:
+    client = InMemoryAnthropicClient({"messages.create": {}})
 
-        assert result == "binary data"
+    with pytest.raises(AttributeError, match="messages.delete"):
+        client.messages.delete  # noqa: B018
+    with pytest.raises(AttributeError):
+        client._private  # noqa: B018

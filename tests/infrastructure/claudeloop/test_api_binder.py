@@ -3,12 +3,17 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
-
 import click
+import pytest
 from click.testing import CliRunner
 
+from tests.fakes.claudeloop_api import RecordingApiGateway
 from vibey.infrastructure.claudeloop.controllers.binder import Binder
+from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
+
+
+def _method(path: str) -> DiscoveredMethod:
+    return DiscoveredMethod.method_by_path(DiscoveredMethod.discover_surface())[path]
 
 
 class TestEnsureGroup:
@@ -33,25 +38,7 @@ class TestEnsureGroup:
 
 class TestMakeClickCommand:
     def test_creates_command_with_params(self) -> None:
-        method = MagicMock()
-        method.path = "messages.create"
-        method.method_name = "create"
-        method.chain = ["messages"]
-
-        gateway = MagicMock()
-
-        # _make_click_command imports resolve_callable locally from introspect
-        # (avoids a module-level import cycle), so the patch target is where
-        # it's defined, not where binder.py happens to call it.
-        with patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve:
-
-            def dummy_fn(*, model: str = "claude-sonnet") -> None:
-                pass
-
-            mock_resolve.return_value = dummy_fn
-            cmd = Binder._make_click_command(method, gateway)
+        cmd = Binder._make_click_command(_method("messages.create"), RecordingApiGateway())
 
         assert isinstance(cmd, click.Command)
         assert cmd.name == "create"
@@ -65,12 +52,12 @@ class TestMakeClickCommand:
 
 class TestBuildApiClickGroup:
     def test_builds_group_with_commands(self) -> None:
-        gateway = MagicMock()
+        gateway = RecordingApiGateway()
         group = Binder.build_api_click_group(gateway=gateway)
         assert isinstance(group, click.Group)
 
     def test_help_output(self) -> None:
-        gateway = MagicMock()
+        gateway = RecordingApiGateway()
         group = Binder.build_api_click_group(gateway=gateway)
         runner = CliRunner()
         result = runner.invoke(group, ["--help"])
@@ -78,7 +65,7 @@ class TestBuildApiClickGroup:
         assert "api" in result.output.lower() or "SDK" in result.output
 
     def test_unknown_provider_raises(self) -> None:
-        gateway = MagicMock()
+        gateway = RecordingApiGateway()
         group = Binder.build_api_click_group(gateway=gateway)
         runner = CliRunner()
         result = runner.invoke(group, ["--provider", "nonexistent", "messages"])
@@ -89,100 +76,54 @@ class TestBuildApiClickGroup:
 class TestCallbackDirect:
     """Exercise the callback's root-walk when there is no parent context."""
 
-    @staticmethod
-    def _build_command(gateway: MagicMock) -> click.Command:
-        method = MagicMock()
-        method.path = "messages.create"
-        method.method_name = "create"
-        method.chain = ["messages"]
-        with patch(
-            "vibey.infrastructure.claudeloop.controllers.discovered_method.DiscoveredMethod.resolve_callable"
-        ) as mock_resolve:
-
-            def dummy_fn() -> None:
-                pass
-
-            mock_resolve.return_value = dummy_fn
-            return Binder._make_click_command(method, gateway)
-
     def test_missing_root_obj_defaults_to_first_party(self) -> None:
-        gateway = MagicMock()
-        gateway.invoke_and_print.return_value = "direct-ok"
-        cmd = self._build_command(gateway)
+        gateway = RecordingApiGateway("direct-ok")
+        cmd = Binder._make_click_command(_method("messages.create"), gateway)
 
-        runner = CliRunner()
-        result = runner.invoke(cmd, [])
+        result = CliRunner().invoke(cmd, [])
 
         assert result.exit_code == 0
         assert "direct-ok" in result.output
-        kwargs = gateway.invoke_and_print.call_args.kwargs
-        assert kwargs["provider"] == "first-party"
+        assert gateway.printed[0][1]["provider"] == "first-party"
 
 
 class TestCallbackViaFullGroup:
     """Exercise the callback through the real generated command tree."""
 
-    @staticmethod
-    def _build_group() -> tuple[click.Group, MagicMock]:
-        gateway = MagicMock()
-        group = Binder.build_api_click_group(gateway=gateway)
-        return group, gateway
-
     def test_success_prints_result_with_default_provider(self) -> None:
-        group, gateway = self._build_group()
-        gateway.invoke_and_print.return_value = "hello output"
-        runner = CliRunner()
+        gateway = RecordingApiGateway("hello output")
+        group = Binder.build_api_click_group(gateway=gateway)
 
-        result = runner.invoke(group, ["messages", "create", "--json", "{}"])
+        result = CliRunner().invoke(group, ["messages", "create", "--json", "{}"])
 
         assert result.exit_code == 0
         assert "hello output" in result.output
-        kwargs = gateway.invoke_and_print.call_args.kwargs
-        assert kwargs["provider"] == "first-party"
-        assert kwargs["json_body"] == "{}"
-        assert kwargs["raw"] is False
-        assert kwargs["stream"] is False
-        assert kwargs["max_items"] is None
+        path, options = gateway.printed[0]
+        assert path == "messages.create"
+        assert options["provider"] == "first-party"
+        assert options["json_body"] == "{}"
+        assert options["raw"] is False
+        assert options["stream"] is False
+        assert options["max_items"] is None
 
     def test_provider_propagates_through_nested_groups(self) -> None:
-        group, gateway = self._build_group()
-        gateway.invoke_and_print.return_value = "ok"
-        runner = CliRunner()
+        gateway = RecordingApiGateway()
+        group = Binder.build_api_click_group(gateway=gateway)
 
         # beta.agents.create is nested two levels deep, exercising the
         # multi-hop ctx.parent walk up to the root context.
-        result = runner.invoke(group, ["--provider", "aws", "beta", "agents", "create"])
+        result = CliRunner().invoke(group, ["--provider", "aws", "beta", "agents", "create"])
 
         assert result.exit_code == 0
-        kwargs = gateway.invoke_and_print.call_args.kwargs
-        assert kwargs["provider"] == "aws"
+        assert gateway.printed[0][1]["provider"] == "aws"
 
-    def test_value_error_becomes_click_exception(self) -> None:
-        group, gateway = self._build_group()
-        gateway.invoke_and_print.side_effect = ValueError("bad value")
-        runner = CliRunner()
+    @pytest.mark.parametrize(
+        "failure", [ValueError("bad value"), TypeError("bad type"), OSError("disk full")]
+    )
+    def test_an_error_from_the_gateway_becomes_a_click_exception(self, failure: Exception) -> None:
+        group = Binder.build_api_click_group(gateway=RecordingApiGateway(failure=failure))
 
-        result = runner.invoke(group, ["messages", "create"])
-
-        assert result.exit_code != 0
-        assert "bad value" in result.output
-
-    def test_type_error_becomes_click_exception(self) -> None:
-        group, gateway = self._build_group()
-        gateway.invoke_and_print.side_effect = TypeError("bad type")
-        runner = CliRunner()
-
-        result = runner.invoke(group, ["messages", "create"])
+        result = CliRunner().invoke(group, ["messages", "create"])
 
         assert result.exit_code != 0
-        assert "bad type" in result.output
-
-    def test_os_error_becomes_click_exception(self) -> None:
-        group, gateway = self._build_group()
-        gateway.invoke_and_print.side_effect = OSError("disk full")
-        runner = CliRunner()
-
-        result = runner.invoke(group, ["messages", "create"])
-
-        assert result.exit_code != 0
-        assert "disk full" in result.output
+        assert str(failure) in result.output

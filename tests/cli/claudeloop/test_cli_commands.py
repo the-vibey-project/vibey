@@ -11,7 +11,9 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from tests.fakes.claudeloop_cli import ScriptedDoctor
 from vibey.cli.claudeloop.controllers.app import App
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 
 runner = CliRunner()
 _ENV = {"NO_COLOR": "1", "TERM": "dumb", "FORCE_COLOR": "0"}
@@ -263,22 +265,23 @@ class TestSavepointsCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "list_savepoints",
-            lambda cwd, run_id=None: [
-                {
-                    "n": 1,
-                    "sha": "abcdef1234567890",
-                    "label": "checkpoint",
-                    "at": "2024-01-01T00:00:00",
-                    "ref": "refs/claudeloop/savepoints/1",
-                }
-            ],
+        result = runner.invoke(
+            App.app,
+            ["savepoints", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                list_savepoints=lambda cwd, run_id=None: [
+                    {
+                        "n": 1,
+                        "sha": "abcdef1234567890",
+                        "label": "checkpoint",
+                        "at": "2024-01-01T00:00:00",
+                        "ref": "refs/claudeloop/savepoints/1",
+                    }
+                ]
+            ),
         )
-        result = runner.invoke(App.app, ["savepoints", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "#1" in result.output
         assert "checkpoint" in result.output
@@ -300,19 +303,20 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "unwind_savepoint",
-            lambda cwd, to, *, backup=True, run_id=None: {
-                "to_n": 1,
-                "to_sha": "abc123456789",
-                "backup_ref": "refs/claudeloop/backups/1",
-                "restored_sha": "abc123456789",
-            },
+        result = runner.invoke(
+            App.app,
+            ["unwind", "--to", "1", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                unwind_savepoint=lambda cwd, to, *, backup=True, run_id=None: {
+                    "to_n": 1,
+                    "to_sha": "abc123456789",
+                    "backup_ref": "refs/claudeloop/backups/1",
+                    "restored_sha": "abc123456789",
+                }
+            ),
         )
-        result = runner.invoke(App.app, ["unwind", "--to", "1", "--run-id", run_id], env=_ENV)
         assert result.exit_code == 0
         assert "Restored save point #1" in result.output
         assert "Backup ref:" in result.output
@@ -322,22 +326,19 @@ class TestUnwindCommand:
         directory = _run_dir(tmp_path)
         directory.update_meta(status="finished")
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "unwind_savepoint",
-            lambda cwd, to, *, backup=True, run_id=None: {
-                "to_n": 1,
-                "to_sha": "abc123456789",
-                "backup_ref": None,
-                "restored_sha": "abc123456789",
-            },
-        )
         result = runner.invoke(
             App.app,
             ["unwind", "--to", "1", "--run-id", run_id, "--no-backup"],
             env=_ENV,
+            obj=ClaudeloopComposition(
+                unwind_savepoint=lambda cwd, to, *, backup=True, run_id=None: {
+                    "to_n": 1,
+                    "to_sha": "abc123456789",
+                    "backup_ref": None,
+                    "restored_sha": "abc123456789",
+                }
+            ),
         )
         assert result.exit_code == 0
         assert "Restored save point #1" in result.output
@@ -474,43 +475,45 @@ class TestVoiceCommands:
         assert "not running" in result.output.lower()
 
     def test_speak_no_tts(self, tmp_path: Path, monkeypatch) -> None:
-        import shutil as _shutil
 
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(_shutil, "which", lambda _: None)
-        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
+        result = runner.invoke(
+            App.app, ["speak", "hello"], env=_ENV, obj=ClaudeloopComposition(locator=lambda _: None)
+        )
         assert result.exit_code == 1
 
     def test_speak_macos_say(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import shutil
-        import subprocess
-        import sys
 
-        monkeypatch.setattr(sys, "platform", "darwin")
-        monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/bin/say" if cmd == "say" else None)
         calls: list[object] = []
-        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
-        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["speak", "hello"],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                platform=lambda: "darwin",
+                locator=lambda cmd: "/usr/bin/say" if cmd == "say" else None,
+                run_process=lambda *a, **kw: calls.append((a, kw)),
+            ),
+        )
         assert result.exit_code == 0
         assert calls
         assert calls[0][0][0] == ["say", "hello"]
 
     def test_speak_espeak_fallback(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
-        import shutil
-        import subprocess
-        import sys
 
-        monkeypatch.setattr(sys, "platform", "linux")
-        monkeypatch.setattr(
-            shutil,
-            "which",
-            lambda cmd: "/usr/bin/espeak" if cmd == "espeak" else None,
-        )
         calls: list[object] = []
-        monkeypatch.setattr(subprocess, "run", lambda *a, **kw: calls.append((a, kw)))
-        result = runner.invoke(App.app, ["speak", "hello"], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["speak", "hello"],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                platform=lambda: "linux",
+                locator=lambda cmd: "/usr/bin/espeak" if cmd == "espeak" else None,
+                run_process=lambda *a, **kw: calls.append((a, kw)),
+            ),
+        )
         assert result.exit_code == 0
         assert calls
         assert calls[0][0][0] == ["espeak", "hello"]
@@ -776,29 +779,17 @@ class TestDoctorCommand:
     def test_doctor_all_checks_pass(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
-        monkeypatch.setattr(
-            DoctorCheck,
-            "run_doctor",
-            lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=True, detail="ok")],
-        )
-        result = runner.invoke(App.app, ["doctor"], env=_ENV)
+        doctor = ScriptedDoctor(DoctorCheck(name="claude-cli", passed=True, detail="ok"))
+        result = runner.invoke(App.app, ["doctor"], env=_ENV, obj=doctor.composition())
         assert result.exit_code == 0
 
     def test_doctor_failing_check_exits_nonzero(self, tmp_path: Path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
         from vibey.application.claudeloop.services.doctor_check import DoctorCheck
-        from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 
-        monkeypatch.setattr(RunnerContext, "build_doctor_environment", lambda: object())
-        monkeypatch.setattr(
-            DoctorCheck,
-            "run_doctor",
-            lambda env, cwd, **_: [DoctorCheck(name="claude-cli", passed=False, detail="missing")],
-        )
-        result = runner.invoke(App.app, ["doctor"], env=_ENV)
+        doctor = ScriptedDoctor(DoctorCheck(name="claude-cli", passed=False, detail="missing"))
+        result = runner.invoke(App.app, ["doctor"], env=_ENV, obj=doctor.composition())
         assert result.exit_code == 1
 
 
@@ -954,7 +945,6 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
         calls: dict[str, object] = {}
 
@@ -964,8 +954,12 @@ class TestWatchCommand:
             calls["replay"] = replay
             calls["speed"] = speed
 
-        monkeypatch.setattr(StreamUiSupport, "run_textual_app", fake_run_textual_app)
-        result = runner.invoke(App.app, ["watch", "--stream", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["watch", "--stream", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(run_stream_ui=fake_run_textual_app),
+        )
         assert result.exit_code == 0, result.output
         assert calls["replay"] is False
 
@@ -973,17 +967,20 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.cli.claudeloop.services.watch import Watch
-        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
-        monkeypatch.setattr(Watch, "sys_stdout_isatty", lambda: True)
         calls: dict[str, object] = {}
 
         def fake_run_textual_app(*, events_path, follow, replay, speed):
             calls["replay"] = replay
 
-        monkeypatch.setattr(StreamUiSupport, "run_textual_app", fake_run_textual_app)
-        result = runner.invoke(App.app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["watch", "--replay", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                stdout_isatty=lambda: True, run_stream_ui=fake_run_textual_app
+            ),
+        )
         assert result.exit_code == 0, result.output
         assert calls["replay"] is True
 
@@ -991,17 +988,20 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.cli.claudeloop.services.watch import Watch
-        from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
-        monkeypatch.setattr(Watch, "sys_stdout_isatty", lambda: False)
         dumped: dict[str, object] = {}
 
         def fake_dump_transcript(events_path):
             dumped["events_path"] = events_path
 
-        monkeypatch.setattr(StreamUiSupport, "dump_transcript", fake_dump_transcript)
-        result = runner.invoke(App.app, ["watch", "--replay", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["watch", "--replay", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(
+                stdout_isatty=lambda: False, dump_transcript=fake_dump_transcript
+            ),
+        )
         assert result.exit_code == 0, result.output
         assert "events_path" in dumped
 
@@ -1009,13 +1009,16 @@ class TestWatchCommand:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         def raise_runtime(*a, **kw):
             raise RuntimeError("boom")
 
-        monkeypatch.setattr(BootstrapOps, "watch_bus", raise_runtime)
-        result = runner.invoke(App.app, ["watch", "--no-follow", "--run-id", run_id], env=_ENV)
+        result = runner.invoke(
+            App.app,
+            ["watch", "--no-follow", "--run-id", run_id],
+            env=_ENV,
+            obj=ClaudeloopComposition(watch_bus=raise_runtime),
+        )
         assert result.exit_code == 1
         assert "boom" in result.output
 
@@ -1498,21 +1501,16 @@ class TestConnectorErrorPaths:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
         class _FakeStore:
             def list_connectors(self):
                 return {"myconn": {"url": "http://x"}}
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "get_resource_store",
-            lambda cwd, run_id=None: _FakeStore(),
-        )
         result = runner.invoke(
             App.app,
             ["connector", "list", "--run-id", run_id],
             env=_ENV,
+            obj=ClaudeloopComposition(get_resource_store=lambda cwd, run_id=None: _FakeStore()),
         )
         assert result.exit_code == 0
         assert "myconn" in result.output
@@ -1523,17 +1521,14 @@ class TestResearchStatusWithItems:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "research_status",
-            lambda cwd, run_id=None: [{"query": "test", "status": "pending"}],
-        )
         result = runner.invoke(
             App.app,
             ["research", "status", "--run-id", run_id],
             env=_ENV,
+            obj=ClaudeloopComposition(
+                research_status=lambda cwd, run_id=None: [{"query": "test", "status": "pending"}]
+            ),
         )
         assert result.exit_code == 0
         assert "test" in result.output
@@ -1544,17 +1539,14 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "copy_response",
-            lambda cwd, run_id=None: "assistant response text",
-        )
         result = runner.invoke(
             App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
+            obj=ClaudeloopComposition(
+                copy_response=lambda cwd, run_id=None: "assistant response text"
+            ),
         )
         assert result.exit_code == 0
         assert "assistant response text" in result.output
@@ -1563,17 +1555,12 @@ class TestResponseCopy:
         monkeypatch.chdir(tmp_path)
         directory = _run_dir(tmp_path)
         run_id = directory.read_meta().run_id
-        from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 
-        monkeypatch.setattr(
-            BootstrapOps,
-            "copy_response",
-            lambda cwd, run_id=None: "",
-        )
         result = runner.invoke(
             App.app,
             ["response", "copy", "--run-id", run_id],
             env=_ENV,
+            obj=ClaudeloopComposition(copy_response=lambda cwd, run_id=None: ""),
         )
         assert result.exit_code == 1
         assert "No assistant response" in result.output

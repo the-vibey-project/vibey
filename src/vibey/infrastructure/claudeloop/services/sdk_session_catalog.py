@@ -7,6 +7,7 @@ replacement for find_most_recent_session() in the legacy script."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from claude_agent_sdk import SDKSessionInfo, list_sessions
@@ -20,14 +21,19 @@ from vibey.infrastructure.claudeloop.services.interfaces.sdk_session_catalog_int
 class SdkSessionCatalog(SdkSessionCatalogInterface):
     _UNKNOWN_CWD = "(unknown)"
 
+    def __init__(
+        self, *, list_sessions: Callable[..., list[SDKSessionInfo]] = list_sessions
+    ) -> None:
+        self._list_sessions = list_sessions
+
     def most_recent(self, cwd: str) -> SessionRef | None:
-        sessions = list_sessions(directory=cwd, limit=1)
+        sessions = self._list_sessions(directory=cwd, limit=1)
         if not sessions:
             return None
         return SdkSessionCatalog._to_session_ref(sessions[0], cwd)
 
     def list_all(self, cwd: str | None = None) -> list[SessionRef]:
-        sessions = list_sessions(directory=cwd)
+        sessions = self._list_sessions(directory=cwd)
         return [
             SdkSessionCatalog._to_session_ref(s, cwd or s.cwd or SdkSessionCatalog._UNKNOWN_CWD)
             for s in sessions

@@ -3,9 +3,6 @@
 
 from __future__ import annotations
 
-import io
-import sys
-
 from vibey.cli.claudeloop.services.man_page import ManPage
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 
@@ -70,32 +67,25 @@ def test_render_man_page_is_plain_text() -> None:
     assert "\x1b[" not in output
 
 
-def test_write_man_page_outputs_to_stdout(monkeypatch) -> None:
+def test_write_man_page_outputs_to_stdout(capsys) -> None:
     """write_man_page writes the rendered manual to stdout."""
-    buffer = io.StringIO()
-    monkeypatch.setattr(sys, "stdout", buffer)
     ManPage.write_man_page()
-    output = buffer.getvalue()
+    output = capsys.readouterr().out
     assert len(output) > 0
     assert "NAME" in output
     assert "claudeloop" in output
 
 
-def test_write_man_page_ends_with_newline(monkeypatch) -> None:
+def test_write_man_page_ends_with_newline(capsys) -> None:
     """write_man_page ensures output ends with newline."""
-    buffer = io.StringIO()
-    monkeypatch.setattr(sys, "stdout", buffer)
     ManPage.write_man_page()
-    output = buffer.getvalue()
+    output = capsys.readouterr().out
     assert output.endswith("\n")
 
 
-def test_write_man_page_appends_newline_when_missing(monkeypatch) -> None:
+def test_write_man_page_appends_newline_when_missing(capsys) -> None:
     """When render_man_page() doesn't end with a newline, write_man_page adds one."""
     from vibey.cli.claudeloop.services.man_page import ManPage
 
-    monkeypatch.setattr(ManPage, "render_man_page", lambda: "no trailing newline")
-    buffer = io.StringIO()
-    monkeypatch.setattr(sys, "stdout", buffer)
-    ManPage.write_man_page()
-    assert buffer.getvalue() == "no trailing newline\n"
+    ManPage.write_man_page(render=lambda: "no trailing newline")
+    assert capsys.readouterr().out == "no trailing newline\n"

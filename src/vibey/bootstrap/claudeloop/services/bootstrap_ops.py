@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -453,6 +454,7 @@ class BootstrapOps(BootstrapOpsInterface):
         run_id: str | None = None,
         bundle: bool = True,
         out: Path | None = None,
+        builder_factory: Callable[..., RunSnapshotBuilder] = RunSnapshotBuilder,
     ) -> SnapshotRef:
         """Write a manual handoff snapshot for a run; optionally copy JSON to ``out``."""
         directory = Rundir.resolve_run_directory(cwd, run_id)
@@ -461,7 +463,7 @@ class BootstrapOps(BootstrapOpsInterface):
             bus_path=directory.root / "bus.jsonl",
             run_id=directory.read_meta().run_id,
         )
-        builder = RunSnapshotBuilder(directory, state_bus=state_bus)
+        builder = builder_factory(directory, state_bus=state_bus)
         ref = builder.emit("manual", bundle=bundle)
         if ref is None:  # pragma: no cover - manual never digest-skips
             raise RuntimeError("snapshot emit produced no ref")
@@ -487,10 +489,10 @@ class BootstrapOps(BootstrapOpsInterface):
         run_id: str | None = None,
         follow: bool = True,
         poll_seconds: float = 0.25,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Print bus.jsonl (state publications) to stdout; optionally follow."""
         import sys
-        import time
 
         directory = Rundir.resolve_run_directory(cwd, run_id)
         path = directory.root / "bus.jsonl"
@@ -506,7 +508,7 @@ class BootstrapOps(BootstrapOpsInterface):
                         offset = f.tell()
             if not follow:
                 return
-            time.sleep(poll_seconds)
+            sleep(poll_seconds)
 
     @staticmethod
     def list_savepoints(cwd: Path, run_id: str | None = None) -> list[dict[str, Any]]:
@@ -597,6 +599,7 @@ class BootstrapOps(BootstrapOpsInterface):
         since_bytes: int = 0,
         poll_seconds: float = 0.25,
         chatter_only: bool = False,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         import json
         import sys
@@ -626,4 +629,4 @@ class BootstrapOps(BootstrapOpsInterface):
                         offset = f.tell()
             if not follow:
                 return
-            time.sleep(poll_seconds)
+            sleep(poll_seconds)

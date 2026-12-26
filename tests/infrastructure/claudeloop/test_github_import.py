@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from subprocess import CalledProcessError
 from urllib.error import HTTPError, URLError
 
 import pytest
 
+from tests.fakes.claudeloop_doctor import ScriptedHostCommands
+from tests.fakes.recording_opener import RecordingOpener
 from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
 
 
@@ -130,194 +133,74 @@ class TestMaterializeIssueAttachment:
 
 class TestImportGithubIssue:
     def test_import_via_gh_cli(self) -> None:
-        from unittest.mock import MagicMock, patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        mock_result = MagicMock()
-        mock_result.stdout = (
+        host = ScriptedHostCommands(
             '{"title":"Test","body":"Body","html_url":"https://github.com/o/r/issues/1"}'
         )
 
-        with patch("subprocess.run", return_value=mock_result) as mock_run:
-            issue = ImportedIssue.import_github_issue("o/r#1")
-            assert issue.title == "Test"
-            assert issue.body == "Body"
-            assert issue.owner == "o"
-            assert issue.repo == "r"
-            assert issue.number == 1
-            mock_run.assert_called_once()
-            args = mock_run.call_args[0][0]
-            assert "gh" in args
-            assert "repos/o/r/issues/1" in args
+        issue = ImportedIssue.import_github_issue("o/r#1", run=host.run)
 
-    def test_import_fallback_to_api_on_gh_not_found(self) -> None:
-        from unittest.mock import patch
+        assert (issue.owner, issue.repo, issue.number) == ("o", "r", 1)
+        assert (issue.title, issue.body) == ("Test", "Body")
+        assert host.runs == [["gh", "api", "repos/o/r/issues/1"]]
 
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
+    @pytest.mark.parametrize(
+        "failure",
+        [FileNotFoundError("gh not found"), CalledProcessError(1, ["gh"], stderr="error")],
+        ids=["gh-missing", "gh-error"],
+    )
+    def test_import_falls_back_to_the_api(self, failure: Exception) -> None:
+        asked: list[tuple[str, str, int]] = []
 
-        with (
-            patch("subprocess.run", side_effect=FileNotFoundError("gh not found")),
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue._fetch_issue_api"
-            ) as mock_fetch,
-        ):
-            mock_fetch.return_value = {
-                "title": "API Title",
-                "body": "API Body",
-                "html_url": "https://github.com/owner/repo/issues/42",
-            }
-            issue = ImportedIssue.import_github_issue("owner/repo#42")
-            assert issue.title == "API Title"
-            assert issue.body == "API Body"
-            mock_fetch.assert_called_once_with("owner", "repo", 42)
+        def fetch_issue(owner: str, repo: str, number: int) -> dict[str, object]:
+            asked.append((owner, repo, number))
+            return {"title": "API Title", "body": "API Body", "html_url": "u"}
 
-    def test_import_fallback_to_api_on_gh_error(self) -> None:
-        from subprocess import CalledProcessError
-        from unittest.mock import patch
+        issue = ImportedIssue.import_github_issue(
+            "owner/repo#42", run=ScriptedHostCommands(failure=failure).run, fetch_issue=fetch_issue
+        )
 
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        with (
-            patch(
-                "subprocess.run",
-                side_effect=CalledProcessError(1, ["gh"], stderr="error"),
-            ),
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue._fetch_issue_api"
-            ) as mock_fetch,
-        ):
-            mock_fetch.return_value = {"title": "T", "body": "B", "html_url": "u"}
-            issue = ImportedIssue.import_github_issue("o/r#1")
-            assert issue.title == "T"
-            mock_fetch.assert_called_once()
+        assert (issue.title, issue.body) == ("API Title", "API Body")
+        assert asked == [("owner", "repo", 42)]
 
 
 class TestFetchIssueApi:
-    def test_success_without_token(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from unittest.mock import MagicMock, patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
+    @pytest.mark.parametrize(
+        ("environment", "authorization"),
+        [
+            ({}, None),
+            ({"GITHUB_TOKEN": "ghp_abc123"}, "Bearer ghp_abc123"),
+            ({"GH_TOKEN": "gh_token_xyz"}, "Bearer gh_token_xyz"),
+        ],
+        ids=["no-token", "github-token", "gh-token"],
+    )
+    def test_success(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        environment: dict[str, str],
+        authorization: str | None,
+    ) -> None:
         monkeypatch.delenv("GITHUB_TOKEN", raising=False)
         monkeypatch.delenv("GH_TOKEN", raising=False)
+        for name, value in environment.items():
+            monkeypatch.setenv(name, value)
+        opener = RecordingOpener(json.dumps({"title": "T"}).encode("utf-8"))
 
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = json.dumps(
-            {"title": "T", "body": "B", "html_url": "https://github.com/o/r/issues/1"}
-        ).encode("utf-8")
-        mock_cm = MagicMock()
-        mock_cm.__enter__.return_value = mock_resp
-        mock_cm.__exit__.return_value = False
+        data = ImportedIssue._fetch_issue_api("o", "r", 1, opener=opener)
 
-        with patch(
-            "vibey.infrastructure.claudeloop.services.imported_issue.urlopen", return_value=mock_cm
-        ) as mock_urlopen:
-            data = ImportedIssue._fetch_issue_api("o", "r", 1)
-            assert data["title"] == "T"
-            request = mock_urlopen.call_args[0][0]
-            assert "Authorization" not in request.headers
+        assert data["title"] == "T"
+        assert opener.requests[0].full_url == "https://api.github.com/repos/o/r/issues/1"
+        assert opener.requests[0].headers.get("Authorization") == authorization
 
-    def test_success_with_github_token(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from unittest.mock import MagicMock, patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        monkeypatch.setenv("GITHUB_TOKEN", "ghp_abc123")
-        monkeypatch.delenv("GH_TOKEN", raising=False)
-
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = json.dumps({"title": "T"}).encode("utf-8")
-        mock_cm = MagicMock()
-        mock_cm.__enter__.return_value = mock_resp
-        mock_cm.__exit__.return_value = False
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.imported_issue.urlopen", return_value=mock_cm
-        ) as mock_urlopen:
-            ImportedIssue._fetch_issue_api("o", "r", 1)
-            request = mock_urlopen.call_args[0][0]
-            assert request.headers["Authorization"] == "Bearer ghp_abc123"
-
-    def test_success_falls_back_to_gh_token(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from unittest.mock import MagicMock, patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
-        monkeypatch.setenv("GH_TOKEN", "gh_token_xyz")
-
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = json.dumps({"title": "T"}).encode("utf-8")
-        mock_cm = MagicMock()
-        mock_cm.__enter__.return_value = mock_resp
-        mock_cm.__exit__.return_value = False
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.imported_issue.urlopen", return_value=mock_cm
-        ) as mock_urlopen:
-            ImportedIssue._fetch_issue_api("o", "r", 1)
-            request = mock_urlopen.call_args[0][0]
-            assert request.headers["Authorization"] == "Bearer gh_token_xyz"
-
-    def test_http_error_raises_runtime_error(self) -> None:
-        from unittest.mock import patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.urlopen",
-                side_effect=HTTPError("url", 404, "Not Found", {}, None),  # type: ignore[arg-type]
-            ),
-            pytest.raises(RuntimeError, match="failed to import o/r#1"),
-        ):
-            ImportedIssue._fetch_issue_api("o", "r", 1)
-
-    def test_url_error_raises_runtime_error(self) -> None:
-        from unittest.mock import patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.urlopen",
-                side_effect=URLError("connection refused"),
-            ),
-            pytest.raises(RuntimeError, match="failed to import o/r#1"),
-        ):
-            ImportedIssue._fetch_issue_api("o", "r", 1)
-
-    def test_timeout_error_raises_runtime_error(self) -> None:
-        from unittest.mock import patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.urlopen",
-                side_effect=TimeoutError("timed out"),
-            ),
-            pytest.raises(RuntimeError, match="failed to import o/r#1"),
-        ):
-            ImportedIssue._fetch_issue_api("o", "r", 1)
-
-    def test_json_decode_error_raises_runtime_error(self) -> None:
-        from unittest.mock import MagicMock, patch
-
-        from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
-
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = b"not json"
-        mock_cm = MagicMock()
-        mock_cm.__enter__.return_value = mock_resp
-        mock_cm.__exit__.return_value = False
-
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.urlopen",
-                return_value=mock_cm,
-            ),
-            pytest.raises(RuntimeError, match="failed to import o/r#1"),
-        ):
-            ImportedIssue._fetch_issue_api("o", "r", 1)
+    @pytest.mark.parametrize(
+        "outcome",
+        [
+            HTTPError("url", 404, "Not Found", {}, None),  # type: ignore[arg-type]
+            URLError("connection refused"),
+            TimeoutError("timed out"),
+            b"not json",
+        ],
+        ids=["http", "url", "timeout", "not-json"],
+    )
+    def test_failure_raises_runtime_error(self, outcome: bytes | Exception) -> None:
+        with pytest.raises(RuntimeError, match="failed to import o/r#1"):
+            ImportedIssue._fetch_issue_api("o", "r", 1, opener=RecordingOpener(outcome))

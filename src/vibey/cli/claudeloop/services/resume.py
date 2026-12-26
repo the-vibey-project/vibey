@@ -6,9 +6,11 @@ from pathlib import Path
 
 import typer
 
-from vibey.application.claudeloop.services.resume_session import ResumeSession
-from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.services.asyncio import Asyncio
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
+from vibey.cli.claudeloop.services.interfaces.claudeloop_composition_interface import (
+    ClaudeloopCompositionInterface,
+)
 from vibey.cli.claudeloop.services.interfaces.resume_interface import ResumeInterface
 from vibey.cli.claudeloop.services.render import Render
 from vibey.cli.claudeloop.services.run_outcome_reporter import RunOutcomeReporter
@@ -18,9 +20,6 @@ from vibey.domain.claudeloop.models.invalid_session_selector_error import (
 )
 from vibey.domain.claudeloop.services.handoff_marker import HandoffMarker
 from vibey.infrastructure.claudeloop.services.buffering_stream_ui import BufferingStreamUi
-from vibey.infrastructure.claudeloop.services.logging import Logging
-from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
-from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
 
 class Resume(ResumeInterface):
@@ -28,6 +27,7 @@ class Resume(ResumeInterface):
 
     @staticmethod
     def resume(
+        ctx: typer.Context,
         session_id: str | None = typer.Option(
             None, "--session-id", help="Resume this specific session id"
         ),
@@ -71,6 +71,7 @@ class Resume(ResumeInterface):
         the most recently modified session for the current directory and prints a
         warning banner naming exactly which one before doing anything."""
         Resume._resume(
+            composition=ClaudeloopComposition.current(ctx),
             session_id=session_id,
             cwd_dir=cwd_dir,
             max_turns=max_turns,
@@ -94,6 +95,7 @@ class Resume(ResumeInterface):
     @Asyncio.async_command
     async def _resume(
         *,
+        composition: ClaudeloopCompositionInterface,
         session_id: str | None,
         cwd_dir: Path | None,
         max_turns: int | None,
@@ -123,7 +125,7 @@ class Resume(ResumeInterface):
                 typer.echo(f"Invalid --wind-down-at: {exc}", err=True)
                 raise typer.Exit(code=2) from exc
         try:
-            config = RunnerConfig.load_config(
+            config = composition.load_config(
                 cwd=cwd,
                 cli_overrides={
                     "max_turns": max_turns,
@@ -145,7 +147,7 @@ class Resume(ResumeInterface):
             typer.echo(f"Invalid configuration: {exc}", err=True)
             raise typer.Exit(code=2) from exc
         structlog_path = log_file or (Path(config.log_file) if config.log_file else None)
-        Logging.configure_logging(
+        composition.configure_logging(
             log_file=structlog_path,
             level=config.log_level or log_level,
             human_console=not stream_ui,
@@ -153,9 +155,9 @@ class Resume(ResumeInterface):
 
         resolved_id = session_id
         if resolved_id is None:
-            catalog = RunnerContext.build_session_catalog()
+            catalog = composition.build_session_catalog()
             try:
-                ref = ResumeSession.resolve_most_recent(catalog, str(cwd))
+                ref = composition.resolve_most_recent(catalog, str(cwd))
             except InvalidSessionSelectorError as exc:
                 typer.echo(str(exc), err=True)
                 raise typer.Exit(code=1) from exc
@@ -165,8 +167,8 @@ class Resume(ResumeInterface):
         live_ui = BufferingStreamUi() if stream_ui else None
         try:
             # A transcript made on one backend is not resumed on another.
-            RunnerContext.check_resume_backend(cwd=cwd, session_id=resolved_id, config=config)
-            context = RunnerContext.build_runner(
+            composition.check_resume_backend(cwd=cwd, session_id=resolved_id, config=config)
+            context = composition.build_runner(
                 cwd=cwd,
                 config=config,
                 session_id=resolved_id,
@@ -183,11 +185,10 @@ class Resume(ResumeInterface):
 
         if stream_ui:
             import asyncio
-            import threading
 
             def _ui() -> None:
                 try:
-                    StreamUiSupport.run_textual_app(
+                    composition.run_stream_ui(
                         events_path=context.run_dir.events_path,
                         follow=True,
                         live_source=live_ui,
@@ -196,10 +197,10 @@ class Resume(ResumeInterface):
                 except RuntimeError as exc:
                     typer.echo(str(exc), err=True)
 
-            threading.Thread(target=_ui, daemon=True).start()
+            composition.start_ui_thread(_ui)
             await asyncio.sleep(0)
 
-        result = await ResumeSession.resume_explicit(
+        result = await composition.resume_explicit(
             context.runner,
             continue_prompt=continue_prompt or "Continue exactly where you left off.",
         )

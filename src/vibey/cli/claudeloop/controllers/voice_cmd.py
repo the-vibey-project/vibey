@@ -1,13 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-import shutil
-import subprocess  # nosec B404 - optional TTS via fixed `say`/`espeak` argv
-import sys
-
 import typer
 
 from vibey.cli.claudeloop.controllers.interfaces.voice_cmd_interface import VoiceCmdInterface
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 
 
 class VoiceCmd(VoiceCmdInterface):
@@ -49,14 +46,16 @@ class VoiceCmd(VoiceCmdInterface):
 
     @staticmethod
     def speak(
+        ctx: typer.Context,
         text: str = typer.Argument(..., help="Text to speak aloud"),
     ) -> None:
         """Speak text using the system TTS (macOS say or espeak)."""
-        if sys.platform == "darwin" and shutil.which("say"):
-            subprocess.run(["say", text], check=False)  # nosec B603 B607
+        composition = ClaudeloopComposition.current(ctx)
+        if composition.platform() == "darwin" and composition.locator("say"):
+            composition.run_process(["say", text], check=False)
             return
-        if shutil.which("espeak"):
-            subprocess.run(["espeak", text], check=False)  # nosec B603 B607
+        if composition.locator("espeak"):
+            composition.run_process(["espeak", text], check=False)
             return
         VoiceCmd._voice_hint()
         typer.echo("No TTS backend found (need macOS 'say' or 'espeak').", err=True)

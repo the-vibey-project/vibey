@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -56,14 +56,16 @@ class StreamUiSupport(StreamUiSupportInterface):
         speed: float = 1.0,
         initial: StreamUiState | None = None,
         live_source: BufferingStreamUi | None = None,
+        stdout_isatty: Callable[[], bool] | None = None,
+        app_factory: Callable[..., Any] | None = None,
     ) -> None:
         """Launch the full-screen Textual app (requires a TTY)."""
         from vibey.infrastructure.claudeloop.services.stream_app import StreamApp
 
-        if not sys.stdout.isatty():
+        if not (stdout_isatty or sys.stdout.isatty)():
             raise RuntimeError("stream UI requires a TTY; use --replay for a plain transcript dump")
 
-        app = StreamApp(
+        app = (app_factory or StreamApp)(
             events_path=events_path,
             follow=follow,
             replay=replay,
@@ -79,6 +81,7 @@ class StreamUiSupport(StreamUiSupportInterface):
         *,
         poll_seconds: float = 0.25,
         follow: bool = True,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         offset = 0
         while True:
@@ -104,4 +107,4 @@ class StreamUiSupport(StreamUiSupportInterface):
                         offset = f.tell()
             if not follow:
                 return
-            time.sleep(poll_seconds)
+            sleep(poll_seconds)

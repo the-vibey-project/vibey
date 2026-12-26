@@ -10,8 +10,8 @@ from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.controllers.interfaces.doctor_support_interface import (
     DoctorSupportInterface,
 )
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 from vibey.cli.claudeloop.services.render import Render
-from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
 
 
 class DoctorSupport(DoctorSupportInterface):
@@ -35,15 +35,16 @@ class DoctorSupport(DoctorSupportInterface):
         the profile names, and that those models make real tool calls. Run this BEFORE `run`/`resume`, not instead of them."""
         if ctx.invoked_subcommand is not None:
             return
+        composition = ClaudeloopComposition.current(ctx)
         cwd = Path.cwd()
         try:
-            config = RunnerConfig.load_config(cwd=cwd, cli_overrides={"profile": profile})
+            config = composition.load_config(cwd=cwd, cli_overrides={"profile": profile})
         except ValueError as exc:
             typer.echo(f"Invalid configuration: {exc}", err=True)
             raise typer.Exit(code=2) from exc
-        env = RunnerContext.build_doctor_environment()
+        env = composition.build_doctor_environment()
         resolver = RunnerContext.build_backend_resolver()
-        checks = DoctorCheck.run_doctor(
+        checks = composition.run_doctor(
             env,
             cwd=cwd,
             backend=config.backend,
