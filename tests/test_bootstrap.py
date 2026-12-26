@@ -35,9 +35,14 @@ from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.log_plan import LogPlan
+from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
+from vibey.domain.engine.models.measured_subject import MeasuredSubject
+from vibey.domain.engine.models.measurement import Measurement
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
@@ -551,7 +556,6 @@ async def test_the_design_worker_researches_under_the_declared_policy(
     """`[design.research] on_unavailable` as `build_app` resolved it reaches the research
     handler; a harness that resolved none gets the default, which waits for a person."""
     from vibey.domain.engine.models.design_research_config import DesignResearchConfig
-    from vibey.domain.engine.models.event_kind import EventKind
     from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
 
     project_id = uuid4()
@@ -1141,3 +1145,22 @@ def test_the_default_notifier_is_the_postgres_one() -> None:
 
     dsn = "postgresql://u@h/db"
     assert isinstance(JobWakeupOpener(dsn)._default_notifier(dsn), PostgresJobReadyNotifier)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_records_measurements_into_the_fleet_ledger() -> None:
+    measurement = Measurement(
+        measurement_id=uuid4(),
+        subject=MeasuredSubject(SubjectKind.LANE, "x"),
+        outcome=MeasuredOutcome.OK,
+        started_at=datetime(2026, 12, 1, tzinfo=UTC),
+        ended_at=datetime(2026, 12, 1, 0, 0, 1, tzinfo=UTC),
+    )
+
+    async with BootstrapSupport.build_app() as resources:
+        assert resources.measurements is not None
+        await resources.measurements.record(measurement)
+        (event,) = await resources.ledger.all_for_project(resources.measure.fleet_project_id)
+
+    assert event.kind is EventKind.MEASUREMENT_RECORDED

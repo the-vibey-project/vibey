@@ -705,6 +705,23 @@ runs with the default.
 require_independent_review = true
 ```
 
+## `[measure]`
+
+Where measurements go and how often samplers run (sub-doctrine 8.g). Each key can also be
+set by `VIBEY_MEASURE_<KEY>` in capitals, which wins over the file and works with no file at
+all; the two lists are comma-separated there.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `fleet_project_id` | the fleet ledger's UUID | The ledger that holds measurements no one project owns. |
+| `sample_seconds` | `60` | How often samplers run; a whole number, at least 1. |
+| `family_telemetry` | `true` | Whether the family telemetry sink is on. |
+| `family_spans` | `false` | Whether it records spans. |
+| `logs` | `[".vibey/measurements.jsonl"]` | Measurement logs to ingest, as written. |
+| `amqp_queues` | `[]` | RabbitMQ queues to sample. |
+
+No component reads these keys yet.
+
 ## `[publish]` { #publish }
 
 What happens to a finished project's work after REVIEW. Nothing leaves the machine unless

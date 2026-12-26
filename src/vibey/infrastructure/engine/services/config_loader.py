@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.environment_config_loader import (
         EnvironmentConfigLoader,
     )
+    from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
     from vibey.infrastructure.engine.services.queue_config_loader import QueueConfigLoader
 
 
@@ -170,6 +171,15 @@ it to `record_gap` for that worker."""
         ("engines", "paid_daily_cap", "VIBEY_ENGINES_PAID_DAILY_CAP", int),
     )
 
+    _MEASURE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
+        ("measure", "fleet_project_id", "VIBEY_MEASURE_FLEET_PROJECT_ID", str),
+        ("measure", "sample_seconds", "VIBEY_MEASURE_SAMPLE_SECONDS", int),
+        ("measure", "family_telemetry", "VIBEY_MEASURE_FAMILY_TELEMETRY", bool),
+        ("measure", "family_spans", "VIBEY_MEASURE_FAMILY_SPANS", bool),
+        ("measure", "logs", "VIBEY_MEASURE_LOGS", list),
+        ("measure", "amqp_queues", "VIBEY_MEASURE_AMQP_QUEUES", list),
+    )
+
     _TELEMETRY_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
         ("telemetry", "max_spans", "VIBEY_TELEMETRY_MAX_SPANS", int),
         ("telemetry", "max_samples", "VIBEY_TELEMETRY_MAX_SAMPLES", int),
@@ -187,8 +197,9 @@ it to `record_gap` for that worker."""
         variables: tuple[tuple[str, str, str, type], ...] | None = None,
     ) -> dict[str, Any]:
         """Overlay surface, `[queue.reap]`, `[queue.defect]`, `[design.research]` and
-        `[engines]` dispatch and `[telemetry]` cap environment variables onto parsed TOML data, in place. A dotted
-        table name is a nested table. `variables` narrows the overlay to those entries."""
+        `[engines]` dispatch, `[telemetry]` cap and `[measure]` environment variables onto parsed
+        TOML data, in place. A dotted table name is a nested table. A `list` entry is stored as
+        its raw text, which the domain parser splits. `variables` narrows the overlay to those entries."""
         for table, key, variable, cast in variables or (
             *ConfigLoader._SURFACE_ENV_VARS,
             *ConfigLoader._QUEUE_REAP_ENV_VARS,
@@ -196,6 +207,7 @@ it to `record_gap` for that worker."""
             *ConfigLoader._DESIGN_RESEARCH_ENV_VARS,
             *ConfigLoader._ENGINE_DISPATCH_ENV_VARS,
             *ConfigLoader._TELEMETRY_ENV_VARS,
+            *ConfigLoader._MEASURE_ENV_VARS,
         ):
             raw = environ.get(variable)
             if raw is None or not raw.strip():
@@ -320,3 +332,10 @@ it to `record_gap` for that worker."""
         )
 
         return EngineDispatchConfigLoader()
+
+    @classmethod
+    @functools.cache
+    def measure_config(cls) -> MeasureConfigLoader:
+        from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
+
+        return MeasureConfigLoader()
