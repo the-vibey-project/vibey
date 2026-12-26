@@ -159,7 +159,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     jobs=PostgresJobRepository(
                         pool, reap_thresholds=reap_thresholds, telemetry=telemetry
                     ),
-                    gates=PostgresHumanGateRepository(pool, telemetry=telemetry),
+                    gates=PostgresHumanGateRepository(orm, telemetry=telemetry),
                     design_ledger=PostgresDesignLedger(ledger),
                     build_ledger=PostgresBuildLedger(ledger),
                     review_ledger=PostgresReviewLedger(ledger),
