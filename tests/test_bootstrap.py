@@ -37,7 +37,10 @@ from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.log_plan import LogPlan
+from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
@@ -58,6 +61,7 @@ from vibey.infrastructure.engine.services.claude_loop_design_provider import (
 )
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
@@ -1141,3 +1145,23 @@ def test_the_default_notifier_is_the_postgres_one() -> None:
 
     dsn = "postgresql://u@h/db"
     assert isinstance(JobWakeupOpener(dsn)._default_notifier(dsn), PostgresJobReadyNotifier)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_publishes_a_replayed_notification_once() -> None:
+    cfg = VibeyConfig(
+        project=ProjectConfig(name="demo"), messaging=MessagingConfig(room_id="!ops:matrix.test")
+    )
+    async with BootstrapSupport.build_app(config=cfg) as resources:
+        project_id = uuid4()
+        for _ in range(2):
+            await resources.notifications.notify(
+                project_id=project_id,
+                kind="run_completed",
+                title="Run Completed",
+                message="done",
+                config={"notifications": {"enabled": True}},
+            )
+        assert isinstance(resources.messaging, InMemoryMessaging)
+        assert len(resources.messaging.sent) == 1

@@ -17,6 +17,12 @@ from vibey.infrastructure.engine.models.notification_kind import NotificationKin
 from vibey.infrastructure.engine.services.interfaces.notification_service_interface import (
     NotificationServiceInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
+    SurfaceCallerScopeInterface,
+)
+from vibey.infrastructure.engine.services.messaging_notification_publisher import (
+    MessagingNotificationPublisher,
+)
 from vibey.infrastructure.engine.services.webhook_publisher import WebhookPublisher
 
 
@@ -33,7 +39,9 @@ class NotificationService(NotificationServiceInterface):
         send_messaging: bool = False,
         email_to: Sequence[str] = (),
         sms_to: Sequence[str] = (),
+        caller: SurfaceCallerScopeInterface | None = None,
     ) -> None:
+        self._caller = caller
         self._webhook = webhook_publisher or WebhookPublisher()
         self._webhook_configs = list(webhook_configs or [])
         self._messaging = messaging
@@ -93,6 +101,7 @@ class NotificationService(NotificationServiceInterface):
             send_messaging=raw.get("messaging", True) is True,
             email_to=self._recipients(raw.get("email_to", ())),
             sms_to=self._recipients(raw.get("sms_to", ())),
+            caller=self._caller,
         )
 
     def has_channels(self) -> bool:
@@ -135,21 +144,17 @@ class NotificationService(NotificationServiceInterface):
         except Exception as exc:  # noqa: BLE001 - notifications are never queue semantics
             return {"enabled": True, "webhooks": [], "error": type(exc).__name__}
 
-    def _surface_tasks(self, event: NotificationEvent) -> list[tuple[str, asyncio.Task[None]]]:
-        tasks: list[tuple[str, asyncio.Task[None]]] = []
+    def _surface_tasks(self, event: NotificationEvent) -> list[tuple[str, asyncio.Task[Any]]]:
+        tasks: list[tuple[str, asyncio.Task[Any]]] = []
         subject = f"[vibey] {event.title}"
 
         messaging = self._messaging
         messaging_room = self._messaging_room
         if self._send_messaging and messaging is not None and messaging_room is not None:
-            tasks.append(
-                (
-                    "messaging",
-                    asyncio.create_task(
-                        messaging.send_message(messaging_room, f"{subject}\n{event.message}")
-                    ),
-                )
+            publisher = MessagingNotificationPublisher(
+                messaging, room_id=messaging_room, caller=self._caller
             )
+            tasks.append(("messaging", asyncio.create_task(publisher.publish(event))))
 
         email = self._email
         if email is not None:
@@ -204,7 +209,7 @@ class NotificationService(NotificationServiceInterface):
             success = not isinstance(res, BaseException)
             if label == "messaging":
                 messaging_ran = True
-                messaging_success = success
+                messaging_success = res is True
             elif label == "email":
                 email_res.append(success)
             else:

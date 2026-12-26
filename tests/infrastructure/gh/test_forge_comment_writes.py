@@ -8,6 +8,7 @@ import json
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
+from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
@@ -156,3 +157,52 @@ def test_every_comment_write_passes_a_problem_through(kind, verb, expected, tmp_
         assert forge.comment_on_issue(7, BODY) == (False, expected)
     else:
         assert forge.update_comment(comment, BODY) == (False, expected)
+
+
+@pytest.mark.parametrize(
+    ("answered", "expected"),
+    [
+        (({"id": 7}, ""), ("7", "")),
+        (({}, ""), ("", "Forgejo did not return the new comment's id")),
+        (([], ""), ("", "Forgejo did not return the new comment's id")),
+    ],
+)
+def test_forgejo_names_the_comment_it_created(tmp_path, answered, expected):
+    transport = RoutedTransport({"repos/o/r/issues/7/comments POST": answered})
+    forge = ForgejoForge(root=tmp_path, repository="o/r", transport=transport)
+    assert forge.create_issue_comment(7, BODY) == expected
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ({"out": '{"id": 12}'}, ("12", "")),
+        ({"out": "{}"}, ("", "GitHub did not return the new comment's id")),
+        ({"out": "[]"}, ("", "GitHub did not return the new comment's id")),
+    ],
+)
+def test_github_names_the_comment_it_created(fake_gh, tmp_path, reply, expected):
+    argv = ["api", "repos/o/r/issues/7/comments", "--method", "POST", "--raw-field", "body=@x"]
+    fake_gh.script({" ".join(argv): reply})
+    forge = GitHubForge(root=tmp_path, repository="o/r")
+    assert forge.create_issue_comment(7, "@x") == expected
+
+
+def test_github_reports_a_refused_or_unnameable_comment(fake_gh, monkeypatch, tmp_path):
+    argv = "api repos/o/r/issues/7/comments --method POST --raw-field body=B"
+    fake_gh.script({argv: {"err": "HTTP 403\n", "code": 1}})
+    comment_id, problem = GitHubForge(root=tmp_path, repository="o/r").create_issue_comment(7, "B")
+    assert comment_id == "" and "403" in problem
+    monkeypatch.delenv("GH_REPO", raising=False)
+    fake_gh.script({"repo view --json nameWithOwner": {"err": "no repo\n", "code": 1}})
+    comment_id, problem = GitHubForge(root=tmp_path).create_issue_comment(7, "B")
+    assert comment_id == "" and problem
+
+
+@pytest.mark.parametrize("forge_type", [GitLabForge, BitbucketForge])
+def test_a_forge_that_cannot_address_a_bare_number_refuses(tmp_path, forge_type):
+    transport = RoutedTransport({})
+    forge = forge_type(root=tmp_path, repository="o/r", transport=transport)
+    comment_id, problem = forge.create_issue_comment(7, "B")
+    assert comment_id == "" and problem
+    assert transport.calls == []

@@ -890,7 +890,7 @@ def test_conversation_cli_surfaces(repo, monkeypatch, tmp_path, capsys):
 
     posted: list = []
     monkeypatch.setattr(
-        Conversation, "reply", lambda n, body, cfg: posted.append((n, body)) or True
+        Conversation, "reply", lambda n, body, cfg: posted.append((n, body)) or ("5", "")
     )
     body = tmp_path / "answer.md"
     body.write_text("from a file", encoding="utf-8")
@@ -913,7 +913,7 @@ def test_conversation_cli_reports_failures(repo, monkeypatch, capsys):
     from vibey.infrastructure.gh.services.conversation import Conversation
 
     monkeypatch.setattr(Conversation, "fetch_subject", lambda n: {"number": 7, "comments": []})
-    monkeypatch.setattr(Conversation, "reply", lambda n, b, c: False)
+    monkeypatch.setattr(Conversation, "reply", lambda n, b, c: ("", "boom"))
     assert Cli.main(["conversation", "reply", "--subject", "7", "--body", "x"]) == 1
     assert "could not post the reply" in capsys.readouterr().err
 
