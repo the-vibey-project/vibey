@@ -672,9 +672,16 @@ space, quote or shell character: it is passed to `git` and `gh` as an argument."
     @staticmethod
     def _parse_secrets(data: dict[str, Any]) -> SecretsConfig:
         table = Config._optional(data, "secrets", "secrets", dict, {})
+        required = Config._optional(table, "required", "secrets.required", list, [])
+        for key in required:
+            if not isinstance(key, str) or not key.strip():
+                raise ConfigError(
+                    "secrets.required", f"every entry must be a non-empty string, got {key!r}"
+                )
         return SecretsConfig(
             url=Config._optional(table, "url", "secrets.url", str, None),
             token=Config._optional(table, "token", "secrets.token", str, None),
+            required=tuple(required),
         )
 
     @staticmethod

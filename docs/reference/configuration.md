@@ -1994,11 +1994,13 @@ book_id = 1
 |---|---|---|---|
 | `url` | string | unset | Base URL of the OpenBao instance, e.g. `http://localhost:8200`. |
 | `token` | string | unset | OpenBao root or service token (`X-Vault-Token`). |
+| `required` | list of strings | `[]` | The secret keys a project's work needs. The startup preflight's information probe reports the ones the manager does not hold. Every entry must be non-empty. No environment override. |
 
 ```toml
 [secrets]
 url = "http://localhost:8200"
 token = "REPLACE_ME"
+required = ["forge-token"]
 ```
 
 ## `[files]` (sovereign default: Nextcloud)
