@@ -1181,12 +1181,7 @@
   },
   "tests/infrastructure/test_operator_handlers.py": {
     "setattr": 3,
-    "patch": 2,
-    "mock": 0
-  },
-  "tests/infrastructure/test_operator_surface_handlers.py": {
-    "setattr": 0,
-    "patch": 4,
+    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/test_queue_priority_grant.py": {

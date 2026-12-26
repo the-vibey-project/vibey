@@ -10,7 +10,6 @@ they are checked against Postgres rather than a mock.
 import os
 import re
 from pathlib import Path
-from unittest.mock import patch
 from uuid import uuid4
 
 import asyncpg
@@ -279,16 +278,19 @@ async def test_reconcile_without_answers_leaves_no_ignored_key(tmp_path: Path) -
     assert "ignoredAnswers" not in patch_obj["status"]
 
 
+def _run_arguments(**options: str) -> tuple[object, object]:
+    calls: list[dict[str, object]] = []
+    Handlers.run(**options, runner=lambda **kwargs: calls.append(kwargs))
+    (call,) = calls
+    return call["namespace"], call["clusterwide"]
+
+
 def test_run_delegates_to_kopf_cluster_wide_by_default() -> None:
-    with patch.object(kopf, "run") as kopf_run:
-        Handlers.run()
-    kopf_run.assert_called_once_with(namespace=None, clusterwide=True)
+    assert _run_arguments() == (None, True)
 
 
 def test_run_scoped_to_one_namespace_is_not_cluster_wide() -> None:
-    with patch.object(kopf, "run") as kopf_run:
-        Handlers.run(namespace="vibey")
-    kopf_run.assert_called_once_with(namespace="vibey", clusterwide=False)
+    assert _run_arguments(namespace="vibey") == ("vibey", False)
 
 
 async def test_a_gate_answered_elsewhere_mid_reconcile_is_reported_not_overwritten(

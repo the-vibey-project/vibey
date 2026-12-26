@@ -14,11 +14,12 @@ from vibey.application.engine.models.surface_component import SurfaceComponent
 from vibey.application.engine.services.operator_projection import OperatorProjection
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.vibey_error import VibeyError
+from vibey.infrastructure.engine.contracts.operator_composition import OperatorComposition
 from vibey.infrastructure.engine.controllers.interfaces.handlers_interface import HandlersInterface
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 from vibey.infrastructure.engine.services.subprocess_gate_runner import SubprocessGateRunner
 
 
@@ -51,6 +52,14 @@ class Handlers(HandlersInterface):
     SURFACE_RECONCILE_INTERVAL = 60.0
 
     ANSWERED_BY = "operator"
+
+    DEFAULT_COMPOSITION = OperatorComposition()
+
+    @staticmethod
+    def _composition(memo: kopf.Memo | None) -> OperatorComposition:
+        """What `run` seeded into kopf's memo, else the production composition."""
+        composition: OperatorComposition | None = getattr(memo, "composition", None)
+        return composition or Handlers.DEFAULT_COMPOSITION
 
     @staticmethod
     def _project_config(name: str, spec: Mapping[str, Any]) -> dict[str, object]:
@@ -176,9 +185,10 @@ class Handlers(HandlersInterface):
         spec: Mapping[str, Any],
         name: str | None,
         patch: kopf.Patch,
+        memo: kopf.Memo | None = None,
         **_: Any,
     ) -> None:
-        async with BootstrapSupport.build_app() as resources:
+        async with Handlers._composition(memo).open_app() as resources:
             project = await Handlers.ensure_project(
                 resources,
                 name=str(name),
@@ -196,12 +206,13 @@ class Handlers(HandlersInterface):
         status: Mapping[str, Any],
         name: str | None,
         patch: kopf.Patch,
+        memo: kopf.Memo | None = None,
         **_: Any,
     ) -> None:
         """Level-triggered: recompute from observed state every interval rather
         than reacting to events, so a missed event or a restarted operator
         changes nothing about the outcome."""
-        async with BootstrapSupport.build_app() as resources:
+        async with Handlers._composition(memo).open_app() as resources:
             project = await Handlers.ensure_project(
                 resources,
                 name=str(name),
@@ -222,24 +233,17 @@ class Handlers(HandlersInterface):
             patch.status.update(new_status)
 
     @staticmethod
-    def run(*, namespace: str | None = None) -> None:
+    def run(*, namespace: str | None = None, runner: Callable[..., None] | None = None) -> None:
         """Block running the kopf event loop. Separated so the handlers above
         stay importable and testable without starting an operator.
 
-        No coverage pragma here on purpose: a one-line delegation is exactly
-        the kind of thing that gets a suppression instead of a test, and
-        runbook 18 counts those.
+        The memo seeds every resource's `memo` with the composition the handlers read.
         """
-        kopf.run(namespace=namespace, clusterwide=namespace is None)
-
-    @staticmethod
-    def _apps_client() -> Any:
-        """The in-cluster apps client. In-cluster only: this operator never runs
-        anywhere else, so there is no kubeconfig fallback to cover."""
-        from kubernetes import client, config  # type: ignore[import-untyped]
-
-        config.load_incluster_config()
-        return client.AppsV1Api()
+        (runner or kopf.run)(
+            namespace=namespace,
+            clusterwide=namespace is None,
+            memo=kopf.Memo(composition=Handlers.DEFAULT_COMPOSITION),
+        )
 
     @staticmethod
     def _surface_deployments(spec: Mapping[str, Any]) -> list[str]:
@@ -258,7 +262,7 @@ class Handlers(HandlersInterface):
         namespace: str,
         deployment: str,
         *,
-        client_factory: Callable[[], Any] = _apps_client,
+        client_factory: Callable[[], AppsApiInterface] = DEFAULT_COMPOSITION.apps_client,
     ) -> SurfaceComponent:
         """Observed (available, desired) replicas for one Deployment.
 
@@ -285,7 +289,7 @@ class Handlers(HandlersInterface):
         name: str,
         namespace: str,
         spec: Mapping[str, Any],
-        client_factory: Callable[[], Any] = _apps_client,
+        client_factory: Callable[[], AppsApiInterface] = DEFAULT_COMPOSITION.apps_client,
     ) -> dict[str, object]:
         """The status patch for one VibeySurface CR, factored for tests."""
         components = [
@@ -301,10 +305,16 @@ class Handlers(HandlersInterface):
         name: str | None,
         namespace: str | None,
         patch: kopf.Patch,
+        memo: kopf.Memo | None = None,
         **_: Any,
     ) -> None:
         patch.status.update(
-            await Handlers.reconcile_surface(name=str(name), namespace=str(namespace), spec=spec)
+            await Handlers.reconcile_surface(
+                name=str(name),
+                namespace=str(namespace),
+                spec=spec,
+                client_factory=Handlers._composition(memo).apps_client,
+            )
         )
 
     @staticmethod
@@ -314,10 +324,16 @@ class Handlers(HandlersInterface):
         name: str | None,
         namespace: str | None,
         patch: kopf.Patch,
+        memo: kopf.Memo | None = None,
         **_: Any,
     ) -> None:
         """Level-triggered like the project reconcile: recompute from observed
         Deployment state every interval, so a missed event changes nothing."""
         patch.status.update(
-            await Handlers.reconcile_surface(name=str(name), namespace=str(namespace), spec=spec)
+            await Handlers.reconcile_surface(
+                name=str(name),
+                namespace=str(namespace),
+                spec=spec,
+                client_factory=Handlers._composition(memo).apps_client,
+            )
         )
