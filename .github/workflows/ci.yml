@@ -1137,7 +1137,7 @@ jobs:
             vibey-vibey-wazuh-indexer \
             vibey-vibey-wazuh-manager \
             vibey-vibey-wazuh-dashboard \
-            vibey-vibey-gitea \
+            vibey-vibey-forgejo \
             vibey-vibey-registry \
             vibey-vibey-keycloak \
             vibey-vibey-loki \
@@ -1147,6 +1147,49 @@ jobs:
             echo "asserting deployment/$dep is available..."
             kubectl wait --for=condition=available "deployment/$dep" -n vibey --timeout=5m
           done
+
+      # Sub-doctrine 8.b names Forgejo as the forge default. /api/forgejo/v1/version
+      # exists only on Forgejo (Gitea answers 404), and the API is served only once
+      # INSTALL_LOCK -- set through a FORGEJO__ variable -- has taken effect.
+      - name: Contract - the forge surface is Forgejo, configured by FORGEJO__ variables
+        run: |
+          kubectl wait --for=condition=available deployment/vibey-vibey-forgejo \
+            -n vibey --timeout=5m
+          version=$(kubectl exec -n vibey deploy/vibey-vibey-forgejo -- \
+            curl -fsS http://127.0.0.1:3000/api/forgejo/v1/version)
+          echo "$version"
+          echo "$version" | grep -q '"version"'
+          kubectl exec -n vibey deploy/vibey-vibey-forgejo -- \
+            grep -Eq '^INSTALL_LOCK *= *true' /data/gitea/conf/app.ini
+
+      # Renaming the forge must never cost an adopter the repositories on the old
+      # Gitea volume: with that volume present and not marked keep, rendering against
+      # the cluster fails and names it; once a human marks it keep, rendering proceeds.
+      - name: Contract - an upgrade never silently deletes the old Gitea volume
+        run: |
+          kubectl create namespace vibey-gitea-guard
+          printf '%s\n' \
+            'apiVersion: v1' \
+            'kind: PersistentVolumeClaim' \
+            'metadata:' \
+            '  name: guard-vibey-gitea-data' \
+            'spec:' \
+            '  accessModes: ["ReadWriteOnce"]' \
+            '  resources:' \
+            '    requests:' \
+            '      storage: 1Mi' | kubectl apply -n vibey-gitea-guard -f -
+          if helm template guard deploy/helm/vibey -n vibey-gitea-guard \
+              --dry-run=server > guard.out 2>&1; then
+            cat guard.out
+            echo "rendered although an unkept Gitea volume exists"
+            exit 1
+          fi
+          grep -q "would delete the old Gitea volume guard-vibey-gitea-data" guard.out
+          kubectl annotate pvc guard-vibey-gitea-data -n vibey-gitea-guard \
+            helm.sh/resource-policy=keep
+          helm template guard deploy/helm/vibey -n vibey-gitea-guard \
+            --dry-run=server > /dev/null
+          kubectl delete namespace vibey-gitea-guard --wait=false
 
       # The operator is on by default (ADR-0043): a VibeySurface whose status
       # nobody writes is a health claim with no evidence behind it. Every

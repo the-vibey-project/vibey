@@ -233,18 +233,18 @@ stringData:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: vibey-vibey-gitea
+  name: vibey-vibey-forgejo
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 type: Opaque
 stringData:
-  username: gitea_admin
-  password: gitea_password
+  username: forgejo_admin
+  password: forgejo_password
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -840,14 +840,14 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: vibey-vibey-gitea-data
+  name: vibey-vibey-forgejo-data
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -1687,14 +1687,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vibey-vibey-gitea
+  name: vibey-vibey-forgejo
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   type: ClusterIP
   ports:
@@ -1704,12 +1704,12 @@ spec:
       protocol: TCP
     - name: ssh
       port: 22
-      targetPort: 2222
+      targetPort: 22
       protocol: TCP
   selector:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -3350,14 +3350,14 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vibey-vibey-gitea
+  name: vibey-vibey-forgejo
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: vibey-0.4.0
-    app.kubernetes.io/component: gitea
+    app.kubernetes.io/component: forgejo
 spec:
   replicas: 1
   strategy:
@@ -3366,7 +3366,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: vibey
       app.kubernetes.io/instance: vibey
-      app.kubernetes.io/component: gitea
+      app.kubernetes.io/component: forgejo
   template:
     metadata:
       labels:
@@ -3375,25 +3375,27 @@ spec:
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
-        app.kubernetes.io/component: gitea
+        app.kubernetes.io/component: forgejo
     spec:
       containers:
-        - name: gitea
-          image: gitea/gitea:latest@sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef
+        - name: forgejo
+          image: codeberg.org/forgejo/forgejo:16.0.5@sha256:cf5f5ae6acf2ababca0ee3d255705b83a47f35b25e07fc931d694d60664053fe
           env:
             - name: USER_UID
               value: "1000"
             - name: USER_GID
               value: "1000"
-            - name: GITEA__security__INSTALL_LOCK
+            - name: FORGEJO__security__INSTALL_LOCK
               value: "true"
-            - name: GITEA__database__DB_TYPE
+            - name: FORGEJO__database__DB_TYPE
               value: "sqlite3"
-            - name: GITEA__server__HTTP_PORT
+            - name: FORGEJO__server__HTTP_PORT
               value: "3000"
           ports:
-            - containerPort: 3000
-            - containerPort: 2222
+            - name: http
+              containerPort: 3000
+            - name: ssh
+              containerPort: 22
           readinessProbe:
             tcpSocket:
               port: 3000
@@ -3416,7 +3418,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: vibey-vibey-gitea-data
+            claimName: vibey-vibey-forgejo-data
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4748,7 +4750,7 @@ metadata:
 spec:
   surface: forge
   components:
-    - deployment: vibey-vibey-gitea
+    - deployment: vibey-vibey-forgejo
 
 ---
 # Source: vibey/templates/surfaces.yaml
