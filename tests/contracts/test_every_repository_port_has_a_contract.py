@@ -26,6 +26,7 @@ CONTRACTS: dict[str, str] = {
     "HumanGateRepositoryInterface": "test_human_gate_contract.py",
     "JobRepositoryInterface": "test_job_repository_contract.py",
     "LedgerSearchInterface": "test_ledger_search_contract.py",
+    "LedgerSegmentStoreInterface": "test_ledger_segment_store_contract.py",
     "PostgresLedgerRepositoryInterface": "test_ledger_repository_contract.py",
     "PostgresSurfaceDeadLetterRepositoryInterface": "test_surface_records_contract.py",
     "PostgresSurfaceOperationRepositoryInterface": "test_surface_records_contract.py",
@@ -39,7 +40,6 @@ WITHOUT_POSTGRESQL = frozenset(
         "DeploymentConsentStoreInterface",
         "DeploymentSpecStoreInterface",
         "DesignSpecRepositoryInterface",  # spec files in the project's checkout
-        "LedgerSegmentStoreInterface",  # no adapter yet (vibey#114); its contract runs on memory
         "LedgerShardStoreInterface",
         "QueuedConfigStoreInterface",  # carried by the configuration lane
         "VisualInventoryRepositoryInterface",  # inventory files in the project's checkout
