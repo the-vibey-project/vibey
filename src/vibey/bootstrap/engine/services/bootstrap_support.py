@@ -1521,6 +1521,7 @@ limit, not a policy limit -- about 1.4 million years."""
                             else EvidenceConfig()
                         ),
                         clock=SystemClock(),
+                        logger=StructlogAppLogger(owner="evidence-weights"),
                     ),
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
