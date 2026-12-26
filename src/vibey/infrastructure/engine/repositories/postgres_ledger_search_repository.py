@@ -2,8 +2,6 @@
 
 from uuid import UUID
 
-import asyncpg
-
 from vibey.domain.engine.models.ledger_search_result import LedgerSearchResult
 from vibey.domain.engine.services.interfaces.ledger_query_interface import LedgerQueryInterface
 from vibey.infrastructure.engine.models.event_row_mapper import (
@@ -11,6 +9,9 @@ from vibey.infrastructure.engine.models.event_row_mapper import (
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_search_repository_interface import (
     PostgresLedgerSearchRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.ledger_search_repository import LedgerSearchRepository
@@ -28,14 +29,14 @@ class PostgresLedgerSearchRepository(PostgresLedgerSearchRepositoryInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         compiler: LedgerSearchCompilerInterface | None = None,
         rows: EventRowMapper = LedgerRepository.event_rows(),
     ) -> None:
         if compiler is None:
             compiler = LedgerSearchRepository.ledger_search_sql()
-        self._pool = pool
+        self._orm = orm
         self._compiler = compiler
         self._rows = rows
 
@@ -49,10 +50,10 @@ class PostgresLedgerSearchRepository(PostgresLedgerSearchRepositoryInterface):
         self, project_id: UUID | None, query: LedgerQueryInterface
     ) -> LedgerSearchResult:
         statement = self._compiler.compile(project_id, query, fetch=query.limit + 1)
-        async with self._pool.acquire() as conn:
-            newest_first = await conn.fetch(statement.sql, *statement.args)
+        async with self._orm.connect() as conn:
+            newest_first = (await conn.execute(statement)).mappings().all()
         kept = newest_first[: query.limit]
         return LedgerSearchResult(
-            events=tuple(self._rows.to_event(row) for row in reversed(kept)),
+            events=tuple(self._rows.to_event(dict(row)) for row in reversed(kept)),
             truncated=len(newest_first) > query.limit,
         )
