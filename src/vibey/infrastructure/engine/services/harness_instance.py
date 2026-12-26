@@ -64,6 +64,7 @@ class HarnessInstance(HarnessInstanceInterface):
     UNKEYED = "unkeyed"
     DIED = "the instance recording this run died before it finished"
     SATURATED = "the machine's test lock was not free before start_by"
+    ABANDONED_BEFORE_START = "abandoned before the run started"
 
     def __init__(
         self,
@@ -104,6 +105,9 @@ class HarnessInstance(HarnessInstanceInterface):
         await self._executor.stop()
 
     async def handle(self, request: TestRunRequest, *, delivery_count: int = 0) -> TestRunResult:
+        # Cleared here, before any await: an abandon that arrives while this request waits for
+        # the lock or hashes the tree must still stop it from starting.
+        self._abandoned = False
         now = self._clock.now()
         answered = self._answered(request.request_id)
         if answered is not None:
@@ -154,6 +158,15 @@ class HarnessInstance(HarnessInstanceInterface):
             return self._stored(self._parked(request, key, decision))
         if decision.verdict is ReuseVerdict.REUSE:
             return self._stored(self._reused(request, key, decision))
+        if self._abandoned:
+            return self._result(
+                request,
+                AnswerStatus.EXECUTED,
+                run_id=uuid4(),
+                key=key,
+                outcome=TestOutcome.ABANDONED,
+                detail=self.ABANDONED_BEFORE_START,
+            )
         return await self._execute(request, hold, now, delivery_count, tree, key, decision)
 
     async def _execute(
@@ -166,7 +179,6 @@ class HarnessInstance(HarnessInstanceInterface):
         key: str,
         decision: ReuseDecision,
     ) -> TestRunResult:
-        self._abandoned = False
         run_id = uuid4()
         cwd = Path(request.cwd)
         log_path = self._store.log_path(run_id)

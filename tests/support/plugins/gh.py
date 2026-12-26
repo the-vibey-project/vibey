@@ -62,6 +62,9 @@ class _NeverResting:
 
 
 # Module-level rather than a class (vibey ADR-0016): pytest resolves fixtures by name.
+# The one patch this suite keeps (#481), for a written reason: it covers every command line
+# call a test makes without services of its own. The alternatives are threading a guard
+# through each of those calls, or a production switch that turns the Sabbath off.
 @pytest.fixture(autouse=True)
 def _weekday_independent(request, monkeypatch):
     if request.node.get_closest_marker("sabbath") is None:
