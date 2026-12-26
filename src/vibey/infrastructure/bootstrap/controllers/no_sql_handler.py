@@ -13,6 +13,12 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.no_sql_handler_interf
     NoSqlHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.document_client_factory import (
+    DocumentClientFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.document_client_factory_interface import (
+    DocumentClientFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -65,6 +71,7 @@ class NoSqlHandler(_BufferedShipper, NoSqlHandlerInterface):
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
         connect_timeout_ms: int = 5_000,
+        client_factory: DocumentClientFactoryInterface | None = None,
     ) -> None:
         super().__init__(
             counter_prefix="nosql",
@@ -83,9 +90,9 @@ class NoSqlHandler(_BufferedShipper, NoSqlHandlerInterface):
         self.setFormatter(JsonLogFormatter())
         self.addFilter(CorrelationFilter())
 
-        self._client, self._collection = NoSqlHandler._connect(
-            uri, database, collection, connect_timeout_ms
-        )
+        factory = client_factory or DocumentClientFactory()
+        self._client: Any = factory.create(uri, connect_timeout_ms)
+        self._collection: Any = self._client[database][collection]
         self._ttl_ensured = False
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -167,21 +174,9 @@ class NoSqlHandler(_BufferedShipper, NoSqlHandlerInterface):
         return doc
 
     @staticmethod
-    def _connect(
-        uri: str,
-        database: str,
-        collection_name: str,
-        connect_timeout_ms: int,
-    ) -> tuple[Any, Any]:
-        import pymongo  # type: ignore[import-untyped]
-
-        client: Any = pymongo.MongoClient(uri, serverSelectionTimeoutMS=connect_timeout_ms)
-        db = client[database]
-        collection = db[collection_name]
-        return client, collection
-
-    @staticmethod
-    def make_nosql_handler() -> logging.Handler | None:
+    def make_nosql_handler(
+        client_factory: DocumentClientFactoryInterface | None = None,
+    ) -> logging.Handler | None:
         uri = Failclose.fail_open_env("NOSQL_LOG_URI")
         if not uri:
             return None
@@ -214,6 +209,7 @@ class NoSqlHandler(_BufferedShipper, NoSqlHandlerInterface):
                 flush_interval=NoSqlHandler._float_env("NOSQL_LOG_FLUSH_INTERVAL", 5.0),
                 max_buffer=NoSqlHandler._int_env("NOSQL_LOG_MAX_BUFFER", 10_000),
                 connect_timeout_ms=NoSqlHandler._int_env("NOSQL_LOG_CONNECT_TIMEOUT_MS", 5_000),
+                client_factory=client_factory,
             )
         except ImportError:
             logging.getLogger(__name__).debug(

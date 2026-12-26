@@ -319,11 +319,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/bootstrap/test_bootstrap.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
   "tests/infrastructure/bootstrap/composition_roots/claudeloop/test_bootstrap.py": {
     "setattr": 1,
     "patch": 0,
@@ -344,235 +339,25 @@
     "patch": 3,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/config_refresh/test_refresh_log_flags.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_alerts_dispatcher_fill.py": {
-    "setattr": 15,
-    "patch": 0,
-    "mock": 25
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_closing_gaps_fill.py": {
     "setattr": 8,
     "patch": 4,
     "mock": 18
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_config_scaffold_fill.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 8
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_consumer_wrapper_fill.py": {
-    "setattr": 3,
-    "patch": 1,
-    "mock": 29
   },
   "tests/infrastructure/bootstrap/coverage_fill/test_final_tail_fill.py": {
     "setattr": 7,
     "patch": 0,
     "mock": 10
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_locks_masking_webhook_fill.py": {
-    "setattr": 9,
-    "patch": 3,
-    "mock": 16
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_long_tail_fill.py": {
     "setattr": 11,
     "patch": 2,
     "mock": 9
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_nosql_fill.py": {
-    "setattr": 3,
-    "patch": 8,
-    "mock": 16
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_observability_fill.py": {
-    "setattr": 10,
-    "patch": 0,
-    "mock": 10
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_openai_usage_fill.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 7
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_pdf_telemetry_fill.py": {
     "setattr": 22,
     "patch": 2,
     "mock": 16
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_transports_cloud_fill.py": {
-    "setattr": 5,
-    "patch": 12,
-    "mock": 17
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_transports_core_fill.py": {
-    "setattr": 8,
-    "patch": 3,
-    "mock": 16
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_transports_sql_blob_fill.py": {
-    "setattr": 5,
-    "patch": 7,
-    "mock": 21
-  },
-  "tests/infrastructure/bootstrap/db/test_outbox.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/documentdb/test_documentdb.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 1
-  },
-  "tests/infrastructure/bootstrap/email/test_email.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/health/test_health.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/http/test_async_client.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/http/test_http.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/integration/test_local_io_transports.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/repositories/test_enhanced_config_repository.py": {
-    "setattr": 0,
-    "patch": 50,
-    "mock": 22
-  },
-  "tests/infrastructure/bootstrap/repositories/test_secrets_repository.py": {
-    "setattr": 0,
-    "patch": 34,
-    "mock": 21
-  },
-  "tests/infrastructure/bootstrap/sb_lock/test_sb_lock.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 17
-  },
-  "tests/infrastructure/bootstrap/servicebus/test_consumer_wrapper.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 20
-  },
-  "tests/infrastructure/bootstrap/servicebus/test_dlq.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 18
-  },
-  "tests/infrastructure/bootstrap/services/test_application_bootstrap.py": {
-    "setattr": 0,
-    "patch": 30,
-    "mock": 23
-  },
-  "tests/infrastructure/bootstrap/services/test_telemetry.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 7
-  },
-  "tests/infrastructure/bootstrap/test_v3_coverage_boost.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 7
-  },
-  "tests/infrastructure/bootstrap/test_v3_integration.py": {
-    "setattr": 0,
-    "patch": 3,
-    "mock": 10
-  },
-  "tests/infrastructure/bootstrap/transports/test_adx_event_hubs.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 1
-  },
-  "tests/infrastructure/bootstrap/transports/test_app_insights.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/transports/test_blob.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 5
-  },
-  "tests/infrastructure/bootstrap/transports/test_configure_transports.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/transports/test_event_hubs_handler.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/transports/test_nosql.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 2
-  },
-  "tests/infrastructure/bootstrap/transports/test_sql.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 5
-  },
-  "tests/infrastructure/bootstrap/transports/test_sumologic.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/v3/test_configure_transports_v3.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/v3/test_factory_soft_noops.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/v3/test_file_transport.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/infrastructure/bootstrap/v3/test_runtime_modules.py": {
-    "setattr": 0,
-    "patch": 3,
-    "mock": 8
-  },
-  "tests/infrastructure/bootstrap/v3/test_supporting_modules.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 3
-  },
-  "tests/infrastructure/bootstrap/v3/test_transport_contracts.py": {
-    "setattr": 0,
-    "patch": 7,
-    "mock": 15
-  },
-  "tests/infrastructure/bootstrap/v3/test_v3_hardening.py": {
-    "setattr": 0,
-    "patch": 5,
-    "mock": 15
   },
   "tests/infrastructure/bus/test_rabbitmq_inspector.py": {
     "setattr": 0,

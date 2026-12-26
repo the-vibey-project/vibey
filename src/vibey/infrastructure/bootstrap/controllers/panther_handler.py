@@ -11,6 +11,10 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.panther_handler_inter
     PantherHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.http_session_factory import HttpSessionFactory
+from vibey.infrastructure.bootstrap.repositories.interfaces.http_session_factory_interface import (
+    HttpSessionFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -34,8 +38,8 @@ class PantherHandler(_BufferedShipper, PantherHandlerInterface):
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
         timeout: float = 5.0,
+        session_factory: HttpSessionFactoryInterface | None = None,
     ) -> None:
-        from vibey.infrastructure.bootstrap.services.panther import Panther
 
         super().__init__(
             counter_prefix="panther",
@@ -56,7 +60,7 @@ class PantherHandler(_BufferedShipper, PantherHandlerInterface):
 
         self.setFormatter(JsonLogFormatter())
         self.addFilter(CorrelationFilter())
-        self._session: Any = Panther._build_session()
+        self._session: Any = (session_factory or HttpSessionFactory()).create()
 
     def emit(self, record: logging.LogRecord) -> None:
         try:

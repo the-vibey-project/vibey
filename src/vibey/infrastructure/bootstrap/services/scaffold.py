@@ -17,8 +17,8 @@ class Scaffold(ScaffoldInterface):
         return Path(__file__).resolve().parent.parent / "contrib" / "templates"
 
     @staticmethod
-    def list_templates() -> list[str]:
-        root = Scaffold._templates_root()
+    def list_templates(templates_root: Path | None = None) -> list[str]:
+        root = templates_root or Scaffold._templates_root()
         if not root.is_dir():
             return []
         names: list[str] = []
@@ -35,8 +35,13 @@ class Scaffold(ScaffoldInterface):
         return text
 
     @staticmethod
-    def scaffold(name: str, out_dir: Path, variables: dict[str, str]) -> Path:
-        root = Scaffold._templates_root()
+    def scaffold(
+        name: str,
+        out_dir: Path,
+        variables: dict[str, str],
+        templates_root: Path | None = None,
+    ) -> Path:
+        root = templates_root or Scaffold._templates_root()
         src = root / name
         if not src.is_file():
             # Allow shorthand without category prefix when unique
@@ -53,7 +58,7 @@ class Scaffold(ScaffoldInterface):
         return dest
 
     @staticmethod
-    def main(argv: list[str] | None = None) -> int:
+    def main(argv: list[str] | None = None, templates_root: Path | None = None) -> int:
         parser = argparse.ArgumentParser(
             prog="vibey-bootstrap", description="vibey-bootstrap scaffold CLI"
         )
@@ -72,7 +77,7 @@ class Scaffold(ScaffoldInterface):
             print(VibeyVersion.CURRENT)
             return 0
         if args.command == "list":
-            for t in Scaffold.list_templates():
+            for t in Scaffold.list_templates(templates_root):
                 print(t)
             return 0
         if args.command == "scaffold":
@@ -81,7 +86,7 @@ class Scaffold(ScaffoldInterface):
                 key, _, value = item.partition("=")
                 if key:
                     variables[key.strip()] = value
-            dest = Scaffold.scaffold(args.name, args.out, variables)
+            dest = Scaffold.scaffold(args.name, args.out, variables, templates_root)
             print(f"scaffolded {dest}")
             return 0
         parser.print_help()

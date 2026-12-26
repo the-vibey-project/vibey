@@ -34,6 +34,7 @@ class ConfigRefresh(ConfigRefreshInterface):
     @staticmethod
     def refresh_log_flags(
         settings: Iterable[str] = ("DEBUG_LOGGING_ENABLED", "LOG_LEVEL"),
+        facade: object | None = None,
     ) -> None:
         """Re-read named settings from App Config, then reapply logging if the
         effective level changed. Best-effort end-to-end.
@@ -47,7 +48,9 @@ class ConfigRefresh(ConfigRefreshInterface):
             try:
                 from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
 
-                refresh = getattr(PackageFacade, "refresh_setting", None)
+                refresh = getattr(
+                    PackageFacade if facade is None else facade, "refresh_setting", None
+                )
                 if callable(refresh):
                     refresh(*settings)
                 else:

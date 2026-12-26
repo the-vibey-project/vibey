@@ -3,10 +3,9 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
-
 import pytest
 
+from tests.fakes.bootstrap_transports import InMemoryDocumentStore
 from vibey.infrastructure.bootstrap.services.documentdb import Documentdb
 
 
@@ -20,11 +19,8 @@ def test_documentdb_health_ok(monkeypatch) -> None:
     pytest.importorskip("pymongo")
     monkeypatch.setenv("NOSQL_URI", "mongodb://localhost:27017")
     monkeypatch.setenv("NOSQL_DATABASE", "admin")
-    client = MagicMock()
-    with patch(
-        "vibey.infrastructure.bootstrap.services.documentdb.Documentdb.mongo_client_from_env",
-        return_value=client,
-    ):
-        result = Documentdb.documentdb_health()
+    store = InMemoryDocumentStore()
+    result = Documentdb.documentdb_health(client_factory=store)
     assert result["status"] == "ok"
-    client.close.assert_called_once()
+    assert store.commands == ["ping"]
+    assert store.closed == 1

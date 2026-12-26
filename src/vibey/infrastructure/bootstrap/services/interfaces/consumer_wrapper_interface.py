@@ -6,6 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.infrastructure.bootstrap.contracts.message_schema import MessageSchema
     from vibey.infrastructure.bootstrap.services.interfaces.message_processor_interface import (
         MessageProcessorInterface,
@@ -29,6 +31,7 @@ class ConsumerWrapperInterface(Protocol):
         source: str = ...,
         lock_renewer: Any | None = ...,
         counter_namespace: str = ...,
+        alert: Callable[..., None] | None = ...,
     ) -> tuple[bool, bool]:
         """Handle one received message end-to-end."""
         ...

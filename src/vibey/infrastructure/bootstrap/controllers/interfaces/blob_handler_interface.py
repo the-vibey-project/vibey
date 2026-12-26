@@ -6,8 +6,14 @@ from __future__ import annotations
 import logging
 from typing import Protocol, runtime_checkable
 
+from vibey.infrastructure.bootstrap.repositories.interfaces.blob_container_client_factory_interface import (
+    BlobContainerClientFactoryInterface,
+)
+
 
 @runtime_checkable
 class BlobHandlerInterface(Protocol):
     @staticmethod
-    def make_blob_handler() -> logging.Handler | None: ...
+    def make_blob_handler(
+        client_factory: BlobContainerClientFactoryInterface | None = None,
+    ) -> logging.Handler | None: ...

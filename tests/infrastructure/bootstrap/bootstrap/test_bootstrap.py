@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -30,11 +29,9 @@ def test_ensure_bootstrap_idempotent_with_mock(monkeypatch: pytest.MonkeyPatch) 
 
 def test_ensure_bootstrap_mock_short_circuits_initialize(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("USE_MOCK_BOOTSTRAP", "true")
-    with patch(
-        "vibey.infrastructure.bootstrap.services.application_bootstrap.ApplicationBootstrap.initialize_application"
-    ) as fake_init:
-        BootstrapBootstrap.ensure_bootstrap()
-    fake_init.assert_not_called()
+    runs: list[str] = []
+    BootstrapBootstrap.ensure_bootstrap(lambda: runs.append("run"))
+    assert runs == []
 
 
 def test_load_local_settings_skips_underscore_keys(tmp_path: Path) -> None:

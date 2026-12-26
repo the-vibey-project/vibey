@@ -15,6 +15,12 @@ import logging
 import os
 from typing import Any
 
+from vibey.infrastructure.bootstrap.repositories.azure_config_provider_factory import (
+    AzureConfigProviderFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.azure_config_provider_factory_interface import (
+    AzureConfigProviderFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import (
     EnhancedConfigRepositoryInterface,
 )
@@ -68,6 +74,8 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         app_config_connection_string: str | None = None,
         secrets_repository: SecretsRepositoryInterface | None = None,
         auto_load_to_environ: bool = False,
+        *,
+        provider_factory: AzureConfigProviderFactoryInterface | None = None,
     ) -> None:
         """
         Initialize the enhanced configuration repository.
@@ -83,40 +91,14 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         self.secrets_repository = secrets_repository
         self._cache: dict[str, str] = {}
         self._app_config_available = False
-        self._config_provider = None
+        self._config_provider: Any = None
 
         # Try to initialize App Configuration provider with Key Vault resolution
         if self.app_config_connection_string:
             try:
-                from azure.appconfiguration.provider import load
-                from azure.identity import (
-                    AzureCliCredential,
-                    ChainedTokenCredential,
-                    EnvironmentCredential,
-                    ManagedIdentityCredential,
-                )
-
-                # Multi-environment credential chain for Key Vault reference resolution:
-                # 1. EnvironmentCredential - Service principal for local dev (AZURE_CLIENT_ID, etc.)
-                #    - additionally_allowed_tenants=["*"] allows cross-tenant authentication for Key Vault
-                # 2. ManagedIdentityCredential - Azure Functions/App Service with managed identity (production)
-                # 3. AzureCliCredential - Fallback for local development with `az login`
-                # Order matters: EnvironmentCredential first ensures local dev works immediately
-                credential = ChainedTokenCredential(
-                    EnvironmentCredential(additionally_allowed_tenants=["*"]),
-                    ManagedIdentityCredential(),
-                    AzureCliCredential(),
-                )
-
-                EnhancedConfigRepository.logger.info(
-                    "Created ChainedTokenCredential (Environment -> ManagedIdentity -> AzureCli)",
-                    extra={"operation": "config_init"},
-                )
-
-                # Load App Configuration WITH Key Vault credential for resolving Key Vault references
-                self._config_provider = load(
-                    connection_string=self.app_config_connection_string,
-                    keyvault_credential=credential,
+                factory = provider_factory or AzureConfigProviderFactory()
+                self._config_provider = factory.create(
+                    self.app_config_connection_string, EnhancedConfigRepository.logger
                 )
                 self._app_config_available = True
                 EnhancedConfigRepository.logger.info(
@@ -545,6 +527,8 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
         app_config_connection_string: str | None = None,
         secrets_repository: SecretsRepositoryInterface | None = None,
         auto_load_to_environ: bool = False,
+        *,
+        provider_factory: AzureConfigProviderFactoryInterface | None = None,
     ) -> EnhancedConfigRepositoryInterface:
         """
         Factory function to create an enhanced configuration repository.
@@ -592,4 +576,5 @@ class EnhancedConfigRepository(EnhancedConfigRepositoryInterface):
             app_config_connection_string=app_config_connection_string,
             secrets_repository=secrets_repository,
             auto_load_to_environ=auto_load_to_environ,
+            provider_factory=provider_factory,
         )

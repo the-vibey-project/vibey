@@ -25,12 +25,8 @@ def test_mock_short_circuits(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Counters.counter_snapshot() == {}
 
 
-def test_missing_refresh_setting_is_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    """When refresh_setting isn't registered, the flow logs DEBUG and continues."""
-    from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
-
-    monkeypatch.setattr(PackageFacade, "refresh_setting", None)
-    assert ConfigRefresh.refresh_log_flags() is None
+def test_missing_refresh_setting_is_ok() -> None:
+    assert ConfigRefresh.refresh_log_flags(facade=object()) is None
 
 
 def test_level_change_triggers_reconfigure(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -47,17 +43,10 @@ def test_level_change_triggers_reconfigure(monkeypatch: pytest.MonkeyPatch) -> N
     assert Counters.counter_snapshot().get("log_flag_refresh.level_changed", 0) >= 1
 
 
-def test_remote_read_exception_bumps_counter(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
+def test_remote_read_exception_bumps_counter() -> None:
+    class RaisingFacade:
+        def refresh_setting(self, *names: str) -> None:
+            raise RuntimeError("network down")
 
-    def raising_refresh(*names: str) -> None:
-        raise RuntimeError("network down")
-
-    saved = getattr(PackageFacade, "refresh_setting", None)
-    try:
-        PackageFacade.refresh_setting = raising_refresh  # type: ignore[attr-defined]
-        ConfigRefresh.refresh_log_flags()
-        assert Counters.counter_snapshot().get("log_flag_refresh.remote_read_failed", 0) >= 1
-    finally:
-        if saved is not None:
-            PackageFacade.refresh_setting = saved  # type: ignore[attr-defined]
+    ConfigRefresh.refresh_log_flags(facade=RaisingFacade())
+    assert Counters.counter_snapshot().get("log_flag_refresh.remote_read_failed", 0) >= 1

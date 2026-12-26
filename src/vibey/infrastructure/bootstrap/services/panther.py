@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from vibey.infrastructure.bootstrap.services.failclose import Failclose
 from vibey.infrastructure.bootstrap.services.interfaces.panther_interface import PantherInterface
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.bootstrap.repositories.interfaces.http_session_factory_interface import (
+        HttpSessionFactoryInterface,
+    )
     from vibey.infrastructure.bootstrap.services.panther_search_client import PantherSearchClient
 
 
@@ -19,28 +22,9 @@ class Panther(PantherInterface):
     _COUNTER_THROTTLED = "panther.transport.throttled"
 
     @staticmethod
-    def _build_session() -> Any:
-        import requests  # type: ignore[import-untyped]
-        from requests.adapters import HTTPAdapter  # type: ignore[import-untyped]
-        from urllib3.util.retry import Retry
-
-        retry = Retry(
-            total=5,
-            backoff_factor=1.0,
-            backoff_jitter=0.3,
-            status_forcelist=(408, 429, 500, 502, 503, 504),
-            allowed_methods=frozenset(["POST"]),
-            respect_retry_after_header=True,
-            raise_on_status=False,
-        )
-        session = requests.Session()
-        adapter = HTTPAdapter(max_retries=retry, pool_connections=2, pool_maxsize=4)
-        session.mount("https://", adapter)
-        session.mount("http://", adapter)
-        return session
-
-    @staticmethod
-    def make_panther_handler() -> logging.Handler | None:
+    def make_panther_handler(
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> logging.Handler | None:
         from vibey.infrastructure.bootstrap.controllers.panther_handler import PantherHandler
 
         api_host = Failclose.fail_open_env("PANTHER_API_HOST")
@@ -61,6 +45,7 @@ class Panther(PantherInterface):
                 flush_interval=Panther._float_env("PANTHER_FLUSH_INTERVAL", 5.0),
                 max_buffer=Panther._int_env("PANTHER_MAX_BUFFER", 10_000),
                 timeout=Panther._float_env("PANTHER_TIMEOUT", 5.0),
+                session_factory=session_factory,
             )
         except ImportError:
             logging.getLogger(__name__).debug(
@@ -70,7 +55,9 @@ class Panther(PantherInterface):
             return None
 
     @staticmethod
-    def make_panther_search_client() -> PantherSearchClient | None:
+    def make_panther_search_client(
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> PantherSearchClient | None:
         from vibey.infrastructure.bootstrap.services.panther_search_client import (
             PantherSearchClient,
         )
@@ -86,6 +73,7 @@ class Panther(PantherInterface):
                 api_host=api_host,
                 api_key=api_key,
                 timeout=Panther._float_env("PANTHER_TIMEOUT", 10.0),
+                session_factory=session_factory,
             )
         except ImportError:
             return None

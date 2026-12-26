@@ -6,12 +6,12 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
 pytest.importorskip("sqlalchemy")
 
+from tests.fakes.bootstrap_clients import InMemoryQueueClient, RecordingSqlSession
 from vibey.infrastructure.bootstrap.controllers.common import Common
 from vibey.infrastructure.bootstrap.controllers.http import Http
 from vibey.infrastructure.bootstrap.controllers.multi_queue_router import MultiQueueRouter
@@ -39,11 +39,10 @@ def test_build_tenant_credential_requires_client_id(monkeypatch) -> None:
 
 
 def test_build_tenant_credential_success(monkeypatch) -> None:
+    identity = pytest.importorskip("azure.identity")
     monkeypatch.setenv("AZURE_CLIENT_ID", "app-id")
-    with patch("azure.identity.WorkloadIdentityCredential") as wi:
-        wi.return_value = MagicMock()
-        cred = Identity.build_tenant_credential("tenant-1")
-        assert cred is wi.return_value
+    cred = Identity.build_tenant_credential("tenant-1")
+    assert isinstance(cred, identity.WorkloadIdentityCredential)
 
 
 def test_build_tenant_credential_cached_hit(monkeypatch) -> None:
@@ -53,16 +52,22 @@ def test_build_tenant_credential_cached_hit(monkeypatch) -> None:
     assert result == "cached-tok"
 
 
-def test_build_tenant_credential_cached_miss(monkeypatch) -> None:
+class _AccessToken:
+    def __init__(self) -> None:
+        self.token = "fresh"
+        self.expires_on = time.time() + 3600
+
+
+class _Credential:
+    def get_token(self, scope: str) -> _AccessToken:
+        return _AccessToken()
+
+
+def test_build_tenant_credential_cached_miss() -> None:
     TokenCache.invalidate()
-    monkeypatch.setenv("AZURE_CLIENT_ID", "app-id")
-    mock_cred = MagicMock()
-    mock_cred.get_token.return_value = MagicMock(token="fresh", expires_on=time.time() + 3600)
-    with patch(
-        "vibey.infrastructure.bootstrap.services.identity.Identity.build_tenant_credential",
-        return_value=mock_cred,
-    ):
-        result = Identity.build_tenant_credential_cached("t2", "scope")
+    result = Identity.build_tenant_credential_cached(
+        "t2", "scope", credential_builder=lambda *args, **kwargs: _Credential()
+    )
     assert result == "fresh"
 
 
@@ -108,25 +113,23 @@ def test_get_engine_singleton(monkeypatch) -> None:
 
 
 def test_outbox_claim_and_mark_sent() -> None:
-    session = MagicMock()
-    session.execute.return_value.rowcount = 1
+    session = RecordingSqlSession()
     outbox = Outbox(session)
     outbox.enqueue(idempotency_key="k", payload={"a": 1})
     assert outbox.claim("fake-id") is True
     outbox.mark_sent("fake-id")
+    assert len(session.executed) == 3
 
 
 def test_outbox_mark_failed_caps_attempts() -> None:
-    session = MagicMock()
-    outbox = Outbox(session)
-    outbox.mark_failed("id", "err", max_attempts=3)
-    session.execute.assert_called()
+    session = RecordingSqlSession()
+    Outbox(session).mark_failed("id", "err", max_attempts=3)
+    ((_, params),) = session.executed
+    assert params["max"] == 3
 
 
 def test_drain_outbox_claim_miss() -> None:
-    session = MagicMock()
-    session.execute.return_value.fetchall.return_value = [("id-1", '{"x": 1}')]
-    session.execute.return_value.rowcount = 0
+    session = RecordingSqlSession(rows=[("id-1", '{"x": 1}')], rowcount=0)
 
     count = Outbox.drain_outbox(session, lambda p: None)
     assert count == 0
@@ -244,13 +247,7 @@ def test_service_bus_transport_type_ws(monkeypatch) -> None:
 
 
 def test_multi_queue_router_send() -> None:
-    client = MagicMock()
-    sender = MagicMock()
-    client.get_queue_sender.return_value = sender
-    router = MultiQueueRouter(client)
-    with patch(
-        "vibey.infrastructure.bootstrap.controllers.multi_queue_router.ServiceBusMessage",
-        create=True,
-    ):
-        router.send("q1", b"hello")
-    sender.send_messages.assert_called_once()
+    pytest.importorskip("azure.servicebus")
+    client = InMemoryQueueClient()
+    MultiQueueRouter(client).send("q1", b"hello")
+    assert len(client.senders["q1"].sent) == 1

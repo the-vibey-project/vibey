@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
-from unittest.mock import MagicMock
+import sys
 
 import pytest
 
@@ -28,42 +28,42 @@ def test_refreshing_no_names_does_nothing():
 
 
 def test_refreshing_without_a_bootstrap_module_is_a_debug_no_op(monkeypatch, caplog):
-    import builtins as py_builtins
-
-    real_import = py_builtins.__import__
-
-    def refuse(name, *a, **kw):
-        if name == "vibey.infrastructure.bootstrap.services.application_bootstrap":
-            raise ImportError("not available")
-        return real_import(name, *a, **kw)
-
-    monkeypatch.setattr(py_builtins, "__import__", refuse)
+    monkeypatch.setitem(
+        sys.modules, "vibey.infrastructure.bootstrap.services.application_bootstrap", None
+    )
     with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.services.package_facade"):
         PackageFacade.refresh_setting("LOG_LEVEL")
     assert "bootstrap module unavailable" in caplog.text
 
 
-def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
+class Values:
+    """A cached configuration repository; a value that is an exception is raised."""
 
-    repo = MagicMock()
-    repo.get_value.side_effect = lambda name: {"GOOD": "yes", "ABSENT": None, "BROKEN": None}.get(
-        name
-    )
-    repo.get_value = MagicMock(
-        side_effect=lambda name: (
-            {"GOOD": "yes", "ABSENT": None}.get(name)
-            if name != "BROKEN"
-            else (_ for _ in ()).throw(RuntimeError("App Config is unreachable"))
-        )
-    )
-    monkeypatch.setattr(ApplicationBootstrap, "get_last_initialized_repo", lambda: repo)
+    def __init__(self, values: dict[str, object]) -> None:
+        self.values = values
+
+    def get_value(self, name: str) -> object:
+        value = self.values.get(name)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+
+def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
+    repo = Values({"GOOD": "yes", "BROKEN": RuntimeError("App Config is unreachable")})
     monkeypatch.delenv("GOOD", raising=False)
 
     with caplog.at_level(
         logging.WARNING, logger="vibey.bootstrap.bootstrap.services.package_facade"
     ):
-        PackageFacade.refresh_setting("GOOD", "ABSENT", "BROKEN", "", None)  # type: ignore[arg-type]
+        PackageFacade.refresh_setting(
+            "GOOD",
+            "ABSENT",
+            "BROKEN",
+            "",
+            None,  # type: ignore[arg-type]
+            last_repo=lambda: repo,
+        )
 
     assert os.environ["GOOD"] == "yes"
     assert "ABSENT" not in os.environ
@@ -71,12 +71,9 @@ def test_refreshed_values_land_in_the_environment(monkeypatch, caplog):
     del os.environ["GOOD"]
 
 
-def test_refreshing_before_initialisation_is_a_debug_no_op(monkeypatch, caplog):
-    from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
-
-    monkeypatch.setattr(ApplicationBootstrap, "get_last_initialized_repo", lambda: None)
+def test_refreshing_before_initialisation_is_a_debug_no_op(caplog):
     with caplog.at_level(logging.DEBUG, logger="vibey.bootstrap.bootstrap.services.package_facade"):
-        PackageFacade.refresh_setting("LOG_LEVEL")
+        PackageFacade.refresh_setting("LOG_LEVEL", last_repo=lambda: None)
     assert "no cached repo" in caplog.text
 
 
@@ -90,12 +87,7 @@ def repo() -> EnhancedConfigRepository:
 
 def test_a_local_environment_value_survives_a_key_vault_load(repo, monkeypatch, caplog):
     monkeypatch.setenv("SHARED_KEY", "local override")
-    secrets = MagicMock()
-    secrets.list_secrets.return_value = {
-        "SHARED_KEY": "from key vault",
-        "NEW_KEY": "from key vault",
-    }
-    repo.secrets_repository = secrets
+    repo.secrets_repository = Secrets({"SHARED_KEY": "from key vault", "NEW_KEY": "from key vault"})
 
     with caplog.at_level(logging.DEBUG):
         repo.load_to_environ()
@@ -105,28 +97,51 @@ def test_a_local_environment_value_survives_a_key_vault_load(repo, monkeypatch, 
     del os.environ["NEW_KEY"]
 
 
+class Secrets:
+    """A secrets repository that answers `listing`, or raises it."""
+
+    def __init__(self, listing: dict[str, str] | Exception) -> None:
+        self.listing = listing
+        self.cleared = 0
+
+    def list_secrets(self) -> dict[str, str]:
+        if isinstance(self.listing, Exception):
+            raise self.listing
+        return dict(self.listing)
+
+    def is_available(self) -> bool:
+        return True
+
+    def get_secret(self, name: str) -> str | None:
+        return self.list_secrets().get(name)
+
+    def clear_cache(self) -> None:
+        self.cleared += 1
+
+
+class BrokenProvider:
+    def refresh(self) -> None:
+        raise RuntimeError("App Configuration is unreachable")
+
+    def __iter__(self):
+        raise RuntimeError("provider is closed")
+
+
 def test_a_provider_that_cannot_refresh_does_not_break_the_refresh(repo, caplog):
-    provider = MagicMock()
-    provider.refresh.side_effect = RuntimeError("App Configuration is unreachable")
-    repo._config_provider = provider
-    secrets = MagicMock()
-    secrets.list_secrets.return_value = {}
+    repo._config_provider = BrokenProvider()
+    secrets = Secrets({})
     repo.secrets_repository = secrets
 
     with caplog.at_level(logging.ERROR):
         repo.refresh()
 
     assert "Failed to refresh App Configuration provider" in caplog.text
-    secrets.clear_cache.assert_called_once()
+    assert secrets.cleared == 1
 
 
 def test_metrics_report_zero_rather_than_failing_when_a_source_misbehaves(repo):
-    provider = MagicMock()
-    provider.__iter__ = MagicMock(side_effect=RuntimeError("provider is closed"))
-    repo._config_provider = provider
-    secrets = MagicMock()
-    secrets.list_secrets.side_effect = RuntimeError("vault is unreachable")
-    repo.secrets_repository = secrets
+    repo._config_provider = BrokenProvider()
+    repo.secrets_repository = Secrets(RuntimeError("vault is unreachable"))
 
     metrics = repo.get_repository_metrics()
     assert metrics["app_config_count"] == 0
@@ -146,35 +161,32 @@ def test_key_vault_is_unavailable_when_there_is_no_secrets_repository(repo):
 # ═══════════════════════════════════════════════════════════ scaffold CLI
 
 
-def test_no_templates_directory_means_no_templates(monkeypatch, tmp_path):
-    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "absent")
-    assert Scaffold.list_templates() == []
+def test_no_templates_directory_means_no_templates(tmp_path):
+    assert Scaffold.list_templates(tmp_path / "absent") == []
 
 
-def test_a_template_can_be_named_by_its_basename_alone(monkeypatch, tmp_path):
+def test_a_template_can_be_named_by_its_basename_alone(tmp_path):
     root = tmp_path / "templates" / "helm" / "worker"
     root.mkdir(parents=True)
     (root / "Chart.yaml.template").write_text("name: {{ APP }}\n")
-    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "templates")
 
-    dest = Scaffold.scaffold("Chart.yaml.template", tmp_path / "out", {"APP": "billing"})
+    dest = Scaffold.scaffold(
+        "Chart.yaml.template", tmp_path / "out", {"APP": "billing"}, tmp_path / "templates"
+    )
     assert dest.name == "Chart.yaml"
     assert dest.read_text() == "name: billing\n"
 
 
-def test_an_ambiguous_or_absent_template_is_an_error(monkeypatch, tmp_path):
+def test_an_ambiguous_or_absent_template_is_an_error(tmp_path):
     (tmp_path / "templates").mkdir()
-    monkeypatch.setattr(Scaffold, "_templates_root", lambda: tmp_path / "templates")
     with pytest.raises(FileNotFoundError, match="template not found"):
-        Scaffold.scaffold("nope.template", tmp_path / "out", {})
+        Scaffold.scaffold("nope.template", tmp_path / "out", {}, tmp_path / "templates")
 
 
-def test_the_cli_scaffolds_with_substitutions(monkeypatch, tmp_path, capsys):
+def test_the_cli_scaffolds_with_substitutions(tmp_path, capsys):
     root = tmp_path / "templates"
     root.mkdir()
     (root / "app.yaml.template").write_text("name: {{APP}} env: {{ ENV }}\n")
-    monkeypatch.setattr(Scaffold, "_templates_root", lambda: root)
-
     code = Scaffold.main(
         [
             "scaffold",
@@ -187,7 +199,8 @@ def test_the_cli_scaffolds_with_substitutions(monkeypatch, tmp_path, capsys):
             "ENV=prod",
             "--var",
             "=ignored",
-        ]
+        ],
+        templates_root=root,
     )
     assert code == 0
     assert "scaffolded" in capsys.readouterr().out
@@ -199,8 +212,16 @@ def test_the_cli_with_no_command_prints_help_and_fails(capsys):
     assert "usage:" in capsys.readouterr().out
 
 
-def test_the_deprecated_alias_warns_once_then_delegates(capsys, monkeypatch):
-    monkeypatch.setattr(Scaffold, "_ALIAS_WARNED", False)
+@pytest.fixture
+def unwarned_alias():
+    """The once-per-process warning flag, as a fresh process has it."""
+    warned = Scaffold._ALIAS_WARNED
+    Scaffold._ALIAS_WARNED = False
+    yield
+    Scaffold._ALIAS_WARNED = warned
+
+
+def test_the_deprecated_alias_warns_once_then_delegates(capsys, unwarned_alias):
     assert Scaffold.main_azbootstrap(["version"]) == 0
     first = capsys.readouterr()
     assert "deprecated alias" in first.err
