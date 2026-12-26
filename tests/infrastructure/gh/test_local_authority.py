@@ -9,6 +9,7 @@ each stop a push, and only the clean-green-ahead case may go through.
 from __future__ import annotations
 
 import contextlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -86,17 +87,20 @@ def test_nothing_ahead_is_a_noop(tmp_path):
     assert outcome.action == "skipped" and "nothing ahead" in outcome.detail
 
 
+def _fake_check(tmp_path, monkeypatch, code: int, said: str) -> None:
+    """A `vibey-gh` on PATH whose `check` exits `code`."""
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    command = bin_dir / "vibey-gh"
+    command.write_text(f"#!/bin/sh\necho '{said}' >&2\nexit {code}\n", encoding="utf-8")
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+
 def test_a_failing_provenance_check_holds_the_push(tmp_path, monkeypatch):
     work, origin = _fleet_repo(tmp_path, "five")
     before = _origin_tip(origin, "topic")
-    real_run = subprocess.run
-
-    def fake_run(cmd, **kw):
-        if cmd[:2] == ["vibey-gh", "check"]:
-            return subprocess.CompletedProcess(cmd, 1, "", "not intact")
-        return real_run(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    _fake_check(tmp_path, monkeypatch, 1, "not intact")
     outcome = SyncOutcome.sync_repo(work, check=True)
     assert outcome.action == "held" and "provenance" in outcome.detail
     assert _origin_tip(origin, "topic") == before
@@ -193,13 +197,6 @@ def test_the_cli_refuses_an_empty_fleet(tmp_path, capsys):
 
 def test_a_passing_provenance_check_falls_through_to_the_push(tmp_path, monkeypatch):
     work, _origin = _fleet_repo(tmp_path, "twelve-b")
-    real_run = subprocess.run
-
-    def fake_run(cmd, **kw):
-        if cmd[:2] == ["vibey-gh", "check"]:
-            return subprocess.CompletedProcess(cmd, 0, "ok", "")
-        return real_run(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    _fake_check(tmp_path, monkeypatch, 0, "ok")
     outcome = SyncOutcome.sync_repo(work, check=True)
     assert outcome.action == "pushed" and outcome.ahead == 1

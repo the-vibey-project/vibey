@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pytest
 
-from tests.infrastructure.gh.test_operation_estimate import _estimator
+from tests.infrastructure.gh.test_operation_estimate import _estimator, _services
 from tests.infrastructure.gh.test_operation_estimate import repo as repo  # noqa: F401
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.cli.engine.services.ledger_export_command import LedgerExportCommand
@@ -127,7 +127,10 @@ def test_a_record_with_no_cycle_is_named_not_counted(tmp_path) -> None:
 
 
 def test_the_command_scopes_the_cost_to_a_cycle(repo, capsys) -> None:
-    root, _ = repo
+    root, _, runner = repo
     _export(root / ".vibey" / "billing-ledger.jsonl")
-    assert Cli.main(["estimate", "--operation", "develop", "--cycle", "2"]) == 3
+    assert (
+        Cli.main(["estimate", "--operation", "develop", "--cycle", "2"], services=_services(runner))
+        == 3
+    )
     assert "paid lane $3.75, local lane 2.0 generation-seconds" in capsys.readouterr().out

@@ -99,8 +99,8 @@ class PrAutomationInterface(Protocol):
         forge: ForgeAdapterInterface | None = ...,
     ) -> AutomationState: ...
 
-    @staticmethod
-    def repair_budget(number: int, cfg: GhConfig) -> dict[str, Any]:
+    @classmethod
+    def repair_budget(cls, number: int, cfg: GhConfig) -> dict[str, Any]:
         """How many of the bounded repair attempts this pull request's lineage has left."""
         ...
 

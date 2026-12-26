@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.fixed_probe_set import FixedProbeSet
-from tests.infrastructure.gh.test_operation_estimate import repo
+from tests.infrastructure.gh.test_operation_estimate import _services, repo
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -73,9 +73,9 @@ def test_an_endpoint_for_a_stage_the_pipeline_never_reaches_cannot_be_built(tmp_
 
 
 def test_the_command_runs_the_configured_probes(repo, capsys) -> None:
-    root, _ = repo
+    root, _, runner = repo
     (root / ".vibey-gh.toml").write_text(f'[estimate.pins]\n"{ABSENT}" = "1.0"\n')
-    Cli.main(["estimate", "--operation", "develop", "--json"])
+    Cli.main(["estimate", "--operation", "develop", "--json"], services=_services(runner))
     state = {row["coordinate"]: row for row in json.loads(capsys.readouterr().out)["state"]}
     assert state["software.stability"]["value"] == 0.0
     assert f"{ABSENT} pinned 1.0, not installed" in state["software.stability"]["source"]
@@ -87,17 +87,20 @@ def test_the_command_runs_the_configured_probes(repo, capsys) -> None:
 
 
 def test_the_command_appends_one_hardware_sample_to_the_named_journal(repo, capsys) -> None:
-    root, _ = repo
+    root, _, runner = repo
     journal = root / "series.jsonl"
-    Cli.main(["estimate", "--operation", "develop", "--journal", str(journal)])
+    Cli.main(
+        ["estimate", "--operation", "develop", "--journal", str(journal)],
+        services=_services(runner),
+    )
     kinds = [json.loads(line)["kind"] for line in journal.read_text().splitlines()]
     assert kinds == ["hardware_sample"]
     assert "series.jsonl" in capsys.readouterr().out
 
 
 def test_no_journal_writes_no_hardware_sample(repo, capsys) -> None:
-    root, _ = repo
-    Cli.main(["estimate", "--operation", "develop", "--no-journal"])
+    root, _, runner = repo
+    Cli.main(["estimate", "--operation", "develop", "--no-journal"], services=_services(runner))
     assert not (root / "default-journal.jsonl").exists()
 
 
