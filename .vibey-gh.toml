@@ -361,6 +361,19 @@ squash_merge_commit_message = "PR_BODY"
 [rulesets]
 enabled = true
 
+# The rules Forgejo's branch protection cannot express, and what this repository does about
+# each (ADR-0096, #668 item 7). Mapped rules go to the nearest Forgejo setting, which is
+# approximate and not yet verified on a live Forgejo; waived ones are given up in writing; a
+# rule in neither is refused. Nothing applies this yet (#538).
+[rulesets.forgejo]
+map = ["require_last_push_approval", "require_code_owner_review"]
+
+[rulesets.forgejo.waive]
+required_linear_history = "the merge train squashes and promotion rebases (ADR-0028); history stays linear by construction"
+merge_queue = "vibey-gh merge-train is this repository's merge queue"
+required_review_thread_resolution = "the merge train re-reads review state before merging"
+bypass_actors = "Forgejo push/merge whitelists are managed as a follow-up"
+
 # `gates` is the whole 7-gate sweep in one job, which is why one check covers it. Bypass is
 # OrganizationAdmin plus the repository roles admin (5), maintain (2) and write (4), on both
 # rulesets: the merge train needs a seat that can land a green PR, and a ruleset the
