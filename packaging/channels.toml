@@ -94,3 +94,32 @@ excludes = "Not an install: the tag and the release notes, the book and the pape
 grace_hours = 2
 probe = { url = "https://api.github.com/repos/the-vibey-project/vibey/releases/tags/vibey-v{version}", accept = "application/vnd.github+json" }
 enabled = true
+
+[[channel]]
+name = "oci-image"
+ecosystem = "oci-image"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "image"
+branches = ["main"]
+definition = ["deploy/docker/Dockerfile", ".github/workflows/vibey-engine.yml"]
+excludes = "PostgreSQL and Ollama: point VIBEY_PG_URL at a database; codex is the only vendor engine CLI in the image."
+grace_hours = 2
+probe = { url = "https://ghcr.io/v2/the-vibey-project/vibey/manifests/{version}", accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" }
+options = { tag_suffix = "", platforms = "linux/amd64,linux/arm64" }
+enabled = true
+
+[[channel]]
+name = "oci-image-arch"
+ecosystem = "oci-image"
+publisher = "workflow"
+workflow = ".github/workflows/vibey-engine.yml"
+job = "image-arch"
+branches = ["main"]
+definition = ["deploy/docker/Dockerfile.arch", ".github/workflows/vibey-engine.yml"]
+excludes = "PostgreSQL and Ollama: point VIBEY_PG_URL at a database; codex is the only vendor engine CLI in the image. amd64 only: Arch Linux publishes no arm64 image."
+grace_hours = 2
+# A single-platform push may be an index (with provenance) or a plain manifest, so both are accepted.
+probe = { url = "https://ghcr.io/v2/the-vibey-project/vibey/manifests/{version}-arch", accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" }
+options = { tag_suffix = "-arch", platforms = "linux/amd64" }
+enabled = true
