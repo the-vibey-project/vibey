@@ -9,6 +9,9 @@ import click
 
 from vibey.infrastructure.claudeloop.controllers.anthropic_api_gateway import AnthropicApiGateway
 from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
+from vibey.infrastructure.claudeloop.controllers.interfaces.anthropic_api_gateway_interface import (
+    AnthropicApiGatewayInterface,
+)
 from vibey.infrastructure.claudeloop.controllers.interfaces.binder_interface import BinderInterface
 from vibey.infrastructure.claudeloop.controllers.providers import Providers
 from vibey.infrastructure.claudeloop.controllers.registry import Registry
@@ -21,7 +24,7 @@ class Binder(BinderInterface):
     @staticmethod
     def _make_click_command(
         method: DiscoveredMethod,
-        gateway: AnthropicApiGateway,
+        gateway: AnthropicApiGatewayInterface,
     ) -> click.Command:
         from vibey.infrastructure.claudeloop.controllers.discovered_method import DiscoveredMethod
 
@@ -108,7 +111,9 @@ class Binder(BinderInterface):
         return group
 
     @staticmethod
-    def build_api_click_group(*, gateway: AnthropicApiGateway | None = None) -> click.Group:
+    def build_api_click_group(
+        *, gateway: AnthropicApiGatewayInterface | None = None
+    ) -> click.Group:
         """Build the nested Click group mounted at ``claudeloop api``."""
         Registry.clear_registry()
         gw = gateway or AnthropicApiGateway.default_gateway()

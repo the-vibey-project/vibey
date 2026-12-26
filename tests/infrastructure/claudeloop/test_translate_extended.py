@@ -3,12 +3,10 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from unittest.mock import MagicMock
-
 from claude_agent_sdk import (
     AssistantMessage,
     RateLimitEvent,
+    RateLimitInfo,
     ResultMessage,
     StreamEvent,
     TextBlock,
@@ -21,23 +19,11 @@ from vibey.infrastructure.claudeloop.services.turn_accumulator import TurnAccumu
 
 
 def _make_stream_event(session_id: str, event_dict: dict) -> object:
-    """Create a mock StreamEvent."""
-    msg = MagicMock(spec=StreamEvent)
-    msg.__class__.__name__ = "StreamEvent"
-    msg.session_id = session_id
-    msg.uuid = "test-uuid"
-    msg.event = event_dict
-    return msg
+    return StreamEvent(uuid="test-uuid", session_id=session_id, event=event_dict)
 
 
 def _make_rate_limit_event(session_id: str, **kwargs: object) -> object:
-    """Create a mock RateLimitEvent."""
-    msg = MagicMock(spec=RateLimitEvent)
-    msg.__class__.__name__ = "RateLimitEvent"
-    msg.session_id = session_id
-    msg.uuid = "test-uuid"
-    # Ensure all rate_limit_info attributes exist
-    info = SimpleNamespace(
+    info = RateLimitInfo(
         status=kwargs.get("status"),
         rate_limit_type=kwargs.get("rate_limit_type"),
         resets_at=kwargs.get("resets_at"),
@@ -46,70 +32,47 @@ def _make_rate_limit_event(session_id: str, **kwargs: object) -> object:
         overage_resets_at=kwargs.get("overage_resets_at"),
         overage_disabled_reason=kwargs.get("overage_disabled_reason"),
     )
-    msg.rate_limit_info = info
-    return msg
+    return RateLimitEvent(rate_limit_info=info, uuid="test-uuid", session_id=session_id)
 
 
 def _make_assistant_message(session_id: str, content: list, error: str | None = None) -> object:
-    """Create a mock AssistantMessage."""
-    msg = MagicMock(spec=AssistantMessage)
-    msg.__class__.__name__ = "AssistantMessage"
-    msg.session_id = session_id
-    msg.content = content
-    msg.error = error
-    return msg
+    return AssistantMessage(
+        content=content, model="claude-test", session_id=session_id, error=error
+    )
 
 
 def _make_result_message(session_id: str, **kwargs: object) -> object:
-    """Create a mock ResultMessage."""
-    msg = MagicMock(spec=ResultMessage)
-    msg.__class__.__name__ = "ResultMessage"
-    msg.session_id = session_id
-    msg.api_error_status = kwargs.get("api_error_status")
-    msg.total_cost_usd = kwargs.get("total_cost_usd")
-    msg.result = kwargs.get("result")
-    msg.structured_output = kwargs.get("structured_output")
-    msg.errors = kwargs.get("errors", [])
-    return msg
+    return ResultMessage(
+        subtype="success",
+        duration_ms=1,
+        duration_api_ms=1,
+        is_error=False,
+        num_turns=1,
+        session_id=session_id,
+        api_error_status=kwargs.get("api_error_status"),
+        total_cost_usd=kwargs.get("total_cost_usd"),
+        result=kwargs.get("result"),
+        structured_output=kwargs.get("structured_output"),
+        errors=kwargs.get("errors", []),
+    )
 
 
 def _make_text_block(text: str) -> object:
-    """Create a mock TextBlock."""
-    block = MagicMock(spec=TextBlock)
-    block.text = text
-    return block
+    return TextBlock(text=text)
 
 
 def _make_thinking_block(thinking: str | None = None, text: str | None = None) -> object:
-    """Create a mock ThinkingBlock."""
-    block = MagicMock(spec=ThinkingBlock)
-    if thinking is not None:
-        block.thinking = thinking
-    else:
-        # getattr returns None if attribute doesn't exist
-        block.thinking = None
-    if text is not None:
-        block.text = text
-    else:
-        block.text = None
+    block = ThinkingBlock(thinking=thinking, signature="")
+    block.text = text  # type: ignore[attr-defined]
     return block
 
 
 def _make_tool_use_block(name: str, tool_id: str, input_data: dict) -> object:
-    """Create a mock ToolUseBlock."""
-    block = MagicMock(spec=ToolUseBlock)
-    block.name = name
-    block.id = tool_id
-    block.input = input_data
-    return block
+    return ToolUseBlock(id=tool_id, name=name, input=input_data)
 
 
 def _make_tool_result_block(content: str, tool_use_id: str) -> object:
-    """Create a mock ToolResultBlock."""
-    block = MagicMock(spec=ToolResultBlock)
-    block.content = content
-    block.tool_use_id = tool_use_id
-    return block
+    return ToolResultBlock(tool_use_id=tool_use_id, content=content)
 
 
 # Test properties
@@ -188,10 +151,7 @@ def test_feed_assistant_with_thinking_text_fallback() -> None:
 def test_feed_assistant_with_thinking_block_neither_attr() -> None:
     """Cover branch where ThinkingBlock has neither 'thinking' nor 'text' attr."""
     acc = TurnAccumulator()
-    block = MagicMock(spec=ThinkingBlock)
-    # Both getattr calls return None
-    block.thinking = None
-    block.text = None
+    block = _make_thinking_block()
     msg = _make_assistant_message("s1", [block])
     acc.feed(msg)
     # Should not add to thinking_parts when both are None

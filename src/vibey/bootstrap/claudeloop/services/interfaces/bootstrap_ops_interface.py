@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
@@ -163,14 +164,24 @@ class BootstrapOpsInterface(Protocol):
 
     @staticmethod
     def emit_snapshot(
-        cwd: Path, *, run_id: str | None = ..., bundle: bool = ..., out: Path | None = ...
+        cwd: Path,
+        *,
+        run_id: str | None = ...,
+        bundle: bool = ...,
+        out: Path | None = ...,
+        builder_factory: Callable[..., Any] = ...,
     ) -> SnapshotRefInterface:
         """Write a manual handoff snapshot for a run; optionally copy JSON to ``out``."""
         ...
 
     @staticmethod
     def watch_bus(
-        cwd: Path, *, run_id: str | None = ..., follow: bool = ..., poll_seconds: float = ...
+        cwd: Path,
+        *,
+        run_id: str | None = ...,
+        follow: bool = ...,
+        poll_seconds: float = ...,
+        sleep: Callable[[float], None] = ...,
     ) -> None:
         """Print bus.jsonl (state publications) to stdout; optionally follow."""
         ...
@@ -197,4 +208,5 @@ class BootstrapOpsInterface(Protocol):
         since_bytes: int = ...,
         poll_seconds: float = ...,
         chatter_only: bool = ...,
+        sleep: Callable[[float], None] = ...,
     ) -> None: ...

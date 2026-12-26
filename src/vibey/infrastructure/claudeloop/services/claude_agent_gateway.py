@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Literal
 
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient
@@ -53,7 +54,9 @@ class ClaudeAgentGateway(ClaudeAgentGatewayInterface):
         tool_approval_timeout: float = 30.0,
         backend: BackendRuntimeInterface | None = None,
         applied: AppliedCapabilitiesInterface | None = None,
+        client_factory: Callable[..., ClaudeSDKClient] = ClaudeSDKClient,
     ) -> None:
+        self._client_factory = client_factory
         self._cwd = cwd
         # The run's capability snapshot, held for the session's life and laid over every
         # connect's options, so a mid-run resource change can never drop it.
@@ -215,7 +218,7 @@ class ClaudeAgentGateway(ClaudeAgentGatewayInterface):
                 continue_conversation=self._continue_conversation,
                 include_partial_messages=self._include_partial_messages,
             )
-            self._client = ClaudeSDKClient(options=self._options())
+            self._client = self._client_factory(options=self._options())
             await self._client.connect()
             # First send is a fresh/resumed session; subsequent sends continue
             # the same live connection — resume/continue_conversation should
