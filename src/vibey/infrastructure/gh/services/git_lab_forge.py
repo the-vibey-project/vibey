@@ -588,6 +588,10 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
         path = f"projects/{self._project()}/issues/{number}/notes"
         return self._sent(path, "POST", {"body": body})
 
+    def create_issue_comment(self, number: int, body: str) -> tuple[str, str]:
+        reason = "GitLab numbers issues and merge requests separately, so a bare number names no single thread"
+        return "", NotSupported(ForgeKind.GITLAB, "create_issue_comment", reason).problem
+
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         note_id = str(comment.get("id") or "")
         kind = str(comment.get("noteable_type") or "")
