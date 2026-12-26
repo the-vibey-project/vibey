@@ -1095,7 +1095,7 @@
     "mock": 0
   },
   "tests/infrastructure/qwenloop/test_cli.py": {
-    "setattr": 121,
+    "setattr": 108,
     "patch": 0,
     "mock": 0
   },

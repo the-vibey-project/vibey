@@ -22,6 +22,7 @@ from vibey.capabilities.runners.models.instruction_files import InstructionFiles
 from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
 from vibey.capabilities.runners.services.bundle_spec import BundleSpec
 from vibey.capabilities.runners.services.capability_listing import CapabilityListing
+from vibey.cli.qwenloop.contracts.qwenloop_composition import QwenloopComposition
 from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.qwenloop.models.backend import Backend
@@ -576,49 +577,30 @@ def test_entry_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
     assert called == [("gptossloop", "gptossloop"), ("qwenloop", "qwenloop")]
 
 
-def test_nvidia_vram_probe(monkeypatch: pytest.MonkeyPatch) -> None:
-    import platform
-    import shutil
-    import subprocess
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    class Result:
-        stdout = "40960\n2048\n"
-
-    monkeypatch.setattr(platform, "system", lambda: "Linux")
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/nvidia-smi")
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result())
-    assert QwenloopApp._nvidia_vram() == 40960 * 1024 * 1024
+def _machine(*, which: str | None = "/usr/bin/nvidia-smi", run=None) -> QwenloopComposition:
+    """A Linux machine whose tool lookup and process run are the test's."""
+    answer = subprocess.CompletedProcess([], 0, "40960\n2048\n", "")
+    return QwenloopComposition(
+        which=lambda _name: which,
+        system=lambda: "Linux",
+        run=run or (lambda *_args, **_kwargs: answer),
+    )
 
 
-def test_nvidia_vram_probe_without_driver(monkeypatch: pytest.MonkeyPatch) -> None:
-    import platform
-    import shutil
+def test_nvidia_vram_probe() -> None:
+    assert QwenloopApp._nvidia_vram(_machine()) == 40960 * 1024 * 1024
 
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
 
-    monkeypatch.setattr(platform, "system", lambda: "Linux")
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    assert QwenloopApp._nvidia_vram() == 0
+def test_nvidia_vram_probe_without_driver() -> None:
+    assert QwenloopApp._nvidia_vram(_machine(which=None)) == 0
 
 
 @pytest.mark.parametrize("failure", [OSError("missing"), ValueError("bad")])
-def test_nvidia_vram_probe_failure(monkeypatch: pytest.MonkeyPatch, failure: Exception) -> None:
-    import platform
-    import shutil
-    import subprocess
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    monkeypatch.setattr(platform, "system", lambda: "Linux")
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/nvidia-smi")
-
-    def fail(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+def test_nvidia_vram_probe_failure(failure: Exception) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
         raise failure
 
-    monkeypatch.setattr(subprocess, "run", fail)
-    assert QwenloopApp._nvidia_vram() == 0
+    assert QwenloopApp._nvidia_vram(_machine(run=fail)) == 0
 
 
 def test_run_rejects_storm_with_plan(tmp_path: Path) -> None:
@@ -704,80 +686,45 @@ def test_storm_sweep_reports_per_repo_status_and_tally(
     assert "qwenstorm complete: 1/2 repos completed" in result.stdout
 
 
-def test_tracked_repository_context_names_the_real_stack(monkeypatch: pytest.MonkeyPatch) -> None:
-    import subprocess
+def _git_answers(stdout: str, *, code: int = 0, stderr: str = "") -> QwenloopComposition:
+    result = subprocess.CompletedProcess([], code, stdout, stderr)
+    return _machine(which="/usr/bin/git", run=lambda *_args, **_kwargs: result)
 
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
 
-    class Result:
-        returncode = 0
-        stdout = "pyproject.toml\0src/app.py\0tests/test_app.py\0"
-        stderr = ""
-
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result())
-    context = QwenloopApp._tracked_repository_context(Path("/repo"))
+def test_tracked_repository_context_names_the_real_stack() -> None:
+    machine = _git_answers("pyproject.toml\0src/app.py\0tests/test_app.py\0")
+    context = QwenloopApp._tracked_repository_context(Path("/repo"), machine)
     assert "pyproject.toml" in context
     assert "no tracked Go manifest" in context
     assert "Python is part" in context
 
 
-def test_tracked_repository_context_preserves_a_tracked_go_stack(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import subprocess
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    class Result:
-        returncode = 0
-        stdout = "go.mod\0internal/main.go\0"
-        stderr = ""
-
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result())
-    context = QwenloopApp._tracked_repository_context(Path("/repo"))
+def test_tracked_repository_context_preserves_a_tracked_go_stack() -> None:
+    machine = _git_answers("go.mod\0internal/main.go\0")
+    context = QwenloopApp._tracked_repository_context(Path("/repo"), machine)
     assert "go.mod" in context
     assert "no tracked Go manifest" not in context
     assert "Python is part" not in context
 
 
-@pytest.mark.parametrize(
-    "result",
-    [
-        subprocess.CompletedProcess([], 1, "", "not a repository"),
-        subprocess.CompletedProcess([], 0, "", ""),
-    ],
-)
-def test_tracked_repository_context_handles_missing_facts(
-    monkeypatch: pytest.MonkeyPatch, result: subprocess.CompletedProcess[str]
-) -> None:
-    import subprocess
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: result)
-    context = QwenloopApp._tracked_repository_context(Path("/repo"))
+@pytest.mark.parametrize(("code", "stderr"), [(1, "not a repository"), (0, "")])
+def test_tracked_repository_context_handles_missing_facts(code: int, stderr: str) -> None:
+    machine = _git_answers("", code=code, stderr=stderr)
+    context = QwenloopApp._tracked_repository_context(Path("/repo"), machine)
     assert "inspect the repository" in context or "no tracked files" in context
 
 
-def test_tracked_repository_context_handles_probe_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    import subprocess
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    def fail(*_args, **_kwargs):
+def test_tracked_repository_context_handles_probe_error() -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
         raise OSError("git missing")
 
-    monkeypatch.setattr(subprocess, "run", fail)
-    assert "probe unavailable" in QwenloopApp._tracked_repository_context(Path("/repo"))
+    machine = _machine(which="/usr/bin/git", run=fail)
+    assert "probe unavailable" in QwenloopApp._tracked_repository_context(Path("/repo"), machine)
 
 
-def test_tracked_repository_context_handles_missing_git(monkeypatch: pytest.MonkeyPatch) -> None:
-    import shutil
-
-    from vibey.cli.qwenloop.controllers.qwenloop_app import QwenloopApp
-
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    assert "git is not installed" in QwenloopApp._tracked_repository_context(Path("/repo"))
+def test_tracked_repository_context_handles_missing_git() -> None:
+    context = QwenloopApp._tracked_repository_context(Path("/repo"), _machine(which=None))
+    assert "git is not installed" in context
 
 
 def test_storm_retries_a_failed_item_until_it_converges(

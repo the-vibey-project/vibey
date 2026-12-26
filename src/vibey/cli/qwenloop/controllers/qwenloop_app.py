@@ -31,6 +31,7 @@ from vibey.application.qwenloop.services.interfaces.ollama_probe_interface impor
 )
 from vibey.application.qwenloop.services.storm import Storm
 from vibey.capabilities.runners.services.bundle_spec import BundleSpec
+from vibey.cli.qwenloop.contracts.qwenloop_composition import QwenloopComposition
 from vibey.cli.qwenloop.controllers.interfaces.qwenloop_app_interface import QwenloopAppInterface
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.qwenloop.models.backend import Backend
@@ -551,7 +552,9 @@ class QwenloopApp(QwenloopAppInterface):
         return [name for name in names if (repos_root / name / ".git").is_dir()]
 
     @staticmethod
-    def _tracked_repository_context(repo_dir: Path) -> str:
+    def _tracked_repository_context(
+        repo_dir: Path, composition: QwenloopComposition | None = None
+    ) -> str:
         """Describe the actual tracked stack before a storm asks a model to edit it.
 
         Storm planning needs repository facts, not assumptions from an issue title. This
@@ -559,11 +562,12 @@ class QwenloopApp(QwenloopAppInterface):
         sees manifests and source roots without receiving network access or a second
         implementation of repository discovery.
         """
-        git_path = shutil.which("git")
+        machine = composition or QwenloopComposition()
+        git_path = machine.which("git")
         if git_path is None:
             return "- tracked-file probe unavailable: git is not installed; inspect the repository before editing."
         try:
-            result = subprocess.run(  # nosec B603 - fixed git argv, read-only probe
+            result = machine.run(  # nosec B603 - fixed git argv, read-only probe
                 [git_path, "ls-files", "-z"],
                 cwd=repo_dir,
                 capture_output=True,
@@ -1074,13 +1078,14 @@ class QwenloopApp(QwenloopAppInterface):
         typer.echo(f"denied for the active run: {name}")
 
     @staticmethod
-    def _nvidia_vram() -> int:
-        nvidia_smi = shutil.which("nvidia-smi")
-        if platform.system() != "Linux" or nvidia_smi is None:
+    def _nvidia_vram(composition: QwenloopComposition | None = None) -> int:
+        machine = composition or QwenloopComposition()
+        nvidia_smi = machine.which("nvidia-smi")
+        if machine.system() != "Linux" or nvidia_smi is None:
             return 0
         try:
             # The executable is resolved to an absolute path and all arguments are fixed.
-            result = subprocess.run(  # nosec B603
+            result = machine.run(  # nosec B603
                 [
                     nvidia_smi,
                     "--query-gpu=memory.free",
