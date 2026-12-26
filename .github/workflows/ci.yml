@@ -1081,7 +1081,8 @@ jobs:
     needs: [plan, lint]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.plan.outputs.level != 'feature' && (needs.plan.outputs.full != 'false' || contains(fromJSON(needs.plan.outputs.areas || '[]'), 'python')) }}
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    # Pinned by digest (zizmor unpinned-images); `pacman -Syu` below still tracks the rolling release.
+    container: archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
     timeout-minutes: 15
     steps:
       # Retried: one unreachable mirror must not fail the job.
