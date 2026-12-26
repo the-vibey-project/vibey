@@ -47,6 +47,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -209,6 +210,9 @@ from vibey.application.engine.services.interfaces.ledger_shard_store_interface i
 )
 from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
     LedgerSiteWriterInterface,
+)
+from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
+    LocalStackFactoryInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -977,6 +981,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SiemPortInterface, build=InMemorySiem),
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
+    FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
