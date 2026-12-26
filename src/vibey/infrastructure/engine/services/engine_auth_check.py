@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Self
 
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.services.engine import Engine
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
@@ -71,7 +72,10 @@ class EngineAuthCheck(EngineAuthCheckInterface):
         """
         allow_list: frozenset[EngineId] | None = None
         if engines:
-            allow_list = frozenset(EngineId(e.strip()) for e in engines.split(","))
+            allow_list = frozenset(
+                EngineId(name)
+                for name in Engine.expand_loop_keywords(e.strip() for e in engines.split(","))
+            )
         return cls(which=which, allow_list=allow_list, provider=provider or "scripted")
 
     @staticmethod

@@ -2,8 +2,8 @@
 {{- $fullName := include "vibey.fullname" . }}
 {{- $amqpUrl := .Values.surfaces.plane.amqpUrl }}
 {{- if not $amqpUrl }}
-{{- if not .Values.surfaces.rabbitmq.enabled }}
-{{- fail "surfaces.plane needs a Celery broker: enable surfaces.rabbitmq or set surfaces.plane.amqpUrl" }}
+{{- if not (include "vibey.brokerEnabled" .) }}
+{{- fail "surfaces.plane needs a Celery broker: keep broker.enabled and surfaces.rabbitmq.enabled, or set surfaces.plane.amqpUrl" }}
 {{- end }}
 {{- $amqpUrl = printf "amqp://%s:%s@%s-rabbitmq:5672//" .Values.surfaces.rabbitmq.username .Values.surfaces.rabbitmq.password $fullName }}
 {{- end }}
