@@ -9,12 +9,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.material_probe import ScriptedMaterialProbe
 from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.coordinate import Coordinate
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
 from vibey.infrastructure.gh.services.feasibility import Feasibility
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
+from vibey.infrastructure.gh.services.interfaces.material_probe_interface import (
+    MaterialProbeInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.operation_estimator_interface import (
     OperationEstimatorInterface,
 )
@@ -334,7 +339,7 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
-    monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
+    monkeypatch.setattr(FitSupport, "machine_sampler", lambda platform_name="": Machines())
     stub = _StubRunner(models)
     for module in ("ollama_model_sampler", "fit_loop", "operation_estimator"):
         monkeypatch.setattr(f"vibey.infrastructure.gh.services.{module}.OllamaModelSampler", stub)
@@ -457,3 +462,68 @@ def test_estimate_is_a_capability_on_every_surface():
 
     assert "estimate" in Surfaces.CAPABILITIES
     assert Surfaces.parity()["estimate"] == Surfaces.SURFACES
+
+
+def _probed(*probes: MaterialProbeInterface, offline: bool = True) -> OperationEstimator:
+    return OperationEstimator(
+        "qwen2.5-coder:14b",
+        base_url=LOCAL,
+        offline=offline,
+        machine_sampler=Machines(),
+        model_sampler=Models(),
+        clock=lambda: 1_800_000_000.0,
+        probes=probes,
+    )
+
+
+def test_the_probe_seam_is_declared():
+    assert isinstance(ScriptedMaterialProbe(), MaterialProbeInterface)
+
+
+def test_probes_join_the_state_before_the_verdict():
+    probe = ScriptedMaterialProbe(
+        Coordinate("network", "availability", 1.0, "probe: every endpoint answered"),
+        Coordinate("agency", "availability", 0.0, "probe: no merge rights"),
+    )
+
+    result = _probed(probe).estimate("develop")
+
+    assert result.state.measured == 4
+    assert result.state.get("network", "availability").measured_at == 1_800_000_000.0
+    assert result.verdict.verdict == Feasibility.NO
+    assert result.verdict.blocked_at == "install"
+    assert result.verdict.shortfalls[0].name == "agency.availability"
+
+
+def test_every_probe_is_asked_about_the_path_with_the_switch_and_the_moment():
+    probe = ScriptedMaterialProbe()
+
+    _probed(probe).estimate("main", start="develop-validation")
+    _probed(probe, offline=False).estimate("main", start="main")
+
+    assert probe.calls == [
+        (("develop-validation", "main"), True, 1_800_000_000.0),
+        (("main",), False, 1_800_000_000.0),
+    ]
+
+
+def test_a_probe_never_replaces_what_the_fit_measured():
+    probe = ScriptedMaterialProbe(Coordinate("hardware", "availability", 0.0, "probe: wrong"))
+
+    hardware = _probed(probe).estimate("develop").state.get("hardware", "availability")
+
+    assert hardware.value == 1.0
+    assert hardware.source.startswith("fit: ")
+
+
+def test_a_later_probe_replaces_an_earlier_reading():
+    first = ScriptedMaterialProbe(Coordinate("network", "availability", 0.5, "first"))
+    second = ScriptedMaterialProbe(Coordinate("network", "availability", 1.0, "second"))
+
+    reading = _probed(first, second).estimate("develop").state.get("network", "availability")
+
+    assert (reading.value, reading.source) == (1.0, "second")
+
+
+def test_without_probes_the_estimate_is_the_fit_alone():
+    assert _estimator().estimate("develop").state.measured == 2

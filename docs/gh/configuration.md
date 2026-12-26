@@ -729,14 +729,17 @@ vibey-gh estimate --operation develop
 vibey-gh estimate --operation main --from develop-validation --json
 ```
 
-**Two coordinates are measured, and sixteen are `unknown`.** Hardware availability is
-the machine's ceiling (memory plus paging, the same ceiling `fit` floors against)
-divided by the size of the local model, capped at 1. It is 1 exactly when `fit` would
-not declare the hardware floor. Software availability is 1 when the local runner holds
-the model, whether loaded or on disk. Every other coordinate is `unknown`, and each one
-names what would measure it. None is defaulted to healthy. The reported confidence
-drops with each one. It is the fraction of the coordinates on the path that were
-actually measured.
+**The fit calculus measures two coordinates, and probes measure what they can of the
+rest.** Hardware availability is the machine's ceiling (memory plus paging, the same
+ceiling `fit` floors against) divided by the size of the local model, capped at 1. It is 1
+exactly when `fit` would not declare the hardware floor. Software availability is 1 when
+the local runner holds the model, whether loaded or on disk. The command then runs four
+probes: software (stability from `[estimate.pins]`, reliability from the managed-automation
+drift `vibey-gh check --ci` reports), agency (availability, read from the forge), network
+(`[estimate.endpoints]`) and the hardware series (stability and reliability). A coordinate
+nothing measured is `unknown`, and names what would measure it. None is defaulted to
+healthy. The reported confidence drops with each one. It is the fraction of the
+coordinates on the path that were actually measured.
 
 **Feasibility is three-valued.**
 
@@ -760,7 +763,8 @@ each shortfall imposes, and φ is not measured yet.
 runner only when the runner is on this machine: `localhost`, a `.localhost` name, or a
 loopback address. It decides this from the URL's text, because resolving the name would
 itself leave the machine. A runner on another host is read only with `--online` or
-`offline = false`. The fit journal is read, never written.
+`offline = false`. The fit journal's observations are read and never written; the hardware
+series appends one `hardware_sample` line to it on each run, and `--no-journal` keeps none.
 
 | Field | Type / default | Meaning |
 |---|---|---|
@@ -769,6 +773,14 @@ itself leave the machine. A runner on another host is read only with `--online` 
 | `stages` | string list / empty | The pipeline, in order. Empty means the nine default stages: `install`, `interview`, `feature-branch`, `develop`, `develop-deployment`, `develop-validation`, `main`, `main-deployment`, `main-validation`. A stage that is not one of these needs its own `[estimate.requirements.<stage>]` table. |
 | `requirements` | table of stage tables / empty | `"material.property" = minimum` per stage, on the 0..1 scale where 1 is peak. A table **replaces** that stage's default vector outright. A table for a stage the pipeline never reaches is an error, and so is an unknown material or property. |
 | `report_first` | string list / `["agency"]` | Materials whose shortfalls lead the report, in order. |
+| `merge_stages` | table / `{develop = "integration", main = "release"}` | Which stages merge, and into which branch of `[branches]`. Read by the agency probe. |
+| `required_token_scopes` | string list / empty | Scopes the calling token must hold. One it lacks makes `agency.availability` 0. |
+| `hardware_window` | integer / `32` | How many of the latest `hardware_sample` lines of the fit journal the hardware series judges. |
+| `hardware_minimum` | integer / `3` | The fewest samples it will judge; with fewer, `hardware.stability` and `hardware.reliability` stay unknown. |
+| `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |
+| `network_samples` | integer / `3` | Attempts per endpoint. |
+| `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
+| `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
 
 ```toml
 [estimate]
