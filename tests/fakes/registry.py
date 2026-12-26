@@ -364,6 +364,9 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
+    AtomicFileInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -384,6 +387,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
+    MachineLockInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
@@ -490,7 +496,13 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
+    TestHarnessRunStoreInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
+from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
+    WorkingTreeDigestInterface,
+)
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
@@ -1078,6 +1090,10 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    MachineLockInterface,
+    WorkingTreeDigestInterface,
+    AtomicFileInterface,
+    TestHarnessRunStoreInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1353,4 +1369,8 @@ PENDING: Mapping[str, str] = {
     "runners.SleeperInterface": "fakes-tenant-common",
     "runners.StateBusInterface": "fakes-tenant-common",
     "runners.StreamUiInterface": "fakes-tenant-common",
+    "driver.MachineLockInterface": "fakes-test-harness",
+    "driver.WorkingTreeDigestInterface": "fakes-test-harness",
+    "driver.AtomicFileInterface": "fakes-test-harness",
+    "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
 }
