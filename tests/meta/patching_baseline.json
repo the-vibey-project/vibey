@@ -564,16 +564,6 @@
     "patch": 4,
     "mock": 0
   },
-  "tests/infrastructure/claudeloop/test_doctor_env.py": {
-    "setattr": 0,
-    "patch": 52,
-    "mock": 11
-  },
-  "tests/infrastructure/claudeloop/test_github_import.py": {
-    "setattr": 0,
-    "patch": 12,
-    "mock": 9
-  },
   "tests/infrastructure/claudeloop/test_notify.py": {
     "setattr": 2,
     "patch": 0,

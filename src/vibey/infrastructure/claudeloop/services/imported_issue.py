@@ -6,8 +6,10 @@ from __future__ import annotations
 import json
 import os
 import subprocess  # nosec B404 - fixed argv to `gh api`, no shell
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -58,11 +60,16 @@ class ImportedIssue(ImportedIssueInterface):
         return owner, repo, at_ref or None
 
     @staticmethod
-    def import_github_issue(ref: str) -> ImportedIssue:
+    def import_github_issue(
+        ref: str,
+        *,
+        run: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        fetch_issue: Callable[[str, str, int], dict[str, object]] | None = None,
+    ) -> ImportedIssue:
         owner, repo, number = ImportedIssue.parse_issue_ref(ref)
         # Prefer `gh` when available (uses user auth); fall back to API + token.
         try:
-            proc = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+            proc = (run or subprocess.run)(  # nosec B603 B607 - fixed argv, no shell
                 [
                     "gh",
                     "api",
@@ -75,7 +82,7 @@ class ImportedIssue(ImportedIssueInterface):
             )
             data = json.loads(proc.stdout)
         except (FileNotFoundError, subprocess.CalledProcessError, json.JSONDecodeError):
-            data = ImportedIssue._fetch_issue_api(owner, repo, number)
+            data = (fetch_issue or ImportedIssue._fetch_issue_api)(owner, repo, number)
         return ImportedIssue(
             owner=owner,
             repo=repo,
@@ -86,7 +93,9 @@ class ImportedIssue(ImportedIssueInterface):
         )
 
     @staticmethod
-    def _fetch_issue_api(owner: str, repo: str, number: int) -> dict[str, object]:
+    def _fetch_issue_api(
+        owner: str, repo: str, number: int, *, opener: Callable[..., Any] | None = None
+    ) -> dict[str, object]:
         url = f"https://api.github.com/repos/{owner}/{repo}/issues/{number}"
         headers = {
             "Accept": "application/vnd.github+json",
@@ -97,7 +106,7 @@ class ImportedIssue(ImportedIssueInterface):
             headers["Authorization"] = f"Bearer {token}"
         req = Request(url, headers=headers)  # noqa: S310 - HTTPS GitHub API only
         try:
-            with urlopen(req, timeout=60) as resp:  # nosec B310 - HTTPS api.github.com only
+            with (opener or urlopen)(req, timeout=60) as resp:  # nosec B310 - HTTPS api.github.com only
                 parsed: dict[str, object] = json.loads(resp.read().decode("utf-8"))
                 return parsed
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:

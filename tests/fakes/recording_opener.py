@@ -2,7 +2,7 @@
 """An HTTP opener that answers from a queue and keeps the `timeout` each call carried (#728, #729).
 
 It stands in for `urllib.request.urlopen` in a surface adapter's `opener` seam, with no mock
-and no patching: a call takes the next canned reply and is recorded.
+and no patching: a call takes the next canned reply (an exception is raised) and is recorded.
 """
 
 from __future__ import annotations
@@ -27,11 +27,15 @@ class RecordedResponse:
 
 
 class RecordingOpener:
-    def __init__(self, *replies: bytes | dict[str, Any] | list[Any]) -> None:
+    def __init__(self, *replies: bytes | dict[str, Any] | list[Any] | Exception) -> None:
         self._replies = list(replies)
         self.timeouts: list[float | None] = []
+        self.requests: list[Any] = []
 
-    def __call__(self, request: object, timeout: float | None = None) -> RecordedResponse:
+    def __call__(self, request: Any, timeout: float | None = None) -> RecordedResponse:
         self.timeouts.append(timeout)
+        self.requests.append(request)
         reply = self._replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
         return RecordedResponse(reply if isinstance(reply, bytes) else json.dumps(reply).encode())
