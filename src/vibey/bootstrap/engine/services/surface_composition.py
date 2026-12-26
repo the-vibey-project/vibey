@@ -46,6 +46,7 @@ from vibey.infrastructure.engine.services.surface_reply_router import SurfaceRep
 from vibey.infrastructure.engine.services.surface_request_dispatcher import (
     SurfaceRequestDispatcher,
 )
+from vibey.infrastructure.engine.services.surface_requeuer import SurfaceRequeuer
 from vibey.infrastructure.engine.services.surface_transport_selector import (
     SurfaceTransportSelector,
 )
@@ -219,6 +220,23 @@ class SurfaceComposition(SurfaceCompositionInterface):
             backend=backend,
             instance=instance,
             cache=cache,
+        )
+
+    def requeuer(self, resources: SurfaceLaneResourcesInterface) -> SurfaceRequeuer:
+        amqp = self._amqp("vibey.surfaces.client")
+        return SurfaceRequeuer(
+            dead_letters=resources.surface_dead_letters,
+            client=amqp,
+            topology=SurfaceLaneTopology(amqp, self._names, self._settings),
+            names=self._names,
+            settings=self._settings,
+            recorder=SurfaceLedgerRecorder(
+                ledger=resources.ledger,
+                projects=resources.projects,
+                clock=self._clock,
+                logger=self._logger,
+            ),
+            clock=self._clock,
         )
 
     async def aclose(self) -> None:

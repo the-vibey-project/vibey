@@ -8,6 +8,9 @@ if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
 
     from vibey.bootstrap.engine.models.app_resources import AppResources
+    from vibey.bootstrap.engine.services.interfaces.surface_composition_interface import (
+        SurfaceCompositionInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
         CloudClientSelectorInterface,
     )
@@ -24,6 +27,10 @@ class CliCompositionInterface(Protocol):
     @property
     def cloud_clients(self) -> CloudClientSelectorInterface:
         """What `vibey worker --cloud cli` asks for the declared target's CLI adapter."""
+        ...
+
+    def compose_surfaces(self) -> SurfaceCompositionInterface:
+        """The surface lanes' wiring, from the resolved configuration and the environment."""
         ...
 
     @classmethod

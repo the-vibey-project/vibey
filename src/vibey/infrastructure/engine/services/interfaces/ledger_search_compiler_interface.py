@@ -12,10 +12,11 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class LedgerSearchCompilerInterface(Protocol):
-    """Compiles a ledger query, scoped to one project, to one statement."""
+    """Compiles a ledger query to one statement. A `project_id` of None is every project
+    the deployment holds, ordered newest first by `produced_at`, then project, then `seq`."""
 
     def compile(
-        self, project_id: UUID, query: LedgerQueryInterface, *, fetch: int
+        self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int
     ) -> SearchStatement:
         """Select at most `fetch` events, newest first."""
         ...

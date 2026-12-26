@@ -208,6 +208,8 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0121 — pr-af is removed; vibey's own lanes review](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0121-pr-af-is-removed/)
 - [0122 — The ledger segment codec, chunk rule, content address and hash walk](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk/)
 - [0123 — The ledger rotates through its tiers: copy first, retire only after a ruling](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling/)
+- [0124 — Starvation, aging and fairness of the claim order](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order/)
+- [0126 — Proposals that park before any project exists](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0126-proposals-that-park-before-any-project-exists/)
 
 ## Governance
 

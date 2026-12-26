@@ -45,6 +45,7 @@ class JobOrm(VibeyOrmModel, table=True):
             postgresql_where=text("state = 'ready'"),
         ),
         Index("job_expiring", "lease_expires_at", postgresql_where=text("state = 'leased'")),
+        Index("job_ready_dispatch", "dispatched_at", postgresql_where=text("state = 'ready'")),
     )
 
     id: UUID = Field(
@@ -115,3 +116,8 @@ class JobOrm(VibeyOrmModel, table=True):
         default=False,
         sa_column=Column(Boolean, nullable=False, server_default=text("false")),
     )
+    dispatch_seq: int = Field(
+        default=0,
+        sa_column=Column(BigInteger, nullable=False, server_default=text("0")),
+    )
+    dispatched_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))

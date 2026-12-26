@@ -24,8 +24,10 @@ class LocalStack(LocalStackInterface):
     operating system.  All types are frozen dataclasses with ``slots`` for
     memory efficiency and to help type‑checkers.
 
-    The catalogue is declared data: the core entries (PostgreSQL, Ollama, the local model) and
-    the container runtime vibey builds and gates in.
+    The catalogue is declared data: the core entries (PostgreSQL, Ollama, the local model), the bus
+    (RabbitMQ) and the cache (Valkey), the
+    container runtime vibey builds and gates in, the developer toolchain, and the opt-in
+    GitHub CLI and cluster tools.
 
     The code is pure – it contains no I/O, no async, no reliance on external
     services, and follows the same constraints as the rest of ``vibey.domain.engine``.
@@ -36,6 +38,13 @@ class LocalStack(LocalStackInterface):
     DEFAULT_LOCAL_MODEL_DOWNLOAD: Final = SovereignModel.sovereign_catalog().default().download
 
     _POSTGRES_HINT = "export VIBEY_PG_URL=postgresql://$USER@localhost:5432/vibey"
+
+    _RABBITMQ_HINT = (
+        "export VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/"
+        "  # guest works on loopback only"
+    )
+
+    _VALKEY_HINT = "export VIBEY_CACHE_URL=redis://localhost:6379/0"
 
     @classmethod
     @functools.cache
@@ -67,6 +76,32 @@ class LocalStack(LocalStackInterface):
     def _postgres_macos_recipe(cls) -> HostRecipe:
         return HostRecipe(LocalStack._package_postgres_macos(), hint=LocalStack._POSTGRES_HINT)
 
+    @staticmethod
+    def _tool(
+        key: str,
+        title: str,
+        group: str,
+        arch: str,
+        brew: str,
+        binary: str,
+        *,
+        default: bool = True,
+        note: str = "",
+        requires: tuple[str, ...] = (),
+    ) -> DependencySpec:
+        """A tool that is only a package: no daemon, probe or post-install step."""
+        return DependencySpec(
+            key=key,
+            title=title,
+            group=group,
+            default=default,
+            installer=InstallerKind.PACKAGE,
+            arch=HostRecipe(PackageSpec(PackageSource.PACMAN, (arch,), (binary,))),
+            macos=HostRecipe(PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))),
+            note=note,
+            requires=requires,
+        )
+
     @classmethod
     @functools.cache
     def _catalogue_entries(cls) -> tuple[DependencySpec, ...]:
@@ -81,6 +116,54 @@ class LocalStack(LocalStackInterface):
                 fedora=LocalStack._postgres_fedora_recipe(),
                 macos=LocalStack._postgres_macos_recipe(),
                 note="Homebrew is pinned to 17, the major the chart (deploy/helm/vibey/values.yaml:53) and CI run. Arch's repositories carry only the current major (18.6 on 2026-09-22), which vibey supports (14+). Fedora carries the release's default major, which vibey supports (14+).",
+            ),
+            DependencySpec(
+                key="rabbitmq",
+                title="RabbitMQ",
+                group="services",
+                default=True,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(PackageSource.PACMAN, ("rabbitmq",)),
+                    ServiceSpec(ServiceManager.SYSTEMD, "rabbitmq"),
+                    # Privileged: Arch's RabbitMQ scripts run only as root or the rabbitmq user.
+                    ProbeSpec(
+                        ("rabbitmq-diagnostics", "-q", "ping"),
+                        privileged=True,
+                        timeout_seconds=120.0,
+                    ),
+                    hint=LocalStack._RABBITMQ_HINT,
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_FORMULA, ("rabbitmq",)),
+                    ServiceSpec(ServiceManager.BREW_SERVICES, "rabbitmq"),
+                    ProbeSpec(("rabbitmq-diagnostics", "-q", "ping"), timeout_seconds=120.0),
+                    hint=LocalStack._RABBITMQ_HINT,
+                ),
+                note="No binaries: Homebrew links RabbitMQ's scripts into sbin, so the package "
+                "query is the test for installed.",
+            ),
+            DependencySpec(
+                key="valkey",
+                title="Valkey (Redis protocol)",
+                group="services",
+                default=True,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(PackageSource.PACMAN, ("valkey",), ("valkey-server",)),
+                    ServiceSpec(ServiceManager.SYSTEMD, "valkey"),
+                    ProbeSpec(("valkey-cli", "ping"), timeout_seconds=60.0),
+                    hint=LocalStack._VALKEY_HINT,
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_FORMULA, ("valkey",), ("valkey-server",)),
+                    ServiceSpec(ServiceManager.BREW_SERVICES, "valkey"),
+                    ProbeSpec(("valkey-cli", "ping"), timeout_seconds=60.0),
+                    hint=LocalStack._VALKEY_HINT,
+                ),
+                note="Valkey serves 8.b's Redis surface: BSD-3 (8.a), the only Redis-protocol "
+                "server in Arch's official repositories; flip to `redis` here if the operator "
+                "reads 8.b as the product.",
             ),
             DependencySpec(
                 key="ollama",
@@ -141,6 +224,46 @@ class LocalStack(LocalStackInterface):
                 note="Arch: the pacman engine (Apache-2.0, official repositories) over the "
                 "AUR-only, proprietary Docker Desktop for Linux (8.a). macOS: Docker Desktop, the "
                 "operator's choice, 2026-09-22. No Fedora recipe yet: its unit name is unverified.",
+            ),
+            LocalStack._tool("git", "git", "toolchain", "git", "git", "git"),
+            LocalStack._tool(
+                "gh",
+                "GitHub CLI",
+                "toolchain",
+                "github-cli",
+                "gh",
+                "gh",
+                default=False,
+                note="opt-in: GitHub is declared-only under 8.b; Forgejo is the forge default",
+            ),
+            LocalStack._tool("uv", "uv", "toolchain", "uv", "uv", "uv"),
+            LocalStack._tool(
+                "llama-server",
+                "llama.cpp server",
+                "toolchain",
+                "llama-cpp",
+                "llama.cpp",
+                "llama-server",
+            ),
+            LocalStack._tool("helm", "Helm", "cluster", "helm", "helm", "helm", default=False),
+            LocalStack._tool(
+                "kubectl",
+                "kubectl",
+                "cluster",
+                "kubectl",
+                "kubernetes-cli",
+                "kubectl",
+                default=False,
+            ),
+            LocalStack._tool(
+                "minikube",
+                "minikube",
+                "cluster",
+                "minikube",
+                "minikube",
+                "minikube",
+                default=False,
+                requires=("docker",),
             ),
         )
 

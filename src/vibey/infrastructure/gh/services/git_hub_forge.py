@@ -21,9 +21,10 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
-from urllib.parse import urlencode, urlparse
+from urllib.parse import quote, urlencode, urlparse
 
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
+from vibey.infrastructure.gh.models.branch_access import BranchAccess
 from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
@@ -46,6 +47,8 @@ class GitHubForge(GitHubForgeInterface, ForgeAdapterInterface):
     """One GitHub repository, reached through `gh` run in its clone at `root`."""
 
     GH_DEFAULT_HOST = "github.com"
+    # `current_user_can_bypass` values that let this identity past a ruleset.
+    BYPASSING = frozenset({"always", "pull_requests_only", "exempt"})
 
     UPDATE_COMMENT_MUTATION = (
         "mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body})"
@@ -885,6 +888,72 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
                 if problem:
                     return None, problem
                 return (document if isinstance(document, dict) else None), ""
+        return None, ""
+
+    def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
+        """GitHub matches rules by name pattern, so a branch that does not exist yet is answered
+        with the rules that would govern it, never `(None, "")`."""
+        name, problem = self.repository_name()
+        if problem:
+            return None, problem
+        repository, problem = self._read(["api", f"repos/{name}"])
+        if problem:
+            return None, problem
+        permissions = repository.get("permissions") if isinstance(repository, dict) else None
+        can_merge: bool | None = None
+        stated = "not stated"
+        if isinstance(permissions, dict):
+            held = sorted(key for key, value in permissions.items() if value is True)
+            can_merge = any(key in held for key in ("admin", "maintain", "push"))
+            stated = ", ".join(held) or "none"
+        path = f"repos/{name}/rules/branches/{quote(branch, safe='')}"
+        rules, problem = self._read(["api", path])
+        if problem:
+            return None, problem
+        if not isinstance(rules, list):
+            return None, f"`gh api {path}` did not answer a list"
+        ids = sorted(
+            {
+                rule["ruleset_id"]
+                for rule in rules
+                if isinstance(rule, dict) and isinstance(rule.get("ruleset_id"), int)
+            }
+        )
+        can_bypass, answers, problem = self._bypass(name, ids)
+        if problem:
+            return None, problem
+        basis = f"GitHub: repository permissions {stated}; {len(ids)} ruleset(s) govern {branch}"
+        if answers:
+            basis += f"; current_user_can_bypass: {', '.join(answers)}"
+        return BranchAccess(branch, can_merge, bool(rules), can_bypass, basis), ""
+
+    def _bypass(self, name: str, ids: Sequence[int]) -> tuple[bool | None, list[str], str]:
+        """Whether every ruleset in `ids` lets this identity past, what each said, a problem."""
+        answers: list[str] = []
+        for ruleset_id in ids:
+            ruleset, problem = self._read(["api", f"repos/{name}/rulesets/{ruleset_id}"])
+            if problem:
+                return None, answers, problem
+            answer = ruleset.get("current_user_can_bypass") if isinstance(ruleset, dict) else None
+            answers.append(answer if isinstance(answer, str) else "not stated")
+        if "never" in answers:
+            return False, answers, ""
+        if answers and all(answer in self.BYPASSING for answer in answers):
+            return True, answers, ""
+        return None, answers, ""
+
+    def token_scopes(self) -> tuple[frozenset[str] | None, str]:
+        run, problem = self._run(["api", "user", "--include"])
+        if run is None:
+            return None, problem
+        if run.returncode != 0:
+            return None, self._failed(run, "gh api user")
+        for line in run.stdout.splitlines():
+            if not line.strip():
+                break  # the headers end at the first blank line
+            name, _, value = line.partition(":")
+            if name.strip().lower() == "x-oauth-scopes":
+                return frozenset(s.strip() for s in value.split(",") if s.strip()), ""
         return None, ""
 
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:

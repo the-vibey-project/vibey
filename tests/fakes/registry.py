@@ -34,10 +34,12 @@ from tests.fakes.design import (
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
+    RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -47,6 +49,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
@@ -72,7 +75,12 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
-from tests.fakes.qwenloop import ScriptedInferenceServer
+from tests.fakes.qwenloop import (
+    ScriptedGithub,
+    ScriptedGitWorktree,
+    ScriptedGuttedFileGuard,
+    ScriptedInferenceServer,
+)
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
@@ -211,6 +219,9 @@ from vibey.application.engine.services.interfaces.ledger_shard_store_interface i
 from vibey.application.engine.services.interfaces.ledger_site_writer_interface import (
     LedgerSiteWriterInterface,
 )
+from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
+    LocalStackFactoryInterface,
+)
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
 )
@@ -309,6 +320,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.services.design_spec import DesignSpec
@@ -368,6 +380,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -468,6 +483,9 @@ from vibey.infrastructure.engine.services.interfaces.surface_transport_selector_
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
+    SysfsGpuProbeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
@@ -506,6 +524,13 @@ from vibey.infrastructure.engine.services.surface_requeuer import SurfaceRequeue
 from vibey.infrastructure.engine.services.surface_text_answer import SurfaceTextAnswer
 from vibey.infrastructure.engine.services.surface_transport_selector import (
     SurfaceTransportSelector,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.git_worktree_interface import (
+    GitWorktreeInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.github_interface import GithubInterface
+from vibey.infrastructure.qwenloop.services.interfaces.gutted_file_guard_interface import (
+    GuttedFileGuardInterface,
 )
 
 
@@ -573,6 +598,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
     FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
+    FakeRegistration(port=GitWorktreeInterface, build=ScriptedGitWorktree),
+    FakeRegistration(port=GuttedFileGuardInterface, build=ScriptedGuttedFileGuard),
+    FakeRegistration(port=GithubInterface, build=ScriptedGithub),
     FakeRegistration(
         port=WebAuditPortInterface, build=lambda: InMemoryResourcesFactory.wired().web_audit
     ),
@@ -988,9 +1016,13 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SiemPortInterface, build=InMemorySiem),
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
+    FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
+    FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
@@ -1038,6 +1070,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     JobWakeupOpenerInterface,
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
+    SysfsGpuProbeInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {

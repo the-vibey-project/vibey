@@ -40,6 +40,14 @@ class PostgresLedgerSearchRepository(PostgresLedgerSearchRepositoryInterface):
         self._rows = rows
 
     async def search(self, project_id: UUID, query: LedgerQueryInterface) -> LedgerSearchResult:
+        return await self._search(project_id, query)
+
+    async def search_all(self, query: LedgerQueryInterface) -> LedgerSearchResult:
+        return await self._search(None, query)
+
+    async def _search(
+        self, project_id: UUID | None, query: LedgerQueryInterface
+    ) -> LedgerSearchResult:
         statement = self._compiler.compile(project_id, query, fetch=query.limit + 1)
         async with self._pool.acquire() as conn:
             newest_first = await conn.fetch(statement.sql, *statement.args)

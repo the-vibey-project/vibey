@@ -2575,6 +2575,29 @@ thresholds are [`[queue.reap]`](configuration.md#queuereap).
 
 Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
 
+### `vibey surface serve`
+
+Run one surface's lane, or with `--all` every lane in this process, until SIGTERM or SIGINT.
+Give exactly one of `NAME` and `--all`; `bus`, or an unknown name, is a usage error (exit 2).
+A lane needs the database and an AMQP URL (`VIBEY_BUS_AMQP_URL`). A second process for the
+same surface waits as a standby. If any lane loses its lease, all of them stop and the exit
+code is 3, for the supervisor to restart the process.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Serve every surface's lane. |
+
+### `vibey surface ping`
+
+Ask a surface's lane, or with `--all` every lane, who it is. It needs the bus and no database.
+Each line reads `surface <name>: ok instance=<instance> backend=<backend> since=<time>` or
+`surface <name>: unavailable (<why>)`. Exit 0 when every lane answered, else 1.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Ask every surface's lane. |
+| `--json` | off | One JSON document, `{"<name>": {"ok": true, ...}}`. |
+
 ### `vibey surface dead-letters`
 
 List the operations a surface lane gave up on, newest first. It reads PostgreSQL, not a lane,
@@ -2590,6 +2613,19 @@ so it works while a lane is down.
 Each line reads `<id> <time, UTC> <surface>.<operation> reason=<reason> op=<op_id> attempts=<n>
 retained=<yes|no>`, plus `answered <time> by <who>` for an answered one. The last line counts
 them, or says `no parked operations`.
+
+### `vibey surface requeue`
+
+Grant one parked operation: publish its retained request to the lane again and mark the row
+answered, once. The id is the first column of `dead-letters`. It prints
+`granted <surface>.<operation> (op <op_id>) as request <request_id>` and exits 0. It exits 1,
+publishing nothing, when the id is unknown, the row is already answered or did not keep its
+request (only the original caller holds the value), or no AMQP URL is configured. Nothing
+waits for the outcome: read it in the ledger or in `dead-letters`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--by WHO` | `$USER`, else `operator` | Who grants it, recorded on the row and the ledger. |
 
 ## `vibey-gh slots`
 
