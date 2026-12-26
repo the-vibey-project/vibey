@@ -262,3 +262,15 @@ def test_the_log_processor_redacts_private_details() -> None:
 
 def test_the_payload_redactor_satisfies_its_interface() -> None:
     assert isinstance(PayloadRedactor.payload_redactor(), PayloadRedactorInterface)
+
+
+def test_a_turns_token_counts_are_kept_because_they_are_counts() -> None:
+    payload = {"input_tokens": 1200, "output_tokens": 30}
+
+    assert CredentialRedactor.redact_payload(payload) == payload
+
+
+def test_only_a_whole_number_under_a_token_count_name_is_kept() -> None:
+    payload = {"input_tokens": "hunter2", "output_tokens": True, "auth_tokens": 1234}
+
+    assert set(CredentialRedactor.redact_payload(payload).values()) == {CredentialShapes.REDACTED}
