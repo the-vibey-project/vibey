@@ -185,6 +185,7 @@ from vibey.infrastructure.engine.services.measuring_ollama_transport import (
 )
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
+from vibey.infrastructure.engine.services.ollama_residency_sampler import OllamaResidencySampler
 from vibey.infrastructure.engine.services.postgres import Postgres
 from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
@@ -3196,6 +3197,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         err=True,
                     )
 
+                # Set by the first project served that switches a local engine on: only then is
+                # the local runtime asked what is resident, so a paid-only machine never fails.
+                local_engines_on = asyncio.Event()
+
                 async def loops_for(project: ProjectRecord, slots: int | None) -> list[WorkerLoop]:
                     """One project's loops, built exactly as a single-project worker builds
                     them. A refusal is said and raised as typer.Exit: the single-project
@@ -3293,6 +3298,8 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # `--ollama-model` reaches gptossloop's process as GPTOSSLOOP_MODEL too, so
                     # the BUILD engine and the DESIGN/DECOMPOSE providers run the same model.
                     local = LocalEngineSettings(environ=os.environ, config=project.config)
+                    if local.enabled_engines:
+                        local_engines_on.set()
                     for notice in local.notices:
                         typer.echo(f"note: {notice}")
                     adapters = dict(resources.engine_adapters)
@@ -3572,8 +3579,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 measure_stop = asyncio.Event()
                 ticker_task: asyncio.Task[None] | None = None
                 if resources.measurements is not None:
+                    residency = OllamaResidencySampler(
+                        os.environ.get(OllamaChat.OLLAMA_URL_ENV) or OllamaChat.DEFAULT_OLLAMA_URL,
+                        clock=resources.clock,
+                        instance=platform.node(),
+                        enabled=local_engines_on.is_set,
+                    )
                     ticker = MeasurementTicker(
-                        resources.measurement_sources,
+                        (*resources.measurement_sources, residency),
                         resources.measurements,
                         clock=resources.clock,
                         interval_seconds=float(resources.measure.sample_seconds),
