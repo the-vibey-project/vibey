@@ -1,7 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import copy
+import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -16,6 +19,7 @@ from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import G
 from vibey.infrastructure.gh.services.interfaces.github_forge_reader_interface import (
     GithubForgeReaderInterface,
 )
+from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
 
 
 class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
@@ -28,6 +32,12 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
     """
 
     forge = "github"
+
+    # A commit is named by a SHA-1 or SHA-256 object name, and only that goes into a path.
+    _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+    # GitHub lists at most this many workflow runs for a `created` filter (its documented cap).
+    _RUN_FILTER_CAP = 1000
 
     def __init__(
         self,
@@ -46,6 +56,7 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
         self._transport = transport
         self._per_page = per_page
         self._change_requests: dict[str | None, ForgeRead] = {}
+        self._issue_reads: dict[str | None, ForgeRead] = {}
 
     def read(self, forge_class: str, since: str | None) -> ForgeRead:
         spec = ForgeClass.named(forge_class)
@@ -53,6 +64,24 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._pull_requests(spec, since)
         if spec.name == "review":
             return self._reviews(spec, since)
+        if spec.name == "repository-metadata":
+            return self._repository(spec)
+        if spec.name == "check-run":
+            return self._for_heads(spec, since, "check_runs")
+        if spec.name == "commit-status":
+            return self._for_heads(spec, since, None)
+        if spec.name == "issue":
+            return self._issues(spec, since)
+        if spec.name == "timeline-event":
+            return self._timelines(spec, since)
+        if spec.name == "traffic":
+            return self._traffic(spec)
+        if spec.name == "workflow-run":
+            return self._workflow_runs(spec, since)
+        return self._walk(spec, since)
+
+    def _walk(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """One plain listing, filtered by GitHub's `since` where the class allows it."""
         path = spec.endpoint.format(repository=self.repository, per_page=self._per_page)
         if spec.since and since is not None:
             path += f"&since={since}"
@@ -131,6 +160,230 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             items.extend(found)
         return self._observed(spec, items, pulls.high_water)
 
+    def _issues(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """The issue walk, once per moment: the issue class and every timeline share it."""
+        if since not in self._issue_reads:
+            self._issue_reads[since] = self._walk(spec, since)
+        return self._issue_reads[since]
+
+    def _timelines(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """Every timeline event of every issue walked since `since`, one call per issue.
+
+        GitHub's issue listing holds pull requests too, so this covers change-request
+        timelines as well. An event that does not update its issue is caught by the next
+        full capture, not by a resume.
+        """
+        issues = self._issues(ForgeClass.named("issue"), since)
+        if issues.problem:
+            return ForgeRead(
+                spec.name,
+                spec.native_class,
+                problem=(
+                    f"the issues these timelines belong to could not be listed: {issues.problem}"
+                ),
+            )
+        observations: list[Observation] = []
+        for native_id, issue in issues.observations:
+            number = issue.get("number")
+            if not isinstance(number, int) or isinstance(number, bool):
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem=f"issue {native_id} has no number to list its timeline by",
+                )
+            events, problem = self._listing(
+                spec.endpoint.format(
+                    repository=self.repository, number=number, per_page=self._per_page
+                )
+            )
+            if problem:
+                return ForgeRead(spec.name, spec.native_class, problem=problem)
+            for event in events:
+                payload = self._redacted(event, spec.redact)
+                observations.append((self._timeline_id(number, payload), payload))
+        return ForgeRead(spec.name, spec.native_class, tuple(observations), issues.high_water)
+
+    @staticmethod
+    def _timeline_id(number: int, event: Mapping[str, Any]) -> str:
+        """A timeline event's identity: its issue's number, its kind, then the forge's id for
+        it, its commit sha, or, for the kinds GitHub gives neither, the digest of its content
+        (taken after redaction, so no identity derives from an address)."""
+        kind = event.get("event")
+        for key in ("id", "sha"):
+            value = event.get(key)
+            if isinstance(value, (int, str)) and not isinstance(value, bool) and value != "":
+                return f"{number}/{kind}/{value}"
+        return f"{number}/{kind}/{ForgeSnapshot.digest(event)}"
+
+    def _traffic(self, spec: ForgeClass) -> ForgeRead:
+        """Views, clones, referrers and popular paths, each as GitHub serves it.
+
+        GitHub keeps a rolling fourteen days and discards the rest, so only a capture on a
+        schedule keeps them at all. Views and clones are kept whole, because their window
+        totals cannot be rebuilt from the daily buckets. Reading them needs push permission.
+        """
+        base = spec.endpoint.format(repository=self.repository)
+        observations: list[Observation] = []
+        for name in ("views", "clones"):
+            value, problem = self._object(f"{base}/{name}?per=day")
+            if problem:
+                return self._no_traffic(spec, problem)
+            observations.append((name, value))
+        for name, key in (("referrers", "referrer"), ("paths", "path")):
+            path = f"{base}/popular/{name}"
+            listed, problem = self._transport.survey(["api", path])
+            if problem:
+                return self._no_traffic(spec, problem)
+            if not isinstance(listed, list) or not all(
+                isinstance(item, dict) and isinstance(item.get(key), str) for item in listed
+            ):
+                return self._no_traffic(
+                    spec, f"`api {path}` did not answer with a list of objects naming a `{key}`"
+                )
+            observations.extend((f"{key}:{item[key]}", item) for item in listed)
+        return ForgeRead(spec.name, spec.native_class, tuple(observations))
+
+    @staticmethod
+    def _no_traffic(spec: ForgeClass, problem: str) -> ForgeRead:
+        return ForgeRead(
+            spec.name,
+            spec.native_class,
+            problem=f"could not read traffic (reading it needs push permission): {problem}",
+        )
+
+    def _workflow_runs(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """Actions runs, resumable by when they were created.
+
+        A run still in progress when it is walked holds the class's cursor at its creation, so
+        the resume after it finishes walks it again and records how it ended. A re-run of a run
+        created before the resume point is caught by the next full capture.
+        """
+        path = spec.endpoint.format(repository=self.repository, per_page=self._per_page)
+        if since is not None:
+            path += f"&created=%3E%3D{since}"
+        items, problem = self._wrapped(path, "workflow_runs")
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        if since is not None and len(items) >= self._RUN_FILTER_CAP:
+            return ForgeRead(
+                spec.name,
+                spec.native_class,
+                problem=(
+                    f"GitHub lists at most {self._RUN_FILTER_CAP} workflow runs for a `created`"
+                    f" filter and the walk from {since} reached it, so it may be partial;"
+                    " a full capture (no --since) reads every run"
+                ),
+            )
+        read = self._observed(spec, items, self._high_water(items))
+        if read.problem:
+            return read
+        return replace(read, hold=self._unfinished(items))
+
+    @staticmethod
+    def _unfinished(items: Iterable[Mapping[str, Any]]) -> str | None:
+        """The creation of the earliest run not yet completed: a resume must walk from there."""
+        moments: list[datetime] = []
+        for item in items:
+            created = item.get("created_at")
+            if item.get("status") == "completed" or not isinstance(created, str):
+                continue
+            try:
+                moments.append(ForgeSnapshot.moment(created))
+            except ValueError:
+                continue
+        return ForgeSnapshot.stamp(min(moments)) if moments else None
+
+    def _object(self, path: str) -> tuple[dict[str, Any], str]:
+        """One JSON object the forge serves whole, or why it could not be read."""
+        value, problem = self._transport.survey(["api", path])
+        if problem:
+            return {}, problem
+        if not isinstance(value, dict):
+            return {}, f"`api {path}` did not answer with a JSON object"
+        return value, ""
+
+    def _repository(self, spec: ForgeClass) -> ForgeRead:
+        value, problem = self._object(spec.endpoint.format(repository=self.repository))
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        return self._observed(spec, [value], None)
+
+    def _wrapped(self, path: str, key: str) -> tuple[list[dict[str, Any]], str]:
+        """Every page of a listing GitHub wraps in an object, its items under `key`."""
+        value, problem = self._transport.survey(["api", path, "--paginate", "--slurp"])
+        if problem:
+            return [], problem
+        if not isinstance(value, list) or not all(
+            isinstance(page, dict) and isinstance(page.get(key), list) for page in value
+        ):
+            return [], f"`api {path}` did not answer with pages holding `{key}`"
+        items = [item for page in value for item in page[key]]
+        if not all(isinstance(item, dict) for item in items):
+            return [], f"`api {path}` listed something that is not a JSON object"
+        return items, ""
+
+    def _for_heads(self, spec: ForgeClass, since: str | None, key: str | None) -> ForgeRead:
+        """One class listed for the head commit of every change request walked since `since`.
+
+        Bounded to those heads, so the walk stays proportional to the change requests a
+        capture reads. A check re-run on a head whose change request did not change is
+        caught by the next full capture, not by a resume.
+        """
+        pulls = self._pull_requests(ForgeClass.named("change-request"), since)
+        if pulls.problem:
+            return ForgeRead(
+                spec.name,
+                spec.native_class,
+                problem=(
+                    "the change requests whose head commits these belong to could not be"
+                    f" listed: {pulls.problem}"
+                ),
+            )
+        shas: list[str] = []
+        for native_id, pull in pulls.observations:
+            head = pull.get("head")
+            sha = head.get("sha") if isinstance(head, dict) else None
+            if not isinstance(sha, str) or not self._SHA.fullmatch(sha):
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem=(
+                        f"change request {native_id} has no head commit sha to list its"
+                        f" {spec.name} records by"
+                    ),
+                )
+            if sha not in shas:
+                shas.append(sha)
+        items: list[dict[str, Any]] = []
+        for sha in shas:
+            path = spec.endpoint.format(
+                repository=self.repository, sha=sha, per_page=self._per_page
+            )
+            found, problem = self._listing(path) if key is None else self._wrapped(path, key)
+            if problem:
+                return ForgeRead(spec.name, spec.native_class, problem=problem)
+            items.extend(found)
+        return self._observed(spec, items, pulls.high_water)
+
+    @staticmethod
+    def _redacted(payload: Mapping[str, Any], paths: Sequence[str]) -> dict[str, Any]:
+        """A copy of `payload` with the value at each dotted path replaced by the marker
+        the family's redactors write.
+
+        7.c's floor: a credential never reaches a record, and the redaction stays visible
+        in it, because the key is kept and its value says what happened. A path that is
+        absent, or whose value is null, is left as the forge sent it.
+        """
+        copied: dict[str, Any] = copy.deepcopy(dict(payload))
+        for path in paths:
+            *parents, leaf = path.split(".")
+            node: Any = copied
+            for key in parents:
+                node = node.get(key) if isinstance(node, dict) else None
+            if isinstance(node, dict) and node.get(leaf) is not None:
+                node[leaf] = CredentialShapes.REDACTED
+        return copied
+
     @staticmethod
     def _observed(
         spec: ForgeClass, items: Sequence[dict[str, Any]], high_water: str | None
@@ -148,7 +401,7 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
                     spec.native_class,
                     problem=f"the forge listed a {spec.native_class} with no `{spec.id_field}`",
                 )
-            observations.append((str(native_id), item))
+            observations.append((str(native_id), GithubForgeReader._redacted(item, spec.redact)))
         return ForgeRead(spec.name, spec.native_class, tuple(observations), high_water)
 
     @staticmethod

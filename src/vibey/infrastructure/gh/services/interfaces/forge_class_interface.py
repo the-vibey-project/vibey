@@ -19,5 +19,7 @@ class ForgeClassInterface(Protocol):
 
     cursor: bool
 
+    redact: tuple[str, ...]
+
     @classmethod
     def named(cls, name: str) -> ForgeClassInterface: ...

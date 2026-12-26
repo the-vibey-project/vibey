@@ -157,25 +157,59 @@ class ForgeSnapshot(ForgeSnapshotInterface):
             ForgeClass(
                 "tag", "tag", "repos/{repository}/tags?per_page={per_page}", id_field="name"
             ),
+            ForgeClass(
+                "repository-metadata",
+                "repository",
+                "repos/{repository}",
+                redact=("temp_clone_token",),
+            ),
+            ForgeClass(
+                "commit-comment",
+                "commit_comment",
+                "repos/{repository}/comments?per_page={per_page}",
+            ),
+            ForgeClass(
+                "check-run",
+                "check_run",
+                "repos/{repository}/commits/{sha}/check-runs?filter=all&per_page={per_page}",
+                cursor=True,
+            ),
+            ForgeClass(
+                "commit-status",
+                "status",
+                "repos/{repository}/commits/{sha}/statuses?per_page={per_page}",
+                cursor=True,
+            ),
+            ForgeClass(
+                "timeline-event",
+                "timeline_event",
+                "repos/{repository}/issues/{number}/timeline?per_page={per_page}",
+                cursor=True,
+                # A `committed` event carries its authors' addresses (7.c; SD-01 section 1).
+                redact=("author.email", "committer.email"),
+            ),
+            # No cursor: walked whole every capture, the forge's own window being the bound.
+            ForgeClass("traffic", "traffic", "repos/{repository}/traffic"),
+            ForgeClass(
+                "workflow-run",
+                "workflow_run",
+                "repos/{repository}/actions/runs?per_page={per_page}",
+                cursor=True,
+                redact=("head_commit.author.email", "head_commit.committer.email"),
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
-        ("timeline-event", "Issue and change-request timelines are not read."),
         ("review-thread", "Whether a review thread is resolved exists only in the GraphQL API."),
         ("reaction", "Who reacted is one call per item."),
         ("edit-history", "Earlier versions of an edited body are not read."),
         ("single-item-detail", "Some fields exist only when one item is fetched by number."),
         ("deletion", "A deleted artifact is never returned again."),
         ("release-asset-content", "Asset bytes themselves are not downloaded."),
-        ("commit-comment", "Comments on commits are not read."),
-        ("check-run", "Check runs belong to commits."),
-        ("commit-status", "Commit statuses belong to commits."),
-        ("workflow-run", "Actions workflow runs are a slice of their own."),
         ("discussion", "Discussions exist only in the GraphQL API."),
         ("project", "Projects belong to a user or an organisation."),
         ("ruleset", "Repository rulesets are not read."),
         ("branch-protection", "Classic branch protection needs administration permission."),
-        ("repository-metadata", "The repository object and its settings are not read."),
         ("collaborator", "Collaborators and their permissions are not read."),
         ("git-object", "Commits, trees, blobs are the git repository itself."),
         ("wiki", "The wiki is a git repository of its own."),
@@ -186,7 +220,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("security-alert", "Security alerts are permission-gated."),
         ("package", "Packages belong to the owning account."),
         ("stargazer-watcher-fork", "Stars, watchers and forks are other accounts' relationships."),
-        ("traffic", "Traffic views are a rolling fourteen-day window."),
         ("pages", "The GitHub Pages site configuration is not read."),
         ("sub-issue", "Sub-issue links and issue types are not read."),
         ("pinned-issue", "Which issues are pinned exists only in the GraphQL API."),
@@ -305,7 +338,9 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                     spec,
                     "captured",
                     ChainHead(outcome.records, outcome.head),
-                    self._cursor(prior, since, read.high_water, floor) if spec.cursor else None,
+                    self._cursor(prior, since, read.high_water, floor, read.hold)
+                    if spec.cursor
+                    else None,
                     captured_at=captured_at,
                 ),
                 "observed": len(read.observations),
@@ -386,13 +421,25 @@ class ForgeSnapshot(ForgeSnapshotInterface):
 
     @staticmethod
     def _cursor(
-        prior: str | None, since: str | None, high_water: str | None, floor: str
+        prior: str | None,
+        since: str | None,
+        high_water: str | None,
+        floor: str,
+        hold: str | None = None,
     ) -> str | None:
         if since is not None and (
             prior is None or ForgeSnapshot.moment(since) > ForgeSnapshot.moment(prior)
         ):
             return prior
-        return ForgeSnapshot._latest(prior, high_water, floor)
+        latest = ForgeSnapshot._latest(prior, high_water, floor)
+        # A hold only ever pulls a cursor back, never pushes it forward.
+        if (
+            hold is not None
+            and latest is not None
+            and ForgeSnapshot.moment(hold) < ForgeSnapshot.moment(latest)
+        ):
+            return hold
+        return latest
 
     @staticmethod
     def _prior_cursor(previous: Mapping[str, Any], name: str) -> str | None:
