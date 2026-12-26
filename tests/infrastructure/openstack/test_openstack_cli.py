@@ -19,6 +19,10 @@ from vibey.application.engine.models.scope_provider_mismatch_error import (
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
+from vibey.domain.engine.models.change_action import ChangeAction
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
@@ -407,5 +411,87 @@ async def test_a_consent_for_one_region_is_refused_in_another() -> None:
         await adapter.execute_plan(moved, consent)
     with pytest.raises(MutationNotAuthorizedError):
         await adapter.delete_resource(moved.target_scope, "spec-os-1", consent)
+
+    assert executor.calls == []
+
+
+# --- preview_plan (#508) ---
+
+_LIST = ("openstack", *AUTH, "stack", "resource", "list", "rg-vibey-dev", "-f", "json")
+
+
+def test_the_adapter_declares_the_preview_port() -> None:
+    assert isinstance(OpenStackCliAdapter(), CloudPlanPreviewPortInterface)
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [
+        (1, "", "Stack not found: rg-vibey-dev"),
+        (0, "{}", ""),
+        (0, "", ""),
+    ],
+)
+async def test_preview_of_a_first_deploy_creates_every_rendered_resource(
+    listing: tuple[int, str, str],
+) -> None:
+    executor = _ScriptedExecutor(listing)
+
+    changes = await OpenStackCliAdapter(executor=executor).preview_plan(_spec())
+
+    assert executor.calls == [_LIST]
+    assert [(c.resource_id, c.resource_type, c.action) for c in changes] == [
+        ("rg-vibey-dev/app_0", "OS::Zun::Container", ChangeAction.CREATE),
+        ("rg-vibey-dev/app_1", "OS::Zun::Container", ChangeAction.CREATE),
+        ("rg-vibey-dev/ingress", "OS::Neutron::SecurityGroup", ChangeAction.CREATE),
+    ]
+    assert changes[0].details == {"stack": "rg-vibey-dev", "resource_name": "app_0"}
+
+
+async def test_preview_modifies_what_exists_and_deletes_what_is_no_longer_wanted() -> None:
+    rows = [
+        {"resource_name": "app_0", "resource_type": "OS::Zun::Container"},
+        {"resource_name": "app_9", "resource_type": "OS::Zun::Container"},
+        {"resource_name": "old"},
+        {"physical_resource_id": "nameless"},
+        "not-a-row",
+    ]
+    executor = _ScriptedExecutor((0, json.dumps(rows), ""))
+
+    changes = await OpenStackCliAdapter(executor=executor).preview_plan(_spec())
+
+    assert [(c.resource_id.removeprefix("rg-vibey-dev/"), c.action) for c in changes] == [
+        ("app_0", ChangeAction.MODIFY),
+        ("app_1", ChangeAction.CREATE),
+        ("ingress", ChangeAction.CREATE),
+        ("app_9", ChangeAction.DELETE),
+        ("old", ChangeAction.DELETE),
+    ]
+    assert changes[-1].resource_type == ""
+    assert all(c.estimated_monthly_cost_usd == 0.0 for c in changes)
+
+
+async def test_preview_surfaces_a_failed_listing() -> None:
+    executor = _ScriptedExecutor((1, "", "Forbidden"))
+
+    with pytest.raises(OpenStackCliError, match="Forbidden"):
+        await OpenStackCliAdapter(executor=executor).preview_plan(_spec())
+
+
+@pytest.mark.parametrize(
+    ("spec", "error"),
+    [
+        (_spec(provider="azure"), ScopeProviderMismatchError),
+        (_spec(resource_group="1-bad"), InvalidStackName),
+        (_spec(iac_provider="bicep"), UnsupportedHeatTopology),
+    ],
+)
+async def test_preview_refuses_before_any_command(
+    spec: DeploymentSpec, error: type[Exception]
+) -> None:
+    executor = _ScriptedExecutor()
+
+    with pytest.raises(error):
+        await OpenStackCliAdapter(executor=executor).preview_plan(spec)
 
     assert executor.calls == []

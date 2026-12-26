@@ -157,8 +157,8 @@ and [ADR-0043](../architecture/decisions/0043-sovereign-surfaces-install.md).
 - **No hub in the chart.** There is no `vibey serve` Deployment, so `vibey mcp` and `vibey acp`
   cannot reach an in-cluster install. Create projects and answer gates with `vibey new` and
   `vibey answer` in a pod, or with the operator (below).
-- **The operator is implemented, but off by default.** See
-  [The kopf operator](#7-the-kopf-operator-optional).
+- **The operator runs by default**, watching the release namespace. See
+  [The kopf operator](#7-the-kopf-operator).
 - **Verified where.** The steps were first verified on minikube (Kubernetes v1.35.1) before the
   surfaces became the default; since then CI's `cluster-smoke` job is the standing check. The
   chart is written so the same install works against a managed PostgreSQL on AKS, EKS or GKE
@@ -435,15 +435,15 @@ CI's drain contract deletes a worker pod and requires it to terminate in under 6
 the container's start time, because a delete that lands during boot tests the startup race and a
 delete after boot tests the steady-state drain; both must pass.
 
-### 7. The kopf operator (optional)
+### 7. The kopf operator
 
 `vibey operator` (`pip install 'vibey-engine[operator]'`) runs kopf handlers that create projects
 and apply `spec.answers` through the same application services `vibey new` and `vibey answer`
-use, then reconcile `VibeyProject` status every 15 s. The chart installs it only with
-`operator.enabled=true`:
+use, then reconcile `VibeyProject` status every 15 s. It also keeps the `Ready` condition of every
+`VibeySurface` current. The chart installs it by default; turn it off with:
 
 ```bash
-helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set operator.enabled=true
+helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set operator.enabled=false
 ```
 
 This installs, in addition to the worker:
@@ -451,13 +451,13 @@ This installs, in addition to the worker:
 - the `VibeyProject` CRD (`vibeyprojects.vibey.dev`, short name `vp`), annotated
   `helm.sh/resource-policy: keep` so `helm uninstall` never deletes a project mid-BUILD along
   with it. Set `operator.installCRD=false` if another release already owns the CRD.
-- a `ClusterRole` scoped to `vibeyprojects`/`vibeyprojects/status` (`list, watch, get, patch,
-  update`, deliberately no `delete`) plus `create` on `events`, `list, watch` on
-  `customresourcedefinitions` and `namespaces` (kopf's discovery), and `list, watch, patch, get`
-  on `kopfpeerings`/`clusterkopfpeerings` for kopf peering.
+- a `Role` in the watched namespace for the custom resources and Deployments (`list, watch, get,
+  patch, update`, deliberately no `delete`), and a `ClusterRole` holding only kopf's read-only
+  discovery (`list, watch` on `customresourcedefinitions` and `namespaces`).
 - a single-replica operator Deployment (`strategy.type: Recreate`; two operators patching the
-  same CR is a race with no upside at this scale). Set `operator.watchNamespace` to scope it to
-  one namespace instead of the cluster.
+  same CR is a race with no upside at this scale). It watches the release namespace, or
+  `operator.watchNamespace`. Set `operator.clusterWide=true` to watch every namespace, which
+  moves the rules into the `ClusterRole`; the two settings are mutually exclusive.
 
 Create a project by applying a CR instead of `vibey new`:
 
@@ -563,8 +563,9 @@ autoscaling contracts). Anything else is untested.
 | `dsn.existingSecret` | `""` | Secret holding a managed instance's DSN |
 | `dsn.existingSecretKey` | `dsn` | key inside `dsn.existingSecret` |
 | `dsn.existingSecretMigrateKey` | `""` | the owner DSN's key; empty means a single-DSN install |
-| `operator.enabled` | `false` | install the kopf `VibeyProject` operator |
-| `operator.watchNamespace` | `""` | empty watches cluster-wide |
+| `operator.enabled` | `true` | install the kopf operator |
+| `operator.clusterWide` | `false` | watch every namespace, with cluster-wide rules |
+| `operator.watchNamespace` | `""` | empty means the release namespace |
 | `operator.installCRD` | `true` | disable if another release already owns the CRD |
 | `ollama.enabled` | `false` | run an in-cluster Ollama and point the worker at it |
 | `ollama.model` | `gpt-oss:20b` | the model pulled and handed to the worker (stock, not the ADR-0099 default) |

@@ -98,7 +98,8 @@ def test_a_band_with_equal_limits_is_accepted() -> None:
 def test_the_event_kind_is_appended_and_withheld_on_purpose() -> None:
     kind = EventKind.LANE_CAPACITY_CHANGED
     assert kind.value == "LaneCapacityChanged"
-    assert list(EventKind)[-1] is kind
+    kinds = list(EventKind)
+    assert kinds.index(kind) < kinds.index(EventKind.WEIGHTS_DERIVED)
     assert Ledger.event_kind_parser().parse(kind.value) is kind
     assert kind in PublicationPolicy.WITHHELD_KINDS
 

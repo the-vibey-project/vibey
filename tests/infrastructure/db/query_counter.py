@@ -21,6 +21,8 @@ from typing import Any
 
 import asyncpg
 from asyncpg.connection import LoggedQuery
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 # What asyncpg runs on a connection as the pool takes it back (its reset query).
 # It is driver housekeeping, not the operation under test, and it would add one
@@ -75,6 +77,34 @@ class QueryCounter:
         finally:
             await asyncio.sleep(0)
             await self._each_connection(pool, lambda conn: conn.remove_query_logger(log.record))
+
+    @asynccontextmanager
+    async def count_engine(self, engine: AsyncEngine) -> AsyncIterator[QueryLog]:
+        """The same count for a repository on the ORM seam. SQLAlchemy runs its statements
+        as prepared statements, which asyncpg's query logger does not see, so those are
+        counted from the engine's own event; BEGIN and COMMIT come from the logger on
+        every asyncpg connection the engine hands out inside the block."""
+        log = QueryLog()
+        watched: list[Any] = []
+
+        def attach(dbapi_connection: Any, record: Any, proxy: Any) -> None:
+            driver = dbapi_connection.driver_connection
+            driver.add_query_logger(log.record)
+            watched.append(driver)
+
+        def sent(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+            log.statements.append(statement)
+
+        event.listen(engine.sync_engine, "checkout", attach)
+        event.listen(engine.sync_engine, "before_cursor_execute", sent)
+        try:
+            yield log
+        finally:
+            await asyncio.sleep(0)
+            event.remove(engine.sync_engine, "checkout", attach)
+            event.remove(engine.sync_engine, "before_cursor_execute", sent)
+            for driver in watched:
+                driver.remove_query_logger(log.record)
 
     @staticmethod
     async def _each_connection(pool: asyncpg.Pool, action: Callable[[Any], None]) -> None:
