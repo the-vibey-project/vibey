@@ -57,7 +57,8 @@ class ForgejoFacts(ForgejoFactsInterface):
         return ForgejoFacts._EVENT_SUFFIX.sub("", context, count=1)
 
     def rollup_entry(self, status: Mapping[str, Any]) -> dict[str, Any]:
-        state = status.get("state")
+        # A commit status names its state `status`; only the combined answer says `state`.
+        state = status.get("status")
         return {
             "name": self.check_name(str(status.get("context") or "")),
             "status": "IN_PROGRESS" if state == "pending" else "COMPLETED",
@@ -70,7 +71,7 @@ class ForgejoFacts(ForgejoFactsInterface):
     def check_result(self, status: Mapping[str, Any], sha: str) -> CheckResult:
         name = self.check_name(str(status.get("context") or ""))
         return CheckResult(
-            name, sha, ForgejoFacts._RESULT_CONCLUSIONS.get(str(status.get("state")), "")
+            name, sha, ForgejoFacts._RESULT_CONCLUSIONS.get(str(status.get("status")), "")
         )
 
     def review_decision(self, reviews: Sequence[Mapping[str, Any]]) -> str:
