@@ -136,6 +136,8 @@ class Finding(FindingInterface):
         # loader and `vibey.infrastructure.gh.feasibility` validate what is inside it, loudly.
         "estimate": _fields(EstimateConfig),
         "local_models": _fields(LocalModelsConfig),
+        # Its one key loads onto `GhConfig.measurement_log`.
+        "measure": {"log"},
         "gates": set(GateLadderService.KEYS),
         # free-form: per-branch tables validated by their own machinery
         "rulesets": None,
@@ -150,6 +152,7 @@ class Finding(FindingInterface):
             "ledger",
             "report",
             "billing_ledger",
+            "predictions",
             "phi_floor",
             "phi_epsilon",
             "phi_exponent",
@@ -388,6 +391,9 @@ class Finding(FindingInterface):
         cfg = cfg or InfrastructureGhConfig.load_config(root)
         findings: list[Finding] = []
         findings += Finding._check_unknown_keys(cfg.root)
+        note = PlatformConfig.declaration_note_for(cfg.root)
+        if note:
+            findings.append(Finding("info", note))
         findings += Finding._check_gate_installed(cfg)
         findings += Finding._check_ruff_e501(cfg)
         findings += Finding._check_pages_contention(cfg)

@@ -1,17 +1,22 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
 
+from tests.fakes.orm import FakeOrm, FakeResult
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.connection_event_appender import (
+    ConnectionEventAppender,
+)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -193,38 +198,7 @@ async def test_to_drafts_round_trips_persisted_events(
 
 
 async def test_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
-    class _NullConn:
-        async def fetchval(self, *a: object, **kw: object) -> int:
-            return 42
-
-        async def fetchrow(self, *a: object, **kw: object) -> None:
-            return None
-
-        def transaction(self) -> "_NullTx":
-            return _NullTx()
-
-    class _NullTx:
-        async def __aenter__(self) -> "_NullTx":
-            return self
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    class _NullPool:
-        def acquire(self) -> "_NullPool":
-            return self
-
-        async def __aenter__(self) -> _NullConn:
-            return _NullConn()
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
-        PostgresLedgerRepository,
-    )
-
-    repo = PostgresLedgerRepository(_NullPool())  # type: ignore[arg-type]
+    repo = PostgresLedgerRepository(FakeOrm(FakeResult(scalar=42), FakeResult()))
     with pytest.raises(LookupError, match="append_event returned seq 42"):
         await repo.append(_draft(uuid4()))
 
@@ -316,3 +290,53 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
 
     with pytest.raises(ValueError, match="'FutureKindX', which this vibey does not know"):
         LedgerRepository.to_drafts(events)
+
+
+async def test_the_orm_append_keeps_the_pinned_digest(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    """The digest the raw asyncpg append stored for this payload, computed 2026-09-22."""
+    payload: dict[str, object] = {
+        "note": "ORM pin",
+        "n": 3,
+        "nested": {"b": [1, 2.5, None], "a": True},
+    }
+    repo = PostgresLedgerRepository(migrated_pool)
+    draft = replace(_draft(project_id), payload=payload, digest=Ledger.digest_event(payload))
+
+    stored = await repo.append(draft)
+    (read,) = await repo.range(project_id, from_seq=stored.seq, to_seq=stored.seq)
+
+    pinned = "fbf86dc2c85ebc7755319ebe4d308be9148a8a0f9cae0e54f8b5bf540bab3ed4"
+    assert (stored.digest, read.digest, Ledger.digest_event(read.payload)) == (pinned,) * 3
+    assert read.payload == payload
+
+
+async def test_range_and_all_for_project_read_through_the_seam(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresLedgerRepository(migrated_pool)
+    appended = tuple([await repo.append(_draft(project_id)) for _ in range(3)])
+
+    assert await repo.all_for_project(project_id) == appended
+    assert await repo.range(project_id, from_seq=2, to_seq=3) == appended[1:]
+
+
+async def test_latest_seq_is_zero_for_an_empty_ledger(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    assert await PostgresLedgerRepository(migrated_pool).latest_seq(project_id) == 0
+
+
+async def test_the_asyncpg_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
+    """The writers still on asyncpg transactions keep the same refusal."""
+
+    class _NullConn:
+        async def fetchval(self, *a: object) -> int:
+            return 42
+
+        async def fetchrow(self, *a: object) -> None:
+            return None
+
+    with pytest.raises(LookupError, match="append_event returned seq 42"):
+        await ConnectionEventAppender().append(_NullConn(), _draft(uuid4()))  # type: ignore[arg-type]

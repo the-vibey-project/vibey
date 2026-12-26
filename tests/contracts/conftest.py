@@ -7,7 +7,8 @@ PostgreSQL in the integration tier: parametrize a fixture over `backends()`.
 
 import getpass
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
+from dataclasses import fields
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,9 +18,14 @@ import pytest_asyncio
 
 from tests.db_roles import TestDatabaseRoles
 from tests.infrastructure.db.migrated_database import MigratedDatabase
+from vibey.domain.engine.models.bus_config import BusConfig
+from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
+from vibey.infrastructure.engine.services.direct_surface_factory import DirectSurfaceFactory
+from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqBusAdapter
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 _HERE = Path(__file__).resolve().parent
@@ -39,6 +45,56 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def backends() -> list[object]:
     """The fake, always; PostgreSQL in the integration tier."""
     return ["memory", pytest.param("postgres", marks=pytest.mark.integration)]
+
+
+def surface_backends() -> list[object]:
+    """The in-memory surface, always; the real adapter in the integration tier."""
+    return ["memory", pytest.param("real", marks=pytest.mark.integration)]
+
+
+class RealSurface:
+    """A surface's real adapter, built as `build_app` builds it, from
+    `VIBEY_TEST_<TABLE>_<KEY>`: one variable per key of the surface's config table."""
+
+    def __init__(self, environ: Mapping[str, str]) -> None:
+        self._environ = environ
+
+    def variable(self, table: str, key: str) -> str:
+        return f"VIBEY_TEST_{table}_{key}".upper()
+
+    def require(self, table: str, *keys: str) -> list[str]:
+        """The values of `keys`; skips the test, naming the variables, when one is unset."""
+        names = [self.variable(table, key) for key in keys]
+        missing = [name for name in names if not self._environ.get(name)]
+        if missing:
+            pytest.skip(f"set {', '.join(missing)} to run the {table} contract for real")
+        return [self._environ[name] for name in names]
+
+    def build(self, table: str) -> object:
+        """The adapter for `[table]`. A table set only in part fails, never falls back."""
+        self.require(table, "smtp_host" if table == "email" else "url")
+        default = VibeyConfig(project=ProjectConfig(name="contract"))
+        section = getattr(default, table)
+        values: dict[str, object] = {}
+        for item in fields(section):
+            raw = self._environ.get(self.variable(table, item.name))
+            if raw:
+                number = item.name in ("smtp_port", "book_id", "hybrid_concurrency")
+                values[item.name] = int(raw) if number else raw
+        configured = type(section)(**values)
+        if isinstance(configured, BusConfig):
+            assert configured.url and configured.username and configured.password
+            return RabbitMqBusAdapter(
+                url=configured.url,
+                username=configured.username,
+                password=configured.password,
+                vhost=configured.vhost,
+                timeout=default.surfaces.adapter_timeout_seconds,
+            )
+        config = VibeyConfig(project=default.project, **{table: configured})
+        adapter: object = getattr(DirectSurfaceFactory(config), table)()
+        assert not type(adapter).__name__.startswith("InMemory"), f"[{table}] is incomplete"
+        return adapter
 
 
 class NewProject:

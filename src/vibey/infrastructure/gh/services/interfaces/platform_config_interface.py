@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    pass
+    from pathlib import Path
 
 
 @runtime_checkable
@@ -19,6 +19,9 @@ class PlatformConfigInterface(Protocol):
     token_env: str
 
     hosted_origin_hosts: tuple[str, ...]
+
+    @staticmethod
+    def declaration_note_for(root: Path) -> str: ...
 
     @staticmethod
     def not_adapted(kind: str) -> str: ...

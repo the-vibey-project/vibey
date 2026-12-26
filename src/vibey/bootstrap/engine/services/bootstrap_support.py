@@ -43,6 +43,7 @@ from vibey.application.engine.services.deploy_acceptance_handler import DeployAc
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_plan_handler import DeployPlanHandler
 from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
 from vibey.application.engine.services.deploy_review_routing_handler import (
     DeployReviewRoutingHandler,
@@ -278,6 +279,7 @@ from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
+from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
@@ -433,6 +435,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,
@@ -568,6 +571,7 @@ class BootstrapSupport(BootstrapSupportInterface):
             resources, StructlogAppLogger(owner=owner)
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,
@@ -898,6 +902,7 @@ limit, not a policy limit -- about 1.4 million years."""
             health=resources.engine_health_service,
             adapters=adapters,
             jobs=resources.jobs,
+            ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
             clock=clock,
             owner=owner,
             allow_list=allow_list,
@@ -1184,6 +1189,16 @@ limit, not a policy limit -- about 1.4 million years."""
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
             ),
+            "deploy.plan": DeployPlanHandler(
+                # A plan may run in any deployment phase, so it records in the job's own.
+                ledgers={
+                    Phase.DEPLOY_DESIGN: deploy_design_ledger,
+                    Phase.DEPLOY_EXECUTE: deploy_execute_ledger,
+                    Phase.DEPLOY_REVIEW: resources.deploy_review_ledger,
+                },
+                cloud_client=azure,
+                spec_provider=deploy_state.load_spec,
+            ),
             "deploy.demo": DeployReviewDemoHandler(
                 ledger=resources.deploy_review_ledger,
                 human_gates=resources.gates,
@@ -1223,6 +1238,7 @@ limit, not a policy limit -- about 1.4 million years."""
             },
         )
         return WorkerLoop(
+            log_scope=CorrelationLogContext(),
             jobs=resources.jobs,
             gates=resources.gates,
             handler=dispatcher,
@@ -1428,6 +1444,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 messaging_room=resolved_config.messaging.room_id if resolved_config else None,
                 email=selected.email,
                 sms=selected.sms,
+                caller=surface_composition.caller,
             )
             async with factory.open(
                 url,
