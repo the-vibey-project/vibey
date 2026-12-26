@@ -150,6 +150,18 @@ basis = "measured"
 timeout_minutes = 10
 basis = "measured"
 
+[jobs."vibey-engine.yml.superseded-testpypi"]
+# n=0, never run (#703). A full-history checkout, an install of the tree's vibey-gh, one index
+# read and at most three gh calls.
+timeout_minutes = 30
+basis = "unmeasured"
+
+[jobs."vibey-engine.yml.superseded-pypi"]
+# n=0, never run (#703). A full-history checkout, an install of the tree's vibey-gh, one index
+# read and at most three gh calls.
+timeout_minutes = 30
+basis = "unmeasured"
+
 # --- Managed workflows (templates under src/vibey/infrastructure/gh/templates/workflows/) ---
 
 [jobs."automation-bootstrap.yml.merge"]

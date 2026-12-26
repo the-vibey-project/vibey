@@ -190,7 +190,13 @@ def test_the_forbidden_rules_are_exactly_these() -> None:
                 "BRAVE_SEARCH_API_KEY",
                 "WEBSEARCH_BRAVE_API_KEY",
             ),
-            overlay_grants=("VIBEY_HUB_URL", "VIBEY_WEB_STATE", "VIBEY_WEB_TOKEN_FILE"),
+            overlay_grants=(
+                "VIBEY_HUB_URL",
+                "VIBEY_WEB_STATE",
+                "VIBEY_WEB_TOKEN_FILE",
+                "VIBEY_HARNESS_ROUTE",
+                "VIBEY_HARNESS_WAIT_SECONDS",
+            ),
             web_settings=web,
         )
         == ChildEnvironment.model_session_forbidden()
