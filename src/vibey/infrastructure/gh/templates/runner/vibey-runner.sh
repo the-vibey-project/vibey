@@ -40,7 +40,7 @@ refuse() {
 for setting in VIBEY_REPO_URL VIBEY_RUNNER_LABEL VIBEY_RUNNER_IMAGE VIBEY_OLLAMA_URL \
   VIBEY_CONTAINER_OLLAMA_URL VIBEY_REQUIRE_AC VIBEY_MAX_FAILURES VIBEY_EGRESS_GATE; do
   [ -n "${!setting:-}" ] || refuse "$setting is not set -- this script is started by the \
-LaunchAgent 'vibey-gh runner install' renders, which sets it from [runners]"
+unit 'vibey-gh runner install' renders, which sets it from [runners]"
 done
 
 REPO_URL="$VIBEY_REPO_URL"
@@ -88,15 +88,41 @@ REPO_SLUG="${REPO_SLUG%.git}"
 # assertion layer. Lid-open (or true clamshell with an external display and power) is the
 # availability window; there is no software fix for this from inside Actions.
 # ---------------------------------------------------------------------------------------
+OS=$(uname -s)
 if [ "${VIBEY_CAFFEINATED:-}" != "1" ]; then
   export VIBEY_CAFFEINATED=1
-  exec caffeinate -i -m -s -- "$0" "$@"
+  if [ "$OS" = "Darwin" ]; then
+    exec caffeinate -i -m -s -- "$0" "$@"
+  fi
+  # Linux: the same idea through logind. Probed first, because a host that refuses the lock
+  # (no logind, or polkit says no) would otherwise restart this script forever.
+  if systemd-inhibit --what=idle:sleep --who=vibey-runner --why="sovereign review runner" \
+    true > /dev/null 2>&1; then
+    exec systemd-inhibit --what=idle:sleep --who=vibey-runner --why="sovereign review runner" \
+      "$0" "$@"
+  fi
+  log "no sleep inhibitor on this system; the machine may sleep while the runner idles"
 fi
 
 # On battery, `pmset -g custom` reports `sleep 1` -- asleep one minute after you walk away.
 # Holding an assertion against that drains the battery to keep a runner idle-polling. Exit
-# 0: launchd's KeepAlive retries after ThrottleInterval, so it comes back on AC by itself.
-if [ "$REQUIRE_AC" = "1" ] && ! pmset -g batt | grep -q "AC Power"; then
+# 0: the unit restarts it after its throttle, so it comes back on AC by itself.
+# On Linux a machine is on battery when it has a mains supply and none of them is online; one
+# with no mains supply listed is a desktop or a VM. VIBEY_POWER_SUPPLY_DIR is the tests' knob.
+on_battery() {
+  if [ "$OS" = "Darwin" ]; then
+    ! pmset -g batt | grep -q "AC Power"
+    return
+  fi
+  local supply mains=0
+  for supply in "${VIBEY_POWER_SUPPLY_DIR:-/sys/class/power_supply}"/*; do
+    [ "$(cat "$supply/type" 2> /dev/null)" = "Mains" ] || continue
+    mains=1
+    [ "$(cat "$supply/online" 2> /dev/null)" = "1" ] && return 1
+  done
+  [ "$mains" = "1" ]
+}
+if [ "$REQUIRE_AC" = "1" ] && on_battery; then
   log "on battery power -- not starting the runner ([runners] require_ac = false overrides)"
   exit 0
 fi
@@ -169,7 +195,12 @@ fi
 # first `docker ps`, leaving a log of nothing but "supervisor stopping" every two minutes.
 command -v jq > /dev/null 2>&1 || refuse "jq is not on PATH -- it filters the runners to \
 reap (macOS ships /usr/bin/jq; otherwise brew install jq)"
-docker info > /dev/null 2>&1 || refuse "docker is not running -- start Docker Desktop (the \
+if [ "$OS" = "Darwin" ]; then
+  DOCKER_HINT="start Docker Desktop"
+else
+  DOCKER_HINT="start the Docker daemon and give this user access to it"
+fi
+docker info > /dev/null 2>&1 || refuse "docker is not running -- $DOCKER_HINT (the \
 runner is a container)"
 docker image inspect "$RUNNER_IMAGE" > /dev/null 2>&1 || refuse "the image $RUNNER_IMAGE is \
 not built -- run the 'docker build' command 'vibey-gh runner install' printed"
@@ -303,7 +334,9 @@ fi
 
 log "supervisor starting: label=${RUNNER_LABEL} repo=${REPO_URL} gh-config=${GH_CONFIG_DIR}"
 start_gate
-log "sleep assertions held -- verify with: pmset -g assertions | grep -i caffeinate"
+if [ "$OS" = "Darwin" ]; then
+  log "sleep assertions held -- verify with: pmset -g assertions | grep -i caffeinate"
+fi
 
 failures=0
 while true; do
