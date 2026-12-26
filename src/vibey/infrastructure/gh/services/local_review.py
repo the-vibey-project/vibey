@@ -30,6 +30,9 @@ from vibey.infrastructure.gh.services.interfaces.request_deadline_interface impo
     RequestDeadlineInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.request_log_interface import RequestLogInterface
+from vibey.infrastructure.gh.services.interfaces.review_transport_interface import (
+    ReviewTransportInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.slot_wait_interface import SlotWaitInterface
 from vibey.infrastructure.gh.services.interfaces.whole_review_interface import WholeReviewInterface
 from vibey.infrastructure.gh.services.request_deadline import RequestDeadline
@@ -376,6 +379,7 @@ problem in a source: a source is context for the diff, never the thing under rev
         deadline: RequestDeadlineInterface | None = None,
         slot: SlotWaitInterface | None = None,
         log: RequestLogInterface | None = None,
+        transport: ReviewTransportInterface | None = None,
     ) -> dict[str, Any]:  # the model's JSON answer, as `SizedChat.ask` returns it
         """One review request. `sizer` sizes it and says whether it fits; the default is
         `vibey.infrastructure.gh.services.fit_support`'s `ContextSizer`, the same rule the triage call uses. `whole` asks the
@@ -388,10 +392,17 @@ problem in a source: a source is context for the diff, never the thing under rev
         records the request and how it ended, changing nothing it decides.
         Raises `ReviewRefused` for a diff past `max_chars` on the diff half, a request that does
         not fit, or a reply that is not a whole answer to all of it."""
-        payload = LocalReview.review_payload(
-            model,
+        # Kept a named method because `SovereignReview` and the tests call it; the work is
+        # `LocalReviewer`'s.
+        from vibey.infrastructure.gh.services.local_reviewer import LocalReviewer
+        from vibey.infrastructure.gh.services.ollama_review_transport import OllamaReviewTransport
+
+        reviewer = LocalReviewer(transport or OllamaReviewTransport(base_url), sizer=sizer)
+        return reviewer.review(
             diff,
-            max_chars,
+            model=model,
+            max_chars=max_chars,
+            timeout=timeout,
             whole=whole,
             documents=documents,
             cut=cut,
@@ -401,18 +412,10 @@ problem in a source: a source is context for the diff, never the thing under rev
             sources=sources,
             sources_cut=sources_cut,
             sources_dropped=sources_dropped,
-        )
-        return LocalReview.sized_chat().ask(
-            base_url,
-            payload,
-            sizer=sizer or LocalReview.CONTEXT_SIZER,
-            timeout=timeout,
-            what="diff",
-            shown_chars=len(diff),
             deadline=deadline,
             slot=slot,
             log=log,
-        )
+        ).verdict
 
     TRANSPORT_ERRORS: tuple[type[Exception], ...] = (urllib.error.URLError, TimeoutError, OSError)
 
@@ -879,6 +882,28 @@ the text does not establish one.
         return f"Triage this repository issue.\n\n<issue>\n{issue_text}\n</issue>{note}"
 
     @staticmethod
+    def triage_payload(
+        model: str, issue_text: str, max_chars: int, *, think: str = ""
+    ) -> dict[str, Any]:
+        """The one triage request, built but not sent."""
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": LocalReview.TRIAGE_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": LocalReview.build_triage_prompt(issue_text, max_chars),
+                },
+            ],
+            "format": LocalReview.TRIAGE_SCHEMA,
+            "stream": False,
+            "options": {"temperature": 0},
+        }
+        if think:
+            payload["think"] = think
+        return payload
+
+    @staticmethod
     def call_ollama_triage(
         base_url: str,
         model: str,
@@ -888,29 +913,21 @@ the text does not establish one.
         *,
         sizer: ContextSizerInterface | None = None,
         think: str = "",
+        transport: ReviewTransportInterface | None = None,
     ) -> dict[str, Any]:  # the model's JSON answer, as `SizedChat.ask` returns it
         """One triage request, sized, sent and read exactly as `call_ollama`'s is."""
-        payload_prompt = LocalReview.build_triage_prompt(issue_text, max_chars)
-        payload: dict[str, Any] = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": LocalReview.TRIAGE_SYSTEM_PROMPT},
-                {"role": "user", "content": payload_prompt},
-            ],
-            "format": LocalReview.TRIAGE_SCHEMA,
-            "stream": False,
-            "options": {"temperature": 0},
-        }
-        if think:
-            payload["think"] = think
-        return LocalReview.sized_chat().ask(
-            base_url,
-            payload,
-            sizer=sizer or LocalReview.CONTEXT_SIZER,
+        # Kept a named method for the same reason as `call_ollama`.
+        from vibey.infrastructure.gh.services.local_reviewer import LocalReviewer
+        from vibey.infrastructure.gh.services.ollama_review_transport import OllamaReviewTransport
+
+        reviewer = LocalReviewer(transport or OllamaReviewTransport(base_url), sizer=sizer)
+        return reviewer.triage(
+            issue_text,
+            model=model,
+            max_chars=max_chars,
             timeout=timeout,
-            what="issue",
-            shown_chars=min(len(issue_text), max_chars),
-        )
+            think=think,
+        ).verdict
 
     @staticmethod
     def triage(argv: list[str] | None = None) -> int:
