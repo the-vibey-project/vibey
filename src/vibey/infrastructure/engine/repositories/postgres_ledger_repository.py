@@ -7,6 +7,9 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.sql.elements import ColumnElement
 
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
+)
 from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
     RepositoryTelemetryInterface,
 )
@@ -24,15 +27,28 @@ from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.tiered_event_merger_interface import (
+    TieredEventMergerInterface,
+)
+from vibey.infrastructure.engine.services.tiered_event_merger import TieredEventMerger
 
 
 class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
+    """The append-only event ledger.
+
+    With a segment store, `range` and `all_for_project` also read sealed segments (vibey#114):
+    raw rows win, and a segment is opened only for a seq they lack. `latest_seq` reads the raw
+    table alone, which stays correct because the newest record always stays raw.
+    """
+
     def __init__(
         self,
         orm: PostgresOrmInterface,
         *,
         appender: EventAppenderInterface | None = None,
         telemetry: RepositoryTelemetryInterface | None = None,
+        segments: LedgerSegmentStoreInterface | None = None,
+        tiers: TieredEventMergerInterface | None = None,
     ) -> None:
         if appender is None:
             appender = LedgerRepository.default_event_appender()
@@ -41,6 +57,8 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         self._appender = appender
         # Reports each committed append (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
+        self._segments = segments
+        self._tiers = tiers or TieredEventMerger(LedgerRepository.event_rows())
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
         started = time.perf_counter()
@@ -56,10 +74,20 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
     async def range(
         self, project_id: UUID, *, from_seq: int, to_seq: int
     ) -> tuple[LedgerEvent, ...]:
-        return await self._read(project_id, self._events.c["seq"].between(from_seq, to_seq))
+        raw = await self._read(project_id, self._events.c["seq"].between(from_seq, to_seq))
+        if self._segments is None:
+            return raw
+        held = await self._segments.segments(project_id, from_seq=from_seq, to_seq=to_seq)
+        return self._tiers.merge(project_id, raw, held, from_seq=from_seq, to_seq=to_seq)
 
     async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        return await self._read(project_id)
+        raw = await self._read(project_id)
+        if self._segments is None:
+            return raw
+        held = await self._segments.segments_for_project(project_id)
+        return self._tiers.merge(
+            project_id, raw, held, from_seq=1, to_seq=TieredEventMerger.LAST_SEQ
+        )
 
     async def artifacts_of_type(
         self, project_id: UUID, artifact_types: Sequence[str]
