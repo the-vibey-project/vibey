@@ -7,7 +7,7 @@ description: Install vibey's worker on Kubernetes with the Helm chart, decide wh
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** `helm install vibey deploy/helm/vibey` runs vibey's worker and
 > a development PostgreSQL in a cluster, **plus all 18 sovereign surfaces by default** (Plane,
-> BookStack, Gitea, Synapse and more: 26 Deployments). On a laptop, add
+> BookStack, Forgejo, Synapse and more: 26 Deployments). On a laptop, add
 > `--set surfaces.enabled=false` for the worker alone. You build the image yourself; none is
 > published. Engine-driven BUILD jobs need engine keys or an Ollama you enable.
 
@@ -15,7 +15,7 @@ description: Install vibey's worker on Kubernetes with the Helm chart, decide wh
 
 Daniel had minikube open and a list of pods that would not stop growing.
 
-**Daniel:** Professor, I asked for vibey's worker. Why is my laptop running Plane, Gitea, a
+**Daniel:** Professor, I asked for vibey's worker. Why is my laptop running Plane, Forgejo, a
 mail server and a SIEM?
 
 **Professor Feynman:** Because you hired a removal van and ticked "the whole house". The chart
@@ -175,7 +175,7 @@ surface also has its own `enabled: true`. A default install deploys all of them:
 | 1 | Tracker | Plane (`plane`) | 10 | Bus | RabbitMQ (`rabbitmq`) |
 | 2 | Docs | BookStack and MariaDB (`bookstack`) | 11 | Blob (S3) | Garage (`garage`) |
 | 3 | Secrets | OpenBao (`openbao`) | 12 | SIEM | Wazuh, amd64 only (`wazuh`) |
-| 4 | Files | Nextcloud (`nextcloud`) | 13 | Forge | Gitea (`gitea`) |
+| 4 | Files | Nextcloud (`nextcloud`) | 13 | Forge | Forgejo (`forgejo`) |
 | 5 | Email | Postfix (`postfix`) | 14 | Registry | Distribution (`registry`) |
 | 6 | SMS | Kannel, amd64 only (`kannel`) | 15 | Identity | Keycloak (`keycloak`) |
 | 7 | Messaging | Synapse (`synapse`) | 16 | Logs | Loki (`loki`) |
@@ -192,7 +192,7 @@ What that costs, from the chart's own values and its golden render:
   their volume claims to about 82 GiB. CI gives minikube 4 CPUs and 10 GiB and waits up to 20
   minutes for the install, then for each of 25 surface Deployments to become Available.
 - **Credentials.** Several surfaces ship development passwords and keys in plain values (for
-  example `surfaces.plane.secretKey`, `surfaces.gitea.adminPassword`,
+  example `surfaces.plane.secretKey`, `surfaces.forgejo.adminPassword`,
   `surfaces.bookstack.appKey`). Override every one for anything real.
 - **Images.** Each surface image is pinned by digest; Kannel and Wazuh are amd64 only, so on an
   Apple-silicon minikube turn those two off.

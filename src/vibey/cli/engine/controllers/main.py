@@ -68,6 +68,7 @@ from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
+from vibey.cli.engine.services.harness_execute_command import HarnessExecuteCommand
 from vibey.cli.engine.services.harness_run_command import HarnessRunCommand
 from vibey.cli.engine.services.help_layout import HelpLayout
 from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
@@ -88,6 +89,7 @@ from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
+from vibey.cli.engine.services.measure_support import MeasureSupport
 from vibey.cli.engine.services.models import Models
 from vibey.cli.engine.services.projects import Projects
 from vibey.cli.engine.services.queue_support import QueueSupport
@@ -239,6 +241,14 @@ class Main(MainInterface):
 
     ledger_app.command("site")(LedgerPublicationSupport.ledger_site)
 
+    measure_app = typer.Typer(name="measure", invoke_without_command=True)
+
+    app.add_typer(measure_app, name="measure")
+
+    measure_app.command("show")(MeasureSupport.measure_show)
+
+    measure_app.command("ingest")(MeasureSupport.measure_ingest)
+
     app.add_typer(QueueSupport.queue_app, name="queue")
 
     app.add_typer(SurfaceSupport.surface_app, name="surface")
@@ -246,6 +256,10 @@ class Main(MainInterface):
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
+
+    app.add_typer(HarnessRunCommand.test_app, name="test")
+
+    app.add_typer(HarnessExecuteCommand.harness_app, name="test-harness", hidden=True)
 
     app.add_typer(HarnessRunCommand.test_app, name="test")
 

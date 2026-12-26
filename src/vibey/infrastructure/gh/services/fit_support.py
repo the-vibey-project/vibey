@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from vibey.infrastructure.gh.services.graded_estimator import GradedEstimator
 from vibey.infrastructure.gh.services.interfaces.graded_estimator_interface import (
@@ -14,6 +14,8 @@ from vibey.infrastructure.gh.services.interfaces.memory_sampler_interface import
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     pass
     from vibey.infrastructure.gh.models.fit import Fit
 from vibey.infrastructure.gh.models.machine import Machine
@@ -125,15 +127,19 @@ class FitSupport(FitSupportInterface):
         return tuple(nested)
 
     @staticmethod
-    def _run(*cmd: str) -> str:
+    def _run(*cmd: str, process: Callable[..., Any] | None = None) -> str:
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=20, check=False)
+            proc = (process or subprocess.run)(
+                cmd, capture_output=True, text=True, timeout=20, check=False
+            )
         except (OSError, subprocess.TimeoutExpired):
             return ""
         return proc.stdout if proc.returncode == 0 else ""
 
     @staticmethod
-    def machine_sampler(platform_name: str = "") -> MemorySamplerInterface:
+    def machine_sampler(
+        platform_name: str = "", *, run: Callable[..., str] | None = None
+    ) -> MemorySamplerInterface:
         """The sampler that can actually read this machine.
 
         Module-level for the reason given on `sample_machine`; it is the selection itself,
@@ -149,10 +155,12 @@ class FitSupport(FitSupportInterface):
         system = platform_name or sys.platform
         if system.startswith("linux"):
             return LinuxMemorySampler()
-        return DarwinMemorySampler()
+        return DarwinMemorySampler(run=run)
 
     @staticmethod
-    def sample_machine(platform_name: str = "") -> Machine:
+    def sample_machine(
+        platform_name: str = "", *, run: Callable[..., str] | None = None
+    ) -> Machine:
         """Read the hardware side on whichever machine this actually is.
 
         Module-level, and deliberately so under ADR-0016: this name is `vibey_gh`'s published
@@ -160,10 +168,16 @@ class FitSupport(FitSupportInterface):
         name, and adopters call it -- so it stays a function and does nothing but ask the
         right sampler. Every measurement lives in a class with a declared seam.
         """
-        return FitSupport.machine_sampler(platform_name).sample()
+        return FitSupport.machine_sampler(platform_name, run=run).sample()
 
     @staticmethod
-    def sample_model(name: str, base_url: str | None = None) -> Model | None:
+    def sample_model(
+        name: str,
+        base_url: str | None = None,
+        *,
+        run: Callable[..., str] | None = None,
+        which: Callable[[str], str | None] | None = None,
+    ) -> Model | None:
         """Read the model side from the runner itself. None when the runner does not hold the
         model or cannot be read — the caller must not proceed on an assumed model (doctrine 10).
 
@@ -174,7 +188,7 @@ class FitSupport(FitSupportInterface):
         """
         from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
 
-        return OllamaModelSampler(base_url).sample(name)
+        return OllamaModelSampler(base_url, run=run, which=which).sample(name)
 
     @staticmethod
     def estimate_from(
