@@ -49,8 +49,11 @@ from vibey.domain.engine.models.log_plan import LogPlan
 from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
 from vibey.domain.engine.models.measured_subject import MeasuredSubject
 from vibey.domain.engine.models.measurement import Measurement
+from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.subject_kind import SubjectKind
+from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
@@ -79,6 +82,7 @@ from vibey.infrastructure.engine.services.family_telemetry_measurement_sink impo
 )
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
 from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
+from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
@@ -1203,6 +1207,26 @@ def test_family_telemetry_sits_beside_the_ledger_sink(
     assert first is ledger_sink
     assert isinstance(second, FamilyTelemetryMeasurementSink)
     assert (second.spans is not None) is family_spans
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_publishes_a_replayed_notification_once() -> None:
+    cfg = VibeyConfig(
+        project=ProjectConfig(name="demo"), messaging=MessagingConfig(room_id="!ops:matrix.test")
+    )
+    async with BootstrapSupport.build_app(config=cfg) as resources:
+        project_id = uuid4()
+        for _ in range(2):
+            await resources.notifications.notify(
+                project_id=project_id,
+                kind="run_completed",
+                title="Run Completed",
+                message="done",
+                config={"notifications": {"enabled": True}},
+            )
+        assert isinstance(resources.messaging, InMemoryMessaging)
+        assert len(resources.messaging.sent) == 1
 
 
 # -- the test harness's composition (#461) ----------------------------------------------------
