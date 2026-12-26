@@ -1215,6 +1215,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.RotationSeedServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsSettingsLoaderInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.EngineRunMeterInterface": ExemptReason.PURE_POLICY,
     "engine.RunOutcomeInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunWebGrantsInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SearchTokenizerInterface": ExemptReason.CLASS_CONTRACT,

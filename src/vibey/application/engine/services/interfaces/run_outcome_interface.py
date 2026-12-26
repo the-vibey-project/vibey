@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -19,6 +20,8 @@ class RunOutcomeInterface(Protocol):
     exit_code: int | None
 
     diagnostic_tail: str
+
+    timed_out_after: timedelta | None
 
     def misconfiguration_gate(
         self, descriptor: Any, work_item_id: str | None
