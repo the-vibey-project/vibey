@@ -50,6 +50,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
@@ -216,6 +217,9 @@ from vibey.application.engine.services.interfaces.ledger_reader_interface import
 )
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
 )
 from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
     LedgerShardStoreInterface,
@@ -560,6 +564,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
     ),
