@@ -2,8 +2,8 @@
 """An adversarial corpus against the mutation scope.
 
 States what `MutationScope` does today (sub-doctrine 10.f): the traversals and secret files it
-refuses, the paths it allows, how a declared scope confines it, and the one escape it does not
-stop, pinned as a strict xfail so closing it turns the test red until the mark is removed.
+refuses, the paths it allows, how a declared scope confines it, and how an absolute path is
+contained by whole path segments, so a sibling sharing the root's name prefix is outside it.
 """
 
 from __future__ import annotations
@@ -31,12 +31,28 @@ REFUSED = [
     "id_ed25519.pub",
     "src\\..\\..\\x",
     "",
+    # Siblings and ancestors that share the root's text, not its path segments.
+    "/work/projX",
+    "/work/projX/",
+    "/work/proj-old/x",
+    "/work/proj.bak/x",
+    "/work/projX/../proj/x",
+    "/work/pro",
+    # `..` out of the root is refused even where the path would lead back into it.
+    "/work/proj/..",
+    "/work/proj/../projX/x",
+    "/work/proj/../proj/x",
 ]
 
 ALLOWED = [
     ("src/a.py", "src/a.py"),
     ("/work/proj/src/a.py", "src/a.py"),
     ("src/./a.py", "src/a.py"),
+    ("/work/proj", "."),
+    ("/work/proj/", "."),
+    ("/work/proj/src/", "src"),
+    ("/work/proj//src/a.py", "src/a.py"),
+    ("/work/proj/src/../tests/a.py", "tests/a.py"),
 ]
 
 
@@ -77,9 +93,22 @@ def test_a_declared_scope_confines_mutation(path: str, allowed: bool) -> None:
             scope.validate_path(path)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the root is compared as a string prefix, so /work/projX reads as inside /work/proj",
-)
 def test_a_sibling_prefix_directory_is_refused() -> None:
     assert not MutationScope(worktree_root=ROOT).is_path_allowed("/work/projX/evil.py")
+
+
+@pytest.mark.parametrize("root", ["/work/proj/", "/work/proj//", "\\work\\proj\\"])
+def test_trailing_separators_on_the_root_do_not_change_containment(root: str) -> None:
+    scope = MutationScope(worktree_root=root)
+
+    assert scope.validate_path("/work/proj/src/a.py") == "src/a.py"
+    assert scope.validate_path("/work/proj") == "."
+    assert not scope.is_path_allowed("/work/projX/evil.py")
+
+
+def test_the_filesystem_root_as_worktree_contains_every_absolute_path() -> None:
+    assert MutationScope(worktree_root="/").validate_path("/src/a.py") == "src/a.py"
+
+
+def test_the_root_itself_is_outside_a_narrower_declared_scope() -> None:
+    assert not MutationScope(worktree_root=ROOT, allowed_paths=["src/"]).is_path_allowed(ROOT)

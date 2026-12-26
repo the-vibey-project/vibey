@@ -229,8 +229,9 @@ def test_hints_come_from_the_catalogue() -> None:
 
 def test_the_with_help_names_every_opt_in() -> None:
     assert InstallCommand.with_help() == (
-        "Add an opt-in dependency or group: claude, cluster, codex, editor, gh, helm, kubectl, "
-        "minikube, paid-editor, paid-engine, toolchain, vscode, vscode-paid"
+        "Add an opt-in dependency or group: claude, cloud, cluster, codex, editor, gh, helm, "
+        "kubectl, minikube, openstack-cli, paid-editor, paid-engine, toolchain, vscode, "
+        "vscode-paid"
     )
 
 

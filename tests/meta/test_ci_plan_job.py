@@ -164,6 +164,7 @@ def test_the_jobs_read_the_plans_outputs_and_never_its_result() -> None:
         "noloss",
         "postgres-compatibility",
         "python-compatibility",
+        "linux-platform",
         "docs",
         "image",
         "image-arm64",
