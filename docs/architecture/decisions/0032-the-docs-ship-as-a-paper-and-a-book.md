@@ -1,6 +1,6 @@
 # 0032 — The documentation ships as a research paper and a book, findable everywhere and built to outlive the site
 
-**Status:** accepted · **Date:** 2026-09-15 · **Extends:** ADR-0018, ADR-0028 · **Canon:** doctrines 5 (the document arc), 6 (the research paper) and 7 (the never-lost reader)
+**Status:** accepted · **Date:** 2026-09-15 · **Amended:** 2026-12-26 (#155) · **Extends:** ADR-0018, ADR-0028 · **Canon:** doctrines 5 (the document arc), 6 (the research paper) and 7 (the never-lost reader)
 
 ## Context
 
@@ -90,3 +90,22 @@ mechanism and owes no new sub-doctrine.
   and a second source of truth beside the Markdown.
 - **A separate book repository or site.** Moves the book away from the documentation
   it is built from, which is exactly the drift the export exists to prevent.
+
+## Amendment, 2026-12-26: one paper source, one publishing book definition
+
+The "Single sources" bullet above named where the paper and the book come from. It did not
+say that nothing else may publish one, and the tree then held tenant papers and tenant book
+definitions that could drift from the root ones and publish under the same name (#155).
+
+`docs/paper.md` is the only source of this project's paper, and the root `properdocs.yml` is
+the only definition a release publishes a book from. Tenant papers and most tenant book
+definitions have been removed. Two tenant book definitions remain as recorded exceptions.
+Nothing publishes them, and no workflow builds them at the date of this amendment:
+
+- `docs/codexloop/properdocs.tenant.yml`
+- `docs/skills/mkdocs.tenant.yml`
+
+`tests/meta/single_source.toml` holds the same list, which can only shrink.
+`tests/meta/test_single_source_paper_and_book.py` fails a new second source, and
+`tests/meta/test_adr_0032_records_single_sources.py` fails this section when it and that
+list disagree.
