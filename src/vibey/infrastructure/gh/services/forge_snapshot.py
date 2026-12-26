@@ -157,6 +157,17 @@ class ForgeSnapshot(ForgeSnapshotInterface):
             ForgeClass(
                 "tag", "tag", "repos/{repository}/tags?per_page={per_page}", id_field="name"
             ),
+            ForgeClass(
+                "repository-metadata",
+                "repository",
+                "repos/{repository}",
+                redact=("temp_clone_token",),
+            ),
+            ForgeClass(
+                "commit-comment",
+                "commit_comment",
+                "repos/{repository}/comments?per_page={per_page}",
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
@@ -167,7 +178,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("single-item-detail", "Some fields exist only when one item is fetched by number."),
         ("deletion", "A deleted artifact is never returned again."),
         ("release-asset-content", "Asset bytes themselves are not downloaded."),
-        ("commit-comment", "Comments on commits are not read."),
         ("check-run", "Check runs belong to commits."),
         ("commit-status", "Commit statuses belong to commits."),
         ("workflow-run", "Actions workflow runs are a slice of their own."),
@@ -175,7 +185,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("project", "Projects belong to a user or an organisation."),
         ("ruleset", "Repository rulesets are not read."),
         ("branch-protection", "Classic branch protection needs administration permission."),
-        ("repository-metadata", "The repository object and its settings are not read."),
         ("collaborator", "Collaborators and their permissions are not read."),
         ("git-object", "Commits, trees, blobs are the git repository itself."),
         ("wiki", "The wiki is a git repository of its own."),
