@@ -22,6 +22,9 @@ from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
+from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
 from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
@@ -87,6 +90,28 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
             head for pull in pulls if isinstance(head := pull.get("head", {}).get("ref", ""), str)
         )
         return heads, problem
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        path = f"repos/{self._repository()}/issues?state=all&type=issues"
+        rows, problem = self._pages(path, most=limit)
+        return DeliverySources.issues([self._delivery_row(row) for row in rows]), problem
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        rows, problem = self._pages(f"repos/{self._repository()}/pulls?state=all", most=limit)
+        return DeliverySources.pull_requests([self._delivery_row(row) for row in rows]), problem
+
+    @staticmethod
+    def _delivery_row(row: Mapping[str, Any]) -> dict[str, Any]:
+        """One listed object in the shape the forecast reads: a merged one says `MERGED`."""
+        merged = row.get("merged_at")
+        return {
+            "number": row.get("number"),
+            "state": "MERGED" if merged else str(row.get("state", "")).upper(),
+            "mergedAt": merged,
+            "labels": row.get("labels"),
+        }
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         # Forgejo/Gitea: /repos/{owner}/{repo}/releases

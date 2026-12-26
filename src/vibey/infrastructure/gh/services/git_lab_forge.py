@@ -22,6 +22,9 @@ from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
+from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
 from vibey.infrastructure.gh.services.git_lab_facts import GitLabFacts
 from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -86,6 +89,30 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
             head for pull in pulls if isinstance(head := pull.get("source_branch"), str)
         )
         return heads, problem
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        rows, problem = self._pages(f"projects/{self._project()}/issues?scope=all", most=limit)
+        return DeliverySources.issues([self._delivery_row(row) for row in rows]), problem
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        path = f"projects/{self._project()}/merge_requests?scope=all&state=all"
+        rows, problem = self._pages(path, most=limit)
+        return DeliverySources.pull_requests([self._delivery_row(row) for row in rows]), problem
+
+    @staticmethod
+    def _delivery_row(row: Mapping[str, Any]) -> dict[str, Any]:
+        """One listed object in the shape the forecast reads: GitLab's states and its plain
+        label names are translated, and its per-project `iid` is the number."""
+        state = str(row.get("state", ""))
+        labels = row.get("labels")
+        return {
+            "number": row.get("iid"),
+            "state": {"opened": "OPEN", "merged": "MERGED"}.get(state, "CLOSED"),
+            "mergedAt": row.get("merged_at"),
+            "labels": [{"name": name} for name in labels] if isinstance(labels, list) else [],
+        }
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         # GitLab: /projects/:id/releases

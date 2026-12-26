@@ -34,6 +34,8 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
     from vibey.infrastructure.gh.models.forge_release import ForgeRelease
     from vibey.infrastructure.gh.models.forge_review import ForgeReview
+    from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+    from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
 
 
 @runtime_checkable
@@ -68,6 +70,19 @@ class ForgeAdapterInterface(Protocol):
 
     def open_change_request_heads(self, *, limit: int) -> tuple[frozenset[str], str]:
         """The head branch names of up to `limit` open change requests, and a problem."""
+        ...
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        """Up to `limit` issues of every state, as the delivery forecast weighs them, and a
+        problem. A forge that cannot say what the forecast needs refuses; it never answers
+        with no issues."""
+        ...
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        """Up to `limit` change requests of every state with their merge times, and a
+        problem."""
         ...
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:

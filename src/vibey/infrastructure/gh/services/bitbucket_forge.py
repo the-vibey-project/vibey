@@ -31,6 +31,8 @@ from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
 from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
 from vibey.infrastructure.gh.services.interfaces.bitbucket_forge_interface import (
     BitbucketForgeInterface,
@@ -133,6 +135,16 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
             if isinstance(pull, dict)
         )
         return frozenset(head for head in heads if head), ""
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        reason = "its issues carry no labels, so the forecast cannot size them"
+        return (), self._unsupported("delivery issue history", reason)
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        reason = "its pull request listing states no merge time"
+        return (), self._unsupported("delivery pull request history", reason)
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         return (), self._unsupported("releases", BitbucketForge._NO_OBJECT["release"])

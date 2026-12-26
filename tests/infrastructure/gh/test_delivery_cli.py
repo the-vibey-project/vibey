@@ -37,7 +37,7 @@ def test_forecast_cli_records_report_json_and_step_summary(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text(
-        '[platform]\nrepository = "owner/repo"\n', encoding="utf-8"
+        '[platform]\nkind = "github"\nrepository = "owner/repo"\n', encoding="utf-8"
     )
     _scripted_forecast_gh(fake_gh)
     billing = tmp_path / "billing.jsonl"

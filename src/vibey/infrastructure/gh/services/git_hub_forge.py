@@ -30,6 +30,9 @@ from vibey.infrastructure.gh.models.forge_comment import ForgeComment
 from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
+from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
@@ -179,6 +182,28 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
             if isinstance(pull, dict) and isinstance(head := pull.get("headRefName", ""), str)
         )
         return heads, problem
+
+    def delivery_issues(self, *, limit: int) -> tuple[tuple[IssueObservation, ...], str]:
+        rows, problem = self._delivery_rows("issue", DeliverySources._ISSUE_FIELDS, limit)
+        return DeliverySources.issues(rows), problem
+
+    def delivery_change_requests(
+        self, *, limit: int
+    ) -> tuple[tuple[PullRequestObservation, ...], str]:
+        rows, problem = self._delivery_rows("pr", DeliverySources._PR_FIELDS, limit)
+        return DeliverySources.pull_requests(rows), problem
+
+    def _delivery_rows(self, noun: str, fields: str, limit: int) -> tuple[list[Any], str]:
+        name, problem = self.repository_name()
+        if problem:
+            return [], problem
+        argv = [noun, "list", "--repo", name, "--state", "all", "--limit", str(limit)]
+        value, problem = self.transport.survey([*argv, "--json", fields], cwd=self.root)
+        if problem:
+            return [], problem
+        if not isinstance(value, list):
+            return [], f"`gh {noun} list` answered with something other than a list"
+        return value, ""
 
     def releases(self, *, limit: int) -> tuple[tuple[ForgeRelease, ...], str]:
         rows, problem = self._listing(
