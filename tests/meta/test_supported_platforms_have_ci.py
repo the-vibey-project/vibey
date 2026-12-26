@@ -112,7 +112,21 @@ def test_every_declared_distro_is_proven_by_ci_or_says_it_is_not() -> None:
 def test_the_real_declarations_are_not_vacuous() -> None:
     audit = _real()
     assert len(audit._distros) >= 4
-    assert all(d["ci"].get("pending") for d in audit._distros.values())
+    proven = {k for k, d in audit._distros.items() if not d["ci"].get("pending")}
+    assert proven == {"ubuntu-26.04"}
+
+
+def test_ubuntu_26_04_runs_on_its_own_pinned_runner_and_builds_the_runner_image() -> None:
+    """#1116: the release is named, and the runner image's base is proven where it runs."""
+    audit = _real()
+    declared = audit._distros["ubuntu-26.04"]["ci"]
+    assert declared["pinned"] is True
+    job = audit._workflow["jobs"][declared["job"]]
+    assert {c["runner"] for c in job["strategy"]["matrix"]["include"]} == {"ubuntu-26.04"}
+    script = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    assert "pytest" in script
+    assert "src/vibey/infrastructure/gh/templates/runner" in script
+    assert "Runner.Listener" in script
 
 
 def test_a_distro_with_no_ci_declaration_is_refused() -> None:

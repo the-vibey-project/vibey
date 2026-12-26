@@ -11,7 +11,7 @@
 #
 # Build with the command `vibey-gh runner install` prints; it passes RUNNER_VERSION from
 # `[runners] runner_version`. There is no default here, so the release is always declared.
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ARG RUNNER_VERSION
 ENV DEBIAN_FRONTEND=noninteractive
@@ -21,13 +21,12 @@ ENV DEBIAN_FRONTEND=noninteractive
 # `installdependencies.sh` that wants sudo at runtime; installing here instead keeps the
 # container's runtime privileges minimal, which is the point of running as `runner`.
 #
-# The native libraries are the ones that script asks apt for, spelled as noble spells them:
-# ubuntu:24.04 renamed liblttng-ust1 and libssl3 in the 64-bit time_t transition, to
-# liblttng-ust1t64 and libssl3t64 (the old names are "not available in this suite" on
-# packages.ubuntu.com/noble). libkrb5-3, zlib1g and libicu74 kept their names.
+# The native libraries are the ones that script asks apt for, spelled as resolute spells them
+# (packages.ubuntu.com/resolute): liblttng-ust1t64 and libssl3t64 carry the 64-bit time_t
+# names, libkrb5-3 and zlib1g are unchanged, and the ICU release is libicu78.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq python3 python3-pip python3-venv \
-      libicu74 liblttng-ust1t64 libkrb5-3 zlib1g libssl3t64 \
+      libicu78 liblttng-ust1t64 libkrb5-3 zlib1g libssl3t64 \
     && rm -rf /var/lib/apt/lists/*
 
 # gh, for the diff fetch. The runner's own GITHUB_TOKEN authorises it; no PAT is baked in.
