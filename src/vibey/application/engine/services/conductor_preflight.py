@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
+from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
 from vibey.application.engine.contracts.startup_preflight_report import StartupPreflightReport
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
 from vibey.application.engine.services.interfaces.conductor_preflight_interface import (
@@ -14,6 +15,9 @@ from vibey.application.engine.services.interfaces.conductor_preflight_interface 
 )
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
+)
+from vibey.application.engine.services.interfaces.feasibility_probe_interface import (
+    FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.preflight_health_service_interface import (
     PreflightHealthServiceInterface,
@@ -38,10 +42,12 @@ class ConductorPreflight(ConductorPreflightInterface):
         health: PreflightHealthServiceInterface,
         feasibility: RunFeasibilityEvaluatorInterface,
         timeout: float = BoundedPreflight.DEFAULT_PREFLIGHT_TIMEOUT_SECONDS,
+        probes: Sequence[FeasibilityProbeInterface] = (),
     ) -> None:
         self._health = health
         self._feasibility = feasibility
         self._timeout = timeout
+        self._probes = tuple(probes)
 
     async def run(
         self,
@@ -61,6 +67,9 @@ class ConductorPreflight(ConductorPreflightInterface):
             await self._health.record_preflight(project_id, engine_id, result)
 
         records = await self._health.list_for_project(project_id)
+        readings: list[CoordinateReading] = []
+        for probe in self._probes:
+            readings.extend(await probe.read(project_id))
         by_id = {record.engine_id.value: record for record in records}
         ineligible = tuple(
             engine_id
@@ -71,6 +80,7 @@ class ConductorPreflight(ConductorPreflightInterface):
             project_id=project_id,
             preflights=preflights,
             health_records=records,
+            readings=tuple(readings),
         )
         return StartupPreflightReport(
             ineligible_engines=ineligible,

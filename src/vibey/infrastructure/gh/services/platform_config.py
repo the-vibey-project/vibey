@@ -31,6 +31,9 @@ class PlatformConfig(PlatformConfigInterface):
     host: str = ""
     repository: str = ""
     token_env: str = ""
+    # The hosts whose repositories live on a hosted forge: an origin on one of them with no
+    # declared `kind` is what `doctor` warns about.
+    hosted_origin_hosts: tuple[str, ...] = ("github.com", "gitlab.com", "bitbucket.org")
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -62,6 +65,14 @@ class PlatformConfig(PlatformConfigInterface):
             raise ValueError(
                 "platform.token_env must be an environment variable name, not a secret"
             )
+        InfrastructureGhConfig._unique_nonempty(
+            "platform.hosted_origin_hosts", self.hosted_origin_hosts
+        )
+        for value in self.hosted_origin_hosts:
+            if not InfrastructureGhConfig._HOST_RE.fullmatch(value):
+                raise ValueError(
+                    f"platform.hosted_origin_hosts entries must be bare host names: {value!r}"
+                )
 
     @staticmethod
     def not_adapted(kind: str) -> str:

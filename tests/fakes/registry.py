@@ -37,6 +37,7 @@ from tests.fakes.engines import (
     RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
+    ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
@@ -166,6 +167,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
 )
 from vibey.application.engine.services.interfaces.failover_event_store_interface import (
     FailoverEventStoreInterface,
+)
+from vibey.application.engine.services.interfaces.feasibility_probe_interface import (
+    FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
@@ -1003,6 +1007,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             )
         ),
     ),
+    FakeRegistration(
+        port=FeasibilityProbeInterface, build=ScriptedFeasibilityProbe, note="scripted readings"
+    ),
     FakeRegistration(port=BlobPortInterface, build=InMemoryBlob),
     FakeRegistration(port=BusPortInterface, build=InMemoryBus),
     FakeRegistration(port=BusInspectorPortInterface, build=InMemoryBus),
@@ -1223,6 +1230,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebConnectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,

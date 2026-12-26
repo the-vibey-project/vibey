@@ -2506,6 +2506,7 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--text TEXT` | unset | Appears in the payload's JSON text, literally, any case. Must not be empty. |
 | | `--limit N` / `-n` | `50` | At most this many, the latest matches (min 1). |
 | | `--json` | off | Print JSON: every field of every event. |
+| | `--all-projects` | off | Search every project this deployment holds. Each line starts with its project's name; `--json` carries `"scope": "all-projects"` in place of `project_id`. Naming a project as well is a usage error (exit 2). |
 | `ledger show [PROJECT_ID]` | `--limit N` / `-n` | `50` | Show the most recent N events (min 1). |
 | | `--phase PHASE` | unset | Filter to one phase, by name or value, case-insensitive (`BUILD`, `deploy_design`). |
 | | `--kind KIND` | unset | Filter to one event kind, by name or value, case-insensitive. |
@@ -2517,7 +2518,7 @@ vibey ledger show --kind GateAnswered --limit 20
 | | `--json-only` | off | Build the JSON surface: `records/<event_id>.json`, `index.json`, `manifest.json`. Required until the human-first record pages exist; without it the command exits 2. An invalid shard exits 1. |
 
 `ledger search` applies every criterion it is given, in Postgres, to one project's
-ledger (the latest when `PROJECT_ID` is omitted). A malformed criterion is a usage
+ledger (the latest when `PROJECT_ID` is omitted), or with `--all-projects` to every one. A malformed criterion is a usage
 error (exit 2), checked before any connection is opened; an unknown `PROJECT_ID`
 prints `unknown project <id>` and exits 1. It prints one line per event, oldest
 first, then a line saying how many matched and whether older matches were cut.

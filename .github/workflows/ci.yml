@@ -861,6 +861,24 @@ jobs:
       # generated pages and assets on top of this one; it does not relax any check.
       - name: Build the site, strictly
         run: properdocs build --strict --site-dir "$RUNNER_TEMP/docs-site"
+      # The generator writes sitemap.xml and copies docs/robots.txt; both are proven here
+      # rather than assumed of a pinned third-party package.
+      - name: Check the built site ships sitemap.xml and robots.txt
+        run: |
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ElementTree
+          from pathlib import Path
+
+          site = Path(os.environ["RUNNER_TEMP"]) / "docs-site"
+          assert (site / "robots.txt").is_file(), "the built site has no robots.txt"
+          lines = Path("properdocs.yml").read_text(encoding="utf-8").splitlines()
+          url = next(line.split()[1] for line in lines if line.startswith("site_url:"))
+          root = ElementTree.parse(site / "sitemap.xml").getroot()
+          locations = [node.text or "" for node in root.iter() if node.tag.endswith("}loc")]
+          assert any(loc.startswith(url) for loc in locations), "sitemap.xml lists no site page"
+          print(f"robots.txt present; sitemap.xml lists {len(locations)} pages")
+          PY
 
   image:
     name: Container image (amd64)
