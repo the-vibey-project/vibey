@@ -501,3 +501,20 @@ class BitbucketForge(BitbucketForgeInterface, ForgeAdapterInterface):
         if participant.get("approved") is True or participant.get("state") == "approved":
             return "APPROVED"
         return ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        return None, self._no_branch_rules()
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    @staticmethod
+    def _no_branch_rules() -> str:
+        reason = (
+            "Bitbucket expresses protection as branch restrictions, "
+            "which vibey-gh does not map rulesets onto"
+        )
+        return NotSupported(ForgeKind.BITBUCKET, "branch rules", reason).problem

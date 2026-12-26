@@ -11,14 +11,20 @@ from vibey.infrastructure.gh.models.flatten_plan import FlattenPlan
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.range_commit import RangeCommit
 from vibey.infrastructure.gh.models.review_thread import ReviewThread
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.interfaces.flattener_interface import FlattenerInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.reconcile import Reconcile
 from vibey.infrastructure.gh.services.report import Report
 
 
 class Flattener(FlattenerInterface):
     """Implements `FlattenerInterface` against the repository at `cfg.root`."""
+
+    def __init__(self, forge: ForgeAdapterInterface | None = None) -> None:
+        self._forge = forge
 
     def plan(
         self,
@@ -48,7 +54,7 @@ class Flattener(FlattenerInterface):
         # Asked last of the local refusals and before the message is composed: there is no
         # point asking the forge about a branch that has nothing to flatten, and no point
         # composing a message for a rewrite that is about to be refused.
-        number, threads, problem = self._review_threads(branch)
+        number, threads, problem = self._review_threads(cfg, branch)
         if threads and not orphan_comments:
             self._refuse_orphaning(branch, number, threads)
         coauthors = self._coauthors(records)
@@ -369,8 +375,9 @@ class Flattener(FlattenerInterface):
 
     # -- what the forge has anchored to the range ---------------------------------
 
-    @staticmethod
-    def _review_threads(branch: str) -> tuple[int | None, tuple[ReviewThread, ...], str]:
+    def _review_threads(
+        self, cfg: GhConfig, branch: str
+    ) -> tuple[int | None, tuple[ReviewThread, ...], str]:
         """The open pull request's unresolved threads, or why the answer is not the whole set.
 
         Three answers, never two: the forge answered and there is no open pull request
@@ -405,46 +412,23 @@ class Flattener(FlattenerInterface):
         walked — a second connection needs a second cursor — but it is named, because the
         alternative is the old silence in a narrower window.
 
-        `gh` is reached through `github_state`, which is how every other forge call in this
-        package is made and therefore how this one is too. It resolves the repository the
-        way `gh` always does — `GH_REPO`, else the working directory — so a flatten run from
-        inside the worktree being rewritten asks about that worktree's repository. It is
-        asked ONCE, on the first page, because it may itself be a `gh` call.
+        The forge is the declared one (or the one this flattener was given), asked through
+        `ForgeAdapterInterface`, whose verbs return a problem rather than raise. It names the
+        repository once, before the walk.
         """
-        owner = name = cursor = siblings = ""
+        cursor = siblings = ""
         number: int | None = None
         threads: tuple[ReviewThread, ...] = ()
         seen = 0
+        forge = ForgeSelector().resolve(self._forge, cfg)
+        repository_name, problem = forge.repository_name()
+        if problem:
+            return None, (), problem
+        forge = forge.for_repository(repository_name)
         for page in range(Flatten._THREAD_PAGES):
-            arguments = ["api", "graphql"]
-            try:
-                if not page:
-                    owner, _, name = GithubState.repository().partition("/")
-                # `--raw-field`, not `--field`: these are `String` variables, and `--field`
-                # would coerce a branch, repository or cursor made of digits into a number
-                # that the API then rejects for the wrong reason.
-                arguments += ["--raw-field", f"query={Flatten._THREADS_QUERY}"]
-                arguments += ["--raw-field", f"owner={owner}"]
-                arguments += ["--raw-field", f"name={name}"]
-                arguments += ["--raw-field", f"branch={branch}"]
-                if cursor:
-                    # Omitted on the first page: `$after` is nullable, and a null cursor is
-                    # how GraphQL spells "from the beginning" — an empty string is not.
-                    arguments += ["--raw-field", f"after={cursor}"]
-                payload: Any = GithubState.gh_json(*arguments)
-            except FileNotFoundError:
-                return number, threads, "the GitHub CLI (`gh`) is not installed"
-            except (OSError, RuntimeError, ValueError, LookupError, TypeError) as exc:
-                # Wide on purpose. `gh` exiting non-zero raises `RuntimeError` and unparseable
-                # output raises `ValueError`, but the repository lookup also INDEXES the JSON it
-                # gets back, so a response shaped differently raises from the subscript instead.
-                # Every one of those is the same fact — the forge could not be asked — and none
-                # of them is a reason to take the flatten down with a traceback.
-                return (
-                    number,
-                    threads,
-                    f"`gh api graphql` failed: {str(exc).strip() or type(exc).__name__}",
-                )
+            payload, problem = forge.review_thread_page(branch, cursor)
+            if problem:
+                return number, threads, problem
             # GraphQL answers HTTP 200 and reports field-level failure in `errors`, with
             # `data` partial or null. Reading straight past it turns a FAILED query into
             # `repository = {}`, then `pulls = []`, then the clean "there is no open pull

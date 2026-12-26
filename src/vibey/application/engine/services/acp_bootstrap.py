@@ -721,7 +721,7 @@ class AcpBootstrap(AcpBootstrapInterface):
             await self._say(
                 session_id,
                 f"PostgreSQL is not ready ({detail}), and vibey found no package manager it can "
-                "install it with (brew, apt-get or dnf), so the hub runs degraded until it is "
+                "install it with (brew, pacman, apt-get or dnf), so the hub runs degraded until it is "
                 "installed.",
             )
             return

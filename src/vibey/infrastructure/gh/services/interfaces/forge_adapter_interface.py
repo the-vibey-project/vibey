@@ -242,3 +242,18 @@ class ForgeAdapterInterface(Protocol):
         """One page of the review threads on the open change requests whose head is `head_ref`,
         as the GitHub GraphQL envelope, and a problem."""
         ...
+
+    # --- Branch rules ---
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        """The protection ruleset called `name` on `branch`, as a ruleset document, and a
+        problem. `(None, "")` says there is none yet."""
+        ...
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        """Create the protection a ruleset document declares, and a problem."""
+        ...
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        """Replace the protection `rules_id` with what `document` declares, and a problem."""
+        ...

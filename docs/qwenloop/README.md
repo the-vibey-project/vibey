@@ -306,7 +306,7 @@ config file, which beats the default.
 | Model name sent to the endpoint | `--model` | `<PREFIX>_MODEL` | `model` | `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (gptossloop), `qwen3:14b` (qwenloop) |
 | Endpoint API key | — | `<PREFIX>_API_KEY` | — | none, so no `Authorization` header is sent |
 | Endpoint probe timeout (seconds) | — | — | `endpoint_timeout_seconds` | `5` |
-| Shell tool command timeout (seconds) | — | — | `shell_timeout_seconds` | `120` |
+| Shell tool command timeout (seconds) | — | `<PREFIX>_SHELL_TIMEOUT_SECONDS` | `shell_timeout_seconds` | `120` |
 | Model request timeout (seconds; `0` waits indefinitely) | — | — | `idle_timeout_seconds` | `900` |
 | Backend | `--backend` | — | `backend` | `auto` |
 | Turn limit | `--max-turns` | — | `max_turns` | `40` |

@@ -135,7 +135,7 @@ the command that repeats it alone. Every step is safe to run twice.
 
 | Step | What it runs | Skip it with | Notes |
 |---|---|---|---|
-| PostgreSQL | `vibey install --postgres` | `VIBEY_FULL_POSTGRES=0` | Homebrew installs and starts `postgresql@18`. `apt-get` and `dnf` install the distribution's own PostgreSQL through `sudo`, so it asks for your password. Arch's `pacman` is not supported: install PostgreSQL 14 or newer yourself. |
+| PostgreSQL | `vibey install --postgres` | `VIBEY_FULL_POSTGRES=0` | Homebrew installs and starts `postgresql@17`. `pacman`, `apt-get` and `dnf` install the distribution's own PostgreSQL through `sudo`, so it asks for your password. |
 | Database | `vibey install --database` | `VIBEY_FULL_DATABASE=0` | Makes the database `vibey`, its owner role `vibey` and its application role `vibey_app`, keeps their random passwords in `~/.pgpass` (never printed), applies the migrations and prints the `export VIBEY_PG_URL=` line. A role `~/.pgpass` holds no password for, or a database another role owns, is refused rather than taken over. |
 | Migrations | `vibey migrate` | `VIBEY_FULL_MIGRATE=0` | Runs only when you skipped the database step and set `VIBEY_PG_MIGRATE_URL` for a database of your own. Otherwise the database step already migrated. |
 | Ollama | macOS: `brew install ollama` and `brew services start ollama`. Linux: Ollama's own installer, downloaded first and then run | `VIBEY_FULL_OLLAMA=0` | Skipped when `ollama` is already on your `PATH`. On a Mac without Homebrew it stops and points you at https://ollama.com/download. |
@@ -210,7 +210,7 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    It prints the `export VIBEY_PG_URL=...` line to keep and the one-command form of
    `vibey migrate` for later upgrades. Options: `--db-name` (default `vibey`), `--owner-role`
    (`vibey`), `--app-role` (`vibey_app`), `--admin-user` (you with Homebrew, `postgres` through
-   `sudo` with `apt-get` or `dnf`).
+   `sudo` with `pacman`, `apt-get` or `dnf`).
 
    <!-- remove-after-release:start -->
    On the current release `vibey install --database` does not exist yet. Create the database with

@@ -21,6 +21,7 @@ from vibey.infrastructure.gh.models.forge_issue import ForgeIssue
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.forge_review import ForgeReview
+from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -692,3 +693,29 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         if problem:
             return {}, problem
         return ForgejoFacts().thread_page(numbers, comments), ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        path = f"repos/{self._repository()}/branch_protections/{quote(branch, safe='')}"
+        value, problem = self.transport.survey([path], cwd=self.root)
+        if self._absent(problem):
+            return None, ""
+        if problem:
+            return None, problem
+        if not isinstance(value, dict):
+            return None, "Forgejo answered a branch protection that is not an object"
+        return ForgejoBranchRules().document(value, name, branch), ""
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        rules = ForgejoBranchRules()
+        payload, problem = rules.protection(document)
+        if payload is None:
+            return False, problem
+        path = f"repos/{self._repository()}/branch_protections"
+        return self._sent(path, "POST", {**payload, "rule_name": rules.branch(document)})
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        payload, problem = ForgejoBranchRules().protection(document)
+        if payload is None:
+            return False, problem
+        path = f"repos/{self._repository()}/branch_protections/{quote(rules_id, safe='')}"
+        return self._sent(path, "PATCH", payload)
