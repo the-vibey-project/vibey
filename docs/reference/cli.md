@@ -1333,6 +1333,10 @@ Exit codes: `0` passed; the run's own code (or `1`) failed; `2` a bad gate or a 
 not configured; `3` the run was set aside (dead-lettered); `75` busy or still running, so try
 again.
 
+With the `local` backend, `test run` spawns a detached instance for the request, the hidden
+command `vibey test-harness execute --request-file PATH [--config FILE]`. It is not for typing.
+Sending the machine lock's holder SIGTERM abandons its run.
+
 ## `vibey sabbath`
 
 Print the Sabbath window on this host (sub-doctrine 8.i,
