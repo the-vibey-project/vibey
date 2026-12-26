@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """vibey#1591 (part of #145): every surface of #145 Scope section 3 is accounted for.
 
 #145 names seven surfaces of a forge beyond its issues and pull requests. Each must be a
