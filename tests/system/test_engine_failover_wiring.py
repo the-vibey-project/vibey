@@ -43,6 +43,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_requirement import JobRequirement
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import Job
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
@@ -152,6 +153,7 @@ async def _rig(resources: AppResources, tmp_path: Path, engines: tuple[EngineId,
         health=health,
         adapters=adapters,
         jobs=resources.jobs,
+        ledger=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
         clock=clock,
         owner="e2e",
         failover=wiring.guard,
@@ -195,7 +197,12 @@ async def _claim(rig: Rig, item: str) -> JobRecord:
 
 async def _kinds(rig: Rig) -> list[EventKind]:
     events = await rig.resources.ledger.all_for_project(rig.project.project_id)
-    return [event.kind for event in events if event.kind.name.startswith("ENGINE_")]
+    # The failover's own record: every selection writes `EngineSelected` beside it.
+    return [
+        event.kind
+        for event in events
+        if event.kind.name.startswith("ENGINE_") and event.kind is not EventKind.ENGINE_SELECTED
+    ]
 
 
 async def _reject_paid(rig: Rig, job: JobRecord, window: timedelta) -> Queue.Outcome:

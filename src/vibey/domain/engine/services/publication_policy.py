@@ -239,6 +239,8 @@ summary with its assumptions beside it."""
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,
             EventKind.ENGINE_DISPATCH_MEASURED,
+            # A selection names the operator's engines, their weights and their health.
+            EventKind.ENGINE_SELECTED,
             # Who answered a gate, from which account, and what they answered: the answer
             # can carry anything a person typed, and the account is the operator's.
             EventKind.GATE_ANSWERED,

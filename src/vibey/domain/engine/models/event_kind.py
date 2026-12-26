@@ -176,6 +176,10 @@ class EventKind(StrEnum):
     # paid engine chosen and every sovereign adapter in the pool with why it could not take
     # the job. Trusted only. It opens, closes and spends nothing.
     PAID_FALLBACK_DECLARED = "PaidFallbackDeclared"
+    # Engine rotation (7.c): which engine vibey chose for a BUILD job, from which candidates
+    # and at what weights -- or why none could take it. Recorded by vibey, never by a
+    # runner. Trusted only. It opens, closes and spends nothing, and carries no capacity.
+    ENGINE_SELECTED = "EngineSelected"
     # A measurement (8.g); the payload is `MeasurementCodec`'s.
     MEASUREMENT_RECORDED = "MeasurementRecorded"
     # The read prefetch a surface lane's capacity rule settled on, from its measured read
