@@ -41,7 +41,11 @@ class LocalStackDoctor(LocalStackDoctorInterface):
         environ = os.environ if self._environ is None else self._environ
         specs = LocalStackCatalogue().resolve(host, exclude=("postgres",))
         model = SovereignModel.sovereign_catalog().from_environment(environ)
-        report = self._factory.build(specs, model=model).check()
+        try:
+            installer = self._factory.build(specs, model=model)
+        except ValueError as exc:
+            return [f"WARN local-stack {exc}"]
+        report = installer.check()
         return [self._line(one) for one in report.reports]
 
     def _line(self, report: DependencyReport) -> str:

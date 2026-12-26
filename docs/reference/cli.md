@@ -3109,6 +3109,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 
