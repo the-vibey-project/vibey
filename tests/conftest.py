@@ -35,6 +35,7 @@ from hypothesis import HealthCheck, settings
 from tests.db_reaper import BackgroundReap, HoldMark, TestDatabaseHold, TestDatabaseReaper
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
+from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.support.git_environment import InheritedGitEnvironment
 from tests.support.shard_selection import ShardSelection
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
@@ -439,6 +440,16 @@ def _hermetic_host_health(
     empty.mkdir(exist_ok=True)
     monkeypatch.setattr(HostHealthDoctor.host_health(), "_home", empty)
     monkeypatch.setattr(HostHealthDoctor.host_health(), "_root", empty)
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_local_stack() -> Iterator[None]:
+    """`vibey doctor` asks what this host's local stack holds (#686). Every test sees a host
+    that is no default OS, so no package manager, service manager or Ollama is asked."""
+    from vibey.cli.engine.services.cli_composition import CliComposition
+
+    with CliComposition.default_local_stack(FakeLocalStackFactory(None, label="a test host")):
+        yield
 
 
 @pytest.fixture(autouse=True)
