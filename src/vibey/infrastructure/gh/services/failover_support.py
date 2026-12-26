@@ -120,12 +120,14 @@ class FailoverSupport(FailoverSupportInterface):
         state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
     @staticmethod
-    def _seat_alive(state: dict[str, object]) -> bool:
+    def _seat_alive(
+        state: dict[str, object], kill: Callable[[int, int], None] | None = None
+    ) -> bool:
         pid = state.get("pid")
         if not isinstance(pid, int):
             return False
         try:
-            os.kill(pid, 0)
+            (kill or os.kill)(pid, 0)
         except (ProcessLookupError, PermissionError):
             return False
         return True

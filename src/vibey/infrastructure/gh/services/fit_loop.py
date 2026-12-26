@@ -45,14 +45,19 @@ class FitLoop(FitLoopInterface):
         clock: Callable[[], float] | None = None,
         base_url: str | None = None,
         model_sampler: ModelSamplerInterface | None = None,
+        model_sampler_factory: Callable[[str], ModelSamplerInterface] | None = None,
+        machine_sampler: Callable[[], Machine] | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> None:
         self.model_name = model_name
         self.journal = journal
         self.base_url = OllamaModelSampler.resolve_base_url(base_url, environ=environ)
         self._model_sampler: ModelSamplerInterface = (
-            OllamaModelSampler(self.base_url) if model_sampler is None else model_sampler
+            (model_sampler_factory or OllamaModelSampler)(self.base_url)
+            if model_sampler is None
+            else model_sampler
         )
+        self._machine_sampler = machine_sampler
         self._observations: deque[Observation] = deque(maxlen=max(window, 1))
         self._clock = clock or time.time
         self._decisions: list[Decision] = []
@@ -132,7 +137,8 @@ class FitLoop(FitLoopInterface):
         points *within* a single stress rung, and an admission made against a stale
         reading is exactly the kind of confident wrong answer this module exists to avoid.
         """
-        machine = FitSupport.sample_machine() if machine is None else machine
+        if machine is None:
+            machine = (self._machine_sampler or FitSupport.sample_machine)()
         if model is Fitloop._UNSET:
             model = self._model_sampler.sample(self.model_name)
         resolved = model if isinstance(model, Model) else None

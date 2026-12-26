@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.contracts.commit_message import CommitMessage
 from vibey.infrastructure.gh.models.gh_config import GhConfig
@@ -221,9 +223,11 @@ def test_a_disabled_guard_checks_nothing(tmp_path, capsys):
     assert "disabled" in capsys.readouterr().out
 
 
-def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
+def test_the_cli_subcommand_dispatches_through_the_class(tmp_path):
     seen: list[argparse.Namespace] = []
-    monkeypatch.setattr(SkipMarkerGuard, "run", lambda self, *a: seen.append(a) or 0)
+    services = CliServices(
+        skip_marker_guard=StandIn.over(SkipMarkerGuard, run=lambda *a: seen.append(a) or 0)
+    )
     status = Cli.main(
         [
             "skip-marker-check",
@@ -237,7 +241,8 @@ def test_the_cli_subcommand_dispatches_through_the_class(monkeypatch, tmp_path):
             "main",
             "--checkout",
             str(tmp_path),
-        ]
+        ],
+        services=services,
     )
     assert status == 0
     assert seen == [("a..b", "T", "B", "main", tmp_path)]

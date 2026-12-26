@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tests.infrastructure.gh.test_delivery_cli import _scripted_forecast_gh
-from tests.infrastructure.gh.test_operation_estimate import Model, repo  # noqa: F401
+from tests.infrastructure.gh.test_operation_estimate import Model, _services, repo  # noqa: F401
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
 from vibey.infrastructure.gh.models.feasibility_prediction import FeasibilityPrediction
@@ -126,16 +126,28 @@ def test_a_record_of_another_kind_is_reported(tmp_path: Path) -> None:
 
 
 def test_the_commands_record_grade_and_report_a_run(repo, capsys) -> None:  # noqa: F811
-    root, models = repo
+    root, models, runner = repo
     models.model = Model(name="llama:405b", size_gb=229.0, context_length=8192)
     ledger = root / ".vibey" / "feasibility-predictions.jsonl"
 
-    assert Cli.main(["estimate", "--operation", "install", "--record-run", "r1"]) == 1
-    assert Cli.main(["estimate", "--operation", "install", "--record-run", "r1"]) == 1
+    assert (
+        Cli.main(
+            ["estimate", "--operation", "install", "--record-run", "r1"], services=_services(runner)
+        )
+        == 1
+    )
+    assert (
+        Cli.main(
+            ["estimate", "--operation", "install", "--record-run", "r1"], services=_services(runner)
+        )
+        == 1
+    )
     assert PredictionLedger().pairs(ledger)[0][0].blocked_at == "install"
     capsys.readouterr()
 
-    Cli.main(["estimate", "--operation", "install", "--record-run", "r0"])
+    Cli.main(
+        ["estimate", "--operation", "install", "--record-run", "r0"], services=_services(runner)
+    )
     capsys.readouterr()
 
     graded = ["grade-run", "--run", "r1", "--failed-at", "install", "--source", "run 1"]
@@ -147,11 +159,16 @@ def test_the_commands_record_grade_and_report_a_run(repo, capsys) -> None:  # no
 
 
 def test_a_prediction_that_cannot_be_recorded_fails_the_command(repo, capsys) -> None:  # noqa: F811
-    root, _ = repo
+    root, _, runner = repo
     (root / ".vibey").mkdir()
     (root / ".vibey" / "feasibility-predictions.jsonl").write_text("not json\n")
 
-    assert Cli.main(["estimate", "--operation", "install", "--record-run", "r1"]) == 2
+    assert (
+        Cli.main(
+            ["estimate", "--operation", "install", "--record-run", "r1"], services=_services(runner)
+        )
+        == 2
+    )
     assert "not JSON" in capsys.readouterr().err
 
 

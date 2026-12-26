@@ -22,9 +22,9 @@ _INSERT = (
 )
 
 
-async def _project(conn: asyncpg.Connection) -> UUID:
+async def _project(conn: asyncpg.Connection, database_url: str) -> UUID:
     await Migrator.apply_migrations(
-        conn, Migrator.discover_migrations(MigrationCatalog.packaged().directory)
+        database_url, Migrator.discover_migrations(MigrationCatalog.packaged().directory)
     )
     return await conn.fetchval(
         "INSERT INTO project (name, repo_path, config) VALUES ('seg', '/tmp/seg', '{}') "
@@ -32,8 +32,10 @@ async def _project(conn: asyncpg.Connection) -> UUID:
     )
 
 
-async def test_a_segment_row_keeps_its_bytes_exactly(pg_conn: asyncpg.Connection) -> None:
-    project_id = await _project(pg_conn)
+async def test_a_segment_row_keeps_its_bytes_exactly(
+    pg_conn: asyncpg.Connection, database_url: str
+) -> None:
+    project_id = await _project(pg_conn, database_url)
     await pg_conn.execute(_INSERT, project_id, 1, 3, CODEC, DIGEST, DATA)
 
     row = await pg_conn.fetchrow("SELECT * FROM ledger_segment WHERE project_id = $1", project_id)
@@ -52,9 +54,9 @@ async def test_a_segment_row_keeps_its_bytes_exactly(pg_conn: asyncpg.Connection
     ],
 )
 async def test_a_sealed_segment_is_never_rewritten(
-    pg_conn: asyncpg.Connection, statement: str
+    pg_conn: asyncpg.Connection, statement: str, database_url: str
 ) -> None:
-    project_id = await _project(pg_conn)
+    project_id = await _project(pg_conn, database_url)
     await pg_conn.execute(_INSERT, project_id, 1, 3, CODEC, DIGEST, DATA)
 
     with pytest.raises(asyncpg.InsufficientPrivilegeError, match="append-only"):
@@ -80,8 +82,9 @@ async def test_a_bad_segment_is_refused(
     codec: str,
     digest: str,
     constraint: str,
+    database_url: str,
 ) -> None:
-    project_id = await _project(pg_conn)
+    project_id = await _project(pg_conn, database_url)
 
     with pytest.raises(asyncpg.CheckViolationError) as refused:
         await pg_conn.execute(_INSERT, project_id, first, last, codec, digest, DATA)
@@ -90,9 +93,9 @@ async def test_a_bad_segment_is_refused(
 
 
 async def test_one_segment_per_first_seq_of_an_existing_project(
-    pg_conn: asyncpg.Connection,
+    pg_conn: asyncpg.Connection, database_url: str
 ) -> None:
-    project_id = await _project(pg_conn)
+    project_id = await _project(pg_conn, database_url)
     await pg_conn.execute(_INSERT, project_id, 1, 3, CODEC, DIGEST, DATA)
 
     with pytest.raises(asyncpg.UniqueViolationError):
@@ -105,7 +108,7 @@ async def test_one_segment_per_first_seq_of_an_existing_project(
 async def test_the_orm_seam_cannot_rewrite_a_segment(
     pg_conn: asyncpg.Connection, database_url: str, verb: str
 ) -> None:
-    project_id = await _project(pg_conn)
+    project_id = await _project(pg_conn, database_url)
     await pg_conn.execute(_INSERT, project_id, 1, 3, CODEC, DIGEST, DATA)
     segments = OrmTables().table("ledger_segment")
     statement = (
