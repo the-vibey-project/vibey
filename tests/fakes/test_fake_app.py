@@ -3,18 +3,20 @@
 ledger, with no PostgreSQL (#425)."""
 
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
 from tests.fakes.orm import FakeOrm
+from tests.fakes.surface_records import InMemorySurfaceOperationRepository
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.ledger_query import LedgerQuery
+from vibey.infrastructure.engine.models.surface_dead_letter_entry import SurfaceDeadLetterEntry
 
 
 async def _project(app, tmp_path: Path):  # type: ignore[no-untyped-def]
@@ -61,6 +63,37 @@ async def test_answering_a_gate_wakes_a_waiter_through_the_wired_notifier(tmp_pa
 async def test_the_in_memory_app_hands_out_an_orm_seam_with_no_server() -> None:
     async with InMemoryApp().open_app() as app:
         assert isinstance(app.orm, FakeOrm)
+
+
+async def test_the_in_memory_app_offers_the_surface_stores() -> None:
+    factory = InMemoryResourcesFactory()
+    async with InMemoryApp(factory).open_app() as app:
+        persistence = factory.persistence
+        assert isinstance(app.surface_operations, InMemorySurfaceOperationRepository)
+        assert app.surface_operations is persistence.surface_operations
+        assert app.surface_dead_letters is persistence.surface_dead_letters
+
+        await persistence.surface_dead_letters.record(_dead_letter())
+
+        assert [row.op_id for row in await app.surface_dead_letters.recent()] == ["op-1"]
+
+
+def _dead_letter() -> SurfaceDeadLetterEntry:
+    return SurfaceDeadLetterEntry(
+        surface="email",
+        operation="send",
+        op_id="op-1",
+        request_id="r-1",
+        dedupe_key="d-1",
+        reason="failed",
+        detail="",
+        attempts=1,
+        delivery_count=1,
+        instance="lane-1",
+        dead_lettered_at=datetime(2026, 1, 1, tzinfo=UTC),
+        request={},
+        retained=True,
+    )
 
 
 async def test_in_memory_factory_refuses_a_real_url() -> None:
