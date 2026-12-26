@@ -18,6 +18,12 @@ from vibey.infrastructure.qwenloop.controllers.interfaces.open_ai_compat_server_
 )
 from vibey.infrastructure.qwenloop.controllers.open_ai_server import OpenAIServer
 from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.server_process_group_interface import (
+    ServerProcessGroupInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.server_process_spawner_interface import (
+    ServerProcessSpawnerInterface,
+)
 
 
 class OpenAICompatServer(OpenAIServer, OpenAiCompatServerInterface):
@@ -42,8 +48,10 @@ class OpenAICompatServer(OpenAIServer, OpenAiCompatServerInterface):
         context_window: int = 32_768,
         cache_dir: Path | None = None,
         opener: Callable[..., Any] | None = None,
+        spawner: ServerProcessSpawnerInterface | None = None,
+        processes: ServerProcessGroupInterface | None = None,
     ) -> None:
-        super().__init__(cache_dir, opener=opener)
+        super().__init__(cache_dir, opener=opener, spawner=spawner, processes=processes)
         base = base_url.rstrip("/")
         parts = urlsplit(base)
         if parts.scheme not in {"http", "https"} or not parts.hostname:

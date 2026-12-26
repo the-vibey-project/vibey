@@ -6,7 +6,7 @@ import os
 import signal
 import urllib.error
 import urllib.request
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import asdict
 from pathlib import Path
@@ -25,6 +25,24 @@ from vibey.infrastructure.qwenloop.controllers.interfaces.open_ai_server_interfa
     OpenAiServerInterface,
 )
 from vibey.infrastructure.qwenloop.services.inference import Inference
+from vibey.infrastructure.qwenloop.services.interfaces.loopback_port_allocator_interface import (
+    LoopbackPortAllocatorInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.server_process_group_interface import (
+    ServerProcessGroupInterface,
+)
+from vibey.infrastructure.qwenloop.services.interfaces.server_process_spawner_interface import (
+    ServerProcessSpawnerInterface,
+)
+from vibey.infrastructure.qwenloop.services.loopback_port_allocator import (
+    LoopbackPortAllocator,
+)
+from vibey.infrastructure.qwenloop.services.server_process_group import (
+    ServerProcessGroup,
+)
+from vibey.infrastructure.qwenloop.services.server_process_spawner import (
+    ServerProcessSpawner,
+)
 from vibey.infrastructure.qwenloop.services.text_tool_protocol import TextToolProtocol
 
 
@@ -42,10 +60,21 @@ class OpenAIServer(OpenAiServerInterface):
     opener: Callable[..., Any] | None = None
 
     def __init__(
-        self, cache_dir: Path | None = None, *, opener: Callable[..., Any] | None = None
+        self,
+        cache_dir: Path | None = None,
+        *,
+        opener: Callable[..., Any] | None = None,
+        spawner: ServerProcessSpawnerInterface | None = None,
+        processes: ServerProcessGroupInterface | None = None,
+        ports: LoopbackPortAllocatorInterface | None = None,
+        sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
     ) -> None:
         self.cache_dir = cache_dir or user_cache_path("qwenloop")
         self.opener = opener
+        self._spawner = spawner if spawner is not None else ServerProcessSpawner()
+        self._processes = processes if processes is not None else ServerProcessGroup()
+        self._ports = ports if ports is not None else LoopbackPortAllocator()
+        self._sleep = sleep
 
     def _open(self, request: urllib.request.Request, *, timeout: float | None) -> Any:
         """One HTTP exchange through the injected opener, else the standard library's."""
@@ -88,10 +117,10 @@ class OpenAIServer(OpenAiServerInterface):
             if (
                 existing is not None
                 and existing.pid is not None
-                and Inference._pid_alive(existing.pid)
+                and self._processes.alive(existing.pid)
             ):
                 return existing
-            port = Inference._free_port()
+            port = self._ports.free_port()
             token = os.urandom(24).hex()
             argv = self._argv(profile, port, token)
             # The server's own load, memory and slot messages are evidence for tuning it
@@ -100,19 +129,14 @@ class OpenAIServer(OpenAiServerInterface):
             log_path = self.cache_dir / "servers" / profile.name / "server.log"
             log_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with log_path.open("ab") as log:
-                process = await asyncio.create_subprocess_exec(
-                    *argv,
-                    stdout=log,
-                    stderr=log,
-                    start_new_session=True,
-                )
+                pid = await self._spawner.spawn(argv, log=log)
             info = ServerInfo(
                 backend=self.backend,
                 profile=profile.name,
                 endpoint=f"http://127.0.0.1:{port}/v1",
                 owned=True,
                 healthy=False,
-                pid=process.pid,
+                pid=pid,
                 token=token,
                 model=profile.name,
                 argv=self._redacted(argv, token),
@@ -201,17 +225,17 @@ class OpenAIServer(OpenAiServerInterface):
         if not info.owned or info.pid is None:
             return
         try:
-            os.killpg(info.pid, signal.SIGTERM)
+            self._processes.signal(info.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
         else:
             for _ in range(100):
-                if not Inference._pid_alive(info.pid):
+                if not self._processes.alive(info.pid):
                     break
-                await asyncio.sleep(0.1)
+                await self._sleep(0.1)
             else:
                 with suppress(ProcessLookupError):
-                    os.killpg(info.pid, signal.SIGKILL)
+                    self._processes.signal(info.pid, signal.SIGKILL)
         state = self.cache_dir / "servers" / f"{info.profile}.json"
         current = self.inspect(
             ModelProfile(info.profile, info.backend, "", "", None, None, None, "")
