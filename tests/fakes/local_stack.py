@@ -52,10 +52,12 @@ class FakeLocalStackFactory(LocalStackFactoryInterface):
         states: dict[str, DependencyState] | None = None,
         label: str = "Arch Linux",
         blocked: str | None = None,
+        refusal: str | None = None,
     ) -> None:
         self._host = host
         self._label = label
         self._blocked = blocked
+        self._refusal = refusal
         self.states = states or {}
         self.models: list[str] = []
         self.built: list[tuple[str, ...]] = []
@@ -74,6 +76,8 @@ class FakeLocalStackFactory(LocalStackFactoryInterface):
     def build(
         self, specs: tuple[DependencySpec, ...], *, model: str
     ) -> LocalStackInstallerInterface:
+        if self._refusal is not None:
+            raise ValueError(self._refusal)
         self.built.append(tuple(s.key for s in specs))
         self.models.append(model)
         return _FakeInstaller(self, specs)

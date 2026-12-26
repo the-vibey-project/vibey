@@ -18,5 +18,7 @@ class PlatformConfigInterface(Protocol):
 
     token_env: str
 
+    hosted_origin_hosts: tuple[str, ...]
+
     @staticmethod
     def not_adapted(kind: str) -> str: ...

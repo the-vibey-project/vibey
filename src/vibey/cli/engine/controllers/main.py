@@ -79,6 +79,7 @@ from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
+from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
@@ -1239,11 +1240,6 @@ kept under this name for the same reason as `_database_security_section`."""
         ] = False,
     ) -> None:
         """Recover stuck leased jobs, setting them back to ready state."""
-        import re
-
-        import asyncpg
-
-        from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
         async def run_recover() -> None:
             if not project_id and not all_projects:
@@ -1260,39 +1256,14 @@ kept under this name for the same reason as `_database_security_section`."""
             ):
                 raise typer.Exit(1)
 
-            conn = await asyncpg.connect(BootstrapSupport.database_url())
-            try:
+            async with BootstrapSupport.build_app() as resources:
+                scope = None if all_projects else project_id
                 if dry_run:
-                    leased = "SELECT count(*) FROM job WHERE state = 'leased'"
-                    if all_projects:
-                        count_now = await conn.fetchval(leased)
-                    else:
-                        count_now = await conn.fetchval(leased + " AND project_id = $1", project_id)
-                    typer.echo(f"would recover {count_now} stuck job(s)")
+                    count = await resources.jobs.count_leased(scope)
+                    typer.echo(f"would recover {count} stuck job(s)")
                     return
-                if all_projects:
-                    result = await conn.execute(
-                        "UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL, "
-                        "assigned_engine = NULL, run_after = greatest(run_after, now()), "
-                        "updated_at = now() WHERE state = 'leased'"
-                    )
-                else:
-                    result = await conn.execute(
-                        "UPDATE job SET state = 'ready', lease_owner = NULL, lease_expires_at = NULL, "
-                        "assigned_engine = NULL, run_after = greatest(run_after, now()), "
-                        "updated_at = now() WHERE state = 'leased' AND project_id = $1",
-                        project_id,
-                    )
-
-                # asyncpg hands back the command status tag -- "UPDATE 3". The
-                # pattern here was once written r"UPDATE (\\d+)", which looks for a
-                # literal backslash and so never matched: the count printed 0
-                # however many rows had just been reset.
-                match = re.search(r"UPDATE (\d+)", result)
-                count = match.group(1) if match else "0"
+                count = await resources.jobs.recover_leased(scope)
                 typer.echo(f"Recovered {count} stuck job(s).")
-            finally:
-                await conn.close()
 
         asyncio.run(run_recover())
 
@@ -2237,6 +2208,8 @@ kept under this name for the same reason as `_database_security_section`."""
                 out.postgres_detail(local_postgres_status.detail)
                 out.finish(False)
                 raise typer.Exit(1)
+            # The rest of the local stack (#686): checked, never installed, never a failure.
+            out.lines(LocalStackDoctor(CliComposition.current().local_stack).lines())
             # The local sections, one `DoctorChecks` pass in the order they have always printed
             # (cli/doctor_probes.py; `vibey acp`'s bootstrap runs the same checks):
             # - the database: ADR-0055's ledger guard and password-less access -- a single-DSN

@@ -120,6 +120,7 @@ class OrmModels(OrmModelsInterface):
         from vibey.infrastructure.engine.models.human_gate_orm import HumanGateOrm
         from vibey.infrastructure.engine.models.job_orm import JobOrm
         from vibey.infrastructure.engine.models.job_outbox_orm import JobOutboxOrm
+        from vibey.infrastructure.engine.models.ledger_segment_orm import LedgerSegmentOrm
         from vibey.infrastructure.engine.models.open_item_orm import OpenItemOrm
         from vibey.infrastructure.engine.models.project_orm import ProjectOrm
         from vibey.infrastructure.engine.models.schema_migration_orm import SchemaMigrationOrm
@@ -147,6 +148,7 @@ class OrmModels(OrmModelsInterface):
             SurfaceOperationOrm,
             SurfaceDeadLetterOrm,
             JobOutboxOrm,
+            LedgerSegmentOrm,
         )
 
     @classmethod

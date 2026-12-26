@@ -34,8 +34,10 @@ from tests.fakes.design import (
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
+    RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
+    ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
@@ -165,6 +167,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
 )
 from vibey.application.engine.services.interfaces.failover_event_store_interface import (
     FailoverEventStoreInterface,
+)
+from vibey.application.engine.services.interfaces.feasibility_probe_interface import (
+    FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
@@ -379,6 +384,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -999,6 +1007,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
             )
         ),
     ),
+    FakeRegistration(
+        port=FeasibilityProbeInterface, build=ScriptedFeasibilityProbe, note="scripted readings"
+    ),
     FakeRegistration(port=BlobPortInterface, build=InMemoryBlob),
     FakeRegistration(port=BusPortInterface, build=InMemoryBus),
     FakeRegistration(port=BusInspectorPortInterface, build=InMemoryBus),
@@ -1014,9 +1025,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
@@ -1217,6 +1230,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebConnectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,

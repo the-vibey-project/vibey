@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
+from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.preflight_result import PreflightResult
@@ -67,6 +68,7 @@ class VibeyGhFeasibilityAdapter(
         project_id: UUID,
         preflights: Mapping[EngineId, PreflightResult],
         health_records: Sequence[EngineHealthRecord],
+        readings: Sequence[CoordinateReading] = (),
     ) -> FeasibilityAssessment:
         records = {record.engine_id.value: record for record in health_records}
         installed = tuple(engine_id for engine_id, result in preflights.items() if result.installed)
@@ -79,7 +81,10 @@ class VibeyGhFeasibilityAdapter(
             engine_id for engine_id in conformant if preflights[engine_id].auth_ok
         )
 
+        # Probe readings come first: with_measurements keeps the later reading of a
+        # coordinate, so the sweep's own measurement wins.
         measurements = [
+            *(Coordinate(r.material, r.prop, r.value, r.source) for r in readings),
             Coordinate(
                 "software",
                 "availability",

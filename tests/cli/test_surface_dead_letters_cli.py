@@ -3,26 +3,44 @@
 
 import asyncio
 import json
+import os
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import uuid4
 
 import pytest
 from typer.testing import CliRunner
 
 from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
+from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.interfaces.surface_dead_letters_command_interface import (
     SurfaceDeadLettersCommandInterface,
 )
 from vibey.cli.engine.services.interfaces.surface_presenter_interface import (
     SurfacePresenterInterface,
 )
+from vibey.cli.engine.services.interfaces.surface_requeue_command_interface import (
+    SurfaceRequeueCommandInterface,
+)
 from vibey.cli.engine.services.interfaces.surface_support_interface import SurfaceSupportInterface
 from vibey.cli.engine.services.surface_dead_letters_command import SurfaceDeadLettersCommand
 from vibey.cli.engine.services.surface_presenter import SurfacePresenter
+from vibey.cli.engine.services.surface_requeue_command import SurfaceRequeueCommand
 from vibey.cli.engine.services.surface_support import SurfaceSupport
+from vibey.domain.engine.contracts.surface_request import SurfaceRequest
+from vibey.domain.engine.models.surface_caller import SurfaceCaller
+from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.services.surface_catalogue import SurfaceCatalogue
+from vibey.domain.engine.services.surface_protocol_codec import SurfaceProtocolCodec
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.models.surface_dead_letter_entry import SurfaceDeadLetterEntry
+from vibey.infrastructure.engine.models.surface_dead_letter_record import SurfaceDeadLetterRecord
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 
+QUEUE = {"VIBEY_SURFACES_TRANSPORT": "queue", "VIBEY_BUS_AMQP_URL": "amqp://u:p@h:5672/"}
 _AT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
@@ -140,3 +158,95 @@ def test_the_commands_satisfy_their_interfaces() -> None:
     assert isinstance(SurfaceSupport(), SurfaceSupportInterface)
     assert isinstance(SurfaceDeadLettersCommand(), SurfaceDeadLettersCommandInterface)
     assert isinstance(SurfacePresenter(), SurfacePresenterInterface)
+
+
+def _granting(
+    app: InMemoryApp, broker: InMemoryAmqpClient, environ: dict[str, str] | None = None
+) -> CliComposition:
+    env = QUEUE if environ is None else environ
+
+    def compose(**given: Any) -> SurfaceComposition:
+        return SurfaceComposition(
+            config=ConfigLoader.load_config_from_environment(env),
+            environ=env,
+            clock=given["clock"],
+            logger=given["logger"],
+            amqp_factory=lambda _: broker,
+        )
+
+    return CliComposition(open_app=app.open_app, surface_composition=compose)
+
+
+def _retained() -> SurfaceDeadLetterEntry:
+    now = datetime.now(UTC)
+    request = SurfaceRequest(
+        request_id="parked",
+        op_id="op-1",
+        surface=SurfaceName.EMAIL,
+        operation="send_email",
+        args={"to_addr": "a@example.org", "subject": "s", "body": "b"},
+        requested_at=now,
+        start_by=now,
+        caller=SurfaceCaller(process="test"),
+    )
+    wire = SurfaceProtocolCodec().request_to_bytes(request)
+    return replace(_entry("op-1"), operation="send_email", request=json.loads(wire))
+
+
+def _rows(app: InMemoryApp) -> list[SurfaceDeadLetterRecord]:
+    async def read() -> list[SurfaceDeadLetterRecord]:
+        async with app.open_app() as resources:
+            return list(await resources.surface_dead_letters.recent(include_answered=True))
+
+    return asyncio.run(read())
+
+
+@pytest.mark.parametrize(("by", "who"), [(["--by", "ada"], "ada"), ([], None)])
+def test_requeue_grants_a_retained_row(by: list[str], who: str | None) -> None:
+    app, broker = _app(_retained()), InMemoryAmqpClient()
+    row = _rows(app)[0]
+    result = CliRunner().invoke(
+        Main.app, ["surface", "requeue", str(row.id), *by], obj=_granting(app, broker)
+    )
+    assert result.exit_code == 0, result.output
+    assert len(broker.published) == 1
+    answered = _rows(app)[0]
+    assert answered.answered_by == (who or os.environ.get("USER") or "operator")
+    assert (
+        f"granted email.send_email (op op-1) as request {answered.requeue_request_id}"
+        in result.output
+    )
+
+
+@pytest.mark.parametrize(
+    ("entry", "answer", "environ", "message"),
+    [
+        (_entry("op-1", "sms", 0), None, None, "did not keep its request"),
+        (_retained(), "op-1", None, "already answered"),
+        (None, None, None, "no dead letter"),
+        (_retained(), None, {}, "VIBEY_BUS_AMQP_URL"),
+    ],
+)
+def test_requeue_refusals_exit_one(
+    entry: SurfaceDeadLetterEntry | None,
+    answer: str | None,
+    environ: dict[str, str] | None,
+    message: str,
+) -> None:
+    app = _app(*([] if entry is None else [entry]), answer=answer)
+    broker = InMemoryAmqpClient()
+    rows = _rows(app)
+    wanted = rows[0].id if rows else uuid4()
+    result = CliRunner().invoke(
+        Main.app,
+        ["surface", "requeue", str(wanted)],
+        obj=_granting(app, broker, environ),
+        terminal_width=200,
+    )
+    assert result.exit_code == 1, result.output
+    assert message in result.stderr
+    assert broker.published == []
+
+
+def test_the_requeue_command_satisfies_its_interface() -> None:
+    assert isinstance(SurfaceRequeueCommand(), SurfaceRequeueCommandInterface)

@@ -36,6 +36,7 @@ EXPECTED_TABLE_NAMES = frozenset(
         "surface_operation",
         "surface_dead_letter",
         "job_outbox",
+        "ledger_segment",
     }
 )
 
