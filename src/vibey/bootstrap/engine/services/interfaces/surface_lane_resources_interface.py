@@ -9,8 +9,14 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.project_repository_interface import (
         ProjectRepositoryInterface,
     )
+    from vibey.domain.engine.services.interfaces.measure_config_interface import (
+        MeasureConfigInterface,
+    )
     from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
         PostgresLedgerRepositoryInterface,
+    )
+    from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+        PostgresOrmInterface,
     )
     from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_letter_repository_interface import (
         PostgresSurfaceDeadLetterRepositoryInterface,
@@ -33,3 +39,9 @@ class SurfaceLaneResourcesInterface(Protocol):
 
     @property
     def surface_dead_letters(self) -> PostgresSurfaceDeadLetterRepositoryInterface: ...
+
+    @property
+    def orm(self) -> PostgresOrmInterface: ...
+
+    @property
+    def measure(self) -> MeasureConfigInterface: ...

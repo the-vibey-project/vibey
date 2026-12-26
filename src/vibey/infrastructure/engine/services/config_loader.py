@@ -123,6 +123,7 @@ it to `record_gap` for that worker."""
         ("surfaces", "operation_timeout_seconds", "VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS", int),
         ("surfaces", "delivery_limit", "VIBEY_SURFACES_DELIVERY_LIMIT", int),
         ("surfaces", "read_prefetch", "VIBEY_SURFACES_READ_PREFETCH", int),
+        ("surfaces", "lane_retune_seconds", "VIBEY_SURFACES_LANE_RETUNE_SECONDS", int),
         ("surfaces", "inline_max_bytes", "VIBEY_SURFACES_INLINE_MAX_BYTES", int),
         (
             "surfaces.cache",

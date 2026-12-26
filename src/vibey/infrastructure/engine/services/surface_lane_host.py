@@ -13,6 +13,12 @@ import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from vibey.domain.engine.services.interfaces.lane_capacity_tuning_interface import (
+    LaneCapacityTuningInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.lane_capacity_recorder_interface import (
+    LaneCapacityRecorderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.surface_lane_host_interface import (
     SurfaceLaneHostInterface,
 )
@@ -74,6 +80,8 @@ class SurfaceLaneHost(SurfaceLaneHostInterface):
         instance: str,
         cache: CacheLaneHandlerInterface | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        capacity: LaneCapacityTuningInterface | None = None,
+        capacity_recorder: LaneCapacityRecorderInterface | None = None,
     ) -> None:
         self._surface = surface
         self._client = client
@@ -89,6 +97,11 @@ class SurfaceLaneHost(SurfaceLaneHostInterface):
         self._instance = instance
         self._cache = cache
         self._sleep = sleep
+        if (capacity is None) is not (capacity_recorder is None):
+            raise ValueError("a lane that retunes must ledger its changes: pass both or neither")
+        self._capacity = capacity
+        self._capacity_recorder = capacity_recorder
+        self._read_prefetch = settings.read_prefetch
         self._inflight: set[asyncio.Task[None]] = set()
 
     async def run(self, stop: asyncio.Event) -> int:
@@ -112,7 +125,15 @@ class SurfaceLaneHost(SurfaceLaneHostInterface):
                 handler=self._take,
             ),
         ]
-        if await self._serve(stop, lease):
+        served = asyncio.Event()
+        retuning = asyncio.ensure_future(self._retune_until(served, consumers))
+        try:
+            lease_lost = await self._serve(stop, lease)
+        finally:
+            # Told to finish, not cancelled: a retune is never cut between its two consumers.
+            served.set()
+            await retuning
+        if lease_lost:
             self._logger.error(
                 "surface.lane.lease_lost",
                 **self._who(),
@@ -170,6 +191,56 @@ class SurfaceLaneHost(SurfaceLaneHostInterface):
         finally:
             stopping.cancel()
             lost.cancel()
+
+    async def _retune_until(self, served: asyncio.Event, consumers: list[str]) -> None:
+        """Retune the read capacity on its own period until the lane stops serving."""
+        if self._capacity is None or self._capacity_recorder is None:
+            return
+        finished = asyncio.ensure_future(served.wait())
+        try:
+            while True:
+                period = asyncio.ensure_future(self._sleep(self._settings.lane_retune_seconds))
+                try:
+                    await asyncio.wait({finished, period}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    period.cancel()
+                if finished.done():
+                    return
+                try:
+                    await self._retune(self._capacity, self._capacity_recorder, consumers)
+                except Exception as error:  # noqa: BLE001 -- the next period tries again
+                    self._failed("surface.lane.retune_failed", error)
+        finally:
+            finished.cancel()
+
+    async def _retune(
+        self,
+        capacity: LaneCapacityTuningInterface,
+        recorder: LaneCapacityRecorderInterface,
+        consumers: list[str],
+    ) -> None:
+        """Move the read consumer's prefetch, never the write consumer's (8.f)."""
+        latencies = self._meter.take_read_latencies()
+        before = self._read_prefetch
+        after = capacity.next_prefetch(current=before, read_latencies=latencies)
+        if after == before:
+            return
+        # The new consumer first, so reads are never left without one.
+        old, consumers[1] = (
+            consumers[1],
+            await self._client.consume(
+                self._names.read_queue(self._surface), prefetch=after, handler=self._take
+            ),
+        )
+        self._read_prefetch = after
+        await self._cancel([old])
+        await recorder.record(
+            self._surface,
+            before=before,
+            after=after,
+            p95_seconds=capacity.p95(latencies),
+            samples=len(latencies),
+        )
 
     async def _first(self, waiting: Sequence[asyncio.Future[Any]]) -> None:
         try:

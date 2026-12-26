@@ -451,6 +451,7 @@ variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 | `VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS` | `[surfaces].operation_timeout_seconds` | Bound on one lane operation |
 | `VIBEY_SURFACES_DELIVERY_LIMIT` | `[surfaces].delivery_limit` | Deliveries before a lane message is dead-lettered |
 | `VIBEY_SURFACES_READ_PREFETCH` | `[surfaces].read_prefetch` | Reads a lane takes at once |
+| `VIBEY_SURFACES_LANE_RETUNE_SECONDS` | `[surfaces].lane_retune_seconds` | How often a lane retunes its read concurrency |
 | `VIBEY_SURFACES_INLINE_MAX_BYTES` | `[surfaces].inline_max_bytes` | Largest payload sent inline |
 | `VIBEY_SURFACES_CACHE_MEMO_MAX_ENTRIES` | `[surfaces.cache].memo_max_entries` | Entries in the cache surface's in-process memo |
 
@@ -2228,6 +2229,7 @@ prefetch are deliberately not keys: both are 1.
 | `reconcile_interval_seconds` | integer | `30` | at least 1 |
 | `dead_drain_batch` | integer | `100` | 1 to 10000 |
 | `standby_poll_seconds` | integer | `5` | at least 1 |
+| `lane_retune_seconds` | integer | `60` | at least 1; how often a lane retunes its read concurrency from measured latency |
 | `drain_grace_seconds` | integer | `30` | at least 0 |
 
 `[surfaces.cache]`, the in-process memo in front of the cache surface:

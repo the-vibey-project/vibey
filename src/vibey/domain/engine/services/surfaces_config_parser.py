@@ -29,6 +29,7 @@ class SurfacesConfigParser(SurfacesConfigParserInterface):
         "reconcile_interval_seconds": (1, None),
         "dead_drain_batch": (1, 10_000),
         "standby_poll_seconds": (1, None),
+        "lane_retune_seconds": (1, None),
         "drain_grace_seconds": (0, None),
     }
     CACHE_BOUNDS: ClassVar[dict[str, tuple[int, int | None]]] = {

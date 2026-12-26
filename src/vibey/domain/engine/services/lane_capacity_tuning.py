@@ -18,12 +18,20 @@ class LaneCapacityTuning(LaneCapacityTuningInterface):
     def next_prefetch(self, *, current: int, read_latencies: Sequence[float]) -> int:
         band = self._band
         held = min(max(current, band.min_prefetch), band.max_prefetch)
-        samples = sorted(seconds for seconds in read_latencies if 0 < seconds < inf)
+        samples = self._usable(read_latencies)
         if len(samples) < band.min_samples:
             return held
         if self._p95(samples) <= band.target_p95_seconds:
             return min(held + band.step, band.max_prefetch)
         return max(held // 2, band.min_prefetch)
+
+    def p95(self, read_latencies: Sequence[float]) -> float | None:
+        samples = self._usable(read_latencies)
+        return self._p95(samples) if samples else None
+
+    @staticmethod
+    def _usable(read_latencies: Sequence[float]) -> list[float]:
+        return sorted(seconds for seconds in read_latencies if 0 < seconds < inf)
 
     @staticmethod
     def _p95(sorted_samples: Sequence[float]) -> float:
