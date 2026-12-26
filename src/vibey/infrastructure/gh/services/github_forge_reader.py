@@ -70,6 +70,8 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._issues(spec, since)
         if spec.name == "timeline-event":
             return self._timelines(spec, since)
+        if spec.name == "traffic":
+            return self._traffic(spec)
         return self._walk(spec, since)
 
     def _walk(self, spec: ForgeClass, since: str | None) -> ForgeRead:
@@ -206,6 +208,42 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             if isinstance(value, (int, str)) and not isinstance(value, bool) and value != "":
                 return f"{number}/{kind}/{value}"
         return f"{number}/{kind}/{ForgeSnapshot.digest(event)}"
+
+    def _traffic(self, spec: ForgeClass) -> ForgeRead:
+        """Views, clones, referrers and popular paths, each as GitHub serves it.
+
+        GitHub keeps a rolling fourteen days and discards the rest, so only a capture on a
+        schedule keeps them at all. Views and clones are kept whole, because their window
+        totals cannot be rebuilt from the daily buckets. Reading them needs push permission.
+        """
+        base = spec.endpoint.format(repository=self.repository)
+        observations: list[Observation] = []
+        for name in ("views", "clones"):
+            value, problem = self._object(f"{base}/{name}?per=day")
+            if problem:
+                return self._no_traffic(spec, problem)
+            observations.append((name, value))
+        for name, key in (("referrers", "referrer"), ("paths", "path")):
+            path = f"{base}/popular/{name}"
+            listed, problem = self._transport.survey(["api", path])
+            if problem:
+                return self._no_traffic(spec, problem)
+            if not isinstance(listed, list) or not all(
+                isinstance(item, dict) and isinstance(item.get(key), str) for item in listed
+            ):
+                return self._no_traffic(
+                    spec, f"`api {path}` did not answer with a list of objects naming a `{key}`"
+                )
+            observations.extend((f"{key}:{item[key]}", item) for item in listed)
+        return ForgeRead(spec.name, spec.native_class, tuple(observations))
+
+    @staticmethod
+    def _no_traffic(spec: ForgeClass, problem: str) -> ForgeRead:
+        return ForgeRead(
+            spec.name,
+            spec.native_class,
+            problem=f"could not read traffic (reading it needs push permission): {problem}",
+        )
 
     def _object(self, path: str) -> tuple[dict[str, Any], str]:
         """One JSON object the forge serves whole, or why it could not be read."""
