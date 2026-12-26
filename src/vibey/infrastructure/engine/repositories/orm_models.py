@@ -116,6 +116,8 @@ class OrmModels(OrmModelsInterface):
         from vibey.infrastructure.engine.models.budget_ledger_orm import BudgetLedgerOrm
         from vibey.infrastructure.engine.models.engine_health_orm import EngineHealthOrm
         from vibey.infrastructure.engine.models.event_orm import EventOrm
+        from vibey.infrastructure.engine.models.forge_capture_orm import ForgeCaptureOrm
+        from vibey.infrastructure.engine.models.forge_record_orm import ForgeRecordOrm
         from vibey.infrastructure.engine.models.handoff_orm import HandoffOrm
         from vibey.infrastructure.engine.models.human_gate_orm import HumanGateOrm
         from vibey.infrastructure.engine.models.job_orm import JobOrm
@@ -149,6 +151,8 @@ class OrmModels(OrmModelsInterface):
             SurfaceDeadLetterOrm,
             JobOutboxOrm,
             LedgerSegmentOrm,
+            ForgeRecordOrm,
+            ForgeCaptureOrm,
         )
 
     @classmethod

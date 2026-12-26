@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.wind_down_cmd_support_interface import (
     WindDownCmdSupportInterface,
 )
@@ -16,6 +16,7 @@ class WindDownCmdSupport(WindDownCmdSupportInterface):
 
     @staticmethod
     def wind_down(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id", help="Target run id."),
         reason: str | None = typer.Option(
             None,
@@ -29,11 +30,12 @@ class WindDownCmdSupport(WindDownCmdSupportInterface):
         artifact produced, and exits with code 75 so a supervisor can distinguish
         "hand this run off elsewhere" from "it failed" or "the operator hard-stopped it".
         """
+        composition = CodexloopComposition.current(ctx)
         if reason is None:
             reason = "operator request"
         try:
             cmd = WindDownCommand(reason=reason)
-            path = Bootstrap.enqueue_run_control(cmd, run_id=run_id)
+            path = composition.enqueue_run_control(cmd, run_id=run_id)
         except (ConfigurationError, ValueError) as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(2) from exc

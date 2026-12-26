@@ -29,6 +29,8 @@ class EstimateConfig:
     - `report_first` (["agency"]): materials whose shortfalls lead the report. Agency is
       the common killer -- a run that cannot merge is infeasible however healthy the
       hardware -- so it is first by default.
+    - `merge_stages` ({develop = "integration", main = "release"}) and
+      `required_token_scopes` (empty): what the agency probe asks the forge.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -58,6 +60,11 @@ class EstimateConfig:
         ("l", 6.0),
         ("xl", 12.0),
     )
+    # [estimate.merge_stages]: stage = "integration" | "release" -- the branch a stage merges
+    # into ([branches]). The defaults are the shipped stages' own summaries (feasibility.py).
+    merge_stages: tuple[tuple[str, str], ...] = (("develop", "integration"), ("main", "release"))
+    # Scopes the calling token must hold; empty requires none.
+    required_token_scopes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -115,6 +122,17 @@ class EstimateConfig:
             for _, value in self.forecast_size_weights
         ):
             raise ValueError("estimate.forecast_size_weights values must be positive")
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.merge_stages", tuple(stage for stage, _ in self.merge_stages)
+        )
+        for stage, role in self.merge_stages:
+            if role not in ("integration", "release"):
+                raise ValueError(
+                    f"estimate.merge_stages.{stage} must be 'integration' or 'release': {role!r}"
+                )
+        InfrastructureGhConfig._unique_nonempty(
+            "estimate.required_token_scopes", self.required_token_scopes
+        )
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -136,6 +154,11 @@ class EstimateConfig:
         )
         if not isinstance(weights, dict):
             raise TypeError("estimate.forecast.size_weights must be a table of label = weight")
+        merge_stages = section.get("merge_stages", {"develop": "integration", "main": "release"})
+        if not isinstance(merge_stages, dict):
+            raise TypeError(
+                'estimate.merge_stages must be a table of stage = "integration" | "release"'
+            )
         return cls(
             offline=bool(section.get("offline", True)),
             model=str(section.get("model", "")),
@@ -168,4 +191,6 @@ class EstimateConfig:
                 )
                 for label, value in weights.items()
             ),
+            merge_stages=tuple((str(stage), role) for stage, role in merge_stages.items()),
+            required_token_scopes=tuple(section.get("required_token_scopes", ())),
         )

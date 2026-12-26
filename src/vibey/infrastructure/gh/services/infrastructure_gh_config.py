@@ -716,6 +716,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
         from vibey.infrastructure.gh.models.documentation_config import DocumentationConfig
         from vibey.infrastructure.gh.models.estimate_config import EstimateConfig
         from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
+        from vibey.infrastructure.gh.models.forgejo_rules_profile import ForgejoRulesProfile
         from vibey.infrastructure.gh.models.gh_config import GhConfig
         from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
         from vibey.infrastructure.gh.models.marketplace_config import MarketplaceConfig
@@ -1033,6 +1034,7 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             ),
             rulesets=RulesetsConfig(
                 enabled=rulesets_data.get("enabled", True),
+                forgejo=ForgejoRulesProfile.from_table(rulesets_data.get("forgejo", {})),
                 integration=InfrastructureGhConfig._ruleset(
                     rulesets_data.get("integration", {}),
                     InfrastructureGhConfig.DEFAULT_INTEGRATION_RULESET_CHECKS,
