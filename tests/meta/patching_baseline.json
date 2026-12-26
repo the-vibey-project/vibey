@@ -835,7 +835,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_cli.py": {
-    "setattr": 33,
+    "setattr": 32,
     "patch": 0,
     "mock": 0
   },

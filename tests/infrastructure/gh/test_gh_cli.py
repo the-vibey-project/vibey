@@ -11,10 +11,12 @@ import argparse
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.fakes.gh_cli import StandIn
+from tests.fakes.recording_opener import RecordingOpener
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
@@ -1270,7 +1272,7 @@ def test_check_prints_superseded_headers(repo, capsys):
     assert "carries a superseded fingerprint header" in err
 
 
-def test_report_superseded_governance_range_triggers_article_v4(repo, capsys, monkeypatch):
+def test_report_superseded_governance_range_triggers_article_v4(repo, capsys):
     """A release range touching the constitution supersedes everything (Article V.4):
     the banner names the law, and the per-index switch plus the retention window are
     both overridden — the fixture's config never enables yank reporting at all."""
@@ -1283,11 +1285,13 @@ def test_report_superseded_governance_range_triggers_article_v4(repo, capsys, mo
     (repo / "docs" / "constitution.md").write_text("amended\n")
     subprocess.run(["git", "add", "-A"], cwd=repo, capture_output=True, check=True)
     subprocess.run(["git", "commit", "-qm", "ratify"], cwd=repo, capture_output=True, check=True)
-    monkeypatch.setattr(
-        SupersededReport,
-        "released_versions",
-        lambda index, project, timeout=30: ["1.0.0", "1.1.0", "1.2.0"],
-    )
+    opener = RecordingOpener({"releases": {"1.0.0": [{}], "1.1.0": [{}], "1.2.0": [{}]}})
+
+    class _OverRecordedIndex(SupersededReport):
+        @staticmethod
+        def report_superseded(*args: Any, **kwargs: Any) -> SupersededReport:
+            return SupersededReport.report_superseded(*args, opener=opener, **kwargs)
+
     assert (
         Cli.main(
             [
@@ -1300,7 +1304,8 @@ def test_report_superseded_governance_range_triggers_article_v4(repo, capsys, mo
                 "1.2.0",
                 "--governance-since",
                 base,
-            ]
+            ],
+            services=CliServices(superseded_report=_OverRecordedIndex),
         )
         == 0
     )
