@@ -16,6 +16,8 @@ class ForgeClass(ForgeClassInterface):
     id_field: str = "id"
     since: bool = False
     cursor: bool = False
+    # Dotted paths into the forge's JSON whose values never reach a record (7.c).
+    redact: tuple[str, ...] = ()
 
     @classmethod
     def named(cls, name: str) -> ForgeClass:
