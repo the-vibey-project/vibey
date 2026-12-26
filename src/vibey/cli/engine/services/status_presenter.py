@@ -32,6 +32,8 @@ class StatusPresenter(StatusPresenterInterface):
             "queue_depth": {k.value: v for k, v in state.queue_depth.items()},
             "circuits": [Engines.engines_presenter().document(c) for c in state.circuits],
             "active_worktrees": list(state.active_worktrees),
+            # What the above stands on: object, source, scope and cutoff (10.f, ADR-0040).
+            "evidence": [claim.to_payload() for claim in state.evidence],
             # Named by the domain, not rebuilt by each reader: the delivery bridge
             # publishes exactly this branch, and a second copy of the naming rule is how
             # a reader ends up pushing some other project's `vibey/<cycle>/integration`.

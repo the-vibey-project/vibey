@@ -241,10 +241,10 @@ versions = { kernel = "linux-image-generic", python = "python3", postgres = "pos
 
 [minimum_specs.linux.distros."ubuntu-26.04"]
 name = "Ubuntu 26.04 LTS"
-support = "planned (#1116)"
-# No CI cell proves this release yet; the pinned Ubuntu rows are PR 2 of the #1116 build plan.
-# A declared distro with neither a cell nor this marker fails tests/meta.
-ci = { pending = "#1116: pinned Ubuntu CI rows are not built yet" }
+support = "CI runs the suite and builds the runner image on it (#1116); no real host has been verified"
+# The pinned cell in .github/workflows/ci.yml; a declared distro with neither a cell nor a
+# `pending` marker fails tests/meta.
+ci = { job = "linux-platform", cell = "ubuntu-26.04", pinned = true }
 package_manager = "apt"
 images = { x86_64 = "ubuntu:26.04", aarch64 = "ubuntu:26.04" }
 unavailable = {}
