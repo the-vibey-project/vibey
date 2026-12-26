@@ -18,6 +18,7 @@ from uuid import UUID
 import asyncpg
 import pytest
 
+from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -66,7 +67,7 @@ SETTLED = ("succeeded", "failed", "cancelled")
 def _store(pool: asyncpg.Pool, **kwargs: object) -> PostgresProjectAbandonmentStore:
     return PostgresProjectAbandonmentStore(
         pool,
-        projects=PostgresProjectRepository(pool),
+        projects=PostgresProjectRepository(pool, orm=pool),
         **kwargs,  # type: ignore[arg-type]
     )
 
@@ -156,7 +157,7 @@ def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
     )
     assert isinstance(_store(pool=None), PostgresProjectAbandonmentStoreInterface)  # type: ignore[arg-type]
     assert isinstance(
-        PostgresProjectRepository(pool=None),  # type: ignore[arg-type]
+        PostgresProjectRepository(pool=None, orm=FakeOrm()),  # type: ignore[arg-type]
         ProjectTransitionOnConnectionInterface,
     )
 
@@ -502,7 +503,9 @@ async def test_the_move_is_announced_once_it_has_committed(
             sent.append(kwargs)
             return {"enabled": True}
 
-    projects = PostgresProjectRepository(migrated_pool, notifications=_Notifications())
+    projects = PostgresProjectRepository(
+        migrated_pool, orm=migrated_pool, notifications=_Notifications()
+    )
     project = await projects.create("notified", tmp_path, max_cycles=1, config={})
     await _set_phase(migrated_pool, project.project_id, "review")
     store = PostgresProjectAbandonmentStore(migrated_pool, projects=projects)
