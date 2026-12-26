@@ -247,4 +247,6 @@ nav:
           - "0122 — The ledger segment codec, chunk rule, content address and hash walk": architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk.md
           - "0124 — Starvation, aging and fairness of the claim order": architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order.md
           - "0126 — Proposals that park before any project exists": architecture/decisions/0126-proposals-that-park-before-any-project-exists.md
+          - "0131 — The ledger is searchable by anyone": architecture/decisions/0131-the-ledger-is-searchable-by-anyone.md
+          - "0132 — Stored vocabularies are read forward-compatibly": architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly.md
   - Research paper: paper.md
