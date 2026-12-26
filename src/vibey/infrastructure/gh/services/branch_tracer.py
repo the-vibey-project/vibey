@@ -16,7 +16,7 @@ import threading
 import time
 import types
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -67,7 +67,11 @@ class BranchTracer(BranchTracerInterface):
                 yield from BranchTracer._code_objects(constant)
 
     @staticmethod
-    def branch_logging_problems(paths: list[Path]) -> list[str]:
+    def branch_logging_problems(
+        paths: list[Path],
+        *,
+        instructions: Callable[[types.CodeType], Iterable[dis.Instruction]] | None = None,
+    ) -> list[str]:
         """Return Python sources whose branches cannot be represented by this tracer."""
         problems: list[str] = []
         for path in paths:
@@ -80,7 +84,7 @@ class BranchTracer(BranchTracerInterface):
                 problems.append(f"{path}: cannot validate branch logging: {type(exc).__name__}")
                 continue
             for code in BranchTracer._code_objects(root):
-                for instruction in dis.get_instructions(code):
+                for instruction in (instructions or dis.get_instructions)(code):
                     if BranchTracer._unsupported_branch(instruction):
                         problems.append(
                             f"{path}:{instruction.starts_line or code.co_firstlineno}: "
@@ -206,13 +210,21 @@ class BranchTracer(BranchTracerInterface):
 
     _stream_stack = ExitStack()
 
+    _interpreter: ClassVar[Any] = sys
+
+    _threads: ClassVar[Any] = threading
+
     _previous_trace: ClassVar[Any] = None
 
     _previous_thread_trace: ClassVar[Any] = None
 
     @staticmethod
     def enable(
-        *, stream: IO[str] | None = None, roots: tuple[Path, ...] | None = None
+        *,
+        stream: IO[str] | None = None,
+        roots: tuple[Path, ...] | None = None,
+        interpreter: Any = sys,
+        threads: Any = threading,
     ) -> BranchTracer | None:
         """Enable tracing when requested, returning the active tracer for inspection."""
         pass
@@ -237,13 +249,15 @@ class BranchTracer(BranchTracerInterface):
                 stream = sys.stderr
         package_root = Path(__file__).resolve().parent.parent
         BranchTracer._active = BranchTracer(stream, roots or (package_root,))
-        BranchTracer._previous_trace = sys.gettrace()
-        BranchTracer._previous_thread_trace = threading.gettrace()
-        sys.settrace(BranchTracer._active)
-        threading.settrace(BranchTracer._active)
+        BranchTracer._interpreter = interpreter
+        BranchTracer._threads = threads
+        BranchTracer._previous_trace = interpreter.gettrace()
+        BranchTracer._previous_thread_trace = threads.gettrace()
+        interpreter.settrace(BranchTracer._active)
+        threads.settrace(BranchTracer._active)
         # Activate tracing immediately in the caller; otherwise CPython may defer the
         # first child call until the caller produces its next trace event.
-        sys._getframe(1).f_trace = BranchTracer._active
+        interpreter._getframe(1).f_trace = BranchTracer._active
         return BranchTracer._active
 
     @staticmethod
@@ -252,8 +266,8 @@ class BranchTracer(BranchTracerInterface):
         pass
         if BranchTracer._active is None:
             return
-        sys.settrace(BranchTracer._previous_trace)
-        threading.settrace(BranchTracer._previous_thread_trace)
+        BranchTracer._interpreter.settrace(BranchTracer._previous_trace)
+        BranchTracer._threads.settrace(BranchTracer._previous_thread_trace)
         BranchTracer._active = None
         BranchTracer._previous_trace = None
         BranchTracer._previous_thread_trace = None

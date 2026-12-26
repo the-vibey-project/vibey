@@ -5,10 +5,9 @@ from pathlib import Path
 
 import typer
 
-from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 from vibey.cli.claudeloop.services.interfaces.watch_interface import WatchInterface
 from vibey.infrastructure.claudeloop.services.rundir import Rundir
-from vibey.infrastructure.claudeloop.services.stream_ui_support import StreamUiSupport
 
 
 class Watch(WatchInterface):
@@ -16,6 +15,7 @@ class Watch(WatchInterface):
 
     @staticmethod
     def watch(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id"),
         follow: bool = typer.Option(
             True, "--follow/--no-follow", "-f", help="Follow bus.jsonl like tail -f"
@@ -42,22 +42,23 @@ class Watch(WatchInterface):
         Other systems can also poll ``status.json`` or follow ``bus.jsonl`` directly
         without this CLI — this command is the human-friendly subscriber.
         """
+        composition = ClaudeloopComposition.current(ctx)
         cwd = cwd_dir.resolve() if cwd_dir is not None else Path.cwd()
         try:
             if stream or replay:
                 directory = Rundir.resolve_run_directory(cwd, run_id)
                 events = directory.events_path
-                if replay and not Watch.sys_stdout_isatty():
-                    StreamUiSupport.dump_transcript(events)
+                if replay and not (composition.stdout_isatty or Watch.sys_stdout_isatty)():
+                    composition.dump_transcript(events)
                     return
-                StreamUiSupport.run_textual_app(
+                composition.run_stream_ui(
                     events_path=events,
                     follow=follow and not replay,
                     replay=replay,
                     speed=speed,
                 )
                 return
-            BootstrapOps.watch_bus(cwd, run_id=run_id, follow=follow)
+            composition.watch_bus(cwd, run_id=run_id, follow=follow)
         except FileNotFoundError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=1) from exc

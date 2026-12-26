@@ -4,11 +4,14 @@ and the human-messiness exemption."""
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.tidy_config import TidyConfig
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -202,44 +205,23 @@ def test_apply_reports_a_failed_deletion_without_raising(repos, monkeypatch):
     assert any("could not delete" in a for a in actions)
 
 
-def test_gh_failures_and_garbage_are_survivable(repos, monkeypatch):
+def test_gh_failures_and_garbage_are_survivable(repos, fake_gh):
     _work, cfg = repos
 
-    real_run = subprocess.run
-
-    def garbled_gh(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-
-            class R:
-                returncode = 0
-                stdout = "not json" if "pr" in cmd else '"a bare string is not a listing"'
-
-            return R()
-        return real_run(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", garbled_gh)
+    fake_gh.script(
+        {PR_HEADS: {"out": "not json"}, RELEASES: {"out": '"a bare string is not a listing"'}}
+    )
     report = TidyReport.survey(cfg)
     assert report.draft_releases == ()
     # with pr list unreadable, no head is exempt — but nothing crashes
     assert isinstance(report.remote_merged, tuple)
 
-    def refusing_gh(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-
-            class R:
-                returncode = 1
-                stdout = ""
-                stderr = ""
-
-            return R()
-        return real_run(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", refusing_gh)
+    fake_gh.script({PR_HEADS: {"code": 1}, RELEASES: {"code": 1}})
     report = TidyReport.survey(cfg)
     assert report.draft_releases == ()
 
 
-def test_a_json_object_is_never_read_as_an_empty_listing(repos, monkeypatch):
+def test_a_json_object_is_never_read_as_an_empty_listing(repos, fake_gh):
     """A listing that answers with an object is a non-answer, and must say so.
 
     `gh` exits zero and prints an error envelope -- `{"message": "Bad credentials"}` --
@@ -250,19 +232,8 @@ def test_a_json_object_is_never_read_as_an_empty_listing(repos, monkeypatch):
     """
     _work, cfg = repos
 
-    real_run = subprocess.run
-
-    def object_answering_gh(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-
-            class R:
-                returncode = 0
-                stdout = '{"message": "Bad credentials", "status": "401"}'
-
-            return R()
-        return real_run(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", object_answering_gh)
+    envelope = {"out": '{"message": "Bad credentials", "status": "401"}'}
+    fake_gh.script({PR_HEADS: envelope, RELEASES: envelope})
     report = TidyReport.survey(cfg)
 
     assert report.draft_releases == ()
@@ -318,7 +289,7 @@ def test_tidy_cli_ci_mode_and_problem_path(repos, tmp_path, monkeypatch, capsys)
     assert "refusing to judge" in capsys.readouterr().err
 
 
-def test_tidy_cli_clean_repo_says_so(tmp_path, monkeypatch, capsys):
+def test_tidy_cli_clean_repo_says_so(tmp_path, monkeypatch, capsys, fake_gh):
     from vibey.cli.gh.services.cli import Cli
 
     origin = tmp_path / "o.git"
@@ -334,23 +305,7 @@ def test_tidy_cli_clean_repo_says_so(tmp_path, monkeypatch, capsys):
     _sh(work, "push", "-qu", "origin", "develop")
     _sh(work, "push", "-q", "origin", "develop:main")
 
-    def no_gh(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-
-            class R:
-                returncode = 0
-                stdout = "[]"
-
-            return R()
-        return (
-            subprocess.run.__wrapped__(cmd, **kw)
-            if hasattr(subprocess.run, "__wrapped__")
-            else _REAL(cmd, **kw)
-        )
-
-    global _REAL
-    _REAL = subprocess.run
-    monkeypatch.setattr(subprocess, "run", no_gh)
+    fake_gh.script({PR_HEADS: {"out": "[]"}, RELEASES: {"out": "[]"}})
     (work / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
     monkeypatch.chdir(work)
     assert Cli.main(["tidy"]) == 0
@@ -413,15 +368,15 @@ def test_check_ci_says_nothing_when_the_survey_is_disabled(checkable, capsys):
     assert "clutter" not in capsys.readouterr().err
 
 
-def test_check_without_ci_never_pays_for_the_survey(checkable, monkeypatch, capsys):
+def test_check_without_ci_never_pays_for_the_survey(checkable, capsys):
     """A hook runs `check` on every commit; a fetch and two `gh` calls are not its price."""
     from vibey.cli.gh.services.cli import Cli
 
     def boom(*a, **k):  # pragma: no cover - called means the guard is gone
         raise AssertionError("the local hook must not survey the forge")
 
-    monkeypatch.setattr(TidyReport, "survey", boom)
-    assert Cli.main(["check"]) == 0
+    services = CliServices(tidy_report=StandIn.over(TidyReport, survey=boom))
+    assert Cli.main(["check"], services=services) == 0
     assert "clutter" not in capsys.readouterr().err
 
 
@@ -444,7 +399,7 @@ def test_check_ci_reports_a_survey_that_could_not_judge(checkable, capsys):
     assert "merged remote branches" not in err
 
 
-def test_survey_survives_crafted_git_output(repos, monkeypatch):
+def test_survey_survives_crafted_git_output(repos):
     """Defensive guards for output shapes real git rarely emits: blank tag lines
     and worktree stanzas with no path line."""
     _work, cfg = repos
@@ -457,30 +412,27 @@ def test_survey_survives_crafted_git_output(repos, monkeypatch):
             return "prunable ghost\n\n" + real(root, *args)
         return real(root, *args)
 
-    monkeypatch.setattr(TidyReport, "_git", crafted)
-    report = TidyReport.survey(cfg)
+    report = StandIn.over(TidyReport, _git=crafted).survey(cfg)
     assert report.orphan_tags == ("orphaned-tag",)
     assert all(p for p in report.prunable_worktrees)
 
 
-def _without_gh(monkeypatch):
+def _without_gh(monkeypatch, tmp_path: Path) -> None:
     """Every environment that has no GitHub CLI: a container image, a self-hosted or
-    non-GitHub runner, a developer box that never installed it."""
-    outer = subprocess.run
-
-    def router(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-            raise FileNotFoundError(2, "No such file or directory: 'gh'")
-        return outer(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", router)
+    non-GitHub runner, a developer box that never installed it. `PATH` holds git alone."""
+    only_git = tmp_path / "git-only"
+    only_git.mkdir()
+    (only_git / "git").symlink_to(str(shutil.which("git")))
+    monkeypatch.setenv("PATH", str(only_git))
 
 
-def test_a_missing_gh_is_a_notice_never_a_crash_and_never_a_clean_bill(repos, monkeypatch):
+def test_a_missing_gh_is_a_notice_never_a_crash_and_never_a_clean_bill(
+    repos, monkeypatch, tmp_path
+):
     """`gh` absent is "could not look", which is not "nothing there". The forge classes
     drop out of the verdict and say why; the git-only classes still stand."""
     _work, cfg = repos
-    _without_gh(monkeypatch)
+    _without_gh(monkeypatch, tmp_path)
     report = TidyReport.survey(cfg)
     assert any("the GitHub CLI (`gh`) is not installed" in p for p in report.problems)
     assert any("merged branches were not judged" in p for p in report.problems)
@@ -494,24 +446,15 @@ def test_a_missing_gh_is_a_notice_never_a_crash_and_never_a_clean_bill(repos, mo
     assert report.orphan_tags == ("orphaned-tag",)
 
 
-def test_an_unauthenticated_gh_names_the_failure_instead_of_reporting_clean(repos, monkeypatch):
+def test_an_unauthenticated_gh_names_the_failure_instead_of_reporting_clean(repos, fake_gh):
     """The other half of the same defect: `gh` present but refused. A non-zero exit is
     reported with the forge's own last line, not swallowed into an empty listing."""
     _work, cfg = repos
-    outer = subprocess.run
-
-    def unauthenticated(cmd, **kw):
-        if cmd and cmd[0] == "gh":
-
-            class R:
-                returncode = 4
-                stdout = ""
-                stderr = "gh: To use GitHub CLI in a GitHub Actions workflow, set GH_TOKEN\n"
-
-            return R()
-        return outer(cmd, **kw)
-
-    monkeypatch.setattr(subprocess, "run", unauthenticated)
+    refused = {
+        "code": 4,
+        "err": "gh: To use GitHub CLI in a GitHub Actions workflow, set GH_TOKEN\n",
+    }
+    fake_gh.script({PR_HEADS: refused, RELEASES: refused})
     report = TidyReport.survey(cfg)
     assert any("`gh pr list` failed: gh: To use GitHub CLI" in p for p in report.problems)
     assert any("`gh release list` failed:" in p for p in report.problems)
@@ -519,7 +462,9 @@ def test_an_unauthenticated_gh_names_the_failure_instead_of_reporting_clean(repo
     assert report.draft_releases == ()
 
 
-def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypatch, capsys):
+def test_check_ci_reports_a_missing_gh_and_still_exits_zero(
+    checkable, monkeypatch, capsys, tmp_path
+):
     """A survey that could not look must never be a verdict — not even under
     `[tidy] fail_check = true`, which is what turns clutter into a red build."""
     from vibey.cli.gh.services.cli import Cli
@@ -529,7 +474,7 @@ def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypat
     # Orphan tags are judged from git alone and are real clutter; drop the fixture's
     # one so the only classes left are the forge's, which nothing could look at.
     _sh(checkable, "tag", "-d", "orphaned-tag")
-    _without_gh(monkeypatch)
+    _without_gh(monkeypatch, tmp_path)
     assert Cli.main(["check", "--ci"]) == 0
     err = capsys.readouterr().err
     assert "clutter: not surveyed — the GitHub CLI (`gh`) is not installed" in err
@@ -537,7 +482,7 @@ def test_check_ci_reports_a_missing_gh_and_still_exits_zero(checkable, monkeypat
     assert "clutter: draft releases" not in err
 
 
-def test_check_ci_never_fetches_or_prunes_the_clone(checkable, monkeypatch, capsys):
+def test_check_ci_never_fetches_or_prunes_the_clone(checkable, capsys):
     """`check` verifies; it does not write. Someone's stale `origin/*` landmarks are
     theirs, and a read-only command acquires no network dependency."""
     from vibey.cli.gh.services.cli import Cli
@@ -549,14 +494,14 @@ def test_check_ci_never_fetches_or_prunes_the_clone(checkable, monkeypatch, caps
         seen.append(args)
         return real_git(root, *args)
 
-    monkeypatch.setattr(TidyReport, "_git", recording)
-    assert Cli.main(["check", "--ci"]) == 0
+    services = CliServices(tidy_report=StandIn.over(TidyReport, _git=recording))
+    assert Cli.main(["check", "--ci"], services=services) == 0
     assert seen, "the survey ran"
     assert not any(args and args[0] == "fetch" for args in seen)
     assert "clutter: merged remote branches, never deleted: merged-work" in capsys.readouterr().err
 
 
-def test_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, monkeypatch, capsys):
+def test_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, capsys):
     """`--quiet` prints nothing, and with the default advisory verdict clutter cannot
     fail the build — so the two forge round trips buy nothing and are not made."""
     from vibey.cli.gh.services.cli import Cli
@@ -564,8 +509,8 @@ def test_quiet_check_skips_a_survey_that_cannot_move_the_exit_code(checkable, mo
     def boom(*a, **k):  # pragma: no cover - called means the guard is gone
         raise AssertionError("a quiet advisory check must not survey the forge")
 
-    monkeypatch.setattr(TidyReport, "survey", boom)
-    assert Cli.main(["check", "--ci", "--quiet"]) == 0
+    services = CliServices(tidy_report=StandIn.over(TidyReport, survey=boom))
+    assert Cli.main(["check", "--ci", "--quiet"], services=services) == 0
     assert capsys.readouterr().err == ""
 
 

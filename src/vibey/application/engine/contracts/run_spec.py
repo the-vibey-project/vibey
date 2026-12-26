@@ -27,3 +27,8 @@ class RunSpec:
     # none and why. None when the caller does not say: the session then has no web, and its
     # plan says nothing about it.
     web: "RunWebAccess | None" = None
+    # The run's supersede key, its job id (ADR-0046 §6): a later attempt of the same key stops
+    # a lower one, across both loops. None for a run no job owns.
+    supersede_key: str | None = None
+    # The job's attempt number; with `supersede_key`, the fence's high-water mark.
+    attempt: int = 0

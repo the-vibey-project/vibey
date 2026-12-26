@@ -24,6 +24,7 @@ from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 from vibey.infrastructure.gh.services.bitbucket_transport import BitbucketTransport
 from vibey.infrastructure.gh.services.forge_adapter_reader import ForgeAdapterReader
+from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
@@ -199,6 +200,7 @@ class ForgeSelector(ForgeSelectorInterface):
             repository=ForgeSelector._repository(cfg),
             transport=transport,
             host=host,
+            rules=ForgejoBranchRules(cfg.rulesets.forgejo),
         )
 
     @staticmethod

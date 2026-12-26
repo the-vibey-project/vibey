@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RecordingForge
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
 
@@ -90,7 +91,7 @@ def test_summary_handles_empty_and_bumped_rows():
 
 def test_cli_reports_triage_command_failures(capsys):
     with patch.object(IssueTriage, "set_bump", side_effect=RuntimeError("denied")):
-        assert Cli._issue_triage(Namespace(action="bump", issue=7)) == 1
+        assert Cli._issue_triage(Namespace(action="bump", issue=7, services=CliServices())) == 1
     assert "vibey-gh: denied" in capsys.readouterr().err
 
 
@@ -101,10 +102,13 @@ def test_cli_dispatches_triage_actions(capsys):
         patch.object(IssueTriage, "set_bump") as set_bump,
         patch.object(IssueTriage, "ensure_labels") as ensure_labels,
     ):
-        assert Cli._issue_triage(Namespace(action="sweep", issue=None)) == 0
-        assert Cli._issue_triage(Namespace(action="bump", issue=7)) == 0
-        assert Cli._issue_triage(Namespace(action="unbump", issue=7)) == 0
-        assert Cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
+        assert Cli._issue_triage(Namespace(action="sweep", issue=None, services=CliServices())) == 0
+        assert Cli._issue_triage(Namespace(action="bump", issue=7, services=CliServices())) == 0
+        assert Cli._issue_triage(Namespace(action="unbump", issue=7, services=CliServices())) == 0
+        assert (
+            Cli._issue_triage(Namespace(action="ensure-labels", issue=None, services=CliServices()))
+            == 0
+        )
     assert set_bump.call_args_list[0].args == (7, True)
     assert set_bump.call_args_list[1].args == (7, False)
     ensure_labels.assert_called_once()

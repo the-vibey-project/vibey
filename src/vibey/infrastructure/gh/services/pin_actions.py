@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import argparse
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from vibey.infrastructure.gh.models._survey import _Survey
@@ -77,9 +77,11 @@ class PinActions(PinActionsInterface):
         issues: TrackingIssueInterface | None = None,
         hold: Sequence[str] = (),
         labels: Sequence[str] = (),
+        tracker: Callable[[], TrackingIssueInterface] | None = None,
     ) -> None:
         self._reads: GitHubReadsInterface = reads or GitHubReads()
         self._issues = issues
+        self._tracker = tracker
         self._hold = frozenset(hold)
         self._labels = tuple(labels)
 
@@ -308,7 +310,7 @@ class PinActions(PinActionsInterface):
         for line in survey.lines:
             print(line)
         print(self._summary(survey, write=False))
-        issues = self._issues or TrackingIssue()
+        issues = self._issues or (self._tracker or TrackingIssue)()
         try:
             if survey.stale or survey.problems:
                 body = (

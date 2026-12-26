@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
@@ -70,10 +71,10 @@ class CorpusSupport(CorpusSupportInterface):
         return Path(os.path.relpath(path, CorpusSupport.index_path(cfg).parent)).as_posix()
 
     @staticmethod
-    def _documents(cfg: GhConfig) -> list[Path]:
+    def _documents(cfg: GhConfig, documents: Sequence[str] | None = None) -> list[Path]:
         found: list[Path] = []
         source = CorpusSupport._source(cfg)
-        for pattern in CorpusSupport.CORPUS_DOCUMENTS:
+        for pattern in documents or CorpusSupport.CORPUS_DOCUMENTS:
             name = pattern.rpartition("/")[2]
             if "*" in name:
                 found.extend(sorted(source.glob(name)))
@@ -122,17 +123,21 @@ class CorpusSupport(CorpusSupportInterface):
         return chunks
 
     @staticmethod
-    def build(cfg: GhConfig) -> CorpusIndex:
+    def build(cfg: GhConfig, documents: Sequence[str] | None = None) -> CorpusIndex:
         """The whole index: every chunk, plus one corpus hash chaining them all."""
         chunks = [
-            c for path in CorpusSupport._documents(cfg) for c in CorpusSupport._chunks_of(cfg, path)
+            c
+            for path in CorpusSupport._documents(cfg, documents)
+            for c in CorpusSupport._chunks_of(cfg, path)
         ]
         walk = hashlib.sha256()
         for c in chunks:
             walk.update(c.sha256.encode("ascii"))
         return {
             "corpus_sha256": walk.hexdigest(),
-            "documents": [CorpusSupport._relative(cfg, p) for p in CorpusSupport._documents(cfg)],
+            "documents": [
+                CorpusSupport._relative(cfg, p) for p in CorpusSupport._documents(cfg, documents)
+            ],
             "chunks": [asdict(c) for c in chunks],
         }
 

@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.outcome_table import OutcomeTable
 from vibey.infrastructure.gh.services.outcome_vocabulary import OutcomeVocabulary
@@ -344,7 +345,7 @@ def test_a_limit_below_one_is_refused():
         _reader(_Forge([], {}, {})).tabulate(0)
 
 
-def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
+def test_the_cli_prints_the_table_and_its_json(capsys):
     from vibey.cli.gh.services.cli import Cli
 
     forge = _Forge(
@@ -361,29 +362,30 @@ def test_the_cli_prints_the_table_and_its_json(monkeypatch, capsys):
                 repository, workflow=workflow, pipelines=GitHubPipelines(forge, repository)
             )
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.review_outcome_reader.ReviewOutcomeReader", _Reader
-    )
+    services = CliServices(review_outcome_reader=_Reader)
 
-    assert Cli.main(["review-outcomes", "--runs", "1", "--repo", "o/r"]) == 0
+    assert Cli.main(["review-outcomes", "--runs", "1", "--repo", "o/r"], services=services) == 0
     assert "Outcome code:" in capsys.readouterr().out
-    assert Cli.main(["review-outcomes", "--runs", "1", "--json", "--workflow", "w.yml"]) == 0
+    assert (
+        Cli.main(
+            ["review-outcomes", "--runs", "1", "--json", "--workflow", "w.yml"], services=services
+        )
+        == 0
+    )
     assert json.loads(capsys.readouterr().out)["codes"] == {"reviewed": 1}
     assert built == [("o/r", "pr-review.yml"), ("", "w.yml")]
 
 
-def test_the_cli_says_why_it_could_not_read(monkeypatch, capsys):
+def test_the_cli_says_why_it_could_not_read(capsys):
     from vibey.cli.gh.services.cli import Cli
 
     class _Broken(ReviewOutcomeReader):
         def tabulate(self, limit: int) -> OutcomeTable:
             raise RuntimeError("gh api: HTTP 401: Bad credentials")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.gh.services.review_outcome_reader.ReviewOutcomeReader", _Broken
-    )
+    services = CliServices(review_outcome_reader=_Broken)
 
-    assert Cli.main(["review-outcomes"]) == 1
+    assert Cli.main(["review-outcomes"], services=services) == 1
     assert "vibey-gh review-outcomes: gh api: HTTP 401" in capsys.readouterr().err
 
 

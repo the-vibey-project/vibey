@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -24,6 +24,6 @@ class VoiceCmdInterface(Protocol):
         ...
 
     @staticmethod
-    def speak(text: str = ...) -> None:
+    def speak(ctx: Any, text: str = ...) -> None:
         """Speak text using the system TTS (macOS say or espeak)."""
         ...

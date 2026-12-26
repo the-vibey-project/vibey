@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.fakes.gh_git import ScriptedGitRunner
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.contracts.change_request import ChangeRequest
@@ -650,49 +651,43 @@ def test_a_dry_run_decides_without_touching_anything(tmp_path):
     assert not any(argv[1] == "push" for argv, _ in git.calls)
 
 
-def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(monkeypatch, tmp_path):
+def test_a_realign_stands_even_when_reconciliation_cannot_reach_github(tmp_path):
     """The realign has already happened; a follow-up that needs credentials this context
     lacks must not report it as failed and leave the caller thinking it never converged."""
     from vibey.infrastructure.gh.services.realign import Realign
 
-    def run(args, **kwargs):
-        if args[:2] == ["git", "rev-parse"]:
+    def git(config, *args):
+        if args[0] == "rev-parse":
             return completed(out=("dev\n" if args[-1].endswith("develop") else "rel\n"))
         return completed()
-
-    monkeypatch.setattr(subprocess, "run", run)
 
     def unreachable(cfg):
         raise RuntimeError("gh repo view: no credentials in this context")
 
-    monkeypatch.setattr(Reconcile, "reconcile", staticmethod(unreachable))
-    changed, message = Realign.realign(cfg(tmp_path))
+    reconciler = StandIn.over(Reconcile, reconcile=unreachable)
+    changed, message = StandIn.over(Realign, _git=git).realign(cfg(tmp_path), reconciler=reconciler)
     assert changed, "the realign itself succeeded and must be reported as such"
     assert "realigned to main" in message
     assert "branches were not reconciled" in message
     assert "no credentials" in message
 
 
-def test_realign_reconciles_the_branches_its_rewrite_stranded(monkeypatch, tmp_path):
+def test_realign_reconciles_the_branches_its_rewrite_stranded(tmp_path):
     from vibey.infrastructure.gh.services.realign import Realign
 
     config = cfg(tmp_path)
 
     # `realign` only pushes when the two branches differ but their trees are identical.
-    def run(args, **kwargs):
-        if args[:2] == ["git", "rev-parse"]:
+    def git(config, *args):
+        if args[0] == "rev-parse":
             return completed(out=("dev\n" if args[-1].endswith("develop") else "rel\n"))
         return completed()
 
-    monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(
+    reconciler = StandIn.over(
         Reconcile,
-        "reconcile",
-        staticmethod(
-            lambda c: [{"pr": 9, "branch": "vibey-gh/issue/x", "action": Reconcile.CLOSE}]
-        ),
+        reconcile=lambda c: [{"pr": 9, "branch": "vibey-gh/issue/x", "action": Reconcile.CLOSE}],
     )
-    changed, message = Realign.realign(config)
+    changed, message = StandIn.over(Realign, _git=git).realign(config, reconciler=reconciler)
     assert changed
     assert "realigned to main" in message
     assert "9 (vibey-gh/issue/x): close" in message

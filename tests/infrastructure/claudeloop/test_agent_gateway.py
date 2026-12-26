@@ -1,19 +1,53 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Tests for infrastructure/agent/gateway.py — ClaudeAgentGateway + ClaudeCapacityProbe.
 
-Uses mocked ClaudeSDKClient to test gateway logic without a live SDK connection.
+The SDK client is an in-memory fake handed to the gateway and the probe.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from claude_agent_sdk import ResultMessage, StreamEvent
 
+from tests.fakes.claudeloop_sdk import InMemorySdkClient, InMemorySdkClientFactory
 from vibey.domain.claudeloop.services.applied_capabilities import AppliedCapabilities
 from vibey.infrastructure.claudeloop.services.claude_agent_gateway import ClaudeAgentGateway
 from vibey.infrastructure.claudeloop.services.claude_capacity_probe import ClaudeCapacityProbe
+
+
+def _result(**fields):
+    base = {
+        "subtype": "success",
+        "duration_ms": 1,
+        "duration_api_ms": 1,
+        "is_error": False,
+        "num_turns": 1,
+        "session_id": "sess",
+        "total_cost_usd": 0.0,
+        "result": "done",
+    }
+    base.update(fields)
+    return ResultMessage(**base)
+
+
+def _stream(event):
+    return StreamEvent(uuid="u1", session_id="sess", event=event)
+
+
+def _wired(*messages, **kwargs):
+    client = InMemorySdkClient(messages)
+    return _make_gateway(client_factory=InMemorySdkClientFactory(client), **kwargs), client
+
+
+_PENDING = {
+    "type": "tool.approval_needed",
+    "request_id": "req-1",
+    "tool_name": "Bash",
+    "input_summary": "{}",
+    "timeout_seconds": 30.0,
+}
 
 
 def _make_gateway(**kwargs):
@@ -100,7 +134,7 @@ class TestSetProfile:
         from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
 
         profile = ModelEffortProfile(model="claude-sonnet", effort="high")
-        gw._client = MagicMock()
+        gw._client = InMemorySdkClient()
         await gw.set_profile(profile)
         # Client should still be set (not reconnected)
         assert gw._client is not None
@@ -111,12 +145,12 @@ class TestSetProfile:
         from vibey.domain.claudeloop.models.model_effort_profile import ModelEffortProfile
 
         profile = ModelEffortProfile(model="claude-opus", effort="max")
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_profile(profile)
         assert gw._model == "claude-opus"
         assert gw._effort == "max"
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         assert gw._client is None
 
 
@@ -124,17 +158,17 @@ class TestSetPermissionMode:
     @pytest.mark.asyncio
     async def test_no_op_when_same(self) -> None:
         gw = _make_gateway(permission_mode="bypass")
-        gw._client = MagicMock()
+        gw._client = InMemorySdkClient()
         await gw.set_permission_mode("bypass")
         assert gw._client is not None
 
     @pytest.mark.asyncio
     async def test_reconnects_when_changed(self) -> None:
         gw = _make_gateway(permission_mode="bypass")
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_permission_mode("plan")
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         assert gw._client is None
 
 
@@ -142,18 +176,18 @@ class TestSetCwd:
     @pytest.mark.asyncio
     async def test_no_op_when_same(self) -> None:
         gw = _make_gateway(cwd="/tmp/test")
-        gw._client = MagicMock()
+        gw._client = InMemorySdkClient()
         await gw.set_cwd("/tmp/test")
         assert gw._client is not None
 
     @pytest.mark.asyncio
     async def test_reconnects_when_changed(self) -> None:
         gw = _make_gateway(cwd="/tmp/test")
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_cwd("/tmp/other")
         assert gw._cwd == "/tmp/other"
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         assert gw._client is None
 
 
@@ -161,7 +195,7 @@ class TestSetSessionResources:
     @pytest.mark.asyncio
     async def test_no_change(self) -> None:
         gw = _make_gateway(add_dirs=["/a"], plugins=["p1"])
-        gw._client = MagicMock()
+        gw._client = InMemorySdkClient()
         await gw.set_session_resources(add_dirs=["/a"], plugins=["p1"])
         # No reconnect if nothing changed
         assert gw._client is not None
@@ -169,56 +203,56 @@ class TestSetSessionResources:
     @pytest.mark.asyncio
     async def test_add_dirs_changed(self) -> None:
         gw = _make_gateway(add_dirs=["/a"])
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(add_dirs=["/a", "/b"])
         assert gw._add_dirs == ["/a", "/b"]
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_skills_changed(self) -> None:
         gw = _make_gateway(skills=["s1"])
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(skills=["s1", "s2"])
         assert gw._skills == ["s1", "s2"]
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_plugins_changed(self) -> None:
         gw = _make_gateway(plugins=["p1"])
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(plugins=["p1", "p2"])
         assert gw._plugins == ["p1", "p2"]
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_mcp_servers_changed(self) -> None:
         gw = _make_gateway()
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(mcp_servers={"new": {"url": "http://x"}})
         assert gw._mcp_servers == {"new": {"url": "http://x"}}
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_system_prompt_changed(self) -> None:
         gw = _make_gateway(system_prompt_append="old")
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(system_prompt_append="new")
         assert gw._system_prompt_append == "new"
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_allowed_tools_changed(self) -> None:
         gw = _make_gateway(allowed_tools=["Bash"])
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(allowed_tools=["Bash", "Read"])
         assert gw._allowed_tools == ["Bash", "Read"]
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_a_mid_run_resource_change_keeps_every_snapshot_capability(self) -> None:
@@ -242,10 +276,10 @@ class TestSetSessionResources:
             mcp_servers={"mine": {"type": "http", "url": "https://mine.invalid"}},
             add_dirs=["/mine/folder"],
         )
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.set_session_resources(plugins=[], skills=None, mcp_servers={}, add_dirs=[])
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         options = gw._options()
         assert options.plugins == [{"type": "local", "path": "/runs/r1/plugins/alpha"}]
         assert options.skills == ["alpha:review", "mine:skill"]
@@ -262,22 +296,22 @@ class TestReconnect:
     @pytest.mark.asyncio
     async def test_reconnect_with_session_id(self) -> None:
         gw = _make_gateway(session_id="s1")
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw._reconnect()
         assert gw._resume == "s1"
         assert gw._continue_conversation is False
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         assert gw._client is None
 
     @pytest.mark.asyncio
     async def test_reconnect_without_session_id(self) -> None:
         gw = _make_gateway()
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw._reconnect()
         assert gw._continue_conversation is True
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
 
     @pytest.mark.asyncio
     async def test_reconnect_no_client(self) -> None:
@@ -290,10 +324,10 @@ class TestClose:
     @pytest.mark.asyncio
     async def test_close_with_client(self) -> None:
         gw = _make_gateway()
-        mock_client = AsyncMock()
-        gw._client = mock_client
+        client = InMemorySdkClient()
+        gw._client = client
         await gw.close()
-        mock_client.disconnect.assert_awaited_once()
+        assert client.disconnects == 1
         assert gw._client is None
 
     @pytest.mark.asyncio
@@ -305,91 +339,28 @@ class TestClose:
 class TestSendTurn:
     @pytest.mark.asyncio
     async def test_send_turn_connects_and_returns_outcome(self) -> None:
-        from claude_agent_sdk import ResultMessage
+        gw, client = _wired(_result(session_id="sess-123"))
 
-        gw = _make_gateway()
-        mock_client = AsyncMock()
+        await gw.send_turn("hello")
 
-        result_msg = MagicMock(spec=ResultMessage)
-        result_msg.cost_usd = 0.01
-        result_msg.duration_ms = 1000
-        result_msg.duration_api_ms = 800
-        result_msg.is_error = False
-        result_msg.session_id = "sess-123"
-        result_msg.num_turns = 1
-        result_msg.total_cost_usd = 0.01
-        # translate.py falls back to message.result for the outcome text when
-        # no TextBlock arrived; spec= restricts attributes but does not set
-        # them, so an unset .result is a MagicMock, not a string.
-        result_msg.result = "done"
-
-        async def fake_receive():
-            yield result_msg
-
-        mock_client.receive_response = fake_receive
-        mock_client.query = AsyncMock()
-        mock_client.connect = AsyncMock()
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw.send_turn("hello")
-
-        mock_client.connect.assert_awaited_once()
-        mock_client.query.assert_awaited_once_with("hello")
+        assert client.connects == 1
+        assert client.queries == ["hello"]
         assert gw._session_id == "sess-123"
 
     @pytest.mark.asyncio
     async def test_send_turn_emits_delta_events_with_seq(self) -> None:
         """A StreamEvent whose payload carries delta_text is enriched with
-        chatter='delta' and a monotonic seq before reaching the listener.
-
-        Real SDK dataclass instances are used here (not MagicMock) because
-        ``_message_to_event`` keys off ``type(message).__name__``, and a
-        MagicMock's real type is always "MagicMock" regardless of ``spec=``
-        — so a mocked message can never satisfy the gateway's
-        ``event.get("type") == "StreamEvent"`` check.
-        """
-        from claude_agent_sdk import ResultMessage, StreamEvent
-
-        gw = _make_gateway()
-        events_received: list[dict[str, object]] = []
-        gw._on_event = lambda e: events_received.append(e)
-
-        stream_msg = StreamEvent(
-            uuid="u1",
-            session_id="sess-stream",
-            event={"type": "content_block_delta", "delta": {"text": "hi"}},
-        )
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="sess-stream",
-            total_cost_usd=0.0,
-            result="done",
+        chatter='delta' and a monotonic seq before reaching the listener."""
+        events: list[dict[str, object]] = []
+        gw, _ = _wired(
+            _stream({"type": "content_block_delta", "delta": {"text": "hi"}}),
+            _result(),
+            on_event=events.append,
         )
 
-        mock_client = AsyncMock()
+        await gw.send_turn("hello")
 
-        async def fake_receive():
-            yield stream_msg
-            yield result_msg
-
-        mock_client.receive_response = fake_receive
-        mock_client.query = AsyncMock()
-        mock_client.connect = AsyncMock()
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw.send_turn("hello")
-
-        delta_events = [e for e in events_received if e.get("chatter") == "delta"]
+        delta_events = [e for e in events if e.get("chatter") == "delta"]
         assert len(delta_events) == 1
         assert delta_events[0]["seq"] == 1
         assert delta_events[0]["delta_text"] == "hi"
@@ -399,77 +370,22 @@ class TestSendTurn:
     async def test_send_turn_forwards_non_delta_events(self) -> None:
         """Events that aren't a StreamEvent-with-delta_text still reach the
         listener, just without the delta enrichment."""
-        from claude_agent_sdk import ResultMessage
+        events: list[dict[str, object]] = []
+        gw, _ = _wired(_result(session_id="sess-plain"), on_event=events.append)
 
-        gw = _make_gateway()
-        events_received: list[dict[str, object]] = []
-        gw._on_event = lambda e: events_received.append(e)
+        await gw.send_turn("hello")
 
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="sess-plain",
-            total_cost_usd=0.0,
-            result="done",
-        )
-
-        mock_client = AsyncMock()
-
-        async def fake_receive():
-            yield result_msg
-
-        mock_client.receive_response = fake_receive
-        mock_client.query = AsyncMock()
-        mock_client.connect = AsyncMock()
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw.send_turn("hello")
-
-        assert len(events_received) == 1
-        assert events_received[0]["type"] == "ResultMessage"
-        assert events_received[0]["session_id"] == "sess-plain"
+        assert len(events) == 1
+        assert events[0]["type"] == "ResultMessage"
+        assert events[0]["session_id"] == "sess-plain"
 
     @pytest.mark.asyncio
     async def test_send_turn_keeps_prior_session_id_when_outcome_has_none(self) -> None:
         """outcome.session_id falsy -> the gateway's existing _session_id
         (e.g. from a prior turn) must not be clobbered with None."""
-        from claude_agent_sdk import ResultMessage
+        gw, _ = _wired(_result(session_id=""), session_id="preexisting")
 
-        gw = _make_gateway(session_id="preexisting")
-        gw._resume = None
-        gw._continue_conversation = False
-
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="",
-            total_cost_usd=0.0,
-            result="done",
-        )
-
-        mock_client = AsyncMock()
-
-        async def fake_receive():
-            yield result_msg
-
-        mock_client.receive_response = fake_receive
-        mock_client.query = AsyncMock()
-        mock_client.connect = AsyncMock()
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw.send_turn("hello")
+        await gw.send_turn("hello")
 
         assert gw._session_id == "preexisting"
 
@@ -478,106 +394,52 @@ class TestSendTurn:
         """A tool.approval_needed event raised by can_use_tool() while a turn
         is streaming must reach the listener before the next message is fed,
         not just at connect time."""
-        from claude_agent_sdk import ResultMessage
-
-        gw = _make_gateway()
-        events_received: list[dict[str, object]] = []
-        gw._on_event = lambda e: events_received.append(e)
-        gw._client = AsyncMock()  # already connected, so _ensure_connected does not
-        # queue this event via its own (separate) drain at connect time.
-
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="sess-mid",
-            total_cost_usd=0.0,
-            result="done",
+        events: list[dict[str, object]] = []
+        gw = _make_gateway(on_event=events.append)
+        # Already connected, so _ensure_connected's own drain cannot be what picks
+        # this up: the event is queued only once the turn is streaming.
+        gw._client = InMemorySdkClient(
+            [_result()], while_streaming=lambda: gw._approval._events.append(dict(_PENDING))
         )
-
-        async def fake_receive():
-            # Emulate can_use_tool() queuing an approval-needed event only
-            # once the turn is already streaming — _ensure_connected's own
-            # drain (called before this generator starts) must not be the
-            # one that picks this up.
-            gw._approval._events.append(
-                {
-                    "type": "tool.approval_needed",
-                    "request_id": "req-mid",
-                    "tool_name": "Bash",
-                    "input_summary": "{}",
-                    "timeout_seconds": 30.0,
-                }
-            )
-            yield result_msg
-
-        gw._client.receive_response = fake_receive
-        gw._client.query = AsyncMock()
 
         await gw.send_turn("hello")
 
-        approval_events = [e for e in events_received if e.get("type") == "tool.approval_needed"]
+        approval_events = [e for e in events if e.get("type") == "tool.approval_needed"]
         assert len(approval_events) == 1
-        assert approval_events[0]["request_id"] == "req-mid"
+        assert approval_events[0]["request_id"] == "req-1"
 
 
 class TestEnsureConnected:
     @pytest.mark.asyncio
-    async def test_drains_approval_events(self) -> None:
-        gw = _make_gateway()
-        events_received = []
-        gw._on_event = lambda e: events_received.append(e)
+    async def test_builds_and_connects_one_client(self) -> None:
+        gw, client = _wired()
         gw._approval.resolve("pre-1", allow=True)
 
-        mock_client = AsyncMock()
-        mock_client.connect = AsyncMock()
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            client = await gw._ensure_connected()
-        assert client is mock_client
+        assert await gw._ensure_connected() is client
+        assert client.connects == 1
 
     @pytest.mark.asyncio
     async def test_reuses_existing_client(self) -> None:
         gw = _make_gateway()
-        mock_client = AsyncMock()
-        gw._client = mock_client
-        result = await gw._ensure_connected()
-        assert result is mock_client
+        client = InMemorySdkClient()
+        gw._client = client
+
+        assert await gw._ensure_connected() is client
+        assert client.connects == 0
 
     @pytest.mark.asyncio
     async def test_flushes_pending_approval_needed_events_to_listener(self) -> None:
         """A tool.approval_needed event queued by can_use_tool (unlike
         resolve(), which never queues anything) must reach the listener the
         first time the gateway connects."""
-        gw = _make_gateway()
-        events_received: list[dict[str, object]] = []
-        gw._on_event = lambda e: events_received.append(e)
-        # Simulate a pending approval-needed event already queued in the gate,
-        # as can_use_tool() would leave behind.
-        gw._approval._events.append(
-            {
-                "type": "tool.approval_needed",
-                "request_id": "req-1",
-                "tool_name": "Bash",
-                "input_summary": "{}",
-                "timeout_seconds": 30.0,
-            }
-        )
+        events: list[dict[str, object]] = []
+        gw, _ = _wired(on_event=events.append)
+        gw._approval._events.append(dict(_PENDING))
 
-        mock_client = AsyncMock()
-        mock_client.connect = AsyncMock()
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw._ensure_connected()
+        await gw._ensure_connected()
 
-        assert len(events_received) == 1
-        assert events_received[0]["type"] == "tool.approval_needed"
+        assert len(events) == 1
+        assert events[0]["type"] == "tool.approval_needed"
         # Drained, not re-delivered on a later connect.
         assert gw._approval.drain_events() == []
 
@@ -587,92 +449,35 @@ class TestGatewayOnEventNonePartialBranches:
 
     @pytest.mark.asyncio
     async def test_ensure_connected_drains_without_listener(self) -> None:
-        """Approval events drained in _ensure_connected with no listener (199->198)."""
-        gw = _make_gateway()
-        assert gw._on_event is None
-        gw._approval._events.append({"type": "tool.approval_needed", "request_id": "r1"})
-        mock_client = AsyncMock()
-        mock_client.connect = AsyncMock()
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await gw._ensure_connected()
+        gw, _ = _wired()
+        gw._approval._events.append(dict(_PENDING))
+
+        await gw._ensure_connected()
+
         assert gw._approval.drain_events() == []
 
     @pytest.mark.asyncio
     async def test_send_turn_no_listener_with_delta(self) -> None:
-        """StreamEvent with delta_text but no listener → skip callback (237->239).
-        Mid-turn approval drain also skipped (247->246)."""
-        from claude_agent_sdk import ResultMessage, StreamEvent
-
+        """StreamEvent with delta_text but no listener, and a mid-turn drain."""
         gw = _make_gateway()
-        assert gw._on_event is None
-        gw._client = AsyncMock()
-
-        stream_msg = StreamEvent(
-            uuid="u1",
-            session_id="sess",
-            event={"type": "content_block_delta", "delta": {"text": "hi"}},
+        gw._client = InMemorySdkClient(
+            [_stream({"type": "content_block_delta", "delta": {"text": "hi"}}), _result()],
+            while_streaming=lambda: gw._approval._events.append(dict(_PENDING)),
         )
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="sess",
-            total_cost_usd=0.0,
-            result="done",
-        )
-
-        async def fake_receive():
-            gw._approval._events.append({"type": "tool.approval_needed", "request_id": "mid"})
-            yield stream_msg
-            yield result_msg
-
-        gw._client.receive_response = fake_receive
-        gw._client.query = AsyncMock()
 
         await gw.send_turn("hello")
+
         assert gw._delta_seq == 1
 
     @pytest.mark.asyncio
     async def test_send_turn_stream_event_no_delta_text(self) -> None:
-        """StreamEvent without delta_text falls through to outer dispatch (230->240)."""
-        from claude_agent_sdk import ResultMessage, StreamEvent
-
-        gw = _make_gateway()
-        events_received: list[dict[str, object]] = []
-        gw._on_event = lambda e: events_received.append(e)
-        gw._client = AsyncMock()
-
-        stream_msg = StreamEvent(
-            uuid="u1",
-            session_id="sess",
-            event={"type": "message_start"},
-        )
-        result_msg = ResultMessage(
-            subtype="success",
-            duration_ms=1,
-            duration_api_ms=1,
-            is_error=False,
-            num_turns=1,
-            session_id="sess",
-            total_cost_usd=0.0,
-            result="done",
-        )
-
-        async def fake_receive():
-            yield stream_msg
-            yield result_msg
-
-        gw._client.receive_response = fake_receive
-        gw._client.query = AsyncMock()
+        """StreamEvent without delta_text falls through to outer dispatch."""
+        events: list[dict[str, object]] = []
+        gw, _ = _wired(_stream({"type": "message_start"}), _result(), on_event=events.append)
 
         await gw.send_turn("hello")
-        stream_events = [e for e in events_received if e.get("type") == "StreamEvent"]
-        assert len(stream_events) >= 1
+
+        assert [e for e in events if e.get("type") == "StreamEvent"]
 
 
 class TestClaudeCapacityProbe:
@@ -688,39 +493,16 @@ class TestClaudeCapacityProbe:
 
     @pytest.mark.asyncio
     async def test_probe_connects_queries_disconnects(self) -> None:
-        from claude_agent_sdk import ResultMessage
+        client = InMemorySdkClient([_result(session_id="probe-sess")])
+        probe = ClaudeCapacityProbe(
+            cwd="/tmp/test",
+            model="claude-sonnet",
+            client_factory=InMemorySdkClientFactory(client),
+        )
 
-        probe = ClaudeCapacityProbe(cwd="/tmp/test", model="claude-sonnet")
+        await probe.probe()
 
-        result_msg = MagicMock(spec=ResultMessage)
-        result_msg.cost_usd = 0.001
-        result_msg.duration_ms = 500
-        result_msg.duration_api_ms = 400
-        result_msg.is_error = False
-        result_msg.session_id = "probe-sess"
-        result_msg.num_turns = 1
-        result_msg.total_cost_usd = 0.001
-        result_msg.result = "probe done"
-
-        mock_client = AsyncMock()
-
-        async def fake_receive():
-            yield result_msg
-
-        mock_client.receive_response = fake_receive
-        mock_client.query = AsyncMock()
-        mock_client.connect = AsyncMock()
-        mock_client.disconnect = AsyncMock()
-
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_capacity_probe.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            await probe.probe()
-
-        mock_client.connect.assert_awaited_once()
-        mock_client.query.assert_awaited_once()
-        mock_client.disconnect.assert_awaited_once()
+        assert (client.connects, len(client.queries), client.disconnects) == (1, 1, 1)
 
 
 class TestBackendRuntime:
@@ -738,24 +520,6 @@ class TestBackendRuntime:
             model_high="qwen2.5-coder:32b",
             cli_path="/opt/claude",
         ).runtime(auth_token="ollama")
-
-    @staticmethod
-    def _result(**fields):
-        from claude_agent_sdk import ResultMessage
-
-        base = {
-            "subtype": "success",
-            "duration_ms": 1,
-            "duration_api_ms": 1,
-            "is_error": False,
-            "num_turns": 1,
-            "session_id": "sess-local",
-            "total_cost_usd": 0.0008365,
-            "usage": {"input_tokens": 157, "output_tokens": 2},
-            "result": "OK",
-        }
-        base.update(fields)
-        return ResultMessage(**base)
 
     def test_default_gateway_options_are_plain_anthropic(self) -> None:
         options = _make_gateway(max_budget_usd=5.0, effort="high")._options()
@@ -782,21 +546,19 @@ class TestBackendRuntime:
         assert options.cli_path == "/opt/claude"
         assert options.model == "qwen2.5-coder:14b"
 
+    _LOCAL_RESULT = {
+        "session_id": "sess-local",
+        "total_cost_usd": 0.0008365,
+        "usage": {"input_tokens": 157, "output_tokens": 2},
+        "result": "OK",
+    }
+
     @pytest.mark.asyncio
     async def test_local_send_turn_records_zero_cost_and_keeps_tokens(self) -> None:
-        gw = _make_gateway(backend=self._local_runtime())
-        mock_client = AsyncMock()
-        result_msg = self._result()
+        gw, _ = _wired(_result(**self._LOCAL_RESULT), backend=self._local_runtime())
 
-        async def fake_receive():
-            yield result_msg
+        outcome = await gw.send_turn("hi")
 
-        mock_client.receive_response = fake_receive
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_agent_gateway.ClaudeSDKClient",
-            return_value=mock_client,
-        ):
-            outcome = await gw.send_turn("hi")
         assert outcome.cost_usd == 0.0
         assert (outcome.input_tokens, outcome.output_tokens) == (157, 2)
         assert outcome.signals.local_backend is True
@@ -804,22 +566,17 @@ class TestBackendRuntime:
 
     @pytest.mark.asyncio
     async def test_local_probe_asks_the_same_backend(self) -> None:
+        factory = InMemorySdkClientFactory(InMemorySdkClient([_result(**self._LOCAL_RESULT)]))
         probe = ClaudeCapacityProbe(
-            cwd="/tmp/test", model="qwen2.5-coder:14b", backend=self._local_runtime()
+            cwd="/tmp/test",
+            model="qwen2.5-coder:14b",
+            backend=self._local_runtime(),
+            client_factory=factory,
         )
-        mock_client = AsyncMock()
-        result_msg = self._result(session_id="probe")
 
-        async def fake_receive():
-            yield result_msg
+        outcome = await probe.probe()
 
-        mock_client.receive_response = fake_receive
-        with patch(
-            "vibey.infrastructure.claudeloop.services.claude_capacity_probe.ClaudeSDKClient",
-            return_value=mock_client,
-        ) as client_cls:
-            outcome = await probe.probe()
-        options = client_cls.call_args.kwargs["options"]
+        options = factory.options[0]
         assert options.env["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:11434"
         assert options.cli_path == "/opt/claude"
         assert outcome.cost_usd == 0.0

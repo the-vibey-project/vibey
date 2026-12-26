@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
@@ -191,7 +192,10 @@ def test_without_a_retry_the_transport_runs_each_call_once(fake_gh):
 
 def test_the_triage_command_retries_with_the_repository_policy():
     with patch.object(IssueTriage, "ensure_labels") as ensure_labels:
-        assert Cli._issue_triage(Namespace(action="ensure-labels", issue=None)) == 0
+        assert (
+            Cli._issue_triage(Namespace(action="ensure-labels", issue=None, services=CliServices()))
+            == 0
+        )
     transport = ensure_labels.call_args.args[0].transport
     assert isinstance(transport, GhTransport) and isinstance(transport.retry, GhRetry)
     assert transport.retry.policy == InfrastructureGhConfig.load_config().forge_retry

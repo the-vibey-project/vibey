@@ -7,8 +7,6 @@ import dis
 import hashlib
 import io
 import json
-import sys
-import threading
 from types import SimpleNamespace
 
 import pytest
@@ -43,7 +41,7 @@ def test_branch_validation_checks_every_python_code_object(tmp_path):
     assert "SyntaxError" in problems[0]
 
 
-def test_branch_validation_flags_a_branch_the_tracer_cannot_classify(tmp_path, monkeypatch):
+def test_branch_validation_flags_a_branch_the_tracer_cannot_classify(tmp_path):
     valid = tmp_path / "valid.py"
     valid.write_text("def choose(value):\n    return 1 if value else 0\n")
     root = compile(valid.read_text(), str(valid), "exec")
@@ -60,11 +58,12 @@ def test_branch_validation_flags_a_branch_the_tracer_cannot_classify(tmp_path, m
     synthetic = branch._replace(argval="dynamic-target")
     assert BranchTracer._unsupported_branch(synthetic)
 
-    monkeypatch.setattr(BranchTracer, "_code_objects", lambda code: [code])
-    monkeypatch.setattr(dis, "get_instructions", lambda code: [synthetic])
-    problems = BranchTracer.branch_logging_problems([valid])
+    choose = next(code for code in BranchTracer._code_objects(root) if code.co_name == "choose")
+    problems = BranchTracer.branch_logging_problems(
+        [valid], instructions=lambda code: [synthetic] if code.co_name == "choose" else []
+    )
     expected = (
-        f"{valid}:{synthetic.starts_line or root.co_firstlineno}: "
+        f"{valid}:{synthetic.starts_line or choose.co_firstlineno}: "
         f"unsupported branch opcode {synthetic.opname}"
     )
     assert problems == [expected]
@@ -160,17 +159,17 @@ def test_enable_is_opt_in_and_supports_stderr_and_file_sinks(tmp_path, monkeypat
     trace_calls = []
     thread_calls = []
     caller = SimpleNamespace(f_trace=None)
-    monkeypatch.setattr(sys, "gettrace", lambda: "previous")
-    monkeypatch.setattr(sys, "settrace", trace_calls.append)
-    monkeypatch.setattr(sys, "_getframe", lambda depth: caller)
-    monkeypatch.setattr(threading, "gettrace", lambda: "previous-thread")
-    monkeypatch.setattr(threading, "settrace", thread_calls.append)
+    interpreter = SimpleNamespace(
+        gettrace=lambda: "previous", settrace=trace_calls.append, _getframe=lambda depth: caller
+    )
+    threads = SimpleNamespace(gettrace=lambda: "previous-thread", settrace=thread_calls.append)
+    hooks = {"interpreter": interpreter, "threads": threads}
 
     monkeypatch.setenv(BranchTracer.DEBUG_ENV, "yes")
     monkeypatch.setenv(BranchTracer.TRACE_ENV, "trace-from-operator")
-    tracer = BranchTracer.enable(roots=(tmp_path,))
+    tracer = BranchTracer.enable(roots=(tmp_path,), **hooks)
     assert tracer is not None and tracer.trace_id == "trace-from-operator"
-    assert BranchTracer.enable(roots=(tmp_path,)) is tracer
+    assert BranchTracer.enable(roots=(tmp_path,), **hooks) is tracer
     assert caller.f_trace is tracer
     assert tracer._owned(str(tmp_path))
     assert not tracer._owned(str(tmp_path.parent / "elsewhere.py"))
@@ -181,12 +180,12 @@ def test_enable_is_opt_in_and_supports_stderr_and_file_sinks(tmp_path, monkeypat
 
     destination = tmp_path / "trace.jsonl"
     monkeypatch.setenv(BranchTracer.LOG_ENV, str(destination))
-    tracer = BranchTracer.enable(roots=(tmp_path,))
+    tracer = BranchTracer.enable(roots=(tmp_path,), **hooks)
     assert tracer is not None
     BranchTracer.disable()
     assert destination.read_text() == ""
 
     explicit = io.StringIO()
-    tracer = BranchTracer.enable(stream=explicit, roots=(tmp_path,))
+    tracer = BranchTracer.enable(stream=explicit, roots=(tmp_path,), **hooks)
     assert tracer is not None
     BranchTracer.disable()
