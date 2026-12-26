@@ -40,6 +40,9 @@ from vibey.application.engine.services.interfaces.logger_interface import Logger
 from vibey.application.engine.services.interfaces.project_reader_interface import (
     ProjectReaderInterface,
 )
+from vibey.application.engine.services.interfaces.project_store_interface import (
+    ProjectStoreInterface,
+)
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
@@ -151,6 +154,12 @@ from vibey.infrastructure.engine.services.engine_container_launcher import Engin
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
+)
+from vibey.infrastructure.engine.services.ledger_model_turn_recorder import (
+    LedgerModelTurnRecorder,
+)
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
@@ -324,6 +333,25 @@ class Main(MainInterface):
                 priority=resources.queue_priority if priority else None,
             )
             return str(job_id)
+
+    @staticmethod
+    def _sovereign_turns(
+        *,
+        ledger: PostgresLedgerRepositoryInterface,
+        projects: ProjectStoreInterface,
+        project_id: UUID,
+    ) -> ModelTurnRecorderInterface:
+        """What every local-model client built here ledgers its turns through (7.c).
+
+        Shared by `work` and `worker`, so neither can build a client that leaves its
+        turns unrecorded. The engine is named by the sovereign provider itself.
+        """
+        return LedgerModelTurnRecorder(
+            ledger=ledger,
+            projects=projects,
+            project_id=project_id,
+            engine_id=GptossloopDesignProvider.engine_id,
+        )
 
     @staticmethod
     def _build_spend_recorder(
@@ -952,7 +980,15 @@ kept under this name for the same reason as `_database_security_section`."""
                 # decomposer to choose -- `worker` does.
                 design_provider = GptossloopDesignProvider.from_environment(
                     os.environ,
-                    chat=OllamaChatClient.from_environment(os.environ, model=ollama_model),
+                    chat=OllamaChatClient.from_environment(
+                        os.environ,
+                        model=ollama_model,
+                        turns=Main._sovereign_turns(
+                            ledger=resources.ledger,
+                            projects=resources.projects,
+                            project_id=project.project_id,
+                        ),
+                    ),
                 )
             else:
                 raise UnknownProvider(Main._UNKNOWN_PROVIDER)
@@ -2967,7 +3003,15 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             GptossloopWorkPlanProducer,
                         )
 
-                        chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+                        chat = OllamaChatClient.from_environment(
+                            os.environ,
+                            model=ollama_model,
+                            turns=Main._sovereign_turns(
+                                ledger=resources.ledger,
+                                projects=resources.projects,
+                                project_id=project.project_id,
+                            ),
+                        )
                         design_provider = GptossloopDesignProvider.from_environment(
                             os.environ, chat=chat
                         )

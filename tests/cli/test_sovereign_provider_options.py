@@ -156,6 +156,19 @@ def _quiet_worker() -> Iterator[None]:
         yield
 
 
+async def _turns(project_id: UUID) -> list[tuple[str, str]]:
+    """The project's ledgered turns, as (kind, engine), oldest first (#634)."""
+    rows = await _rows(
+        "SELECT kind, engine_id FROM event WHERE project_id = $1 "
+        "AND kind IN ('TurnRequested', 'TurnCompleted') ORDER BY seq",
+        project_id,
+    )
+    return [(row["kind"], row["engine_id"]) for row in rows]
+
+
+_ONE_TURN = [("TurnRequested", "gptossloop"), ("TurnCompleted", "gptossloop")]
+
+
 def _spec() -> DesignSpec:
     return DesignSpec(
         objective="a greeter",
@@ -234,6 +247,7 @@ def test_the_worker_decomposes_on_the_local_model(tmp_path: Path) -> None:
     assert request["path"] == "/api/chat"
     assert request["model"] == "sovereign:test"
     assert request["format"] == "json"
+    assert asyncio.run(_turns(project_id)) == _ONE_TURN
 
     rows = asyncio.run(
         _rows(
@@ -433,6 +447,7 @@ def test_work_passes_the_chosen_model_to_the_design_provider(tmp_path: Path) -> 
 
     assert res.exit_code == 0, res.output
     assert [request["model"] for request in ollama.requests] == ["picked:1"]
+    assert asyncio.run(_turns(project_id)) == _ONE_TURN
 
 
 def test_both_commands_document_the_model_option() -> None:

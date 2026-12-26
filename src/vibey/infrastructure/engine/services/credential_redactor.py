@@ -36,10 +36,17 @@ class CredentialRedactor(CredentialRedactorInterface):
         re.IGNORECASE,
     )
 
+    #: The two names a turn's token counts travel under (`TurnCompleted`). Each
+    #: contains "token", and each is a count: a whole number under exactly one of
+    #: these names is kept, anything else under them is redacted as before.
+    _COUNT_KEY_NAMES: Final[frozenset[str]] = frozenset({"input_tokens", "output_tokens"})
+
     _TEXT_REDACTOR: Final[SecretTextRedactorInterface] = SecretTextRedactor()
 
     @staticmethod
     def _redact_value(key: str | None, value: object) -> object:
+        if key in CredentialRedactor._COUNT_KEY_NAMES and type(value) is int:
+            return value
         if key is not None and CredentialRedactor._SENSITIVE_KEY_NAMES.search(key):
             return CredentialShapes.REDACTED
         if isinstance(value, str):
