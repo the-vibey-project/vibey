@@ -82,18 +82,18 @@ WHERE r.rolname = current_user
 
     @staticmethod
     async def apply_migrations(
-        conn: OwnedConnection,
+        dsn: str,
         migrations: tuple[Migration, ...],
         *,
         check_only: bool = False,
     ) -> tuple[str, ...]:
-        """`PostgresMigrator().apply` with the default wait.
+        """`PostgresMigrator().apply_url` with the default wait.
 
         A module-level function because it is this module's public façade (the
-        exception ADR-0016 names): the test harness migrates its template database
+        exception ADR-0016 names): the test harness migrates its databases by URL
         through it, as do the contract and repository fixtures, and it predates the
         class. New callers that need a configured wait take a `PostgresMigrator`.
         """
         from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 
-        return await PostgresMigrator().apply(conn, migrations, check_only=check_only)
+        return await PostgresMigrator().apply_url(dsn, migrations, check_only=check_only)

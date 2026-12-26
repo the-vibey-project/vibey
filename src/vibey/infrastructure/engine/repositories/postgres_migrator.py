@@ -6,7 +6,12 @@ from collections.abc import Mapping
 from typing import Final
 
 import asyncpg
+from sqlalchemy.pool import NullPool
 
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
+from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
+    AsyncEngineFactoryInterface,
+)
 from vibey.infrastructure.engine.models.migration import Migration
 from vibey.infrastructure.engine.models.migration_checksum_error import MigrationChecksumError
 from vibey.infrastructure.engine.models.migration_inside_transaction import (
@@ -55,7 +60,12 @@ class PostgresMigrator(PostgresMigratorInterface):
     MAX_LOCK_TIMEOUT_MS: Final = 2_147_483_647
     """Postgres's own ceiling on lock_timeout (INT_MAX milliseconds)."""
 
-    def __init__(self, *, lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS) -> None:
+    def __init__(
+        self,
+        *,
+        lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+        engines: AsyncEngineFactoryInterface | None = None,
+    ) -> None:
         """`lock_timeout_seconds` bounds the wait for another process's
         migration; 0 waits indefinitely, which is Postgres's own meaning for
         lock_timeout = 0."""
@@ -69,6 +79,7 @@ class PostgresMigrator(PostgresMigratorInterface):
             and math.ceil(lock_timeout_seconds * 1000) <= self.MAX_LOCK_TIMEOUT_MS
         ):
             raise InvalidMigrationLockTimeout(repr(lock_timeout_seconds))
+        self._engines = AsyncEngineFactory() if engines is None else engines
         self._lock_timeout_seconds = lock_timeout_seconds
         # Rounded up: a positive wait must never collapse to 0ms, which Postgres
         # reads as "wait forever" -- the opposite of what was asked for.
@@ -97,6 +108,19 @@ class PostgresMigrator(PostgresMigratorInterface):
     @property
     def lock_timeout_seconds(self) -> float:
         return self._lock_timeout_seconds
+
+    async def apply_url(
+        self, dsn: str, migrations: tuple[Migration, ...], *, check_only: bool = False
+    ) -> tuple[str, ...]:
+        """`apply` on a connection opened for this one run and closed after it."""
+        engine = self._engines.create(dsn, poolclass=NullPool)
+        try:
+            async with engine.connect() as conn:
+                # The driver's own connection, until `apply` takes an AsyncConnection (#604).
+                raw = await conn.get_raw_connection()
+                return await self.apply(raw.driver_connection, migrations, check_only=check_only)
+        finally:
+            await engine.dispose()
 
     async def apply(
         self,

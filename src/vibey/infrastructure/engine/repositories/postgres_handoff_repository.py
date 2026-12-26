@@ -10,13 +10,21 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import insert, select
 
 from vibey.domain.engine.contracts.handoff_envelope import HandoffEnvelope
 from vibey.domain.engine.models.gate_result import GateResult
+from vibey.infrastructure.engine.repositories.handoff_row_mapper import HandoffRowMapper
+from vibey.infrastructure.engine.repositories.interfaces.handoff_row_mapper_interface import (
+    HandoffRowMapperInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_handoff_repository_interface import (
     PostgresHandoffRepositoryInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 
 class PostgresHandoffRepository(PostgresHandoffRepositoryInterface):
@@ -44,82 +52,63 @@ class PostgresHandoffRepository(PostgresHandoffRepositoryInterface):
             sort_keys=True,
         )
 
-    def __init__(self, pool: asyncpg.Pool) -> None:
-        self._pool = pool
+    def __init__(
+        self, orm: PostgresOrmInterface, *, rows: HandoffRowMapperInterface | None = None
+    ) -> None:
+        self._orm = orm
+        self._rows = HandoffRowMapper() if rows is None else rows
+        self._handoffs = OrmTables().table("handoff")
 
     async def record(self, envelope: HandoffEnvelope) -> UUID:
-        async with self._pool.acquire() as conn:
-            handoff_id = await conn.fetchval(
-                """
-                INSERT INTO handoff (
-                    handoff_id, project_id, cycle, phase, job_id, from_engine,
-                    to_engine, reason, from_seq, to_seq, range_digest, envelope,
-                    gate_mode, gate_attempts, gate_violations, accepted
-                ) VALUES (
-                    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-                    $13, $14, $15::jsonb, $16
-                )
-                RETURNING handoff_id
-                """,
-                envelope.handoff_id,
-                envelope.project_id,
-                envelope.cycle,
-                envelope.phase.value,
-                None,  # job_id: linked separately by the caller if applicable
-                envelope.from_engine.value if envelope.from_engine is not None else None,
-                envelope.to_engine.value,
-                envelope.reason.value,
-                envelope.ledger_ref.from_seq,
-                envelope.ledger_ref.to_seq,
-                envelope.ledger_ref.digest,
-                PostgresHandoffRepository.envelope_to_json(envelope),
-                envelope.gate.mode.value,
-                envelope.gate.attempts,
-                PostgresHandoffRepository.violations_to_json(envelope.gate),
-                envelope.gate.ok,
+        handoffs = self._handoffs
+        statement = (
+            insert(handoffs)
+            .values(
+                handoff_id=envelope.handoff_id,
+                project_id=envelope.project_id,
+                cycle=envelope.cycle,
+                phase=envelope.phase.value,
+                job_id=None,  # linked separately by the caller if applicable
+                from_engine=(
+                    envelope.from_engine.value if envelope.from_engine is not None else None
+                ),
+                to_engine=envelope.to_engine.value,
+                reason=envelope.reason.value,
+                from_seq=envelope.ledger_ref.from_seq,
+                to_seq=envelope.ledger_ref.to_seq,
+                range_digest=envelope.ledger_ref.digest,
+                # Through the text form, which carries the serialization rules for
+                # UUIDs, datetimes and enums; the column takes the plain value.
+                envelope=json.loads(self.envelope_to_json(envelope)),
+                gate_mode=envelope.gate.mode.value,
+                gate_attempts=envelope.gate.attempts,
+                gate_violations=json.loads(self.violations_to_json(envelope.gate)),
+                accepted=envelope.gate.ok,
             )
-            return UUID(str(handoff_id))
+            .returning(handoffs.c["handoff_id"])
+        )
+        async with self._orm.transaction() as conn:
+            return UUID(str((await conn.execute(statement)).scalar_one()))
 
     async def get(self, handoff_id: UUID) -> Mapping[str, object] | None:
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM handoff WHERE handoff_id = $1", handoff_id)
-            if row is None:
-                return None
-            return PostgresHandoffRepository._row_to_dict(row)
+        statement = select(self._handoffs).where(self._handoffs.c["handoff_id"] == handoff_id)
+        async with self._orm.connect() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+        return None if row is None else self._rows.read(dict(row))
 
     async def list_for_pair(
         self, project_id: UUID, *, from_engine: str | None, to_engine: str
     ) -> tuple[Mapping[str, object], ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT * FROM handoff
-                WHERE project_id = $1 AND to_engine = $2
-                  AND from_engine IS NOT DISTINCT FROM $3
-                ORDER BY created_at
-                """,
-                project_id,
-                to_engine,
-                from_engine,
+        handoffs = self._handoffs
+        statement = (
+            select(handoffs)
+            .where(
+                handoffs.c["project_id"] == project_id,
+                handoffs.c["to_engine"] == to_engine,
+                handoffs.c["from_engine"].is_not_distinct_from(from_engine),
             )
-            return tuple(PostgresHandoffRepository._row_to_dict(r) for r in rows)
-
-    @staticmethod
-    def _row_to_dict(row: asyncpg.Record) -> dict[str, object]:
-        return {
-            "handoff_id": row["handoff_id"],
-            "project_id": row["project_id"],
-            "cycle": row["cycle"],
-            "phase": row["phase"],
-            "from_engine": row["from_engine"],
-            "to_engine": row["to_engine"],
-            "reason": row["reason"],
-            "from_seq": row["from_seq"],
-            "to_seq": row["to_seq"],
-            "range_digest": row["range_digest"],
-            "envelope": json.loads(row["envelope"]),
-            "gate_mode": row["gate_mode"],
-            "gate_attempts": row["gate_attempts"],
-            "gate_violations": json.loads(row["gate_violations"]),
-            "accepted": row["accepted"],
-        }
+            .order_by(handoffs.c["created_at"])
+        )
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
+        return tuple(self._rows.read(dict(row)) for row in rows)

@@ -25,6 +25,12 @@ class MigratorInterface(Protocol):
     `build_app()` runs this on every start, and replicas start together.
     """
 
+    async def apply_url(
+        self, dsn: str, migrations: tuple[Migration, ...], *, check_only: bool = ...
+    ) -> tuple[str, ...]:
+        """`apply` on a connection opened from `dsn` for this one run."""
+        ...
+
     async def apply(
         self, conn: Any, migrations: tuple[Migration, ...], *, check_only: bool = ...
     ) -> tuple[str, ...]:
