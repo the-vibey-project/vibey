@@ -37,8 +37,12 @@ from pathlib import Path
 from vibey.infrastructure.gh.models.changelog_finding import ChangelogFinding
 from vibey.infrastructure.gh.models.fragment import Fragment
 from vibey.infrastructure.gh.models.gh_config import GhConfig
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.changelog_interface import ChangelogInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.protected_paths_guard import ProtectedPathsGuard
 
 
@@ -64,11 +68,11 @@ class Changelog(ChangelogInterface):
         *,
         config: Callable[[], GhConfig] = InfrastructureGhConfig.load_config,
         git: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
-        gh: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+        forge: ForgeAdapterInterface | None = None,
     ) -> None:
         self._config = config
         self._git = git
-        self._gh = gh
+        self._forge = forge
 
     # ------------------------------------------------------------------ fragments
 
@@ -331,26 +335,17 @@ class Changelog(ChangelogInterface):
         settings = cfg.changelog
         if not settings.enabled or not settings.skip_label:
             return False
-        # `--force` makes it idempotent: an existing label is brought to this colour and
+        # Updating an existing label makes it idempotent: it is brought to this colour and
         # description rather than refused, so every run converges on the same label.
-        run = self._gh(
-            [
-                "gh",
-                "label",
-                "create",
-                settings.skip_label,
-                "--color",
-                Changelog.SKIP_LABEL_COLOUR,
-                "--description",
-                Changelog.SKIP_LABEL_DESCRIPTION,
-                "--force",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
+        forge = self._forge or ForgeSelector().automation(cfg)
+        done, problem = forge.create_label(
+            settings.skip_label,
+            colour=Changelog.SKIP_LABEL_COLOUR,
+            description=Changelog.SKIP_LABEL_DESCRIPTION,
+            update_existing=True,
         )
-        if run.returncode:
-            raise RuntimeError(run.stderr.strip() or "gh label create failed")
+        if not done:
+            raise RuntimeError(problem)
         return True
 
     # ------------------------------------------------------------------ the command

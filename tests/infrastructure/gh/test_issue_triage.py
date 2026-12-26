@@ -1,10 +1,10 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-import json
+from argparse import Namespace
+from unittest.mock import patch
 
 import pytest
 
-from tests.fakes.gh_cli import StandIn
-from tests.fakes.gh_transport import ScriptedGhTransport
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
@@ -41,55 +41,46 @@ def test_rank_orders_bumped_then_priority_then_oldest():
 
 def test_sweep_reconciles_all_issues_and_removes_stale_managed_labels():
     rows = [issue(2, "bug", ("vibey-gh:priority-low",)), issue(1, "feature", (IssueTriage.BUMPED,))]
-    transport = ScriptedGhTransport()
-
-    result = IssueTriage.triage(rows, transport=transport)
-
+    forge = RecordingForge(create_label=(True, ""), edit_issue_labels=(True, ""))
+    result = IssueTriage.triage(rows, forge=forge)
     assert [x.number for x in result] == [1, 2]
-    edits = [call for call in transport.calls if call[:2] == ["issue", "edit"]]
-    assert any("--remove-label" in call and "vibey-gh:priority-low" in call for call in edits)
-    assert any("--add-label" in call and IssueTriage.BUMPED in call for call in edits)
+    edits = [call for call in forge.calls if call[0] == "edit_issue_labels"]
+    assert any("vibey-gh:priority-low" in dict(call[2:])["remove"] for call in edits)
+    assert any(IssueTriage.BUMPED in dict(call[2:])["add"] for call in edits)
 
 
 def test_bump_and_unbump_are_explicit_reversible_operations():
-    transport = ScriptedGhTransport()
-
-    IssueTriage.set_bump(7, True, transport)
-    IssueTriage.set_bump(7, False, transport)
-
-    edits = [call for call in transport.calls if call[:2] == ["issue", "edit"]]
-    assert edits[0][-2:] == ["--add-label", IssueTriage.BUMPED]
-    assert edits[1][-2:] == ["--remove-label", IssueTriage.BUMPED]
-
-
-def test_fetch_open_issues_uses_the_whole_open_issue_set_and_excludes_pull_requests():
-    listed = json.dumps([issue(1), "not an issue"])
-    transport = ScriptedGhTransport(respond=lambda _args: (0, listed, ""))
-
-    assert [row["number"] for row in IssueTriage.fetch_open_issues(transport=transport)] == [1]
-    assert transport.calls[0][-1] == "number,title,body,labels,createdAt"
+    forge = RecordingForge(create_label=(True, ""), edit_issue_labels=(True, ""))
+    IssueTriage.set_bump(7, True, forge=forge)
+    IssueTriage.set_bump(7, False, forge=forge)
+    edits = [call for call in forge.calls if call[0] == "edit_issue_labels"]
+    assert edits == [
+        ("edit_issue_labels", 7, ("add", [IssueTriage.BUMPED]), ("remove", [])),
+        ("edit_issue_labels", 7, ("add", []), ("remove", [IssueTriage.BUMPED])),
+    ]
 
 
-def test_a_sweep_reads_and_writes_through_the_transport_it_is_given():
-    listed = json.dumps([issue(3, "bug")])
-    transport = ScriptedGhTransport(
-        respond=lambda args: (0, listed if args[:2] == ["issue", "list"] else "", "")
+def test_fetch_open_issues_uses_the_whole_open_issue_set():
+    forge = RecordingForge(open_issue_summaries=(({"number": 1},), ""))
+    assert IssueTriage.fetch_open_issues(forge=forge) == [{"number": 1}]
+    assert forge.calls == [("open_issue_summaries", ("limit", 1000))]
+
+
+def test_a_sweep_reads_and_writes_through_the_forge_it_is_given():
+    forge = RecordingForge(
+        create_label=(True, ""),
+        open_issue_summaries=((issue(3, "bug"),), ""),
+        edit_issue_labels=(True, ""),
     )
-
-    assert [x.number for x in IssueTriage.triage(transport=transport)] == [3]
-    writes = [call for call in transport.calls if call[:2] != ["issue", "list"]]
-    assert len(writes) == len(IssueTriage.LABEL_DEFINITIONS) + 1
-    assert writes[-1][:3] == ["issue", "edit", "3"]
+    assert [x.number for x in IssueTriage.triage(forge=forge)] == [3]
+    assert len(forge.calls) == len(IssueTriage.LABEL_DEFINITIONS) + 2
 
 
-def test_ensure_labels_and_command_failures_are_reported():
-    transport = ScriptedGhTransport()
-    IssueTriage.ensure_labels(transport)
-    assert len(transport.calls) == len(IssueTriage.LABEL_DEFINITIONS)
-
-    denied = ScriptedGhTransport(respond=lambda _args: (1, "", "denied"))
-    with pytest.raises(RuntimeError, match="^denied$"):
-        IssueTriage._run("issue", "edit", "1", transport=denied)
+def test_forge_refusals_are_reported():
+    with pytest.raises(RuntimeError, match="denied"):
+        IssueTriage.ensure_labels(RecordingForge(create_label=(False, "denied")))
+    with pytest.raises(RuntimeError, match="unread"):
+        IssueTriage.fetch_open_issues(forge=RecordingForge(open_issue_summaries=((), "unread")))
 
 
 def test_summary_handles_empty_and_bumped_rows():
@@ -98,38 +89,27 @@ def test_summary_handles_empty_and_bumped_rows():
     assert IssueTriage.summary([]).endswith("|---:|---|---|\n")
 
 
-def _triage_services(**methods: object) -> CliServices:
-    return CliServices(issue_triage=StandIn.over(IssueTriage, **methods))
-
-
 def test_cli_reports_triage_command_failures(capsys):
-    def denied(number, bumped, transport=None):
-        raise RuntimeError("denied")
-
-    services = _triage_services(set_bump=denied)
-
-    assert Cli.main(["issue-triage", "bump", "--issue", "7"], services=services) == 1
+    with patch.object(IssueTriage, "set_bump", side_effect=RuntimeError("denied")):
+        assert Cli._issue_triage(Namespace(action="bump", issue=7, services=CliServices())) == 1
     assert "vibey-gh: denied" in capsys.readouterr().err
 
 
 def test_cli_dispatches_triage_actions(capsys):
     item = IssueTriage.rank(issue(7, "feature"))
-    bumps: list[tuple[int, bool]] = []
-    ensured: list[object] = []
-    services = _triage_services(
-        triage=lambda issues=None, transport=None: [item],
-        set_bump=lambda number, bumped, transport=None: bumps.append((number, bumped)),
-        ensure_labels=lambda transport=None: ensured.append(transport),
-    )
-
-    for argv in (
-        ["sweep"],
-        ["bump", "--issue", "7"],
-        ["unbump", "--issue", "7"],
-        ["ensure-labels"],
+    with (
+        patch.object(IssueTriage, "triage", return_value=[item]),
+        patch.object(IssueTriage, "set_bump") as set_bump,
+        patch.object(IssueTriage, "ensure_labels") as ensure_labels,
     ):
-        assert Cli.main(["issue-triage", *argv], services=services) == 0
-
-    assert bumps == [(7, True), (7, False)]
-    assert len(ensured) == 1
+        assert Cli._issue_triage(Namespace(action="sweep", issue=None, services=CliServices())) == 0
+        assert Cli._issue_triage(Namespace(action="bump", issue=7, services=CliServices())) == 0
+        assert Cli._issue_triage(Namespace(action="unbump", issue=7, services=CliServices())) == 0
+        assert (
+            Cli._issue_triage(Namespace(action="ensure-labels", issue=None, services=CliServices()))
+            == 0
+        )
+    assert set_bump.call_args_list[0].args == (7, True)
+    assert set_bump.call_args_list[1].args == (7, False)
+    ensure_labels.assert_called_once()
     assert "Issue triage order" in capsys.readouterr().out

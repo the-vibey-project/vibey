@@ -15,6 +15,7 @@ from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
     ProfileDriftInterface,
@@ -87,7 +88,9 @@ def served(config: GhConfig, **repo_changes: Any) -> dict[str, tuple[int, str, s
 
 
 def drift(config: GhConfig, answers: dict[str, tuple[int, str, str]]):
-    return ProfileDrift(transport=FakeTransport(answers), repository=lambda: REPO).survey(config)
+    return ProfileDrift(reads=GitHubReads(FakeTransport(answers)), repository=lambda: REPO).survey(
+        config
+    )
 
 
 # ------------------------------------------------------------------------------ compare
@@ -243,12 +246,14 @@ def test_a_missing_gh_is_a_waiver_not_a_pass(tmp_path):
         def run(self, args, **_):
             raise FileNotFoundError(2, "gh")
 
-    result = ProfileDrift(transport=NoGh({}), repository=lambda: REPO).survey(cfg(tmp_path))
+    result = ProfileDrift(reads=GitHubReads(NoGh({})), repository=lambda: REPO).survey(
+        cfg(tmp_path)
+    )
     assert result == ((), ("the GitHub CLI (`gh`) is not installed",))
 
 
 def test_another_forge_is_a_loud_waiver_not_a_pass(tmp_path):
-    result = ProfileDrift(transport=FakeTransport({}), repository=lambda: REPO).survey(
+    result = ProfileDrift(reads=GitHubReads(FakeTransport({})), repository=lambda: REPO).survey(
         cfg(tmp_path, kind="forgejo")
     )
     assert result == ((), ("repository settings are read from GitHub only (forge forgejo)",))
@@ -258,7 +263,9 @@ def test_an_unidentifiable_repository_is_a_waiver(tmp_path):
     def nowhere() -> str:
         raise RuntimeError("no repository here")
 
-    result = ProfileDrift(transport=FakeTransport({}), repository=nowhere).survey(cfg(tmp_path))
+    result = ProfileDrift(reads=GitHubReads(FakeTransport({})), repository=nowhere).survey(
+        cfg(tmp_path)
+    )
     assert result == ((), ("the repository could not be identified: no repository here",))
 
 

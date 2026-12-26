@@ -4,6 +4,8 @@ from __future__ import annotations
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from operator import methodcaller
 from typing import Any
 
 from vibey.infrastructure.gh.models.commit_range import CommitRange
@@ -11,15 +13,17 @@ from vibey.infrastructure.gh.models.commit_record import CommitRecord
 from vibey.infrastructure.gh.models.position import Position
 from vibey.infrastructure.gh.services.announce import Announce
 from vibey.infrastructure.gh.services.announce_request import AnnounceRequest
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
-from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+    GitHubPipelinesInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.release_history_interface import (
     ReleaseHistoryInterface,
 )
 
 
 class ReleaseHistory(ReleaseHistoryInterface):
-    """Implements `ReleaseHistoryInterface` over the GitHub REST API through `gh api`.
+    """Implements `ReleaseHistoryInterface` over the GitHub adapter's pipeline verbs.
 
     A position is either KNOWN, or not known for one of two reasons, and they are kept apart
     because they call for opposite things (10.g). A source that could not be READ (the API
@@ -35,18 +39,29 @@ class ReleaseHistory(ReleaseHistoryInterface):
         repository: str,
         run_id: str,
         *,
-        transport: GhTransportInterface | None = None,
+        pipelines: GitHubPipelinesInterface | None = None,
         pages: int = 10,
         candidates: int = 20,
     ) -> None:
         self._repository = repository
         self._run_id = run_id
-        self._transport = transport or GhTransport()
+        self._injected = pipelines
         self._pages = min(pages, Announce.API_RUN_WINDOW // 100)
         self._candidates = candidates
 
-    def _api(self, path: str) -> tuple[Any, str]:
-        return self._transport.survey(["api", f"repos/{self._repository}/{path}"])
+    @property
+    def _pipelines(self) -> GitHubPipelinesInterface:
+        return self._injected or ForgeSelector().pipelines(repository=self._repository)
+
+    def _ask(
+        self, question: Callable[[GitHubPipelinesInterface], tuple[Any, str]]
+    ) -> tuple[Any, str]:
+        """An answer or a problem; a declared forge with no such history is a problem too."""
+        try:
+            pipelines = self._pipelines
+        except ValueError as error:
+            return None, str(error)
+        return question(pipelines)
 
     @staticmethod
     def _unread(reason: str) -> Position:
@@ -55,7 +70,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
     def previous_position(self, branch: str, head: str) -> Position:
         if not self._run_id.isdigit():
             return self._unread("this run's id is unknown, so its workflow cannot be asked")
-        run, problem = self._api(f"actions/runs/{self._run_id}")
+        run, problem = self._ask(lambda forge: forge.run(self._run_id))
         workflow = run.get("workflow_id") if isinstance(run, dict) else None
         if problem or not isinstance(workflow, int):
             return self._unread(
@@ -63,8 +78,8 @@ class ReleaseHistory(ReleaseHistoryInterface):
             )
         unaccepted = 0
         for page in range(1, self._pages + 1):
-            data, problem = self._api(
-                f"actions/workflows/{workflow}/runs?status=success&per_page=100&page={page}"
+            data, problem = self._ask(
+                methodcaller("workflow_runs", workflow, page=page, status="success")
             )
             runs = data.get("workflow_runs") if isinstance(data, dict) else None
             if problem or not isinstance(runs, list):
@@ -101,7 +116,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
 
     def _announced(self, run_id: object) -> tuple[bool, str]:
         """Whether run `run_id`'s announcement was accepted, or why that cannot be read."""
-        data, problem = self._api(f"actions/runs/{run_id}/jobs?per_page=100")
+        data, problem = self._ask(lambda forge: forge.run_jobs_page(run_id))
         jobs = data.get("jobs") if isinstance(data, dict) else None
         if problem or not isinstance(jobs, list):
             return False, (
@@ -118,7 +133,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         """A run title's reference as a commit: a commit already, or a release run's."""
         if len(ref) == 40 and not ref.isdigit():
             return Position(ref)
-        run, problem = self._api(f"actions/runs/{ref}")
+        run, problem = self._ask(lambda forge: forge.run(ref))
         sha = run.get("head_sha") if isinstance(run, dict) else None
         if problem or not isinstance(sha, str) or not Announce._SHA.fullmatch(sha):
             return self._unread(f"release run {ref} names no commit ({problem or 'no head_sha'})")
@@ -132,7 +147,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         status, total, html_url = "", 0, ""
         commits: list[CommitRecord] = []
         for page in range(1, self._pages + 1):
-            data, problem = self._api(f"compare/{spec}?per_page=100&page={page}")
+            data, problem = self._ask(methodcaller("compare", spec, page=page))
             if problem or not isinstance(data, dict):
                 return None, f"the compare API did not answer for {base}...{head} ({problem})"
             if page == 1:
@@ -151,7 +166,7 @@ class ReleaseHistory(ReleaseHistoryInterface):
         return CommitRange(status, total, tuple(commits), html_url), ""
 
     def commit(self, sha: str) -> tuple[CommitRecord | None, str]:
-        data, problem = self._api(f"commits/{sha}")
+        data, problem = self._ask(lambda forge: forge.commit(sha))
         if problem or not isinstance(data, dict):
             return None, f"the commits API did not answer for {sha[:12]} ({problem})"
         return CommitRecord(sha, str((data.get("commit") or {}).get("message", ""))), ""

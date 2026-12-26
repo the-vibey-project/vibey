@@ -18,6 +18,8 @@ class PlatformConfigInterface(Protocol):
 
     token_env: str
 
+    declared: bool
+
     hosted_origin_hosts: tuple[str, ...]
 
     @staticmethod

@@ -9,15 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from tests.fakes.gh_cli import StandIn
-from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge
-from vibey.cli.gh.contracts.cli_services import CliServices
+from tests.infrastructure.gh.test_tracking_issue import REPO, FakeForge, github
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.branch_health_config import BranchHealthConfig
 from vibey.infrastructure.gh.models.branch_health_verdict import BranchHealthVerdict
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
 from vibey.infrastructure.gh.services.branch_health import BranchHealth
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.branch_health_interface import (
     BranchHealthInterface,
@@ -67,7 +66,11 @@ def forge_with(
 
 def health(tmp_path: Path, forge: FakeForge, **changes) -> BranchHealth:
     cfg = config(tmp_path, **changes)
-    return BranchHealth(config=lambda: cfg, transport=forge, repository=lambda: REPO)
+    return BranchHealth(
+        config=lambda: cfg,
+        pipelines=GitHubPipelines(forge, REPO),
+        tracker=TrackingIssue(forge=github(forge)),
+    )
 
 
 def job(name: str, conclusion: str) -> dict:
@@ -129,7 +132,7 @@ def test_a_run_that_could_not_start_is_red_too(tmp_path):
 
 def test_a_green_tip_closes_the_open_issue(tmp_path):
     forge = forge_with([job("gates", "success")], conclusion="success")
-    TrackingIssue(transport=forge, repository=lambda: REPO).raise_issue(
+    TrackingIssue(forge=github(forge)).raise_issue(
         "red-branch:develop", "develop is red: gates", "b"
     )
     verdict = health(tmp_path, forge).report(RUN)
@@ -194,28 +197,26 @@ def test_a_job_listing_the_forge_refused_raises(tmp_path):
 # ---------------------------------------------------------------------------- command
 
 
-def test_the_cli_reports_the_verdict(capsys, tmp_path):
+def test_the_cli_reports_the_verdict(monkeypatch, capsys, tmp_path):
     verdicts = iter(
         [
             BranchHealthVerdict("red", "develop is red: gates", 3),
             BranchHealthVerdict("unknown", "x"),
         ]
     )
-    services = CliServices(
-        branch_health=StandIn.over(BranchHealth, report=lambda run_id: next(verdicts))
-    )
-    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 0
+    monkeypatch.setattr(BranchHealth, "report", lambda self, run_id: next(verdicts))
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
     assert "red — develop is red: gates (#3)" in capsys.readouterr().out
-    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 0
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 0
     assert capsys.readouterr().out.strip() == "vibey-gh: unknown — x"
 
 
-def test_the_cli_fails_when_the_forge_cannot_be_read(capsys):
-    def refused(run_id):
+def test_the_cli_fails_when_the_forge_cannot_be_read(monkeypatch, capsys):
+    def refused(self, run_id):
         raise RuntimeError("gh api: HTTP 404")
 
-    services = CliServices(branch_health=StandIn.over(BranchHealth, report=refused))
-    assert Cli.main(["branch-health", "--run-id", "7"], services=services) == 1
+    monkeypatch.setattr(BranchHealth, "report", refused)
+    assert Cli.main(["branch-health", "--run-id", "7"]) == 1
     assert "HTTP 404" in capsys.readouterr().out
 
 

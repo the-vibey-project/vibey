@@ -23,16 +23,16 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
-from urllib.parse import quote
 
 from vibey.infrastructure.gh.models.nightly_verdict import NightlyVerdict
 from vibey.infrastructure.gh.services.failure_evidence import FailureEvidence
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.interfaces.ci_nightly_interface import CiNightlyInterface
-from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
+    GitHubPipelinesInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.tracking_issue_interface import (
     TrackingIssueInterface,
 )
@@ -40,7 +40,7 @@ from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
 
 class CiNightly(CiNightlyInterface):
-    """Implements `CiNightlyInterface` over the forge's REST API."""
+    """Implements `CiNightlyInterface` over the GitHub adapter's pipeline verbs."""
 
     _COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -53,15 +53,15 @@ class CiNightly(CiNightlyInterface):
     def __init__(
         self,
         *,
-        transport: GhTransportInterface | None = None,
+        pipelines: GitHubPipelinesInterface | None = None,
         tracker: TrackingIssueInterface | None = None,
-        repository: Callable[[], str] = GithubState.repository,
     ) -> None:
-        self._transport: GhTransportInterface = transport or GhTransport()
-        self._tracker: TrackingIssueInterface = tracker or TrackingIssue(
-            transport=self._transport, repository=repository
-        )
-        self._repository = repository
+        self._injected = pipelines
+        self._tracker: TrackingIssueInterface = tracker or TrackingIssue()
+
+    @property
+    def _pipelines(self) -> GitHubPipelinesInterface:
+        return self._injected or ForgeSelector().pipelines()
 
     @staticmethod
     def key(branch: str) -> str:
@@ -81,12 +81,7 @@ class CiNightly(CiNightlyInterface):
     # ------------------------------------------------------------------ the watermark
 
     def last_green(self, workflow: str, branch: str, event: str) -> str:
-        path = (
-            f"repos/{self._repository()}/actions/workflows/{workflow}/runs"
-            f"?branch={quote(branch, safe='')}&event={quote(event, safe='')}"
-            "&status=success&per_page=1"
-        )
-        answer = self._transport.json(["api", path])
+        answer = self._answer(self._pipelines.last_successful_runs(workflow, branch, event))
         runs = answer.get("workflow_runs") if isinstance(answer, dict) else None
         if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
             return ""
@@ -147,8 +142,8 @@ class CiNightly(CiNightlyInterface):
                 "unknown",
                 f"a {result or 'missing'} result proves neither red nor green; nothing changed",
             )
-        repository = self._repository()
-        run = self._transport.json(["api", f"repos/{repository}/actions/runs/{run_id}"])
+        pipelines = self._pipelines
+        run = self._answer(pipelines.run(run_id))
         run = run if isinstance(run, dict) else {}
         branch = str(run.get("head_branch") or "")
         sha = str(run.get("head_sha") or "")
@@ -161,7 +156,7 @@ class CiNightly(CiNightlyInterface):
             return NightlyVerdict(
                 "green", f"the nightly on {branch} is green at {sha[:12]}", closed
             )
-        failed, problem = self._failed(repository, run_id, ignore)
+        failed, problem = self._failed(pipelines, run_id, ignore)
         names = [str(job.get("name")) for job in failed]
         title = f"Nightly CI is red on {branch}"
         if names:
@@ -200,18 +195,22 @@ class CiNightly(CiNightlyInterface):
         return f"  - [{name}]({url})" if url else f"  - {name}"
 
     def _failed(
-        self, repository: str, run_id: int, ignore: Sequence[str]
+        self, pipelines: GitHubPipelinesInterface, run_id: int, ignore: Sequence[str]
     ) -> tuple[list[dict[str, Any]], str]:
         """The run's failed jobs, in the order the forge lists them, or why they are unknown."""
-        path = f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
-        done = self._transport.run(["api", "--paginate", path, "--jq", ".jobs"])
-        if done.returncode:
-            return [], done.stderr.strip()
+        jobs, problem = pipelines.run_jobs(run_id)
         return [
             job
-            for job in TrackingIssue.decode_pages(done.stdout)
+            for job in jobs
             if job.get("conclusion") in FailureEvidence.RED and job.get("name") not in ignore
-        ], ""
+        ], problem
+
+    @staticmethod
+    def _answer(answered: tuple[Any, str]) -> Any:
+        value, problem = answered
+        if problem:
+            raise RuntimeError(problem)
+        return value
 
     # ------------------------------------------------------------------ the command
 

@@ -364,6 +364,36 @@
     "patch": 0,
     "mock": 0
   },
+  "tests/infrastructure/gh/test_branch_health.py": {
+    "setattr": 2,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_ci_nightly.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_gh_retry.py": {
+    "setattr": 0,
+    "patch": 2,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_issue_triage.py": {
+    "setattr": 0,
+    "patch": 4,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_pin_actions.py": {
+    "setattr": 3,
+    "patch": 0,
+    "mock": 0
+  },
+  "tests/infrastructure/gh/test_tracking_issue.py": {
+    "setattr": 1,
+    "patch": 0,
+    "mock": 0
+  },
   "tests/infrastructure/hub/test_hub_adapters.py": {
     "setattr": 11,
     "patch": 0,

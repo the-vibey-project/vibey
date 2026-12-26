@@ -26,6 +26,7 @@ from vibey.infrastructure.gh.models.fragment import Fragment
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.changelog import Changelog
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.changelog_interface import ChangelogInterface
 
@@ -687,14 +688,21 @@ class FakeGh:
         self.calls: list[list[str]] = []
         self.code, self.stderr = code, stderr
 
-    def __call__(self, argv, **_kwargs):
-        self.calls.append(list(argv))
-        return subprocess.CompletedProcess(argv, self.code, "", self.stderr)
+    executable = "gh"
+
+    def run(self, args, **_kwargs):
+        self.calls.append(["gh", *args])
+        return subprocess.CompletedProcess(args, self.code, "", self.stderr)
+
+
+def labelling(gh: FakeGh, config=None) -> Changelog:
+    forge = GitHubForge(root=".", transport=gh)
+    return Changelog(forge=forge) if config is None else Changelog(config=config, forge=forge)
 
 
 def test_the_skip_label_is_ensured_idempotently(tmp_path):
     gh = FakeGh()
-    assert Changelog(gh=gh).ensure_label(configured(tmp_path)) is True
+    assert labelling(gh).ensure_label(configured(tmp_path)) is True
     assert gh.calls == [
         [
             "gh",
@@ -713,25 +721,25 @@ def test_the_skip_label_is_ensured_idempotently(tmp_path):
 
 def test_no_label_is_made_when_none_is_in_use(tmp_path):
     gh = FakeGh()
-    assert Changelog(gh=gh).ensure_label(GhConfig(root=tmp_path)) is False
-    assert Changelog(gh=gh).ensure_label(configured(tmp_path, skip_label="")) is False
+    assert labelling(gh).ensure_label(GhConfig(root=tmp_path)) is False
+    assert labelling(gh).ensure_label(configured(tmp_path, skip_label="")) is False
     assert gh.calls == []
 
 
 def test_a_refused_label_is_an_error_not_a_silence(tmp_path):
     with pytest.raises(RuntimeError, match="HTTP 403"):
-        Changelog(gh=FakeGh(1, "HTTP 403\n")).ensure_label(configured(tmp_path))
-    with pytest.raises(RuntimeError, match="gh label create failed"):
-        Changelog(gh=FakeGh(1)).ensure_label(configured(tmp_path))
+        labelling(FakeGh(1, "HTTP 403\n")).ensure_label(configured(tmp_path))
+    with pytest.raises(RuntimeError, match="`gh label create` exited 1"):
+        labelling(FakeGh(1)).ensure_label(configured(tmp_path))
 
 
 def test_the_ensure_label_command_reports_each_outcome(tmp_path, capsys):
     on, off = configured(tmp_path), GhConfig(root=tmp_path)
-    assert Changelog(config=lambda: on, gh=FakeGh()).run_ensure_label() == 0
+    assert labelling(FakeGh(), lambda: on).run_ensure_label() == 0
     assert "the changelog skip label 'no-changelog' exists" in capsys.readouterr().out
-    assert Changelog(config=lambda: off, gh=FakeGh()).run_ensure_label() == 0
+    assert labelling(FakeGh(), lambda: off).run_ensure_label() == 0
     assert "nothing to ensure" in capsys.readouterr().out
-    assert Changelog(config=lambda: on, gh=FakeGh(1, "denied")).run_ensure_label() == 1
+    assert labelling(FakeGh(1, "denied"), lambda: on).run_ensure_label() == 1
     assert "::error::vibey-gh: the changelog skip label could not be ensured: denied" in (
         capsys.readouterr().out
     )

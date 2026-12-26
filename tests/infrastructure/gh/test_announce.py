@@ -40,6 +40,7 @@ from vibey.infrastructure.gh.services.announce_request import AnnounceRequest
 from vibey.infrastructure.gh.services.announcer import Announcer
 from vibey.infrastructure.gh.services.changelog_composer import ChangelogComposer
 from vibey.infrastructure.gh.services.discord_webhook import DiscordWebhook
+from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.announcer_interface import AnnouncerInterface
 from vibey.infrastructure.gh.services.interfaces.changelog_composer_interface import (
@@ -143,18 +144,22 @@ class ScriptedTransport:
         return self.answers.get(path, ([], f"`gh api` failed: 404 {path}"))
 
 
+def _pipelines(transport: ScriptedTransport) -> GitHubPipelines:
+    return GitHubPipelines(transport, REPO)
+
+
 # ---------------------------------------------------------------------------------------
 # The seams are the declared interfaces.
 
 
 def test_every_class_implements_its_interface(tmp_path):
-    history = ReleaseHistory(REPO, "1", transport=ScriptedTransport({}))
+    history = ReleaseHistory(REPO, "1", pipelines=_pipelines(ScriptedTransport({})))
     assert isinstance(history, ReleaseHistoryInterface)
     assert isinstance(_composer(), ChangelogComposerInterface)
     assert isinstance(DiscordWebhook(), WebhookPosterInterface)
     assert isinstance(Announcer(GhConfig(root=tmp_path), history), AnnouncerInterface)
     # The production history defaults to the real transport.
-    assert ReleaseHistory(REPO, "1")._transport is not None
+    assert ReleaseHistory(REPO, "1")._pipelines.repository == REPO
 
 
 # ---------------------------------------------------------------------------------------
@@ -463,7 +468,8 @@ _LIST = f"{_API}/actions/workflows/7/runs?status=success&per_page=100&page=1"
 def _history(answers: dict[str, tuple[Any, str]], run_id: str = "99", pages: int = 10):
     base = {f"{_API}/actions/runs/99": ({"workflow_id": 7}, "")}
     transport = ScriptedTransport(base | answers)
-    return ReleaseHistory(REPO, run_id, transport=transport, pages=pages), transport
+    history = ReleaseHistory(REPO, run_id, pipelines=_pipelines(transport), pages=pages)
+    return history, transport
 
 
 def test_the_previous_position_is_the_last_accepted_run_for_the_branch():
@@ -1267,7 +1273,7 @@ def test_a_long_run_of_unaccepted_runs_stops_early_and_re_anchors():
     }
     base = {f"{_API}/actions/runs/99": ({"workflow_id": 7}, "")}
     transport = ScriptedTransport(base | answers)
-    history = ReleaseHistory(REPO, "99", transport=transport, candidates=3)
+    history = ReleaseHistory(REPO, "99", pipelines=_pipelines(transport), candidates=3)
     position = history.previous_position("develop", HEAD)
     assert position == Position(
         None, "3 runs for develop since the last accepted announcement", structural=True

@@ -35,14 +35,15 @@ import argparse
 import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from urllib.parse import quote
 
 from vibey.infrastructure.gh.models._survey import _Survey
 from vibey.infrastructure.gh.models.action_use import ActionUse
 from vibey.infrastructure.gh.models.pinned_use import PinnedUse
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
-from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.interfaces.git_hub_reads_interface import (
+    GitHubReadsInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.pin_actions_interface import PinActionsInterface
 from vibey.infrastructure.gh.services.interfaces.tracking_issue_interface import (
     TrackingIssueInterface,
@@ -72,13 +73,13 @@ class PinActions(PinActionsInterface):
     def __init__(
         self,
         *,
-        transport: GhTransportInterface | None = None,
+        reads: GitHubReadsInterface | None = None,
         issues: TrackingIssueInterface | None = None,
         hold: Sequence[str] = (),
         labels: Sequence[str] = (),
         tracker: Callable[[], TrackingIssueInterface] | None = None,
     ) -> None:
-        self._transport: GhTransportInterface = transport or GhTransport()
+        self._reads: GitHubReadsInterface = reads or GitHubReads()
         self._issues = issues
         self._tracker = tracker
         self._hold = frozenset(hold)
@@ -144,9 +145,7 @@ class PinActions(PinActionsInterface):
     def resolve(self, action: str, ref: str) -> str:
         owner_repo = "/".join(action.split("/")[:2])
         try:
-            answer = self._transport.json(
-                ["api", f"repos/{owner_repo}/commits/{quote(ref, safe='/')}"]
-            )
+            answer = self._reads.commit(owner_repo, ref)
         except ValueError as exc:  # an answer that is not JSON; `json.JSONDecodeError` is one
             raise RuntimeError(f"{action}@{ref}: {exc}") from exc
         sha = str(answer.get("sha") or "") if isinstance(answer, dict) else ""

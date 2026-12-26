@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
-from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.issue_triage_interface import IssueTriageInterface
 
 if TYPE_CHECKING:
@@ -68,43 +70,29 @@ class IssueTriage(IssueTriageInterface):
         return "low"
 
     @staticmethod
-    def _run(*args: str, transport: GhTransportInterface | None = None) -> None:
-        result = (transport or GhTransport()).run(args)
-        if result.returncode:
-            raise RuntimeError(result.stderr.strip() or "GitHub command failed")
+    def _check(answered: tuple[object, str]) -> None:
+        problem = answered[1]
+        if problem:
+            raise RuntimeError(problem)
 
     @staticmethod
-    def ensure_labels(transport: GhTransportInterface | None = None) -> None:
+    def ensure_labels(forge: ForgeAdapterInterface | None = None) -> None:
+        forge = forge or ForgeSelector().automation()
         for name, (colour, description) in IssueTriage.LABEL_DEFINITIONS.items():
-            IssueTriage._run(
-                "label",
-                "create",
-                name,
-                "--color",
-                colour,
-                "--description",
-                description,
-                "--force",
-                transport=transport,
+            IssueTriage._check(
+                forge.create_label(
+                    name, colour=colour, description=description, update_existing=True
+                )
             )
 
     @staticmethod
     def fetch_open_issues(
-        limit: int = 1000, transport: GhTransportInterface | None = None
+        limit: int = 1000, forge: ForgeAdapterInterface | None = None
     ) -> list[dict[str, Any]]:
-        value = (transport or GhTransport()).json(
-            [
-                "issue",
-                "list",
-                "--state",
-                "open",
-                "--limit",
-                str(limit),
-                "--json",
-                "number,title,body,labels,createdAt",
-            ]
-        )
-        return [item for item in value or [] if isinstance(item, dict)]
+        forge = forge or ForgeSelector().automation()
+        issues, problem = forge.open_issue_summaries(limit=limit)
+        IssueTriage._check((issues, problem))
+        return list(issues)
 
     @staticmethod
     def rank(issue: dict[str, Any]) -> RankedIssue:
@@ -120,37 +108,34 @@ class IssueTriage(IssueTriageInterface):
 
     @staticmethod
     def triage(
-        issues: list[dict[str, Any]] | None = None, transport: GhTransportInterface | None = None
+        issues: list[dict[str, Any]] | None = None, forge: ForgeAdapterInterface | None = None
     ) -> list[RankedIssue]:
         """Reconcile every open issue and return the complete ordered list."""
-        IssueTriage.ensure_labels(transport)
+        forge = forge or ForgeSelector().automation()
+        IssueTriage.ensure_labels(forge)
         if issues is None:
-            issues = IssueTriage.fetch_open_issues(transport=transport)
+            issues = IssueTriage.fetch_open_issues(forge=forge)
         ranked = sorted((IssueTriage.rank(issue) for issue in issues), key=lambda x: x.rank)
         for item in ranked:
             desired = [
                 IssueTriage.TRIAGED,
                 IssueTriage.BUMPED if item.bumped else f"vibey-gh:priority-{item.priority}",
             ]
-            args = ["issue", "edit", str(item.number)]
-            for label in IssueTriage.MANAGED_LABELS:
-                if label not in desired:
-                    args += ["--remove-label", label]
-            for label in desired:
-                args += ["--add-label", label]
-            IssueTriage._run(*args, transport=transport)
+            stale = [label for label in IssueTriage.MANAGED_LABELS if label not in desired]
+            IssueTriage._check(forge.edit_issue_labels(item.number, add=desired, remove=stale))
         return ranked
 
     @staticmethod
-    def set_bump(issue: int, bumped: bool, transport: GhTransportInterface | None = None) -> None:
+    def set_bump(issue: int, bumped: bool, forge: ForgeAdapterInterface | None = None) -> None:
         """Explicitly promote or remove promotion, then leave ordinary triage to the sweep."""
-        IssueTriage.ensure_labels(transport)
-        args = ["issue", "edit", str(issue)]
-        if bumped:
-            args += ["--add-label", IssueTriage.BUMPED]
-        else:
-            args += ["--remove-label", IssueTriage.BUMPED]
-        IssueTriage._run(*args, transport=transport)
+        forge = forge or ForgeSelector().automation()
+        IssueTriage.ensure_labels(forge)
+        label = [IssueTriage.BUMPED]
+        IssueTriage._check(
+            forge.edit_issue_labels(
+                issue, add=label if bumped else [], remove=[] if bumped else label
+            )
+        )
 
     @staticmethod
     def summary(items: list[RankedIssue]) -> str:

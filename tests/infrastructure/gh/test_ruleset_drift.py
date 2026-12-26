@@ -18,6 +18,7 @@ from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
 from vibey.infrastructure.gh.services.diff import Diff
+from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.interfaces.ruleset_drift_interface import (
     RulesetDriftInterface,
 )
@@ -259,7 +260,7 @@ class Listing:
 def test_every_repository_ruleset_is_refetched_by_id_and_nothing_is_written():
     full = {1: {"id": 1, "name": "a", "rules": []}, 2: {"id": 2, "name": "b", "rules": []}}
     listing = Listing(json.dumps([{"id": 1}]) + json.dumps([{"id": 2}]), full)
-    drift = RulesetDrift(transport=listing, repository=lambda: REPO)
+    drift = RulesetDrift(reads=GitHubReads(listing), repository=lambda: REPO)
     assert drift.fetch() == [full[1], full[2]]
     assert listing.calls[0] == (
         "api",
@@ -270,7 +271,7 @@ def test_every_repository_ruleset_is_refetched_by_id_and_nothing_is_written():
 
 
 def test_a_listing_the_forge_refused_raises():
-    drift = RulesetDrift(transport=Listing("", {}, code=1), repository=lambda: REPO)
+    drift = RulesetDrift(reads=GitHubReads(Listing("", {}, code=1)), repository=lambda: REPO)
     with pytest.raises(RuntimeError, match="HTTP 403"):
         drift.fetch()
 
@@ -287,7 +288,7 @@ def checker(tmp_path, live, *, enabled=True) -> RulesetDrift:
         json.dumps([{"id": index} for index in range(len(live))]), dict(enumerate(live))
     )
     config = cfg(tmp_path, enabled)
-    return RulesetDrift(config=lambda: config, transport=listing, repository=lambda: REPO)
+    return RulesetDrift(config=lambda: config, reads=GitHubReads(listing), repository=lambda: REPO)
 
 
 def test_a_matching_repository_exits_zero(tmp_path, capsys):
@@ -305,7 +306,7 @@ def test_drift_exits_one_and_prints_every_problem(tmp_path, capsys):
 def test_an_unreadable_forge_is_a_failure_not_a_pass(tmp_path, capsys):
     config = cfg(tmp_path)
     drift = RulesetDrift(
-        config=lambda: config, transport=Listing("", {}, code=1), repository=lambda: REPO
+        config=lambda: config, reads=GitHubReads(Listing("", {}, code=1)), repository=lambda: REPO
     )
     assert drift.run() == 1
     assert "could not read the live rulesets" in capsys.readouterr().out

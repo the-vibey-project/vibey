@@ -9,18 +9,18 @@ The two failures that turned the delivery estimate's triage job red are reproduc
 from __future__ import annotations
 
 import subprocess
-import time
 from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-from tests.fakes.gh_cli import StandIn
 from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.forge_retry_config import ForgeRetryConfig
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
 from vibey.infrastructure.gh.services.issue_triage import IssueTriage
@@ -142,10 +142,15 @@ def test_success_is_never_retried():
 
 def test_the_default_seams_sleep_for_real_and_announce_on_stderr(capsys):
     call = Script(answer(1, err=GATEWAY_TIMEOUT), answer(0))
-    started = time.monotonic()
-    GhRetry(ForgeRetryConfig(backoff_seconds=0.05)).run(call, "gh issue edit")
-    assert time.monotonic() - started >= 0.04
+    with patch("vibey.infrastructure.gh.services.gh_retry.time.sleep") as sleep:
+        GhRetry(ForgeRetryConfig(backoff_seconds=0.5)).run(call, "gh issue edit")
+    sleep.assert_called_once_with(0.5)
     assert "`gh issue edit` failed transiently (HTTP 504)" in capsys.readouterr().err
+
+
+def triaged(transport: GhTransport, number: int) -> tuple[bool, str]:
+    forge = GitHubForge(root=".", transport=transport)
+    return forge.edit_issue_labels(number, add=["vibey-gh:triaged"], remove=[])
 
 
 def test_the_transport_retries_a_real_gh_and_its_caller_sees_the_success(fake_gh):
@@ -157,7 +162,7 @@ def test_the_transport_retries_a_real_gh_and_its_caller_sees_the_success(fake_gh
         fake_gh.script({key: {"out": f"{URL}/344\n"}})
 
     transport = GhTransport(retry=GhRetry(sleep=recover, report=lambda _line: None))
-    IssueTriage._run(*key.split(), transport=transport)
+    assert triaged(transport, 344) == (True, "")
     assert fake_gh.calls() == [key, key]
 
 
@@ -165,9 +170,7 @@ def test_through_the_transport_a_permanent_failure_raises_exactly_as_before(fake
     key = "issue edit 7 --add-label vibey-gh:triaged"
     fake_gh.script({key: {"code": 1, "err": "GraphQL: Could not resolve to an Issue\n"}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None))
-    with pytest.raises(RuntimeError) as raised:
-        IssueTriage._run(*key.split(), transport=transport)
-    assert str(raised.value) == "GraphQL: Could not resolve to an Issue"
+    assert triaged(transport, 7) == (False, "GraphQL: Could not resolve to an Issue")
     assert fake_gh.calls() == [key]
 
 
@@ -175,9 +178,9 @@ def test_through_the_transport_a_failure_that_stays_transient_still_fails(fake_g
     key = "issue edit 511 --add-label vibey-gh:triaged"
     fake_gh.script({key: {"code": 1, "err": GRAPHQL_WRONG}})
     transport = GhTransport(retry=GhRetry(sleep=lambda _s: None, report=lambda _line: None))
-    with pytest.raises(RuntimeError, match="gave up after 4 attempts") as raised:
-        IssueTriage._run(*key.split(), transport=transport)
-    assert str(raised.value).startswith(GRAPHQL_WRONG.strip())
+    done, problem = triaged(transport, 511)
+    assert not done and "gave up after 4 attempts" in problem
+    assert problem.startswith(GRAPHQL_WRONG.strip())
     assert fake_gh.calls() == [key] * 4
 
 
@@ -188,17 +191,12 @@ def test_without_a_retry_the_transport_runs_each_call_once(fake_gh):
 
 
 def test_the_triage_command_retries_with_the_repository_policy():
-    seen: list[object] = []
-    services = CliServices(
-        issue_triage=StandIn.over(
-            IssueTriage, ensure_labels=lambda transport: seen.append(transport)
+    with patch.object(IssueTriage, "ensure_labels") as ensure_labels:
+        assert (
+            Cli._issue_triage(Namespace(action="ensure-labels", issue=None, services=CliServices()))
+            == 0
         )
-    )
-
-    args = Namespace(action="ensure-labels", issue=None, services=services)
-    assert Cli._issue_triage(args) == 0
-
-    [transport] = seen
+    transport = ensure_labels.call_args.args[0].transport
     assert isinstance(transport, GhTransport) and isinstance(transport.retry, GhRetry)
     assert transport.retry.policy == InfrastructureGhConfig.load_config().forge_retry
 
