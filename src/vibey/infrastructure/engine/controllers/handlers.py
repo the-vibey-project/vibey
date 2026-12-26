@@ -14,6 +14,7 @@ from vibey.application.engine.models.surface_component import SurfaceComponent
 from vibey.application.engine.services.operator_projection import OperatorProjection
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.bootstrap.engine.models.app_resources import AppResources
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
 from vibey.domain.engine.models.vibey_error import VibeyError
 from vibey.infrastructure.engine.contracts.operator_composition import OperatorComposition
@@ -53,12 +54,12 @@ class Handlers(HandlersInterface):
 
     ANSWERED_BY = "operator"
 
-    DEFAULT_COMPOSITION = OperatorComposition()
+    DEFAULT_COMPOSITION = OperatorComposition(open_app=BootstrapSupport.build_app)
 
     @staticmethod
-    def _composition(memo: kopf.Memo | None) -> OperatorComposition:
+    def _composition(memo: kopf.Memo | None) -> OperatorComposition[AppResources]:
         """What `run` seeded into kopf's memo, else the production composition."""
-        composition: OperatorComposition | None = getattr(memo, "composition", None)
+        composition: OperatorComposition[AppResources] | None = getattr(memo, "composition", None)
         return composition or Handlers.DEFAULT_COMPOSITION
 
     @staticmethod

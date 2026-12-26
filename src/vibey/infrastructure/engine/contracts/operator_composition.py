@@ -3,15 +3,13 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 
-from vibey.bootstrap.engine.models.app_resources import AppResources
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.infrastructure.engine.services.in_cluster_apps_client import InClusterAppsClient
 from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 
 
 @dataclass(frozen=True)
-class OperatorComposition:
+class OperatorComposition[ResourcesT]:
     """What the kopf handlers compose themselves from, handed to them in kopf's memo."""
 
-    open_app: Callable[[], AbstractAsyncContextManager[AppResources]] = BootstrapSupport.build_app
+    open_app: Callable[[], AbstractAsyncContextManager[ResourcesT]]
     apps_client: Callable[[], AppsApiInterface] = field(default_factory=InClusterAppsClient)
