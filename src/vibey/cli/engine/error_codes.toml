@@ -860,7 +860,7 @@ class = "vibey.domain.engine.models.surface_lane_unavailable.SurfaceLaneUnavaila
 title = "A surface lane is unavailable"
 cause = "A surface request got no answer from its lane: the lane is not running, or the bus is not reachable."
 fix = '''
-Start the surface's lane (the surface serve command, once it ships), and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker.
+Start the surface's lane with `vibey surface serve <name>`, and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker.
 '''
 
 [[error]]
