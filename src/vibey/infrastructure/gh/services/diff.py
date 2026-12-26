@@ -16,14 +16,15 @@ else's rule is indistinguishable from data loss.
 
 from __future__ import annotations
 
-import json
-import subprocess
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
-from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.interfaces.diff_interface import DiffInterface
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
 
 
@@ -256,68 +257,66 @@ class Diff(DiffInterface):
         return Diff(changed, payload, unexpected, removed)
 
     @staticmethod
-    def _api(*args: str, input_json: dict[str, Any] | None = None) -> Any:
-        command = ["gh", "api", *args]
-        if input_json is not None:
-            # `gh api` ignores stdin unless it is told to read it. Without this the body is
-            # silently empty and GitHub answers "data cannot be null" — which is how every
-            # ruleset reconciliation failed with a 422 while the payload was perfectly good.
-            command += ["--input", "-"]
-        run = subprocess.run(
-            command,
-            input=json.dumps(input_json) if input_json is not None else None,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if run.returncode:
-            raise RuntimeError(f"gh api {' '.join(args)}: {run.stderr.strip()}")
-        return json.loads(run.stdout) if run.stdout.strip() else None
+    def _bind(forge: ForgeAdapterInterface) -> ForgeAdapterInterface:
+        """`forge`, bound to the repository it names."""
+        name, problem = forge.repository_name()
+        if problem:
+            raise RuntimeError(problem)
+        return forge.for_repository(name)
 
     @staticmethod
-    def fetch_ruleset(name: str) -> dict[str, Any] | None:
+    def fetch_ruleset(
+        name: str, branch: str, *, forge: ForgeAdapterInterface | None = None
+    ) -> dict[str, Any] | None:
         """The named ruleset, fully populated with its rules — or `None` if none exists yet.
 
-        The list endpoint's entries omit `rules`, so a match is re-fetched by ID rather than
-        compared against the summary GitHub hands back from the list.
+        `branch` is what a per-branch forge (Forgejo) keys its protection by. On GitHub the
+        list endpoint omits `rules`, so the adapter re-fetches a match by ID.
         """
-        repository = GithubState.repository()
-        listing = Diff._api(f"repos/{repository}/rulesets") or []
-        for item in listing:
-            if item.get("name") == name:
-                return cast(
-                    "dict[str, Any] | None", Diff._api(f"repos/{repository}/rulesets/{item['id']}")
-                )
-        return None
+        bound = Diff._bind(ForgeSelector().resolve(forge))
+        document, problem = bound.branch_rules(name, branch)
+        if problem:
+            raise RuntimeError(problem)
+        return document
 
     @staticmethod
-    def create_ruleset(payload: dict[str, Any]) -> None:
-        Diff._api(
-            f"repos/{GithubState.repository()}/rulesets", "--method", "POST", input_json=payload
-        )
+    def create_ruleset(
+        payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = None
+    ) -> None:
+        done, problem = Diff._bind(ForgeSelector().resolve(forge)).create_branch_rules(payload)
+        if not done:
+            raise RuntimeError(problem)
 
     @staticmethod
-    def update_ruleset(ruleset_id: int, payload: dict[str, Any]) -> None:
-        Diff._api(
-            f"repos/{GithubState.repository()}/rulesets/{ruleset_id}",
-            "--method",
-            "PUT",
-            input_json=payload,
-        )
+    def update_ruleset(
+        ruleset_id: int | str,
+        payload: dict[str, Any],
+        *,
+        forge: ForgeAdapterInterface | None = None,
+    ) -> None:
+        bound = Diff._bind(ForgeSelector().resolve(forge))
+        done, problem = bound.update_branch_rules(str(ruleset_id), payload)
+        if not done:
+            raise RuntimeError(problem)
 
     @staticmethod
     def reconcile_one(
-        branch: str, policy: RulesetConfig, *, dry_run: bool = False
+        branch: str,
+        policy: RulesetConfig,
+        *,
+        dry_run: bool = False,
+        forge: ForgeAdapterInterface | None = None,
     ) -> dict[str, Any]:
         """Decide and, unless `dry_run`, apply the outcome for one branch's ruleset.
 
-        A ruleset the API refuses raises rather than being swallowed: a skipped reconciliation
-        is indistinguishable from a satisfied one, and that is exactly the silent-skip failure
-        mode this module must not repeat.
+        A ruleset the forge refuses raises rather than being swallowed: a skipped
+        reconciliation is indistinguishable from a satisfied one, and that is exactly the
+        silent-skip failure mode this module must not repeat.
         """
+        forge = ForgeSelector().resolve(forge)
         name = Diff.ruleset_name(branch)
         desired = Diff.build_ruleset(branch, policy)
-        existing = Diff.fetch_ruleset(name)
+        existing = Diff.fetch_ruleset(name, branch, forge=forge)
         result = Diff.diff_ruleset(desired, existing, policy.absent_rules)
         outcome: dict[str, Any] = {
             "ruleset": name,
@@ -330,14 +329,16 @@ class Diff(DiffInterface):
         if dry_run or not result.changed:
             return outcome
         if existing is None:
-            Diff.create_ruleset(result.payload)
+            Diff.create_ruleset(result.payload, forge=forge)
         else:
-            Diff.update_ruleset(existing["id"], result.payload)
+            Diff.update_ruleset(existing["id"], result.payload, forge=forge)
         outcome["applied"] = True
         return outcome
 
     @staticmethod
-    def reconcile(cfg: GhConfig, *, dry_run: bool = False) -> list[dict[str, Any]]:
+    def reconcile(
+        cfg: GhConfig, *, dry_run: bool = False, forge: ForgeAdapterInterface | None = None
+    ) -> list[dict[str, Any]]:
         """Reconcile every configured ruleset. Empty when `[rulesets].enabled` is false."""
         if not cfg.rulesets.enabled:
             return []
@@ -345,4 +346,8 @@ class Diff(DiffInterface):
             (cfg.integration_branch, cfg.rulesets.integration),
             (cfg.release_branch, cfg.rulesets.release),
         )
-        return [Diff.reconcile_one(branch, policy, dry_run=dry_run) for branch, policy in targets]
+        forge = ForgeSelector().resolve(forge, cfg)
+        return [
+            Diff.reconcile_one(branch, policy, dry_run=dry_run, forge=forge)
+            for branch, policy in targets
+        ]
