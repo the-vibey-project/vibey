@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 import typer
 
+from tests.fakes.database_engines import InMemoryDatabaseEngines
 from vibey.application.engine.contracts.doctor_result import DoctorResult
 from vibey.application.engine.services.doctor_checks import DoctorChecks
 from vibey.application.engine.services.interfaces.doctor_probe_interface import DoctorProbeInterface
@@ -39,6 +40,7 @@ from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
 from vibey.infrastructure.engine.models.passwordless_reach_finding import PasswordlessReachFinding
 from vibey.infrastructure.engine.models.reach_verdict import ReachVerdict
 from vibey.infrastructure.engine.repositories.passwordless_reach_probe import PasswordlessReachProbe
+from vibey.infrastructure.engine.services.database_check import DatabaseCheck
 from vibey.infrastructure.engine.services.ollama_residency import OllamaResidency
 
 
@@ -289,15 +291,6 @@ async def test_a_database_that_cannot_be_reached_fails_the_security_section(
 async def test_the_security_section_says_each_check_and_closes_its_connection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    closed: list[bool] = []
-
-    class _Conn:
-        async def close(self) -> None:
-            closed.append(True)
-
-    async def connected(dsn: str) -> tuple[ClusterCheck, Any]:
-        return ClusterCheck("database", True), _Conn()
-
     class _Checks:
         async def run(self, conn: Any, dsn: str) -> tuple[ClusterCheck, ...]:
             return (
@@ -305,13 +298,14 @@ async def test_the_security_section_says_each_check_and_closes_its_connection(
                 ClusterCheck("local-auth", False, "trusted"),
             )
 
+    server = InMemoryDatabaseEngines()
     monkeypatch.setenv("VIBEY_PG_URL", "postgresql://app@db/x")
-    doctor = LocalDatabaseDoctor(connect=connected, checks=_Checks)
+    doctor = LocalDatabaseDoctor(database=DatabaseCheck(engines=server), checks=_Checks)
 
     lines, ok = await doctor.security_lines()
 
     assert lines == [f"PASS {'ledger-guard':<20} in force", f"FAIL {'local-auth':<20} trusted"]
-    assert not ok and closed == [True]
+    assert not ok and server.connections[0].closed
 
 
 @pytest.mark.parametrize(("verdict", "ok"), [(ReachVerdict.FAIL, False), (ReachVerdict.PASS, True)])
