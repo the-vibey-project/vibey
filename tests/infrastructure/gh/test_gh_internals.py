@@ -17,10 +17,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.models.realign_config import RealignConfig
 from vibey.infrastructure.gh.services.action import Action
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.pr_automation import PrAutomation
 from vibey.infrastructure.gh.services.realign import Realign
@@ -330,6 +332,8 @@ def test_dev_version_strips_non_digits_and_survives_a_digitless_build(tmp_path):
 
 # ---------------------------------------------------------------- merge train
 
+STATE = f"pr view 5 --json {GitHubForge.CHANGE_REQUEST_FACT_FIELDS}"
+
 
 def test_open_pull_requests_lists_then_views_each_one(fake_gh):
     cfg = GhConfig(root=Path.cwd(), integration_branch="develop")
@@ -337,15 +341,17 @@ def test_open_pull_requests_lists_then_views_each_one(fake_gh):
     fake_gh.script(
         {
             listing: {"out": json.dumps([{"number": 4}, {"number": 7}])},
-            f"pr view 4 --json {Verdict._PR_FIELDS}": {
+            f"pr view 4 --json {GitHubForge.CHANGE_REQUEST_FACT_FIELDS}": {
                 "out": json.dumps({"number": 4, "title": "four"})
             },
-            f"pr view 7 --json {Verdict._PR_FIELDS}": {
+            f"pr view 7 --json {GitHubForge.CHANGE_REQUEST_FACT_FIELDS}": {
                 "out": json.dumps({"number": 7, "title": "seven"})
             },
         },
     )
-    assert [pr["title"] for pr in Verdict.open_pull_requests(cfg)] == ["four", "seven"]
+    assert [
+        pr["title"] for pr in Verdict.open_pull_requests(cfg, forge=GitHubForge(root=Path.cwd()))
+    ] == ["four", "seven"]
 
 
 def test_an_empty_listing_yields_no_pull_requests(fake_gh):
@@ -353,25 +359,25 @@ def test_an_empty_listing_yields_no_pull_requests(fake_gh):
     fake_gh.script(
         {"pr list --base develop --state open --json number --jq sort_by(.number)": {"out": ""}},
     )
-    assert Verdict.open_pull_requests(cfg) == []
+    assert Verdict.open_pull_requests(cfg, forge=GitHubForge(root=Path.cwd())) == []
 
 
 def test_a_failing_gh_call_raises_with_its_stderr(fake_gh):
     cfg = GhConfig(root=Path.cwd(), integration_branch="develop")
     fake_gh.script({})
     with pytest.raises(RuntimeError, match="no scripted answer"):
-        Verdict.open_pull_requests(cfg)
+        Verdict.open_pull_requests(cfg, forge=GitHubForge(root=Path.cwd()))
 
 
 def test_merge_prefers_a_plain_merge(fake_gh):
     fake_gh.script(
         {
             "pr merge 5 --squash": {"code": 0},
-            "pr view 5 --json state --jq .state": {"out": "MERGED"},
+            STATE: {"out": '{"state": "MERGED"}'},
         }
     )
-    assert Verdict.merge(5) == (True, False, "")
-    assert fake_gh.calls() == ["pr merge 5 --squash", "pr view 5 --json state --jq .state"]
+    assert Verdict.merge(5, forge=GitHubForge(root=Path.cwd())) == (True, False, "")
+    assert fake_gh.calls() == ["pr merge 5 --squash", STATE]
 
 
 def test_merge_injects_a_squash_body_when_given_one(fake_gh):
@@ -381,10 +387,12 @@ def test_merge_injects_a_squash_body_when_given_one(fake_gh):
     fake_gh.script(
         {
             "pr merge 5 --squash --body deps\n\nMade-With: x": {"code": 0},
-            "pr view 5 --json state --jq .state": {"out": "MERGED"},
+            STATE: {"out": '{"state": "MERGED"}'},
         }
     )
-    assert Verdict.merge(5, "squash", "deps\n\nMade-With: x") == (True, False, "")
+    assert Verdict.merge(
+        5, "squash", "deps\n\nMade-With: x", forge=GitHubForge(root=Path.cwd())
+    ) == (True, False, "")
     assert fake_gh.calls()[0].startswith("pr merge 5 --squash --body")
 
 
@@ -393,10 +401,14 @@ def test_merge_never_injects_a_body_into_a_rebase(fake_gh):
     fake_gh.script(
         {
             "pr merge 5 --rebase": {"code": 0},
-            "pr view 5 --json state --jq .state": {"out": "MERGED"},
+            STATE: {"out": '{"state": "MERGED"}'},
         }
     )
-    assert Verdict.merge(5, "rebase", "ignored") == (True, False, "")
+    assert Verdict.merge(5, "rebase", "ignored", forge=GitHubForge(root=Path.cwd())) == (
+        True,
+        False,
+        "",
+    )
     assert fake_gh.calls()[0] == "pr merge 5 --rebase"
 
 
@@ -404,7 +416,7 @@ def test_a_refused_merge_is_never_retried_with_admin_by_default(fake_gh):
     """ADR-0053 / 12.d: an unattended caller never routes around a gate. The refusal is
     reported in GitHub's own words and nothing bypasses the ruleset."""
     fake_gh.script({"pr merge 5 --rebase --admin": {"code": 0}})
-    merged, bypassed, error = Verdict.merge(5, "rebase")
+    merged, bypassed, error = Verdict.merge(5, "rebase", forge=GitHubForge(root=Path.cwd()))
     assert (merged, bypassed) == (False, False)
     assert error  # GitHub's reason for the refusal, never empty
     assert not [c for c in fake_gh.calls() if c.endswith("--admin")]
@@ -414,10 +426,14 @@ def test_merge_falls_back_to_admin_only_when_a_human_asks(fake_gh):
     fake_gh.script(
         {
             "pr merge 5 --rebase --admin": {"code": 0},
-            "pr view 5 --json state --jq .state": {"out": "MERGED"},
+            STATE: {"out": '{"state": "MERGED"}'},
         }
     )
-    assert Verdict.merge(5, "rebase", admin_fallback=True) == (True, True, "")
+    assert Verdict.merge(5, "rebase", admin_fallback=True, forge=GitHubForge(root=Path.cwd())) == (
+        True,
+        True,
+        "",
+    )
     assert fake_gh.calls()[-2].endswith("--admin")  # then the state read confirms it
 
 
@@ -427,10 +443,8 @@ def test_an_exit_zero_that_only_queued_the_merge_is_not_a_merge(fake_gh):
     that as merged, deleted the head branch, and GitHub closed both pull requests while
     the run reported "merged 1". A merge is what GitHub says happened, never an exit code
     (12.e: automation that reports success it did not observe)."""
-    fake_gh.script(
-        {"pr merge 5 --squash": {"code": 0}, "pr view 5 --json state --jq .state": {"out": "OPEN"}}
-    )
-    merged, bypassed, error = Verdict.merge(5)
+    fake_gh.script({"pr merge 5 --squash": {"code": 0}, STATE: {"out": '{"state": "OPEN"}'}})
+    merged, bypassed, error = Verdict.merge(5, forge=GitHubForge(root=Path.cwd()))
     assert (merged, bypassed) == (False, False)
     assert "OPEN" in error
     assert "auto-merge" in error
@@ -438,7 +452,7 @@ def test_an_exit_zero_that_only_queued_the_merge_is_not_a_merge(fake_gh):
 
 def test_a_merge_whose_state_cannot_be_read_is_not_a_merge(fake_gh):
     fake_gh.script({"pr merge 5 --squash": {"code": 0}})  # the state read fails
-    merged, _bypassed, error = Verdict.merge(5)
+    merged, _bypassed, error = Verdict.merge(5, forge=GitHubForge(root=Path.cwd()))
     assert merged is False
     assert "could not confirm" in error
 
@@ -447,10 +461,12 @@ def test_an_admin_merge_is_confirmed_the_same_way(fake_gh):
     fake_gh.script(
         {
             "pr merge 5 --squash --admin": {"code": 0},
-            "pr view 5 --json state --jq .state": {"out": "OPEN"},
+            STATE: {"out": '{"state": "OPEN"}'},
         }
     )
-    merged, bypassed, _error = Verdict.merge(5, admin_fallback=True)
+    merged, bypassed, _error = Verdict.merge(
+        5, admin_fallback=True, forge=GitHubForge(root=Path.cwd())
+    )
     assert (merged, bypassed) == (False, True)
 
 
@@ -459,7 +475,9 @@ def test_merge_reports_failure_when_even_admin_is_refused(fake_gh):
     problem into an hour of ruleset archaeology: every failure read "the ruleset
     refused it" while the API was naming the actual cause the whole time."""
     fake_gh.script({})
-    merged, bypassed, error = Verdict.merge(5, admin_fallback=True)
+    merged, bypassed, error = Verdict.merge(
+        5, admin_fallback=True, forge=GitHubForge(root=Path.cwd())
+    )
     assert (merged, bypassed) == (False, True)
     assert error  # the scripted stub's own refusal text, but never empty
 
@@ -916,7 +934,7 @@ def test_holding_labels_the_pull_request_and_mentions_the_owner(fake_gh):
             # the comment body is long; the fake matches on the exact argv, so allow anything
         },
     )
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
 
     joined = "\n".join(fake_gh.calls())
     assert "pr edit 7 --add-label needs-human-review" in joined
@@ -929,7 +947,7 @@ def test_a_missing_label_is_created_then_applied(fake_gh):
     # No scripted answer for `pr edit`, so it fails — as it does when the label does not
     # exist in the repository yet.
     fake_gh.script({"pr view 7 --json comments -q .comments[].body": {"out": ""}})
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
 
     made = [c for c in fake_gh.calls() if c.startswith("label create")]
     assert made and "needs-human-review" in made[0] and "D93F0B" in made[0]
@@ -948,21 +966,21 @@ def test_the_owner_is_mentioned_only_once(fake_gh):
             },
         },
     )
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
     assert not [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
 def test_without_a_configured_owner_nobody_is_mentioned(fake_gh):
     cfg = GhConfig(root=Path.cwd(), owner="")
     fake_gh.script({"pr edit 7 --add-label needs-human-review": {}})
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
     assert not [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
 def test_an_empty_label_skips_labelling_but_still_notifies(fake_gh):
     cfg = GhConfig(root=Path.cwd(), owner="theowner")
     fake_gh.script({"pr view 7 --json comments -q .comments[].body": {"out": ""}})
-    Verdict.hold_for_review(a_held_verdict(), cfg, label="")
+    Verdict.hold_for_review(a_held_verdict(), cfg, label="", forge=GitHubForge(root=Path.cwd()))
 
     assert not [c for c in fake_gh.calls() if c.startswith("pr edit")]
     assert [c for c in fake_gh.calls() if c.startswith("pr comment")]
@@ -972,7 +990,7 @@ def test_a_gh_that_cannot_read_the_comments_still_notifies(fake_gh):
     """Better a duplicate mention than a silent hold."""
     cfg = GhConfig(root=Path.cwd(), owner="theowner")
     fake_gh.script({"pr edit 7 --add-label needs-human-review": {}})
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
     assert [c for c in fake_gh.calls() if c.startswith("pr comment")]
 
 
@@ -1084,7 +1102,9 @@ def _notice(fake_gh, verdict: Verdict) -> str:
             "pr view 1 --json comments -q .comments[].body": {"out": ""},
         },
     )
-    Verdict.hold_for_review(verdict, GhConfig(root=Path.cwd(), owner="theowner"))
+    Verdict.hold_for_review(
+        verdict, GhConfig(root=Path.cwd(), owner="theowner"), forge=GitHubForge(root=Path.cwd())
+    )
     return next(c for c in fake_gh.calls() if c.startswith("pr comment"))
 
 
@@ -1118,7 +1138,7 @@ def test_the_hold_notice_asks_for_a_human_merge_not_an_approval(fake_gh):
             "pr view 7 --json comments -q .comments[].body": {"out": ""},
         },
     )
-    Verdict.hold_for_review(a_held_verdict(), cfg)
+    Verdict.hold_for_review(a_held_verdict(), cfg, forge=GitHubForge(root=Path.cwd()))
     comment = next(c for c in fake_gh.calls() if c.startswith("pr comment"))
     assert "merge it yourself" in comment
     assert "next train will take it" not in comment
@@ -1130,7 +1150,7 @@ def test_merge_train_trust_without_an_owner():
     assert "PR automation gates have not passed" in verdict.reason
 
 
-def test_event_driven_merge_guards_and_single_pr_lookup(monkeypatch):
+def test_event_driven_merge_guards_and_single_pr_lookup():
     cfg = GhConfig(root=Path.cwd(), owner="owner", trusted_authors=("owner",))
     trusted_without_gate = Verdict.judge(
         {"number": 1, "title": "t", "author": {"login": "owner"}}, cfg
@@ -1161,9 +1181,11 @@ def test_event_driven_merge_guards_and_single_pr_lookup(monkeypatch):
     assert not outsider.ready
     assert outsider.held_for_review
     assert Verdict.judge(_green("owner"), cfg).ready
-    monkeypatch.setattr(Verdict, "_gh_json", lambda *a: {"number": 9})
-    assert Verdict.pull_request(9) == {"number": 9, "statusCheckRollup": []}
-    assert Verdict.open_pull_requests(cfg, 9) == [{"number": 9, "statusCheckRollup": []}]
+    forge = RecordingForge(change_request_facts=({"number": 9}, ""))
+    assert Verdict.pull_request(9, forge=forge) == {"number": 9, "statusCheckRollup": []}
+    assert Verdict.open_pull_requests(cfg, 9, forge=forge) == [
+        {"number": 9, "statusCheckRollup": []}
+    ]
     assert Verdict.method_for({"baseRefName": "main"}, cfg, "squash") == "rebase"
     assert Verdict.method_for({"baseRefName": "develop"}, cfg, "merge") == "merge"
 

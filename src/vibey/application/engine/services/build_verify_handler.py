@@ -29,6 +29,11 @@ On success, enqueues build.integrate (task 6.8), keyed to this verify job's
 own id so a repair verify job (a fresh row, not a retry of this one) always
 gets its own integrate job rather than colliding with a prior attempt's
 idempotency key.
+
+Every iteration also records its CDD distance and trajectory (ADR-0039, sub-doctrine 9.c): a
+failed gate, a review that did not approve, and an approval each append one
+``TrajectoryRecorded``. A run that judged nothing -- a capacity rejection, a reviewer past its
+deadline or misconfigured, an item with no criteria -- records none.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from __future__ import annotations
 import shlex
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -71,15 +76,21 @@ from vibey.application.engine.services.interfaces.verify_worktrees_interface imp
     VerifyWorktreesInterface,
 )
 from vibey.application.engine.services.run_outcome import RunOutcome
+from vibey.domain.engine.models.cdd_scope import CddScope
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.severity import Severity
+from vibey.domain.engine.services.cdd import Cdd
+from vibey.domain.engine.services.cdd_distance import CddDistance
 from vibey.domain.engine.services.correlation import Correlation
 from vibey.domain.engine.services.interfaces.delivery_correlation_interface import (
     DeliveryCorrelationInterface,
+)
+from vibey.domain.engine.services.interfaces.trajectory_classifier_interface import (
+    TrajectoryClassifierInterface,
 )
 from vibey.domain.engine.services.job import Job
 from vibey.domain.engine.services.repair_convergence import RepairConvergence
@@ -163,7 +174,9 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         tracer: TelemetryTracerInterface | None = None,
         isolation: IsolationLevel = IsolationLevel.WORKTREE,
         run_deadline: timedelta | None = None,
+        trajectories: TrajectoryClassifierInterface = Cdd.trajectories(),
     ) -> None:
+        self._trajectories = trajectories
         self._correlation = correlation
         self._worktrees = worktrees
         self._gates = gates
@@ -217,17 +230,29 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
         verification = job.payload.get("verification", {})
         commands = verification.get("commands", ()) if isinstance(verification, Mapping) else ()
 
+        criteria_checked = (
+            verification.get("criteria_checked", ()) if isinstance(verification, Mapping) else ()
+        )
+        n_criteria = len(criteria_checked)
+
         for command in commands:
             result = await self._gates.run(tuple(shlex.split(str(command))), cwd=worktree)
             if result.returncode != 0:
                 detail = f"gate failed: {command}: {BuildVerifyHandler.gate_output_tail(result)}"
+                if n_criteria:
+                    # Checks after this one did not run, so they add nothing; every
+                    # criterion is still counted as unverified.
+                    await self._record_trajectory(
+                        job,
+                        job.work_item_id,
+                        CddDistance(
+                            n_criteria, 1, await self._open_blockers(job, job.work_item_id), None
+                        ),
+                    )
                 if self._repair is None:
                     return Failure(FailureClass.WORK, detail)
                 return await self._repair_or_park(job, job.work_item_id, detail, self._repair)
 
-        criteria_checked = (
-            verification.get("criteria_checked", ()) if isinstance(verification, Mapping) else ()
-        )
         if not criteria_checked:
             return Failure(
                 FailureClass.WORK,
@@ -286,6 +311,11 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             )
             if misconfigured is not None:
                 return Park(misconfigured)
+            await self._record_trajectory(
+                job,
+                job.work_item_id,
+                CddDistance(n_criteria, 0, await self._open_blockers(job, job.work_item_id), None),
+            )
             if run_outcome.exit_code is None:
                 return Failure(FailureClass.WORK, "diff review did not approve this work item")
             return Failure(
@@ -298,6 +328,12 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             # they stay open in the ledger and poison review.triage into a
             # needless loop-back long after the code was fixed.
             await self._resolve_open_findings(job, job.work_item_id, self._repair)
+        # Without a repair policy nothing counts findings, so "no blockers" stays unknown.
+        await self._record_trajectory(
+            job,
+            job.work_item_id,
+            CddDistance(0, 0, None if self._repair is None else 0, None),
+        )
 
         if waiver is not None:
             # Only here is the claim true: every gate passed and the diff
@@ -328,6 +364,66 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 # that a review was not independent.
                 "independent_review": independent,
             }
+        )
+
+    async def _open_blockers(self, job: JobRecord, item_id: str) -> int | None:
+        """This item's open verify findings, less any this job raised (that finding records
+        the very failure being measured); `None` when nothing tracks findings."""
+        if self._repair is None:
+            return None
+        _, open_findings, _, own = await self._verify_findings(job, item_id, self._repair)
+        return len([finding_id for finding_id in open_findings if finding_id not in own])
+
+    async def _last_trajectory(
+        self, job: JobRecord, item_id: str
+    ) -> tuple[UUID | None, CddDistance | None]:
+        """The job and distance of the last recorded iteration of this item in this cycle,
+        read forward-compatibly: an unreadable distance is unknown, never an error."""
+        last: tuple[UUID | None, CddDistance | None] = (None, None)
+        if self._repair is None:
+            return last
+        for event in await self._repair.ledger_reader.all_for_project(job.project_id):
+            if (
+                not event.interpretable
+                or event.cycle != job.cycle
+                or event.kind is not EventKind.TRAJECTORY_RECORDED
+                or event.payload.get("work_item_id") != item_id
+            ):
+                continue
+            distance = event.payload.get("distance")
+            last = (
+                event.job_id,
+                CddDistance.from_payload(distance) if isinstance(distance, Mapping) else None,
+            )
+        return last
+
+    async def _record_trajectory(self, job: JobRecord, item_id: str, current: CddDistance) -> None:
+        """Append this iteration's distance and which way it moved. The same job measuring
+        the same distance again (a redelivery, or a re-check while its repair is still in
+        flight) is not another iteration and appends nothing."""
+        last_job, previous = await self._last_trajectory(job, item_id)
+        if last_job == job.id and previous == current:
+            return
+        trajectory = self._trajectories.classify(previous, current)
+        await self._ledger.record(
+            project_id=job.project_id,
+            cycle=job.cycle,
+            job_id=job.id,
+            engine_id=None,
+            correlation_id=self._correlation.for_project(job.project_id).value,
+            event=EngineEvent(
+                kind=EventKind.TRAJECTORY_RECORDED.value,
+                at=self._clock.now(),
+                payload={
+                    "work_item_id": item_id,
+                    "scope": CddScope.ITEM.value,
+                    "distance": current.to_payload(),
+                    "known_total": current.known_total,
+                    "unknowns": current.unknowns,
+                    "previous": previous.to_payload() if previous is not None else None,
+                    "trajectory": trajectory.value,
+                },
+            ),
         )
 
     async def _record_independence_waiver(

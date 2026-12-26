@@ -18,6 +18,8 @@ from vibey.application.engine.models.mutation_not_authorized_error import (
 from vibey.application.engine.models.scope_provider_mismatch_error import (
     ScopeProviderMismatchError,
 )
+from vibey.domain.engine.models.change_action import ChangeAction
+from vibey.domain.engine.models.normalized_resource_change import NormalizedResourceChange
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
@@ -175,6 +177,50 @@ class OpenStackCliAdapter(OpenStackCliAdapterInterface):
             (result.stdout + result.stderr).lower()
         ):
             raise OpenStackCliError(argv, result.stderr)
+
+    async def preview_plan(self, spec: DeploymentSpec) -> tuple[NormalizedResourceChange, ...]:
+        """What `execute_plan` would change: the rendered template's resources against the
+        stack's. Nothing is mutated and no consent is read. A resource in both is `MODIFY`,
+        because whether it changes is Heat's decision and is not claimed here."""
+        scope = spec.target_scope
+        self._require_provider(scope)
+        stack = self._stack_name(scope)
+        desired = self._renderer.render(spec)["resources"]
+
+        argv = self._argv(scope, "stack", "resource", "list", stack, "-f", "json")
+        result = await self._executor.execute(argv)
+        rows: Any = []
+        if result.returncode == 0:
+            rows = json.loads(result.stdout) if result.stdout.strip() else []
+        elif "stack not found" not in (result.stdout + result.stderr).lower():
+            raise OpenStackCliError(argv, result.stderr)
+        existing = {
+            str(row["resource_name"]): str(row.get("resource_type", ""))
+            for row in (rows if isinstance(rows, list) else [])
+            if isinstance(row, dict) and "resource_name" in row
+        }
+
+        planned = [
+            (
+                name,
+                str(desired[name]["type"]),
+                ChangeAction.MODIFY if name in existing else ChangeAction.CREATE,
+            )
+            for name in sorted(desired)
+        ]
+        planned += [
+            (name, existing[name], ChangeAction.DELETE)
+            for name in sorted(set(existing) - set(desired))
+        ]
+        return tuple(
+            NormalizedResourceChange(
+                resource_id=f"{stack}/{name}",
+                resource_type=resource_type,
+                action=action,
+                details={"stack": stack, "resource_name": name},
+            )
+            for name, resource_type, action in planned
+        )
 
     async def preflight(self) -> bool:
         try:
