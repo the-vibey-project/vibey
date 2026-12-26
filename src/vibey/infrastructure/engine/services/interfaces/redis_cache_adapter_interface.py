@@ -16,3 +16,7 @@ from vibey.application.engine.services.interfaces.cache_port_interface import Ca
 @runtime_checkable
 class RedisCacheAdapterInterface(CachePortInterface, Protocol):
     """The self-hosted Redis implementation of the Cache port."""
+
+    async def server_version(self) -> str:
+        """What the server says it is: `valkey_version`, else `redis_version`."""
+        ...
