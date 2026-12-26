@@ -13,16 +13,15 @@ if TYPE_CHECKING:
 
 
 class LedgerSearchRepository(LedgerSearchRepositoryInterface):
-    """Searching the ledger in Postgres: one query, one parameterised statement.
+    """Searching the ledger in Postgres: one query, one Core `SELECT`.
 
     Every criterion is a `WHERE` clause and the limit is a `LIMIT`, so a search reads
     the rows it returns plus one -- never the whole project ledger to filter in Python,
     which is what `vibey ledger show` does and what a searchable ledger (sub-doctrine
     7.a) cannot afford once the ledger is large.
 
-    **Nothing a searcher typed reaches the SQL text.** The compiler appends fixed clause
-    text and `$n` placeholders; every value -- the free text included -- is bound as a
-    parameter. Free text is matched with `ILIKE` against the payload's JSON text, with
+    **Nothing a searcher typed reaches the SQL text.** The compiler builds SQLAlchemy
+    Core clauses, so every value -- the free text included -- is bound as a parameter. Free text is matched with `ILIKE` against the payload's JSON text, with
     `%`, `_` and the escape character escaped so they match literally.
 
     What each criterion is served by (migrations/0002_event.sql and 0012):
