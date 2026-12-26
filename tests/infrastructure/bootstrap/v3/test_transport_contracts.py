@@ -6,11 +6,18 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tests.infrastructure.bootstrap.v3.conftest import PostRecorder, log_record, patch_session_post
+from tests.fakes.bootstrap_transports import (
+    InMemoryBlobService,
+    InMemoryDocumentStore,
+    InMemoryEventHub,
+    InMemoryKustoIngest,
+    InMemorySqlEngine,
+    RecordingHttpSession,
+)
+from tests.infrastructure.bootstrap.v3.conftest import log_record
 from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
 from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
 from vibey.infrastructure.bootstrap.controllers.event_hubs_handler import EventHubsHandler
@@ -28,12 +35,14 @@ from vibey.infrastructure.bootstrap.services.counters import Counters
 
 
 @pytest.fixture(params=["sumo", "panther"])
-def http_handler(request) -> tuple[logging.Handler, PostRecorder, str]:
+def http_handler(request) -> tuple[logging.Handler, RecordingHttpSession, str]:
+    rec = RecordingHttpSession()
     if request.param == "sumo":
         h = SumoLogicHandler(
             endpoint_url="https://example.test/r",
             flush_interval=3600.0,
             batch_size=1000,
+            session_factory=rec,
         )
         prefix = "sumologic"
     else:
@@ -43,10 +52,9 @@ def http_handler(request) -> tuple[logging.Handler, PostRecorder, str]:
             log_source_token="tok",
             flush_interval=3600.0,
             batch_size=1000,
+            session_factory=rec,
         )
         prefix = "panther"
-    rec = PostRecorder()
-    patch_session_post(h, rec)
     yield h, rec, prefix
     h.close()
 
@@ -54,12 +62,12 @@ def http_handler(request) -> tuple[logging.Handler, PostRecorder, str]:
 def test_http_emit_buffers_without_post(http_handler) -> None:
     h, rec, _ = http_handler
     h.emit(log_record())
-    assert rec.calls == []
+    assert rec.posts == []
 
 
 def test_http_flush_never_raises_on_network_error(http_handler) -> None:
     h, rec, prefix = http_handler
-    rec.raise_exc = ConnectionError("down")
+    rec.post_error = ConnectionError("down")
     before = Counters.counter_snapshot().get(f"{prefix}.transport.error", 0)
     h.emit(log_record())
     h.flush()
@@ -92,6 +100,7 @@ def test_http_overflow_drops(http_handler) -> None:
             flush_interval=3600.0,
             batch_size=1000,
             max_buffer=2,
+            session_factory=rec,
         )
     else:
         h = PantherHandler(
@@ -101,8 +110,8 @@ def test_http_overflow_drops(http_handler) -> None:
             flush_interval=3600.0,
             batch_size=1000,
             max_buffer=2,
+            session_factory=rec,
         )
-    patch_session_post(h, PostRecorder())
     try:
         for _ in range(5):
             h.emit(log_record())
@@ -118,36 +127,36 @@ def test_panther_injects_correlation_id(monkeypatch) -> None:
     from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 
     CorrelationFilter.set_correlation_id("corr-123")
+    rec = RecordingHttpSession()
     h = PantherHandler(
         api_host="https://p.test",
         log_source_id="1",
         log_source_token="tok",
         flush_interval=3600.0,
+        session_factory=rec,
     )
-    rec = PostRecorder()
-    patch_session_post(h, rec)
     try:
         h.emit(log_record("evt"))
         h.flush()
-        body = json.loads(rec.calls[0]["data"].decode())
+        body = json.loads(rec.posts[0].data.decode())
         assert body["events"][0].get("p_correlation_id") == "corr-123"
     finally:
         h.close()
 
 
 def test_sumo_gzip_above_threshold() -> None:
+    rec = RecordingHttpSession()
     h = SumoLogicHandler(
         endpoint_url="https://example.test/r",
         gzip_threshold=10,
         flush_interval=3600.0,
+        session_factory=rec,
     )
-    rec = PostRecorder()
-    patch_session_post(h, rec)
     try:
         h.emit(log_record("x" * 200))
         h.flush()
-        assert rec.calls[0]["headers"].get("Content-Encoding") == "gzip"
-        gzip.decompress(rec.calls[0]["data"])
+        assert rec.posts[0].headers.get("Content-Encoding") == "gzip"
+        gzip.decompress(rec.posts[0].data)
     finally:
         h.close()
 
@@ -158,34 +167,28 @@ def test_sumo_gzip_above_threshold() -> None:
 
 
 def test_blob_append_and_block_modes() -> None:
-    container = MagicMock()
-    blob = MagicMock()
-    container.get_blob_client.return_value = blob
+    service = InMemoryBlobService()
 
-    append = BlobHandler(container_client=container, mode="append", flush_interval=3600.0)
+    append = BlobHandler(container_client=service, mode="append", flush_interval=3600.0)
     try:
         append.emit(log_record("a"))
         append.flush()
     finally:
         append.close()
-    blob.append_block.assert_called()
+    assert len(service.appends) == 1
 
-    blob.reset_mock()
-    block = BlobHandler(container_client=container, mode="block", flush_interval=3600.0)
+    block = BlobHandler(container_client=service, mode="block", flush_interval=3600.0)
     try:
         block.emit(log_record("b"))
         block.flush()
     finally:
         block.close()
-    blob.upload_blob.assert_called()
+    assert len(service.uploads) == 1
 
 
 def test_blob_ship_failure_bumps_error() -> None:
-    container = MagicMock()
-    blob = MagicMock()
-    blob.append_block.side_effect = RuntimeError("storage down")
-    container.get_blob_client.return_value = blob
-    h = BlobHandler(container_client=container, flush_interval=3600.0)
+    service = InMemoryBlobService(failure=RuntimeError("storage down"))
+    h = BlobHandler(container_client=service, flush_interval=3600.0)
     before = Counters.counter_snapshot().get("blob.transport.error", 0)
     try:
         h.emit(log_record())
@@ -196,34 +199,40 @@ def test_blob_ship_failure_bumps_error() -> None:
 
 
 # ---------------------------------------------------------------------------
-# SQL handler (requires sqlalchemy)
+# SQL handler
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
-def sql_handler():
-    pytest.importorskip("sqlalchemy")
-    h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=1000)
-    yield h
-    h.close()
+def test_sql_flush_inserts_rows() -> None:
+    engine = InMemorySqlEngine()
+    h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, engine_factory=engine)
+    try:
+        h.emit(log_record("row"))
+        h.flush()
+    finally:
+        h.close()
+    assert [r["message"] for r in engine.executed[0][1]] == ["row"]
 
 
-def test_sql_ship_failure_bumps_error(sql_handler) -> None:
+def test_sql_ship_failure_bumps_error() -> None:
+    engine = InMemorySqlEngine(execute_error=RuntimeError("database down"))
+    h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, engine_factory=engine)
     before = Counters.counter_snapshot().get("sql.transport.error", 0)
-    with patch.object(
-        sql_handler,
-        "_ship",
-        return_value=__import__(
-            "vibey.infrastructure.bootstrap.models.ship_result", fromlist=["ShipResult"]
-        ).ShipResult(ok=False, count=0),
-    ):
-        sql_handler.emit(log_record())
-        sql_handler.flush()
+    try:
+        h.emit(log_record())
+        h.flush()
+    finally:
+        h.close()
     assert Counters.counter_snapshot().get("sql.transport.error", 0) >= before + 1
 
 
-def test_sql_ensure_table(sql_handler) -> None:
-    assert sql_handler.ensure_table() is None
+def test_sql_ensure_table() -> None:
+    pytest.importorskip("sqlalchemy")
+    h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0)
+    try:
+        assert h.ensure_table() is None
+    finally:
+        h.close()
 
 
 # ---------------------------------------------------------------------------
@@ -233,35 +242,31 @@ def test_sql_ensure_table(sql_handler) -> None:
 
 @pytest.fixture
 def nosql_handler():
-    pytest.importorskip("pymongo")
-    collection = MagicMock()
-    client = MagicMock()
-    with patch(
-        "vibey.infrastructure.bootstrap.controllers.no_sql_handler.NoSqlHandler._connect",
-        return_value=(client, collection),
-    ):
-        h = NoSqlHandler(
-            uri="mongodb://localhost",
-            database="db",
-            ttl_seconds=60,
-            flush_interval=3600.0,
-            batch_size=1,
-        )
-        yield h, collection, client
-        h.close()
+    store = InMemoryDocumentStore()
+    h = NoSqlHandler(
+        uri="mongodb://localhost",
+        database="db",
+        ttl_seconds=60,
+        flush_interval=3600.0,
+        batch_size=1,
+        client_factory=store,
+    )
+    yield h, store
+    h.close()
 
 
 def test_nosql_insert_many_on_flush(nosql_handler) -> None:
-    h, collection, _ = nosql_handler
+    h, store = nosql_handler
     h.emit(log_record("doc"))
     h.flush()
-    collection.insert_many.assert_called()
-    collection.create_index.assert_called()
+    collection = store.collection("db", "app_logs")
+    assert [d["message"] for d in collection.documents] == ["doc"]
+    assert len(collection.indexes) == 1
 
 
 def test_nosql_ship_failure_bumps_error(nosql_handler) -> None:
-    h, collection, _ = nosql_handler
-    collection.insert_many.side_effect = RuntimeError("mongo down")
+    h, store = nosql_handler
+    store.insert_error = RuntimeError("mongo down")
     before = Counters.counter_snapshot().get("nosql.transport.error", 0)
     h.emit(log_record())
     h.flush()
@@ -274,69 +279,44 @@ def test_nosql_ship_failure_bumps_error(nosql_handler) -> None:
 
 
 def test_adx_ship_success() -> None:
-    import sys
-
-    h = AdxHandler(cluster_uri="https://c", database="db", flush_interval=3600.0)
-    client = MagicMock()
-    fake_data_format = MagicMock()
-    fake_data_format.DataFormat = MagicMock(MULTIJSON="MULTIJSON")
-    fake_kusto_ingest = MagicMock()
-    with (
-        patch.object(h, "_get_client", return_value=client),
-        patch.dict(
-            sys.modules,
-            {
-                "azure.kusto.data.data_format": fake_data_format,
-                "azure.kusto.ingest": fake_kusto_ingest,
-            },
-        ),
-    ):
-        result = h._ship(['{"k":1}'])
-    assert result.ok is True
-    client.ingest_from_stream.assert_called()
+    pytest.importorskip("azure.kusto.ingest")
+    ingest = InMemoryKustoIngest()
+    h = AdxHandler(
+        cluster_uri="https://c", database="db", flush_interval=3600.0, client_factory=ingest
+    )
+    assert h._ship(['{"k":1}']).ok is True
+    assert [i.payload for i in ingest.ingestions] == ['{"k":1}']
     h.close()
 
 
-def test_event_hubs_full_ship_path() -> None:
-    import sys
-
-    pytest.importorskip("azure.eventhub")
-    h = EventHubsHandler(
+def event_hubs(hub: InMemoryEventHub) -> EventHubsHandler:
+    return EventHubsHandler(
         fully_qualified_namespace="ns.servicebus.windows.net",
         eventhub_name="logs",
         flush_interval=3600.0,
+        client_factory=hub,
     )
-    producer = MagicMock()
-    batch = MagicMock()
-    producer.create_batch.return_value = batch
-    fake_eventhub = MagicMock()
-    fake_eventhub.EventData = MagicMock(side_effect=lambda b: MagicMock(body=b))
-    with patch.object(h, "_get_producer", return_value=producer):
-        with patch.dict(sys.modules, {"azure.eventhub": fake_eventhub}):
-            h.setFormatter(logging.Formatter("%(message)s"))
-            h.emit(log_record("line"))
-            h.flush()
-    producer.send_batch.assert_called()
+
+
+def test_event_hubs_full_ship_path() -> None:
+    pytest.importorskip("azure.eventhub")
+    hub = InMemoryEventHub()
+    h = event_hubs(hub)
+    h.setFormatter(logging.Formatter("%(message)s"))
+    h.emit(log_record("line"))
+    h.flush()
+    assert hub.sent == [[b"line"]]
     h.close()
 
 
 def test_event_hubs_ship_failure() -> None:
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        flush_interval=3600.0,
-    )
-    with patch.object(h, "_get_producer", side_effect=RuntimeError("eh down")):
-        assert h._ship(['{"x":1}']).ok is False
+    h = event_hubs(InMemoryEventHub(send_error=RuntimeError("eh down")))
+    assert h._ship(['{"x":1}']).ok is False
     h.close()
 
 
 def test_event_hubs_empty_batch() -> None:
-    h = EventHubsHandler(
-        fully_qualified_namespace="ns.servicebus.windows.net",
-        eventhub_name="logs",
-        flush_interval=3600.0,
-    )
+    h = event_hubs(InMemoryEventHub())
     assert h._ship([]).ok is True
     h.close()
 

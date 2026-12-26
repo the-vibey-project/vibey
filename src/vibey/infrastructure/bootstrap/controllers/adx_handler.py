@@ -11,6 +11,12 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.adx_handler_interface
     AdxHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.interfaces.kusto_ingest_client_factory_interface import (
+    KustoIngestClientFactoryInterface,
+)
+from vibey.infrastructure.bootstrap.repositories.kusto_ingest_client_factory import (
+    KustoIngestClientFactory,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -35,6 +41,7 @@ class AdxHandler(_BufferedShipper, AdxHandlerInterface):
         batch_size: int = 200,
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
+        client_factory: KustoIngestClientFactoryInterface | None = None,
     ) -> None:
         super().__init__(
             counter_prefix="adx",
@@ -47,26 +54,14 @@ class AdxHandler(_BufferedShipper, AdxHandlerInterface):
         self._table = table
         self._credential = credential
         self._client: Any = None
+        self._client_factory = client_factory or KustoIngestClientFactory()
 
         self.setFormatter(JsonLogFormatter())
         self.addFilter(CorrelationFilter())
 
     def _get_client(self) -> Any:
         if self._client is None:
-            from azure.kusto.data import KustoConnectionStringBuilder
-            from azure.kusto.ingest import KustoStreamingIngestClient
-
-            if self._credential is not None:
-                kcsb = KustoConnectionStringBuilder.with_azure_token_credential(
-                    self._cluster_uri, self._credential
-                )
-            else:
-                from vibey.infrastructure.bootstrap.services.identity import Identity
-
-                kcsb = KustoConnectionStringBuilder.with_azure_token_credential(
-                    self._cluster_uri, Identity.build_credential()
-                )
-            self._client = KustoStreamingIngestClient(kcsb)
+            self._client = self._client_factory.create(self._cluster_uri, self._credential)
         return self._client
 
     def _ship(self, batch: list[str]) -> ShipResult:
@@ -88,15 +83,15 @@ class AdxHandler(_BufferedShipper, AdxHandlerInterface):
         except Exception:
             return ShipResult(ok=False, count=0)
 
-    @staticmethod
-    def make_adx_handler() -> logging.Handler | None:
+    @classmethod
+    def make_adx_handler(cls) -> logging.Handler | None:
         cluster_uri = Failclose.fail_open_env("ADX_CLUSTER_URI")
         database = Failclose.fail_open_env("ADX_DATABASE")
         if not cluster_uri or not database:
             return None
         table = Failclose.optional_env("ADX_TABLE") or "Logs"
         try:
-            return AdxHandler(
+            return cls(
                 cluster_uri=cluster_uri,
                 database=database,
                 table=table,

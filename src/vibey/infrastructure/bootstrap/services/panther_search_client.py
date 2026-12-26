@@ -5,6 +5,10 @@ import contextlib
 import json
 from typing import Any
 
+from vibey.infrastructure.bootstrap.repositories.http_session_factory import HttpSessionFactory
+from vibey.infrastructure.bootstrap.repositories.interfaces.http_session_factory_interface import (
+    HttpSessionFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services.interfaces.panther_search_client_interface import (
     PantherSearchClientInterface,
 )
@@ -27,13 +31,18 @@ class PantherSearchClient(PantherSearchClientInterface):
     }
     """
 
-    def __init__(self, *, api_host: str, api_key: str, timeout: float = 10.0) -> None:
-        from vibey.infrastructure.bootstrap.services.panther import Panther
-
+    def __init__(
+        self,
+        *,
+        api_host: str,
+        api_key: str,
+        timeout: float = 10.0,
+        session_factory: HttpSessionFactoryInterface | None = None,
+    ) -> None:
         self._graphql_url = f"{api_host.rstrip('/')}/graphql/v1"
         self._api_key = api_key
         self._timeout = timeout
-        self._session: Any = Panther._build_session()
+        self._session: Any = (session_factory or HttpSessionFactory()).create()
 
     def search(self, query: str, *, limit: int = 100) -> list[dict[str, Any]]:
         payload = json.dumps(

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from unittest.mock import patch
 
 from vibey.infrastructure.bootstrap.controllers._counting_file_handler import _CountingFileHandler
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -44,13 +43,10 @@ def test_file_handler_rejects_escape(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_file_handler_makedirs_failure(tmp_path: Path, monkeypatch) -> None:
-    log_path = tmp_path / "nested" / "deep" / "app.jsonl"
-    monkeypatch.setenv("FILE_LOG_PATH", str(log_path))
-    with patch(
-        "vibey.infrastructure.bootstrap.controllers._counting_file_handler.os.makedirs",
-        side_effect=OSError("denied"),
-    ):
-        assert _CountingFileHandler.make_file_handler() is None
+    blocker = tmp_path / "nested"
+    blocker.write_text("a file where the directory should go")
+    monkeypatch.setenv("FILE_LOG_PATH", str(blocker / "deep" / "app.jsonl"))
+    assert _CountingFileHandler.make_file_handler() is None
 
 
 def test_counting_wrapper_handle_error_bumps_counter() -> None:

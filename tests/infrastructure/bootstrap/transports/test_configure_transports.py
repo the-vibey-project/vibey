@@ -39,10 +39,9 @@ def test_code_param_overrides_env() -> None:
     assert Transports.list_transports()["console"]["enabled"] is False
 
 
-def test_sumo_enabled_via_env(monkeypatch) -> None:
+def test_sumo_enabled_via_env() -> None:
     os.environ["SUMO_LOGIC_COLLECTOR_URL"] = "https://example.test/receiver"
     os.environ["SUMO_LOGIC_LOGGING_ENABLED"] = "1"
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _fake_resp())
     Transports.configure_transports()
     try:
         assert Transports.list_transports()["sumo_logic"]["enabled"] is True
@@ -78,11 +77,3 @@ def test_file_enabled_via_env(tmp_path, monkeypatch) -> None:
     Transports.configure_transports(console=True)
     assert len(root.handlers) == n
     assert _console_handlers() == 1
-
-
-class _fake_resp:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False

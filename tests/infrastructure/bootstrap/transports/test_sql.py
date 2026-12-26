@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import logging
-from unittest.mock import MagicMock, patch
 
+from tests.fakes.bootstrap_transports import InMemorySqlEngine
 from vibey.infrastructure.bootstrap.controllers.sql_handler import SqlHandler
 
 
@@ -14,23 +14,18 @@ def _record(msg: str = "hi") -> logging.LogRecord:
 
 
 def test_flush_inserts_rows() -> None:
-    engine = MagicMock()
-    conn = MagicMock()
-    engine.begin.return_value.__enter__ = MagicMock(return_value=conn)
-    engine.begin.return_value.__exit__ = MagicMock(return_value=False)
-    insert_stmt = MagicMock()
-
-    with patch(
-        "vibey.infrastructure.bootstrap.controllers.sql_handler.SqlHandler._build_engine",
-        return_value=(engine, insert_stmt, "DDL"),
-    ):
-        h = SqlHandler(dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=1000)
-        try:
-            h.emit(_record())
-            h.flush()
-        finally:
-            h.close()
-    conn.execute.assert_called_once()
+    engine = InMemorySqlEngine()
+    h = SqlHandler(
+        dsn="sqlite:///:memory:", flush_interval=3600.0, batch_size=1000, engine_factory=engine
+    )
+    try:
+        h.emit(_record())
+        h.flush()
+    finally:
+        h.close()
+    ((statement, rows),) = engine.executed
+    assert statement.startswith("INSERT INTO app_logs")
+    assert [r["message"] for r in rows] == ["hi"]
 
 
 def test_make_factory_returns_none_without_dsn() -> None:
