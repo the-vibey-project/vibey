@@ -7,7 +7,7 @@
       "runner": "ubuntu-latest"
     },
     {
-      "container": "archlinux:latest",
+      "container": "archlinux:latest@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334",
       "distro": "arch",
       "runner": "ubuntu-latest"
     },

@@ -479,7 +479,8 @@ async def test_gate_failure_with_a_repair_in_flight_only_defers(tmp_path: Path) 
 
     assert isinstance(outcome, Defer)
     assert "in flight" in outcome.detail
-    assert not ledger.events
+    # Only the iteration's trajectory is recorded: no second finding, nothing else.
+    assert [event.kind for event in ledger.events] == ["TrajectoryRecorded"]
     assert jobs._jobs == {}
 
 
@@ -1099,3 +1100,327 @@ async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     jobs.seed_leased(job)
     await handle_leased(handler, job)
     assert Recording.seen == [IsolationLevel.CONTAINER]
+
+
+# ── every verify attempt records its CDD distance and trajectory (#497) ──────
+
+_TWO_CRITERIA = ("AC-1", "AC-2")
+
+
+def _two_criteria_job(**overrides: object):  # type: ignore[no-untyped-def]
+    return _job(
+        payload={
+            "verification": {
+                "commands": ("pytest",),
+                "criteria_checked": _TWO_CRITERIA,
+            }
+        },
+        requirement={"implementer_engine_id": "qwenloop"},
+        **overrides,
+    )
+
+
+def _trajectory_handler(  # type: ignore[no-untyped-def]
+    tmp_path: Path,
+    ledger: InMemoryLedgerRepository,
+    *,
+    gates=None,
+    repair: bool = True,
+    script=None,
+    engine=None,
+    **extra: object,
+) -> BuildVerifyHandler:
+    from vibey.application.engine.models.verify_repair_policy import VerifyRepairPolicy
+
+    reviewer = engine or ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP,
+        base_dir=tmp_path / "engine",
+        script=script,
+    )
+    policy = (
+        VerifyRepairPolicy(ledger_reader=ledger, clock=FixedClock(), backoff=timedelta(minutes=10))
+        if repair
+        else None
+    )
+    return BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=gates or ScriptedGateRunner(),
+        reviewer=reviewer,
+        ledger=LedgerViews.build(ledger),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        repair=policy,
+        **extra,  # type: ignore[arg-type]
+    )
+
+
+def _trajectories(ledger: InMemoryLedgerRepository) -> list[dict[str, object]]:
+    return [dict(e.payload) for e in ledger.events if e.kind == "TrajectoryRecorded"]
+
+
+def _rejecting_review() -> list[dict[str, object]]:
+    now = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
+    return [
+        {"kind": "SessionSeeded", "at": now, "payload": {"seed_digest": "d1"}},
+        {
+            "kind": "VerdictRendered",
+            "at": now,
+            "payload": {"complete": False, "remaining_work": ["x"], "summary": "no"},
+        },
+    ]
+
+
+def _failing_gate() -> ScriptedGateRunner:
+    return ScriptedGateRunner(default=GateResult(1, "", "boom"))
+
+
+async def test_a_failing_gate_records_a_neutral_first_trajectory(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+    job = _two_criteria_job()
+
+    await handle_leased(_trajectory_handler(tmp_path, ledger, gates=_failing_gate()), job)
+
+    assert _trajectories(ledger) == [
+        {
+            "work_item_id": "item-1",
+            "scope": "item",
+            "distance": {
+                "unverified_criteria": 2,
+                "failing_checks": 1,
+                "unresolved_blockers": 0,
+                "unrelated_changes": None,
+            },
+            "known_total": 3,
+            "unknowns": 1,
+            "previous": None,
+            "trajectory": "neutral",
+        }
+    ]
+
+
+async def test_an_approved_repair_records_a_converging_trajectory(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+    job = _two_criteria_job()
+    await handle_leased(_trajectory_handler(tmp_path, ledger, gates=_failing_gate()), job)
+
+    outcome = await handle_leased(_trajectory_handler(tmp_path, ledger), job)
+
+    assert isinstance(outcome, Success)
+    first, second = _trajectories(ledger)
+    assert second["distance"] == {
+        "unverified_criteria": 0,
+        "failing_checks": 0,
+        "unresolved_blockers": 0,
+        "unrelated_changes": None,
+    }
+    assert second["previous"] == first["distance"]
+    assert second["trajectory"] == "converging"
+
+
+async def test_a_rejected_review_after_approval_records_diverging(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+    job = _two_criteria_job()
+    await handle_leased(_trajectory_handler(tmp_path, ledger), job)
+
+    outcome = await handle_leased(
+        _trajectory_handler(tmp_path, ledger, script=_rejecting_review()), job
+    )
+
+    assert isinstance(outcome, Failure)
+    last = _trajectories(ledger)[-1]
+    assert last["distance"] == {
+        "unverified_criteria": 2,
+        "failing_checks": 0,
+        "unresolved_blockers": 0,
+        "unrelated_changes": None,
+    }
+    assert last["trajectory"] == "diverging"
+
+
+async def test_without_a_repair_policy_blockers_and_previous_are_unknown(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+    job = _two_criteria_job()
+    await handle_leased(
+        _trajectory_handler(tmp_path, ledger, gates=_failing_gate(), repair=False), job
+    )
+    await handle_leased(_trajectory_handler(tmp_path, ledger, repair=False), job)
+
+    failed, approved = _trajectories(ledger)
+    assert failed["distance"]["unresolved_blockers"] is None  # type: ignore[index]
+    assert approved["distance"]["unresolved_blockers"] is None  # type: ignore[index]
+    assert approved["previous"] is None
+    assert approved["trajectory"] == "neutral"
+
+
+async def test_a_capacity_rejection_records_no_trajectory(tmp_path: Path) -> None:
+    from vibey.application.engine.models.defer import Defer
+
+    ledger = InMemoryLedgerRepository(None)
+
+    outcome = await handle_leased(
+        _trajectory_handler(tmp_path, ledger, script=_capacity_rejected_review()),
+        _two_criteria_job(),
+    )
+
+    assert isinstance(outcome, Defer) and outcome.capacity
+    assert _trajectories(ledger) == []
+
+
+async def test_a_review_past_its_deadline_records_nothing(tmp_path: Path) -> None:
+    from tests.application.test_build_implement_handler import _HangingEngine
+
+    ledger = InMemoryLedgerRepository(None)
+    engine = _HangingEngine(
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, base_dir=tmp_path / "engine"
+    )
+
+    await handle_leased(
+        _trajectory_handler(
+            tmp_path, ledger, engine=engine, run_deadline=timedelta(milliseconds=50)
+        ),
+        _two_criteria_job(),
+    )
+
+    assert _trajectories(ledger) == []
+
+
+async def test_a_misconfiguration_park_records_nothing(tmp_path: Path) -> None:
+    from vibey.application.engine.models.park import Park
+
+    ledger = InMemoryLedgerRepository(None)
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.claudeloop_local(),
+        base_dir=tmp_path / "engine",
+        script=[
+            {
+                "kind": "SessionSeeded",
+                "at": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+                "payload": {"seed_digest": "d1"},
+            }
+        ],
+        exit_code_script=[78],
+    )
+
+    outcome = await handle_leased(_trajectory_handler(tmp_path, ledger, engine=engine), _job())
+
+    assert isinstance(outcome, Park)
+    assert _trajectories(ledger) == []
+
+
+async def test_wrong_kind_missing_criteria_and_self_review_record_nothing(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+    handler = _trajectory_handler(tmp_path, ledger)
+    failing = _trajectory_handler(tmp_path, ledger, gates=_failing_gate())
+    no_criteria = _job(
+        payload={"verification": {"commands": ("pytest",)}},
+        requirement={"implementer_engine_id": "claudeloop"},
+    )
+
+    await handle_leased(handler, _job(kind="build.implement"))
+    await handle_leased(handler, _job(requirement={"implementer_engine_id": "codexloop"}))
+    await handle_leased(handler, no_criteria)
+    await handle_leased(failing, no_criteria)
+
+    assert _trajectories(ledger) == []
+
+
+async def test_the_classifier_is_an_injected_seam(tmp_path: Path) -> None:
+    from vibey.domain.engine.models.trajectory import Trajectory
+    from vibey.domain.engine.services.cdd_distance import CddDistance
+
+    class _AlwaysDiverging:
+        def classify(self, previous: CddDistance | None, current: CddDistance) -> Trajectory:
+            return Trajectory.DIVERGING
+
+    ledger = InMemoryLedgerRepository(None)
+
+    await handle_leased(
+        _trajectory_handler(tmp_path, ledger, trajectories=_AlwaysDiverging()),
+        _two_criteria_job(),
+    )
+
+    assert [t["trajectory"] for t in _trajectories(ledger)] == ["diverging"]
+
+
+def _recorded(job, item: str, distance: object, *, cycle: int | None = None):  # type: ignore[no-untyped-def]
+    from vibey.domain.engine.models.event_kind import EventKind
+
+    event = _finding_event(
+        job.cycle if cycle is None else cycle, EventKind.TRAJECTORY_RECORDED, "x"
+    )
+    payload: dict[str, object] = {"work_item_id": item}
+    if distance is not None:
+        payload["distance"] = distance
+    return replace(event, payload=payload)
+
+
+async def test_previous_ignores_other_cycles_items_and_unreadable_distances(
+    tmp_path: Path,
+) -> None:
+    job = _two_criteria_job()
+    zero = {name: 0 for name in ("unverified_criteria", "failing_checks")}
+    good = {**zero, "unresolved_blockers": 0, "unrelated_changes": None}
+    history = [
+        _recorded(job, "item-1", good, cycle=job.cycle + 1),
+        _recorded(job, "item-2", good),
+        _recorded(job, "item-1", None),
+        _recorded(job, "item-1", "not a mapping"),
+        _recorded(job, "item-1", {"failing_checks": 1}),
+        replace(_recorded(job, "item-1", good), kind="SomeLaterKind"),
+    ]
+    ledger = InMemoryLedgerRepository(None)
+    handler = _handler_for(tmp_path, history, stderr="boom", ledger=ledger)
+
+    await handle_leased(handler, job)
+
+    assert _trajectories(ledger)[0]["previous"] is None
+
+
+async def test_the_last_trajectory_for_the_item_is_the_previous_one(tmp_path: Path) -> None:
+    job = _two_criteria_job()
+    older = {
+        "unverified_criteria": 9,
+        "failing_checks": 9,
+        "unresolved_blockers": 9,
+        "unrelated_changes": None,
+    }
+    newer = {**older, "failing_checks": 1}
+    ledger = InMemoryLedgerRepository(None)
+    handler = _handler_for(
+        tmp_path,
+        [_recorded(job, "item-1", older), _recorded(job, "item-1", newer)],
+        stderr="boom",
+        ledger=ledger,
+    )
+
+    await handle_leased(handler, job)
+
+    assert _trajectories(ledger)[0]["previous"] == newer
+
+
+async def test_a_redelivery_records_the_same_iteration_once(tmp_path: Path) -> None:
+    """The first delivery raised a finding for this failure; the second must not count it
+    as a separate blocker, nor restate the iteration as a new one."""
+    ledger = InMemoryLedgerRepository(None)
+    job = _two_criteria_job()
+
+    await handle_leased(_trajectory_handler(tmp_path, ledger, gates=_failing_gate()), job)
+    await handle_leased(_trajectory_handler(tmp_path, ledger, gates=_failing_gate()), job)
+
+    assert len(_trajectories(ledger)) == 1
+
+
+async def test_another_job_failing_the_same_way_is_its_own_iteration(tmp_path: Path) -> None:
+    ledger = InMemoryLedgerRepository(None)
+
+    await handle_leased(
+        _trajectory_handler(tmp_path, ledger, gates=_failing_gate()), _two_criteria_job()
+    )
+    first = _two_criteria_job()
+    second = replace(first, project_id=ledger.events[0].project_id)
+    await handle_leased(_trajectory_handler(tmp_path, ledger, gates=_failing_gate()), second)
+
+    records = _trajectories(ledger)
+    assert len(records) == 2
+    assert records[1]["distance"]["unresolved_blockers"] == 1  # type: ignore[index]
+    assert records[1]["trajectory"] == "diverging"
