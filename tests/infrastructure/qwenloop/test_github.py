@@ -1,5 +1,4 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-import shutil
 import subprocess
 
 import pytest
@@ -13,24 +12,32 @@ class Result:
         self.stdout = stdout
 
 
-def test_gh_missing_reports_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    assert Github.list_repo_names("owner") is None
-    assert Github.list_open_issues("owner", "repo") is None
-    assert Github.list_open_pull_requests("owner", "repo") is None
+def _gh(_name: str) -> str:
+    return "/usr/bin/gh"
 
 
-def test_repo_list_success_and_filters_bad_entries(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/gh")
+def _answers(payload: str):  # type: ignore[no-untyped-def]
+    return lambda *_args, **_kwargs: Result(payload)
+
+
+def test_gh_missing_reports_unavailable() -> None:
+    def missing(_name: str) -> None:
+        return None
+
+    assert Github.list_repo_names("owner", which=missing) is None
+    assert Github.list_open_issues("owner", "repo", which=missing) is None
+    assert Github.list_open_pull_requests("owner", "repo", which=missing) is None
+
+
+def test_repo_list_success_and_filters_bad_entries() -> None:
     payload = '[{"name": "a"}, {"name": "b"}, {"nope": 1}, "not-a-dict"]'
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result(payload))
-    assert Github.list_repo_names("owner") == ["a", "b"]
+    run = _answers(payload)
+    assert Github.list_repo_names("owner", which=_gh, run=run) == ["a", "b"]
 
 
-def test_repo_list_handles_non_list_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/gh")
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result("{}"))
-    assert Github.list_repo_names("owner") is None
+def test_repo_list_handles_non_list_payload() -> None:
+    run = _answers("{}")
+    assert Github.list_repo_names("owner", which=_gh, run=run) is None
 
 
 @pytest.mark.parametrize(
@@ -42,45 +49,40 @@ def test_repo_list_handles_non_list_payload(monkeypatch: pytest.MonkeyPatch) -> 
         ValueError("bad json"),
     ],
 )
-def test_repo_list_reports_failures_as_none(
-    monkeypatch: pytest.MonkeyPatch, failure: Exception
-) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/gh")
+def test_repo_list_reports_failures_as_none(failure: Exception) -> None:
 
     def fail(*_args, **_kwargs):  # type: ignore[no-untyped-def]
         raise failure
 
-    monkeypatch.setattr(subprocess, "run", fail)
-    assert Github.list_repo_names("owner") is None
+    run = fail
+    assert Github.list_repo_names("owner", which=_gh, run=run) is None
 
 
-def test_open_issues_and_pull_requests_parse_items(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/gh")
+def test_open_issues_and_pull_requests_parse_items() -> None:
     payload = (
         '[{"number": 1, "title": "fix it", "body": "details"}, '
         '{"number": 2, "title": "no body"}, '
         '{"title": "missing number"}]'
     )
-    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: Result(payload))
-    issues = Github.list_open_issues("owner", "repo")
+    run = _answers(payload)
+    issues = Github.list_open_issues("owner", "repo", which=_gh, run=run)
     assert issues == [
         RepoItem(number=1, title="fix it", body="details"),
         RepoItem(number=2, title="no body", body=""),
     ]
-    prs = Github.list_open_pull_requests("owner", "repo")
+    prs = Github.list_open_pull_requests("owner", "repo", which=_gh, run=run)
     assert prs == issues
 
 
-def test_open_issues_command_shape(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/gh")
+def test_open_issues_command_shape() -> None:
     captured: list[list[str]] = []
 
     def record(argv, **_kwargs):  # type: ignore[no-untyped-def]
         captured.append(list(argv))
         return Result("[]")
 
-    monkeypatch.setattr(subprocess, "run", record)
-    assert Github.list_open_issues("acme", "widgets") == []
+    run = record
+    assert Github.list_open_issues("acme", "widgets", which=_gh, run=run) == []
     assert captured[0] == [
         "/usr/bin/gh",
         "issue",

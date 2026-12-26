@@ -4,8 +4,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import platform
-import shutil
 import signal
 import subprocess  # nosec B404
 import time
@@ -16,22 +14,15 @@ from pathlib import Path
 from typing import Annotated, cast
 
 import typer
-from platformdirs import user_cache_path
 
-from vibey.application.qwenloop.services.autonomous_runner import AutonomousRunner
 from vibey.application.qwenloop.services.backend_selector import BackendSelector
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
-from vibey.application.qwenloop.services.interfaces.ollama_model_probe_interface import (
-    OllamaModelProbeInterface,
-)
-from vibey.application.qwenloop.services.interfaces.ollama_probe_interface import (
-    OllamaProbeInterface,
-)
 from vibey.application.qwenloop.services.storm import Storm
 from vibey.capabilities.runners.services.bundle_spec import BundleSpec
 from vibey.cli.qwenloop.controllers.interfaces.qwenloop_app_interface import QwenloopAppInterface
+from vibey.cli.qwenloop.services.qwenloop_composition import QwenloopComposition
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.qwenloop.models.backend import Backend
 from vibey.domain.qwenloop.models.backend_choice import BackendChoice
@@ -48,18 +39,13 @@ from vibey.domain.qwenloop.models.tool_limits import ToolLimits
 from vibey.domain.qwenloop.models.tool_protocol import ToolProtocol
 from vibey.domain.qwenloop.services.config_support import ConfigSupport
 from vibey.domain.qwenloop.services.model_support import ModelSupport
-from vibey.infrastructure.qwenloop.controllers.llama_cpp_server import LlamaCppServer
 from vibey.infrastructure.qwenloop.controllers.open_ai_compat_server import OpenAICompatServer
 from vibey.infrastructure.qwenloop.controllers.open_ai_server import OpenAIServer
-from vibey.infrastructure.qwenloop.controllers.vllm_server import VllmServer
 from vibey.infrastructure.qwenloop.models.capability_refused import CapabilityRefused
 from vibey.infrastructure.qwenloop.models.profiles import Profiles
 from vibey.infrastructure.qwenloop.repositories.file_run_store import FileRunStore
-from vibey.infrastructure.qwenloop.repositories.model_cache import ModelCache
 from vibey.infrastructure.qwenloop.services.capability_loader import CapabilityLoader
 from vibey.infrastructure.qwenloop.services.direct_turn_dispatcher import DirectTurnDispatcher
-from vibey.infrastructure.qwenloop.services.dispatch_benchmark import DispatchBenchmark
-from vibey.infrastructure.qwenloop.services.github import Github
 from vibey.infrastructure.qwenloop.services.gutted_file_guard import GuttedFileGuard
 from vibey.infrastructure.qwenloop.services.host_platform import HostPlatform
 from vibey.infrastructure.qwenloop.services.hybrid_turn_multiplexer import HybridTurnMultiplexer
@@ -70,15 +56,10 @@ from vibey.infrastructure.qwenloop.services.interfaces.gutted_file_guard_interfa
 from vibey.infrastructure.qwenloop.services.interfaces.loaded_capabilities_interface import (
     LoadedCapabilitiesInterface,
 )
-from vibey.infrastructure.qwenloop.services.mcp_gateway import McpGateway
-from vibey.infrastructure.qwenloop.services.ollama_model_probe import OllamaModelProbe
-from vibey.infrastructure.qwenloop.services.ollama_probe import OllamaProbe
 from vibey.infrastructure.qwenloop.services.rabbit_mq_turn_dispatcher import RabbitMqTurnDispatcher
-from vibey.infrastructure.qwenloop.services.rabbit_mq_turn_worker import RabbitMqTurnWorker
 from vibey.infrastructure.qwenloop.services.sandbox_tools import SandboxTools
 from vibey.infrastructure.qwenloop.services.settings_loader import SettingsLoader
 from vibey.infrastructure.qwenloop.services.shell_environment import ShellEnvironment
-from vibey.infrastructure.qwenloop.services.system_clock import SystemClock
 
 
 class QwenloopApp(QwenloopAppInterface):
@@ -148,19 +129,27 @@ class QwenloopApp(QwenloopAppInterface):
     app.add_typer(tool_app, name="tool")
 
     @staticmethod
-    def _version(value: bool) -> None:
+    def _who() -> RunnerIdentity:
+        return QwenloopComposition.current().identity or QwenloopApp._identity
+
+    @staticmethod
+    def _version(ctx: typer.Context, value: bool) -> None:
         if value:
-            typer.echo(f"{QwenloopApp._identity.name} {VibeyVersion.CURRENT}")
+            given = ctx.find_object(QwenloopComposition)
+            identity = (given.identity if given else None) or QwenloopApp._identity
+            typer.echo(f"{identity.name} {VibeyVersion.CURRENT}")
             raise typer.Exit()
 
     @staticmethod
     @app.callback()
     def root(
+        ctx: typer.Context,
         version: Annotated[
             bool, typer.Option("--version", callback=QwenloopApp._version, is_eager=True)
         ] = False,
     ) -> None:
         del version
+        QwenloopComposition.bind(ctx)
 
     @staticmethod
     @app.command()
@@ -261,16 +250,16 @@ class QwenloopApp(QwenloopAppInterface):
         functions, and this is the step they share. A bad file or value exits 2 naming it.
         """
         try:
-            return SettingsLoader(os.environ, identity=QwenloopApp._identity).load(overrides)
+            return SettingsLoader(os.environ, identity=QwenloopApp._who()).load(overrides)
         except (OSError, ValueError) as exc:
-            raise typer.BadParameter(f"{QwenloopApp._identity.name} configuration: {exc}") from exc
-
-    _ollama_probe: OllamaProbeInterface = OllamaProbe()
-
-    _model_probe: OllamaModelProbeInterface = OllamaModelProbe()
+            raise typer.BadParameter(f"{QwenloopApp._who().name} configuration: {exc}") from exc
 
     @staticmethod
-    def _choose_tool_protocol(server: InferenceServerInterface, protocol: ToolProtocol) -> None:
+    def _choose_tool_protocol(
+        server: InferenceServerInterface,
+        protocol: ToolProtocol,
+        composition: QwenloopComposition | None = None,
+    ) -> None:
         """Carry tool calls as text when the model has no native tool-calling.
 
         `text` always does; `native` never does. `auto` does for a model its Ollama positively
@@ -284,7 +273,8 @@ class QwenloopApp(QwenloopAppInterface):
         if protocol is ToolProtocol.AUTO:
             if not isinstance(server, OpenAICompatServer):
                 return
-            reported = QwenloopApp._model_probe.capabilities(server.base_url, server.model)
+            machine = composition or QwenloopComposition.current()
+            reported = machine.model_probe.capabilities(server.base_url, server.model)
             if reported is None or "tools" in reported:
                 return
         server.text_tools = True
@@ -295,32 +285,38 @@ class QwenloopApp(QwenloopAppInterface):
         )
 
     @staticmethod
-    def _select(config: QwenConfig) -> BackendChoice:
+    def _select(
+        config: QwenConfig, composition: QwenloopComposition | None = None
+    ) -> BackendChoice:
         """The backend `config` resolves to on this machine (see `BackendSelector`).
 
         Only an unconfigured AUTO asks whether a local Ollama is running: an explicit backend
         or a configured endpoint already decides, and never pays the probe's round trip.
         """
+        machine = composition or QwenloopComposition.current()
         ollama_available = (
             config.backend is Backend.AUTO
             and not config.endpoint_configured
-            and QwenloopApp._ollama_probe.available()
+            and machine.ollama_probe.available()
         )
         return BackendSelector().select(
             config.backend,
-            Hardware(platform.system(), QwenloopApp._nvidia_vram()),
-            vllm_installed=shutil.which("vllm") is not None,
+            Hardware(machine.system(), QwenloopApp._nvidia_vram(machine)),
+            vllm_installed=machine.which("vllm") is not None,
             endpoint_configured=config.endpoint_configured,
             ollama_available=ollama_available,
         )
 
     @staticmethod
-    def _attach(config: QwenConfig) -> OpenAICompatServer:
+    def _attach(
+        config: QwenConfig, composition: QwenloopComposition | None = None
+    ) -> OpenAICompatServer:
         """The openai-compat endpoint `config` names, or Ollama's default address if none."""
-        return OpenAICompatServer(
+        machine = composition or QwenloopComposition.current()
+        return machine.compat_server(
             config.endpoint_url,
             config.model,
-            api_key=SettingsLoader(os.environ, identity=QwenloopApp._identity).api_key,
+            api_key=SettingsLoader(os.environ, identity=QwenloopApp._who()).api_key,
             timeout_seconds=config.endpoint_timeout_seconds,
             context_window=config.context_window,
         )
@@ -334,20 +330,23 @@ class QwenloopApp(QwenloopAppInterface):
         return None if config.idle_timeout_seconds == 0 else float(config.idle_timeout_seconds)
 
     @staticmethod
-    def _server_for(config: QwenConfig) -> tuple[InferenceServerInterface, ModelProfile]:
+    def _server_for(
+        config: QwenConfig, composition: QwenloopComposition | None = None
+    ) -> tuple[InferenceServerInterface, ModelProfile]:
         """The server and profile a run uses. The composition step `run`, `--storm`, and
         `server start` share, so an endpoint reaches all three through one abstraction."""
-        selected = QwenloopApp._select(config).backend
+        machine = composition or QwenloopComposition.current()
+        selected = QwenloopApp._select(config, machine).backend
         timeout = QwenloopApp._request_timeout(config)
         if selected is Backend.OPENAI_COMPAT:
-            attached = QwenloopApp._attach(config)
+            attached = QwenloopApp._attach(config, machine)
             attached.request_timeout_seconds = timeout
             return attached, attached.profile
         if selected is Backend.VLLM:
-            vllm = VllmServer()
+            vllm = machine.vllm_server()
             vllm.request_timeout_seconds = timeout
             return vllm, replace(Profiles.NVIDIA_BF16, context_window=config.context_window)
-        llama = LlamaCppServer()
+        llama = machine.llama_server()
         llama.request_timeout_seconds = timeout
         return llama, replace(Profiles.PORTABLE, context_window=config.context_window)
 
@@ -398,7 +397,7 @@ class QwenloopApp(QwenloopAppInterface):
         except asyncio.CancelledError as exc:
             raise QwenloopApp._stopped() from exc
         except (OSError, RuntimeError) as exc:
-            typer.echo(f"{QwenloopApp._identity.name} unavailable: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} unavailable: {exc}", err=True)
             raise typer.Exit(code=1) from exc
         if state.status is RunStatus.WINDING_DOWN:
             raise typer.Exit(code=ModelSupport.EXIT_CODE_WIND_DOWN)
@@ -413,10 +412,10 @@ class QwenloopApp(QwenloopAppInterface):
         try:
             loaded = CapabilityLoader().load(path, cwd=cwd.resolve())
         except CapabilityRefused as exc:
-            typer.echo(f"{QwenloopApp._identity.name} cannot start: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} cannot start: {exc}", err=True)
             raise typer.Exit(code=QwenloopApp.EXIT_CODE_CONFIG) from exc
         for notice in loaded.notices:
-            typer.echo(f"{QwenloopApp._identity.name}: {notice}", err=True)
+            typer.echo(f"{QwenloopApp._who().name}: {notice}", err=True)
         return loaded
 
     @staticmethod
@@ -438,6 +437,7 @@ class QwenloopApp(QwenloopAppInterface):
         mcp_limits: McpLimits | None = None,
         capabilities: LoadedCapabilitiesInterface | None = None,
         shell_timeout_seconds: float = 120.0,
+        composition: QwenloopComposition | None = None,
     ) -> RunState:
         """Start (or, for an attached endpoint, check) the server if it is not healthy, then
         drive one AutonomousRunner run to a verdict.
@@ -452,10 +452,11 @@ class QwenloopApp(QwenloopAppInterface):
         wound down, raised, or stopped (SP-LOOPS Phase 5, R5). SIGTERM, which is how vibey stops a
         session, cancels this task so the `finally` runs; the handler is removed and the previous
         disposition restored when the run is over."""
+        machine = composition or QwenloopComposition.current()
         limits = mcp_limits or McpLimits()
-        client = (QwenloopApp._identity.name, VibeyVersion.CURRENT)
+        client = (QwenloopApp._who().name, VibeyVersion.CURRENT)
         if capabilities is None:
-            gateway = McpGateway.discover(
+            gateway = machine.gateway.discover(
                 cwd,
                 home=Path.home(),
                 environ=os.environ,
@@ -465,7 +466,7 @@ class QwenloopApp(QwenloopAppInterface):
             )
             answer_tokens = BundleSpec.DEFAULT_CAPABILITY_ANSWER_TOKENS
         else:
-            gateway = McpGateway.from_document(
+            gateway = machine.gateway.from_document(
                 capabilities.document, cwd=cwd, environ=os.environ, limits=limits, client=client
             )
             answer_tokens = capabilities.document.capability_answer_tokens
@@ -479,7 +480,10 @@ class QwenloopApp(QwenloopAppInterface):
             if info is None or not await server.health(info):
                 info = await server.start(profile)
                 info = await QwenloopApp._wait_until_ready(
-                    server, info, timeout_seconds=startup_timeout_seconds
+                    server,
+                    info,
+                    timeout_seconds=startup_timeout_seconds,
+                    composition=machine,
                 )
             tools = SandboxTools(
                 cwd,
@@ -489,12 +493,12 @@ class QwenloopApp(QwenloopAppInterface):
                 answer_chars=SandboxTools.answer_budget(answer_tokens, max_tool_result_chars),
                 shell_timeout_seconds=shell_timeout_seconds,
             )
-            runner = AutonomousRunner(
+            runner = machine.runner_factory(
                 server,
                 FileRunStore(cwd),
                 tools,
-                clock=SystemClock(),
-                dispatcher=dispatcher,  # type: ignore[arg-type]
+                clock=machine.clock(),
+                dispatcher=dispatcher,
                 host=HostPlatform(),
             )
             return await runner.run(
@@ -522,7 +526,7 @@ class QwenloopApp(QwenloopAppInterface):
         128 + SIGTERM, the status a process stopped by that signal reports. Module-level for the
         reason every helper here is: the typer commands share it."""
         typer.echo(
-            f"{QwenloopApp._identity.name} stopped: SIGTERM ended the run, and its MCP servers were closed",
+            f"{QwenloopApp._who().name} stopped: SIGTERM ended the run, and its MCP servers were closed",
             err=True,
         )
         return typer.Exit(code=QwenloopApp.EXIT_CODE_SIGTERM)
@@ -532,8 +536,9 @@ class QwenloopApp(QwenloopAppInterface):
         """Compose the declared turn-sharing mode; direct remains the safe default."""
         mode = config.turn_dispatch_mode
         if mode == "auto":
-            winner = DispatchBenchmark.load(
-                user_cache_path(QwenloopApp._identity.name) / "dispatch-benchmark.json"
+            machine = QwenloopComposition.current()
+            winner = machine.benchmark.load(
+                machine.cache_path(QwenloopApp._who().name) / "dispatch-benchmark.json"
             )
             mode = winner or "direct"
         if mode == "rabbitmq":
@@ -545,13 +550,18 @@ class QwenloopApp(QwenloopAppInterface):
         return DirectTurnDispatcher()
 
     @staticmethod
-    def _discover_storm_repos(owner: str, repos_root: Path) -> list[str]:
+    def _discover_storm_repos(
+        owner: str, repos_root: Path, composition: QwenloopComposition | None = None
+    ) -> list[str]:
         """`gh`'s repos for `owner`, filtered to the ones actually cloned under `repos_root`."""
-        names = Github.list_repo_names(owner) or []
+        machine = composition or QwenloopComposition.current()
+        names = machine.github.list_repo_names(owner) or []
         return [name for name in names if (repos_root / name / ".git").is_dir()]
 
     @staticmethod
-    def _tracked_repository_context(repo_dir: Path) -> str:
+    def _tracked_repository_context(
+        repo_dir: Path, composition: QwenloopComposition | None = None
+    ) -> str:
         """Describe the actual tracked stack before a storm asks a model to edit it.
 
         Storm planning needs repository facts, not assumptions from an issue title. This
@@ -559,11 +569,12 @@ class QwenloopApp(QwenloopAppInterface):
         sees manifests and source roots without receiving network access or a second
         implementation of repository discovery.
         """
-        git_path = shutil.which("git")
+        machine = composition or QwenloopComposition.current()
+        git_path = machine.which("git")
         if git_path is None:
             return "- tracked-file probe unavailable: git is not installed; inspect the repository before editing."
         try:
-            result = subprocess.run(  # nosec B603 - fixed git argv, read-only probe
+            result = machine.run(  # nosec B603 - fixed git argv, read-only probe
                 [git_path, "ls-files", "-z"],
                 cwd=repo_dir,
                 capture_output=True,
@@ -631,7 +642,7 @@ class QwenloopApp(QwenloopAppInterface):
         A file an attempt gutted is restored, the next attempt is told, and that attempt is
         not counted as completed. The keyword arguments replace the production guard, GitHub
         reader and model server."""
-        reader: GithubInterface | type[Github] = github or Github
+        reader = github or QwenloopComposition.current().github
         targets = repos or QwenloopApp._discover_storm_repos(owner, repos_root)
         server, profile = (server_for or QwenloopApp._server_for)(config)
         guard = gutted_guard or GuttedFileGuard.from_config(config)
@@ -765,7 +776,7 @@ class QwenloopApp(QwenloopAppInterface):
     def verify(profile: str = Profiles.PORTABLE.name) -> None:
         selected = Profiles.PROFILES[profile]
         try:
-            typer.echo(str(ModelCache().verify(selected)))
+            typer.echo(str(QwenloopComposition.current().model_cache().verify(selected)))
         except (FileNotFoundError, ValueError) as exc:
             raise typer.BadParameter(str(exc)) from exc
 
@@ -780,7 +791,7 @@ class QwenloopApp(QwenloopAppInterface):
             return
         typer.echo(f"Installing explicit profile {selected.name}...")
         try:
-            typer.echo(str(ModelCache().install(selected)))
+            typer.echo(str(QwenloopComposition.current().model_cache().install(selected)))
         except (OSError, ValueError) as exc:
             raise typer.BadParameter(str(exc)) from exc
 
@@ -789,7 +800,7 @@ class QwenloopApp(QwenloopAppInterface):
     def remove(profile: str, yes: bool = typer.Option(False, "--yes")) -> None:
         if not yes:
             raise typer.BadParameter("pass --yes to remove a model profile")
-        target = user_cache_path("qwenloop") / "models" / profile
+        target = QwenloopComposition.current().cache_path("qwenloop") / "models" / profile
         if target.exists():
             raise typer.BadParameter(
                 f"recoverable deletion is required; move this directory to Trash: {target}"
@@ -809,12 +820,13 @@ class QwenloopApp(QwenloopAppInterface):
         if choice.backend is Backend.OPENAI_COMPAT:
             QwenloopApp._doctor_endpoint(QwenloopApp._attach(config), choice)
             return
-        portable = shutil.which("llama-server") is not None
-        nvidia = shutil.which("vllm") is not None
+        which = QwenloopComposition.current().which
+        portable = which("llama-server") is not None
+        nvidia = which("vllm") is not None
         typer.echo(f"llama-server: {'ok' if portable else 'missing'}")
         typer.echo(f"vllm: {'ok' if nvidia else 'missing'}")
         typer.echo(
-            f"Models are never downloaded by doctor; run {QwenloopApp._identity.name} model install explicitly."
+            f"Models are never downloaded by doctor; run {QwenloopApp._who().name} model install explicitly."
         )
         if not portable and not nvidia:
             raise typer.Exit(code=1)
@@ -828,7 +840,7 @@ class QwenloopApp(QwenloopAppInterface):
             served = asyncio.run(server.check())
         except RuntimeError as exc:
             typer.echo(f"model: {server.model} unavailable")
-            typer.echo(f"{QwenloopApp._identity.name} doctor: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} doctor: {exc}", err=True)
             raise typer.Exit(code=1) from exc
         typer.echo(f"model: {served} ok")
         typer.echo("Models are never downloaded by doctor; the endpoint serves its own.")
@@ -855,7 +867,7 @@ class QwenloopApp(QwenloopAppInterface):
         # inbox in the order things were sent (`FileRunStore.take_prompts` sorts by name).
         inbox = cwd / ".qwenloop" / "runs" / run_id / "control" / "inbox"
         inbox.mkdir(parents=True, exist_ok=True)
-        target = inbox / f"{time.time_ns():020d}-{uuid.uuid4().hex}.json"
+        target = inbox / f"{QwenloopComposition.current().time_ns():020d}-{uuid.uuid4().hex}.json"
         target.write_text(json.dumps(payload) + "\n", encoding="utf-8")
 
     @staticmethod
@@ -878,7 +890,7 @@ class QwenloopApp(QwenloopAppInterface):
     def _local_equivalent(name: str):  # type: ignore[no-untyped-def]
         def command() -> None:
             typer.echo(
-                f"{name}: local {QwenloopApp._identity.name} equivalent; see {QwenloopApp._identity.name} status and run "
+                f"{name}: local {QwenloopApp._who().name} equivalent; see {QwenloopApp._who().name} status and run "
                 "artifacts"
             )
 
@@ -943,9 +955,10 @@ class QwenloopApp(QwenloopAppInterface):
             healthy = asyncio.run(attached.health(info))
             typer.echo(json.dumps(QwenloopApp._public(replace(info, healthy=healthy)), default=str))
             return
-        managed = LlamaCppServer().inspect(Profiles.PORTABLE) or VllmServer().inspect(
-            Profiles.NVIDIA_BF16
-        )
+        machine = QwenloopComposition.current()
+        managed = machine.llama_server().inspect(
+            Profiles.PORTABLE
+        ) or machine.vllm_server().inspect(Profiles.NVIDIA_BF16)
         typer.echo(
             json.dumps(QwenloopApp._public(managed) if managed else {"running": False}, default=str)
         )
@@ -971,7 +984,7 @@ class QwenloopApp(QwenloopAppInterface):
         try:
             asyncio.run(execute())
         except (OSError, RuntimeError, TimeoutError) as exc:
-            typer.echo(f"{QwenloopApp._identity.name} server unavailable: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} server unavailable: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
     @staticmethod
@@ -998,14 +1011,16 @@ class QwenloopApp(QwenloopAppInterface):
                 info = await QwenloopApp._wait_until_ready(
                     server, info, timeout_seconds=config.startup_timeout_seconds
                 )
-            await RabbitMqTurnWorker(
-                config.turn_queue_url, request_queue=config.turn_queue_name
-            ).serve(server, info)
+            await (
+                QwenloopComposition.current()
+                .turn_worker(config.turn_queue_url, request_queue=config.turn_queue_name)
+                .serve(server, info)
+            )
 
         try:
             asyncio.run(execute())
         except (OSError, RuntimeError, TimeoutError) as exc:
-            typer.echo(f"{QwenloopApp._identity.name} turn worker unavailable: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} turn worker unavailable: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
     @staticmethod
@@ -1033,17 +1048,18 @@ class QwenloopApp(QwenloopAppInterface):
                 if config.turn_queue_url.strip()
                 else None
             )
-            result = await DispatchBenchmark().run(
+            machine = QwenloopComposition.current()
+            result = await machine.benchmark().run(
                 server, info, samples=samples, concurrency=concurrency, rabbitmq=rabbitmq
             )
-            path = user_cache_path(QwenloopApp._identity.name) / "dispatch-benchmark.json"
-            DispatchBenchmark.save(result, path)
+            path = machine.cache_path(QwenloopApp._who().name) / "dispatch-benchmark.json"
+            machine.benchmark.save(result, path)
             typer.echo(json.dumps({**asdict(result), "path": str(path)}))
 
         try:
             asyncio.run(execute())
         except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
-            typer.echo(f"{QwenloopApp._identity.name} benchmark unavailable: {exc}", err=True)
+            typer.echo(f"{QwenloopApp._who().name} benchmark unavailable: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
     @staticmethod
@@ -1051,9 +1067,10 @@ class QwenloopApp(QwenloopAppInterface):
     def server_stop() -> None:
         async def execute() -> bool:
             stopped = False
+            machine = QwenloopComposition.current()
             for server, profile in (
-                (LlamaCppServer(), Profiles.PORTABLE),
-                (VllmServer(), Profiles.NVIDIA_BF16),
+                (machine.llama_server(), Profiles.PORTABLE),
+                (machine.vllm_server(), Profiles.NVIDIA_BF16),
             ):
                 info = server.inspect(profile)
                 if info is not None:
@@ -1074,13 +1091,14 @@ class QwenloopApp(QwenloopAppInterface):
         typer.echo(f"denied for the active run: {name}")
 
     @staticmethod
-    def _nvidia_vram() -> int:
-        nvidia_smi = shutil.which("nvidia-smi")
-        if platform.system() != "Linux" or nvidia_smi is None:
+    def _nvidia_vram(composition: QwenloopComposition | None = None) -> int:
+        machine = composition or QwenloopComposition.current()
+        nvidia_smi = machine.which("nvidia-smi")
+        if machine.system() != "Linux" or nvidia_smi is None:
             return 0
         try:
             # The executable is resolved to an absolute path and all arguments are fixed.
-            result = subprocess.run(  # nosec B603
+            result = machine.run(  # nosec B603
                 [
                     nvidia_smi,
                     "--query-gpu=memory.free",
@@ -1098,34 +1116,37 @@ class QwenloopApp(QwenloopAppInterface):
 
     @staticmethod
     async def _wait_until_ready(
-        server: InferenceServerInterface, info: ServerInfo, *, timeout_seconds: int
+        server: InferenceServerInterface,
+        info: ServerInfo,
+        *,
+        timeout_seconds: int,
+        composition: QwenloopComposition | None = None,
     ) -> ServerInfo:
+        machine = composition or QwenloopComposition.current()
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
             if await server.health(info):
                 return info
             if info.pid is not None:
                 try:
-                    os.kill(info.pid, 0)
+                    machine.kill(info.pid, 0)
                 except ProcessLookupError as exc:
                     raise RuntimeError("inference server exited during startup") from exc
             await asyncio.sleep(0.25)
         raise TimeoutError(f"inference server did not become ready within {timeout_seconds}s")
 
     @staticmethod
-    def main() -> None:
+    def main(args: list[str] | None = None) -> None:
         """`qwenloop`: this runner on a Qwen model (ADR-0064)."""
-        QwenloopApp._run_as(ConfigSupport.qwenloop())
+        QwenloopApp._run_as(ConfigSupport.qwenloop(), args)
 
     @staticmethod
-    def gptoss_main() -> None:
+    def gptoss_main(args: list[str] | None = None) -> None:
         """`gptossloop`: this runner on GPT-OSS, the sovereign default engine (ADR-0064)."""
-        QwenloopApp._run_as(ConfigSupport.gptossloop())
+        QwenloopApp._run_as(ConfigSupport.gptossloop(), args)
 
     @staticmethod
-    def _run_as(identity: RunnerIdentity) -> None:
-        """Run the command line as `identity`. Module-level because the two console scripts
-        are module-level entry points, and this is the one step they share."""
-        pass
+    def _run_as(identity: RunnerIdentity, args: list[str] | None = None) -> None:
+        """Run the command line as `identity`, over `args` or the process's own arguments."""
         QwenloopApp._identity = identity
-        QwenloopApp.app(prog_name=identity.name)
+        QwenloopApp.app(args=args, prog_name=identity.name)
