@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -69,6 +69,23 @@ states the rule. The selector does not read a paid declaration yet: it prefers t
     """The canon's paid default (8.b): Claude, through claudeloop, the paid engine a paid
 declaration reaches unless it names another. It never makes paid a default over sovereign.
 The selector does not act on it yet: within the paid tier it rotates by weight."""
+
+    @classmethod
+    def expand_loop_keywords(cls, names: Iterable[str]) -> tuple[str, ...]:
+        """`names` with the loop keyword `paidloop` read as the paid default's engine id.
+
+        `paidloop` written where an engine id goes declares paidloop with its default
+        adapter alone; another paid adapter joins only when it is named. `sovereignloop`
+        is not a keyword. Order is kept and a repeat dropped; every other name passes
+        through untouched, for the caller to judge.
+        """
+        expanded: list[str] = []
+        for name in names:
+            if name == Loop.PAIDLOOP.value:
+                name = cls.paid_default_engine().value
+            if name not in expanded:
+                expanded.append(name)
+        return tuple(expanded)
 
     REPEALED_FROM_LOOPS: Final[frozenset[EngineId]] = frozenset()
 
