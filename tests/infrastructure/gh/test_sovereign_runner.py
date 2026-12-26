@@ -1808,3 +1808,10 @@ def test_the_supervisor_reads_mains_power_from_sysfs_on_linux(tmp_path, online, 
     )
     assert ("on battery power" in out) is stays_down
     assert ("gh " in calls) is not stays_down
+
+
+def test_install_of_a_plan_with_no_log_makes_no_log_directory(tmp_path):
+    runner = _linux(tmp_path)
+    plan = dataclasses.replace(_plan(runner), log=None)
+    _, done = runner.install(plan, load=False)
+    assert done and not (tmp_path / "home/.local/state").exists()
