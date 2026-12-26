@@ -70,6 +70,7 @@ from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
 from vibey.cli.engine.services.hub_engine import HubEngine
 from vibey.cli.engine.services.hub_pair import HubPair
 from vibey.cli.engine.services.inputs_commands import InputsCommands
+from vibey.cli.engine.services.install_command import InstallCommand
 from vibey.cli.engine.services.interfaces.doctor_output_interface import DoctorOutputInterface
 from vibey.cli.engine.services.interfaces.up_command_interface import UpCommandInterface
 from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
@@ -1912,17 +1913,102 @@ kept under this name for the same reason as `_database_security_section`."""
                 help="How long to wait for Ollama to answer before giving up",
             ),
         ] = OllamaPull.DEFAULT_WAIT_SECONDS,
+        only: Annotated[
+            list[str] | None,
+            typer.Option(
+                "--only",
+                rich_help_panel="Local stack",
+                help="Install only this dependency or group (repeatable)",
+            ),
+        ] = None,
+        with_: Annotated[
+            list[str] | None,
+            typer.Option("--with", rich_help_panel="Local stack", help=InstallCommand.with_help()),
+        ] = None,
+        ollama: Annotated[
+            bool,
+            typer.Option(
+                "--ollama",
+                rich_help_panel="Local stack",
+                help="Same as --only ollama --only model",
+            ),
+        ] = False,
+        rabbitmq: Annotated[
+            bool,
+            typer.Option(
+                "--rabbitmq", rich_help_panel="Local stack", help="Same as --only rabbitmq"
+            ),
+        ] = False,
+        yes: Annotated[
+            bool,
+            typer.Option(
+                "--yes",
+                "-y",
+                rich_help_panel="Local stack",
+                help="Pull the model without asking",
+            ),
+        ] = False,
+        no_model: Annotated[
+            bool,
+            typer.Option(
+                "--no-model",
+                rich_help_panel="Local stack",
+                help="Do not pull the local model",
+            ),
+        ] = False,
+        model_name: Annotated[
+            str | None,
+            typer.Option(
+                "--model-name",
+                rich_help_panel="Local stack",
+                help="The model the stack pulls (default: `vibey models --default-tag`)",
+            ),
+        ] = None,
+        check: Annotated[
+            bool,
+            typer.Option(
+                "--check",
+                rich_help_panel="Local stack",
+                help="Report each dependency; install nothing",
+            ),
+        ] = False,
     ) -> None:
-        """Install local dependencies that vibey can manage explicitly.
+        """Install what vibey needs on this machine (Arch Linux, Fedora or macOS).
 
-        Each target is safe to run again. With several, they run in the order PostgreSQL,
-        database, model, and the first that fails stops the rest (exit 1).
+        With no target it installs the default local stack and asks before pulling the model.
+        `--only`, `--with` and the aliases narrow or extend it; `--check` installs nothing.
+
+        `--postgres`, `--database` and `--model` are the steps `scripts/install.sh --full` runs.
+        With several, they run in the order PostgreSQL, database, model, and the first that fails
+        stops the rest (exit 1). `--database` and `--model` do not mix with the stack flags.
         """
-        if not (postgres or database or model):
+        stack = bool(only or with_ or ollama or rabbitmq or yes or no_model or check)
+        stack = stack or model_name is not None
+        if stack and (database or model):
             typer.echo(
-                "choose an install target with `vibey install --postgres`, `--database` or `--model`"
+                "`--database` and `--model` do not combine with the local-stack options; "
+                "run them separately",
+                err=True,
             )
             raise typer.Exit(Errors.EXIT_USAGE)
+        if stack or not (postgres or database or model):
+            names = [*(only or [])]
+            names += ["postgres"] if postgres else []
+            names += ["ollama", "model"] if ollama else []
+            names += ["rabbitmq"] if rabbitmq else []
+            lines, code = InstallCommand(CliComposition.current().local_stack).run(
+                only=tuple(names),
+                extra=tuple(with_ or ()),
+                no_model=no_model,
+                model=model_name,
+                yes=yes,
+                check=check,
+            )
+            for line in lines:
+                typer.echo(line)
+            if code:
+                raise typer.Exit(code)
+            return
 
         if postgres:
             service = PostgresLocalService()
