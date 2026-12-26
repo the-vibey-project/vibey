@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class WindDownCmdSupportInterface(Protocol):
     @staticmethod
-    def wind_down(run_id: str | None = ..., reason: str | None = ...) -> None:
+    def wind_down(ctx: Any, run_id: str | None = ..., reason: str | None = ...) -> None:
         """Request a graceful wind-down at the next control boundary."""
         ...
