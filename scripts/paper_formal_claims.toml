@@ -1,0 +1,115 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+# Every theorem and invariant block of docs/paper.md, with what CI checks about it (#1626).
+# `checked`: the named tests check the claim. `narrowed`: `limit` is a sentence the paper
+# states, saying what is not checked; `tests` then name what is. Read by
+# scripts/paper_formal_claims.py.
+
+[[claim]]
+name = "Write-ahead intent"
+kind = "invariant"
+status = "narrowed"
+limit = "The repository tests that the ledger refuses updates, deletes and truncation; it has no test that the state is a pure function of the ledger, or that every effect is preceded by its row."
+tests = [
+  "tests/infrastructure/db/test_ledger_guard.py::test_the_application_role_cannot_rewrite_the_ledger_or_a_partition",
+  "tests/infrastructure/db/test_ledger_guard.py::test_even_the_owner_is_refused_a_rewrite",
+]
+
+[[claim]]
+name = "No loss"
+kind = "invariant"
+status = "checked"
+tests = [
+  "tests/domain/test_noloss.py::test_r1_fails_when_remaining_work_item_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r2_fails_on_unanswered_question_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r3_fails_on_decision_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r4_fails_on_assumption_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r5_fails_on_open_finding_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r6_fails_when_digest_does_not_match",
+  "tests/domain/test_noloss.py::test_r7_fails_when_referenced_artifact_missing_from_brief",
+  "tests/domain/test_noloss.py::test_r8_fails_when_budget_snapshot_diverges_from_ledger",
+  "tests/domain/test_noloss.py::test_r9_fails_when_hard_constraint_dropped",
+  "tests/domain/test_noloss.py::test_r10_fails_on_tool_grant_injection_attempt",
+]
+
+[[claim]]
+name = "Waitability"
+kind = "invariant"
+status = "checked"
+tests = [
+  "tests/domain/test_circuit.py::test_credits_never_produce_a_deadline",
+  "tests/infrastructure/db/test_engine_health_repository.py::test_probe_scheduling_round_trip_for_credits_exhausted_never_persists_a_deadline",
+  "tests/domain/claudeloop/test_waiting.py::test_property_never_proposes_instant_beyond_max_wait",
+  "tests/application/codexloop/test_runner.py::test_max_wait_deadline_fails_without_sending",
+]
+
+[[claim]]
+name = "Capacity outranks completion"
+kind = "theorem"
+status = "checked"
+tests = [
+  "tests/domain/test_failover.py::test_capacity_outranks_a_completion_claim",
+  "tests/domain/codexloop/test_completion.py::test_non_available_capacity_forces_continue_even_when_complete_true",
+  "tests/application/codexloop/test_runner.py::test_done_looking_capacity_rejected_turn_waits",
+  "tests/live/claudeloop/system/test_matrix_inprocess.py::test_capacity_outranks_done",
+]
+
+[[claim]]
+name = "Exact-head"
+kind = "invariant"
+status = "checked"
+tests = [
+  "tests/infrastructure/gh/test_pr_automation.py::test_evaluation_states",
+  "tests/infrastructure/gh/test_pr_automation.py::test_the_review_loop_is_bounded_for_a_trusted_author_too",
+]
+
+[[claim]]
+name = "Budget placement"
+kind = "invariant"
+status = "checked"
+tests = ["tests/infrastructure/gh/test_pr_automation.py::test_the_review_loop_is_bounded_for_a_trusted_author_too"]
+
+[[claim]]
+name = "Bounded repair"
+kind = "theorem"
+status = "checked"
+tests = ["tests/infrastructure/gh/test_pr_automation_bounded_repair.py::test_no_lineage_exceeds_the_repair_bound"]
+
+[[claim]]
+name = "Derived priority lane"
+kind = "invariant"
+status = "checked"
+tests = [
+  "tests/domain/test_queue_priority.py::TestQueueMachine",
+  "tests/domain/test_queue_priority.py::test_unbumping_a_job_a_bumped_job_needs_is_refused_naming_the_dependents",
+  "tests/domain/test_queue_priority.py::test_already_bumped_dependencies_keep_their_place",
+]
+
+[[claim]]
+name = "Gate soundness"
+kind = "invariant"
+status = "narrowed"
+limit = "The tests check each exit guard over the evidence it is given; no test checks as one property that every such input is read from a ledger row."
+tests = [
+  "tests/domain/test_phase.py::test_design_to_build_denied_without_acceptance_criteria",
+  "tests/domain/test_phase.py::test_review_to_done_denied_with_open_findings",
+  "tests/domain/test_phase.py::test_review_to_done_denied_when_no_findings_but_not_accepted",
+  "tests/domain/test_phase_m10.py::test_deploy_design_to_deploy_execute_guard",
+  "tests/domain/test_phase_m10.py::test_deploy_review_to_done_guard",
+]
+
+[[claim]]
+name = "No interactive waits"
+kind = "invariant"
+status = "narrowed"
+limit = "What is tested is narrower: the worker launcher starts its child with standard input closed; no test covers every execution path or the vendor hooks that pre-answer prompts."
+tests = ["tests/infrastructure/test_worker_launcher.py::test_it_starts_the_command_detached_with_its_output_in_the_log"]
+
+[[claim]]
+name = "Deterministic, whole, fail-closed retrieval"
+kind = "invariant"
+status = "checked"
+tests = [
+  "tests/application/skills/test_context_engine.py::ContextEngineTests::test_manifest_is_deterministic_and_has_exact_ranges",
+  "tests/application/skills/test_context_engine.py::ContextEngineTests::test_packet_includes_mandatory_provenance_and_honors_budget",
+  "tests/application/skills/test_context_engine.py::ContextEngineTests::test_budget_insufficient_never_truncates_mandatory_text",
+]

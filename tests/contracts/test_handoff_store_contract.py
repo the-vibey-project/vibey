@@ -3,8 +3,8 @@
 
 from uuid import uuid4
 
-import asyncpg
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from tests.contracts.conftest import NewProject
 from tests.fakes.ledger import InMemoryHandoffStore
@@ -51,7 +51,7 @@ async def test_a_handoff_id_is_recorded_once(
     envelope = _envelope(project_id)
     await store.record(envelope)
 
-    with pytest.raises((ValueError, asyncpg.UniqueViolationError)):
+    with pytest.raises((ValueError, IntegrityError)):
         await store.record(envelope)
 
     listed = await store.list_for_pair(project_id, from_engine="claudeloop", to_engine="codexloop")
