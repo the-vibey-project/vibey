@@ -44,6 +44,14 @@ class AmqpClientInterface(Protocol):
         """Route ``exchange`` messages matching ``routing_key`` to ``queue``."""
         ...
 
+    async def delete_queue(self, name: str) -> None:
+        """Delete a queue and whatever is in it; one that is not there is not an error."""
+        ...
+
+    async def delete_exchange(self, name: str) -> None:
+        """Delete an exchange; one that is not there is not an error."""
+        ...
+
     async def publish(
         self,
         exchange: str,
