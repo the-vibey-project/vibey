@@ -2,7 +2,7 @@
 """`[merge_train] protected_paths`: the merge train refuses what only a human may merge (#213).
 
 The guard is pure and tested directly; the merge train's use of it is tested through
-`judge`, and the listing it reads through `subprocess.run` monkeypatched to a recorder.
+`judge`, and the listing it reads through a scripted forge.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.gh_cli import StandIn
-from tests.fakes.gh_transport import ScriptedGhTransport
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.services.finding import Finding
@@ -251,55 +251,51 @@ def test_nothing_changes_for_a_repository_that_protects_nothing(tmp_path):
     assert Verdict.judge(pr, cfg_for(tmp_path, protected_paths=())).ready
 
 
-def _recording(*, code: int = 0, out: str = "") -> ScriptedGhTransport:
-    def respond(args: list[str]) -> tuple[int, str, str]:
-        if args[0] == "api":
-            return code, out, ""
-        # What `gh pr view` answers: GitHub's count, never the listing the train adds.
-        pr = ready_pr(statusCheckRollup=[{"name": gate} for gate in Verdict.GATES], changedFiles=2)
+def _recording(listing=None, problem: str = "") -> RecordingForge:
+    def view(number: int):
+        # What the forge answers: its own count, never the listing the train adds.
+        pr = ready_pr(statusCheckRollup=[{"name": "PR review / gate"}], changedFiles=2)
         del pr[ProtectedPathsGuard.CHANGED_PATHS_KEY], pr[ProtectedPathsGuard.LISTED_FILES_KEY]
-        return 0, json.dumps(pr), ""
+        return {**pr, "number": number}, ""
 
-    return ScriptedGhTransport(respond=respond)
+    return RecordingForge(
+        change_request_facts=view,
+        changed_paths=(listing, problem),
+        get_check_results=((), ""),
+        open_change_request_numbers=((3,), ""),
+    )
 
 
-def _listings(gh: ScriptedGhTransport) -> list[list[str]]:
-    return [call for call in gh.calls if call[0] == "api"]
-
-
-def test_the_train_reads_every_page_of_the_listing_when_paths_are_protected(tmp_path):
-    out = json.dumps([{"filename": "tests/live/a.py"}, {"filename": "b.py"}])
-    gh = _recording(out=out)
-    pr = Verdict.pull_request(7, cfg_for(tmp_path), gh=gh)
-    assert _listings(gh) == [
-        ["api", "--paginate", "repos/{owner}/{repo}/pulls/7/files?per_page=100"]
-    ]
+def test_the_train_reads_the_listing_when_paths_are_protected(tmp_path):
+    forge = _recording((("tests/live/a.py", "b.py"), 2))
+    pr = Verdict.pull_request(7, cfg_for(tmp_path), forge=forge)
+    assert ("changed_paths", 7) in forge.calls
     assert pr[ProtectedPathsGuard.CHANGED_PATHS_KEY] == ["tests/live/a.py", "b.py"]
     assert pr[ProtectedPathsGuard.LISTED_FILES_KEY] == 2
 
 
-@pytest.mark.parametrize("code, out", [(1, ""), (0, "not json"), (0, '{"message": "x"}')])
-def test_a_listing_that_fails_is_left_absent_so_the_judge_refuses(tmp_path, code, out):
-    pr = Verdict.pull_request(7, cfg_for(tmp_path), gh=_recording(code=code, out=out))
+@pytest.mark.parametrize("listing, problem", [(None, "rate limited"), (None, "")])
+def test_a_listing_that_fails_is_left_absent_so_the_judge_refuses(tmp_path, listing, problem):
+    forge = _recording(listing, problem)
+    pr = Verdict.pull_request(7, cfg_for(tmp_path), forge=forge)
     assert ProtectedPathsGuard.CHANGED_PATHS_KEY not in pr
     verdict = Verdict.judge(pr, cfg_for(tmp_path))
     assert verdict.reason is not None and "could not be listed" in verdict.reason
 
 
 def test_no_listing_is_fetched_when_nothing_is_protected(tmp_path):
-    gh = _recording()
-    Verdict.pull_request(7, cfg_for(tmp_path, protected_paths=()), gh=gh)
-    Verdict.pull_request(7, gh=gh)
-    assert _listings(gh) == []
+    forge = _recording()
+    Verdict.pull_request(7, cfg_for(tmp_path, protected_paths=()), forge=forge)
+    Verdict.pull_request(7, forge=forge)
+    assert not [c for c in forge.calls if c[0] == "changed_paths"]
 
 
 def test_open_pull_requests_hands_the_configuration_to_every_lookup(tmp_path):
-    gh = _recording(out="[]")
-    listing = ScriptedGhTransport(
-        respond=lambda args: (0, '[{"number": 7}]', "") if args[1] == "list" else gh.respond(args)
-    )
+    forge = _recording((("b.py",), 1))
     cfg = cfg_for(tmp_path)
-    Verdict.open_pull_requests(cfg, gh=listing)
-    Verdict.open_pull_requests(cfg, number=9, gh=listing)
-    # Each lookup was given the configuration, so each one listed the changed files.
-    assert [call[2].split("/")[-2] for call in _listings(listing)] == ["7", "7"]
+    Verdict.open_pull_requests(cfg, forge=forge)
+    Verdict.open_pull_requests(cfg, number=9, forge=forge)
+    assert [c for c in forge.calls if c[0] == "changed_paths"] == [
+        ("changed_paths", 3),
+        ("changed_paths", 9),
+    ]
