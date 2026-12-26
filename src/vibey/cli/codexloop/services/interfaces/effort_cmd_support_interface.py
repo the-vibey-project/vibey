@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class EffortCmdSupportInterface(Protocol):
     @staticmethod
-    def effort_cmd(effort: str = ..., run_id: str | None = ...) -> None:
+    def effort_cmd(ctx: Any, effort: str = ..., run_id: str | None = ...) -> None:
         """Queue an effort change for the next control boundary."""
         ...
