@@ -13,16 +13,16 @@ ref that moves mid-flight, a tree the repository does not have, a push whose lea
 dropped by a race nobody can schedule. They are how the guards get to prove they are
 guards. Everything else drives the public API.
 
-The forge is the one thing that IS stubbed, and by an autouse fixture so it cannot be
-forgotten: these repositories live in a temporary directory and GitHub has never heard of
+The forge is the one thing that IS a double, handed to the flattener's constructor: these repositories live in a temporary directory and GitHub has never heard of
 them, so a review-thread check allowed to reach out would be asking a real server about a
-branch that does not exist there. `Forge` is what `gh` would have said, and its default is
+branch that does not exist there. `Forge` is what the adapter would have said, and its default is
 what an unauthenticated machine says -- no `gh` at all -- because that is also the degraded
 path every other test then proves is reported as degraded rather than as clean.
 """
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 from dataclasses import replace
@@ -38,7 +38,6 @@ from vibey.infrastructure.gh.models.flatten_plan import FlattenPlan
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.review_thread import ReviewThread
 from vibey.infrastructure.gh.services.flattener import Flattener
-from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.interfaces.flattener_interface import FlattenerInterface
 
 MAINTAINER = "Maintainer <maintainer@example.com>"
@@ -87,23 +86,31 @@ CLOSED: dict[str, Any] = {"data": {"repository": {"pullRequests": {"nodes": []}}
 
 
 class Forge:
-    """What `gh` would have said -- or how it would have failed, which is also an answer."""
+    """The forge adapter's two answers a flatten asks for: the repository's name, and pages
+    of review threads. A reply that is a string is the problem the adapter would return."""
 
     def __init__(self) -> None:
         # The default is a machine with no GitHub CLI on it, which is the honest starting
         # point for a repository the forge has never heard of.
-        self.reply: object = FileNotFoundError(2, "No such file or directory", "gh")
+        self.reply: object = "the GitHub CLI (`gh`) is not installed"
         # One reply per call, for the tests that walk a paginated connection. Empty means
         # every call gets `reply`, which is what a single-page answer needs.
         self.replies: list[object] = []
-        self.calls: list[tuple[str, ...]] = []
+        self.calls: list[tuple[str, str]] = []
+        self.named = ("the-vibey-project/vibey", "")
 
-    def __call__(self, *args: str) -> Any:
-        self.calls.append(args)
+    def repository_name(self) -> tuple[str, str]:
+        return self.named
+
+    def for_repository(self, repository: str) -> Forge:
+        return self
+
+    def review_thread_page(self, head_ref: str, cursor: str) -> tuple[Any, str]:
+        self.calls.append((head_ref, cursor))
         reply = self.replies.pop(0) if self.replies else self.reply
-        if isinstance(reply, BaseException):
-            raise reply
-        return reply
+        if isinstance(reply, str):
+            return {}, reply
+        return reply, ""
 
     @staticmethod
     def page(
@@ -148,13 +155,13 @@ class Forge:
     def pages(self, *pages: Any, number: int = 12) -> None:
         """One reply per page, each naming the next.
 
-        A page given as a list is a list of threads; given as an exception or a ready-made
+        A page given as a list is a list of threads; given as a problem string or a ready-made
         reply it stands for a page that fails or answers with something else, which is how
         a walk that stops partway gets tested at all.
         """
         self.replies = []
         for n, page in enumerate(pages, 1):
-            if isinstance(page, (BaseException, dict)):
+            if isinstance(page, (str, dict)):
                 self.replies.append(page)
                 continue
             after = f"cursor-{n}" if n < len(pages) else ""
@@ -173,18 +180,10 @@ def thread(
     return {"isResolved": resolved, "comments": {"nodes": [comment]}}
 
 
-@pytest.fixture(autouse=True)
-def forge(monkeypatch) -> Forge:
-    """No forge unless a test asks for one, and never the real one.
-
-    `GH_REPO` is set so the repository is not itself a question put to `gh`: what these
-    tests are about is the review-thread query, and a second call that has to be stubbed
-    into agreeing is a second thing to get wrong.
-    """
-    monkeypatch.setenv("GH_REPO", "the-vibey-project/vibey")
-    fake = Forge()
-    monkeypatch.setattr(GithubState, "gh_json", fake)
-    return fake
+@pytest.fixture
+def forge() -> Forge:
+    """No forge unless a test asks for one, and never the real one."""
+    return Forge()
 
 
 @pytest.fixture
@@ -232,12 +231,12 @@ def a_merged_branch(work: Path) -> str:
 # ------------------------------------------------------------------- the invariant
 
 
-def test_a_merge_and_a_trailerless_commit_become_one_commit_with_the_same_tree(work):
+def test_a_merge_and_a_trailerless_commit_become_one_commit_with_the_same_tree(work, forge):
     a_merged_branch(work)
     config = cfg(work)
     before, base = sha(work, "HEAD^{tree}"), sha(work, "origin/develop")
 
-    plan, notes = Flattener().flatten(config)
+    plan, notes = Flattener(forge).flatten(config)
 
     # The invariant, read back out of git rather than out of the plan.
     assert sha(work, "HEAD^{tree}") == before == plan.tree
@@ -257,13 +256,13 @@ def test_a_merge_and_a_trailerless_commit_become_one_commit_with_the_same_tree(w
     assert any("one commit on" in note for note in notes)
 
 
-def test_untracked_files_neither_block_the_flatten_nor_enter_it(work):
+def test_untracked_files_neither_block_the_flatten_nor_enter_it(work, forge):
     """Build output is not uncommitted work, and a commit built from a tree cannot take it."""
     name = topic(work)
     commit(work, "feat: real work", file="real.txt")
     (work / "junk.log").write_text("build output\n", encoding="utf-8")
 
-    Flattener().flatten(cfg(work))
+    Flattener(forge).flatten(cfg(work))
 
     assert (work / "junk.log").exists()
     assert git(work, "status", "--porcelain") == "?? junk.log\n"
@@ -271,13 +270,13 @@ def test_untracked_files_neither_block_the_flatten_nor_enter_it(work):
     assert name == git(work, "symbolic-ref", "--short", "HEAD").strip()
 
 
-def test_the_default_base_is_fetched_before_it_is_read(work):
+def test_the_default_base_is_fetched_before_it_is_read(work, forge):
     """Proof the fetch is real: without it there is no `origin/develop` left to resolve."""
     topic(work)
     commit(work, "feat: work", file="w.txt")
     git(work, "update-ref", "-d", "refs/remotes/origin/develop")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.base == "origin/develop"
     assert plan.base_sha == sha(work, "origin/develop")
@@ -298,7 +297,7 @@ def diverged(work: Path) -> str:
     return name
 
 
-def test_a_base_the_branch_has_not_merged_is_refused_rather_than_reverted(work):
+def test_a_base_the_branch_has_not_merged_is_refused_rather_than_reverted(work, forge):
     """The work-loss bug, and the one tree equality cannot see.
 
     `commit-tree <HEAD's tree> -p <base>` presents the branch's tree as the whole of the
@@ -311,7 +310,7 @@ def test_a_base_the_branch_has_not_merged_is_refused_rather_than_reverted(work):
     assert not (work / "landed.txt").exists()  # the content a flatten would take out
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work))
+        Flattener(forge).flatten(cfg(work))
 
     assert "origin/develop is not an ancestor of feat/thing" in str(raised.value)
     assert "REVERTING" in str(raised.value)
@@ -326,12 +325,12 @@ def test_a_base_the_branch_has_not_merged_is_refused_rather_than_reverted(work):
     ]
 
 
-def test_merging_the_base_in_first_is_what_makes_the_flatten_legal(work):
+def test_merging_the_base_in_first_is_what_makes_the_flatten_legal(work, forge):
     """The remedy the refusal names, carried out: the merge is what makes it an ancestor."""
     diverged(work)
     git(work, "merge", "--no-ff", "-q", "develop", "-m", "Merge branch 'develop' into feat/thing")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.base_sha == sha(work, "origin/develop") == sha(work, "HEAD^")
     # Both sides survive: the branch's own work and the pull request it had to merge.
@@ -339,7 +338,7 @@ def test_merging_the_base_in_first_is_what_makes_the_flatten_legal(work):
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"
 
 
-def test_a_branch_left_behind_by_its_base_is_told_it_has_nothing_to_flatten(work):
+def test_a_branch_left_behind_by_its_base_is_told_it_has_nothing_to_flatten(work, forge):
     """Strictly behind is not divergence, and the useful thing to say is the simpler one."""
     topic(work, "feat/behind")
     git(work, "checkout", "-q", "develop")
@@ -348,13 +347,13 @@ def test_a_branch_left_behind_by_its_base_is_told_it_has_nothing_to_flatten(work
     git(work, "checkout", "-q", "feat/behind")
 
     with pytest.raises(FlattenError, match="no commits origin/develop does not"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
 # ----------------------------------------------------------------------- the message
 
 
-def test_the_message_is_the_first_non_merge_commits_without_its_trailers(work):
+def test_the_message_is_the_first_non_merge_commits_without_its_trailers(work, forge):
     name = topic(work)
     commit(
         work,
@@ -365,7 +364,7 @@ def test_the_message_is_the_first_non_merge_commits_without_its_trailers(work):
     )
     commit(work, "fix: a later commit nobody reads the message of", author=BOT, file="later.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat: carry the body"
     assert "Some body text." in plan.message
@@ -382,7 +381,7 @@ def test_the_message_is_the_first_non_merge_commits_without_its_trailers(work):
     assert sha(work, f"refs/heads/{name}") == sha(work)
 
 
-def test_a_merge_commits_own_footers_and_trailers_are_not_dropped(work):
+def test_a_merge_commits_own_footers_and_trailers_are_not_dropped(work, forge):
     """A merge commit has a MESSAGE, and everything in it was being thrown away.
 
     The range was read with `--no-merges`, and `records` is the only input to `_coauthors`,
@@ -411,7 +410,7 @@ def test_a_merge_commits_own_footers_and_trailers_are_not_dropped(work):
         f"Closes #41\n\nBREAKING-CHANGE: the old flag is gone\nCo-Authored-By: {OLD_ONE}",
     )
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.range_size == 2 and len(plan.commits) == 1
     # The subject still comes from the non-merge commit: a merge has none worth reusing,
@@ -426,7 +425,7 @@ def test_a_merge_commits_own_footers_and_trailers_are_not_dropped(work):
     assert ALICE in plan.coauthors
 
 
-def test_a_breaking_change_footer_survives_the_rewrite(work):
+def test_a_breaking_change_footer_survives_the_rewrite(work, forge):
     """Losing it demotes a major release to a patch one, and nothing else records it."""
     topic(work)
     commit(
@@ -439,7 +438,7 @@ def test_a_breaking_change_footer_survives_the_rewrite(work):
     )
     config = cfg(work)
 
-    plan, _ = Flattener().flatten(config)
+    plan, _ = Flattener(forge).flatten(config)
 
     assert plan.message.count("BREAKING-CHANGE: the old flag is gone") == 1
     # Kept because nothing re-derives it -- not because its paragraph was spared, which
@@ -451,17 +450,17 @@ def test_a_breaking_change_footer_survives_the_rewrite(work):
     assert "BREAKING-CHANGE: the old flag is gone" in git(work, "log", "-1", "--format=%B")
 
 
-def test_the_unhyphenated_breaking_change_is_kept_once_and_not_twice(work):
+def test_the_unhyphenated_breaking_change_is_kept_once_and_not_twice(work, forge):
     """`BREAKING CHANGE:` is not trailer-shaped, so it never left; re-adding it would double it."""
     topic(work)
     commit(work, "feat: change it\n\nBREAKING CHANGE: the old flag is gone", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.message.count("BREAKING CHANGE:") == 1
 
 
-def test_a_breaking_change_in_a_later_commit_survives_too(work):
+def test_a_breaking_change_in_a_later_commit_survives_too(work, forge):
     """The footer used to be read from the FIRST commit only, so this one was dropped.
 
     A range breaks something in whichever commit breaks it, and that is rarely the commit
@@ -478,20 +477,20 @@ def test_a_breaking_change_in_a_later_commit_survives_too(work):
         file="b.txt",
     )
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat: add the thing"
     assert plan.message.count("BREAKING-CHANGE: the old flag is gone") == 1
     assert "BREAKING-CHANGE: the old flag is gone" in git(work, "log", "-1", "--format=%B")
 
 
-def test_one_break_written_two_ways_is_carried_once(work):
+def test_one_break_written_two_ways_is_carried_once(work, forge):
     """The two spellings Conventional Commits allows are one assertion, not two."""
     topic(work)
     commit(work, "feat: one\n\nBREAKING-CHANGE: the old flag is gone", file="a.txt")
     commit(work, "fix: two\n\nBREAKING CHANGE: The Old Flag Is Gone", file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.message.lower().count("the old flag is gone") == 1
     # The first spelling seen is the one written, the way the co-authors keep first-seen
@@ -499,19 +498,19 @@ def test_one_break_written_two_ways_is_carried_once(work):
     assert "BREAKING-CHANGE: the old flag is gone" in plan.message
 
 
-def test_two_different_breaks_are_both_carried_in_first_seen_order(work):
+def test_two_different_breaks_are_both_carried_in_first_seen_order(work, forge):
     topic(work)
     commit(work, "feat: one\n\nBREAKING-CHANGE: the old flag is gone", file="a.txt")
     commit(work, "fix: two\n\nBREAKING-CHANGE: the config file moved", file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert "BREAKING-CHANGE: the old flag is gone" in plan.message
     assert "BREAKING-CHANGE: the config file moved" in plan.message
     assert plan.message.index("old flag") < plan.message.index("config file")
 
 
-def test_a_bang_on_a_later_commit_re_marks_the_composed_subject(work):
+def test_a_bang_on_a_later_commit_re_marks_the_composed_subject(work, forge):
     """`!` alone is a breaking change, and exactly one subject survives a flatten.
 
     The commit that declared the break is not the commit whose subject is reused, so the
@@ -523,94 +522,94 @@ def test_a_bang_on_a_later_commit_re_marks_the_composed_subject(work):
     commit(work, "feat: add the thing", author=ALICE, file="a.txt")
     commit(work, "fix!: drop the old flag", author=BOT, file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat!: add the thing"
     assert git(work, "log", "-1", "--format=%s").strip() == "feat!: add the thing"
 
 
-def test_the_marker_lands_where_the_spec_puts_it_on_a_scoped_subject(work):
+def test_the_marker_lands_where_the_spec_puts_it_on_a_scoped_subject(work, forge):
     """Immediately before the colon, which is behind the scope and not in front of it."""
     topic(work)
     commit(work, "feat(api): add the thing", file="a.txt")
     commit(work, "fix!: drop the old flag", file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat(api)!: add the thing"
 
 
-def test_a_subject_that_already_declares_the_break_is_not_marked_twice(work):
+def test_a_subject_that_already_declares_the_break_is_not_marked_twice(work, forge):
     topic(work)
     commit(work, "feat!: add the thing", author=ALICE, file="a.txt")
     commit(work, "fix!: drop the old flag", author=BOT, file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat!: add the thing"
 
 
-def test_an_explicit_message_does_not_drop_the_ranges_breaking_change(work):
+def test_an_explicit_message_does_not_drop_the_ranges_breaking_change(work, forge):
     """`--message` rewrites the subject, not the content -- and the content still breaks."""
     topic(work)
     commit(work, "feat: one\n\nBREAKING-CHANGE: the old flag is gone", file="a.txt")
     commit(work, "fix!: two", file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work), message="chore: say it my way")
+    plan, _ = Flattener(forge).flatten(cfg(work), message="chore: say it my way")
 
     assert plan.subject == "chore!: say it my way"
     assert "BREAKING-CHANGE: the old flag is gone" in plan.message
 
 
-def test_an_explicit_message_replaces_the_one_that_would_be_reused(work):
+def test_an_explicit_message_replaces_the_one_that_would_be_reused(work, forge):
     topic(work)
     commit(work, "feat: the reused subject", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work), message="fix: say it my way")
+    plan, _ = Flattener(forge).flatten(cfg(work), message="fix: say it my way")
 
     assert plan.subject == "fix: say it my way"
     assert "the reused subject" not in plan.message
 
 
-def test_a_subject_that_is_not_conventional_is_normalised(work):
+def test_a_subject_that_is_not_conventional_is_normalised(work, forge):
     """The Conventional Commits gate is half of why this command exists."""
     topic(work)
     commit(work, "feat: fine", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work), message="Tidied up the thing")
+    plan, _ = Flattener(forge).flatten(cfg(work), message="Tidied up the thing")
 
     assert plan.subject == "chore: Tidied up the thing"
 
 
-def test_a_message_ending_in_trailers_is_joined_rather_than_reopened(work):
+def test_a_message_ending_in_trailers_is_joined_rather_than_reopened(work, forge):
     topic(work)
     commit(work, "feat: work", author=ALICE, file="x.txt")
     config = cfg(work)
 
-    plan, _ = Flattener().flatten(config, message="feat: joined\n\nbody line\n\nRefs: #9")
+    plan, _ = Flattener(forge).flatten(config, message="feat: joined\n\nbody line\n\nRefs: #9")
 
     assert f"Refs: #9\nCo-Authored-By: {ALICE}\n{config.trailer}\n" in plan.message
 
 
-def test_a_message_that_already_credits_everyone_gains_nothing(work):
+def test_a_message_that_already_credits_everyone_gains_nothing(work, forge):
     topic(work)
     commit(work, "feat: work", file="x.txt")
     config = cfg(work)
     message = f"feat: complete\n\nCo-Authored-By: {MAINTAINER}\n{config.trailer}"
 
-    plan, _ = Flattener().flatten(config, message=message)
+    plan, _ = Flattener(forge).flatten(config, message=message)
 
     assert plan.message == message + "\n"
     assert plan.message.count("Co-Authored-By:") == 1
     assert plan.message.count("Made-With:") == 1
 
 
-def test_an_author_already_credited_is_not_credited_a_second_time(work):
+def test_an_author_already_credited_is_not_credited_a_second_time(work, forge):
     """However the message spells them: the comparison is case-insensitive."""
     topic(work)
     commit(work, "feat: work", author=ALICE, file="x.txt")
 
-    plan, _ = Flattener().flatten(
+    plan, _ = Flattener(forge).flatten(
         cfg(work), message="feat: mine\n\nCo-Authored-By: ALICE <Alice@Example.COM>"
     )
 
@@ -619,14 +618,14 @@ def test_an_author_already_credited_is_not_credited_a_second_time(work):
     assert plan.message.count("Made-With:") == 1
 
 
-def test_every_distinct_author_is_credited_once_in_first_seen_order(work):
+def test_every_distinct_author_is_credited_once_in_first_seen_order(work, forge):
     """Absorbing a review bot's commit without crediting it is how a flatten loses work."""
     topic(work)
     commit(work, "feat: first", author=ALICE, file="one.txt")
     commit(work, "fix: second", author=BOT, file="two.txt")
     commit(work, "fix: third", author="ALICE <Alice@Example.COM>", file="three.txt")
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.coauthors == (ALICE, BOT)
     assert [note for note in notes if note.startswith("co-author: ")] == [
@@ -635,7 +634,7 @@ def test_every_distinct_author_is_credited_once_in_first_seen_order(work):
     ]
 
 
-def test_a_co_author_declared_by_trailer_is_credited_and_not_discarded(work):
+def test_a_co_author_declared_by_trailer_is_credited_and_not_discarded(work, forge):
     """Authorship is only half of how credit is written, and here it is the quieter half.
 
     This repository names its collaborators in a `Co-Authored-By:` trailer while the git
@@ -646,7 +645,7 @@ def test_a_co_author_declared_by_trailer_is_credited_and_not_discarded(work):
     topic(work)
     commit(work, f"feat: work\n\nCo-Authored-By: {ALICE}", file="x.txt")
 
-    plan, notes = Flattener().flatten(cfg(work))
+    plan, notes = Flattener(forge).flatten(cfg(work))
 
     assert plan.coauthors == (MAINTAINER, ALICE)
     assert f"co-author: {ALICE}" in notes
@@ -656,7 +655,7 @@ def test_a_co_author_declared_by_trailer_is_credited_and_not_discarded(work):
     assert f"Co-Authored-By: {ALICE}" in written
 
 
-def test_declared_co_authors_are_collected_from_every_commit_of_the_range(work):
+def test_declared_co_authors_are_collected_from_every_commit_of_the_range(work, forge):
     """From the WHOLE range, the way the breaking footers are, and for the same reason.
 
     The commit that names a collaborator is rarely the commit whose message is reused, so
@@ -674,14 +673,14 @@ def test_declared_co_authors_are_collected_from_every_commit_of_the_range(work):
         file="three.txt",
     )
 
-    plan, _ = Flattener().flatten(cfg(work), dry_run=True)
+    plan, _ = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.coauthors == (MAINTAINER, ALICE, BOT)
     assert plan.message.count("Co-Authored-By:") == 3
     assert "Alice@Example.COM" not in plan.message
 
 
-def test_a_co_author_above_the_provenance_paragraph_is_still_credited(work):
+def test_a_co_author_above_the_provenance_paragraph_is_still_credited(work, forge):
     """The message shape this repository's own hook writes, which no other credit test had.
 
     `.githooks/commit-msg` appends the provenance trailer as a paragraph of its OWN, so an
@@ -702,7 +701,7 @@ def test_a_co_author_above_the_provenance_paragraph_is_still_credited(work):
         file="x.txt",
     )
 
-    plan, notes = Flattener().flatten(config, dry_run=True)
+    plan, notes = Flattener(forge).flatten(config, dry_run=True)
 
     assert ALICE in plan.coauthors
     assert f"co-author: {ALICE}" in notes
@@ -711,7 +710,7 @@ def test_a_co_author_above_the_provenance_paragraph_is_still_credited(work):
     assert plan.message.count(f"{config.trailer_key}:") == 1
 
 
-def test_a_closing_keyword_survives_the_rewrite(work):
+def test_a_closing_keyword_survives_the_rewrite(work, forge):
     """`Closes: #12` is trailer-shaped, so stripping the block used to take it with it.
 
     Nothing re-derives an issue-closing keyword -- not authorship, not the tree, not the
@@ -720,7 +719,7 @@ def test_a_closing_keyword_survives_the_rewrite(work):
     topic(work)
     commit(work, "feat: work\n\nCloses: #12\nRefs: #9", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert "Closes: #12" in plan.message
     # Kept because nothing re-derives it, not because its paragraph was spared -- which
@@ -729,26 +728,26 @@ def test_a_closing_keyword_survives_the_rewrite(work):
     assert "Closes: #12" in git(work, "log", "-1", "--format=%B")
 
 
-def test_a_closing_keyword_in_a_later_commit_survives_too(work):
+def test_a_closing_keyword_in_a_later_commit_survives_too(work, forge):
     """From the WHOLE range, the way the breaking footers are: the promise is rarely first."""
     topic(work)
     commit(work, "feat: the subject that gets reused", file="a.txt")
     commit(work, "fix: the commit that closes it\n\nFixes #34", file="b.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.subject == "feat: the subject that gets reused"
     assert "Fixes #34" in plan.message
 
 
-def test_one_issue_promised_twice_keeps_the_first_promise_and_only_one(work):
+def test_one_issue_promised_twice_keeps_the_first_promise_and_only_one(work, forge):
     """The identity is the issue, not the line: `Closes #7` and `Fixes #7` are one issue."""
     topic(work)
     commit(work, "feat: one\n\nCloses #7", file="a.txt")
     commit(work, "fix: two\n\nfixes #7", file="b.txt")
     commit(work, "fix: three\n\nResolves the-vibey-project/vibey#7", file="c.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.message.count("#7") == 2
     assert "Closes #7" in plan.message
@@ -757,42 +756,42 @@ def test_one_issue_promised_twice_keeps_the_first_promise_and_only_one(work):
     assert "fixes #7" not in plan.message
 
 
-def test_a_closing_keyword_goes_above_a_trailer_block_the_message_already_has(work):
+def test_a_closing_keyword_goes_above_a_trailer_block_the_message_already_has(work, forge):
     """Body, then the promises, then the trailers -- in that order and in three paragraphs."""
     config = cfg(work)
     topic(work)
     commit(work, "feat: one", file="a.txt")
     commit(work, "fix: two\n\nCloses #12", file="b.txt")
 
-    plan, _ = Flattener().flatten(config, message="feat: mine\n\nRefs: #9")
+    plan, _ = Flattener(forge).flatten(config, message="feat: mine\n\nRefs: #9")
 
     assert plan.message == (
         f"feat: mine\n\nCloses #12\n\nRefs: #9\nCo-Authored-By: {MAINTAINER}\n{config.trailer}\n"
     )
 
 
-def test_a_closing_keyword_the_message_already_carries_is_not_written_twice(work):
+def test_a_closing_keyword_the_message_already_carries_is_not_written_twice(work, forge):
     topic(work)
     commit(work, "feat: work\n\nCloses #12", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work), message="feat: mine\n\nCloses #12")
+    plan, _ = Flattener(forge).flatten(cfg(work), message="feat: mine\n\nCloses #12")
 
     assert plan.message.count("Closes #12") == 1
 
 
-def test_nothing_promises_to_close_an_issue_the_range_never_named(work):
+def test_nothing_promises_to_close_an_issue_the_range_never_named(work, forge):
     """Prose about an issue is not a promise to close it, and inventing one closes it anyway."""
     topic(work)
     commit(work, "feat: work\n\nThis fixes #12 in a way that still needs review.", file="x.txt")
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert plan.references == ("#12",)
     assert plan.message.count("#12") == 1
     assert plan.message.splitlines()[-1] == cfg(work).trailer
 
 
-def test_the_closing_keywords_sit_above_the_trailer_block_and_a_second_flatten_agrees(work):
+def test_the_closing_keywords_sit_above_the_trailer_block_and_a_second_flatten_agrees(work, forge):
     """Placement is load-bearing: `Closes #12` is not `token: value`.
 
     Put one inside the trailer block and the block stops being one -- so the next flatten
@@ -802,10 +801,10 @@ def test_the_closing_keywords_sit_above_the_trailer_block_and_a_second_flatten_a
     topic(work)
     commit(work, f"feat: work\n\nCloses #12\n\nCo-Authored-By: {ALICE}", file="x.txt")
 
-    first, _ = Flattener().flatten(config)
+    first, _ = Flattener(forge).flatten(config)
     git(work, "checkout", "-q", "-b", "feat/again", "origin/develop")
     commit(work, first.message, file="y.txt")
-    second, _ = Flattener().flatten(config)
+    second, _ = Flattener(forge).flatten(config)
 
     assert "Closes #12\n\nCo-Authored-By:" in first.message
     assert first.message.count(config.trailer) == 1
@@ -813,7 +812,7 @@ def test_the_closing_keywords_sit_above_the_trailer_block_and_a_second_flatten_a
     assert second.message.count("Closes #12") == 1
 
 
-def test_a_body_sentence_shaped_like_the_provenance_trailer_does_not_suppress_it(work):
+def test_a_body_sentence_shaped_like_the_provenance_trailer_does_not_suppress_it(work, forge):
     """Trailers live in the final paragraph; a colon in a sentence elsewhere is not one.
 
     Searching the whole message meant a body line opening `Made-With:` -- exactly how one
@@ -828,13 +827,13 @@ def test_a_body_sentence_shaped_like_the_provenance_trailer_does_not_suppress_it
         file="x.txt",
     )
 
-    plan, _ = Flattener().flatten(config)
+    plan, _ = Flattener(forge).flatten(config)
 
     assert plan.message.splitlines()[-1] == config.trailer
     assert plan.message.count(f"{config.trailer_key}:") == 2
 
 
-def test_a_body_line_quoting_a_co_author_does_not_suppress_the_real_attribution(work):
+def test_a_body_line_quoting_a_co_author_does_not_suppress_the_real_attribution(work, forge):
     """The quoted line named nobody, and taking it as credit dropped whoever it displaced."""
     topic(work)
     commit(
@@ -844,7 +843,7 @@ def test_a_body_line_quoting_a_co_author_does_not_suppress_the_real_attribution(
         file="x.txt",
     )
 
-    plan, _ = Flattener().flatten(cfg(work))
+    plan, _ = Flattener(forge).flatten(cfg(work))
 
     assert f"Co-Authored-By: {ALICE}" in plan.message
     assert plan.message.count("Co-Authored-By:") == 2
@@ -870,7 +869,7 @@ def test_unresolved_review_threads_refuse_the_rewrite_and_are_listed(work, forge
     )
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work))
+        Flattener(forge).flatten(cfg(work))
 
     assert f"{name} has 2 unresolved review thread(s) on #12" in str(raised.value)
     assert "  copilot vibey_gh/flatten.py:88 — this leaks a fd" in str(raised.value)
@@ -886,7 +885,7 @@ def test_orphan_comments_says_yes_on_purpose_and_the_notes_still_say_what_it_cos
     commit(work, "feat: work", file="x.txt")
     forge.pull_request(thread(author="copilot", path="a.py", line=3, body="wrong order"))
 
-    plan, notes = Flattener().flatten(cfg(work), orphan_comments=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), orphan_comments=True)
 
     assert plan.pull_request == 12 and plan.threads_problem == ""
     assert plan.threads == (
@@ -904,7 +903,7 @@ def test_a_resolved_thread_is_not_a_reason_to_refuse(work, forge):
     commit(work, "feat: work", file="x.txt")
     forge.pull_request(thread(resolved=True), number=77)
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.threads == () and plan.pull_request == 77 and plan.threads_problem == ""
     assert "review threads on #77: none unresolved" in notes
@@ -916,7 +915,7 @@ def test_a_branch_with_no_open_pull_request_has_nothing_anchored_to_it(work, for
     commit(work, "feat: work", file="x.txt")
     forge.no_pull_request()
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.pull_request is None and plan.threads == () and plan.threads_problem == ""
     assert "review threads: none — the branch has no open pull request" in notes
@@ -931,7 +930,7 @@ def test_a_missing_gh_is_reported_as_unknown_and_never_as_a_clean_check(work, fo
     topic(work)
     commit(work, "feat: work", file="x.txt")
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.threads_problem == "the GitHub CLI (`gh`) is not installed"
     unknown = [note for note in notes if note.startswith("review threads: NOT CHECKED")]
@@ -943,28 +942,31 @@ def test_a_missing_gh_is_reported_as_unknown_and_never_as_a_clean_check(work, fo
 
 
 def test_a_forge_that_answers_with_an_error_is_reported_as_itself(work, forge):
-    """`gh_json` raises on a non-zero exit, and its words are more use than a paraphrase."""
+    """The adapter's words are more use than a paraphrase."""
     topic(work)
     commit(work, "feat: work", file="x.txt")
-    forge.reply = RuntimeError("gh api graphql: HTTP 401: Bad credentials")
+    forge.reply = "`gh api graphql` failed: HTTP 401: Bad credentials"
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
-    assert plan.threads_problem == (
-        "`gh api graphql` failed: gh api graphql: HTTP 401: Bad credentials"
-    )
+    assert plan.threads_problem == "`gh api graphql` failed: HTTP 401: Bad credentials"
     assert any("Bad credentials" in note for note in notes)
 
 
-def test_a_forge_answer_with_nothing_in_it_is_a_problem_and_not_a_clean_check(work, forge):
-    """A `RuntimeError` with no message still means the question went unanswered."""
+def test_a_repository_the_forge_cannot_name_is_reported(work, forge):
     topic(work)
     commit(work, "feat: work", file="x.txt")
-    forge.reply = RuntimeError("")
+    problem = (
+        "no Forgejo repository is named: set [platform] repository, "
+        "or give the clone an origin remote"
+    )
+    forge.named = ("", problem)
 
-    plan, _ = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
-    assert plan.threads_problem == "`gh api graphql` failed: RuntimeError"
+    assert plan.pull_request is None and plan.threads == () and plan.threads_problem == problem
+    assert forge.calls == []
+    assert any(note.startswith("review threads: NOT CHECKED") for note in notes)
 
 
 def test_a_thread_whose_every_nullable_field_is_null_is_still_named(work, forge):
@@ -981,7 +983,7 @@ def test_a_thread_whose_every_nullable_field_is_null_is_still_named(work, forge)
         {"isResolved": False},
     )
 
-    plan, _ = Flattener().flatten(cfg(work), orphan_comments=True)
+    plan, _ = Flattener(forge).flatten(cfg(work), orphan_comments=True)
 
     assert plan.threads == (
         ReviewThread(author="someone", path="?", line="41", excerpt=""),
@@ -1007,15 +1009,14 @@ def test_a_thread_past_the_first_page_is_found_rather_than_reported_as_none(work
     )
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work))
+        Flattener(forge).flatten(cfg(work))
 
     assert f"{name} has 1 unresolved review thread(s) on #12" in str(raised.value)
     assert "  alice late.py:101 — the 101st thread" in str(raised.value)
     # Two calls, and the second asks from where the first left off. The first must name no
     # cursor at all: `$after` is nullable, and an empty string is not null.
     assert len(forge.calls) == 2
-    assert "after=cursor-1" in forge.calls[1]
-    assert not [argument for argument in forge.calls[0] if argument.startswith("after=")]
+    assert [cursor for _, cursor in forge.calls] == ["", "cursor-1"]
     assert sha(work, f"refs/heads/{name}") == before
 
 
@@ -1034,21 +1035,21 @@ def test_a_walk_that_stops_partway_is_a_problem_and_still_names_what_it_saw(work
     def arm() -> None:
         forge.pages(
             [thread(author="alice", path="a.py", line=3, body="page one")],
-            RuntimeError("gh api graphql: HTTP 502"),
+            "`gh api graphql` failed: HTTP 502",
         )
 
     arm()
-    plan, notes = Flattener().flatten(cfg(work), orphan_comments=True, dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), orphan_comments=True, dry_run=True)
 
     assert plan.pull_request == 12 and plan.threads == (seen,)
-    assert plan.threads_problem == "`gh api graphql` failed: gh api graphql: HTTP 502"
+    assert plan.threads_problem == "`gh api graphql` failed: HTTP 502"
     assert [note for note in notes if note.startswith("review threads: NOT CHECKED")]
     assert "orphaning 1 unresolved review thread(s) on #12:" in notes
     assert "  alice a.py:3 — page one" in notes
 
     arm()
     with pytest.raises(FlattenError, match="1 unresolved review thread"):
-        Flattener().flatten(cfg(work))
+        Flattener(forge).flatten(cfg(work))
 
 
 def test_a_graphql_errors_payload_is_not_read_as_having_no_pull_request(work, forge):
@@ -1067,7 +1068,7 @@ def test_a_graphql_errors_payload_is_not_read_as_having_no_pull_request(work, fo
         "errors": [{"message": "Something went wrong while executing your query."}],
     }
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.threads_problem == (
         "`gh api graphql` returned errors: Something went wrong while executing your query."
@@ -1097,7 +1098,7 @@ def test_a_page_without_pageinfo_is_not_read_as_a_finished_walk(work, forge):
         }
     }
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.threads_problem == "#12 answered without pageInfo"
     assert [note for note in notes if note.startswith("review threads: NOT CHECKED")]
@@ -1116,7 +1117,7 @@ def test_a_pull_request_that_stops_answering_midwalk_is_not_read_as_having_none(
     commit(work, "feat: work", file="x.txt")
     forge.pages([thread(author="alice", path="a.py", line=3, body="still open")], CLOSED)
 
-    plan, notes = Flattener().flatten(cfg(work), orphan_comments=True, dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), orphan_comments=True, dry_run=True)
 
     assert plan.pull_request == 12
     assert plan.threads_problem == "#12 stopped listing its review threads"
@@ -1144,7 +1145,7 @@ def test_a_next_page_with_no_cursor_is_a_check_that_did_not_finish(work, forge):
     commit(work, "feat: work", file="x.txt")
     forge.reply = Forge.page([thread(resolved=True)], more=True)
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert len(forge.calls) == 1
     assert plan.threads_problem == "#12 stopped listing its review threads"
@@ -1167,7 +1168,7 @@ def test_a_branch_with_a_second_open_pull_request_is_a_partial_check(work, forge
     commit(work, "feat: work", file="x.txt")
     forge.reply = Forge.page([thread(author="alice", path="a.py", line=3, body="open")], pulls=2)
 
-    plan, notes = Flattener().flatten(cfg(work), orphan_comments=True, dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), orphan_comments=True, dry_run=True)
 
     assert plan.pull_request == 12
     problem = "feat/thing heads more than one open pull request; only #12's threads were read"
@@ -1194,7 +1195,7 @@ def test_a_connection_that_never_ends_is_reported_rather_than_walked_forever(wor
         ]
     )
 
-    plan, _ = Flattener().flatten(cfg(work), orphan_comments=True, dry_run=True)
+    plan, _ = Flattener(forge).flatten(cfg(work), orphan_comments=True, dry_run=True)
 
     assert len(forge.calls) == Flatten._THREAD_PAGES
     assert len(plan.threads) == Flatten._THREAD_PAGES
@@ -1219,7 +1220,7 @@ def test_the_issues_and_discussions_the_rewrite_stales_are_reported(work, forge)
     )
     commit(work, "fix: more\n\nStill about #12.", file="y.txt")
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.references == (
         "#12",
@@ -1230,7 +1231,7 @@ def test_the_issues_and_discussions_the_rewrite_stales_are_reported(work, forge)
     assert staled and "#12, the-vibey-project/vibey#7" in staled[0]
 
 
-def test_the_merge_subject_github_writes_is_not_read_as_a_reference(work):
+def test_the_merge_subject_github_writes_is_not_read_as_a_reference(work, forge):
     """Reading merges for metadata is right; reading git's own boilerplate as a claim is not.
 
     GitHub's merge commits are literally `Merge pull request #12 from owner/branch`, so the
@@ -1255,7 +1256,7 @@ def test_the_merge_subject_github_writes_is_not_read_as_a_reference(work):
         "Merge pull request #12 from owner/branch\n\nThis also relates to #77.",
     )
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     # #77 is in the merge body a human wrote, so it survives; #12 is in the subject git
     # wrote, so it was never a reference to begin with.
@@ -1264,11 +1265,11 @@ def test_the_merge_subject_github_writes_is_not_read_as_a_reference(work):
     assert staled and "#12" not in staled[0]
 
 
-def test_a_range_that_references_nothing_reports_nothing(work):
+def test_a_range_that_references_nothing_reports_nothing(work, forge):
     topic(work)
     commit(work, "feat: work", file="x.txt")
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.references == ()
     assert not [note for note in notes if note.startswith("these timelines")]
@@ -1277,16 +1278,16 @@ def test_a_range_that_references_nothing_reports_nothing(work):
 # -------------------------------------------------------------------- the refusals
 
 
-def test_a_detached_head_has_no_branch_to_rewrite(work):
+def test_a_detached_head_has_no_branch_to_rewrite(work, forge):
     topic(work)
     commit(work, "feat: work", file="x.txt")
     git(work, "checkout", "-q", "--detach")
 
     with pytest.raises(FlattenError, match="HEAD is detached"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
-def test_a_dirty_working_tree_is_named_rather_than_absorbed(work):
+def test_a_dirty_working_tree_is_named_rather_than_absorbed(work, forge):
     """The failure this command replaces staged 12,115 lines of somebody else's revert."""
     topic(work)
     for name in ("one", "two", "three", "four", "five"):
@@ -1295,13 +1296,13 @@ def test_a_dirty_working_tree_is_named_rather_than_absorbed(work):
         (work / f"{name}.txt").write_text("edited\n", encoding="utf-8")
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
     assert "uncommitted changes" in str(raised.value)
     assert "(+2 more)" in str(raised.value)
 
 
-def test_a_staged_change_refuses_too(work):
+def test_a_staged_change_refuses_too(work, forge):
     """Work staged against the old history would silently become a change to the new one."""
     topic(work)
     commit(work, "feat: work", file="x.txt")
@@ -1309,29 +1310,29 @@ def test_a_staged_change_refuses_too(work):
     git(work, "add", "staged.txt")
 
     with pytest.raises(FlattenError, match="staged.txt"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
-def test_a_working_tree_that_cannot_be_read_is_not_assumed_clean(tmp_path):
+def test_a_working_tree_that_cannot_be_read_is_not_assumed_clean(tmp_path, forge):
     """A bare repository has a branch and no work tree -- `status` fails rather than lies."""
     git(tmp_path, "init", "-q", "--bare", "-b", "feat/bare", "bare.git")
 
     with pytest.raises(FlattenError, match="cannot read the working tree"):
-        Flattener().plan(cfg(tmp_path / "bare.git"))
+        Flattener(forge).plan(cfg(tmp_path / "bare.git"))
 
 
 @pytest.mark.parametrize(
     "branch,kind", [("develop", "integration"), ("main", "release")], ids=["integration", "release"]
 )
-def test_the_permanent_branches_are_never_rewritten(work, branch, kind):
+def test_the_permanent_branches_are_never_rewritten(work, branch, kind, forge):
     git(work, "checkout", "-q", "-B", branch)
 
     with pytest.raises(FlattenError, match=f"is the {kind} branch"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
 @pytest.mark.parametrize("branch", ["develop", "main"], ids=["develop", "main"])
-def test_a_permanent_branch_this_repository_does_not_configure_is_refused_too(work, branch):
+def test_a_permanent_branch_this_repository_does_not_configure_is_refused_too(work, branch, forge):
     """The names `reconcile.permanent_branches` denies independently of configuration.
 
     A second, narrower list here would let flatten rewrite a branch every other mutating
@@ -1341,39 +1342,39 @@ def test_a_permanent_branch_this_repository_does_not_configure_is_refused_too(wo
     config = cfg(work, integration_branch="trunk", release_branch="shipped")
 
     with pytest.raises(FlattenError, match=f"{branch} is a permanent branch"):
-        Flattener().plan(config)
+        Flattener(forge).plan(config)
 
 
-def test_a_branch_with_nothing_of_its_own_has_nothing_to_flatten(work):
+def test_a_branch_with_nothing_of_its_own_has_nothing_to_flatten(work, forge):
     topic(work, "feat/empty")
 
     with pytest.raises(FlattenError, match="no commits origin/develop does not"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
-def test_a_base_that_cannot_be_resolved_is_refused_not_guessed(work):
+def test_a_base_that_cannot_be_resolved_is_refused_not_guessed(work, forge):
     """Through `flatten`, so the fetch gets to find there is no such remote to fetch from."""
     topic(work)
     commit(work, "feat: work", file="x.txt")
 
     with pytest.raises(FlattenError, match="cannot resolve upstream/main"):
-        Flattener().flatten(cfg(work), onto="upstream/main")
+        Flattener(forge).flatten(cfg(work), onto="upstream/main")
 
 
-def test_an_empty_explicit_message_is_refused(work):
+def test_an_empty_explicit_message_is_refused(work, forge):
     topic(work)
     commit(work, "feat: work", file="x.txt")
 
     with pytest.raises(FlattenError, match="--message is empty"):
-        Flattener().plan(cfg(work), message="   \n ")
+        Flattener(forge).plan(cfg(work), message="   \n ")
 
 
-def test_a_commit_with_no_message_at_all_leaves_nothing_to_compose(work):
+def test_a_commit_with_no_message_at_all_leaves_nothing_to_compose(work, forge):
     topic(work)
     git(work, "commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "")
 
     with pytest.raises(FlattenError, match="the commit message is empty"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
 def merges_only(work: Path) -> str:
@@ -1392,22 +1393,22 @@ def merges_only(work: Path) -> str:
     return merge
 
 
-def test_a_range_of_only_merges_has_no_message_to_reuse(work):
+def test_a_range_of_only_merges_has_no_message_to_reuse(work, forge):
     commit(work, "chore: something to be a second parent", file="p.txt")
     git(work, "push", "-q", "origin", "develop")
     merges_only(work)
 
     with pytest.raises(FlattenError, match="only merge commits"):
-        Flattener().plan(cfg(work))
+        Flattener(forge).plan(cfg(work))
 
 
-def test_a_range_of_only_merges_flattens_when_a_message_is_given(work):
+def test_a_range_of_only_merges_flattens_when_a_message_is_given(work, forge):
     commit(work, "chore: something to be a second parent", file="p.txt")
     git(work, "push", "-q", "origin", "develop")
     merges_only(work)
     before = sha(work, "HEAD^{tree}")
 
-    plan, notes = Flattener().flatten(cfg(work), message="chore: collapse the merge")
+    plan, notes = Flattener(forge).flatten(cfg(work), message="chore: collapse the merge")
 
     assert plan.coauthors == () and plan.commits == ()
     assert plan.range_size == 1
@@ -1416,7 +1417,7 @@ def test_a_range_of_only_merges_flattens_when_a_message_is_given(work):
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"
 
 
-def test_a_range_that_cannot_be_read_is_reported_not_counted_as_empty(work):
+def test_a_range_that_cannot_be_read_is_reported_not_counted_as_empty(work, forge):
     """`plan` resolves the base first, so these two guards have no route through it.
 
     They are what a repository that breaks BETWEEN the two reads runs into, and a silent
@@ -1424,7 +1425,7 @@ def test_a_range_that_cannot_be_read_is_reported_not_counted_as_empty(work):
     """
     topic(work)
     commit(work, "feat: work", file="x.txt")
-    flattener, config, missing = Flattener(), cfg(work), "0" * 40
+    flattener, config, missing = Flattener(forge), cfg(work), "0" * 40
 
     with pytest.raises(FlattenError, match="cannot read"):
         flattener._count(config, missing)
@@ -1435,7 +1436,7 @@ def test_a_range_that_cannot_be_read_is_reported_not_counted_as_empty(work):
 # ------------------------------------------------------------ bases, dry runs, pushes
 
 
-def test_a_local_ref_is_a_base_like_any_other_and_is_not_fetched(work):
+def test_a_local_ref_is_a_base_like_any_other_and_is_not_fetched(work, forge):
     """No remote in the name, so there is nothing to fetch -- and the push still knows where."""
     commit(work, "chore: a local base nobody pushed", file="local.txt")
     git(work, "branch", "-q", "integration-mirror")
@@ -1447,18 +1448,18 @@ def test_a_local_ref_is_a_base_like_any_other_and_is_not_fetched(work):
     # leaves the push with somewhere to go anyway.
     git(work, "push", "-q", "origin", name)
 
-    plan, notes = Flattener().flatten(cfg(work), onto="integration-mirror")
+    plan, notes = Flattener(forge).flatten(cfg(work), onto="integration-mirror")
 
     assert plan.base == "integration-mirror"
     assert sha(work, "HEAD^") == sha(work, "integration-mirror")
     assert f"  git push --force-with-lease=refs/heads/{name}:{old} origin {name}" in notes
 
 
-def test_a_dry_run_moves_nothing(work):
+def test_a_dry_run_moves_nothing(work, forge):
     name = a_merged_branch(work)
     before = sha(work)
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert sha(work, f"refs/heads/{name}") == before == plan.old_sha
     assert notes[-1].startswith("dry run: nothing was changed")
@@ -1467,7 +1468,7 @@ def test_a_dry_run_moves_nothing(work):
     assert "flattening 3 commit(s), 2 of them non-merge" in notes
 
 
-def test_a_dry_run_changes_nothing_including_the_refs_a_fetch_would_move(work, origin):
+def test_a_dry_run_changes_nothing_including_the_refs_a_fetch_would_move(work, origin, forge):
     """A rehearsal that moves `FETCH_HEAD` is a mutation wearing a rehearsal's label.
 
     Proved by moving the remote and NOT letting the dry run see it: the plan reads the base
@@ -1484,7 +1485,7 @@ def test_a_dry_run_changes_nothing_including_the_refs_a_fetch_would_move(work, o
     git(work, "update-ref", "refs/remotes/origin/develop", stale)
     git(work, "checkout", "-q", name)
 
-    plan, notes = Flattener().flatten(cfg(work), dry_run=True)
+    plan, notes = Flattener(forge).flatten(cfg(work), dry_run=True)
 
     assert plan.base_sha == stale == sha(work, "origin/develop")
     assert notes[-1] == (
@@ -1493,7 +1494,7 @@ def test_a_dry_run_changes_nothing_including_the_refs_a_fetch_would_move(work, o
     )
 
 
-def test_a_fetch_that_fails_refuses_rather_than_planning_on_a_stale_base(work, origin):
+def test_a_fetch_that_fails_refuses_rather_than_planning_on_a_stale_base(work, origin, forge):
     """The ancestry guard is only as good as the ref it is asked about.
 
     A transient network or auth failure leaves `origin/develop` here at whatever it was
@@ -1508,16 +1509,16 @@ def test_a_fetch_that_fails_refuses_rather_than_planning_on_a_stale_base(work, o
     shutil.rmtree(origin)
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work))
+        Flattener(forge).flatten(cfg(work))
 
     assert "could not fetch develop from origin" in str(raised.value)
     assert "stale ref" in str(raised.value) and "--onto" in str(raised.value)
     assert sha(work, "refs/heads/feat/thing") == before
     # Planning alone never fetched, so it is not the thing that refuses here.
-    assert Flattener().plan(cfg(work)).base_sha == sha(work, "origin/develop")
+    assert Flattener(forge).plan(cfg(work)).base_sha == sha(work, "origin/develop")
 
 
-def test_the_lease_pins_what_the_remote_had_and_not_the_local_head(work, origin):
+def test_the_lease_pins_what_the_remote_had_and_not_the_local_head(work, origin, forge):
     """The ordinary case, which the pre-rewrite local SHA refused every single time.
 
     A branch about to be flattened usually carries a commit that was never pushed. The
@@ -1531,13 +1532,15 @@ def test_the_lease_pins_what_the_remote_had_and_not_the_local_head(work, origin)
     commit(work, "fix: never pushed", file="y.txt")
     assert sha(work) != pushed
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert notes[-1] == f"pushed {name} to origin with a lease on {pushed[:9]}"
 
 
-def test_a_remote_branch_this_clone_has_never_fetched_is_leased_on_the_local_sha(work, origin):
+def test_a_remote_branch_this_clone_has_never_fetched_is_leased_on_the_local_sha(
+    work, origin, forge
+):
     """Nothing here saw it, so nothing here can honestly pin it -- and the push refuses.
 
     That refusal is the right outcome: it sends the reader to `git fetch`, where the
@@ -1551,7 +1554,7 @@ def test_a_remote_branch_this_clone_has_never_fetched_is_leased_on_the_local_sha
     assert f"refs/remotes/origin/{name}" not in git(work, "for-each-ref", "--format=%(refname)")
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work), push=True)
+        Flattener(forge).flatten(cfg(work), push=True)
 
     assert f"the lease on {old[:9]} was refused" in str(raised.value)
     assert f"  git fetch origin\n  git push --force-with-lease=refs/heads/{name}:" in str(
@@ -1559,13 +1562,13 @@ def test_a_remote_branch_this_clone_has_never_fetched_is_leased_on_the_local_sha
     )
 
 
-def test_without_push_the_exact_command_is_printed_rather_than_run(work, origin):
+def test_without_push_the_exact_command_is_printed_rather_than_run(work, origin, forge):
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     old = sha(work)
     git(work, "push", "-q", "origin", name)
 
-    _, notes = Flattener().flatten(cfg(work))
+    _, notes = Flattener(forge).flatten(cfg(work))
 
     assert notes[-2] == "not pushed. Push it with:"
     assert notes[-1] == f"  git push --force-with-lease=refs/heads/{name}:{old} origin {name}"
@@ -1573,18 +1576,18 @@ def test_without_push_the_exact_command_is_printed_rather_than_run(work, origin)
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == old
 
 
-def test_push_sends_the_rewrite_with_a_lease_on_the_pre_rewrite_sha(work, origin):
+def test_push_sends_the_rewrite_with_a_lease_on_the_pre_rewrite_sha(work, origin, forge):
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     git(work, "push", "-q", "origin", name)
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert notes[-1].startswith("pushed")
 
 
-def test_a_refused_lease_leaves_the_local_rewrite_standing_and_names_the_retry(work, origin):
+def test_a_refused_lease_leaves_the_local_rewrite_standing_and_names_the_retry(work, origin, forge):
     """A refusal with no way forward is a reason to reach for the hand procedure instead.
 
     The retry fetches FIRST and leases on what the fetch brought back, so pasting it is a
@@ -1599,7 +1602,7 @@ def test_a_refused_lease_leaves_the_local_rewrite_standing_and_names_the_retry(w
     git(origin, "update-ref", f"refs/heads/{name}", sha(work, "origin/develop"))
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work), push=True)
+        Flattener(forge).flatten(cfg(work), push=True)
 
     assert "flattened locally but NOT pushed" in str(raised.value)
     assert f"the lease on {old[:9]} was refused" in str(raised.value)
@@ -1612,7 +1615,7 @@ def test_a_refused_lease_leaves_the_local_rewrite_standing_and_names_the_retry(w
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"
 
 
-def test_a_push_that_fails_for_another_reason_is_not_called_a_refused_lease(work, upstream):
+def test_a_push_that_fails_for_another_reason_is_not_called_a_refused_lease(work, upstream, forge):
     """Verified by deleting the remote: the lease was never reached, let alone refused.
 
     Reporting this as a refused lease sends the reader looking for somebody else's push
@@ -1626,7 +1629,7 @@ def test_a_push_that_fails_for_another_reason_is_not_called_a_refused_lease(work
     shutil.rmtree(upstream)
 
     with pytest.raises(FlattenError) as raised:
-        Flattener().flatten(cfg(work), push=True)
+        Flattener(forge).flatten(cfg(work), push=True)
 
     assert "was refused" not in str(raised.value)
     assert "does not appear to be a git repository" in str(raised.value)
@@ -1635,7 +1638,7 @@ def test_a_push_that_fails_for_another_reason_is_not_called_a_refused_lease(work
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"
 
 
-def test_a_branch_the_remote_does_not_have_is_pushed_without_a_lease(work, origin):
+def test_a_branch_the_remote_does_not_have_is_pushed_without_a_lease(work, origin, forge):
     """A lease pins a value the remote holds, and a ref that does not exist holds none.
 
     `--force-with-lease=refs/heads/x:<sha>` against a remote that has never heard of `x`
@@ -1646,18 +1649,18 @@ def test_a_branch_the_remote_does_not_have_is_pushed_without_a_lease(work, origi
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
 
-    _, notes = Flattener().flatten(cfg(work))
+    _, notes = Flattener(forge).flatten(cfg(work))
 
     assert notes[-1] == f"  git push origin {name}"
     assert f"refs/heads/{name}" not in git(origin, "for-each-ref", "--format=%(refname)")
 
 
-def test_the_first_push_creates_the_branch_rather_than_failing_a_lease(work, origin):
+def test_the_first_push_creates_the_branch_rather_than_failing_a_lease(work, origin, forge):
     """Pasting the printed command and passing `--push` are the same push, so both work."""
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert notes[-1] == (
@@ -1665,20 +1668,20 @@ def test_the_first_push_creates_the_branch_rather_than_failing_a_lease(work, ori
     )
 
 
-def test_a_branch_the_remote_already_has_keeps_its_lease(work, origin):
+def test_a_branch_the_remote_already_has_keeps_its_lease(work, origin, forge):
     """The protection is the whole point of the push, and a first push is not a reason to drop it."""
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     old = sha(work)
     git(work, "push", "-q", "origin", name)
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert notes[-1] == f"pushed {name} to origin with a lease on {old[:9]}"
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
 
 
-def test_a_remote_that_cannot_be_asked_keeps_the_lease(work, upstream):
+def test_a_remote_that_cannot_be_asked_keeps_the_lease(work, upstream, forge):
     """The two mistakes are not the same size, so an unanswered question gets the careful answer.
 
     A lease that was not needed costs a push that refuses and can be retried. A lease
@@ -1690,7 +1693,7 @@ def test_a_remote_that_cannot_be_asked_keeps_the_lease(work, upstream):
     git(work, "push", "-q", "-u", "upstream", name)
     shutil.rmtree(upstream)
 
-    _, notes = Flattener().flatten(cfg(work))
+    _, notes = Flattener(forge).flatten(cfg(work))
 
     assert notes[-1] == f"  git push --force-with-lease=refs/heads/{name}:{old} upstream {name}"
 
@@ -1711,7 +1714,9 @@ def upstream(tmp_path: Path, work: Path) -> Path:
     return path
 
 
-def test_an_onto_on_another_remote_is_fetched_from_there_and_not_pushed_to(work, origin, upstream):
+def test_an_onto_on_another_remote_is_fetched_from_there_and_not_pushed_to(
+    work, origin, upstream, forge
+):
     """The base's remote and the branch's are two questions, and this is both answers.
 
     Answering the second with the first pushes somebody's topic branch to somebody else's
@@ -1722,28 +1727,28 @@ def test_an_onto_on_another_remote_is_fetched_from_there_and_not_pushed_to(work,
     old = sha(work)
     git(work, "push", "-q", "-u", "origin", name)
 
-    _, notes = Flattener().flatten(cfg(work), onto="upstream/develop", push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), onto="upstream/develop", push=True)
 
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert f"refs/heads/{name}" not in git(upstream, "for-each-ref", "--format=%(refname)")
     assert notes[-1] == f"pushed {name} to origin with a lease on {old[:9]}"
 
 
-def test_a_branch_that_tracks_another_remote_is_pushed_to_that_one(work, origin, upstream):
+def test_a_branch_that_tracks_another_remote_is_pushed_to_that_one(work, origin, upstream, forge):
     """The other direction, so the answer is the branch's remote and not the word "origin"."""
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     old = sha(work)
     git(work, "push", "-q", "-u", "upstream", name)
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert git(upstream, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert f"refs/heads/{name}" not in git(origin, "for-each-ref", "--format=%(refname)")
     assert notes[-1] == f"pushed {name} to upstream with a lease on {old[:9]}"
 
 
-def test_a_branch_with_no_upstream_at_all_falls_back_to_origin(work, origin, upstream):
+def test_a_branch_with_no_upstream_at_all_falls_back_to_origin(work, origin, upstream, forge):
     """The common case, not the edge one: a branch is flattened before its first push too.
 
     `upstream` exists and is even where `--onto` points, so `origin` here is the fallback
@@ -1752,7 +1757,7 @@ def test_a_branch_with_no_upstream_at_all_falls_back_to_origin(work, origin, ups
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
 
-    _, notes = Flattener().flatten(cfg(work), onto="upstream/develop", push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), onto="upstream/develop", push=True)
 
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
     assert f"refs/heads/{name}" not in git(upstream, "for-each-ref", "--format=%(refname)")
@@ -1761,13 +1766,13 @@ def test_a_branch_with_no_upstream_at_all_falls_back_to_origin(work, origin, ups
     )
 
 
-def test_a_branch_tracking_a_local_branch_falls_back_to_origin_too(work, origin):
+def test_a_branch_tracking_a_local_branch_falls_back_to_origin_too(work, origin, forge):
     """`branch.<name>.remote = .` is how git spells a local upstream, and it is no target."""
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     git(work, "branch", "-q", "--set-upstream-to=develop", name)
 
-    _, notes = Flattener().flatten(cfg(work), push=True)
+    _, notes = Flattener(forge).flatten(cfg(work), push=True)
 
     assert git(work, "config", "--get", f"branch.{name}.remote").strip() == "."
     assert git(origin, "rev-parse", f"refs/heads/{name}").strip() == sha(work)
@@ -1804,7 +1809,7 @@ def signer(tmp_path: Path) -> Path:
     return path
 
 
-def test_a_repository_that_signs_its_commits_gets_a_signed_flattened_commit(work, tmp_path):
+def test_a_repository_that_signs_its_commits_gets_a_signed_flattened_commit(work, tmp_path, forge):
     """`git commit` reads `commit.gpgsign`; `commit-tree` is plumbing and does not."""
     topic(work)
     commit(work, "feat: work", file="x.txt")
@@ -1812,19 +1817,19 @@ def test_a_repository_that_signs_its_commits_gets_a_signed_flattened_commit(work
     git(work, "config", "user.signingkey", "FAKEKEY")
     git(work, "config", "commit.gpgsign", "true")
 
-    Flattener().flatten(cfg(work))
+    Flattener(forge).flatten(cfg(work))
 
     assert "\ngpgsig " in git(work, "cat-file", "commit", "HEAD")
 
 
-def test_a_repository_that_does_not_sign_gets_an_unsigned_one(work, tmp_path):
+def test_a_repository_that_does_not_sign_gets_an_unsigned_one(work, tmp_path, forge):
     """The flag is the repository's decision, never this command's."""
     topic(work)
     commit(work, "feat: work", file="x.txt")
     git(work, "config", "gpg.program", str(signer(tmp_path)))
     git(work, "config", "commit.gpgsign", "false")
 
-    Flattener().flatten(cfg(work))
+    Flattener(forge).flatten(cfg(work))
 
     assert "gpgsig" not in git(work, "cat-file", "commit", "HEAD")
 
@@ -1893,48 +1898,48 @@ class LeaselessFlattener(Flattener):
         return tuple(arg for arg in command if not arg.startswith("--force-with-lease="))
 
 
-def test_the_ref_does_not_move_when_the_built_tree_is_not_the_branchs(work):
+def test_the_ref_does_not_move_when_the_built_tree_is_not_the_branchs(work, forge):
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     before = sha(work)
 
     with pytest.raises(FlattenError, match="refusing to move"):
-        WrongTreeFlattener().flatten(cfg(work))
+        WrongTreeFlattener(forge).flatten(cfg(work))
 
     assert sha(work, f"refs/heads/{name}") == before
 
 
-def test_a_branch_that_moves_mid_flatten_is_left_alone(work):
+def test_a_branch_that_moves_mid_flatten_is_left_alone(work, forge):
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
 
     with pytest.raises(FlattenError, match="moved while it was being flattened"):
-        RacingFlattener().flatten(cfg(work))
+        RacingFlattener(forge).flatten(cfg(work))
 
     assert git(work, "log", "-1", "--format=%s", f"refs/heads/{name}").strip() == (
         "chore: somebody else's commit"
     )
 
 
-def test_a_commit_that_cannot_be_built_moves_nothing(work):
+def test_a_commit_that_cannot_be_built_moves_nothing(work, forge):
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     before = sha(work)
 
     with pytest.raises(FlattenError, match="could not build the flattened commit"):
-        BogusTreeFlattener().flatten(cfg(work))
+        BogusTreeFlattener(forge).flatten(cfg(work))
 
     assert sha(work, f"refs/heads/{name}") == before
 
 
-def test_a_leaseless_push_that_is_rejected_is_not_called_a_refused_lease(work, origin):
+def test_a_leaseless_push_that_is_rejected_is_not_called_a_refused_lease(work, origin, forge):
     """There was no lease, so the one sentence that must not be printed is that one."""
     name = topic(work)
     commit(work, "feat: work", file="x.txt")
     git(work, "push", "-q", "origin", name)
 
     with pytest.raises(FlattenError) as raised:
-        LeaselessFlattener().flatten(cfg(work), push=True)
+        LeaselessFlattener(forge).flatten(cfg(work), push=True)
 
     # Not the word anywhere -- pytest's own tmpdir is named after this test -- but the
     # sentence, which is the thing that would be false.
@@ -1949,11 +1954,11 @@ def test_a_leaseless_push_that_is_rejected_is_not_called_a_refused_lease(work, o
 # --------------------------------------------------------------------- the command
 
 
-def test_the_cli_dry_runs_then_rewrites(work, monkeypatch, capsys):
+def test_the_cli_dry_runs_then_rewrites(work, monkeypatch, capsys, fake_gh):
     name = a_merged_branch(work)
     # Untracked, and deliberately so: it stops `find_root` walking past the fixture, and a
     # flatten that refused over an untracked file would refuse over everyone's build output.
-    (work / ".vibey-gh.toml").write_text("# test\n", encoding="utf-8")
+    (work / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
     monkeypatch.chdir(work)
     before = sha(work)
 
@@ -1968,8 +1973,8 @@ def test_the_cli_dry_runs_then_rewrites(work, monkeypatch, capsys):
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"
 
 
-def test_the_cli_reports_a_refusal_on_stderr_and_exits_non_zero(work, monkeypatch, capsys):
-    (work / ".vibey-gh.toml").write_text("# test\n", encoding="utf-8")
+def test_the_cli_reports_a_refusal_on_stderr_and_exits_non_zero(work, monkeypatch, capsys, fake_gh):
+    (work / ".vibey-gh.toml").write_text('[platform]\nkind = "github"\n', encoding="utf-8")
     monkeypatch.chdir(work)
 
     assert Cli.main(["flatten"]) == 1
@@ -1986,12 +1991,17 @@ def test_the_cli_refuses_unresolved_threads_and_orphans_them_only_when_told_to(
     monkeypatch.chdir(work)
     forge.pull_request(thread(author="copilot", path="a.py", line=3, body="wrong order"))
 
-    assert Cli.main(["flatten"]) == 1
+    args = argparse.Namespace(
+        onto=None, message=None, push=False, dry_run=False, orphan_comments=False
+    )
+
+    assert Cli._flatten(args, Flattener(forge)) == 1
     refusal = capsys.readouterr().err
     assert "1 unresolved review thread(s) on #12" in refusal
     assert "copilot a.py:3 — wrong order" in refusal
 
-    assert Cli.main(["flatten", "--orphan-comments"]) == 0
+    args.orphan_comments = True
+    assert Cli._flatten(args, Flattener(forge)) == 0
     out = capsys.readouterr().out
     assert "orphaning 1 unresolved review thread(s) on #12:" in out
     assert git(work, "rev-list", "--count", "origin/develop..HEAD").strip() == "1"

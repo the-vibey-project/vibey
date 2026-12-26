@@ -175,6 +175,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
+from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.bootstrap.engine.services.worker_gate_seams import WorkerGateSeams
 from vibey.bootstrap.skills.services.skill import Skill
@@ -271,9 +272,6 @@ from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.configured_media_catalog import ConfiguredMediaCatalog
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
-from vibey.infrastructure.engine.services.direct_surface_factory import (
-    DirectSurfaceFactory,
-)
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
@@ -1255,6 +1253,7 @@ limit, not a policy limit -- about 1.4 million years."""
         bus_recompute: Callable[[], Coroutine[Any, Any, None]] | None = None
         bus_recomputer_task: asyncio.Task[None] | None = None
         telemetry_exporter: TelemetryExporterInterface | None = None
+        surface_composition: SurfaceComposition | None = None
         try:
             resolved_config = config
             vibey_toml = Path("vibey.toml")
@@ -1290,8 +1289,6 @@ limit, not a policy limit -- about 1.4 million years."""
                 if resolved_config is not None
                 else Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
             )
-            direct = DirectSurfaceFactory(resolved_config).all()
-
             # With no vibey.toml -- a cluster pod, whose working directory is the worktrees
             # volume -- the bus and the reaper's thresholds come from the environment alone,
             # which is where the chart renders them (ADR-0056). A malformed value raises.
@@ -1378,11 +1375,21 @@ limit, not a policy limit -- about 1.4 million years."""
 
                 bus_port = InMemoryBus()
 
+            # Before any repository or notifier exists, so a `queue` transport with no AMQP URL
+            # fails the start at once (ADR-0047 §2). The bus has no lane: it is passed in.
+            surface_composition = SurfaceComposition(
+                config=resolved_config,
+                environ=os.environ,
+                clock=SystemClock(),
+                logger=StructlogAppLogger(component="surfaces"),
+            )
+            selected = surface_composition.select(bus_port)
+
             notifications = NotificationService(
-                messaging=direct.messaging,
+                messaging=selected.messaging,
                 messaging_room=resolved_config.messaging.room_id if resolved_config else None,
-                email=direct.email,
-                sms=direct.sms,
+                email=selected.email,
+                sms=selected.sms,
             )
             async with factory.open(
                 url,
@@ -1468,18 +1475,18 @@ limit, not a policy limit -- about 1.4 million years."""
                     notifications=notifications,
                     telemetry_tracer=telemetry_tracer,
                     telemetry_metrics=telemetry_metrics,
-                    tracker=direct.tracker,
-                    docs=direct.docs,
-                    secrets=direct.secrets,
-                    files=direct.files,
-                    email=direct.email,
-                    sms=direct.sms,
-                    messaging=direct.messaging,
-                    config_store=direct.config_store,
-                    cache=direct.cache,
+                    tracker=selected.tracker,
+                    docs=selected.docs,
+                    secrets=selected.secrets,
+                    files=selected.files,
+                    email=selected.email,
+                    sms=selected.sms,
+                    messaging=selected.messaging,
+                    config_store=selected.config_store,
+                    cache=selected.cache,
                     bus=bus_port,
-                    blob=direct.blob,
-                    siem=direct.siem,
+                    blob=selected.blob,
+                    siem=selected.siem,
                     queue_priority=QueuePriorityService(
                         projects=projects,
                         jobs=jobs,
@@ -1537,8 +1544,12 @@ limit, not a policy limit -- about 1.4 million years."""
                     engine_dispatch_store=store.engine_dispatch_store,
                     failover_store=store.failover_store,
                     telemetry_exporter=telemetry_exporter,
+                    surface_client=selected.lane_client,
+                    surface_caller=surface_composition.caller,
                 )
         finally:
+            if surface_composition is not None:
+                await surface_composition.aclose()
             if telemetry_exporter is not None:
                 # Flush what the batching processor and periodic reader still hold: the last
                 # job's spans are exactly the ones an operator is looking for.

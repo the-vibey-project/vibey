@@ -515,8 +515,14 @@ imports = [
 [tool.vibey.layout.shared_kernel]
 modules = ["vibey.domain.engine.models.vibey_version"]
 
+# The ORM and the database drivers, and the layers that import none of them directly (ADR-0016,
+# sub-doctrine 9.b). `domain` lists the same packages under `forbidden_external` below.
+[tool.vibey.layout.persistence]
+packages = ["asyncpg", "psycopg", "sqlalchemy", "sqlmodel", "alembic"]
+free_layers = ["application", "tui"]
+
 [tool.vibey.layout.domain]
-forbidden_external = ["asyncpg", "psycopg", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
+forbidden_external = ["asyncpg", "psycopg", "sqlalchemy", "sqlmodel", "alembic", "httpx", "aio_pika", "aiormq", "pamqp", "typer", "structlog", "pydantic", "textual", "azure", "opentelemetry"]
 
 [tool.mypy]
 python_version = "3.12"

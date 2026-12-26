@@ -7,7 +7,6 @@ fake queue; the harness leases it, delivers it, lets the lease lapse and deliver
 row (attempt 2) to a new handler instance."""
 
 import dataclasses
-from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -226,6 +225,7 @@ def _integrate(scratch: Path) -> ReplayRig:
             jobs=jobs,
             clock=_Clock(),
             projects=projects,
+            ledger_reader=_ReaderOverLedger(ledger),
         )
 
     merges = CallBatches(lambda: integration.merged, expected_first=["item-1"])
@@ -316,50 +316,43 @@ class _ReaderOverLedger:
         )
 
 
-def _integrate_failing(*, wired_like_production: bool) -> Callable[[Path], ReplayRig]:
-    """A merge that conflicts: the handler raises a finding and enqueues a repair session.
+def _integrate_failing(scratch: Path) -> ReplayRig:
+    """A merge that conflicts: the handler raises a finding and enqueues a repair session,
+    reading its own finding back through the ledger reader every ``BuildIntegrateHandler``
+    takes, so the redelivery enqueues nothing more and defers ("repair in flight")."""
+    ledger = ContentLedger()
+    job = replace(
+        make_job(uuid4()),
+        kind="build.integrate",
+        work_item_id="item-1",
+        payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
+    )
+    jobs = FakeJobRepository([job])
+    integration = InMemoryIntegrationBranch(
+        scratch, default=MergeOutcome(ok=False, detail="conflict in greet.py")
+    )
 
-    ``wired_like_production`` gives it the ledger reader bootstrap wires (``ledger_reader=
-    resources.ledger``): the redelivery reads its first delivery's open finding, enqueues
-    nothing more and defers ("repair in flight"). Without a reader (the constructor's default)
-    the handler has no memory of its own finding (finding F-8-4, #1890)."""
-
-    def build(scratch: Path) -> ReplayRig:
-        ledger = ContentLedger()
-        job = replace(
-            make_job(uuid4()),
-            kind="build.integrate",
-            work_item_id="item-1",
-            payload={"verification": {"commands": ("true",), "criteria_checked": ("AC-1",)}},
-        )
-        jobs = FakeJobRepository([job])
-        integration = InMemoryIntegrationBranch(
-            scratch, default=MergeOutcome(ok=False, detail="conflict in greet.py")
-        )
-
-        def handler() -> BuildIntegrateHandler:
-            return BuildIntegrateHandler(
-                integration=integration,
-                gates=ScriptedGateRunner(),
-                ledger=ledger,
-                jobs=jobs,
-                clock=_Clock(),
-                ledger_reader=_ReaderOverLedger(ledger) if wired_like_production else None,
-            )
-
-        return ReplayRig(
-            handler=handler(),
-            job=job,
+    def handler() -> BuildIntegrateHandler:
+        return BuildIntegrateHandler(
+            integration=integration,
+            gates=ScriptedGateRunner(),
+            ledger=ledger,
             jobs=jobs,
-            redeliver=handler,
-            # see #1887; tighten to exact entries once the ledger dedupes on identity
-            snapshot=lambda: {
-                "ledger": ledger.after_delivery(),
-                "jobs": jobs_content(jobs, job.id),
-            },
+            clock=_Clock(),
+            ledger_reader=_ReaderOverLedger(ledger),
         )
 
-    return build
+    return ReplayRig(
+        handler=handler(),
+        job=job,
+        jobs=jobs,
+        redeliver=handler,
+        # see #1887; tighten to exact entries once the ledger dedupes on identity
+        snapshot=lambda: {
+            "ledger": ledger.after_delivery(),
+            "jobs": jobs_content(jobs, job.id),
+        },
+    )
 
 
 def _verify_failing(scratch: Path) -> ReplayRig:
@@ -431,7 +424,7 @@ CASES = (
     ReplayCase(
         name="a conflicting merge raises a finding and enqueues one repair",
         kind="build_integrate",
-        build=_integrate_failing(wired_like_production=True),
+        build=_integrate_failing,
     ),
 )
 
@@ -440,27 +433,6 @@ CASES = (
 async def test_a_redelivered_job_leaves_what_one_delivery_left(
     case: ReplayCase, tmp_path: Path
 ) -> None:
-    await assert_replay_is_idempotent(case, tmp_path)
-
-
-# F-8-4 (#1890): a BuildIntegrateHandler built without a ledger reader (its constructor's
-# default; bootstrap always passes one) mints `f_integrate_<item>_<uuid4>` and keys the repair
-# `build.implement` on it, so a redelivery raises a second finding and enqueues a second
-# repair job. With the reader the redelivery finds the open finding and defers, which is the
-# production case above. build_verify has no such path: without its repair policy it fails
-# the job and raises nothing, and its policy carries the reader. A strict xfail: the day the id
-# is derived from the job, this passes, fails, and its mark has to go.
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="F-8-4 #1890: no ledger reader, so a redelivery raises a second finding and repair",
-)
-async def test_an_integrate_without_a_ledger_reader_repairs_twice(tmp_path: Path) -> None:
-    case = ReplayCase(
-        name="a conflicting merge, no ledger reader",
-        kind="finding",
-        build=_integrate_failing(wired_like_production=False),
-    )
     await assert_replay_is_idempotent(case, tmp_path)
 
 

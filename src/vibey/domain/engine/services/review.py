@@ -1,7 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 
 from vibey.domain.engine.models.ambiguity import Ambiguity
 from vibey.domain.engine.models.deltas_report import DeltasReport
@@ -13,6 +15,29 @@ from vibey.domain.engine.services.interfaces.review_interface import ReviewInter
 
 class Review(ReviewInterface):
     """The module-level members that lived in `vibey.domain.engine.services.review`."""
+
+    @staticmethod
+    def automated_finding_id(
+        *,
+        category: str,
+        text: str,
+        severity: Severity,
+        ambiguity: Ambiguity,
+        resolved: AbstractSet[str],
+        supplied: str | None = None,
+    ) -> str:
+        """The id an automated finding is raised under, the same for the same content, so a
+        re-scan re-finds it instead of raising a twin (#1889). A resolved id stays resolved
+        in the deltas projection, so a finding found again after that takes the next
+        numbered id."""
+        content = "\x00".join((category, text, severity.value, ambiguity.value))
+        digest = hashlib.sha256(content.encode()).hexdigest()[:16]
+        base = supplied or f"f_{category[:4]}_{digest}"
+        candidate, occurrence = base, 1
+        while candidate in resolved:
+            occurrence += 1
+            candidate = f"{base}_{occurrence}"
+        return candidate
 
     @staticmethod
     def render_deltas_markdown(report: DeltasReport) -> str:

@@ -46,6 +46,7 @@ from vibey.infrastructure.gh.services.interfaces.contributor_setup_interface imp
 from vibey.infrastructure.gh.services.interfaces.fallback_pin_resolver_interface import (
     FallbackPinResolverInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.flattener_interface import FlattenerInterface
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
@@ -680,9 +681,9 @@ class Cli(CliInterface):
             print(f"vibey-gh: could not write the summary: {exc}", file=sys.stderr)
 
     @staticmethod
-    def _flatten(args: argparse.Namespace) -> int:
+    def _flatten(args: argparse.Namespace, flattener: FlattenerInterface | None = None) -> int:
         try:
-            plan, notes = Flattener().flatten(
+            plan, notes = (flattener or Flattener()).flatten(
                 InfrastructureGhConfig.load_config(),
                 onto=args.onto,
                 message=args.message,

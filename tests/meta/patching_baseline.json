@@ -1,9 +1,4 @@
 {
-  "tests/application/qwenloop/test_runner.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/application/test_bounded_preflight.py": {
     "setattr": 0,
     "patch": 0,
@@ -816,11 +811,6 @@
   },
   "tests/infrastructure/gh/test_fitloop.py": {
     "setattr": 13,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_flatten.py": {
-    "setattr": 1,
     "patch": 0,
     "mock": 0
   },

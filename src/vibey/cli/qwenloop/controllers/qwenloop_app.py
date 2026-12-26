@@ -386,6 +386,7 @@ class QwenloopApp(QwenloopAppInterface):
                     dispatcher=QwenloopApp._dispatcher_for(config),
                     mcp_limits=config.mcp,
                     capabilities=loaded,
+                    shell_timeout_seconds=config.shell_timeout_seconds,
                 )
             )
         except asyncio.CancelledError as exc:
@@ -430,6 +431,7 @@ class QwenloopApp(QwenloopAppInterface):
         dispatcher: object | None = None,
         mcp_limits: McpLimits | None = None,
         capabilities: LoadedCapabilitiesInterface | None = None,
+        shell_timeout_seconds: float = 120.0,
     ) -> RunState:
         """Start (or, for an attached endpoint, check) the server if it is not healthy, then
         drive one AutonomousRunner run to a verdict.
@@ -479,6 +481,7 @@ class QwenloopApp(QwenloopAppInterface):
                 mcp=gateway,
                 shelf=None if capabilities is None else capabilities.shelf,
                 answer_chars=SandboxTools.answer_budget(answer_tokens, max_tool_result_chars),
+                shell_timeout_seconds=shell_timeout_seconds,
             )
             runner = AutonomousRunner(
                 server,
@@ -665,6 +668,7 @@ class QwenloopApp(QwenloopAppInterface):
                                 ),
                                 max_tool_result_chars=config.max_tool_result_chars,
                                 mcp_limits=config.mcp,
+                                shell_timeout_seconds=config.shell_timeout_seconds,
                             )
                         )
                     except asyncio.CancelledError as exc:
