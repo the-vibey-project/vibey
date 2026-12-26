@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class ResumeInterface(Protocol):
     @staticmethod
     def resume(
+        ctx: Any,
         session_id: str | None = ...,
         cwd_dir: Path | None = ...,
         max_turns: int | None = ...,

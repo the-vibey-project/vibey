@@ -14,13 +14,11 @@ import pytest
 
 from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.domain.claudeloop.models.backend_profile_error import BackendProfileError
-from vibey.domain.claudeloop.services.backend_identity import BackendIdentity
 from vibey.infrastructure.claudeloop.repositories.run_resource_store import RunResourceStore
 from vibey.infrastructure.claudeloop.services.backend_environment_resolver import (
     BackendEnvironmentResolver,
 )
 from vibey.infrastructure.claudeloop.services.file_run_control import FileRunControl
-from vibey.infrastructure.claudeloop.services.run_backend_history import RunBackendHistory
 from vibey.infrastructure.claudeloop.services.run_directory import RunDirectory
 from vibey.infrastructure.claudeloop.services.rundir import Rundir
 from vibey.infrastructure.claudeloop.services.runner_config import RunnerConfig
@@ -204,14 +202,10 @@ class TestCheckResumeBackend:
     def test_unknown_history_never_refuses(self, tmp_path: Path) -> None:
         RunnerContext.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
 
-    def test_a_different_backend_is_refused(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            RunBackendHistory,
-            "last_backend",
-            lambda self, session_id: BackendIdentity(kind="local", url="http://127.0.0.1:1"),
-        )
+    def test_a_different_backend_is_refused(self, tmp_path: Path) -> None:
+        directory = RunDirectory.create(Rundir.runs_root_for(tmp_path), cwd=tmp_path)
+        directory.update_meta(session_id="s", backend="local:http://127.0.0.1:1")
+
         with pytest.raises(BackendProfileError, match="refusing to resume s"):
             RunnerContext.check_resume_backend(cwd=tmp_path, session_id="s", config=RunnerConfig())
 

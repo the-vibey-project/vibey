@@ -10,6 +10,7 @@ from uuid import UUID
 
 import asyncpg
 import pytest
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -90,7 +91,7 @@ class DyingJobRepository(PostgresJobRepository):
 
     async def _enqueue_on(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         request: EnqueueRequest,
         enqueued: Mapping[tuple[UUID, str], UUID],
     ) -> JobRecord:

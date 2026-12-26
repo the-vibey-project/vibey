@@ -10,7 +10,10 @@ from vibey.domain.engine.services.interfaces.latency_summary_interface import (
 
 
 class LatencySummary(LatencySummaryInterface):
-    """Counts, errors, throughput and nearest-rank latency percentiles over one window."""
+    """Counts, errors, throughput and nearest-rank latency percentiles over one window.
+
+    `samples` may be a sample of the calls: `count` then says how many there were and
+    `slowest` the longest of them all, so neither figure is estimated."""
 
     _PERCENTILES = (
         (Metric.LATENCY_P50_SECONDS, 0.50),
@@ -20,18 +23,28 @@ class LatencySummary(LatencySummaryInterface):
     )
 
     def readings(
-        self, samples: Sequence[float], *, errors: int, window_seconds: float
+        self,
+        samples: Sequence[float],
+        *,
+        errors: int,
+        window_seconds: float,
+        count: int | None = None,
+        slowest: float | None = None,
     ) -> tuple[Reading, ...]:
+        calls = len(samples) if count is None else count
         if errors < 0:
             raise ValueError("errors cannot be negative")
         if window_seconds < 0:
             raise ValueError("a window cannot be negative")
-        found = [Reading(Metric.COUNT, len(samples)), Reading(Metric.ERRORS, errors)]
+        found = [Reading(Metric.COUNT, calls), Reading(Metric.ERRORS, errors)]
         if window_seconds > 0:
-            found.append(Reading(Metric.THROUGHPUT_PER_SECOND, len(samples) / window_seconds))
+            found.append(Reading(Metric.THROUGHPUT_PER_SECOND, calls / window_seconds))
         if samples:
             ordered = sorted(samples)
             for metric, share in self._PERCENTILES:
                 rank = max(1, math.ceil(share * len(ordered)))
-                found.append(Reading(metric, ordered[rank - 1]))
+                value = ordered[rank - 1]
+                if share == 1.0 and slowest is not None:
+                    value = slowest
+                found.append(Reading(metric, value))
         return tuple(found)

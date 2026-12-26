@@ -41,7 +41,7 @@ class FixedClock:
 async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
     migrated_pool: asyncpg.Pool, tmp_path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
     project = await projects.create("scripted-design", tmp_path, max_cycles=10, config={})
     project = await projects.transition(project.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
     project_id = project.project_id

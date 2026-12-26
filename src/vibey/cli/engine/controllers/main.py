@@ -5,6 +5,7 @@ import asyncio
 import functools
 import json
 import os
+import platform
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import sys
@@ -46,8 +47,10 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
 )
+from vibey.application.engine.services.measurement_ticker import MeasurementTicker
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
+from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.cli.engine.controllers.interfaces.main_interface import MainInterface
@@ -168,12 +171,18 @@ from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interfa
 from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
+    OllamaTransportInterface,
+)
 from vibey.infrastructure.engine.services.ledger_model_turn_recorder import (
     LedgerModelTurnRecorder,
 )
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measuring_ollama_transport import (
+    MeasuringOllamaTransport,
+)
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
 from vibey.infrastructure.engine.services.postgres import Postgres
@@ -181,6 +190,7 @@ from vibey.infrastructure.engine.services.postgres_local_service import Postgres
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 from vibey.infrastructure.engine.services.vm_engine_launcher import VmEngineLauncher
 from vibey.infrastructure.engine.services.wire_log import WireLog
 from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
@@ -1003,6 +1013,18 @@ kept under this name for the same reason as `_database_security_section`."""
         return DeployConfig.from_mapping({"deploy": stored})
 
     @staticmethod
+    def _ollama_transport(resources: AppResources) -> OllamaTransportInterface:
+        """The local model's transport, measured (8.g) when there is a port to record to."""
+        if resources.measurements is None:
+            return UrllibOllamaTransport()
+        return MeasuringOllamaTransport(
+            UrllibOllamaTransport(),
+            measurements=resources.measurements,
+            clock=resources.clock,
+            instance=platform.node(),
+        )
+
+    @staticmethod
     def _resolve_provider(explicit: str | None) -> str:
         """The provider to run: the operator's explicit choice, else `claudeloop`.
 
@@ -1031,6 +1053,7 @@ kept under this name for the same reason as `_database_security_section`."""
         ollama_model: str | None,
         chat: OllamaChatClientInterface | None = None,
         turns: ModelTurnRecorderInterface | None = None,
+        transport: OllamaTransportInterface | None = None,
     ) -> VisualInventoryProducerInterface:
         """VISUAL_DESIGN's inventory producer for a resolved provider name.
 
@@ -1044,7 +1067,9 @@ kept under this name for the same reason as `_database_security_section`."""
         if provider not in Main._PROVIDERS:
             raise UnknownProvider(Main._UNKNOWN_PROVIDER)
         if chat is None:
-            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model, turns=turns)
+            chat = OllamaChatClient.from_environment(
+                os.environ, model=ollama_model, turns=turns, transport=transport
+            )
         return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
 
     @staticmethod
@@ -1070,6 +1095,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     provider=Main._visual_provider(
                         Main._resolve_provider(provider_opt),
                         ollama_model=ollama_model,
+                        transport=Main._ollama_transport(resources),
                         turns=Main._sovereign_turns(
                             ledger=resources.ledger,
                             projects=resources.projects,
@@ -1118,6 +1144,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     chat=OllamaChatClient.from_environment(
                         os.environ,
                         model=ollama_model,
+                        transport=Main._ollama_transport(resources),
                         turns=Main._sovereign_turns(
                             ledger=resources.ledger,
                             projects=resources.projects,
@@ -3243,6 +3270,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         chat = OllamaChatClient.from_environment(
                             os.environ,
                             model=ollama_model,
+                            transport=Main._ollama_transport(resources),
                             turns=Main._sovereign_turns(
                                 ledger=resources.ledger,
                                 projects=resources.projects,
@@ -3350,6 +3378,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                                 provider,
                                 ollama_model=ollama_model,
                                 chat=chat,
+                                transport=Main._ollama_transport(resources),
                                 turns=Main._sovereign_turns(
                                     ledger=resources.ledger,
                                     projects=resources.projects,
@@ -3539,6 +3568,20 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         await notifier.wait_for_job_ready(wake, timeout=timedelta(seconds=5))
                     typer.echo(f"drive[{idx}] draining flag observed, exiting loop", err=True)
 
+                # 8.g: one loop samples every source on the [measure] period, beside the jobs.
+                measure_stop = asyncio.Event()
+                ticker_task: asyncio.Task[None] | None = None
+                if resources.measurements is not None:
+                    ticker = MeasurementTicker(
+                        resources.measurement_sources,
+                        resources.measurements,
+                        clock=resources.clock,
+                        interval_seconds=float(resources.measure.sample_seconds),
+                        logger=StructlogAppLogger(component="measure-ticker"),
+                        instance=platform.node(),
+                    )
+                    ticker_task = asyncio.create_task(ticker.run(measure_stop))
+
                 try:
                     if once or count == 1:
                         await drive(runs[0], idx=0)
@@ -3564,6 +3607,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     # ...and the containers they ran in, and the egress gate, which outlive it.
                     await EngineContainerLauncher.close_all()
                     await VmEngineLauncher.close_all()
+                    measure_stop.set()
+                    if ticker_task is not None:
+                        await ticker_task
                     await resources.wakeup.close(notifier)
 
         with Errors.guard():

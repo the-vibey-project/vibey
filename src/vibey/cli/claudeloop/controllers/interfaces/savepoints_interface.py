@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class SavepointsInterface(Protocol):
     @staticmethod
-    def savepoints(run_id: str | None = ...) -> None: ...
+    def savepoints(ctx: Any, run_id: str | None = ...) -> None: ...
