@@ -1,0 +1,113 @@
+{{- /*
+One lane per sovereign surface (sub-doctrine 8.f; ADR-0047 §14). Rendered only in queue mode.
+A lane is one replica with Recreate, so a surface never has two consumers at once; it listens
+on no port, so it has no Service.
+*/}}
+{{- if not (has .Values.surfaceLanes.transport (list "direct" "queue")) }}
+{{- fail (printf "surfaceLanes.transport must be direct or queue, not %q" .Values.surfaceLanes.transport) }}
+{{- end }}
+{{- if eq .Values.surfaceLanes.transport "queue" }}
+{{- $fullName := include "vibey.fullname" . }}
+{{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+{{- range $name := list "tracker" "docs" "secrets" "files" "email" "sms" "messaging" "configuration" "cache" "blob" "siem" }}
+{{- if (index $.Values.surfaceLanes.lanes $name).enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}-surface-{{ $name }}
+  labels:
+    {{- include "vibey.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: surface-{{ $name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "vibey.name" $ }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: surface-{{ $name }}
+  template:
+    metadata:
+      labels:
+        {{- include "vibey.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: surface-{{ $name }}
+    spec:
+      serviceAccountName: {{ include "vibey.serviceAccountName" $ }}
+      securityContext: {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      initContainers:
+      {{- if $.Values.postgres.enabled }}
+        - name: wait-for-postgres
+          image: {{ $.Values.postgres.image }}
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h {{ $fullName }}-postgres -U {{ $.Values.postgres.user }} -d {{ $.Values.postgres.database }}; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext: {{- toYaml $.Values.securityContext | nindent 12 }}
+      {{- end }}
+        - name: wait-for-rabbitmq
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
+          securityContext: {{- toYaml $.Values.securityContext | nindent 12 }}
+      containers:
+        - name: lane
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args:
+            - surface
+            - serve
+            - {{ $name }}
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "vibey.dsnSecretName" $ }}
+                  key: {{ include "vibey.dsnSecretKey" $ }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ $.Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ $.Values.broker.prefix | quote }}
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- $amqpRef | nindent 18 }}
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            {{- include "vibey.surfaceEnv" (dict "root" $ "only" $name) }}
+          securityContext: {{- toYaml $.Values.securityContext | nindent 12 }}
+          resources: {{- toYaml $.Values.surfaceLanes.resources | nindent 12 }}
+      {{- with $.Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
