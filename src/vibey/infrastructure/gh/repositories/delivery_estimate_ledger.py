@@ -54,7 +54,9 @@ class DeliveryEstimateLedger(DeliveryEstimateLedgerInterface):
             handle.write(json.dumps(envelope, sort_keys=True, separators=(",", ":")) + "\n")
         return True
 
-    def write_report(self, forecast: DeliveryForecastInterface, path: Path) -> None:
+    def write_report(
+        self, forecast: DeliveryForecastInterface, path: Path, predictions: str | None = None
+    ) -> None:
         document = [
             "# Continuous delivery estimate",
             "",
@@ -70,6 +72,11 @@ class DeliveryEstimateLedger(DeliveryEstimateLedgerInterface):
             "",
             *[f"- {line.removeprefix('vibey-gh forecast: ')}" for line in forecast.lines()],
             "",
+            *(
+                []
+                if predictions is None
+                else ["## Feasibility predictions", "", f"- {predictions}", ""]
+            ),
             "## Full machine-readable record",
             "",
             "```json",

@@ -442,6 +442,8 @@ rest, each with the one-line purpose its own `--help` gives:
 | `vibey-gh fit [--model M]` | The fit calculus: both sides measured, the projection stated. |
 | `vibey-gh slots corpus\|allowed\|calibrate` | How many runs of one local model fit on this device at once (8.c, 8.j), measured per device. |
 | `vibey-gh estimate --operation OP [--json]` | Before a run: feasibility along the pipeline, duration, cost, and distance from peak; unknown where unmeasured. |
+| `vibey-gh estimate --operation STAGE --record-run RUN` | Keep the feasibility prediction for a run. |
+| `vibey-gh grade-run --run RUN (--completed \| --failed-at STAGE) --source TEXT` | Record what the run did and grade the prediction. `forecast` publishes the track record. |
 | `vibey-gh forecast [--limit N] [--json] [--strict]` | Continuously estimate remaining delivery time and all billing-system usage. |
 | `vibey-gh paper-figures (--emit DIR \| --inline FILE)` | Emit the paper's figures as standalone TeX, or inline their SVG renderings. |
 | `vibey-gh test-impact build\|select [--base B] [--json]` | Build the affected-tests map from one instrumented run (`.vibey/test-impact.json`, a gitignored cache), or print the pytest selection for a diff; any doubt selects `FULL`, and the reasons are named. |
