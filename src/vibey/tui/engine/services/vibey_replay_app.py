@@ -104,7 +104,8 @@ class VibeyReplayApp(App[None], VibeyReplayAppInterface, metaclass=TuiMeta):
                 f"Project: {state.project_name}  ({state.project_id})\n"
                 f"Phase:   [bold green]{state.phase_label}[/bold green]  | "
                 f"Cycle: {state.cycle}/{state.max_cycles}{vis}{dep}\n"
-                f"Repo:    {state.repo_path}"
+                f"Repo:    {state.repo_path}\n"
+                f"Status:  {state.status_line}"
             )
 
             self.query_one("#queue-panel", QueuePanel).state = state

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -16,11 +17,13 @@ from vibey.application.engine.services.interfaces.project_repository_interface i
     ProjectRepositoryInterface,
 )
 from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.evidence_source import EvidenceSource
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import StoredJobState
 from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.domain.engine.services.status_claim import StatusClaim
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
@@ -84,7 +87,10 @@ class Dashboard(DashboardInterface):
         health: EngineHealthRepositoryInterface,
         ledger: PostgresLedgerRepositoryInterface,
         project_id: UUID,
+        observed_at: datetime | None = None,
     ) -> DashboardState:
+        # A caller with a composed clock passes it; a direct caller gets the wall clock.
+        cutoff = observed_at if observed_at is not None else datetime.now(UTC)
         project = await projects.get(project_id)
         if project is None:
             raise ValueError(f"unknown project {project_id}")
@@ -124,6 +130,18 @@ class Dashboard(DashboardInterface):
         # Recent tail (last 15 events)
         tail = events[-15:] if len(events) > 15 else events
 
+        status, detail = StatusClaim.status_policy().for_project(project.phase, queue_depth)
+        ledger_position = f"ledger through seq {events[-1].seq}" if events else "ledger empty"
+        claim = StatusClaim(
+            subject=f"project {project.project_id}",
+            status=status,
+            source=EvidenceSource.STORE_SNAPSHOT,
+            locator=f"project, job and engine_health rows; {ledger_position}",
+            scope=f"cycle {project.cycle}",
+            cutoff=cutoff,
+            detail=detail,
+        )
+
         return DashboardState(
             project_id=project.project_id,
             project_name=project.name,
@@ -137,6 +155,7 @@ class Dashboard(DashboardInterface):
             circuits=circuits,
             active_worktrees=tuple(worktrees),
             ledger_tail=tuple(tail),
+            evidence=(claim,),
         )
 
     @staticmethod
@@ -186,6 +205,24 @@ class Dashboard(DashboardInterface):
             elif ev.kind == EventKind.DEPLOYMENT_DECLINED:
                 deployment_decision = "DECLINED"
 
+            # A time with no zone cannot bound a claim, and a zone is never invented.
+            evidence: tuple[StatusClaim, ...] = ()
+            if ev.produced_at.utcoffset() is not None:
+                status, detail = StatusClaim.status_policy().for_project(
+                    current_phase, queue_counts
+                )
+                evidence = (
+                    StatusClaim(
+                        subject=f"project {project.project_id}",
+                        status=status,
+                        source=EvidenceSource.EVENT_STREAM,
+                        locator=f"ledger through seq {ev.seq}",
+                        scope=f"cycle {ev.cycle}",
+                        cutoff=ev.produced_at,
+                        detail=detail,
+                    ),
+                )
+
             snap = DashboardState(
                 project_id=project.project_id,
                 project_name=project.name,
@@ -199,6 +236,7 @@ class Dashboard(DashboardInterface):
                 circuits=tuple(circuits),
                 active_worktrees=tuple(active_worktrees),
                 ledger_tail=tuple(tail[-20:]),
+                evidence=evidence,
             )
             states.append(snap)
 

@@ -15,6 +15,7 @@ import os
 import socket
 import time
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -335,7 +336,14 @@ def test_the_hub_speaks_the_clis_contract_end_to_end(tmp_path: Path) -> None:
     assert {g["gate_id"] for g in got["gates"].json()["gates"]} == {str(approval), str(spend)}
     assert got["project_gates"].json() == got["gates"].json()
     assert got["loops"].json() == _cli_json("loops", "--json")
-    assert got["status"].json() == _cli_json("status", str(pid), "--json")
+    # Two reads, two claims: each states its own cutoff and ledger position (the answers
+    # below were recorded between them). Everything else is identical.
+    from_hub, from_cli = got["status"].json(), _cli_json("status", str(pid), "--json")
+    for document in (from_hub, from_cli):
+        (claim,) = document["evidence"]
+        assert datetime.fromisoformat(claim.pop("cutoff")).utcoffset() is not None
+        assert claim.pop("locator").startswith("project, job and engine_health rows; ledger")
+    assert from_hub == from_cli
     assert got["budget"].json() == _cli_json("budget", "show", str(pid), "--json")
     assert got["lanes"].json() == {"lanes": []}
     assert [c["name"] for c in got["doctor"].json()["checks"]] == ["database", "hub-exposure"]

@@ -1930,7 +1930,9 @@ Updating vibey itself (`git pull`, `uv sync`) is not part of this.
 Show the project's name, phase, cycle, visual and deployment decisions,
 repository path, queue depth per job state, and engine circuits (circuit
 state, consecutive failures, cycle cost). Defaults to the most recently
-created project.
+created project. After the repository path, a `Status:` line names what the
+status is about, its status, scope, source and cutoff (ADR-0040); `vibey watch`
+shows the same line.
 
 ```bash
 vibey status --json
@@ -1938,7 +1940,7 @@ vibey status --json
 
 | Option | Default | What it does |
 |---|---|---|
-| `--json` | off | Emit JSON instead: `project_id`, `name`, `phase`, `cycle`, `max_cycles`, `repo_path`, `visual_decision`, `deployment_decision`, `queue_depth`, `circuits` (each with `engine_id`, `installed`, `version`, `conformance_ok`, `circuit`, `capacity_state`, `consecutive_fail`, `cost_usd_cycle`, `selected_count`), `active_worktrees`, and `integration_branch` (the project's own integration branch for the cycle, `vibey/<project8>/<cycle>/integration`). |
+| `--json` | off | Emit JSON instead: `project_id`, `name`, `phase`, `cycle`, `max_cycles`, `repo_path`, `visual_decision`, `deployment_decision`, `queue_depth`, `circuits` (each with `engine_id`, `installed`, `version`, `conformance_ok`, `circuit`, `capacity_state`, `consecutive_fail`, `cost_usd_cycle`, `selected_count`), `active_worktrees`, `evidence` (a list of one claim: `subject`, `status`, `detail`, `source`, `locator`, `scope`, `cutoff`; ADR-0040), and `integration_branch` (the project's own integration branch for the cycle, `vibey/<project8>/<cycle>/integration`). |
 
 ## `vibey engines [PROJECT_ID]`
 
