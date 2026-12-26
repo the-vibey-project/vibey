@@ -87,6 +87,12 @@ class CliCompositionInterface(Protocol):
         ...
 
     @property
+    def on_a_terminal(self) -> Callable[[], bool] | None:
+        """Whether a person is at the terminal, when the caller answers that; else `watch`
+        asks the real streams."""
+        ...
+
+    @property
     def local_stack(self) -> LocalStackFactoryInterface:
         """What `vibey doctor` asks about this host's local stack."""
         ...

@@ -1127,7 +1127,8 @@ kept under this name for the same reason as `_database_security_section`."""
 
         Needs a terminal. Piped or redirected it prints the one snapshot `vibey status` prints
         and exits, so a script or an agent gets text, not a screen takeover."""
-        if not Main._on_a_terminal():
+        on_a_terminal = CliComposition.current().on_a_terminal or Main._on_a_terminal
+        if not on_a_terminal():
             if replay:
                 typer.echo(
                     "--replay plays the ledger back on a terminal screen; run it in one.", err=True

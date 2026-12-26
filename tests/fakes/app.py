@@ -4,6 +4,7 @@ ledger (#425)."""
 
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
 
 from tests.fakes.build import InMemoryIntegrationLock
 from tests.fakes.dispatch import InMemoryEngineDispatchStore
@@ -157,5 +158,6 @@ class InMemoryApp:
             url="memory://", config=self._config, resources_factory=self.factory
         )
 
-    def composition(self) -> CliComposition:
-        return CliComposition(open_app=self.open_app)
+    def composition(self, **collaborators: Any) -> CliComposition:
+        """The CLI's composition over this app; `collaborators` are its other fields."""
+        return CliComposition(open_app=self.open_app, **collaborators)
