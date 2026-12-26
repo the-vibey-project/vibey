@@ -13,10 +13,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes.cli import FakePostgresLocalService
 from vibey.application.engine.contracts.conformance_check_result import ConformanceCheckResult
 from vibey.application.engine.contracts.conformance_report import ConformanceReport
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.doctor_finding import DoctorFinding
 from vibey.cli.engine.services.doctor_format import DoctorFormat
 from vibey.cli.engine.services.doctor_line_parser import DoctorLineParser
@@ -24,7 +26,6 @@ from vibey.cli.engine.services.interfaces.doctor_output_interface import DoctorO
 from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
 from vibey.cli.engine.services.text_doctor_output import TextDoctorOutput
 from vibey.domain.engine.models.engine_id import EngineId
-from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -120,8 +121,8 @@ def test_json_postgres_entry_carries_state_version_readiness_and_detail():
 # ----------------------------------------------------------------------------- local doctor
 
 
-def run_json(*args: str, expect: int = 0):
-    result = runner.invoke(Main.app, ["doctor", "--json", *args])
+def run_json(*args: str, expect: int = 0, obj: CliComposition | None = None):
+    result = runner.invoke(Main.app, ["doctor", "--json", *args], obj=obj)
     assert result.exit_code == expect, result.output
     return result
 
@@ -252,13 +253,16 @@ def test_usage_errors_keep_their_exit_code_under_json():
 def test_a_postgres_install_that_failed_still_prints_a_document_saying_so(monkeypatch):
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
     status = PostgresStatus(False, False, False, None, "could not install")
-    install = PostgresInstallResult(False, True, "could not install", status, ())
-    with (
-        patch("vibey.cli.engine.controllers.main.PostgresLocalService") as service,
-        patch(PREFLIGHT, new=preflight()),
-    ):
-        service.return_value.install.return_value = install
-        result = run_json("--install-postgres", "--engine", "claudeloop", expect=1)
+    postgres = FakePostgresLocalService(status)
+    postgres.fail_install("could not install")
+    with patch(PREFLIGHT, new=preflight()):
+        result = run_json(
+            "--install-postgres",
+            "--engine",
+            "claudeloop",
+            expect=1,
+            obj=CliComposition(postgres_local=lambda: postgres),
+        )
     document = json.loads(result.stdout)
     assert document["ok"] is False
     assert document["postgresql"]["ready"] is False

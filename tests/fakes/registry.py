@@ -23,6 +23,7 @@ from tests.fakes.build import (
     ScriptedGateRunner,
     ScriptedSkillsContext,
 )
+from tests.fakes.cli import FakePostgresLocalService, FakeSigtermLatch, RecordingTuiApp
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
@@ -43,6 +44,7 @@ from tests.fakes.engines import (
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
+from tests.fakes.k8s import InMemoryAppsApi
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import (
     InMemoryLedgerSearch,
@@ -323,6 +325,8 @@ from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface impo
 from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
     ResourcesFactoryInterface,
 )
+from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
+from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.surface_name import SurfaceName
@@ -364,6 +368,7 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.apps_api_interface import AppsApiInterface
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -396,6 +401,9 @@ from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_interface import (
     PinnedConnectionFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
+    PostgresLocalServiceInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
@@ -653,6 +661,9 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
     FakeRegistration(port=SyncCommandRunnerInterface, build=ScriptedSyncCommandRunner),
+    FakeRegistration(port=PostgresLocalServiceInterface, build=FakePostgresLocalService),
+    FakeRegistration(port=SigtermLatchInterface, build=FakeSigtermLatch),
+    FakeRegistration(port=RunnableAppInterface, build=RecordingTuiApp),
     FakeRegistration(
         port=InterpreterPrefixInterface, build=lambda: FakeInterpreterPrefix("/venv", "/usr")
     ),
@@ -1026,9 +1037,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(port=AppsApiInterface, build=InMemoryAppsApi),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AppsApiInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
@@ -1078,6 +1091,9 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    PostgresLocalServiceInterface,
+    SigtermLatchInterface,
+    RunnableAppInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {

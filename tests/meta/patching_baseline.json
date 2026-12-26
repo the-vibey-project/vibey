@@ -111,7 +111,7 @@
   },
   "tests/cli/test_doctor_json.py": {
     "setattr": 0,
-    "patch": 11,
+    "patch": 10,
     "mock": 4
   },
   "tests/cli/test_doctor_probes.py": {
@@ -170,7 +170,7 @@
     "mock": 2
   },
   "tests/cli/test_local_install_cli.py": {
-    "setattr": 3,
+    "setattr": 1,
     "patch": 0,
     "mock": 1
   },
@@ -180,7 +180,7 @@
     "mock": 1
   },
   "tests/cli/test_main.py": {
-    "setattr": 3,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -190,9 +190,9 @@
     "mock": 0
   },
   "tests/cli/test_operational_commands.py": {
-    "setattr": 8,
-    "patch": 60,
-    "mock": 52
+    "setattr": 7,
+    "patch": 43,
+    "mock": 43
   },
   "tests/cli/test_retry.py": {
     "setattr": 1,
@@ -1181,12 +1181,7 @@
   },
   "tests/infrastructure/test_operator_handlers.py": {
     "setattr": 3,
-    "patch": 2,
-    "mock": 0
-  },
-  "tests/infrastructure/test_operator_surface_handlers.py": {
-    "setattr": 0,
-    "patch": 4,
+    "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/test_queue_priority_grant.py": {
