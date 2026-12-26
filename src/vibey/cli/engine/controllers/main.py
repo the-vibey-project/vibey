@@ -68,6 +68,7 @@ from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
+from vibey.cli.engine.services.harness_run_command import HarnessRunCommand
 from vibey.cli.engine.services.help_layout import HelpLayout
 from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
 from vibey.cli.engine.services.hub_engine import HubEngine
@@ -245,6 +246,8 @@ class Main(MainInterface):
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
+
+    app.add_typer(HarnessRunCommand.test_app, name="test")
 
     app.add_typer(UltraCommand.ultra_app, name="ultra")
 
@@ -1013,6 +1016,7 @@ kept under this name for the same reason as `_database_security_section`."""
         *,
         ollama_model: str | None,
         chat: OllamaChatClientInterface | None = None,
+        turns: ModelTurnRecorderInterface | None = None,
     ) -> VisualInventoryProducerInterface:
         """VISUAL_DESIGN's inventory producer for a resolved provider name.
 
@@ -1026,7 +1030,7 @@ kept under this name for the same reason as `_database_security_section`."""
         if provider not in Main._PROVIDERS:
             raise UnknownProvider(Main._UNKNOWN_PROVIDER)
         if chat is None:
-            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model, turns=turns)
         return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
 
     @staticmethod
@@ -1050,7 +1054,13 @@ kept under this name for the same reason as `_database_security_section`."""
                 worker = BootstrapSupport.build_visual_worker(
                     resources=resources,
                     provider=Main._visual_provider(
-                        Main._resolve_provider(provider_opt), ollama_model=ollama_model
+                        Main._resolve_provider(provider_opt),
+                        ollama_model=ollama_model,
+                        turns=Main._sovereign_turns(
+                            ledger=resources.ledger,
+                            projects=resources.projects,
+                            project_id=project.project_id,
+                        ),
                     ),
                     owner=owner,
                     project=project,
@@ -3323,7 +3333,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             project=project,
                             design_provider=design_provider,
                             visual_provider=Main._visual_provider(
-                                provider, ollama_model=ollama_model, chat=chat
+                                provider,
+                                ollama_model=ollama_model,
+                                chat=chat,
+                                turns=Main._sovereign_turns(
+                                    ledger=resources.ledger,
+                                    projects=resources.projects,
+                                    project_id=project.project_id,
+                                ),
                             ),
                             decomposer=decomposer,
                             owner=f"worker-{os.getpid()}-{i}",

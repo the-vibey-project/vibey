@@ -56,6 +56,7 @@ class DeliveryEstimate(DeliveryEstimateInterface):
         "tool_invocations",
         "file_edits",
         "artifacts_produced",
+        "generation_seconds",
     )
 
     @staticmethod
@@ -133,6 +134,7 @@ class DeliveryEstimate(DeliveryEstimateInterface):
             tool_invocations=DeliveryEstimate._optional_int(values.get("tool_invocations")),
             file_edits=DeliveryEstimate._optional_int(values.get("file_edits")),
             artifacts_produced=DeliveryEstimate._optional_int(values.get("artifacts_produced")),
+            generation_seconds=DeliveryEstimate._optional_float(values.get("generation_seconds")),
         )
 
     @staticmethod
