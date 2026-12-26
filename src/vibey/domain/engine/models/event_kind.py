@@ -181,6 +181,8 @@ class EventKind(StrEnum):
     # Engine rotation (7.c): which engine vibey chose for a BUILD job, from which candidates
     # and at what weights -- or why none could take it. Recorded by vibey, never by a
     # runner. Trusted only. It opens, closes and spends nothing, and carries no capacity.
+    # An engine's health or circuit moved (vibey#641): written in the write's transaction.
+    ENGINE_HEALTH_CHANGED = "EngineHealthChanged"
     ENGINE_SELECTED = "EngineSelected"
     # A measurement (8.g); the payload is `MeasurementCodec`'s.
     MEASUREMENT_RECORDED = "MeasurementRecorded"

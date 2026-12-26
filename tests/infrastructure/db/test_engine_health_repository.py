@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -253,3 +254,53 @@ async def test_health_engine_id_survives_rotation_cursor_round_trip(
     fetched = await cursors.get(project_id, EngineId.CLAUDELOOP)
     assert fetched is not None
     assert fetched.current == 7
+
+
+async def _changes(pool: asyncpg.Pool, project_id: UUID) -> list[dict[str, object]]:
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT payload FROM event WHERE project_id = $1 AND kind = 'EngineHealthChanged'"
+            " ORDER BY seq",
+            project_id,
+        )
+    return [json.loads(row["payload"]) for row in rows]
+
+
+async def test_an_opening_and_a_closing_circuit_are_both_ledgered(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresEngineHealthRepository(migrated_pool)
+    await repo.upsert(_record(project_id))
+    await repo.upsert(
+        _record(project_id, circuit="open", capacity_state="CreditsExhausted", consecutive_fail=1)
+    )
+    await repo.upsert(_record(project_id))
+
+    first, opened, closed = await _changes(migrated_pool, project_id)
+    assert first["before"] is None
+    assert opened["changed"] == ["circuit", "capacity_state", "consecutive_fail"]
+    assert opened["after"]["circuit"] == "open"  # type: ignore[index]
+    assert "resets_at" not in opened["after"]  # type: ignore[operator]
+    assert closed["after"]["circuit"] == "closed"  # type: ignore[index]
+
+
+async def test_a_selection_or_a_recheck_ledgers_nothing_more(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresEngineHealthRepository(migrated_pool)
+    await repo.upsert(_record(project_id))
+    await repo.upsert(_record(project_id, selected_count=4))
+    await repo.upsert(_record(project_id, auth_ok_at=NOW + timedelta(hours=1)))
+
+    assert len(await _changes(migrated_pool, project_id)) == 1
+
+
+async def test_a_refused_write_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo = PostgresEngineHealthRepository(migrated_pool)
+
+    with pytest.raises(IntegrityError):
+        await repo.upsert(_record(project_id, capacity_state="CreditsExhausted", resets_at=NOW))
+
+    assert await _changes(migrated_pool, project_id) == []

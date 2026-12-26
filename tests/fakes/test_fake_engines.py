@@ -15,6 +15,9 @@ from tests.fakes.engines import (
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.projects import InMemoryProjectRepository
+from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -125,3 +128,63 @@ def test_feasibility_evaluator_returns_its_assessment_and_records_the_call() -> 
     assert evaluator.calls == [
         {"project_id": project, "preflights": {}, "health_records": (), "readings": ()}
     ]
+
+
+async def test_the_health_fake_ledgers_a_transition_as_postgres_does() -> None:
+    ledger = InMemoryLedgerRepository(projects=None)
+    projects = InMemoryProjectRepository()
+    project = await projects.create("demo", Path("demo"), max_cycles=3, config={})
+    fake = FakeEngineHealthRepository(ledger=ledger, projects=projects)
+    record = EngineHealthRecord(
+        project_id=project.project_id,
+        engine_id=EngineId.CLAUDELOOP,
+        installed=True,
+        version="1.0",
+        conformance_ok=True,
+        conformance_at=None,
+        auth_ok_at=None,
+        circuit="closed",
+        capacity_state=None,
+        resets_at=None,
+        probe_next_at=None,
+        probe_attempt=0,
+        consecutive_fail=0,
+        ewma_failure=0.0,
+        cost_usd_cycle=0.0,
+        selected_count=0,
+    )
+
+    await fake.upsert(record)
+    await fake.upsert(replace(record, selected_count=1))
+    await fake.upsert(replace(record, circuit="open"))
+
+    assert [event.payload["changed"] for event in ledger.events][1] == ["circuit"]
+    assert len(ledger.events) == 2
+
+
+async def test_a_ledgered_health_fake_needs_its_projects_and_a_known_project() -> None:
+    ledger = InMemoryLedgerRepository(projects=None)
+    with pytest.raises(ValueError, match="needs the projects"):
+        FakeEngineHealthRepository(ledger=ledger)
+    fake = FakeEngineHealthRepository(ledger=ledger, projects=InMemoryProjectRepository())
+    with pytest.raises(LookupError):
+        await fake.upsert(
+            EngineHealthRecord(
+                project_id=uuid4(),
+                engine_id=EngineId.CLAUDELOOP,
+                installed=True,
+                version=None,
+                conformance_ok=True,
+                conformance_at=None,
+                auth_ok_at=None,
+                circuit="closed",
+                capacity_state=None,
+                resets_at=None,
+                probe_next_at=None,
+                probe_attempt=0,
+                consecutive_fail=0,
+                ewma_failure=0.0,
+                cost_usd_cycle=0.0,
+                selected_count=0,
+            )
+        )

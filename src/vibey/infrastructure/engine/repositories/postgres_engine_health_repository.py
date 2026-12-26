@@ -3,12 +3,13 @@
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.domain.engine.services.circuit import Circuit
 from vibey.domain.engine.services.engine import Engine
+from vibey.domain.engine.services.phase_support import PhaseSupport
 from vibey.infrastructure.engine.models.engine_health_row_mapper import (
     EngineHealthRowMapper,
 )
@@ -21,7 +22,17 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_engine_health_
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.services.engine_health_changed_draft_builder import (
+    EngineHealthChangedDraftBuilder,
+)
+from vibey.infrastructure.engine.services.interfaces.engine_health_changed_draft_builder_interface import (
+    EngineHealthChangedDraftBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
+    EventAppenderInterface,
+)
 
 
 class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
@@ -43,13 +54,21 @@ class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
     )
 
     def __init__(
-        self, orm: PostgresOrmInterface, *, rows: EngineHealthRowMapper | None = None
+        self,
+        orm: PostgresOrmInterface,
+        *,
+        rows: EngineHealthRowMapper | None = None,
+        events: EventAppenderInterface | None = None,
+        drafts: EngineHealthChangedDraftBuilderInterface | None = None,
     ) -> None:
         if rows is None:
             rows = EngineHealthRepositorySupport.health_rows()
         self._orm = orm
         self._rows = rows
         self._health = OrmTables().table("engine_health")
+        self._projects = OrmTables().table("project")
+        self._events = events if events is not None else LedgerRepository.default_event_appender()
+        self._drafts = drafts if drafts is not None else EngineHealthChangedDraftBuilder()
 
     async def get(self, project_id: UUID, engine_id: str) -> EngineHealthRecord | None:
         health = self._health
@@ -95,11 +114,40 @@ class PostgresEngineHealthRepository(PostgresEngineHealthRepositoryInterface):
             index_elements=[health.c["project_id"], health.c["engine_id"]],
             set_={name: insert.excluded[name] for name in self._UPSERTED},
         ).returning(*health.c)
+        previous = (
+            select(health)
+            .where(
+                health.c["project_id"] == record.project_id,
+                health.c["engine_id"] == engine_id.value,
+            )
+            .with_for_update()
+        )
+        # One transaction: the row as it was (locked), the write, and -- when a tracked field
+        # moved -- the ledger event saying so (vibey#641). Neither lands without the other.
         async with self._orm.transaction() as conn:
+            was = (await conn.execute(previous)).mappings().first()
             row = (await conn.execute(statement)).mappings().first()
-        if row is None:
-            raise LookupError(f"upsert: no row returned for engine_health {record.engine_id}")
-        return self._rows.to_record(dict(row))
+            if row is None:
+                raise LookupError(f"upsert: no row returned for engine_health {record.engine_id}")
+            after = self._rows.to_record(dict(row))
+            before = None if was is None else self._rows.to_record(dict(was))
+            if self._drafts.changed(before, after):
+                projects = self._projects
+                project = select(
+                    projects.c["cycle"], projects.c["phase"], func.now().label("now")
+                ).where(projects.c["id"] == record.project_id)
+                filed = (await conn.execute(project)).mappings().one()
+                await self._events.append(
+                    conn,
+                    self._drafts.build(
+                        before=before,
+                        after=after,
+                        cycle=filed["cycle"],
+                        phase=PhaseSupport.PHASE_PARSER.parse(str(filed["phase"])),
+                        produced_at=filed["now"],
+                    ),
+                )
+        return after
 
     async def list_for_project(self, project_id: UUID) -> tuple[EngineHealthRecord, ...]:
         health = self._health

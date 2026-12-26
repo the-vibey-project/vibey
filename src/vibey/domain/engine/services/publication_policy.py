@@ -241,6 +241,8 @@ summary with its assumptions beside it."""
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,
             EventKind.ENGINE_DISPATCH_MEASURED,
+            # A health transition names the operator's engines, versions and capacity.
+            EventKind.ENGINE_HEALTH_CHANGED,
             # A selection names the operator's engines, their weights and their health.
             EventKind.ENGINE_SELECTED,
             # Who answered a gate, from which account, and what they answered: the answer

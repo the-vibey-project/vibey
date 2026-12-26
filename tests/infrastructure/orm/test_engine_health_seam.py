@@ -50,13 +50,17 @@ async def test_reads_go_through_the_seam() -> None:
 
 async def test_upsert_is_one_insert_on_conflict_update() -> None:
     row = _row()
-    orm = FakeOrm(FakeResult([row]), FakeResult([row]))
+    orm = FakeOrm(FakeResult([row]), FakeResult([row]), FakeResult([row]))
     repo = PostgresEngineHealthRepository(orm)
     record = await repo.get(uuid4(), "claudeloop")
     assert record is not None
 
     assert await repo.upsert(record) == record
 
-    sql = str(orm.connection.statements[1].compile(dialect=postgresql.dialect()))  # type: ignore[attr-defined]
+    # The row is read locked, then written; nothing tracked moved, so no third statement.
+    assert len(orm.connection.statements) == 3
+    locked = str(orm.connection.statements[1].compile(dialect=postgresql.dialect()))  # type: ignore[attr-defined]
+    assert locked.endswith("FOR UPDATE")
+    sql = str(orm.connection.statements[2].compile(dialect=postgresql.dialect()))  # type: ignore[attr-defined]
     assert "ON CONFLICT (project_id, engine_id) DO UPDATE SET installed = excluded.installed" in sql
     assert "selected_count = excluded.selected_count RETURNING" in sql
