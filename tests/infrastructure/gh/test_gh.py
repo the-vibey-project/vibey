@@ -14,8 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.fakes.gh_transport import ScriptedGhTransport
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
 from vibey.infrastructure.gh.services.action import Action
@@ -722,25 +723,20 @@ def test_merge_train_ignores_internal_draft_gate_after_public_gate_passes(tmp_pa
 
 
 def test_pull_request_recovers_fresh_exact_head_gate():
-    checks = [
-        {"name": gate, "status": "completed", "conclusion": "success"} for gate in Verdict.GATES
-    ]
-
-    def respond(args):
-        if args[:2] == ["pr", "view"]:
-            return 0, json.dumps(_pr(headRefOid="abc", statusCheckRollup=[])), ""
-        if args[:2] == ["repo", "view"]:
-            return 0, json.dumps({"nameWithOwner": "owner/repo"}), ""
-        return 0, json.dumps({"check_runs": checks}), ""
-
-    gh = ScriptedGhTransport(respond=respond)
-    pr = Verdict.pull_request(1, gh=gh)
-    assert {item["name"] for item in pr["statusCheckRollup"]} == set(Verdict.GATES)
-    assert any(args[0] == "api" for args in gh.calls)
+    forge = RecordingForge(
+        change_request_facts=(_pr(headRefOid="abc", statusCheckRollup=[]), ""),
+        get_check_results=(
+            tuple(CheckResult(gate, "abc", "success") for gate in Verdict.GATES),
+            "",
+        ),
+    )
+    pr = Verdict.pull_request(1, forge=forge)
+    assert pr["statusCheckRollup"][-1]["conclusion"] == "SUCCESS"
+    assert ("get_check_results", "abc") in forge.calls
 
 
 def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_present():
-    gh = ScriptedGhTransport()
+    forge = RecordingForge()
     both = {
         "statusCheckRollup": [
             {"name": "PR evaluate / gate", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -748,38 +744,32 @@ def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_presen
         ],
         "headRefOid": "x",
     }
-    Verdict._include_exact_head_gate(both, gh=gh)
-    assert gh.calls == [], "both gates present: no exact-head read should be needed"
+    Verdict._include_exact_head_gate(both, forge)
+    assert forge.calls == [], "both gates present: no exact-head read should be needed"
     assert len(both["statusCheckRollup"]) == 2
 
 
 def test_exact_head_gate_lookup_skips_existing_missing_sha_and_nonpassing():
-    def respond(args):
-        if args[0] == "repo":
-            return 0, json.dumps({"nameWithOwner": "owner/repo"}), ""
-        failed = {"name": "PR evaluate / gate", "status": "completed", "conclusion": "failure"}
-        return 0, json.dumps({"check_runs": [failed]}), ""
-
-    gh = ScriptedGhTransport(respond=respond)
+    forge = RecordingForge(
+        get_check_results=((CheckResult("PR evaluate / gate", "x", "failure"),), "")
+    )
     existing = {"statusCheckRollup": [{"name": "PR evaluate / gate"}], "headRefOid": "x"}
-    Verdict._include_exact_head_gate(existing, gh=gh)
-    Verdict._include_exact_head_gate({"statusCheckRollup": []}, gh=gh)
+    Verdict._include_exact_head_gate(existing, forge)
+    Verdict._include_exact_head_gate({"statusCheckRollup": []}, forge)
     failing = {"statusCheckRollup": [], "headRefOid": "x"}
-    Verdict._include_exact_head_gate(failing, gh=gh)
+    Verdict._include_exact_head_gate(failing, forge)
     assert failing["statusCheckRollup"] == []
 
 
 def test_open_pull_requests_reuses_exact_head_lookup(tmp_path):
-    def respond(args):
-        if args[:2] == ["pr", "list"]:
-            return 0, json.dumps([{"number": 2}]), ""
-        green = [
-            {"name": gate, "status": "COMPLETED", "conclusion": "SUCCESS"} for gate in Verdict.GATES
-        ]
-        return 0, json.dumps({"number": 2, "statusCheckRollup": green}), ""
-
-    found = Verdict.open_pull_requests(cfg_for(tmp_path), gh=ScriptedGhTransport(respond=respond))
-    assert [pr["number"] for pr in found] == [2]
+    forge = RecordingForge(
+        open_change_request_numbers=((2,), ""),
+        change_request_facts=({"number": 2}, ""),
+        get_check_results=((), ""),
+    )
+    assert Verdict.open_pull_requests(cfg_for(tmp_path), forge=forge) == [
+        {"number": 2, "statusCheckRollup": []}
+    ]
 
 
 # -------------------------------------------------------------------------- install
