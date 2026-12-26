@@ -4,6 +4,9 @@ test passes its own through typer's context object (`obj=`)."""
 
 from __future__ import annotations
 
+import shutil
+import subprocess  # nosec B404 - the default process run for `speak`'s fixed argv
+import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +16,7 @@ import typer
 from vibey.application.claudeloop.services.doctor_check import DoctorCheck
 from vibey.application.claudeloop.services.resume_session import ResumeSession
 from vibey.application.claudeloop.services.run_plan import RunPlan
+from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
 from vibey.cli.claudeloop.services.interfaces.claudeloop_composition_interface import (
     ClaudeloopCompositionInterface,
@@ -38,6 +42,18 @@ class ClaudeloopComposition(ClaudeloopCompositionInterface):
     resume_explicit: Callable[..., Awaitable[Any]] = ResumeSession.resume_explicit
     build_doctor_environment: Callable[[], Any] = RunnerContext.build_doctor_environment
     run_doctor: Callable[..., list[Any]] = DoctorCheck.run_doctor
+    list_savepoints: Callable[..., list[dict[str, Any]]] = BootstrapOps.list_savepoints
+    unwind_savepoint: Callable[..., dict[str, Any]] = BootstrapOps.unwind_savepoint
+    watch_bus: Callable[..., None] = BootstrapOps.watch_bus
+    dump_transcript: Callable[..., None] = StreamUiSupport.dump_transcript
+    #: None asks `Watch.sys_stdout_isatty`, which cannot be named here: watch imports this.
+    stdout_isatty: Callable[[], bool] | None = None
+    get_resource_store: Callable[..., Any] = BootstrapOps.get_resource_store
+    research_status: Callable[..., list[dict[str, Any]]] = BootstrapOps.research_status
+    copy_response: Callable[..., str] = BootstrapOps.copy_response
+    locator: Callable[[str], str | None] = shutil.which
+    run_process: Callable[..., Any] = subprocess.run
+    platform: Callable[[], str] = lambda: sys.platform
 
     @classmethod
     def current(cls, ctx: typer.Context) -> ClaudeloopCompositionInterface:
