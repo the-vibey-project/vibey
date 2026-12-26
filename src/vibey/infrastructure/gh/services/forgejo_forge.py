@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -32,6 +33,9 @@ from vibey.infrastructure.gh.services.interfaces.forge_transport_interface impor
     ForgeTransportInterface,
     WorkingDirectory,
 )
+from vibey.infrastructure.gh.services.interfaces.forgejo_branch_rules_interface import (
+    ForgejoBranchRulesInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.forgejo_forge_interface import (
     ForgejoForgeInterface,
 )
@@ -50,6 +54,7 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
     host: str = "forgejo.local"
     sleep: Callable[[float], None] = field(default=time.sleep, repr=False, compare=False)
     wip_prefixes: tuple[str, ...] = ("WIP:", "[WIP]")
+    rules: ForgejoBranchRulesInterface = field(default_factory=ForgejoBranchRules)
 
     def for_repository(self, repository: str) -> ForgejoForge:
         return replace(self, repository=repository)
@@ -704,7 +709,7 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
             return None, problem
         if not isinstance(value, dict):
             return None, "Forgejo answered a branch protection that is not an object"
-        return ForgejoBranchRules().document(value, name, branch), ""
+        return self.rules.document(value, name, branch), ""
 
     def branch_access(self, branch: str) -> tuple[BranchAccess | None, str]:
         path = f"repos/{self._repository()}/branches/{quote(branch, safe='')}"
@@ -732,16 +737,22 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
         return None, NotSupported(ForgeKind.FORGEJO, "token_scopes", reason).problem
 
     def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
-        rules = ForgejoBranchRules()
-        payload, problem = rules.protection(document)
+        payload, problem = self.rules.protection(document)
         if payload is None:
             return False, problem
         path = f"repos/{self._repository()}/branch_protections"
-        return self._sent(path, "POST", {**payload, "rule_name": rules.branch(document)})
+        self._declare_waivers(document)
+        return self._sent(path, "POST", {**payload, "rule_name": self.rules.branch(document)})
 
     def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
-        payload, problem = ForgejoBranchRules().protection(document)
+        payload, problem = self.rules.protection(document)
         if payload is None:
             return False, problem
         path = f"repos/{self._repository()}/branch_protections/{quote(rules_id, safe='')}"
+        self._declare_waivers(document)
         return self._sent(path, "PATCH", payload)
+
+    def _declare_waivers(self, document: dict[str, Any]) -> None:
+        """Every waived rule, on stderr before the write, in every run's log."""
+        for line in self.rules.waivers(document):
+            print(line, file=sys.stderr)

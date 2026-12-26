@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
@@ -231,12 +232,12 @@ def test_an_earlier_obstacle_keeps_its_own_reason(tmp_path):
     assert verdict.reason == "draft"
 
 
-def test_a_promotion_is_not_held_for_paths_already_merged_under_review(tmp_path, monkeypatch):
-    monkeypatch.setattr(Versioning, "owed_at", lambda cfg, base, head: (None, ""))
+def test_a_promotion_is_not_held_for_paths_already_merged_under_review(tmp_path):
+    settled = StandIn.over(Versioning, owed_at=lambda cfg, base, head: (None, ""))
     promotion = ready_pr(baseRefName="main", headRefName="develop", **listed("tests/live/a.py"))
-    assert Verdict.judge(promotion, cfg_for(tmp_path)).ready
+    assert Verdict.judge(promotion, cfg_for(tmp_path), versioning=settled).ready
     hotfix = ready_pr(baseRefName="main", headRefName="fix/x", **listed("tests/live/a.py"))
-    assert not Verdict.judge(hotfix, cfg_for(tmp_path)).ready
+    assert not Verdict.judge(hotfix, cfg_for(tmp_path), versioning=settled).ready
 
 
 def test_nothing_changes_for_a_repository_that_protects_nothing(tmp_path):

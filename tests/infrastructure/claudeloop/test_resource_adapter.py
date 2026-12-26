@@ -209,15 +209,10 @@ class TestResourcePortAdapter:
         assert "WebSearch" in payload["allowed_tools"]
 
     def test_mutate_github_issue_add(self, tmp_path: Path) -> None:
-        from unittest.mock import patch
-
         from vibey.infrastructure.claudeloop.services.imported_issue import ImportedIssue
 
         store = _make_store(tmp_path)
-        adapter = ResourcePortAdapter(store)
-
-        # Mock the import_github_issue function
-        mock_issue = ImportedIssue(
+        issue = ImportedIssue(
             owner="test-owner",
             repo="test-repo",
             number=42,
@@ -225,21 +220,23 @@ class TestResourcePortAdapter:
             body="Issue body",
             url="https://github.com/test-owner/test-repo/issues/42",
         )
+        asked: list[str] = []
 
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue.import_github_issue",
-                return_value=mock_issue,
-            ),
-            patch(
-                "vibey.infrastructure.claudeloop.services.imported_issue.ImportedIssue.materialize_issue_attachment",
-                return_value=tmp_path / "issue-42.md",
-            ),
-        ):
-            result = adapter.apply_mutate(
-                action="add", kind="github-issue", value="test-owner/test-repo#42"
-            )
+        def import_issue(value: str) -> ImportedIssue:
+            asked.append(value)
+            return issue
 
+        adapter = ResourcePortAdapter(
+            store,
+            import_issue=import_issue,
+            materialize_issue=lambda _issue, directory: tmp_path / "issue-42.md",
+        )
+
+        result = adapter.apply_mutate(
+            action="add", kind="github-issue", value="test-owner/test-repo#42"
+        )
+
+        assert asked == ["test-owner/test-repo#42"]
         assert "attachment" in result
         assert "prompt_fragment" in result
         assert adapter._dirty is True

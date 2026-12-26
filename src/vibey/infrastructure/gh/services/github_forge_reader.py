@@ -52,6 +52,7 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
         self._transport = transport
         self._per_page = per_page
         self._change_requests: dict[str | None, ForgeRead] = {}
+        self._issue_reads: dict[str | None, ForgeRead] = {}
 
     def read(self, forge_class: str, since: str | None) -> ForgeRead:
         spec = ForgeClass.named(forge_class)
@@ -65,6 +66,14 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._for_heads(spec, since, "check_runs")
         if spec.name == "commit-status":
             return self._for_heads(spec, since, None)
+        if spec.name == "issue":
+            return self._issues(spec, since)
+        if spec.name == "timeline-event":
+            return self._timelines(spec, since)
+        return self._walk(spec, since)
+
+    def _walk(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """One plain listing, filtered by GitHub's `since` where the class allows it."""
         path = spec.endpoint.format(repository=self.repository, per_page=self._per_page)
         if spec.since and since is not None:
             path += f"&since={since}"
@@ -142,6 +151,61 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
                 return ForgeRead(spec.name, spec.native_class, problem=problem)
             items.extend(found)
         return self._observed(spec, items, pulls.high_water)
+
+    def _issues(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """The issue walk, once per moment: the issue class and every timeline share it."""
+        if since not in self._issue_reads:
+            self._issue_reads[since] = self._walk(spec, since)
+        return self._issue_reads[since]
+
+    def _timelines(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """Every timeline event of every issue walked since `since`, one call per issue.
+
+        GitHub's issue listing holds pull requests too, so this covers change-request
+        timelines as well. An event that does not update its issue is caught by the next
+        full capture, not by a resume.
+        """
+        issues = self._issues(ForgeClass.named("issue"), since)
+        if issues.problem:
+            return ForgeRead(
+                spec.name,
+                spec.native_class,
+                problem=(
+                    f"the issues these timelines belong to could not be listed: {issues.problem}"
+                ),
+            )
+        observations: list[Observation] = []
+        for native_id, issue in issues.observations:
+            number = issue.get("number")
+            if not isinstance(number, int) or isinstance(number, bool):
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem=f"issue {native_id} has no number to list its timeline by",
+                )
+            events, problem = self._listing(
+                spec.endpoint.format(
+                    repository=self.repository, number=number, per_page=self._per_page
+                )
+            )
+            if problem:
+                return ForgeRead(spec.name, spec.native_class, problem=problem)
+            for event in events:
+                payload = self._redacted(event, spec.redact)
+                observations.append((self._timeline_id(number, payload), payload))
+        return ForgeRead(spec.name, spec.native_class, tuple(observations), issues.high_water)
+
+    @staticmethod
+    def _timeline_id(number: int, event: Mapping[str, Any]) -> str:
+        """A timeline event's identity: its issue's number, its kind, then the forge's id for
+        it, its commit sha, or, for the kinds GitHub gives neither, the digest of its content
+        (taken after redaction, so no identity derives from an address)."""
+        kind = event.get("event")
+        for key in ("id", "sha"):
+            value = event.get(key)
+            if isinstance(value, (int, str)) and not isinstance(value, bool) and value != "":
+                return f"{number}/{kind}/{value}"
+        return f"{number}/{kind}/{ForgeSnapshot.digest(event)}"
 
     def _object(self, path: str) -> tuple[dict[str, Any], str]:
         """One JSON object the forge serves whole, or why it could not be read."""
