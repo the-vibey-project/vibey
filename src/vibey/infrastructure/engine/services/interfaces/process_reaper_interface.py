@@ -8,8 +8,11 @@ they never consume.
 
 from __future__ import annotations
 
-import asyncio
 from typing import Protocol, runtime_checkable
+
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
 
 
 @runtime_checkable
@@ -26,7 +29,7 @@ class ProcessReaperInterface(Protocol):
         """The longest `kill_and_reap` waits for the killed process to be reaped."""
         ...
 
-    async def kill_and_reap(self, process: asyncio.subprocess.Process) -> bool:
+    async def kill_and_reap(self, process: SpawnedProcessInterface) -> bool:
         """SIGKILL the group `process` leads, then wait at most `grace_seconds` for it.
 
         True when the process was reaped in time. False when the wait gave up, which is
