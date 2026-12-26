@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import cast
 from uuid import uuid4
 
@@ -26,6 +26,7 @@ from tests.contracts.conftest import RealSurface, surface_backends
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.recording_opener import RecordingOpener
 from tests.fakes.smtp import InMemorySmtpServer
+from tests.fakes.surface_lanes import InProcessSurfaceLane
 from vibey.application.engine.services.interfaces.blob_port_interface import BlobPortInterface
 from vibey.application.engine.services.interfaces.bus_port_interface import BusPortInterface
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
@@ -46,6 +47,7 @@ from vibey.application.engine.services.interfaces.secrets_port_interface import 
 )
 from vibey.application.engine.services.interfaces.siem_port_interface import SiemPortInterface
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.services.book_stack_docs_adapter import BookStackDocsAdapter
@@ -64,6 +66,9 @@ from vibey.infrastructure.engine.services.jira_tracker_adapter import JiraTracke
 from vibey.infrastructure.engine.services.kannel_sms_adapter import KannelSmsAdapter
 from vibey.infrastructure.engine.services.matrix_messaging_adapter import MatrixMessagingAdapter
 from vibey.infrastructure.engine.services.plane_tracker_adapter import PlaneTrackerAdapter
+from vibey.infrastructure.engine.services.queued_email import QueuedEmail
+from vibey.infrastructure.engine.services.queued_messaging import QueuedMessaging
+from vibey.infrastructure.engine.services.queued_sms import QueuedSms
 from vibey.infrastructure.engine.services.wazuh_siem_adapter import WazuhSiemAdapter
 
 
@@ -187,6 +192,19 @@ _SIEM: dict[str, Callable[[], tuple[SiemPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_siem,
     "wazuh": _wazuh_siem,
 }
+
+
+async def _tracker(name: str, open_lane: OpenLane) -> IssueTrackerPortInterface:
+    if name == _LANE:
+        lane = await open_lane(SurfaceName.TRACKER, InMemoryTracker())
+        return cast(IssueTrackerPortInterface, lane.port)
+    return _TRACKER[name]()
+
+
+async def _nothing_to_wait_for() -> None:
+    """A direct adapter's effect has landed when its call returns."""
+
+
 _EMAIL: dict[str, Callable[[], tuple[EmailPortInterface, Callable[[], int]]]] = {
     "in-memory": _in_memory_email,
     "smtp": _smtp_email,
@@ -215,54 +233,117 @@ async def test_sms_send_accepts_an_idempotency_key(name: str) -> None:
     assert sent() == 2  # accepted, not deduplicated: the guard owns that
 
 
+# The keyed contracts also run through a lane. Email and SMS do not: a lane deduplicates their
+# key on purpose (ADR-0047 section 8), so "accepted twice" is an adapter's contract only.
+_LANE = "lane"
+OpenLane = Callable[[SurfaceName, object], Awaitable[InProcessSurfaceLane]]
+
+
+@pytest.fixture
+async def open_lane() -> AsyncIterator[OpenLane]:
+    entered: list[InProcessSurfaceLane] = []
+
+    async def enter(surface: SurfaceName, backend: object) -> InProcessSurfaceLane:
+        lane = await InProcessSurfaceLane(surface, backend).__aenter__()
+        entered.append(lane)
+        return lane
+
+    yield enter
+    for lane in entered:
+        await lane.__aexit__(None, None, None)
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_TRACKER))
-async def test_tracker_create_with_the_same_key_returns_one_ticket(name: str) -> None:
-    port = _TRACKER[name]()
+@pytest.mark.parametrize("name", [*sorted(_TRACKER), _LANE])
+async def test_tracker_create_with_the_same_key_returns_one_ticket(
+    name: str, open_lane: OpenLane
+) -> None:
+    port = await _tracker(name, open_lane)
     first = await port.create_ticket("t", "d", idempotency_key="k")
     assert await port.create_ticket("t", "d", idempotency_key="k") == first
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_TRACKER))
-async def test_tracker_reports_a_status_for_the_ticket_it_created(name: str) -> None:
-    port = _TRACKER[name]()
+@pytest.mark.parametrize("name", [*sorted(_TRACKER), _LANE])
+async def test_tracker_reports_a_status_for_the_ticket_it_created(
+    name: str, open_lane: OpenLane
+) -> None:
+    port = await _tracker(name, open_lane)
     assert isinstance(port, IssueTrackerPortInterface)
     ticket = await port.create_ticket("t", "d")
     assert ticket and await port.get_ticket_status(ticket)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_TRACKER))
-async def test_tracker_status_of_an_unknown_ticket_is_a_key_error(name: str) -> None:
+@pytest.mark.parametrize("name", [*sorted(_TRACKER), _LANE])
+async def test_tracker_status_of_an_unknown_ticket_is_a_key_error(
+    name: str, open_lane: OpenLane
+) -> None:
+    port = await _tracker(name, open_lane)
     with pytest.raises(KeyError):
-        await _TRACKER[name]().get_ticket_status("missing")
+        await port.get_ticket_status("missing")
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_DOCS))
-async def test_docs_create_accepts_an_idempotency_key(name: str) -> None:
-    port, content = _DOCS[name]()
+@pytest.mark.parametrize("name", [*sorted(_DOCS), _LANE])
+async def test_docs_create_accepts_an_idempotency_key(name: str, open_lane: OpenLane) -> None:
+    if name == _LANE:
+        backend = InMemoryDocs()
+        lane = await open_lane(SurfaceName.DOCS, backend)
+        port = cast(DocsPortInterface, lane.port)
+
+        def content(page_id: str) -> str:
+            return backend.pages[page_id]["content"]
+
+        settled = lane.settled
+    else:
+        port, content = _DOCS[name]()
+        settled = _nothing_to_wait_for
     page_id = await port.create_page("t", "first", idempotency_key="k")
     await port.update_page(page_id, "second")
+    await settled()
     assert page_id and content(page_id) == "second"
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_MESSAGING))
-async def test_messaging_same_key_is_delivered_once(name: str) -> None:
-    port, delivered = _MESSAGING[name]()
+@pytest.mark.parametrize("name", [*sorted(_MESSAGING), _LANE])
+async def test_messaging_same_key_is_delivered_once(name: str, open_lane: OpenLane) -> None:
+    if name == _LANE:
+        backend = InMemoryMessaging()
+        lane = await open_lane(SurfaceName.MESSAGING, backend)
+        port = cast(MessagingPortInterface, lane.port)
+
+        def delivered() -> int:
+            return len(backend.sent)
+
+        settled = lane.settled
+    else:
+        port, delivered = _MESSAGING[name]()
+        settled = _nothing_to_wait_for
     await port.send_message("!room:test", "hello", idempotency_key="k")
     await port.send_message("!room:test", "hello", idempotency_key="k")
+    await settled()
     assert delivered() == 1
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", sorted(_SIEM))
-async def test_siem_same_key_is_one_document(name: str) -> None:
-    port, documents = _SIEM[name]()
+@pytest.mark.parametrize("name", [*sorted(_SIEM), _LANE])
+async def test_siem_same_key_is_one_document(name: str, open_lane: OpenLane) -> None:
+    if name == _LANE:
+        backend = InMemorySiem()
+        lane = await open_lane(SurfaceName.SIEM, backend)
+        port = cast(SiemPortInterface, lane.port)
+
+        def documents() -> int:
+            return len(backend.documents)
+
+        settled = lane.settled
+    else:
+        port, documents = _SIEM[name]()
+        settled = _nothing_to_wait_for
     await port.send_event("vibey-audit", {"n": 1}, idempotency_key="k")
     await port.send_event("vibey-audit", {"n": 2}, idempotency_key="k")
+    await settled()
     assert documents() == 1
 
 
@@ -280,53 +361,80 @@ async def test_cache_ttl_expires_by_the_injected_clock(name: str) -> None:
 # Every port has one contract over its in-memory surface -- what an unconfigured vibey runs --
 # and, opted in with VIBEY_TEST_*, its real adapter. Only what a port documents is asserted,
 # through the port's own methods.
+# Each also runs through its surface's lane, in process (`lane`): queued transport is one more
+# adapter per port, so it owes the same contract (ADR-0047 section 2).
 
 
-def _surface(table: str, memory: Callable[[], object]) -> Callable[..., object]:
-    @pytest.fixture(params=surface_backends())
-    def port(request: pytest.FixtureRequest) -> object:
+def _surface(surface: SurfaceName, memory: Callable[[], object]) -> Callable[..., object]:
+    @pytest.fixture(params=[*surface_backends(), _LANE])
+    async def port(request: pytest.FixtureRequest) -> AsyncIterator[object]:
         if request.param == "memory":
-            return memory()
-        return RealSurface(os.environ).build(table)
+            yield memory()
+        elif request.param == _LANE:
+            async with InProcessSurfaceLane(surface, memory()) as lane:
+                yield lane.port
+                await lane.settled()
+        else:
+            yield RealSurface(os.environ).build(surface.config_table)
 
     return port
 
 
-blob = _surface("blob", InMemoryBlob)
-bus = _surface("bus", InMemoryBus)
-config_store = _surface("config_store", InMemoryConfigStore)
-docs = _surface("docs", InMemoryDocs)
-email = _surface("email", InMemoryEmail)
-files = _surface("files", InMemoryFiles)
-messaging = _surface("messaging", InMemoryMessaging)
-secrets = _surface("secrets", InMemorySecrets)
-siem = _surface("siem", InMemorySiem)
-sms = _surface("sms", InMemorySms)
-tracker = _surface("tracker", InMemoryTracker)
+blob = _surface(SurfaceName.BLOB, InMemoryBlob)
 
 
 @pytest.fixture(params=surface_backends())
-def expiring_cache(
-    request: pytest.FixtureRequest,
-) -> tuple[CachePortInterface, Callable[[str], Awaitable[None]]]:
-    """A cache and a way to wait for a one-second entry of `key` to be gone."""
+def bus(request: pytest.FixtureRequest) -> object:
+    """The bus has no lane: it is what the lanes are built on (ADR-0047 section 11)."""
     if request.param == "memory":
-        now = [0.0]
-        clocked = InMemoryCache(clock=lambda: now[0])
+        return InMemoryBus()
+    return RealSurface(os.environ).build("bus")
 
-        async def advance(key: str) -> None:
-            now[0] += 1.0
 
-        return clocked, advance
-    real = cast(CachePortInterface, RealSurface(os.environ).build("cache"))
+config_store = _surface(SurfaceName.CONFIGURATION, InMemoryConfigStore)
+docs = _surface(SurfaceName.DOCS, InMemoryDocs)
+email = _surface(SurfaceName.EMAIL, InMemoryEmail)
+files = _surface(SurfaceName.FILES, InMemoryFiles)
+messaging = _surface(SurfaceName.MESSAGING, InMemoryMessaging)
+secrets = _surface(SurfaceName.SECRETS, InMemorySecrets)
+siem = _surface(SurfaceName.SIEM, InMemorySiem)
+sms = _surface(SurfaceName.SMS, InMemorySms)
+tracker = _surface(SurfaceName.TRACKER, InMemoryTracker)
 
-    async def wait(key: str) -> None:
-        for _ in range(50):
-            if await real.get(key) is None:
-                return
-            await asyncio.sleep(0.1)
 
-    return real, wait
+@pytest.fixture(params=[*surface_backends(), _LANE])
+async def expiring_cache(
+    request: pytest.FixtureRequest,
+) -> AsyncIterator[tuple[CachePortInterface, Callable[[str], Awaitable[None]]]]:
+    """A cache and a way to wait for a one-second entry of `key` to be gone."""
+    if request.param == "real":
+        real = cast(CachePortInterface, RealSurface(os.environ).build("cache"))
+
+        async def wait(key: str) -> None:
+            for _ in range(50):
+                if await real.get(key) is None:
+                    return
+                await asyncio.sleep(0.1)
+
+        yield real, wait
+        return
+    now = [0.0]
+    clocked = InMemoryCache(clock=lambda: now[0])
+
+    async def advance(key: str) -> None:
+        now[0] += 1.0
+
+    if request.param == "memory":
+        yield clocked, advance
+        return
+    async with InProcessSurfaceLane(SurfaceName.CACHE, clocked) as lane:
+        port = cast(CachePortInterface, lane.port)
+
+        async def advance_after_the_writes(key: str) -> None:
+            await lane.settled()
+            await advance(key)
+
+        yield port, advance_after_the_writes
 
 
 def _name() -> str:
@@ -423,21 +531,21 @@ async def test_docs_updates_a_page_it_created(docs: DocsPortInterface) -> None:
 
 async def test_email_is_accepted(email: EmailPortInterface) -> None:
     to = "ops@example.org"
-    if not isinstance(email, InMemoryEmail):
+    if not isinstance(email, InMemoryEmail | QueuedEmail):
         (to,) = RealSurface(os.environ).require("email", "to")
     assert await email.send_email(to, "vibey contract", "body") is None
 
 
 async def test_sms_is_accepted(sms: SmsPortInterface) -> None:
     to = "+15550100"
-    if not isinstance(sms, InMemorySms):
+    if not isinstance(sms, InMemorySms | QueuedSms):
         (to,) = RealSurface(os.environ).require("sms", "to")
     assert await sms.send_sms(to, "vibey contract") is None
 
 
 async def test_message_is_accepted(messaging: MessagingPortInterface) -> None:
     room = "!room:test"
-    if not isinstance(messaging, InMemoryMessaging):
+    if not isinstance(messaging, InMemoryMessaging | QueuedMessaging):
         (room,) = RealSurface(os.environ).require("messaging", "room_id")
     assert await messaging.send_message(room, "vibey contract") is None
 

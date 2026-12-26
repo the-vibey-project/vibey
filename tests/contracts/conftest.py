@@ -2,7 +2,9 @@
 """Shared fixtures for contract tests.
 
 A contract runs each case on the in-memory fake in the default tier and on
-PostgreSQL in the integration tier: parametrize a fixture over `backends()`.
+PostgreSQL in the integration tier: parametrize a fixture over `backends()`. A
+surface contract also runs on `lane`, the queued transport in process, which needs
+no service either.
 """
 
 import getpass
@@ -29,6 +31,7 @@ from vibey.infrastructure.engine.services.rabbit_mq_bus_adapter import RabbitMqB
 
 MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 _HERE = Path(__file__).resolve().parent
+_NEEDS_NO_SERVICE = frozenset({"memory", "lane"})
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -38,7 +41,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if not item.path.resolve().is_relative_to(_HERE):
             continue
         spec = getattr(item, "callspec", None)
-        if spec is None or "memory" not in spec.params.values():
+        if spec is None or _NEEDS_NO_SERVICE.isdisjoint(spec.params.values()):
             item.add_marker(pytest.mark.integration)
 
 
