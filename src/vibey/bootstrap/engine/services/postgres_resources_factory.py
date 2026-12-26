@@ -168,7 +168,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     engine_health_repo=PostgresEngineHealthRepository(pool),
                     rotation_cursors=PostgresRotationCursorRepository(pool),
                     handoffs=PostgresHandoffRepository(orm),
-                    integration_lock=PostgresAdvisoryLock(pool),
+                    integration_lock=PostgresAdvisoryLock(orm),
                     wakeup=JobWakeupOpener(endpoints.app_url),
                     gate_notice_store=PostgresGateNoticeStore(pool),
                     job_failures=PostgresJobFailureHistory(pool),
