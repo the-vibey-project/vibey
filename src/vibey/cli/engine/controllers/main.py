@@ -95,6 +95,7 @@ from vibey.cli.engine.services.sigterm_latch import SigtermLatch
 from vibey.cli.engine.services.state_command import StateCommand
 from vibey.cli.engine.services.status_presenter import StatusPresenter
 from vibey.cli.engine.services.supervisor_command import SupervisorCommand
+from vibey.cli.engine.services.surface_support import SurfaceSupport
 from vibey.cli.engine.services.text_doctor_output import TextDoctorOutput
 from vibey.cli.engine.services.ultra_command import UltraCommand
 from vibey.cli.engine.services.up_command import UpCommand
@@ -220,6 +221,8 @@ class Main(MainInterface):
     ledger_app.command("site")(LedgerPublicationSupport.ledger_site)
 
     app.add_typer(QueueSupport.queue_app, name="queue")
+
+    app.add_typer(SurfaceSupport.surface_app, name="surface")
 
     app.add_typer(BudgetSupport.budget_app, name="budget")
 

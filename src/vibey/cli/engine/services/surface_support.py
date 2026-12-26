@@ -1,0 +1,71 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from __future__ import annotations
+
+import asyncio
+import functools
+from typing import TYPE_CHECKING, Annotated
+
+import typer
+
+from vibey.cli.engine.services.errors import Errors
+from vibey.cli.engine.services.interfaces.surface_support_interface import SurfaceSupportInterface
+
+if TYPE_CHECKING:
+    from vibey.cli.engine.services.surface_dead_letters_command import SurfaceDeadLettersCommand
+
+
+class SurfaceSupport(SurfaceSupportInterface):
+    """`vibey surface`: look after the sovereign surfaces' lanes (ADR-0047 §9).
+
+    `dead-letters` lists the operations a lane gave up on. It reads the database, not a lane,
+    so it works while a lane is down. The human reading comes first; `--json` is the same
+    result for a program (doctrine 7).
+    """
+
+    @classmethod
+    @functools.cache
+    def dead_letters_instance(cls) -> SurfaceDeadLettersCommand:
+        from vibey.cli.engine.services.surface_dead_letters_command import (
+            SurfaceDeadLettersCommand,
+        )
+
+        return SurfaceDeadLettersCommand()
+
+    surface_app = typer.Typer(name="surface", invoke_without_command=True)
+
+    @staticmethod
+    @surface_app.callback(invoke_without_command=True)
+    def surface(ctx: typer.Context) -> None:
+        """Look after the sovereign surfaces' lanes."""
+        # Module-level functions from here down because typer builds a command from a
+        # plain function's signature. They hold no logic; the command class does.
+        if ctx.invoked_subcommand is None:
+            typer.echo(ctx.get_help())
+            raise typer.Exit()
+
+    @staticmethod
+    @surface_app.command("dead-letters")
+    def surface_dead_letters(
+        surface: Annotated[
+            str | None, typer.Option("--surface", help="Only this surface's operations.")
+        ] = None,
+        include_answered: Annotated[
+            bool, typer.Option("--all", help="Include the ones a person has already answered.")
+        ] = False,
+        limit: Annotated[
+            int, typer.Option("--limit", "-n", min=1, max=1000, help="At most this many.")
+        ] = 100,
+        as_json: Annotated[
+            bool, typer.Option("--json", help="Print JSON: every column of every row.")
+        ] = False,
+    ) -> None:
+        """List the operations a surface lane gave up on, newest first."""
+        with Errors.guard():
+            asyncio.run(
+                SurfaceSupport.dead_letters_instance().run(
+                    surface=surface,
+                    include_answered=include_answered,
+                    limit=limit,
+                    as_json=as_json,
+                )
+            )
