@@ -7,7 +7,7 @@ metadata:
   labels: {{- include "vibey.labels" . | nindent 4 }}
   annotations:
     # Keep the CRD when the release goes: custom resources outlive the
-    # operator that reconciles them, and deleting the definition deletes
+    # operator that reconciles them, and removing the definition takes
     # every VibeyProject with it. A project mid-BUILD is not something a
     # `helm uninstall` should be able to erase by accident.
     "helm.sh/resource-policy": keep
@@ -83,8 +83,8 @@ spec:
                   properties:
                     mode:
                       type: string
-                      enum: [off, shadow, inject]
-                      default: off
+                      enum: ["off", shadow, inject]
+                      default: "off"
                     budget:
                       type: integer
                       minimum: 1000
@@ -92,10 +92,12 @@ spec:
                       default: 6000
                     timeout_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     kill_grace_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                 gates:
                   type: object
                   description: >-
@@ -106,10 +108,12 @@ spec:
                   properties:
                     timeout_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     kill_grace_seconds:
                       type: number
-                      exclusiveMinimum: 0
+                      minimum: 0
+                      exclusiveMinimum: true
                     isolate_python_env:
                       type: boolean
                     env_allow:
