@@ -3,11 +3,10 @@
 
 Every strategy here draws values PostgreSQL's jsonb can hold (no U+0000, no lone
 surrogate, no NaN or infinity), so an event built from them is one a real append could
-store. Floats are finite and otherwise unrestricted because the properties that use
-them run on the in-memory ledger or on no ledger at all: jsonb rewrites a float of
-magnitude 1e16 and up, and -0.0, on read-back, which breaks digest verification against
-PostgreSQL (vibey#1883). A property that goes through the real repository must narrow
-the floats itself and cite that issue.
+store. jsonb rewrites a float of magnitude 1e16 and up, and -0.0, on read-back; the
+repository digests the rewritten value (vibey#1883), so an event built here directly,
+digest over the Python float, is what the in-memory properties use and not what a real
+append writes.
 """
 
 from datetime import UTC, datetime, timedelta, timezone

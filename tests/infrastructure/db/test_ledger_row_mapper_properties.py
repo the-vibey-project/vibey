@@ -6,9 +6,8 @@ for the row, as the existing forward-compatibility property does. `to_drafts` ha
 persisted events back as drafts, and appending those drafts to the in-memory ledger (held
 to PostgreSQL's behaviour by tests/contracts) must write the events down again.
 
-Nothing here reaches PostgreSQL, so the payload floats are unrestricted. A property that
-did would have to keep floats of magnitude 1e16 and up, and -0.0, out of its payloads,
-because jsonb rewrites them on read-back (vibey#1883).
+Nothing here reaches PostgreSQL, so the payload floats are unrestricted. Appending
+rewrites them as jsonb would (vibey#1883), and compares equal all the same.
 """
 
 import asyncio
@@ -31,6 +30,7 @@ from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProve
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
 
 PROJECT = UUID("6f1c2a0e-0000-4000-8000-000000001883")
 
@@ -102,14 +102,16 @@ def test_appending_the_drafts_of_a_ledger_writes_the_ledger_again(
     events: tuple[LedgerEvent, ...],
 ) -> None:
     """Everything but the event ids, which the ledger mints, and the instants, which come
-    back in UTC, is what was written; the digests are recomputed, and agree."""
+    back in UTC, is what was written; the digests are recomputed over what is stored, and
+    agree."""
     again = _append_all(events)
     assert [replace(e, event_id=UUID(int=0)) for e in again] == [
         replace(
             e,
             event_id=UUID(int=0),
             produced_at=e.produced_at.astimezone(UTC),
-            payload=json.loads(json.dumps(e.payload)),
+            payload=JsonbPayload.stored_form(e.payload),
+            digest=Ledger.digest_event(JsonbPayload.stored_form(e.payload)),
         )
         for e in events
     ]
