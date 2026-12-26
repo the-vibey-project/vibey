@@ -4,9 +4,8 @@
 from __future__ import annotations
 
 import io
-import sys
+from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -284,7 +283,7 @@ class TestFollowEventsPlain:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "hi" in output
@@ -300,7 +299,7 @@ class TestFollowEventsPlain:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "ok" in output
@@ -308,7 +307,7 @@ class TestFollowEventsPlain:
 
     def test_missing_file_no_follow(self, tmp_path: Path) -> None:
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(tmp_path / "nope.jsonl", follow=False)
         assert buf.getvalue() == ""
 
@@ -319,7 +318,7 @@ class TestFollowEventsPlain:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "[chatter.tool]" in output
@@ -327,40 +326,39 @@ class TestFollowEventsPlain:
 
 class TestRunTextualApp:
     def test_raises_when_not_tty(self, tmp_path: Path) -> None:
-        with (
-            patch.object(sys.stdout, "isatty", return_value=False),
-            pytest.raises(RuntimeError, match="stream UI requires a TTY"),
-        ):
-            StreamUiSupport.run_textual_app(events_path=tmp_path / "events.jsonl")
-
-    def test_launches_stream_app_when_tty(self, tmp_path: Path) -> None:
-        """When stdout is a TTY, run_textual_app builds a StreamApp with the
-        given options and calls .run() on it -- the deferred import of
-        StreamApp happens inside the function, so it's patched at its own
-        module path."""
-        from unittest.mock import MagicMock
-
-        mock_app_instance = MagicMock()
-        mock_app_cls = MagicMock(return_value=mock_app_instance)
-
-        with (
-            patch.object(sys.stdout, "isatty", return_value=True),
-            patch("vibey.infrastructure.claudeloop.services.stream_app.StreamApp", mock_app_cls),
-        ):
+        with pytest.raises(RuntimeError, match="stream UI requires a TTY"):
             StreamUiSupport.run_textual_app(
-                events_path=tmp_path / "events.jsonl",
-                follow=False,
-                replay=True,
-                speed=2.0,
+                events_path=tmp_path / "events.jsonl", stdout_isatty=lambda: False
             )
 
-        mock_app_cls.assert_called_once()
-        _, kwargs = mock_app_cls.call_args
+    def test_launches_stream_app_when_tty(self, tmp_path: Path) -> None:
+        """When stdout is a TTY, run_textual_app builds the app with the given options
+        and runs it."""
+        built: list[dict[str, object]] = []
+        ran: list[bool] = []
+
+        class _App:
+            def __init__(self, **kwargs: object) -> None:
+                built.append(kwargs)
+
+            def run(self) -> None:
+                ran.append(True)
+
+        StreamUiSupport.run_textual_app(
+            events_path=tmp_path / "events.jsonl",
+            follow=False,
+            replay=True,
+            speed=2.0,
+            stdout_isatty=lambda: True,
+            app_factory=_App,
+        )
+
+        assert ran == [True]
+        (kwargs,) = built
         assert kwargs["events_path"] == tmp_path / "events.jsonl"
         assert kwargs["follow"] is False
         assert kwargs["replay"] is True
         assert kwargs["speed"] == 2.0
-        mock_app_instance.run.assert_called_once_with()
 
 
 class TestBufferingStreamUiPartialBranches:
@@ -404,10 +402,10 @@ class TestFollowEventsPlainPartialBranches:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(f, follow=False)
         buf2 = io.StringIO()
-        with patch.object(sys, "stdout", buf2):
+        with redirect_stdout(buf2):
             StreamUiSupport.follow_events_plain(f, follow=False)
         assert "hi" in buf.getvalue()
 
@@ -420,7 +418,7 @@ class TestFollowEventsPlainPartialBranches:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        with patch.object(sys, "stdout", buf):
+        with redirect_stdout(buf):
             StreamUiSupport.follow_events_plain(f, follow=False)
         output = buf.getvalue()
         assert "ok" in output
@@ -448,15 +446,8 @@ class TestFollowEventsPlainChunkEmpty:
                 raise _StopLoop
 
         buf = io.StringIO()
-        with (
-            patch.object(sys, "stdout", buf),
-            patch(
-                "vibey.infrastructure.claudeloop.services.stream_ui_support.time.sleep",
-                side_effect=fake_sleep,
-            ),
-            pytest.raises(_StopLoop),
-        ):
-            StreamUiSupport.follow_events_plain(f, follow=True, poll_seconds=0.1)
+        with redirect_stdout(buf), pytest.raises(_StopLoop):
+            StreamUiSupport.follow_events_plain(f, follow=True, poll_seconds=0.1, sleep=fake_sleep)
         assert "hi" in buf.getvalue()
         assert len(calls) == 2
 
@@ -465,7 +456,7 @@ class TestFollowEventsPlainSleeps:
     def test_sleeps_between_polls_when_following(self, tmp_path: Path) -> None:
         """follow=True must actually sleep between polls rather than
         busy-looping -- verified by breaking out of the infinite loop via the
-        mocked time.sleep's side effect."""
+        injected sleep."""
 
         class _StopLoop(Exception):
             pass
@@ -476,15 +467,9 @@ class TestFollowEventsPlainSleeps:
             calls.append(seconds)
             raise _StopLoop
 
-        with (
-            patch(
-                "vibey.infrastructure.claudeloop.services.stream_ui_support.time.sleep",
-                side_effect=fake_sleep,
-            ),
-            pytest.raises(_StopLoop),
-        ):
+        with pytest.raises(_StopLoop):
             StreamUiSupport.follow_events_plain(
-                tmp_path / "nope.jsonl", follow=True, poll_seconds=0.05
+                tmp_path / "nope.jsonl", follow=True, poll_seconds=0.05, sleep=fake_sleep
             )
 
         assert calls == [0.05]

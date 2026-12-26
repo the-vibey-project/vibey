@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import time
 from pathlib import Path
 from typing import Any
 
@@ -134,25 +133,22 @@ class TestSnapshotAndBus:
         assert ref.path
         assert (d.root / "snapshots" / "latest.json").is_file()
 
-    def test_emit_snapshot_latest_fallback_branch(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_emit_snapshot_latest_fallback_branch(self, tmp_path: Path) -> None:
         d = _run(tmp_path)
-        real = RunSnapshotBuilder.emit
 
-        def emit_then_hide(self: Any, reason: Any, **kw: Any) -> Any:
-            ref = real(self, reason, **kw)
-            if (
-                ref is not None
-                and (d.root / ref.path).is_file()
-                and ref.path != ("snapshots/latest.json")
-            ):
-                (d.root / ref.path).unlink()
-            return ref
+        class _HidingBuilder(RunSnapshotBuilder):
+            """Removes the immutable copy it just wrote, leaving only `latest.json`."""
 
-        monkeypatch.setattr(RunSnapshotBuilder, "emit", emit_then_hide)
+            def emit(self, reason: Any, **kw: Any) -> Any:
+                ref = super().emit(reason, **kw)
+                if ref is not None and ref.path != "snapshots/latest.json":
+                    (d.root / ref.path).unlink(missing_ok=True)
+                return ref
+
         out = tmp_path / "o.json"
-        BootstrapOps.emit_snapshot(tmp_path, run_id="r1", bundle=False, out=out)
+        BootstrapOps.emit_snapshot(
+            tmp_path, run_id="r1", bundle=False, out=out, builder_factory=_HidingBuilder
+        )
         assert out.read_text(encoding="utf-8") == (d.snapshots_root / "latest.json").read_text(
             encoding="utf-8"
         )
@@ -185,7 +181,6 @@ class TestSnapshotAndBus:
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         d = _run(tmp_path)
         bus = d.root / "bus.jsonl"
@@ -200,9 +195,8 @@ class TestSnapshotAndBus:
                 return
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(time, "sleep", fake_sleep)
         with pytest.raises(KeyboardInterrupt):
-            BootstrapOps.watch_bus(tmp_path, follow=True, poll_seconds=0.5)
+            BootstrapOps.watch_bus(tmp_path, follow=True, poll_seconds=0.5, sleep=fake_sleep)
         assert capsys.readouterr().out == "first\nsecond\n"
         assert polls == [0.5, 0.5]
 
@@ -243,7 +237,6 @@ class TestTailEvents:
         self,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         d = _run(tmp_path)
         _events(d, "one")
@@ -257,9 +250,8 @@ class TestTailEvents:
                 return
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(time, "sleep", fake_sleep)
         with pytest.raises(KeyboardInterrupt):
-            BootstrapOps.tail_events(tmp_path, follow=True, poll_seconds=0.1)
+            BootstrapOps.tail_events(tmp_path, follow=True, poll_seconds=0.1, sleep=fake_sleep)
         assert capsys.readouterr().out == "one\ntwo\n"
 
 

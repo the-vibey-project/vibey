@@ -14,6 +14,15 @@ from uuid import uuid4
 
 import pytest
 
+from tests.fakes.process import (
+    FakeExecutableLocator,
+    FakeInterpreterPrefix,
+    RecordingProcessGroupKiller,
+    ScriptedProcess,
+    ScriptedProcessSpawner,
+    ScriptedSyncCommandRunner,
+    SpawnRecord,
+)
 from tests.infrastructure.process.escapes import WAIT_HOLDS_THE_PIPES
 from vibey.application.engine.contracts.engine_event import EngineEvent
 from vibey.application.engine.contracts.run_handle import RunHandle
@@ -23,11 +32,14 @@ from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.services.engine import Engine
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
+from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.services.classify_support import ClassifySupport
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
 )
+from vibey.infrastructure.engine.services.events_tail import EventsTail
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +60,15 @@ def _make_handle(run_dir: Path) -> RunHandle:
         run_dir=run_dir,
         pid=None,
     )
+
+
+def _spawner(**process: object) -> ScriptedProcessSpawner:
+    """Every command starts a process built from `process`."""
+    return ScriptedProcessSpawner({(): lambda: ScriptedProcess(**process)})  # type: ignore[arg-type]
+
+
+def _locator(**paths: str) -> FakeExecutableLocator:
+    return FakeExecutableLocator(paths)
 
 
 def test_exit_code_wind_down_is_75() -> None:
@@ -377,35 +398,17 @@ def test_help_text_is_cached_after_first_fetch(tmp_path: Path) -> None:
         os.environ["PATH"] = old_path
 
 
-def test_help_text_returns_none_on_subprocess_error(tmp_path: Path) -> None:
-    import os
-    from unittest.mock import patch
+def test_help_text_returns_none_on_subprocess_error() -> None:
+    binary = "/opt/fake/fakecli_help3"
+    runner = ScriptedSyncCommandRunner({(binary,): OSError("boom")})
+    adapter = LoopProcessAdapter(
+        descriptor=_help_descriptor("fakecli_help3"),
+        locator=_locator(fakecli_help3=binary),
+        runner=runner,
+    )
 
-    bin_dir = _make_fake_binary(tmp_path, "fakecli_help3", 'echo "usage: fakecli_help3"')
-    old_path = os.environ.get("PATH", "")
-    os.environ["PATH"] = f"{bin_dir}:{old_path}"
-    try:
-        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
-            engine_id=EngineId.CLAUDELOOP,
-            binary="fakecli_help3",
-            min_version="0.1.0",
-            state_dir=".test",
-            done_marker="TEST_DONE",
-            auth_env=("TEST_KEY",),
-            capabilities=frozenset(),
-            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
-            session_verb="sessions",
-            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
-            cost_per_mtok_in=1.0,
-            cost_per_mtok_out=5.0,
-            context_window=100_000,
-        )
-        adapter = LoopProcessAdapter(descriptor=desc)
-
-        with patch("subprocess.run", side_effect=OSError("boom")):
-            assert adapter.help_text is None
-    finally:
-        os.environ["PATH"] = old_path
+    assert adapter.help_text is None
+    assert runner.calls == [(binary, "run", "--help")]
 
 
 def _help_descriptor(binary: str) -> EngineDescriptor:
@@ -450,41 +453,22 @@ def test_the_default_help_timeout_is_wider_than_a_busy_machine_needs() -> None:
     assert LoopProcessAdapter(descriptor=_help_descriptor("fakecli")).help_timeout >= 30.0
 
 
-def test_help_text_uses_the_isolated_engine_environment(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import os
-    import subprocess
-    from unittest.mock import patch
-
-    bin_dir = _make_fake_binary(tmp_path, "fakecli_help_env", 'echo "usage: fakecli_help_env"')
-    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ.get('PATH', '')}")
+def test_help_text_uses_the_isolated_engine_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
     monkeypatch.setenv("PYTHONPATH", "/orchestrator/src")
-    desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
-        engine_id=EngineId.CLAUDELOOP,
-        binary="fakecli_help_env",
-        min_version="0.1.0",
-        state_dir=".test",
-        done_marker="TEST_DONE",
-        auth_env=("TEST_KEY",),
-        capabilities=frozenset(),
-        effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
-        session_verb="sessions",
-        isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
-        cost_per_mtok_in=1.0,
-        cost_per_mtok_out=5.0,
-        context_window=100_000,
+    binary = "/opt/fake/fakecli_help_env"
+    runner = ScriptedSyncCommandRunner({(binary,): CommandResult(0, "usage: fakecli_help_env", "")})
+    adapter = LoopProcessAdapter(
+        descriptor=_help_descriptor("fakecli_help_env"),
+        env_overlay={"ENGINE_BACKEND": "test"},
+        locator=_locator(fakecli_help_env=binary),
+        runner=runner,
     )
-    adapter = LoopProcessAdapter(descriptor=desc, env_overlay={"ENGINE_BACKEND": "test"})
 
-    completed = subprocess.CompletedProcess(
-        args=[], returncode=0, stdout="usage: fakecli_help_env", stderr=""
-    )
-    with patch("subprocess.run", return_value=completed) as run:
-        assert adapter.help_text == "usage: fakecli_help_env"
+    assert adapter.help_text == "usage: fakecli_help_env"
 
-    help_env = run.call_args.kwargs["env"]
+    help_env = runner.envs[0]
+    assert help_env is not None
     assert "VIRTUAL_ENV" not in help_env
     assert "PYTHONPATH" not in help_env
     assert help_env["ENGINE_BACKEND"] == "test"
@@ -651,34 +635,33 @@ async def test_tail_still_skips_a_complete_invalid_line_once(tmp_path: Path) -> 
 
 
 async def test_tail_reads_once_more_at_terminal_status_so_a_final_line_is_not_lost(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """The engine appends its last line and writes `finished` after the poll's read.
 
     Deterministic form of the race: the first read_new returns nothing, but by the time
     it returns the engine has appended a complete line and written the terminal status.
     """
-    from vibey.infrastructure.engine.services.events_tail import EventsTail
-
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
     run_dir = tmp_path / "test-run"
     run_dir.mkdir(parents=True)
     handle = _make_handle(run_dir)
     events_path = run_dir / "events.jsonl"
     events_path.write_text("")
-    real_read_new = EventsTail.read_new
     calls = {"n": 0}
 
-    def racing_read_new(self: EventsTail) -> list[str]:
-        calls["n"] += 1
-        if calls["n"] == 1:
-            with events_path.open("a") as out:
-                out.write(_STARTED_LINE + "\n")
-            (run_dir / "meta.json").write_text('{"status":"finished"}')
-            return []
-        return real_read_new(self)
+    class RacingTail(EventsTail):
+        def read_new(self) -> list[str]:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                with events_path.open("a") as out:
+                    out.write(_STARTED_LINE + "\n")
+                (run_dir / "meta.json").write_text('{"status":"finished"}')
+                return []
+            return super().read_new()
 
-    monkeypatch.setattr(EventsTail, "read_new", racing_read_new)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, events_tail=RacingTail
+    )
 
     events = await asyncio.wait_for(_collect_events(adapter, handle), timeout=5)
 
@@ -1138,59 +1121,28 @@ async def test_preflight_installed_doctor_fails_reports_detail(
         os.environ["PATH"] = old_path
 
 
-async def test_preflight_version_timeout_still_checks_auth(tmp_path: Path) -> None:
-    import os
-
-    bin_dir = _make_fake_binary(tmp_path, "fakecli5", 'echo ""')
-    doctor_path = bin_dir / "fakecli5"
-    doctor_path.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "--version" ]; then sleep 30; '
-        'elif [ "$1" = "doctor" ]; then exit 0; fi\n'
+async def test_preflight_version_timeout_still_checks_auth() -> None:
+    binary = "/opt/fake/fakecli5"
+    spawner = ScriptedProcessSpawner(
+        {
+            (binary, "--version"): lambda: ScriptedProcess(hang=True),
+            (binary, "doctor"): ScriptedProcess,
+        }
     )
-    doctor_path.chmod(0o755)
+    adapter = LoopProcessAdapter(
+        descriptor=_help_descriptor("fakecli5"),
+        spawner=spawner,
+        locator=_locator(fakecli5=binary),
+        killer=RecordingProcessGroupKiller(),
+        version_timeout=0.05,
+        kill_grace_seconds=0.05,
+    )
 
-    old_path = os.environ.get("PATH", "")
-    os.environ["PATH"] = f"{bin_dir}:{old_path}"
-    try:
-        import asyncio
-        from unittest.mock import patch
+    result = await adapter.preflight()
 
-        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
-            engine_id=EngineId.CLAUDELOOP,
-            binary="fakecli5",
-            min_version="0.1.0",
-            state_dir=".test",
-            done_marker="TEST_DONE",
-            auth_env=("TEST_KEY",),
-            capabilities=frozenset(),
-            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
-            session_verb="sessions",
-            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
-            cost_per_mtok_in=1.0,
-            cost_per_mtok_out=5.0,
-            context_window=100_000,
-        )
-        adapter = LoopProcessAdapter(descriptor=desc)
-
-        orig_wait_for = asyncio.wait_for
-        call_count = 0
-
-        async def _patched_wait_for(coro: object, *, timeout: float) -> object:
-            nonlocal call_count
-            call_count += 1
-            if call_count == 1:
-                raise TimeoutError("version check timed out")
-            return await orig_wait_for(coro, timeout=timeout)
-
-        with patch("asyncio.wait_for", _patched_wait_for):
-            result = await adapter.preflight()
-
-        assert result.installed is True
-        assert result.version is None
-        assert result.auth_ok is True
-    finally:
-        os.environ["PATH"] = old_path
+    assert result.installed is True
+    assert result.version is None
+    assert result.auth_ok is True
 
 
 async def _slow_version_adapter(
@@ -1228,65 +1180,36 @@ def test_version_probe_default_budget_is_unchanged() -> None:
     )
 
 
-async def test_preflight_doctor_exception_falls_back_to_env(tmp_path: Path) -> None:
-    import os
-
-    bin_dir = _make_fake_binary(tmp_path, "fakecli6", 'echo "fakecli6 2.0.0"')
-    doctor_path = bin_dir / "fakecli6"
-    doctor_path.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "--version" ]; then echo "fakecli6 2.0.0"; '
-        'elif [ "$1" = "doctor" ]; then sleep 60; fi\n'
+def _hung_doctor_adapter(name: str, version: str, auth_env: str) -> LoopProcessAdapter:
+    """`--version` answers; `doctor` never returns, so its budget runs out."""
+    binary = f"/opt/fake/{name}"
+    spawner = ScriptedProcessSpawner(
+        {
+            (binary, "--version"): lambda: ScriptedProcess(lines=(f"{name} {version}\n".encode(),)),
+            (binary, "doctor"): lambda: ScriptedProcess(hang=True),
+        }
     )
-    doctor_path.chmod(0o755)
+    return LoopProcessAdapter(
+        descriptor=dataclasses.replace(_help_descriptor(name), auth_env=(auth_env,)),
+        spawner=spawner,
+        locator=FakeExecutableLocator({name: binary}),
+        killer=RecordingProcessGroupKiller(),
+        doctor_timeout=0.05,
+        kill_grace_seconds=0.05,
+    )
 
-    old_path = os.environ.get("PATH", "")
-    old_env = os.environ.get("ENGINE_TEST_FAKE_AUTH", None)
-    os.environ["PATH"] = f"{bin_dir}:{old_path}"
-    os.environ["ENGINE_TEST_FAKE_AUTH"] = "valid-key"
-    try:
-        import asyncio
-        from unittest.mock import patch
 
-        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
-            engine_id=EngineId.CLAUDELOOP,
-            binary="fakecli6",
-            min_version="0.1.0",
-            state_dir=".test",
-            done_marker="TEST_DONE",
-            auth_env=("ENGINE_TEST_FAKE_AUTH",),
-            capabilities=frozenset(),
-            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
-            session_verb="sessions",
-            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
-            cost_per_mtok_in=1.0,
-            cost_per_mtok_out=5.0,
-            context_window=100_000,
-        )
-        adapter = LoopProcessAdapter(descriptor=desc)
+async def test_preflight_doctor_exception_falls_back_to_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENGINE_TEST_FAKE_AUTH", "valid-key")
+    adapter = _hung_doctor_adapter("fakecli6", "2.0.0", "ENGINE_TEST_FAKE_AUTH")
 
-        orig_wait_for = asyncio.wait_for
-        call_count = 0
+    result = await adapter.preflight()
 
-        async def _patched_wait_for(coro: object, *, timeout: float) -> object:
-            nonlocal call_count
-            call_count += 1
-            if call_count == 2:
-                raise TimeoutError("doctor timed out")
-            return await orig_wait_for(coro, timeout=timeout)
-
-        with patch("asyncio.wait_for", _patched_wait_for):
-            result = await adapter.preflight()
-
-        assert result.installed is True
-        assert result.version == "2.0.0"
-        assert result.auth_ok is True
-    finally:
-        os.environ["PATH"] = old_path
-        if old_env is None:
-            os.environ.pop("ENGINE_TEST_FAKE_AUTH", None)
-        else:
-            os.environ["ENGINE_TEST_FAKE_AUTH"] = old_env
+    assert result.installed is True
+    assert result.version == "2.0.0"
+    assert result.auth_ok is True
 
 
 async def test_start_writes_plan_and_returns_handle(tmp_path: Path) -> None:
@@ -1407,61 +1330,17 @@ async def test_start_skips_plan_for_resume(tmp_path: Path) -> None:
         os.environ["PATH"] = old_path
 
 
-async def test_preflight_doctor_exception_no_env_reports_detail(tmp_path: Path) -> None:
-    """When doctor raises and auth env vars aren't set, detail says so."""
-    import os
+async def test_preflight_doctor_exception_no_env_reports_detail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ENGINE_TEST_MISSING_KEY_XYZ", raising=False)
+    adapter = _hung_doctor_adapter("fakecli7", "3.0.0", "ENGINE_TEST_MISSING_KEY_XYZ")
 
-    bin_dir = _make_fake_binary(tmp_path, "fakecli7", 'echo "fakecli7 3.0.0"')
-    doctor_path = bin_dir / "fakecli7"
-    doctor_path.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "--version" ]; then echo "fakecli7 3.0.0"; '
-        'elif [ "$1" = "doctor" ]; then sleep 60; fi\n'
-    )
-    doctor_path.chmod(0o755)
+    result = await adapter.preflight()
 
-    old_path = os.environ.get("PATH", "")
-    os.environ["PATH"] = f"{bin_dir}:{old_path}"
-    os.environ.pop("ENGINE_TEST_MISSING_KEY_XYZ", None)
-    try:
-        import asyncio
-        from unittest.mock import patch
-
-        desc = ClaudeloopLocalDescriptors.CLAUDELOOP.__class__(
-            engine_id=EngineId.CLAUDELOOP,
-            binary="fakecli7",
-            min_version="0.1.0",
-            state_dir=".test",
-            done_marker="TEST_DONE",
-            auth_env=("ENGINE_TEST_MISSING_KEY_XYZ",),
-            capabilities=frozenset(),
-            effort_projection=ClaudeloopLocalDescriptors.CLAUDELOOP.effort_projection,
-            session_verb="sessions",
-            isolation_flags=ClaudeloopLocalDescriptors.CLAUDELOOP.isolation_flags,
-            cost_per_mtok_in=1.0,
-            cost_per_mtok_out=5.0,
-            context_window=100_000,
-        )
-        adapter = LoopProcessAdapter(descriptor=desc)
-
-        orig_wait_for = asyncio.wait_for
-        call_count = 0
-
-        async def _patched_wait_for(coro: object, *, timeout: float) -> object:
-            nonlocal call_count
-            call_count += 1
-            if call_count == 2:
-                raise TimeoutError("doctor timed out")
-            return await orig_wait_for(coro, timeout=timeout)
-
-        with patch("asyncio.wait_for", _patched_wait_for):
-            result = await adapter.preflight()
-
-        assert result.installed is True
-        assert result.auth_ok is False
-        assert "ENGINE_TEST_MISSING_KEY_XYZ" in result.detail
-    finally:
-        os.environ["PATH"] = old_path
+    assert result.installed is True
+    assert result.auth_ok is False
+    assert "ENGINE_TEST_MISSING_KEY_XYZ" in result.detail
 
 
 async def test_tail_polls_until_complete(tmp_path: Path) -> None:
@@ -1941,29 +1820,18 @@ def test_isolate_python_env_handles_missing_path_and_no_prefixes() -> None:
 async def test_start_spawns_the_engine_with_an_isolated_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import asyncio
-    import shutil
-    from unittest.mock import AsyncMock
-
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    captured: dict[str, object] = {}
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured["argv"] = argv
-        captured.update(kwargs)
-        process = AsyncMock()
-        process.pid = 4242
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda _: "/orchestrator/.venv/bin/claudeloop")
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
+    spawner = _spawner(hang=True)
 
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        spawner=spawner,
+        locator=_locator(claudeloop="/orchestrator/.venv/bin/claudeloop"),
+    )
     spec = RunSpec(
         run_id=uuid4(),
         worktree_path=tmp_path,
@@ -1974,38 +1842,21 @@ async def test_start_spawns_the_engine_with_an_isolated_env(
     handle = await adapter.start(spec)
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    env = captured["env"]
-    assert isinstance(env, dict)
+    env = spawner.spawns[0].env
     assert "VIRTUAL_ENV" not in env
     assert "/orchestrator/.venv" not in env.get("PATH", "")
-    assert captured["argv"][0] == "/orchestrator/.venv/bin/claudeloop"
+    assert spawner.spawns[0].argv[0] == "/orchestrator/.venv/bin/claudeloop"
 
 
-async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import asyncio
-    import shutil
-    from unittest.mock import AsyncMock
-
+async def test_start_keeps_the_binary_name_when_it_is_not_on_path(tmp_path: Path) -> None:
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    captured: dict[str, object] = {}
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured["argv"] = argv
-        captured.update(kwargs)
-        process = AsyncMock()
-        process.pid = 4244
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda _: None)
-
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
+    spawner = _spawner()
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, spawner=spawner, locator=_locator()
+    )
     handle = await adapter.start(
         RunSpec(
             run_id=uuid4(),
@@ -2017,7 +1868,7 @@ async def test_start_keeps_the_binary_name_when_it_is_not_on_path(
     )
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    assert captured["argv"][0] == ClaudeloopLocalDescriptors.CLAUDELOOP.binary
+    assert spawner.spawns[0].argv[0] == ClaudeloopLocalDescriptors.CLAUDELOOP.binary
 
 
 async def test_tail_reads_codexloop_flat_events_keyed_by_type(tmp_path: Path) -> None:
@@ -2057,9 +1908,6 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
     """The overlay is how qwenloop learns the one local endpoint. It lands after the
     orchestrator's venv is stripped, so it cannot bring that venv back, and it wins over
     an inherited value of the same name."""
-    import asyncio
-    from unittest.mock import AsyncMock
-
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
@@ -2067,22 +1915,15 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
         ClaudeloopLocalDescriptors,
     )
 
-    captured: dict[str, object] = {}
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        process = AsyncMock()
-        process.pid = 4243
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    spawner = _spawner()
     monkeypatch.setenv("VIRTUAL_ENV", "/orchestrator/.venv")
     monkeypatch.setenv("QWENLOOP_MODEL", "inherited")
 
     adapter = LoopProcessAdapter(
         descriptor=ClaudeloopLocalDescriptors.QWENLOOP,
         env_overlay={"QWENLOOP_BASE_URL": "http://127.0.0.1:11434/v1", "QWENLOOP_MODEL": "q"},
+        spawner=spawner,
+        locator=_locator(),
     )
     handle = await adapter.start(
         RunSpec(
@@ -2095,8 +1936,7 @@ async def test_start_layers_the_env_overlay_over_the_isolated_environment(
     )
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    env = captured["env"]
-    assert isinstance(env, dict)
+    env = spawner.spawns[0].env
     assert env["QWENLOOP_BASE_URL"] == "http://127.0.0.1:11434/v1"
     assert env["QWENLOOP_MODEL"] == "q"
     assert "VIRTUAL_ENV" not in env
@@ -2313,27 +2153,19 @@ async def test_a_doctor_whose_escaped_child_holds_the_pipes_is_abandoned_after_t
 _SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 
-async def _captured_start_kwargs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> dict[str, object]:
-    import asyncio
-    from unittest.mock import AsyncMock
-
+async def _captured_start(tmp_path: Path, interpreter: FakeInterpreterPrefix) -> SpawnRecord:
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    captured: dict[str, object] = {}
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.update(kwargs)
-        process = AsyncMock()
-        process.pid = 4244
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
+    spawner = _spawner()
+    adapter = LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        spawner=spawner,
+        locator=_locator(),
+        python_env=OrchestratorPythonEnv(interpreter=interpreter),
+    )
+    handle = await adapter.start(
         RunSpec(
             run_id=uuid4(),
             worktree_path=tmp_path,
@@ -2343,7 +2175,7 @@ async def _captured_start_kwargs(
         )
     )
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
-    return captured
+    return spawner.spawns[0]
 
 
 async def test_start_on_a_system_python_keeps_usr_bin_on_the_engines_path(
@@ -2351,37 +2183,27 @@ async def test_start_on_a_system_python_keeps_usr_bin_on_the_engines_path(
 ) -> None:
     """Outside a venv, sys.prefix is `/usr`. Passing it as a venv prefix stripped
     /usr/bin and /usr/local/bin -- git, sh, the engine CLIs -- from every session."""
-    import sys
-
-    monkeypatch.setattr(sys, "prefix", "/usr")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
     monkeypatch.setenv("PATH", _SYSTEM_PATH)
 
-    captured = await _captured_start_kwargs(tmp_path, monkeypatch)
+    captured = await _captured_start(tmp_path, FakeInterpreterPrefix("/usr", "/usr"))
 
-    env = captured["env"]
-    assert isinstance(env, dict)
+    env = captured.env
     assert env["PATH"] == _SYSTEM_PATH
     # The engine run leads its own group, so stop() and a worker shutting down can end
     # everything it started (the probes always did).
-    assert captured["start_new_session"] is True
+    assert captured.start_new_session is True
 
 
 async def test_start_from_a_venv_interpreter_strips_that_venv(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sys
-
-    monkeypatch.setattr(sys, "prefix", "/orchestrator/.venv")
-    monkeypatch.setattr(sys, "base_prefix", "/usr")
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
     monkeypatch.setenv("PATH", f"/orchestrator/.venv/bin:{_SYSTEM_PATH}")
 
-    captured = await _captured_start_kwargs(tmp_path, monkeypatch)
+    captured = await _captured_start(tmp_path, FakeInterpreterPrefix("/orchestrator/.venv", "/usr"))
 
-    env = captured["env"]
-    assert isinstance(env, dict)
+    env = captured.env
     assert env["PATH"] == _SYSTEM_PATH
 
 
@@ -2420,11 +2242,6 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
 ) -> None:
     """The run, the `--version` probe, the `doctor` probe and the `--help` fetch each get
     exactly what the engine's environment policy builds -- never the worker's copy."""
-    import asyncio
-    import shutil
-    import subprocess
-    from unittest.mock import AsyncMock, patch
-
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
@@ -2433,21 +2250,18 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
 
     assert isinstance(descriptor, EngineDescriptor)
     _worker_with_secrets(monkeypatch)
-    captured: list[dict[str, str]] = []
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured.append(kwargs["env"])
-        process = AsyncMock()
-        process.pid = 4244
-        process.returncode = 0
-        process.communicate = AsyncMock(return_value=(b"engine 9.9.9", b""))
-        return process
-
     fake_binary = str(tmp_path / f"{descriptor.binary}-{descriptor.engine_id.value}")
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda _: fake_binary)
+    spawner = _spawner(lines=(b"engine 9.9.9",))
+    runner = ScriptedSyncCommandRunner({(fake_binary,): CommandResult(0, "usage", "")})
     LoopProcessAdapter._help_text_cache.pop(fake_binary, None)
-    adapter = LoopProcessAdapter(descriptor=descriptor, env_overlay={"QWENLOOP_MODEL": "q"})
+    adapter = LoopProcessAdapter(
+        descriptor=descriptor,
+        env_overlay={"QWENLOOP_MODEL": "q"},
+        spawner=spawner,
+        locator=FakeExecutableLocator({descriptor.binary: fake_binary}),
+        runner=runner,
+        killer=RecordingProcessGroupKiller(),
+    )
 
     handle = await adapter.start(
         RunSpec(
@@ -2463,19 +2277,19 @@ async def test_every_spawn_of_every_engine_goes_through_the_one_builder(
     for f in files:
         f.close()
     await adapter.preflight()
-    completed = subprocess.CompletedProcess(args=[], returncode=0, stdout="usage", stderr="")
-    with patch("subprocess.run", return_value=completed) as run:
-        assert adapter.help_text == "usage"
+    assert adapter.help_text == "usage"
     LoopProcessAdapter._help_text_cache.pop(fake_binary, None)
 
     expected = adapter.environment.environment(
         descriptor, overlay={"QWENLOOP_MODEL": "q"}, python_env=adapter.python_env
     ).build()
+    captured = [dict(spawn.env) for spawn in spawner.spawns]
     assert len(captured) == 3  # run, --version, doctor
     # The run alone is also told its web access: this one says nothing, so it has none
     # (SP-LOOPS Phase 6). The probes are not sessions and are told nothing.
     assert captured == [{**expected, "VIBEY_WEB_STATE": "none:not-given"}, expected, expected]
-    help_env = run.call_args.kwargs["env"]
+    help_env = runner.envs[0]
+    assert help_env is not None
     assert help_env == {**expected, "COLUMNS": "250", "LINES": "50", "NO_COLOR": "1"}
     for env in (*captured, help_env):
         for name in _WORKER_SECRETS:
@@ -2652,52 +2466,24 @@ async def test_shutdown_skips_an_entry_with_no_process_and_reports_it() -> None:
     assert [log["event"] for log in logs] == ["engine_session_unreapable"]
 
 
-async def test_a_reap_that_fails_is_reported_and_the_others_still_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_reap_that_fails_is_reported_and_the_others_still_end() -> None:
     from structlog.testing import capture_logs
 
-    from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
-
-    adapter = LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP)
-    process, _child = await _session(adapter, tmp_path, "wait")
-    LoopProcessAdapter._active_processes[uuid4()] = process
-
-    async def refuse(self, process):  # type: ignore[no-untyped-def]
-        raise OSError("the reap refused")
-
-    monkeypatch.setattr(ProcessReaper, "kill_and_reap", refuse)
+    LoopProcessAdapter._active_processes[uuid4()] = ScriptedProcess(
+        wait_error=OSError("the reap refused")
+    )
 
     with capture_logs() as logs:
-        ended = await LoopProcessAdapter.end_active_sessions()
+        ended = await LoopProcessAdapter.end_active_sessions(killer=RecordingProcessGroupKiller())
 
     assert ended == 0
     assert [log["event"] for log in logs] == ["engine_session_end_failed"]
     assert "the reap refused" in str(logs[0]["error"])
-    import contextlib
-    import os
-    import signal
-
-    # The SIGTERM above already ended the shell; what may be left is a zombie-only group,
-    # which macOS refuses to signal (EPERM) -- the case the reaper tolerates too.
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
-    await process.wait()
 
 
-def _fake_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
-    import asyncio
-    import shutil
-    from unittest.mock import AsyncMock
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        process = AsyncMock()
-        process.pid = 4242
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda _: "/bin/claudeloop")
+def _fake_spawn() -> dict[str, object]:
+    """The adapter arguments that start nothing on this machine."""
+    return {"spawner": _spawner(), "locator": _locator(claudeloop="/bin/claudeloop")}
 
 
 class _RecordingSessionLog:
@@ -2715,12 +2501,14 @@ async def test_start_tells_the_session_log_where_the_run_writes_its_events(
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    _fake_spawn(monkeypatch)
+    fake = _fake_spawn()
     sessions = _RecordingSessionLog()
     worktree = tmp_path / "ws"
     worktree.mkdir()
     adapter = LoopProcessAdapter(
-        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, session_log=sessions
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        session_log=sessions,
+        **fake,  # type: ignore[arg-type]
     )
     spec = RunSpec(
         run_id=uuid4(),
@@ -2757,7 +2545,7 @@ async def test_the_default_session_log_writes_to_the_wire_log_only_when_it_is_on
     from vibey.domain.engine.models.isolation_level import IsolationLevel
     from vibey.infrastructure.engine.services.wire_log import WireLog
 
-    _fake_spawn(monkeypatch)
+    fake = _fake_spawn()
     wire = tmp_path / "wire.jsonl"
 
     def spec_for(name: str) -> RunSpec:
@@ -2772,15 +2560,17 @@ async def test_the_default_session_log_writes_to_the_wire_log_only_when_it_is_on
         )
 
     monkeypatch.delenv(WireLog.WIRE_LOG_ENV, raising=False)
-    off = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
-        spec_for("off")
-    )
+    off = await LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        **fake,  # type: ignore[arg-type]
+    ).start(spec_for("off"))
     assert not wire.exists()
 
     monkeypatch.setenv(WireLog.WIRE_LOG_ENV, str(wire))
-    on = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP).start(
-        spec_for("on")
-    )
+    on = await LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        **fake,  # type: ignore[arg-type]
+    ).start(spec_for("on"))
     for handle in (off, on):
         LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
@@ -2805,26 +2595,10 @@ _SEARCH_WORKER = {
 }
 
 
-def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
-    import asyncio
-    import shutil
-    from unittest.mock import AsyncMock
-
-    spawns: list[dict[str, object]] = []
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        spawns.append({"argv": argv, **kwargs})
-        process = AsyncMock()
-        process.pid = 4243
-        process.returncode = 0
-        process.communicate.return_value = (b"claudeloop 9.9.9", b"")
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda _: "/bin/claudeloop")
+def _capturing_spawn(monkeypatch: pytest.MonkeyPatch) -> ScriptedProcessSpawner:
     for name, value in _SEARCH_WORKER.items():
         monkeypatch.setenv(name, value)
-    return spawns
+    return _spawner(lines=(b"claudeloop 9.9.9",))
 
 
 def _web_spec(tmp_path: Path, web: object):  # type: ignore[no-untyped-def]
@@ -2866,7 +2640,7 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
         EngineEnvironmentPolicy,
     )
 
-    spawns = _capturing_spawn(monkeypatch)
+    spawner = _capturing_spawn(monkeypatch)
     run = uuid4()
     grant = SessionGrant(
         token_file=tmp_path / "run-folder" / "web-token",
@@ -2877,14 +2651,16 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
     adapter = LoopProcessAdapter(
         descriptor=descriptor,
         environment=EngineEnvironmentPolicy().with_vibey_command("/opt/v/bin/vibey"),
+        spawner=spawner,
+        locator=_locator(claudeloop="/bin/claudeloop", qwenloop="/bin/qwenloop"),
+        killer=RecordingProcessGroupKiller(),
     )
     spec = _web_spec(tmp_path, web)
 
     handle = await adapter.start(spec)
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    env = spawns[-1]["env"]
-    assert isinstance(env, dict)
+    env = dict(spawner.spawns[-1].env)
     assert env["VIBEY_HUB_URL"] == "http://127.0.0.1:28100"
     assert env["VIBEY_WEB_TOKEN_FILE"] == str(tmp_path / "run-folder" / "web-token")
     assert "VIBEY_WEB_STATE" not in env
@@ -2894,9 +2670,8 @@ async def test_a_run_with_its_own_grant_gets_the_hub_and_its_token_file_and_noth
 
     # A probe is not the run: it is given no web access at all.
     await adapter.preflight()
-    for probe in spawns[1:]:
-        probe_env = probe["env"]
-        assert isinstance(probe_env, dict)
+    for probe in spawner.spawns[1:]:
+        probe_env = dict(probe.env)
         assert not {"VIBEY_HUB_URL", "VIBEY_WEB_TOKEN_FILE", "VIBEY_WEB_STATE"} & set(probe_env)
         _no_search_backend(probe_env)
 
@@ -2907,14 +2682,15 @@ async def test_a_run_with_no_hub_is_marked_none_and_its_plan_says_why(
     from vibey.application.engine.contracts.run_web_access import RunWebAccess
     from vibey.domain.engine.models.session_web_state import SessionWebState
 
-    spawns = _capturing_spawn(monkeypatch)
+    spawner = _capturing_spawn(monkeypatch)
     spec = _web_spec(tmp_path, RunWebAccess("none", reason=SessionWebState.NO_HUB))
 
-    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.QWENLOOP).start(spec)
+    handle = await LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.QWENLOOP, spawner=spawner, locator=_locator()
+    ).start(spec)
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    env = spawns[-1]["env"]
-    assert isinstance(env, dict)
+    env = dict(spawner.spawns[-1].env)
     assert env["VIBEY_WEB_STATE"] == "none:no-hub"
     assert not {"VIBEY_HUB_URL", "VIBEY_WEB_TOKEN_FILE"} & set(env)
     _no_search_backend(env)
@@ -2926,14 +2702,15 @@ async def test_a_run_with_no_hub_is_marked_none_and_its_plan_says_why(
 async def test_a_run_that_says_nothing_is_marked_none_and_its_plan_is_unchanged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    spawns = _capturing_spawn(monkeypatch)
+    spawner = _capturing_spawn(monkeypatch)
     spec = _web_spec(tmp_path, None)
 
-    handle = await LoopProcessAdapter(descriptor=ClaudeloopLocalDescriptors.CODEXLOOP).start(spec)
+    handle = await LoopProcessAdapter(
+        descriptor=ClaudeloopLocalDescriptors.CODEXLOOP, spawner=spawner, locator=_locator()
+    ).start(spec)
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)
 
-    env = spawns[-1]["env"]
-    assert isinstance(env, dict)
+    env = dict(spawner.spawns[-1].env)
     assert env["VIBEY_WEB_STATE"] == "none:not-given"
     _no_search_backend(env)
     plan = (tmp_path / ".vibey" / "plans" / f"{spec.run_id}.md").read_text()
@@ -2956,30 +2733,20 @@ class _RecordingLauncher:
 
 
 async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    import asyncio
-    import shutil
-    from unittest.mock import AsyncMock
-
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    captured: dict[str, object] = {}
-
-    async def fake_exec(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        captured["argv"] = argv
-        process = AsyncMock()
-        process.pid = 77
-        process.returncode = None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
+    spawner = _spawner()
     launcher = _RecordingLauncher()
     adapter = LoopProcessAdapter(
-        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=launcher
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        launcher=launcher,
+        spawner=spawner,
+        locator=_locator(docker="/bin/docker"),
+        killer=RecordingProcessGroupKiller(),
     )
     spec = RunSpec(
         run_id=uuid4(),
@@ -2992,33 +2759,27 @@ async def test_a_launcher_runs_the_session_in_a_container_and_removes_it_on_stop
     argv, run_id, worktree, env = launcher.wrapped[0]
     assert (run_id, worktree) == (str(spec.run_id), tmp_path)
     assert argv[0] == "claudeloop" and "PATH" in env
-    assert captured["argv"][:2] == ("/bin/docker", "run")
+    assert spawner.spawns[0].argv[:2] == ("/bin/docker", "run")
     (handle.run_dir).mkdir(parents=True, exist_ok=True)
     (handle.run_dir / "stop-summary.md").write_text("done")
-    monkeypatch.setattr(LoopProcessAdapter, "_end_session", AsyncMock())
     await adapter.stop(handle)
     assert launcher.killed == [str(spec.run_id)]
 
 
 async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_started(
-    monkeypatch, tmp_path
-) -> None:  # type: ignore[no-untyped-def]
-    import asyncio
-    import shutil
-
+    tmp_path: Path,
+) -> None:
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
     from vibey.infrastructure.engine.models.process_error import ProcessError
 
-    async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        raise OSError("no such file")
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", refuses)
-    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     launcher = _RecordingLauncher()
     adapter = LoopProcessAdapter(
-        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=launcher
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        launcher=launcher,
+        spawner=ScriptedProcessSpawner({(): OSError("no such file")}),
+        locator=_locator(),
     )
     spec = RunSpec(
         run_id=uuid4(),
@@ -3032,28 +2793,21 @@ async def test_a_spawn_that_fails_after_the_launcher_wrapped_removes_what_it_sta
     assert launcher.killed == [str(spec.run_id)]
 
 
-async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(
-    monkeypatch, tmp_path
-) -> None:  # type: ignore[no-untyped-def]
-    import asyncio
-    import shutil
-
+async def test_a_launcher_that_cannot_kill_does_not_hide_the_spawn_failure(tmp_path: Path) -> None:
     from vibey.application.engine.contracts.run_spec import RunSpec
     from vibey.domain.engine.models.effort import Effort
     from vibey.domain.engine.models.isolation_level import IsolationLevel
     from vibey.infrastructure.engine.models.process_error import ProcessError
 
-    async def refuses(*argv, **kwargs):  # type: ignore[no-untyped-def]
-        raise OSError("no such file")
-
     class Broken(_RecordingLauncher):
         async def kill(self, run_id: str) -> None:
             raise RuntimeError("daemon down")
 
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", refuses)
-    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     adapter = LoopProcessAdapter(
-        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, launcher=Broken()
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP,
+        launcher=Broken(),
+        spawner=ScriptedProcessSpawner({(): OSError("no such file")}),
+        locator=_locator(),
     )
     spec = RunSpec(
         run_id=uuid4(),

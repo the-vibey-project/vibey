@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class WatchInterface(Protocol):
     @staticmethod
     def watch(
+        ctx: Any,
         run_id: str | None = ...,
         follow: bool = ...,
         stream: bool = ...,
