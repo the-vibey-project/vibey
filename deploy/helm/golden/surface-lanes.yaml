@@ -5676,6 +5676,7 @@ spec:
   components:
     - deployment: vibey-vibey-bookstack
     - deployment: vibey-vibey-bookstack-mariadb
+    - deployment: vibey-vibey-surface-docs
 
 ---
 # Source: vibey/templates/kannel.yaml
@@ -5694,6 +5695,7 @@ spec:
   surface: sms
   components:
     - deployment: vibey-vibey-kannel
+    - deployment: vibey-vibey-surface-sms
 
 ---
 # Source: vibey/templates/monitoring.yaml
@@ -5734,6 +5736,7 @@ spec:
     - deployment: vibey-vibey-plane-worker
     - deployment: vibey-vibey-plane-beat
     - deployment: vibey-vibey-plane-web
+    - deployment: vibey-vibey-surface-tracker
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5752,6 +5755,7 @@ spec:
   surface: cache
   components:
     - deployment: vibey-vibey-redis
+    - deployment: vibey-vibey-surface-cache
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5788,6 +5792,7 @@ spec:
   surface: secrets
   components:
     - deployment: vibey-vibey-openbao
+    - deployment: vibey-vibey-surface-secrets
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5806,6 +5811,7 @@ spec:
   surface: files
   components:
     - deployment: vibey-vibey-nextcloud
+    - deployment: vibey-vibey-surface-files
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5824,6 +5830,7 @@ spec:
   surface: email
   components:
     - deployment: vibey-vibey-postfix
+    - deployment: vibey-vibey-surface-email
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5842,6 +5849,7 @@ spec:
   surface: configstore
   components:
     - deployment: vibey-vibey-infisical
+    - deployment: vibey-vibey-surface-configuration
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5860,6 +5868,7 @@ spec:
   surface: blob
   components:
     - deployment: vibey-vibey-garage
+    - deployment: vibey-vibey-surface-blob
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -5968,6 +5977,7 @@ spec:
   surface: messaging
   components:
     - deployment: vibey-vibey-synapse
+    - deployment: vibey-vibey-surface-messaging
 
 ---
 # Source: vibey/templates/wazuh.yaml
@@ -5988,3 +5998,4 @@ spec:
     - deployment: vibey-vibey-wazuh-manager
     - deployment: vibey-vibey-wazuh-indexer
     - deployment: vibey-vibey-wazuh-dashboard
+    - deployment: vibey-vibey-surface-siem
