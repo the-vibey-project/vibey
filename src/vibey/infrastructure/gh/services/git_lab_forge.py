@@ -654,3 +654,20 @@ class GitLabForge(GitLabForgeInterface, ForgeAdapterInterface):
         if problem:
             return {}, problem
         return GitLabFacts().thread_page(numbers, discussions), ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        return None, self._no_branch_rules()
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        return False, self._no_branch_rules()
+
+    @staticmethod
+    def _no_branch_rules() -> str:
+        reason = (
+            "GitLab expresses protection as protected branches plus paid-tier approval and "
+            "push rules, which vibey-gh does not map rulesets onto"
+        )
+        return NotSupported(ForgeKind.GITLAB, "branch rules", reason).problem
