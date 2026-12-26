@@ -778,6 +778,11 @@ it is refused as an unknown engine. `cursorloop` and `agyloop` were retired by
 ADR-0078: a `vibey.toml` that names either — in `[engines]`, `[phases.*].engines` or
 `[engine_environment]` — is refused with an error that names the ADR.
 
+`paidloop` may be written where one of these ids goes — in `enabled`, `weights`,
+`[phases.*].engines` or `--engines` — and declares paidloop with `claudeloop` alone.
+Name another paid adapter to add it. A weight for both `paidloop` and `claudeloop`
+is refused. `sovereignloop` is not accepted this way.
+
 ### `[engines.slots]` { #enginesslots }
 
 Copied by `vibey new` with the other dispatch keys, and read by the worker under `hybrid`.

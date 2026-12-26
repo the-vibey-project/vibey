@@ -3584,3 +3584,13 @@ def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cann
     assert res.exit_code == 0, res.output
     assert "project stuck refused: its jobs stay queued" in res.output
     assert "no ready job" in res.output
+
+
+def test_worker_reads_paidloop_in_the_allow_list_as_its_default_adapter() -> None:
+    """`--azure bogus` makes `worker` exit 2 after the allow-list is read and before it
+    connects to anything."""
+    res = runner.invoke(Main.app, ["worker", "--engines", "paidloop", "--azure", "bogus"])
+
+    assert res.exit_code == 2, res.output
+    assert "Invalid engine" not in res.output
+    assert "--azure must be 'memory' or 'az'" in res.output
