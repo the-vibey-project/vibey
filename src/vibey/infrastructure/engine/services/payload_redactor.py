@@ -38,6 +38,11 @@ class PayloadRedactor(PayloadRedactorInterface):
         re.IGNORECASE,
     )
 
+    #: The two names a turn's token counts travel under (`TurnCompleted`). Each
+    #: contains "token", and each is a count: a whole number under exactly one of
+    #: these names is kept, anything else under them is redacted as before.
+    _COUNT_KEY_NAMES: Final[frozenset[str]] = frozenset({"input_tokens", "output_tokens"})
+
     _TEXT_REDACTOR: Final[SecretTextRedactorInterface] = SecretTextRedactor()
 
     def __init__(self, *, private_details: PrivateDetailPatternsInterface | None = None) -> None:
@@ -83,6 +88,8 @@ class PayloadRedactor(PayloadRedactorInterface):
     def _value(
         self, key: str | None, value: object, path: str, notes: dict[tuple[str, str], None]
     ) -> object:
+        if key in self._COUNT_KEY_NAMES and type(value) is int:
+            return value
         # A sensitive or private key takes the whole value, whatever its type.
         if key is not None:
             if self._SENSITIVE_KEY_NAMES.search(key):

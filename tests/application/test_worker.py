@@ -9,7 +9,12 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
-from tests.fakes.observability import LogLine, RecordingLogger, RecordingNotificationSink
+from tests.fakes.observability import (
+    LogLine,
+    RecordingLogger,
+    RecordingLogScope,
+    RecordingNotificationSink,
+)
 from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -25,6 +30,7 @@ from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.model_answer_rejected import ModelAnswerRejected
 from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
+from vibey.domain.engine.services.delivery_correlation import DeliveryCorrelation
 from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
 
@@ -1290,3 +1296,61 @@ async def test_an_injected_notice_service_announces_every_raised_gate() -> None:
     await loop.run_once(PROJECT_ID)
 
     assert notices.delivered == [(gates.raised[0].gate_id, 0, {"notifications": {"enabled": True}})]
+
+
+async def test_a_claimed_job_runs_inside_its_delivery_log_scope() -> None:
+    scope = RecordingLogScope()
+    seen: list[bool] = []
+
+    class _Watching:
+        async def handle(self, job: JobRecord) -> Queue.Outcome:
+            seen.append(scope.active)
+            return Success()
+
+    jobs = FakeJobRepository([make_job(PROJECT_ID)])
+    loop = WorkerLoop(
+        jobs=jobs,
+        gates=FakeHumanGateRepository(),
+        handler=_Watching(),
+        owner="w1",
+        log_scope=scope,
+    )
+
+    assert await loop.run_once(PROJECT_ID) is True
+
+    assert seen == [True]
+    assert scope.active is False
+    assert scope.bound_ids == [str(DeliveryCorrelation().for_project(PROJECT_ID).value)]
+
+
+async def test_nothing_claimable_enters_no_scope() -> None:
+    scope = RecordingLogScope()
+    loop = WorkerLoop(
+        jobs=FakeJobRepository([]),
+        gates=FakeHumanGateRepository(),
+        handler=_FixedHandler(Success()),
+        owner="w1",
+        log_scope=scope,
+    )
+
+    assert await loop.run_once(PROJECT_ID) is False
+
+    assert scope.bound_ids == []
+
+
+async def test_a_handler_exception_still_leaves_the_scope() -> None:
+    scope = RecordingLogScope()
+    job = make_job(PROJECT_ID)
+    jobs = FakeJobRepository([job])
+    loop = WorkerLoop(
+        jobs=jobs,
+        gates=FakeHumanGateRepository(),
+        handler=_FixedHandler(RuntimeError("boom")),
+        owner="w1",
+        log_scope=scope,
+    )
+
+    assert await loop.run_once(PROJECT_ID) is True
+
+    assert len(scope.bound_ids) == 1
+    assert scope.active is False

@@ -412,3 +412,18 @@ def test_redaction_classes_share_the_private_detail_values() -> None:
         PayloadRedactionClass.PHONE.value,
         PayloadRedactionClass.STREET_ADDRESS.value,
     ] == [member.value for member in PrivateDetailClass]
+
+
+def test_a_turns_token_counts_are_kept_because_they_are_counts() -> None:
+    payload = {"input_tokens": 1200, "output_tokens": 30}
+
+    assert CredentialRedactor.redact_payload(payload) == payload
+
+
+def test_only_a_whole_number_under_a_token_count_name_is_kept() -> None:
+    payload = {"input_tokens": "hunter2", "output_tokens": True, "auth_tokens": 1234}
+
+    redacted = CredentialRedactor.redact_payload(payload)
+    del redacted["_redactions"]
+
+    assert set(redacted.values()) == {CredentialShapes.REDACTED}

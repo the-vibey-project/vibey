@@ -18,6 +18,10 @@ from vibey.domain.engine.models.verification_contract import VerificationContrac
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.services.azure_cli_adapter import AzureCliAdapter
+from vibey.infrastructure.engine.services.in_memory_azure_client_adapter import (
+    InMemoryAzureClientAdapter,
+)
 
 SPEC = DeploymentSpec(
     "spec-1",
@@ -94,3 +98,24 @@ async def test_state_store_round_trips_spec_and_consent_per_project() -> None:
     assert (store.load_spec(project), store.load_consent(project)) == (SPEC, CONSENT)
     assert (store.load_spec(other), store.load_consent(other)) == (None, None)
     assert (store.saved_specs, store.saved_consents) == ([SPEC], [CONSENT])
+
+
+async def test_cloud_preview_records_the_plan_step_and_delegates() -> None:
+    cloud = FaultyCloudClient()
+
+    changes = await cloud.preview_plan(SPEC)
+
+    assert cloud.steps_run == [DeployStep.PLAN]
+    assert changes == await InMemoryAzureClientAdapter().preview_plan(SPEC)
+
+
+async def test_cloud_preview_fails_at_plan_on_cue() -> None:
+    cloud = FaultyCloudClient(fail_at=DeployStep.PLAN, failure=PermissionError("policy"))
+
+    with pytest.raises(PermissionError, match="policy"):
+        await cloud.preview_plan(SPEC)
+
+
+async def test_cloud_preview_refuses_an_inner_client_that_cannot_preview() -> None:
+    with pytest.raises(TypeError, match="cannot preview a plan"):
+        await FaultyCloudClient(AzureCliAdapter()).preview_plan(SPEC)
