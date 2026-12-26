@@ -22,6 +22,7 @@ from vibey.infrastructure.gh.services.gap import Gap
 from vibey.infrastructure.gh.services.interfaces.operation_estimate_interface import (
     OperationEstimateInterface,
 )
+from vibey.infrastructure.gh.services.measured_cost import MeasuredCost
 from vibey.infrastructure.gh.services.stage import Stage
 from vibey.infrastructure.gh.services.state_vector import StateVector
 
@@ -39,8 +40,9 @@ class OperationEstimate(OperationEstimateInterface):
     }
 
     COST_REASON = (
-        "no cost is measured yet — neither paid-lane spend nor local generation-seconds reach"
-        " this command, and a number is never invented (doctrine 10)"
+        "C(o) integrates the cost rate over the operation's duration T(o), and T(o) waits on"
+        " φ, which is not fitted yet — so this operation's cost is not computed; each lane's"
+        " measured history is shown beside it, never summed into one unit (doctrine 10)"
     )
 
     STAGE_DURATION_REASON = (
@@ -66,6 +68,7 @@ class OperationEstimate(OperationEstimateInterface):
     runner_read: bool
     offline: bool
     journal: Path | None
+    cost: MeasuredCost = MeasuredCost()
 
     @property
     def exit_code(self) -> int:
@@ -114,7 +117,11 @@ class OperationEstimate(OperationEstimateInterface):
                 "model": self.model,
                 "journal": None if self.journal is None else str(self.journal),
             },
-            "cost": {"value": None, "reason": OperationEstimate.COST_REASON},
+            "cost": {
+                "value": None,
+                "reason": OperationEstimate.COST_REASON,
+                "measured": self.cost.as_dict(),
+            },
             "repair": {"ranking": None, "reason": OperationEstimate.REPAIR_REASON},
             "runner": self.runner,
             "runner_read": self.runner_read,
@@ -132,6 +139,7 @@ class OperationEstimate(OperationEstimateInterface):
             ),
             f"{say} feasible: {self._headline()}",
             f"{say} cost: unknown — {OperationEstimate.COST_REASON}",
+            f"{say} cost measured: {self.cost.describe()}",
             f"{say} duration: unknown for the stages — {OperationEstimate.STAGE_DURATION_REASON}",
             f"{say} local model service: {self._service()}",
             (
