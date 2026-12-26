@@ -247,5 +247,6 @@ nav:
           - "0122 — The ledger segment codec, chunk rule, content address and hash walk": architecture/decisions/0122-the-ledger-segment-codec-chunk-rule-content-address-and-hash-walk.md
           - "0123 — The ledger rotates through its tiers: copy first, retire only after a ruling": architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling.md
           - "0124 — Starvation, aging and fairness of the claim order": architecture/decisions/0124-starvation-aging-and-fairness-of-the-claim-order.md
+          - "0125 — Anchoring the ledger chain's head": architecture/decisions/0125-anchoring-the-ledger-chains-head.md
           - "0126 — Proposals that park before any project exists": architecture/decisions/0126-proposals-that-park-before-any-project-exists.md
   - Research paper: paper.md
