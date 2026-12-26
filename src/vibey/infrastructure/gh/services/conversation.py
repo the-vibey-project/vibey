@@ -11,8 +11,11 @@ from vibey.infrastructure.gh.models.conversation_state import ConversationState
 from vibey.infrastructure.gh.models.evaluation import Evaluation
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.github_state import GithubState
-from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interaction_policy import InteractionPolicy
 from vibey.infrastructure.gh.services.interfaces.conversation_interface import ConversationInterface
+from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
+    InteractionPolicyInterface,
+)
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 
 
@@ -143,43 +146,25 @@ class Conversation(ConversationInterface):
         return wanted in {Conversation.comment_identity(comment), str(comment.get("id") or "")}
 
     @staticmethod
-    def _is_own_comment(author: str, cfg: GhConfig) -> bool:
-        """The automation's own identities, which must never be answered.
-
-        A reply to its own reply mentions the trigger again and would run forever, spending
-        real money each round. This is checked before anything else for that reason.
-        """
-        actor = InfrastructureGhConfig.normalise_actor(author)
-        return actor in {
-            InfrastructureGhConfig.normalise_actor(name) for name in cfg.conversation.ignore_actors
-        }
-
-    @staticmethod
-    def _trusted(author: str, cfg: GhConfig) -> bool:
-        actor = InfrastructureGhConfig.normalise_actor(author)
-        trusted = {InfrastructureGhConfig.normalise_actor(value) for value in cfg.trusted_authors}
-        if cfg.owner:
-            trusted.add(InfrastructureGhConfig.normalise_actor(cfg.owner))
-        return bool(actor) and actor in trusted
-
-    @staticmethod
     def evaluate(
         comment: dict[str, Any],
         subject: dict[str, Any],
         cfg: GhConfig,
         *,
         stored: ConversationState | None = None,
+        interaction: InteractionPolicyInterface | None = None,
     ) -> Evaluation:
         """Decide whether one comment gets a response, and how far that response may reach."""
         from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
 
         policy = cfg.conversation
+        rules = interaction or InteractionPolicy.from_config(cfg)
         number = int(subject["number"])
         comment_id = Conversation.comment_identity(comment)
         author = str((comment.get("author") or comment.get("user") or {}).get("login", ""))
         body = str(comment.get("body") or "")
         is_pr = ConversationThread(subject).is_pull_request
-        trusted = Conversation._trusted(author, cfg)
+        trusted = rules.is_trusted(author)
         state = stored or ConversationState(subject=number)
         handle = Conversation.matched_trigger(body, policy)
         legacy = bool(handle) and handle != policy.trigger
@@ -205,7 +190,7 @@ class Conversation(ConversationInterface):
 
         # Ordered deliberately: the loop guard runs before every other consideration, because
         # a mistake here is the one that keeps costing money after everyone has gone home.
-        if Conversation._is_own_comment(author, cfg):
+        if rules.is_own(author):
             return result(Conversation.SKIP, "the automation does not answer its own comments")
         if not policy.enabled:
             return result(Conversation.SKIP, "conversation is disabled")
@@ -215,11 +200,11 @@ class Conversation(ConversationInterface):
             return result(Conversation.SKIP, "the thread is closed")
         if state.last_comment_id == comment_id:
             return result(Conversation.SKIP, "this comment was already answered")
-        if not trusted and not policy.respond_to_untrusted:
+        if not rules.may_respond(author):
             return result(
                 Conversation.SKIP, "responses to authors outside the trusted set are disabled"
             )
-        if state.interactions >= policy.max_interactions:
+        if not rules.within_budget(state.interactions):
             return result(
                 Conversation.BLOCKED,
                 f"this thread has used its {policy.max_interactions} interactions",
