@@ -42,6 +42,7 @@ from tests.fakes.engines import (
 )
 from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_amqp import InMemoryHarnessTopology
 from tests.fakes.harness_client import ScriptedHarnessClient
 from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
@@ -404,6 +405,9 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -605,6 +609,9 @@ from vibey.infrastructure.engine.services.interfaces.test_harness_run_executor_i
 from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
     TestHarnessRunStoreInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.test_harness_topology_interface import (
+    TestHarnessTopologyInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
     WorkingTreeDigestInterface,
@@ -677,6 +684,16 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=TestHarnessTopologyInterface,
+        build=InMemoryHarnessTopology,
+        note="the real topology over InMemoryAmqpClient (A2)",
+    ),
+    FakeRegistration(
+        port=AmqpClientInterface,
+        build=InMemoryAmqpClient,
+        note="the family's in-memory broker (rmq-r04; amendment A4)",
+    ),
     FakeRegistration(
         port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
     ),
@@ -1294,6 +1311,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    TestHarnessTopologyInterface,
+    AmqpClientInterface,
     MachineLockInterface,
     WorkingTreeDigestInterface,
     AtomicFileInterface,
