@@ -19,6 +19,10 @@ class ForgeRead:
     `high_water` is the latest update time among what was walked, in the forge's own clock,
     for a class that can be resumed from a moment; `None` for one that cannot, or when the
     walk returned nothing.
+
+    `hold` is the earliest moment a later capture of this class must still walk from, because
+    something walked was not finished (a workflow run still in progress); `None` when nothing
+    holds the class's cursor back.
     """
 
     forge_class: str
@@ -26,3 +30,4 @@ class ForgeRead:
     observations: tuple[Observation, ...] = ()
     high_water: str | None = None
     problem: str = ""
+    hold: str | None = None

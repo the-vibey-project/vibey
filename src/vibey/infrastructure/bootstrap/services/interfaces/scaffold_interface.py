@@ -10,13 +10,18 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class ScaffoldInterface(Protocol):
     @staticmethod
-    def list_templates() -> list[str]: ...
+    def list_templates(templates_root: Path | None = None) -> list[str]: ...
 
     @staticmethod
-    def scaffold(name: str, out_dir: Path, variables: dict[str, str]) -> Path: ...
+    def scaffold(
+        name: str,
+        out_dir: Path,
+        variables: dict[str, str],
+        templates_root: Path | None = None,
+    ) -> Path: ...
 
     @staticmethod
-    def main(argv: list[str] | None = ...) -> int: ...
+    def main(argv: list[str] | None = ..., templates_root: Path | None = None) -> int: ...
 
     @staticmethod
     def main_azbootstrap(argv: list[str] | None = ...) -> int:

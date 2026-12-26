@@ -71,6 +71,8 @@ def _estimator(
     journal: Path | None = None,
     pipeline: Pipeline | None = None,
     models: Models | None = None,
+    billing_ledger: Path | None = None,
+    billing_cycle: int | None = None,
 ) -> OperationEstimator:
     return OperationEstimator(
         "qwen2.5-coder:14b",
@@ -81,6 +83,8 @@ def _estimator(
         machine_sampler=Machines(machine),
         model_sampler=models or Models(model),
         clock=lambda: 1_800_000_000.0,
+        billing_ledger=billing_ledger,
+        billing_cycle=billing_cycle,
     )
 
 
@@ -501,60 +505,6 @@ def test_estimate_is_a_capability_on_every_surface():
 # -- the measured history of both lanes (#792) ---------------------------------------------
 
 
-def test_measured_cost_shows_both_lanes_apart():
-    cost = MeasuredCost(2.5, 2.0, 60.0, Path(".vibey/billing-ledger.jsonl"))
-    assert cost.describe() == (
-        "paid lane $2.50, local lane 2.0 generation-seconds, over 60s of"
-        " .vibey/billing-ledger.jsonl"
-    )
-    assert cost.as_dict() == {
-        "paid_dollars": 2.5,
-        "generation_seconds": 2.0,
-        "window_seconds": 60.0,
-        "ledger": ".vibey/billing-ledger.jsonl",
-        "problems": [],
-    }
-
-
-def test_measured_cost_says_which_lane_is_unknown():
-    text = MeasuredCost(None, 2.0, None, Path("b.jsonl")).describe()
-    assert "paid lane unknown" in text and "an untimed window" in text
-    assert "unknown generation-seconds" in MeasuredCost(2.5, None, 60.0, Path("b.jsonl")).describe()
-
-
-def test_measured_cost_with_nothing_measured_names_why():
-    problems = ("billing ledger unavailable at b.jsonl: missing",)
-    assert MeasuredCost(ledger=Path("b.jsonl"), problems=problems).describe() == (
-        "unknown — billing ledger unavailable at b.jsonl: missing (b.jsonl)"
-    )
-    empty = MeasuredCost(ledger=Path("b.jsonl")).describe()
-    assert "holds no spend and no timed local turn" in empty
-
-
-def test_measured_cost_appends_its_problems():
-    cost = MeasuredCost(1.0, 2.0, 3.0, Path("b.jsonl"), ("1 of 3 local turn(s) untimed",))
-    assert cost.describe().endswith(" — 1 of 3 local turn(s) untimed")
-
-
-def test_no_measured_cost_is_not_read():
-    assert MeasuredCost().describe().startswith("not read")
-    assert MeasuredCost().as_dict()["ledger"] is None
-
-
-def test_the_report_shows_measured_cost_under_an_unknown_c_of_o():
-    cost = MeasuredCost(2.5, 2.0, 60.0, Path("b.jsonl"))
-    estimate = dataclasses.replace(_estimator().estimate("develop"), cost=cost)
-    lines = estimate.lines()
-    at = lines.index(f"vibey-gh estimate: cost: unknown — {OperationEstimate.COST_REASON}")
-    assert lines[at + 1].startswith("vibey-gh estimate: cost measured: paid lane $2.50")
-    assert estimate.as_dict()["cost"]["value"] is None
-    assert estimate.as_dict()["cost"]["measured"]["paid_dollars"] == 2.5
-
-
-def test_measured_cost_satisfies_its_seam():
-    assert isinstance(MeasuredCost(), MeasuredCostInterface)
-
-
 def _probed(*probes: MaterialProbeInterface, offline: bool = True) -> OperationEstimator:
     return OperationEstimator(
         "qwen2.5-coder:14b",
@@ -618,3 +568,132 @@ def test_a_later_probe_replaces_an_earlier_reading():
 
 def test_without_probes_the_estimate_is_the_fit_alone():
     assert _estimator().estimate("develop").state.measured == 2
+
+
+# -- the measured history of both lanes (#792) ---------------------------------------------
+
+
+def test_measured_cost_shows_both_lanes_apart():
+    cost = MeasuredCost(2.5, 2.0, 60.0, Path(".vibey/billing-ledger.jsonl"))
+    assert cost.describe() == (
+        "paid lane $2.50, local lane 2.0 generation-seconds, over 60s of"
+        " .vibey/billing-ledger.jsonl"
+    )
+    assert cost.as_dict() == {
+        "paid_dollars": 2.5,
+        "generation_seconds": 2.0,
+        "window_seconds": 60.0,
+        "ledger": ".vibey/billing-ledger.jsonl",
+        "problems": [],
+        "cycle": None,
+        "paid_reason": None,
+        "generation_reason": None,
+    }
+
+
+def test_measured_cost_says_which_lane_is_unknown():
+    text = MeasuredCost(None, 2.0, None, Path("b.jsonl")).describe()
+    assert "paid lane unknown" in text and "an untimed window" in text
+    assert "unknown generation-seconds" in MeasuredCost(2.5, None, 60.0, Path("b.jsonl")).describe()
+
+
+def test_measured_cost_with_nothing_measured_names_why():
+    problems = ("billing ledger unavailable at b.jsonl: missing",)
+    assert MeasuredCost(ledger=Path("b.jsonl"), problems=problems).describe() == (
+        "unknown — billing ledger unavailable at b.jsonl: missing (b.jsonl)"
+    )
+    empty = MeasuredCost(ledger=Path("b.jsonl")).describe()
+    assert "holds no spend and no timed local turn" in empty
+
+
+def test_measured_cost_appends_its_problems():
+    cost = MeasuredCost(1.0, 2.0, 3.0, Path("b.jsonl"), ("1 of 3 local turn(s) untimed",))
+    assert cost.describe().endswith(" — 1 of 3 local turn(s) untimed")
+
+
+def test_no_measured_cost_is_not_read():
+    assert MeasuredCost().describe().startswith("not read")
+    assert MeasuredCost().as_dict()["ledger"] is None
+
+
+def test_the_report_shows_measured_cost_under_an_unknown_c_of_o():
+    cost = MeasuredCost(2.5, 2.0, 60.0, Path("b.jsonl"))
+    estimate = dataclasses.replace(_estimator().estimate("develop"), cost=cost)
+    lines = estimate.lines()
+    at = lines.index(f"vibey-gh estimate: cost: unknown — {OperationEstimate.COST_REASON}")
+    assert lines[at + 1].startswith("vibey-gh estimate: cost measured: paid lane $2.50")
+    assert estimate.as_dict()["cost"]["value"] is None
+    assert estimate.as_dict()["cost"]["measured"]["paid_dollars"] == 2.5
+
+
+def test_measured_cost_satisfies_its_seam():
+    assert isinstance(MeasuredCost(), MeasuredCostInterface)
+
+
+# -- reading the billing ledger (#793) -----------------------------------------------------
+
+
+def _billing(path: Path) -> Path:
+    """One paid turn and, sixty seconds later, one local turn of 2.0 generation-seconds."""
+    records = (
+        {"shard": {}},
+        {
+            "kind": "TurnCompleted",
+            "produced_at": "2026-09-18T00:00:00+00:00",
+            "payload": {"cost_usd": 2.5},
+        },
+        {
+            "kind": "TurnCompleted",
+            "produced_at": "2026-09-18T00:01:00+00:00",
+            "payload": {
+                "model_ms": 900,
+                "server_timings": {"prompt_ms": 500.0, "predicted_ms": 1500.0},
+            },
+        },
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    return path
+
+
+def test_the_estimator_reads_measured_cost_from_the_billing_ledger(tmp_path):
+    path = _billing(tmp_path / "billing.jsonl")
+    cost = _estimator(billing_ledger=path).estimate("develop").cost
+    assert cost == MeasuredCost(2.5, 2.0, 60.0, path, ())
+
+
+def test_without_a_billing_ledger_nothing_is_read():
+    assert _estimator().estimate("develop").cost == MeasuredCost()
+
+
+def test_a_missing_billing_ledger_is_a_named_problem(tmp_path):
+    cost = _estimator(billing_ledger=tmp_path / "absent.jsonl").estimate("develop").cost
+    assert (cost.paid_dollars, cost.generation_seconds) == (None, None)
+    assert cost.problems[0].startswith("billing ledger unavailable at")
+
+
+def test_the_command_reads_the_forecasts_billing_ledger(repo, capsys):
+    root, _models, runner = repo
+    _billing(root / ".vibey" / "billing-ledger.jsonl")
+    assert (
+        Cli.main(["estimate", "--operation", "develop", "--json"], services=_services(runner)) == 3
+    )
+    cost = json.loads(capsys.readouterr().out)["cost"]
+    assert cost["value"] is None
+    assert cost["measured"]["paid_dollars"] == 2.5
+    assert cost["measured"]["generation_seconds"] == 2.0
+    assert cost["measured"]["ledger"].endswith(".vibey/billing-ledger.jsonl")
+
+
+def test_the_command_takes_a_billing_ledger_flag(repo, capsys, tmp_path):
+    *_, runner = repo
+    path = _billing(tmp_path / "elsewhere" / "ledger.jsonl")
+    argv = ["estimate", "--operation", "develop", "--json", "--billing-ledger", str(path)]
+    assert Cli.main(argv, services=_services(runner)) == 3
+    assert json.loads(capsys.readouterr().out)["cost"]["measured"]["ledger"] == str(path)
+
+
+def test_the_command_says_when_the_billing_ledger_is_absent(repo, capsys):
+    *_, runner = repo
+    assert Cli.main(["estimate", "--operation", "develop"], services=_services(runner)) == 3
+    assert "cost measured: unknown — billing ledger unavailable at" in capsys.readouterr().out

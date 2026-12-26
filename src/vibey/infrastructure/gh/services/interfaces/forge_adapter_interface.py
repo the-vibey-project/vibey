@@ -219,6 +219,11 @@ class ForgeAdapterInterface(Protocol):
         """Add a comment to an issue, and a problem."""
         ...
 
+    def create_issue_comment(self, number: int, body: str) -> tuple[str, str]:
+        """Add a comment to an issue's conversation: the forge's id for it, and a problem.
+        A forge that numbers change requests apart from issues refuses rather than guess."""
+        ...
+
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         """Replace the body of a comment this adapter read, and a problem."""
         ...

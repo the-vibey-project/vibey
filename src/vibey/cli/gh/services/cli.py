@@ -80,6 +80,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.provenance import Provenance
     from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
+    from vibey.infrastructure.gh.services.interfaces.estimate_probes_interface import (
+        EstimateProbesInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.forge_reader_interface import (
         ForgeReaderInterface,
     )
@@ -1531,10 +1534,13 @@ class Cli(CliInterface):
         return int(getattr(commands, args.slots_action)(args))
 
     @staticmethod
-    def _estimate(args: argparse.Namespace) -> int:
+    def _estimate(
+        args: argparse.Namespace, *, probes: EstimateProbesInterface | None = None
+    ) -> int:
         # Module-level like every other handler in this file: argparse dispatches through
         # `set_defaults(func=...)`. It only resolves configuration and prints; the estimate
         # itself is `OperationEstimator`'s (ADR-0016).
+        from vibey.infrastructure.gh.services.estimate_probes import EstimateProbes
         from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
         from vibey.infrastructure.gh.services.fit_loop import FitLoop
         from vibey.infrastructure.gh.services.ollama_model_sampler import OllamaModelSampler
@@ -1554,13 +1560,25 @@ class Cli(CliInterface):
             args.base_url, fallback=cfg.pr_automation.fallback.base_url
         )
         model = args.model or cfg.estimate.model or cfg.pr_automation.fallback.model
-        # Read, never written: the fit loop's own observations inform the duration.
+        # The fit loop's own observations inform the duration and are never written here;
+        # the hardware series appends its own sample lines to the same journal.
         if args.no_journal:
             journal = None
         elif args.journal:
             journal = Path(args.journal)
         else:
             journal = FitLoop.default_journal()
+        try:
+            measured_by = (probes or EstimateProbes()).build(
+                cfg, stage_names=pipeline.names, journal=journal
+            )
+        except ValueError as exc:
+            print(f"vibey-gh estimate: {exc}", file=sys.stderr)
+            return 2
+        billing_reference = Path(args.billing_ledger or cfg.estimate.forecast_billing_ledger)
+        billing_ledger = (
+            billing_reference if billing_reference.is_absolute() else cfg.root / billing_reference
+        )
         estimator = args.services.operation_estimator(
             model,
             base_url=base_url,
@@ -1568,6 +1586,9 @@ class Cli(CliInterface):
             journal=journal,
             pipeline=pipeline,
             evaluator=evaluator,
+            probes=measured_by,
+            billing_ledger=billing_ledger,
+            billing_cycle=args.cycle,
         )
         try:
             result = estimator.estimate(
@@ -2074,9 +2095,10 @@ class Cli(CliInterface):
                         print(document, end="")
             elif args.action == "reply":
                 body = Cli._read_text(args.body, args.services.stdin)
-                if not args.services.conversation.reply(args.subject, body, cfg):
-                    raise RuntimeError("could not post the reply")
-                print(f"vibey-gh: replied on #{args.subject}")
+                comment_id, problem = args.services.conversation.reply(args.subject, body, cfg)
+                if problem:
+                    raise RuntimeError(f"could not post the reply: {problem}")
+                print(f"vibey-gh: replied on #{args.subject} (comment {comment_id})")
             else:  # record-response
                 state = args.services.conversation.record(
                     args.subject, Cli._read_json(args.input, args.services.stdin)
@@ -3152,16 +3174,30 @@ class Cli(CliInterface):
             help="also read a runner that is not on this machine (default: offline, unless"
             " [estimate] offline = false)",
         )
+        es.add_argument(
+            "--billing-ledger",
+            type=Path,
+            help="the billing ledger whose measured cost is shown beside C(o) (default:"
+            " [estimate.forecast] billing_ledger, the file vibey-gh forecast reads)",
+        )
+        es.add_argument(
+            "--cycle",
+            type=int,
+            help="show the measured cost of this project cycle only, the span `vibey cost`"
+            " totals (default: the whole billing ledger)",
+        )
         es_journal = es.add_mutually_exclusive_group()
         es_journal.add_argument(
             "--journal",
-            help="the fit journal whose observations inform the duration; read, never written"
+            help="the fit journal: its observations inform the duration, and the hardware"
+            " series appends one sample to it"
             " (default: $VIBEY_GH_FIT_JOURNAL, else ~/.local/state/vibey-gh/fit.jsonl)",
         )
         es_journal.add_argument(
             "--no-journal",
             action="store_true",
-            help="read no observations: the duration is unknown",
+            help="no journal: the duration and the hardware series are unknown, and nothing"
+            " is written",
         )
         es.add_argument(
             "--record-run",

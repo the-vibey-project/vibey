@@ -79,6 +79,7 @@ class CliComposition(CliCompositionInterface):
         operator_runner: Callable[..., None] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         sigterm: SigtermLatchInterface | None = None,
+        on_a_terminal: Callable[[], bool] | None = None,
     ) -> None:
         self._postgres_local = postgres_local
         self._locator = locator or ExecutableLocator()
@@ -88,6 +89,7 @@ class CliComposition(CliCompositionInterface):
         self._operator_runner = operator_runner
         self._sleep = sleep
         self._sigterm = sigterm or SigtermLatch.sigterm_latch()
+        self._on_a_terminal = on_a_terminal
         self._local_stack = local_stack
         self._surface_composition = surface_composition
         self._open_app = open_app
@@ -142,6 +144,10 @@ class CliComposition(CliCompositionInterface):
     @property
     def sigterm(self) -> SigtermLatchInterface:
         return self._sigterm
+
+    @property
+    def on_a_terminal(self) -> Callable[[], bool] | None:
+        return self._on_a_terminal
 
     @property
     def local_stack(self) -> LocalStackFactoryInterface:

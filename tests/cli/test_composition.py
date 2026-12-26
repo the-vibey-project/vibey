@@ -116,6 +116,7 @@ def test_every_collaborator_defaults_to_production() -> None:
     assert composition.operator_runner == Handlers.run
     assert composition.sleep is asyncio.sleep
     assert composition.sigterm is SigtermLatch.sigterm_latch()
+    assert composition.on_a_terminal is None
 
 
 def test_a_given_collaborator_is_the_one_handed_back() -> None:

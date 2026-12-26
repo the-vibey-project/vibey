@@ -9,15 +9,16 @@ exist so a helper cannot take down its caller.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import os
 import signal
 import socket
+import sys
 import threading
 import time
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
 
 import pytest
 
@@ -91,10 +92,9 @@ def test_pod_context_comes_from_the_downward_api(monkeypatch):
 def test_a_leader_election_cycle_that_fails_is_only_logged(caplog, monkeypatch):
     from vibey.infrastructure.bootstrap.services.leader_election import LeaderElection
 
-    election = LeaderElection(configmap_name="leases", identity="me", lease_seconds=1)
-    monkeypatch.setattr(
-        election, "_try_acquire", MagicMock(side_effect=RuntimeError("lease store is down"))
-    )
+    monkeypatch.delenv("LEADER_HOLDER", raising=False)
+    # An identity that is no string cannot be written to the lease, so the cycle fails.
+    election = LeaderElection(configmap_name="leases", identity=7, lease_seconds=1)  # type: ignore[arg-type]
     with caplog.at_level(logging.DEBUG):
         election.start()
         time.sleep(0.2)
@@ -157,30 +157,24 @@ def test_a_counter_bump_with_an_unusable_amount_is_swallowed():
 # ═══════════════════════════════════════════════════════════ http
 
 
-def test_ssrf_screening_rejects_a_private_address(monkeypatch):
-    monkeypatch.setattr(
-        socket, "getaddrinfo", lambda host, port: [(None, None, None, None, ("10.0.0.5", 0))]
-    )
+def test_ssrf_screening_rejects_a_private_address():
     with pytest.raises(ValueError, match="SSRF blocked private address"):
-        Common.check_ssrf("https://internal.example.com/x")
+        Common.check_ssrf("https://10.0.0.5/x")
 
 
-def test_ssrf_screening_allows_a_public_address(monkeypatch):
-    monkeypatch.setattr(
-        socket, "getaddrinfo", lambda host, port: [(None, None, None, None, ("93.184.216.34", 0))]
-    )
-    Common.check_ssrf("https://example.com/x")
+def test_ssrf_screening_allows_a_public_address():
+    Common.check_ssrf("https://93.184.216.34/x")
 
 
 def test_ssrf_screening_can_be_told_to_allow_private_hosts():
     Common.check_ssrf("https://internal.example.com/x", allow_private=True)
 
 
-def test_a_host_that_does_not_resolve_is_left_to_the_request_to_fail(monkeypatch):
-    monkeypatch.setattr(
-        socket, "getaddrinfo", MagicMock(side_effect=socket.gaierror("no such host"))
-    )
-    Common.check_ssrf("https://nonexistent.invalid/x")
+def test_a_host_that_does_not_resolve_is_left_to_the_request_to_fail():
+    def unresolvable(host: str, port: None) -> list[object]:
+        raise socket.gaierror("no such host")
+
+    Common.check_ssrf("https://nonexistent.invalid/x", resolver=unresolvable)
 
 
 def test_a_pem_without_a_begin_marker_has_its_whitespace_normalised():
@@ -189,23 +183,29 @@ def test_a_pem_without_a_begin_marker_has_its_whitespace_normalised():
     assert Http.normalize_pem("aaa bbb\tccc") == "aaa\nbbb\nccc"
 
 
-async def test_an_async_client_this_module_created_is_closed_again(monkeypatch):
-    from vibey.infrastructure.bootstrap.controllers.async_client import AsyncClient
+class OwnedClient:
+    def __init__(self) -> None:
+        self.closed = 0
 
-    async def request(*a, **kw):
+    async def request(self, *args: object, **kwargs: object) -> str:
         return "response"
 
-    closed: list[bool] = []
+    async def aclose(self) -> None:
+        self.closed += 1
 
-    async def aclose():
-        closed.append(True)
 
-    client = MagicMock(request=request, aclose=aclose)
-    monkeypatch.setattr(AsyncClient, "build_async_client", lambda: client)
-    monkeypatch.setattr(Common, "check_ssrf", lambda url, allow_private=False: None)
+async def test_an_async_client_this_module_created_is_closed_again():
+    from vibey.infrastructure.bootstrap.controllers.async_client import AsyncClient
 
-    assert await AsyncClient.async_request_with_retry("get", "https://example.com") == "response"
-    assert closed == [True]
+    client = OwnedClient()
+
+    assert (
+        await AsyncClient.async_request_with_retry(
+            "get", "https://93.184.216.34", client_builder=lambda: client
+        )
+        == "response"
+    )
+    assert client.closed == 1
 
 
 # ═══════════════════════════════════════════════════════════ logging
@@ -220,48 +220,22 @@ def test_correlation_scope_ignores_keys_with_no_value():
         assert CorrelationFilter.get_correlation_id() == "cid"
 
 
-def test_a_context_var_that_cannot_be_reset_does_not_break_the_scope(monkeypatch):
-    """A token minted in another Context makes reset() raise; the scope must still exit.
-
-    Deliberately leaves the context vars dirty, so this restores them by hand — a
-    leaked correlation id would show up in unrelated tests as a phantom field.
-    """
-    real_var_for = CorrelationFilter._var_for
-    before = {name: var.get() for name, var in CorrelationFilter._VARS.items()}
-
-    class Brittle:
-        def __init__(self, inner):
-            self._inner = inner
-
-        def set(self, value):
-            self._inner.set(value)
-            return "a token from another context"
-
-        def get(self, *a):
-            return self._inner.get(*a)
-
-        def reset(self, token):
-            raise ValueError("token was created in a different Context")
-
-    monkeypatch.setattr(CorrelationFilter, "_var_for", lambda name: Brittle(real_var_for(name)))
-    try:
-        with CorrelationFilter.correlation_scope("cid", tenant="acme"):
-            pass  # exiting must not raise
-    finally:
-        monkeypatch.undo()
-        for name, var in CorrelationFilter._VARS.items():
-            var.set(before.get(name))
+def test_a_context_var_that_cannot_be_reset_does_not_break_the_scope():
+    """A token minted in another Context makes reset() raise; the scope must still exit."""
+    scope = CorrelationFilter.correlation_scope("cid", tenant="acme")
+    contextvars.copy_context().run(scope.__enter__)
+    scope.__exit__(None, None, None)  # must not raise
     assert CorrelationFilter.get_correlation_id() is None
 
 
-def test_the_correlation_filter_survives_an_unwritable_record(monkeypatch):
+def test_the_correlation_filter_survives_an_unwritable_record():
     record = logging.LogRecord("svc", logging.INFO, __file__, 1, "m", None, None)
 
     class Locked(dict):
         def __setitem__(self, key, value):
             raise RuntimeError("record is frozen")
 
-    monkeypatch.setattr(record, "__dict__", Locked(record.__dict__), raising=False)
+    record.__dict__ = Locked(record.__dict__)
     with CorrelationFilter.correlation_scope("cid"):
         assert CorrelationFilter().filter(record) is True
 
@@ -275,14 +249,11 @@ def test_strict_debug_checking_reads_the_usual_truthy_spellings(monkeypatch):
     assert Formatter._debug_strict_check_enabled() is False
 
 
-def test_a_payload_json_cannot_encode_falls_back_to_the_safe_dumper(monkeypatch):
+def test_a_payload_json_cannot_encode_falls_back_to_the_safe_dumper():
     record = logging.LogRecord("svc", logging.INFO, __file__, 1, "m", None, None)
-    with patch(
-        "vibey.infrastructure.bootstrap.services.json_log_formatter.json.dumps",
-        side_effect=RuntimeError("encoder exploded"),
-    ):
-        rendered = JsonLogFormatter().format(record)
-    assert "m" in rendered
+    record.payload = {(1, 2): "a key JSON cannot write"}
+    rendered = JsonLogFormatter().format(record)
+    assert "a key JSON cannot write" in rendered and "svc" in rendered
 
 
 def test_noise_suppression_skips_blanks_and_duplicates():
@@ -297,20 +268,11 @@ def test_noise_suppression_skips_blanks_and_duplicates():
 # ═══════════════════════════════════════════════════════════ metrics
 
 
-@pytest.mark.parametrize(
-    "target", ["usage_snapshot", "bootstrap_initialized", "_last_settle_age_seconds"]
-)
-def test_one_broken_source_does_not_empty_the_metrics_snapshot(monkeypatch, target):
-    module = {
-        "usage_snapshot": "vibey.infrastructure.bootstrap.services.openai.Openai",
-        "bootstrap_initialized": (
-            "vibey.infrastructure.bootstrap.services.bootstrap_bootstrap.BootstrapBootstrap"
-        ),
-        "_last_settle_age_seconds": "vibey.infrastructure.bootstrap.services.heartbeat.Heartbeat",
-    }[target]
-    with patch(f"{module}.{target}", side_effect=RuntimeError("source is down")):
-        snapshot = Metrics.build_metrics_snapshot()
-    assert isinstance(snapshot, dict)
+@pytest.mark.parametrize("source", ["openai", "bootstrap_bootstrap", "heartbeat"])
+def test_one_broken_source_does_not_empty_the_metrics_snapshot(monkeypatch, source):
+    monkeypatch.setitem(sys.modules, f"vibey.infrastructure.bootstrap.services.{source}", None)
+    snapshot = Metrics.build_metrics_snapshot()
+    assert set(snapshot) >= {"latency", "alert_counters"}
 
 
 # ═══════════════════════════════════════════════════════════ pdf_safety
@@ -324,9 +286,7 @@ def test_a_field_that_cannot_be_scrubbed_is_skipped():
         def __iter__(self):
             raise RuntimeError("not iterable either")
 
-    reader = MagicMock()
-    reader.trailer = {"/Root": {"/AcroForm": {"/Fields": Hostile()}}}
-    reader.pages = []
+    reader = SimpleNamespace(trailer={"/Root": {"/AcroForm": {"/Fields": Hostile()}}}, pages=[])
     assert PdfSafety.sanitize_pdf_for_passthrough(reader) is reader  # must not raise
 
 
@@ -338,36 +298,32 @@ def test_an_annotation_list_item_that_cannot_be_scrubbed_is_skipped():
         def __contains__(self, key):
             raise RuntimeError("also broken")
 
-    reader = MagicMock()
-    reader.trailer = {"/Root": {}}
-    reader.pages = [{"/Annots": [HostileAnnot()]}]
+    reader = SimpleNamespace(trailer={"/Root": {}}, pages=[{"/Annots": [HostileAnnot()]}])
     assert PdfSafety.sanitize_pdf_for_passthrough(reader) is reader  # returned, not raised
 
 
 # ═══════════════════════════════════════════════════════════ path_safety
 
 
-def test_an_unresolvable_root_is_a_configuration_error(monkeypatch):
+@pytest.fixture
+def vanished_working_directory(monkeypatch, tmp_path):
+    """A working directory that no longer exists, so no relative path resolves."""
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+
+
+def test_an_unresolvable_root_is_a_configuration_error(vanished_working_directory):
     from vibey.infrastructure.bootstrap.services.path_safety import PathSafety
 
-    monkeypatch.setattr(Path, "resolve", MagicMock(side_effect=OSError("too many symlinks")))
     with pytest.raises(ValueError, match="allowed_root could not be resolved"):
-        PathSafety.confine_to_root("f.txt", allowed_root="/data")
+        PathSafety.confine_to_root("f.txt", allowed_root="data")
 
 
-def test_an_unresolvable_candidate_path_is_rejected(monkeypatch, tmp_path):
+def test_an_unresolvable_candidate_path_is_rejected(vanished_working_directory, tmp_path):
     from vibey.infrastructure.bootstrap.services.path_safety import PathSafety
 
-    real_resolve = Path.resolve
-    calls = {"n": 0}
-
-    def resolve(self, *a, **kw):
-        calls["n"] += 1
-        if calls["n"] > 1:
-            raise OSError("too many symlinks")
-        return real_resolve(self, *a, **kw)
-
-    monkeypatch.setattr(Path, "resolve", resolve)
     with pytest.raises(ValueError, match="path could not be resolved"):
         PathSafety.confine_to_root("f.txt", allowed_root=str(tmp_path))
 
@@ -415,13 +371,10 @@ def test_latency_ignores_an_operation_with_no_name():
     assert _LatencySamples.latency_snapshot() == {}
 
 
-def test_recording_latency_never_raises_even_when_the_store_is_broken(monkeypatch):
-    broken = MagicMock()
-    broken.__enter__ = MagicMock(side_effect=RuntimeError("lock is wedged"))
-    broken.__exit__ = MagicMock(return_value=False)
-    monkeypatch.setattr(_LatencySamples, "_HIST_LOCK", broken)
+def test_recording_latency_never_raises_on_a_duration_that_is_no_number():
+    _LatencySamples.reset_latency_state()
     assert (
-        _LatencySamples._record_latency("op", 1.0, error=False, slow=False) is None
+        _LatencySamples._record_latency("op", "slow", error=False, slow=False) is None  # type: ignore[arg-type]
     )  # must not raise
 
 

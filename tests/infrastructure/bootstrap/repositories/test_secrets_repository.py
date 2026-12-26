@@ -6,7 +6,6 @@ Tests Azure Key Vault integration for secure secrets management.
 """
 
 import os
-from unittest.mock import patch
 
 import pytest
 
@@ -16,18 +15,23 @@ from vibey.infrastructure.bootstrap.repositories.secrets_repository import Secre
 VAULT = "https://test.vault.azure.net"
 
 
+@pytest.fixture
+def empty_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in list(os.environ):
+        monkeypatch.delenv(key)
+
+
 @pytest.mark.unit
 class TestSecretsRepository:
     """Test suite for SecretsRepository."""
 
-    def test_init_without_vault_url_uses_env_only(self):
+    def test_init_without_vault_url_uses_env_only(self, empty_environment):
         """Test initialization without vault URL uses environment variables only."""
-        with patch.dict(os.environ, {}, clear=True):
-            repo = SecretsRepository()
+        repo = SecretsRepository()
 
-            assert repo.vault_url is None
-            assert repo._key_vault_available is False
-            assert repo._secret_client is None
+        assert repo.vault_url is None
+        assert repo._key_vault_available is False
+        assert repo._secret_client is None
 
     def test_init_with_vault_url(self):
         """Test initialization with vault URL."""
@@ -38,23 +42,22 @@ class TestSecretsRepository:
         assert vault.vault_url == VAULT
         assert repo.is_available() is True
 
-    def test_get_secret_from_environment(self):
+    def test_get_secret_from_environment(self, monkeypatch):
         """Test get_secret retrieves from environment when Key Vault unavailable."""
         repo = SecretsRepository()
 
-        with patch.dict(os.environ, {"TEST_SECRET": "env-secret-value"}):
-            result = repo.get_secret("TEST_SECRET")
+        monkeypatch.setenv("TEST_SECRET", "env-secret-value")
+        result = repo.get_secret("TEST_SECRET")
 
-            assert result == "env-secret-value"
+        assert result == "env-secret-value"
 
-    def test_get_secret_returns_none_when_not_found(self):
+    def test_get_secret_returns_none_when_not_found(self, empty_environment):
         """Test get_secret returns None when secret not found."""
         repo = SecretsRepository()
 
-        with patch.dict(os.environ, {}, clear=True):
-            result = repo.get_secret("MISSING_SECRET")
+        result = repo.get_secret("MISSING_SECRET")
 
-            assert result is None
+        assert result is None
 
     def test_get_secret_from_key_vault(self):
         """Test get_secret retrieves from Key Vault when available."""
@@ -105,13 +108,13 @@ class TestSecretsRepository:
         assert repo.is_available() is False
         assert repo.set_secret("a", "b") is False
 
-    def test_get_secret_with_key_vault_error_falls_back_to_env(self):
+    def test_get_secret_with_key_vault_error_falls_back_to_env(self, monkeypatch):
         """Test get_secret falls back to environment when Key Vault call fails."""
         vault = InMemoryKeyVault()
         vault.failing = Exception("Key Vault error")
-        with patch.dict(os.environ, {"TEST_SECRET": "fallback-value"}):
-            repo = SecretsRepository(vault_url=VAULT, client_factory=vault)
-            assert repo.get_secret("TEST_SECRET") == "fallback-value"
+        monkeypatch.setenv("TEST_SECRET", "fallback-value")
+        repo = SecretsRepository(vault_url=VAULT, client_factory=vault)
+        assert repo.get_secret("TEST_SECRET") == "fallback-value"
 
     def test_get_secret_uses_cache(self):
         """Test get_secret uses cached value when available."""
@@ -122,15 +125,15 @@ class TestSecretsRepository:
         assert repo.get_secret("CACHED_SECRET") == "cached-value"
         assert vault.reads == []
 
-    def test_get_secret_with_hyphen_tries_underscore_in_env(self):
+    def test_get_secret_with_hyphen_tries_underscore_in_env(self, monkeypatch):
         """Test get_secret tries underscore variant when looking in environment."""
         repo = SecretsRepository()
 
         # Secret name has hyphen, but env var uses underscore
-        with patch.dict(os.environ, {"DATABASE_PASSWORD": "env-value"}):
-            result = repo.get_secret("DATABASE-PASSWORD")
+        monkeypatch.setenv("DATABASE_PASSWORD", "env-value")
+        result = repo.get_secret("DATABASE-PASSWORD")
 
-            assert result == "env-value"
+        assert result == "env-value"
 
     def test_get_secret_caches_value_from_key_vault(self):
         """Test get_secret caches values retrieved from Key Vault."""
@@ -141,19 +144,19 @@ class TestSecretsRepository:
         assert repo.get_secret("MY_SECRET") == "vault-value"
         assert vault.reads == ["MY_SECRET"]
 
-    def test_get_secret_caches_value_from_environment(self):
+    def test_get_secret_caches_value_from_environment(self, monkeypatch):
         """Test get_secret caches values retrieved from environment."""
         repo = SecretsRepository()
 
-        with patch.dict(os.environ, {"ENV_SECRET": "env-value"}):
-            # First call
-            result1 = repo.get_secret("ENV_SECRET")
-            assert result1 == "env-value"
-            assert "ENV_SECRET" in repo._cache
+        monkeypatch.setenv("ENV_SECRET", "env-value")
+        # First call
+        result1 = repo.get_secret("ENV_SECRET")
+        assert result1 == "env-value"
+        assert "ENV_SECRET" in repo._cache
 
-            # Second call should use cache
-            result2 = repo.get_secret("ENV_SECRET")
-            assert result2 == "env-value"
+        # Second call should use cache
+        result2 = repo.get_secret("ENV_SECRET")
+        assert result2 == "env-value"
 
     def test_set_secret_without_key_vault_returns_false(self):
         """Test set_secret returns False when Key Vault not available."""
