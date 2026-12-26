@@ -814,11 +814,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_flatten.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_forge_github.py": {
     "setattr": 1,
     "patch": 0,
