@@ -2,7 +2,11 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+import pytest
+
+from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
+from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.services.interfaces.run_feasibility_evaluator_interface import (
     RunFeasibilityEvaluatorInterface,
@@ -154,3 +158,41 @@ def test_injected_pipeline_can_produce_a_fully_measured_feasible_verdict() -> No
     assert assessment.status == "feasible"
     assert assessment.confidence == 1.0
     assert assessment.required == assessment.required_measured == 2
+
+
+def _with_readings(*readings: CoordinateReading) -> FeasibilityAssessment:
+    project_id = uuid4()
+    return VibeyGhFeasibilityAdapter().evaluate(
+        project_id=project_id,
+        preflights={EngineId.CLAUDELOOP: _preflight()},
+        health_records=(_health(project_id, EngineId.CLAUDELOOP, conformant=True),),
+        readings=readings,
+    )
+
+
+def test_a_probe_reading_fills_its_coordinate() -> None:
+    assessment = _with_readings(CoordinateReading("information", "availability", 1.0, "spec"))
+
+    assert assessment.status == "unknown"
+    assert assessment.required == 6
+    assert assessment.required_measured == 3
+
+
+def test_a_measured_information_shortfall_blocks_at_interview() -> None:
+    assessment = _with_readings(CoordinateReading("information", "availability", 0.0, "no spec"))
+
+    assert assessment.status == "infeasible"
+    assert assessment.blocked_at == "interview"
+    assert assessment.first_repair is not None
+    assert assessment.first_repair.startswith("information.availability — no spec")
+
+
+def test_the_sweep_outranks_a_probe_on_the_same_coordinate() -> None:
+    assessment = _with_readings(CoordinateReading("agent", "availability", 0.0, "probe"))
+
+    assert assessment.status == "unknown"
+
+
+def test_a_reading_outside_the_vocabulary_is_refused() -> None:
+    with pytest.raises(ValueError, match="is not a material"):
+        _with_readings(CoordinateReading("weather", "availability", 1.0, "probe"))

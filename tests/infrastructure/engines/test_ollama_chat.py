@@ -5,7 +5,9 @@ import json
 
 import pytest
 
+from tests.fakes.engines import RecordingModelTurns
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
+from tests.fakes.system import FakeClock
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.output_budget_exhausted import OutputBudgetExhausted
@@ -508,3 +510,177 @@ async def test_the_temperature_defaults_to_zero_and_follows_the_environment() ->
 def test_a_temperature_that_is_not_a_number_in_range_is_refused(bad: str) -> None:
     with pytest.raises(ConfigError, match="VIBEY_OLLAMA_TEMPERATURE"):
         OllamaChatClient.from_environment({"VIBEY_OLLAMA_TEMPERATURE": bad})
+
+
+# -- the turn seam (7.c, 8.g) -----------------------------------------------------------
+
+_USAGE: dict[str, object] = {
+    "prompt_eval_count": 77,
+    "eval_count": 41,
+    "total_duration": 1_850_002_459,
+    "load_duration": 39_364_084,
+    "prompt_eval_duration": 116_239_000,
+    "eval_duration": 1_616_024_000,
+}
+_TIMINGS = {"total_ms": 1850, "load_ms": 39, "prompt_eval_ms": 116, "eval_ms": 1616}
+
+
+def _reply(content: str = '{"ok": true}', **usage: object) -> dict[str, object]:
+    return {"message": {"content": content}, **(usage or _USAGE)}
+
+
+class _Unreachable:
+    async def post_json(self, *args: object, **kwargs: object) -> dict[str, object]:
+        raise OSError("connection refused")
+
+
+async def test_an_exchange_is_reported_before_and_after_the_request() -> None:
+    turns = RecordingModelTurns()
+    seen_at_send: list[int] = []
+
+    class Watching:
+        async def post_json(
+            self, url: str, payload: dict[str, object], *, timeout: int
+        ) -> dict[str, object]:
+            seen_at_send.extend((len(turns.starts), len(turns.ends)))
+            self.payload = payload
+            return _reply()
+
+    transport = Watching()
+    clock = FakeClock()
+    client = OllamaChatClient(transport=transport, turns=turns, clock=clock)
+    schema = {"type": "object", "required": ["questions", "a", 3]}
+    await client.ask("system", "user", schema)
+
+    assert seen_at_send == [1, 0]
+    (start,), (end,) = turns.starts, turns.ends
+    assert start.model == client.model and start.endpoint == client.base_url
+    messages = transport.payload["messages"]
+    assert start.prompt_chars == sum(len(m["content"]) for m in messages)  # type: ignore[index, attr-defined]
+    assert start.num_ctx == transport.payload["options"]["num_ctx"]  # type: ignore[index]
+    assert start.answer_keys == ("a", "questions")
+    assert start.started_at == clock.now() == end.ended_at
+    assert end.start is start and end.error is None and end.attempts == 1
+
+
+async def test_tokens_and_server_timings_come_from_the_response() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert (end.input_tokens, end.output_tokens) == (77, 41)
+    assert dict(end.server_timings) == _TIMINGS
+    assert end.ended_at.tzinfo is not None
+
+
+async def test_an_unparseable_answer_is_reported_with_its_error_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply("not json")), turns=turns)
+    with pytest.raises(ValueError):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.error is not None and end.error.startswith("JSONDecodeError")
+    assert (end.input_tokens, end.output_tokens) == (77, 41)
+
+
+async def test_a_transport_failure_is_reported_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=_Unreachable(), turns=turns)
+    with pytest.raises(OSError, match="refused"):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.error == "OSError: connection refused"
+    assert end.input_tokens is None and end.output_tokens is None
+    assert dict(end.server_timings) == {} and end.attempts == 1
+
+
+async def test_a_failing_turn_recorder_stops_the_call_before_the_model() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_request(RuntimeError("ledger down"))
+    transport = ScriptedOllamaTransport(_reply())
+    client = OllamaChatClient(transport=transport, turns=turns)
+    with pytest.raises(RuntimeError, match="ledger down"):
+        await client.ask("s", "u", "json")
+
+    assert transport.calls == [] and turns.starts == [] and turns.ends == []
+
+
+async def test_a_boolean_count_is_not_a_token_count() -> None:
+    turns = RecordingModelTurns()
+    reply = _reply(prompt_eval_count=True, eval_count="4", total_duration=False)
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(reply), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.input_tokens is None and end.output_tokens is None
+    assert dict(end.server_timings) == {}
+
+
+async def test_without_a_recorder_nothing_changes() -> None:
+    transport = ScriptedOllamaTransport(_reply())
+    assert await OllamaChatClient(transport=transport).ask("s", "u", "json") == {"ok": True}
+    assert len(transport.calls) == 1
+
+
+@pytest.mark.parametrize("schema", ["json", {"type": "object"}, {"required": "questions"}])
+async def test_a_schema_without_a_required_list_reports_no_answer_keys(
+    schema: str | dict[str, object],
+) -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    await client.ask("s", "u", schema)
+    assert turns.starts[0].answer_keys == ()
+
+
+async def test_from_environment_passes_the_recorder_through() -> None:
+    turns = RecordingModelTurns()
+    clock = FakeClock()
+    client = OllamaChatClient.from_environment(
+        {}, transport=ScriptedOllamaTransport(_reply()), turns=turns, clock=clock
+    )
+    await client.ask("s", "u", "json")
+    assert turns.starts[0].started_at == clock.now()
+
+
+async def test_a_cut_short_reply_and_its_retry_are_one_turn_with_summed_usage() -> None:
+    turns = RecordingModelTurns()
+    first = {**_cut_short(), **_USAGE, "prompt_eval_count": 1000}
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(first, _reply()), turns=turns)
+    await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert len(turns.starts) == 1 and end.attempts == 2
+    assert (end.input_tokens, end.output_tokens) == (1077, 82)
+    assert dict(end.server_timings) == {key: value * 2 for key, value in _TIMINGS.items()}
+
+
+async def test_an_exhausted_budget_is_reported_with_both_attempts_then_raised() -> None:
+    turns = RecordingModelTurns()
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_cut_short()), turns=turns)
+    with pytest.raises(OutputBudgetExhausted):
+        await client.ask("s", "u", "json")
+
+    (end,) = turns.ends
+    assert end.attempts == 2 and end.input_tokens == 2000
+    assert end.error is not None and end.error.startswith("OutputBudgetExhausted")
+
+
+async def test_a_recorder_that_fails_while_reporting_an_error_does_not_mask_it() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_completion(RuntimeError("ledger down"))
+    client = OllamaChatClient(transport=_Unreachable(), turns=turns)
+    with pytest.raises(OSError, match="refused") as caught:
+        await client.ask("s", "u", "json")
+
+    assert any("ledger down" in note for note in caught.value.__notes__)
+
+
+async def test_a_recorder_that_fails_after_an_answer_is_raised() -> None:
+    turns = RecordingModelTurns()
+    turns.fail_next_completion(RuntimeError("ledger down"))
+    client = OllamaChatClient(transport=ScriptedOllamaTransport(_reply()), turns=turns)
+    with pytest.raises(RuntimeError, match="ledger down"):
+        await client.ask("s", "u", "json")

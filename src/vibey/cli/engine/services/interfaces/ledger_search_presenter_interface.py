@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -15,12 +15,16 @@ if TYPE_CHECKING:
 class LedgerSearchPresenterInterface(Protocol):
     """Renders a search result: for a person first, for a program second."""
 
-    def human(self, result: LedgerSearchResult) -> list[str]:
-        """One line per event, oldest first, then one line saying what was found."""
+    def human(
+        self, result: LedgerSearchResult, *, projects: Mapping[UUID, str] | None = None
+    ) -> list[str]:
+        """One line per event, oldest first, then one line saying what was found. With
+        `projects`, each line starts with its event's project name."""
         ...
 
-    def machine(self, project_id: UUID, result: LedgerSearchResult) -> str:
-        """The same result as a JSON document, every field of every event."""
+    def machine(self, project_id: UUID | None, result: LedgerSearchResult) -> str:
+        """The same result as a JSON document, every field of every event. No project id
+        means the search covered every project."""
         ...
 
     def events_json(self, project_id: UUID, events: Iterable[LedgerEvent]) -> str:

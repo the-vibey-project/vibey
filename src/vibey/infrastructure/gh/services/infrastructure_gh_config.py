@@ -1010,6 +1010,9 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
                 host=platform.get("host", PlatformConfig.host),
                 repository=platform.get("repository", PlatformConfig.repository),
                 token_env=platform.get("token_env", PlatformConfig.token_env),
+                hosted_origin_hosts=tuple(
+                    platform.get("hosted_origin_hosts", PlatformConfig.hosted_origin_hosts)
+                ),
             ),
             yank=YankConfig(
                 pypi=yanking.get("pypi", False),

@@ -41,6 +41,7 @@ class LedgerSearchSupportInterface(Protocol):
         text: str | None = ...,
         limit: int = ...,
         as_json: bool = ...,
+        all_projects: bool = ...,
     ) -> None:
         """Search the ledger by record id, digest, actor, time, kind, or payload text."""
         ...
