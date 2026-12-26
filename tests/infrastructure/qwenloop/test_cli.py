@@ -1,5 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import asyncio
+import inspect
 import io
 import json
 import logging
@@ -8,12 +9,14 @@ import re
 import signal
 import subprocess
 import sys
+import time
 import urllib.error
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes.qwenloop import ScriptedInferenceServer
 from tests.infrastructure.qwenloop.fakes import CapabilityDocumentWriter, FakeOllamaProbe
 from vibey.capabilities.runners.models.instruction_files import InstructionFiles
 from vibey.capabilities.runners.models.mcp_server_spec import McpServerSpec
@@ -1972,3 +1975,34 @@ def test_no_env_value_reaches_argv_events_or_logs(
     captured = capfd.readouterr()
     for text in (*written, caplog.text, result.stdout, result.stderr, captured.out, captured.err):
         assert sentinel not in text
+
+
+def test_run_plan_passes_the_shell_timeout(tmp_path: Path) -> None:
+    sleeper = [sys.executable, "-c", "import time; time.sleep(5)"]
+    server = ScriptedInferenceServer(
+        [
+            [ChatChunk(tool_call={"name": "shell", "arguments": {"argv": sleeper}})],
+            [ChatChunk(text="stopping here")],
+        ]
+    )
+    started = time.monotonic()
+    asyncio.run(
+        QwenloopApp._run_plan(
+            server,
+            Profiles.PORTABLE,
+            tmp_path,
+            "shell-timeout",
+            "plan",
+            2,
+            startup_timeout_seconds=1,
+            shell_timeout_seconds=0.5,
+        )
+    )
+    assert time.monotonic() - started < 4
+    assert any("command timed out" in message.content for message in server.seen[1])
+
+
+def test_run_plan_shell_timeout_is_keyword_only_with_the_old_default() -> None:
+    parameter = inspect.signature(QwenloopApp._run_plan).parameters["shell_timeout_seconds"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default == 120.0
