@@ -433,18 +433,17 @@ def test_the_dockerfile_takes_its_runner_version_from_the_build_not_a_default():
     assert "2.328.0" not in dockerfile
 
 
-def test_the_image_installs_the_noble_names_the_runner_itself_asks_for():
-    """ubuntu:24.04 renamed two of these in the 64-bit time_t transition (t64).
+def test_the_image_installs_the_resolute_names_the_runner_itself_asks_for():
+    """ubuntu:26.04 keeps the two names the 64-bit time_t transition gave (t64).
 
-    Verified against packages.ubuntu.com/noble (liblttng-ust1 and libssl3 are "not available
-    in this suite"; libkrb5-3t64 does not exist) and against actions/runner v2.337.0's
-    installdependencies.sh, which asks apt for libkrb5-3, zlib1g, liblttng-ust1t64,
-    libssl3t64 and the newest libicu it can find (libicu74 on noble).
+    Verified against packages.ubuntu.com/resolute, which lists liblttng-ust1t64, libssl3t64,
+    libkrb5-3, zlib1g and libicu78. ci.yml's `linux-platform` job builds the image.
     """
     dockerfile = (SovereignRunner.TEMPLATES / "Dockerfile").read_text(encoding="utf-8")
+    assert "\nFROM ubuntu:26.04\n" in dockerfile
     first = dockerfile.split("apt-get install -y --no-install-recommends", 1)[1]
     packages = set(first.split("&&", 1)[0].replace("\\", " ").split())
-    assert {"libicu74", "liblttng-ust1t64", "libkrb5-3", "zlib1g", "libssl3t64"} <= packages
+    assert {"libicu78", "liblttng-ust1t64", "libkrb5-3", "zlib1g", "libssl3t64"} <= packages
     assert not packages & {"liblttng-ust1", "libssl3", "libkrb5-3t64"}
 
 

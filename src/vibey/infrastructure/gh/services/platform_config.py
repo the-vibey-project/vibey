@@ -1,7 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
 from vibey.infrastructure.gh.services.interfaces.platform_config_interface import (
@@ -38,9 +40,16 @@ class PlatformConfig(PlatformConfigInterface):
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
+        if self.kind == InfrastructureGhConfig.PAID_PLATFORM_KIND:
+            # Frozen, so this is the only route. Everything after runs on the resolved kind.
+            object.__setattr__(self, "kind", InfrastructureGhConfig.PAID_DEFAULT_PLATFORM_KIND)
         kinds = tuple(kind.value for kind in ForgeKind)
         if self.kind not in kinds:
-            raise ValueError(f"platform.kind must be one of {', '.join(kinds)}: {self.kind!r}")
+            raise ValueError(
+                f"platform.kind must be one of {', '.join(kinds)}, or "
+                f"{InfrastructureGhConfig.PAID_PLATFORM_KIND!r} for 8.b's default paid forge: "
+                f"{self.kind!r}"
+            )
         if (
             self.kind not in InfrastructureGhConfig.ADAPTED_PLATFORM_KINDS
         ):  # pragma: no cover - enum and adapters move together
@@ -73,6 +82,25 @@ class PlatformConfig(PlatformConfigInterface):
                 raise ValueError(
                     f"platform.hosted_origin_hosts entries must be bare host names: {value!r}"
                 )
+
+    @staticmethod
+    def declaration_note_for(root: Path) -> str:
+        """What `doctor` says when the repository declares a paid forge without naming one;
+        empty otherwise. Read from the file: the resolved config no longer remembers it."""
+        from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+
+        path = root / InfrastructureGhConfig.CONFIG_NAME
+        if not path.is_file():
+            return ""
+        table = tomllib.loads(path.read_text(encoding="utf-8")).get("platform")
+        word = InfrastructureGhConfig.PAID_PLATFORM_KIND
+        if not isinstance(table, dict) or table.get("kind") != word:
+            return ""
+        return (
+            f"platform.kind = {word!r} resolves to "
+            f"{InfrastructureGhConfig.PAID_DEFAULT_PLATFORM_KIND!r}: "
+            "GitHub is 8.b's default paid forge"
+        )
 
     @staticmethod
     def not_adapted(kind: str) -> str:

@@ -28,6 +28,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import DBAPIError
 
 from tests.contracts.conftest import backends
 from tests.db_roles import TestDatabaseRoles
@@ -50,6 +51,8 @@ from vibey.infrastructure.runners.services.credential_shapes import CredentialSh
 
 ROLES = TestDatabaseRoles.from_environ(os.environ)
 AT = datetime(2026, 11, 11, 9, 30, 15, 123456, tzinfo=UTC)
+# The SQLSTATEs jsonb refuses a payload with: \u0000, and a token JSON does not have.
+UNTRANSLATABLE, NOT_JSON = "22P05", "22P02"
 LEDGER_METHODS = frozenset(
     {"append", "range", "all_for_project", "artifacts_of_type", "latest_seq"}
 )
@@ -228,8 +231,9 @@ async def test_an_append_to_a_project_that_does_not_exist_is_refused(ledger: Led
     # (into event_seq) is refused, and the transaction claims no seq. Probed 2026-11-11:
     # ForeignKeyViolationError, `violates foreign key constraint "event_seq_project_id_fkey"`.
     stranger = uuid4()
-    with pytest.raises(asyncpg.ForeignKeyViolationError, match="event_seq_project_id_fkey"):
+    with pytest.raises(DBAPIError, match="event_seq_project_id_fkey") as refused:
         await ledger.repo.append(draft(stranger))
+    assert refused.value.orig.sqlstate == "23503"
     assert await ledger.repo.latest_seq(stranger) == 0
     assert await ledger.repo.all_for_project(stranger) == ()
 
@@ -246,8 +250,9 @@ async def test_a_nul_character_is_refused_and_claims_no_seq(
     # the append itself (probed 2026-11-11) fail with "unsupported Unicode escape
     # sequence", SQLSTATE 22P05, asyncpg.UntranslatableCharacterError.
     project = await ledger.new_project()
-    with pytest.raises(asyncpg.UntranslatableCharacterError, match="unsupported Unicode escape"):
+    with pytest.raises(DBAPIError, match="unsupported Unicode escape") as refused:
         await ledger.repo.append(draft(project, payload))
+    assert refused.value.orig.sqlstate == UNTRANSLATABLE
     assert await ledger.repo.latest_seq(project) == 0
     assert (await ledger.repo.append(draft(project))).seq == 1
 
@@ -258,10 +263,12 @@ async def test_a_non_finite_number_is_refused_and_claims_no_seq(
 ) -> None:
     # json.dumps writes NaN / Infinity / -Infinity, which JSON (and so jsonb) has no token
     # for: "invalid input syntax for type json", SQLSTATE 22P02,
-    # asyncpg.InvalidTextRepresentationError (probed 2026-11-11).
+    # asyncpg.InvalidTextRepresentationError (probed 2026-11-11). Through the ORM seam it is
+    # a `DBAPIError` carrying the driver's SQLSTATE on `.orig` (#590).
     project = await ledger.new_project()
-    with pytest.raises(asyncpg.InvalidTextRepresentationError, match="type json"):
+    with pytest.raises(DBAPIError, match="type json") as refused:
         await ledger.repo.append(draft(project, {"x": value}))
+    assert refused.value.orig.sqlstate == NOT_JSON
     assert await ledger.repo.latest_seq(project) == 0
     assert (await ledger.repo.append(draft(project))).seq == 1
 
@@ -269,22 +276,23 @@ async def test_a_non_finite_number_is_refused_and_claims_no_seq(
 @pytest.mark.parametrize(
     ("payload", "refused"),
     [
-        ({"a": "\x00", "b": float("nan")}, asyncpg.UntranslatableCharacterError),
-        ({"b": float("nan"), "a": "\x00"}, asyncpg.InvalidTextRepresentationError),
-        ({"a\x00": float("inf")}, asyncpg.UntranslatableCharacterError),
-        ({"l": [[float("-inf")], "\x00"]}, asyncpg.InvalidTextRepresentationError),
+        ({"a": "\x00", "b": float("nan")}, UNTRANSLATABLE),
+        ({"b": float("nan"), "a": "\x00"}, NOT_JSON),
+        ({"a\x00": float("inf")}, UNTRANSLATABLE),
+        ({"l": [[float("-inf")], "\x00"]}, NOT_JSON),
     ],
     ids=["nul-first", "nan-first", "nul-key-first", "nested-nan-first"],
 )
 async def test_a_payload_jsonb_refuses_twice_is_refused_for_what_comes_first(
-    ledger: Ledger, payload: dict[str, object], refused: type[Exception]
+    ledger: Ledger, payload: dict[str, object], refused: str
 ) -> None:
     # The jsonb lexer reports the first bad token in document order (psql 2026-11-11:
     # `{"a":"\u0000","b":NaN}` -> "unsupported Unicode escape sequence";
     # `{"b":NaN,"a":"\u0000"}` -> "invalid input syntax for type json").
     project = await ledger.new_project()
-    with pytest.raises(refused):
+    with pytest.raises(DBAPIError) as caught:
         await ledger.repo.append(draft(project, payload))
+    assert caught.value.orig.sqlstate == refused
     assert await ledger.repo.latest_seq(project) == 0
 
 
