@@ -1,7 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
-import json
 import os
 import time
 from collections import deque
@@ -14,6 +13,7 @@ from vibey.infrastructure.gh.models.fit import Fit
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
 from vibey.infrastructure.gh.models.observation import Observation
+from vibey.infrastructure.gh.repositories.fit_journal import FitJournal
 from vibey.infrastructure.gh.services.estimate import Estimate
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
@@ -179,16 +179,7 @@ class FitLoop(FitLoopInterface):
         self._write({"kind": "decision", **asdict(entry)})
 
     def _write(self, payload: dict[str, object]) -> None:
-        if self.journal is None:
-            return
-        try:
-            self.journal.parent.mkdir(parents=True, exist_ok=True)
-            with self.journal.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(payload, sort_keys=True) + "\n")
-        except OSError:
-            # A journal that cannot be written must never take the admission down with
-            # it. Losing the record is bad; refusing the work because of it is worse.
-            pass
+        FitJournal(self.journal).append(payload)
 
     # -- what the human is asked to do ------------------------------------------
 
