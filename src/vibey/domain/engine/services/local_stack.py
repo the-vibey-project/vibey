@@ -314,6 +314,33 @@ class LocalStack(LocalStackInterface):
                 note="opt-in: paid engines are declared-only (8.b); installing the CLI does "
                 "not enable the engine",
             ),
+            DependencySpec(
+                key="openstack-cli",
+                title="OpenStack CLI with the Heat plugin",
+                group="cloud",
+                default=False,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(
+                        PackageSource.PACMAN, ("python-openstackclient", "python-heatclient"), ()
+                    )
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_FORMULA, ("openstackclient",), ("openstack",))
+                ),
+                note=(
+                    "opt-in: `vibey worker --cloud cli` drives `openstack stack` for "
+                    '[deploy].target = "openstack" (8.b), '
+                    "and `openstack stack` needs the Heat plugin beside the base client. "
+                    "Read 2026-12-26 (archlinux.org, formulae.brew.sh): "
+                    "Arch extra/python-openstackclient 10.8.0-1 (ships /usr/bin/openstack) "
+                    "and extra/python-heatclient 5.3.0-1, both official; "
+                    "Homebrew formula openstackclient 10.8.0 bundles python-heatclient "
+                    "and its test runs `openstack stack list`. "
+                    "Arch declares no binary: an `openstack` on PATH does not prove "
+                    "the Heat plugin is installed."
+                ),
+            ),
         )
 
     @classmethod

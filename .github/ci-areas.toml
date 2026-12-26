@@ -119,6 +119,7 @@ paths = [
 noloss = ["python"]
 postgres-compatibility = ["python", "deploy"]
 python-compatibility = ["python"]
+linux-platform = ["python"]
 docs = ["docs"]
 image = ["python", "deploy"]
 image-arm64 = ["python", "deploy"]

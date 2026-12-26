@@ -45,7 +45,6 @@ from tests.application.replay.harness import (
 )
 from tests.application.test_deploy_design_and_acceptance import _valid_spec
 from tests.application.test_deploy_execute_handler import _sample_spec as _execute_spec
-from tests.application.test_deploy_review_routing import FakeAzureClient as RouteAzure
 from tests.application.test_deploy_review_routing import _sample_spec as _route_spec
 from tests.application.test_design_synthesis_handler import spec as _synthesized_spec
 from tests.application.test_review_demo_handler import (
@@ -72,6 +71,7 @@ from vibey.application.engine.services.deploy_acceptance_handler import DeployAc
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
+from vibey.application.engine.services.deploy_plan_handler import DeployPlanHandler
 from vibey.application.engine.services.deploy_review_demo_handler import DeployReviewDemoHandler
 from vibey.application.engine.services.deploy_review_routing_handler import (
     DeployReviewRoutingHandler,
@@ -477,6 +477,40 @@ def _deploy_bridge(scratch: Path) -> ReplayRig:
     )
 
 
+# --------------------------------------------------------------------------- deploy_plan
+
+
+def _deploy_plan(scratch: Path) -> ReplayRig:
+    """A plan mutates nothing, so a redelivery observes again and appends the same evaluation."""
+    job = _job("deploy.plan", Phase.DEPLOY_DESIGN)
+    jobs = FakeJobRepository([job])
+    ledger = PhaseEntries(Phase.DEPLOY_DESIGN)
+    cloud = FaultyCloudClient()
+    steps = CallBatches(
+        lambda: cloud.steps_run, expected_first=[DeployStep.DISCOVER, DeployStep.PLAN]
+    )
+    spec = _route_spec()
+
+    def handler() -> DeployPlanHandler:
+        return DeployPlanHandler(
+            ledgers={Phase.DEPLOY_DESIGN: ledger},
+            cloud_client=cloud,
+            spec_provider=lambda _pid: spec,
+        )
+
+    return ReplayRig(
+        handler=handler(),
+        job=job,
+        jobs=jobs,
+        redeliver=handler,
+        snapshot=lambda: {
+            "ledger": ledger.after_delivery(),
+            "jobs": jobs_content(jobs, job.id),
+            "cloud_steps": steps.after_delivery(),
+        },
+    )
+
+
 # ---------------------------------------------------------------- deploy_review_routing
 
 
@@ -502,7 +536,7 @@ def _deploy_route(action: str) -> Callable[[Path], ReplayRig]:
         jobs = FakeJobRepository([job])
         ledger = PhaseEntries(Phase.DEPLOY_REVIEW)
         projects = CasProjects(project_id, Phase.DEPLOY_REVIEW)
-        azure = RouteAzure()
+        azure = FaultyCloudClient()
         spec = _route_spec()
         consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
         cleanups = CallBatches(
@@ -1051,6 +1085,7 @@ CASES = (
         kind="deploy_design_bridge",
         build=_deploy_bridge,
     ),
+    ReplayCase(name="a deployment plan is evaluated", kind="deploy_plan", build=_deploy_plan),
     ReplayCase(
         name="a review routed as approve",
         kind="deploy_review_routing",

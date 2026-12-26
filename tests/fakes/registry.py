@@ -69,6 +69,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
@@ -251,6 +252,9 @@ from vibey.application.engine.services.interfaces.ledger_reader_interface import
 )
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
 )
 from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
     LedgerShardStoreInterface,
@@ -709,6 +713,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
     FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
     ),
@@ -1180,6 +1185,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
     FakeRegistration(
         port=MachineLoadReaderInterface,
@@ -1262,6 +1268,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
@@ -1381,6 +1388,9 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.DeployDesignHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployExecuteHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployInterviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeployPlanHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanEvaluatorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanReportInterface": ExemptReason.VALUE_CONTRACT,
     "engine.DeployReviewDemoHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewRoutingHandlerInterface": ExemptReason.CLASS_CONTRACT,
@@ -1459,6 +1469,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.RotationSeedServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsSettingsLoaderInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.EngineRunMeterInterface": ExemptReason.PURE_POLICY,
     "engine.RunOutcomeInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunWebGrantsInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SearchTokenizerInterface": ExemptReason.CLASS_CONTRACT,
@@ -1484,6 +1495,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
+    "engine.LoopSelectorInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,

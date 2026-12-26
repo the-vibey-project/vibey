@@ -85,7 +85,8 @@ async def test_ledger_append_stays_within_its_query_budget(
 ) -> None:
     repo = PostgresLedgerRepository(migrated_pool)
 
-    async with query_counter.count(migrated_pool) as log:
+    await repo.latest_seq(project_id)  # the engine's first connection sets itself up
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         await repo.append(_draft(project_id))
 
     check_budget("ledger_append", log)
