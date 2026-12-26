@@ -1223,6 +1223,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebConnectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,
