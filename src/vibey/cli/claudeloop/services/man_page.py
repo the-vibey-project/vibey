@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from vibey.cli.claudeloop.services.interfaces.man_page_interface import ManPageInterface
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 
@@ -413,10 +415,10 @@ CLAUDELOOP(1)                         User Commands                         CLAU
 """
 
     @staticmethod
-    def write_man_page() -> None:
+    def write_man_page(render: Callable[[], str] | None = None) -> None:
         import sys
 
-        text = ManPage.render_man_page()
+        text = (render or ManPage.render_man_page)()
         sys.stdout.write(text)
         if not text.endswith("\n"):
             sys.stdout.write("\n")
