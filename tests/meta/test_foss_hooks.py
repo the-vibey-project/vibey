@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """No row gains a hook that a FOSS user needs an account for (#1514; Bill of Rights IV).
 
 `foss_hooks.toml` classifies every class under `src/vibey/infrastructure/` named `*Adapter` or
