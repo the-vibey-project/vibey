@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -34,6 +35,9 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
 
     # A commit is named by a SHA-1 or SHA-256 object name, and only that goes into a path.
     _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+    # GitHub lists at most this many workflow runs for a `created` filter (its documented cap).
+    _RUN_FILTER_CAP = 1000
 
     def __init__(
         self,
@@ -72,6 +76,8 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._timelines(spec, since)
         if spec.name == "traffic":
             return self._traffic(spec)
+        if spec.name == "workflow-run":
+            return self._workflow_runs(spec, since)
         return self._walk(spec, since)
 
     def _walk(self, spec: ForgeClass, since: str | None) -> ForgeRead:
@@ -244,6 +250,48 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             spec.native_class,
             problem=f"could not read traffic (reading it needs push permission): {problem}",
         )
+
+    def _workflow_runs(self, spec: ForgeClass, since: str | None) -> ForgeRead:
+        """Actions runs, resumable by when they were created.
+
+        A run still in progress when it is walked holds the class's cursor at its creation, so
+        the resume after it finishes walks it again and records how it ended. A re-run of a run
+        created before the resume point is caught by the next full capture.
+        """
+        path = spec.endpoint.format(repository=self.repository, per_page=self._per_page)
+        if since is not None:
+            path += f"&created=%3E%3D{since}"
+        items, problem = self._wrapped(path, "workflow_runs")
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        if since is not None and len(items) >= self._RUN_FILTER_CAP:
+            return ForgeRead(
+                spec.name,
+                spec.native_class,
+                problem=(
+                    f"GitHub lists at most {self._RUN_FILTER_CAP} workflow runs for a `created`"
+                    f" filter and the walk from {since} reached it, so it may be partial;"
+                    " a full capture (no --since) reads every run"
+                ),
+            )
+        read = self._observed(spec, items, self._high_water(items))
+        if read.problem:
+            return read
+        return replace(read, hold=self._unfinished(items))
+
+    @staticmethod
+    def _unfinished(items: Iterable[Mapping[str, Any]]) -> str | None:
+        """The creation of the earliest run not yet completed: a resume must walk from there."""
+        moments: list[datetime] = []
+        for item in items:
+            created = item.get("created_at")
+            if item.get("status") == "completed" or not isinstance(created, str):
+                continue
+            try:
+                moments.append(ForgeSnapshot.moment(created))
+            except ValueError:
+                continue
+        return ForgeSnapshot.stamp(min(moments)) if moments else None
 
     def _object(self, path: str) -> tuple[dict[str, Any], str]:
         """One JSON object the forge serves whole, or why it could not be read."""

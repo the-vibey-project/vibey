@@ -93,6 +93,7 @@ class World:
     statuses: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     timelines: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     traffic: dict[str, Any] = field(default_factory=dict)
+    workflow_runs: list[dict[str, Any]] = field(default_factory=list)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -389,6 +390,25 @@ class World:
             "referrers": [{"referrer": "github.com", "count": 9, "uniques": 2}],
             "paths": [{"path": "/acme/widgets", "title": "w", "count": 11, "uniques": 3}],
         }
+        world.workflow_runs = [
+            {
+                "id": 2701,
+                "node_id": "WFR_2701",
+                "name": "CI",
+                "status": "completed",
+                "conclusion": "success",
+                "head_sha": "a" * 40,
+                "head_commit": {
+                    "id": "a" * 40,
+                    "message": "Fix the crash",
+                    "author": {"name": "Bo", "email": "bo@example.invalid"},
+                    "committer": {"name": "Bo", "email": "bo@example.invalid"},
+                },
+                "created_at": "2026-09-02T09:01:00Z",
+                "updated_at": "2026-09-02T09:08:00Z",
+                "url": f"{API}/actions/runs/2701",
+            },
+        ]
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -430,6 +450,19 @@ class World:
             ):
                 pages = self._pages(self._since(items, since))
                 out[self.listing(self.path(name, since))] = {"out": json.dumps(pages)}
+            runs = [
+                run
+                for run in self.workflow_runs
+                if since is None
+                or ForgeSnapshot.moment(run["created_at"]) >= ForgeSnapshot.moment(since)
+            ]
+            runs_path = self.path("workflow-run")
+            if since is not None:
+                runs_path += f"&created=%3E%3D{since}"
+            wrapped_runs = [
+                {"total_count": len(runs), "workflow_runs": page} for page in self._pages(runs)
+            ]
+            out[self.listing(runs_path)] = {"out": json.dumps(wrapped_runs)}
         for name, items in (
             ("label", self.labels),
             ("milestone", self.milestones),
@@ -585,6 +618,7 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "commit-status": floor,
         "timeline-event": floor,
         "traffic": None,
+        "workflow-run": floor,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
@@ -872,6 +906,7 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "commit-status": (1, 0, 1),
         "timeline-event": (1, 0, 1),  # only the updated issue's timeline is walked
         "traffic": (4, 0, 4),
+        "workflow-run": (0, 0, 0),  # the seeded run predates the resume point
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -1909,3 +1944,141 @@ def test_the_command_captures_traffic_alone_when_asked(fake_gh, snap, capsys):
     assert code == 0
     assert "  traffic: 4 observed, 4 appended, 0 unchanged" in out
     assert "  issue: not selected" in out
+
+
+# -- workflow runs ------------------------------------------------------------------------
+
+RUNS = ("workflow-run",)
+
+
+def test_workflow_runs_are_captured_with_commit_emails_redacted(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=RUNS)
+
+    [record] = lines(snap / "workflow-run.jsonl")
+    assert record["native_id"] == "2701"
+    who = {"name": "Bo", "email": CredentialShapes.REDACTED}
+    seeded = world.workflow_runs[0]
+    assert record["payload"] == {
+        **seeded,
+        "head_commit": {**seeded["head_commit"], "author": who, "committer": who},
+    }
+
+
+def test_a_resumed_capture_asks_for_runs_created_since_the_cursor(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    resume = snapshot(snap).capture()["resume_since"]
+    fake_gh.script(world.answers(resume))
+    fake_gh.forget()
+
+    snapshot(snap, clock=Ticks("2026-09-11T00:00:00Z")).capture(since="resume")
+
+    call = World.listing(f"{world.path('workflow-run')}&created=%3E%3D{resume}")
+    assert call in fake_gh.calls()
+
+
+def test_a_run_still_in_progress_holds_the_resume_point_at_its_creation(fake_gh, snap):
+    world = World.seeded()
+    created = "2026-09-09T20:00:00Z"
+    running = {
+        **world.workflow_runs[0],
+        "id": 2702,
+        "status": "in_progress",
+        "conclusion": None,
+        "created_at": created,
+        "updated_at": "2026-09-09T20:05:00Z",
+    }
+    world.workflow_runs.append(running)
+    fake_gh.script(world.answers())
+    first = snapshot(snap).capture()
+    assert first["classes"]["workflow-run"]["cursor"] == created
+    assert first["resume_since"] == created
+
+    world.workflow_runs[-1] = {
+        **running,
+        "status": "completed",
+        "conclusion": "success",
+        "updated_at": "2026-09-10T01:00:00Z",
+    }
+    fake_gh.script(world.answers(created))
+    fake_gh.forget()
+    second = snapshot(snap, clock=Ticks("2026-09-11T00:00:00Z")).capture(since="resume")
+
+    assert World.listing(f"{world.path('workflow-run')}&created=%3E%3D{created}") in fake_gh.calls()
+    entry = second["classes"]["workflow-run"]
+    assert (entry["observed"], entry["appended"]) == (1, 1)
+    assert entry["cursor"] == "2026-09-10T23:55:01Z"
+
+
+def test_a_hold_never_moves_a_cursor_forward():
+    floor = "2026-09-10T00:00:00Z"
+    earlier, later = "2026-09-09T20:00:00Z", "2026-09-12T00:00:00Z"
+
+    assert ForgeSnapshot._cursor(None, None, None, floor, earlier) == earlier
+    assert ForgeSnapshot._cursor(None, None, None, floor, later) == floor
+    assert ForgeSnapshot._cursor(None, None, None, floor) == floor
+
+
+def test_unfinished_runs_without_a_readable_creation_hold_nothing():
+    unreadable = [
+        {"status": "queued", "created_at": "soon"},
+        {"status": "queued"},
+        {"status": "completed", "created_at": "2026-09-01T00:00:00Z"},
+    ]
+    unfinished = [
+        {"status": "queued", "created_at": "2026-09-03T00:00:00Z"},
+        {"status": "in_progress", "created_at": "2026-09-02T00:00:00Z"},
+    ]
+
+    assert GithubForgeReader._unfinished(unreadable) is None
+    assert GithubForgeReader._unfinished(unfinished) == "2026-09-02T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    ("answer", "ending"),
+    [
+        ({"err": "HTTP 403\n", "code": 1}, "failed: HTTP 403"),
+        (
+            {"out": json.dumps([{"total_count": 1}])},
+            "did not answer with pages holding `workflow_runs`",
+        ),
+        (
+            {"out": json.dumps([{"total_count": 1, "workflow_runs": [{"name": "no id"}]}])},
+            "the forge listed a workflow_run with no `id`",
+        ),
+    ],
+)
+def test_a_workflow_run_listing_that_fails_or_is_malformed_is_could_not_look(
+    fake_gh, snap, answer, ending
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path("workflow-run"))] = answer
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=RUNS)["classes"]["workflow-run"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(ending)
+    assert not (snap / "workflow-run.jsonl").exists()
+
+
+def test_a_created_filter_that_reaches_githubs_cap_is_could_not_look(fake_gh, snap):
+    world = World.seeded()
+    template = world.workflow_runs[0]
+    world.workflow_runs = [
+        {**template, "id": 30000 + n, "created_at": "2026-09-09T23:58:00Z"} for n in range(1000)
+    ]
+    since = "2026-09-09T00:00:00Z"
+    fake_gh.script(world.answers(since))
+
+    entry = snapshot(snap).capture(classes=RUNS, since=since)["classes"]["workflow-run"]
+
+    assert entry["problem"] == (
+        f"GitHub lists at most 1000 workflow runs for a `created` filter and the walk from {since}"
+        " reached it, so it may be partial; a full capture (no --since) reads every run"
+    )
+    assert not (snap / "workflow-run.jsonl").exists()

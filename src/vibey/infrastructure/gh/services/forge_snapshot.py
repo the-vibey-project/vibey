@@ -190,6 +190,13 @@ class ForgeSnapshot(ForgeSnapshotInterface):
             ),
             # No cursor: walked whole every capture, the forge's own window being the bound.
             ForgeClass("traffic", "traffic", "repos/{repository}/traffic"),
+            ForgeClass(
+                "workflow-run",
+                "workflow_run",
+                "repos/{repository}/actions/runs?per_page={per_page}",
+                cursor=True,
+                redact=("head_commit.author.email", "head_commit.committer.email"),
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
@@ -199,7 +206,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("single-item-detail", "Some fields exist only when one item is fetched by number."),
         ("deletion", "A deleted artifact is never returned again."),
         ("release-asset-content", "Asset bytes themselves are not downloaded."),
-        ("workflow-run", "Actions workflow runs are a slice of their own."),
         ("discussion", "Discussions exist only in the GraphQL API."),
         ("project", "Projects belong to a user or an organisation."),
         ("ruleset", "Repository rulesets are not read."),
@@ -332,7 +338,9 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                     spec,
                     "captured",
                     ChainHead(outcome.records, outcome.head),
-                    self._cursor(prior, since, read.high_water, floor) if spec.cursor else None,
+                    self._cursor(prior, since, read.high_water, floor, read.hold)
+                    if spec.cursor
+                    else None,
                     captured_at=captured_at,
                 ),
                 "observed": len(read.observations),
@@ -413,13 +421,25 @@ class ForgeSnapshot(ForgeSnapshotInterface):
 
     @staticmethod
     def _cursor(
-        prior: str | None, since: str | None, high_water: str | None, floor: str
+        prior: str | None,
+        since: str | None,
+        high_water: str | None,
+        floor: str,
+        hold: str | None = None,
     ) -> str | None:
         if since is not None and (
             prior is None or ForgeSnapshot.moment(since) > ForgeSnapshot.moment(prior)
         ):
             return prior
-        return ForgeSnapshot._latest(prior, high_water, floor)
+        latest = ForgeSnapshot._latest(prior, high_water, floor)
+        # A hold only ever pulls a cursor back, never pushes it forward.
+        if (
+            hold is not None
+            and latest is not None
+            and ForgeSnapshot.moment(hold) < ForgeSnapshot.moment(latest)
+        ):
+            return hold
+        return latest
 
     @staticmethod
     def _prior_cursor(previous: Mapping[str, Any], name: str) -> str | None:
