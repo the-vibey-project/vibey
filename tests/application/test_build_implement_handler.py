@@ -10,6 +10,7 @@ from tests.application.fakes import FakeJobRepository, handle_leased, make_job
 from tests.fakes.build import InMemoryWorktrees, RecordingProvisioner, ScriptedSkillsContext
 from tests.fakes.ledger import LedgerViews
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.application.engine.models.defer import Defer
 from vibey.application.engine.models.failure import Failure
@@ -22,6 +23,8 @@ from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.foreign_branch_refused import ForeignBranchRefused
 from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
+from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.services.job import Job
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -1363,3 +1366,28 @@ async def test_the_session_asks_for_the_isolation_the_project_configured(tmp_pat
         jobs.seed_leased(job)
         await handle_leased(handler, job)
         assert [spec.isolation for spec in engine.started] == [level]  # type: ignore[attr-defined]
+
+
+async def test_a_completed_implement_run_is_measured(tmp_path: Path) -> None:
+    engine = ScriptedEngine(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
+    measurements = InMemoryMeasurements()
+    handler = BuildImplementHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        provisioner=RecordingProvisioner(),
+        engine=engine,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=FakeJobRepository(),
+        clock=FixedClock(),
+        measurements=measurements,
+    )
+    job = _job()
+
+    outcome = await handle_leased(handler, job)
+
+    assert isinstance(outcome, Success)
+    (run,) = measurements.of(SubjectKind.LOOP)
+    assert run.subject.name == engine.descriptor.engine_id.value
+    assert run.outcome is MeasuredOutcome.OK
+    assert run.scope is not None and run.scope.job_id == job.id

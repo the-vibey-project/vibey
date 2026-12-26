@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from tests.fakes.observability import RecordingNotificationSink
+from tests.fakes.orm import FakeOrm
 from tests.fakes.projects import InMemoryProjectRepository
 from tests.fakes.system import FakeClock
 from vibey.application.engine.services.interfaces.project_repository_interface import (
@@ -105,4 +106,6 @@ async def test_a_wired_ledger_receives_the_draft(tmp_path: Path) -> None:
 
 
 def test_postgres_repository_satisfies_the_port() -> None:
-    assert isinstance(PostgresProjectRepository(object()), ProjectRepositoryInterface)
+    assert isinstance(
+        PostgresProjectRepository(object(), orm=FakeOrm()), ProjectRepositoryInterface
+    )
