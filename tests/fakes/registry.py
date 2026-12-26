@@ -494,6 +494,9 @@ from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface i
     SysfsGpuProbeInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
+from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
+    WorkingTreeDigestInterface,
+)
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
@@ -1082,6 +1085,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
     MachineLockInterface,
+    WorkingTreeDigestInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1358,4 +1362,5 @@ PENDING: Mapping[str, str] = {
     "runners.StateBusInterface": "fakes-tenant-common",
     "runners.StreamUiInterface": "fakes-tenant-common",
     "driver.MachineLockInterface": "fakes-test-harness",
+    "driver.WorkingTreeDigestInterface": "fakes-test-harness",
 }
