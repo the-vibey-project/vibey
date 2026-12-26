@@ -47,6 +47,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
     InMemoryTelemetryMetrics,
     InMemoryTelemetryTracer,
@@ -211,6 +212,12 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
 )
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
@@ -519,6 +526,10 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(
+        port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
+    ),
     FakeRegistration(
         port=GateNoticeStoreInterface,
         build=lambda: InMemoryResourcesFactory.wired().gate_notice_store,
@@ -1025,6 +1036,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.DoctorCheckInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.EnqueueResultInterface": ExemptReason.CLASS_CONTRACT,
