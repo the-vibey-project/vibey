@@ -40,6 +40,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_client import ScriptedHarnessClient
 from tests.fakes.harness_composition import InMemoryHarnessComposition
@@ -78,6 +79,7 @@ from tests.fakes.observability import (
     InMemoryTelemetryTracer,
     RecordedSpan,
     RecordingLogger,
+    RecordingLogScope,
     RecordingNotificationSink,
 )
 from tests.fakes.orm import FakeOrm
@@ -145,6 +147,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
 )
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
+)
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
 )
@@ -193,6 +198,9 @@ from vibey.application.engine.services.interfaces.feasibility_probe_interface im
     FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.forge_record_sink_interface import (
+    ForgeRecordSinkInterface,
+)
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
     GateNoticeStoreInterface,
 )
@@ -246,6 +254,9 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 )
 from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
     LocalStackFactoryInterface,
+)
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -631,6 +642,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(port=FleetLedgerProjectInterface, build=InMemoryFleetLedgerProject),
     FakeRegistration(
@@ -685,6 +697,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
     FakeRegistration(port=ClockInterface, build=FakeClock),
     FakeRegistration(port=LoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=LogCorrelationScopeInterface, build=RecordingLogScope),
     FakeRegistration(port=NotificationSinkInterface, build=RecordingNotificationSink),
     FakeRegistration(port=TelemetryMetricsInterface, build=InMemoryTelemetryMetrics),
     FakeRegistration(port=TelemetrySpanInterface, build=lambda: RecordedSpan("job")),
@@ -1052,6 +1065,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
     ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(
+        port=CloudPlanPreviewPortInterface,
+        build=FaultyCloudClient,
+        note="delegates to InMemoryAzureClientAdapter.preview_plan",
+    ),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
