@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from vibey.infrastructure.engine.services.environment_config_loader import (
         EnvironmentConfigLoader,
     )
+    from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
     from vibey.infrastructure.engine.services.queue_config_loader import QueueConfigLoader
 
 
@@ -170,6 +171,23 @@ it to `record_gap` for that worker."""
         ("engines", "paid_daily_cap", "VIBEY_ENGINES_PAID_DAILY_CAP", int),
     )
 
+    _MEASURE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
+        ("measure", "fleet_project_id", "VIBEY_MEASURE_FLEET_PROJECT_ID", str),
+        ("measure", "sample_seconds", "VIBEY_MEASURE_SAMPLE_SECONDS", int),
+        ("measure", "family_telemetry", "VIBEY_MEASURE_FAMILY_TELEMETRY", bool),
+        ("measure", "family_spans", "VIBEY_MEASURE_FAMILY_SPANS", bool),
+        ("measure", "logs", "VIBEY_MEASURE_LOGS", list),
+        ("measure", "amqp_queues", "VIBEY_MEASURE_AMQP_QUEUES", list),
+    )
+
+    _ENGINE_EVIDENCE_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
+        ("engines.evidence", "enabled", "VIBEY_ENGINES_EVIDENCE_ENABLED", bool),
+        ("engines.evidence", "floor", "VIBEY_ENGINES_EVIDENCE_FLOOR", float),
+        ("engines.evidence", "ceiling", "VIBEY_ENGINES_EVIDENCE_CEILING", float),
+        ("engines.evidence", "min_samples", "VIBEY_ENGINES_EVIDENCE_MIN_SAMPLES", int),
+        ("engines.evidence", "success_share", "VIBEY_ENGINES_EVIDENCE_SUCCESS_SHARE", float),
+        ("engines.evidence", "window", "VIBEY_ENGINES_EVIDENCE_WINDOW", int),
+    )
     _TELEMETRY_ENV_VARS: tuple[tuple[str, str, str, type], ...] = (
         ("telemetry", "max_spans", "VIBEY_TELEMETRY_MAX_SPANS", int),
         ("telemetry", "max_samples", "VIBEY_TELEMETRY_MAX_SAMPLES", int),
@@ -187,15 +205,18 @@ it to `record_gap` for that worker."""
         variables: tuple[tuple[str, str, str, type], ...] | None = None,
     ) -> dict[str, Any]:
         """Overlay surface, `[queue.reap]`, `[queue.defect]`, `[design.research]` and
-        `[engines]` dispatch and `[telemetry]` cap environment variables onto parsed TOML data, in place. A dotted
-        table name is a nested table. `variables` narrows the overlay to those entries."""
+        `[engines]` dispatch, `[telemetry]` cap and `[measure]` environment variables onto parsed
+        TOML data, in place. A dotted table name is a nested table. A `list` entry is stored as
+        its raw text, which the domain parser splits. `variables` narrows the overlay to those entries."""
         for table, key, variable, cast in variables or (
             *ConfigLoader._SURFACE_ENV_VARS,
             *ConfigLoader._QUEUE_REAP_ENV_VARS,
             *ConfigLoader._QUEUE_DEFECT_ENV_VARS,
             *ConfigLoader._DESIGN_RESEARCH_ENV_VARS,
             *ConfigLoader._ENGINE_DISPATCH_ENV_VARS,
+            *ConfigLoader._ENGINE_EVIDENCE_ENV_VARS,
             *ConfigLoader._TELEMETRY_ENV_VARS,
+            *ConfigLoader._MEASURE_ENV_VARS,
         ):
             raw = environ.get(variable)
             if raw is None or not raw.strip():
@@ -211,6 +232,11 @@ it to `record_gap` for that worker."""
                     section[key] = int(value)
                 except ValueError:
                     raise ValueError(f"{variable} must be an integer") from None
+            elif cast is float:
+                try:
+                    section[key] = float(value)
+                except ValueError:
+                    raise ValueError(f"{variable} must be a number") from None
             elif cast is bool:
                 lowered = value.lower()
                 if lowered not in ConfigLoader._TRUE | ConfigLoader._FALSE:
@@ -320,3 +346,10 @@ it to `record_gap` for that worker."""
         )
 
         return EngineDispatchConfigLoader()
+
+    @classmethod
+    @functools.cache
+    def measure_config(cls) -> MeasureConfigLoader:
+        from vibey.infrastructure.engine.services.measure_config_loader import MeasureConfigLoader
+
+        return MeasureConfigLoader()
