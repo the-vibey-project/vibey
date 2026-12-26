@@ -459,11 +459,6 @@
     "patch": 0,
     "mock": 18
   },
-  "tests/infrastructure/bootstrap/services/test_application_bootstrap.py": {
-    "setattr": 0,
-    "patch": 30,
-    "mock": 23
-  },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,
     "patch": 0,
@@ -805,7 +800,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh.py": {
-    "setattr": 6,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -815,7 +810,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_internals.py": {
-    "setattr": 9,
+    "setattr": 8,
     "patch": 0,
     "mock": 0
   },
@@ -900,7 +895,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_protected_paths.py": {
-    "setattr": 5,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },

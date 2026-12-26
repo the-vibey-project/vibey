@@ -50,6 +50,11 @@ module = "vibey.infrastructure.engine.repositories.in_memory_config_store"
 kind = "in-memory"
 
 [[row]]
+class = "InMemoryLedgerSegmentStore"
+module = "vibey.infrastructure.engine.repositories.in_memory_ledger_segment_store"
+kind = "in-memory"
+
+[[row]]
 class = "InMemoryLedgerTierStore"
 module = "vibey.infrastructure.engine.repositories.in_memory_ledger_tier_store"
 kind = "in-memory"
