@@ -41,6 +41,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
@@ -383,8 +384,14 @@ from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interf
 from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface import (
     CoverageGatesInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.database_version_reader_interface import (
+    DatabaseVersionReaderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.environment_probe_interface import (
+    EnvironmentProbeInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
@@ -1056,6 +1063,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=FixedMachineLoadReader,
         note="a fixed machine load, counted",
     ),
+    FakeRegistration(
+        port=DatabaseVersionReaderInterface,
+        build=ScriptedDatabaseVersionReader,
+        note="a scripted server version",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1116,6 +1128,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     MachineLoadReaderInterface,
     CoverageGatesInterface,
     CoverageDataKeeperInterface,
+    EnvironmentProbeInterface,
+    DatabaseVersionReaderInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1398,4 +1412,5 @@ PENDING: Mapping[str, str] = {
     "driver.TestHarnessRunExecutorInterface": "fakes-test-harness",
     "driver.CoverageGatesInterface": "fakes-test-harness",
     "driver.CoverageDataKeeperInterface": "fakes-test-harness",
+    "driver.EnvironmentProbeInterface": "fakes-test-harness",
 }
