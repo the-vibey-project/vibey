@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -32,6 +34,25 @@ def test_ensure_bootstrap_mock_short_circuits_initialize(monkeypatch: pytest.Mon
     runs: list[str] = []
     BootstrapBootstrap.ensure_bootstrap(lambda: runs.append("run"))
     assert runs == []
+
+
+def test_ensure_bootstrap_initializes_the_application_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no `initialize` given, it is the application bootstrap's, here a stand-in module."""
+    monkeypatch.delenv("USE_MOCK_BOOTSTRAP", raising=False)
+    runs: list[str] = []
+    name = "vibey.infrastructure.bootstrap.services.application_bootstrap"
+    stand_in = ModuleType(name)
+    stand_in.ApplicationBootstrap = SimpleNamespace(  # type: ignore[attr-defined]
+        initialize_application=lambda: runs.append("run")
+    )
+    monkeypatch.setitem(sys.modules, name, stand_in)
+
+    BootstrapBootstrap.ensure_bootstrap()
+
+    assert runs == ["run"]
+    assert BootstrapBootstrap.bootstrap_initialized() is True
 
 
 def test_load_local_settings_skips_underscore_keys(tmp_path: Path) -> None:

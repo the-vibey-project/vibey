@@ -309,6 +309,13 @@ def test_the_module_uses_the_functions_instrumentor_when_it_is_installed(monkeyp
         )
         assert reimported.TelemetryManager.AZURE_FUNCTIONS_INSTRUMENTOR_AVAILABLE is True
         assert reimported.TelemetryManager.AzureFunctionsInstrumentor is Instrumentor
+
+        before = Instrumentor.instrumented
+        manager = reimported.TelemetryManager(
+            telemetry_available=True, configure_monitor=Monitor(), trace_api=Tracer()
+        )
+        manager.configure(connection_string="InstrumentationKey=k")
+        assert Instrumentor.instrumented == before + 1
     finally:
         sys.modules["vibey.infrastructure.bootstrap.services.telemetry_manager"] = saved
 
