@@ -231,6 +231,8 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: The checkout carries the released version
         run: |
           grep -qx "version = \"${VERSION}\"" pyproject.toml || { echo "::error::pyproject.toml does not declare ${VERSION}"; exit 1; }

@@ -97,3 +97,13 @@ def test_every_run_block_of_the_image_job_is_valid_bash() -> None:
             if "run" in step:
                 checked = subprocess.run(["bash", "-n"], input=step["run"], text=True, check=False)
                 assert checked.returncode == 0, f"{RULE}: bad bash in {step.get('name')!r}"
+
+
+def test_the_image_job_checks_out_without_keeping_the_token() -> None:
+    for job in _image_jobs():
+        checkout = next(
+            s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")
+        )
+        assert checkout.get("with", {}).get("persist-credentials") is False, (
+            f"{RULE}: a job that never pushes to git must not leave its token in the checkout"
+        )
