@@ -22,6 +22,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.interfaces.request_log_interface import (
         RequestLogInterface,
     )
+    from vibey.infrastructure.gh.services.interfaces.review_transport_interface import (
+        ReviewTransportInterface,
+    )
     from vibey.infrastructure.gh.services.interfaces.sized_chat_interface import SizedChatInterface
     from vibey.infrastructure.gh.services.interfaces.slot_wait_interface import SlotWaitInterface
     from vibey.infrastructure.gh.services.interfaces.source_context_interface import (
@@ -88,6 +91,7 @@ class LocalReviewInterface(Protocol):
         deadline: RequestDeadlineInterface | None = ...,
         slot: SlotWaitInterface | None = ...,
         log: RequestLogInterface | None = ...,
+        transport: ReviewTransportInterface | None = ...,
     ) -> dict[str, Any]:
         """One review request. `sizer` sizes it and says whether it fits; the default is `vibey.infrastructure.gh.services.fit_support`'s `ContextSizer`, the same rule the triage call uses. `whole` asks the whole review instead of the diff half, judged against `documents` (already trimmed to fit; `cut` and `dropped` name the ones that were cut short or left out). `think` is Ollama's reasoning effort, sent only when set; `part` marks one part of a chunked review; `sources` are the reference files, trimmed and named as `review_payload` says. `deadline` scales the request's timeout with its size (`timeout` without one), and `slot` waits for the model to come free before it is sent (`SizedChat.ask`); `log` records the request and how it ended, changing nothing it decides. Raises `ReviewRefused` for a diff past `max_chars` on the diff half, a request that does not fit, or a reply that is not a whole answer to all of it."""
         ...
@@ -115,6 +119,13 @@ class LocalReviewInterface(Protocol):
     def build_triage_prompt(issue_text: str, max_chars: int) -> str: ...
 
     @staticmethod
+    def triage_payload(
+        model: str, issue_text: str, max_chars: int, *, think: str = ...
+    ) -> dict[str, Any]:
+        """The one triage request, built but not sent."""
+        ...
+
+    @staticmethod
     def call_ollama_triage(
         base_url: str,
         model: str,
@@ -124,6 +135,7 @@ class LocalReviewInterface(Protocol):
         *,
         sizer: ContextSizerInterface | None = ...,
         think: str = ...,
+        transport: ReviewTransportInterface | None = ...,
     ) -> dict[str, Any]:
         """One triage request, sized, sent and read exactly as `call_ollama`'s is."""
         ...
