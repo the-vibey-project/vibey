@@ -2,12 +2,17 @@
 """Tests for application/engine_selector.py — the first production caller
 of domain/rotation.select()."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
-from tests.fakes.engines import FakeEngineHealthRepository, FakeRotationCursorRepository
+from tests.fakes.engines import (
+    FakeEngineHealthRepository,
+    FakeRotationCursorRepository,
+    FixedEvidenceWeights,
+)
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.application.engine.services.engine_health_service import EngineHealthService
@@ -687,3 +692,59 @@ def test_an_engine_that_lacks_a_capability_the_job_needs_is_said_to() -> None:
         "gptossloop: lacks a capability the job needs",
     )
     assert Rotation.rejections([runtime], requirement=JobRequirement(effort=Effort.LOW)) == ()
+
+
+async def _weighted_setup(
+    factors: dict[EngineId, float], other: EngineId = EngineId.CODEXLOOP
+) -> tuple[EngineSelector, UUID, FixedEvidenceWeights]:
+    """Claude and `other` with equal base weights; `other` keeps its own tier."""
+    known = ClaudeloopLocalDescriptors.by_engine_id()
+    claude = replace(known[EngineId.CLAUDELOOP], base_weight=1)
+    rival = replace(claude, engine_id=other, tier=known[other].tier)
+    repo = FakeEngineHealthRepository()
+    project_id = uuid4()
+    for engine in (EngineId.CLAUDELOOP, other):
+        await repo.upsert(_healthy_record(project_id, engine))
+    evidence = FixedEvidenceWeights(factors)
+    selector = EngineSelector(
+        health_service=EngineHealthService(repo),
+        cursor_repository=FakeRotationCursorRepository(),
+        descriptors={EngineId.CLAUDELOOP: claude, other: rival},
+        evidence=evidence,
+    )
+    return selector, project_id, evidence
+
+
+async def _picks(selector: EngineSelector, project_id: UUID, count: int) -> list[EngineId]:
+    requirement = JobRequirement(effort=Effort.HIGH)
+    return [(await selector.select_engine(project_id, requirement))[0] for _ in range(count)]
+
+
+async def test_evidence_factors_shift_the_round_robin() -> None:
+    selector, project_id, _ = await _weighted_setup(
+        {EngineId.CLAUDELOOP: 1.5, EngineId.CODEXLOOP: 0.5}
+    )
+
+    assert await _picks(selector, project_id, 4) == [
+        EngineId.CLAUDELOOP,
+        EngineId.CODEXLOOP,
+        EngineId.CLAUDELOOP,
+        EngineId.CLAUDELOOP,
+    ]
+
+
+async def test_evidence_never_overrides_the_sovereign_tier() -> None:
+    selector, project_id, _ = await _weighted_setup(
+        {EngineId.CLAUDELOOP: 1.5, EngineId.GPTOSSLOOP: 0.5}, other=EngineId.GPTOSSLOOP
+    )
+
+    assert await _picks(selector, project_id, 3) == [EngineId.GPTOSSLOOP] * 3
+
+
+async def test_factors_are_read_once_per_selection() -> None:
+    selector, project_id, evidence = await _weighted_setup({})
+
+    await _picks(selector, project_id, 2)
+
+    assert [asked for asked, _ in evidence.asked] == [project_id, project_id]
+    assert set(evidence.asked[0][1]) == {EngineId.CLAUDELOOP, EngineId.CODEXLOOP}
