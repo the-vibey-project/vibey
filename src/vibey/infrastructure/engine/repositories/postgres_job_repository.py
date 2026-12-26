@@ -3,9 +3,10 @@
 import json
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -19,10 +20,17 @@ from vibey.domain.engine.models.reap_thresholds import (
     ReapThresholds,
 )
 from vibey.domain.engine.services.job import Job, StoredJobState
+from vibey.infrastructure.engine.repositories.interfaces.job_statements_interface import (
+    JobStatementsInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_job_repository_interface import (
     PostgresJobRepositoryInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
+from vibey.infrastructure.engine.repositories.job_statements import JobStatements
 from vibey.infrastructure.engine.repositories.postgres_queue_reap_store import (
     PostgresQueueReapStore,
 )
@@ -32,17 +40,23 @@ from vibey.infrastructure.engine.repositories.queue_reap_store_support import Qu
 class PostgresJobRepository(PostgresJobRepositoryInterface):
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
+        pool: Any = None,
         reap_thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         telemetry: RepositoryTelemetryInterface | None = None,
+        statements: JobStatementsInterface | None = None,
     ) -> None:
-        self._pool = pool
+        self._orm = orm
+        self._statements = JobStatements() if statements is None else statements
+        # Transitional: the claim/settle methods still use a pool, until they move to the
+        # seam; without one given, the seam itself is the pool (the test harness).
+        self._pool: Any = orm if pool is None else pool
         # Reports each committed transition (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
         # `reap` is the queue reaper's lease reap (ADR-0056): bounded by each job's
         # attempts, and recorded on the ledger in the same transaction as each move.
-        self._reaper = PostgresQueueReapStore(pool, thresholds=reap_thresholds)
+        self._reaper = PostgresQueueReapStore(self._pool, thresholds=reap_thresholds)
 
     def _transition(self, project_id: UUID, transition: str) -> None:
         if self._telemetry is not None:
@@ -57,7 +71,7 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return True
 
     async def enqueue(self, request: EnqueueRequest) -> JobRecord:
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with self._orm.transaction() as conn:
             record = await self._enqueue_on(conn, request, {})
         self._transition(record.project_id, "enqueued")
         return record
@@ -66,7 +80,7 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         # One transaction for the lot: an exception part-way through -- a
         # key that resolves to nothing, a constraint, a dropped connection,
         # a killed worker -- rolls back every row the batch already wrote.
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with self._orm.transaction() as conn:
             enqueued: dict[tuple[UUID, str], UUID] = {}
             records: list[JobRecord] = []
             for request in requests:
@@ -80,7 +94,7 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
 
     async def _enqueue_on(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         request: EnqueueRequest,
         enqueued: Mapping[tuple[UUID, str], UUID],
     ) -> JobRecord:
@@ -91,65 +105,31 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         for key in request.depends_on_keys:
             depends_on.append(await self._job_id(conn, request.project_id, key, enqueued))
 
-        row = await conn.fetchrow(
-            """
-            INSERT INTO job (
-                project_id, cycle, phase, kind, work_item_id,
-                payload, requirement, idempotency_key, max_attempts, run_after
-            ) VALUES (
-                $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9,
-                COALESCE($10, now())
-            )
-            ON CONFLICT (project_id, idempotency_key) DO NOTHING
-            RETURNING *
-            """,
-            request.project_id,
-            request.cycle,
-            request.phase.value,
-            request.kind,
-            request.work_item_id,
-            json.dumps(dict(request.payload)),
-            json.dumps(dict(request.requirement)),
-            request.idempotency_key,
-            request.max_attempts,
-            request.run_after,
-        )
+        statements = self._statements
+        row = (await conn.execute(statements.insert_job(request))).mappings().first()
 
         if row is None:
-            row = await conn.fetchrow(
-                "SELECT * FROM job WHERE project_id = $1 AND idempotency_key = $2",
-                request.project_id,
-                request.idempotency_key,
-            )
+            existing = statements.by_key(request.project_id, request.idempotency_key)
+            row = (await conn.execute(existing)).mappings().first()
             if row is None:
                 raise LookupError(
                     "enqueue: conflicting idempotency key but no existing row found "
                     f"(project_id={request.project_id}, key={request.idempotency_key!r})"
                 )
-            return JobRepositorySupport.strict_job_rows().to_record(row)
+            return self._record(row)
 
         job_id = row["id"]
         for dep_id in depends_on:
-            await conn.execute(
-                """
-                INSERT INTO job_dependency (job_id, depends_on_job_id)
-                VALUES ($1, $2)
-                ON CONFLICT DO NOTHING
-                """,
-                job_id,
-                dep_id,
-            )
+            await conn.execute(statements.insert_dependency(job_id, dep_id))
 
-        # NOTIFY's payload cannot be a bind parameter; project_id is a
-        # UUID we generated/validated ourselves, never free text. Inside a
-        # transaction it is delivered at commit (and a rolled-back batch
-        # announces nothing), with duplicates in one transaction folded.
-        await conn.execute(f"NOTIFY vibey_job_ready, '{request.project_id}'")
-        return JobRepositorySupport.strict_job_rows().to_record(row)
+        # `pg_notify`, inside the transaction: delivered at commit (and a rolled-back
+        # batch announces nothing), with duplicates in one transaction folded.
+        await conn.execute(statements.notify_ready(request.project_id))
+        return self._record(row)
 
     async def _job_id(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         project_id: UUID,
         key: str,
         enqueued: Mapping[tuple[UUID, str], UUID],
@@ -161,11 +141,7 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         made = enqueued.get((project_id, key))
         if made is not None:
             return made
-        existing: UUID | None = await conn.fetchval(
-            "SELECT id FROM job WHERE project_id = $1 AND idempotency_key = $2",
-            project_id,
-            key,
-        )
+        existing: UUID | None = await conn.scalar(self._statements.id_by_key(project_id, key))
         if existing is None:
             raise LookupError(
                 f"enqueue: depends_on_keys names {key!r}, which is neither an earlier "
@@ -173,21 +149,16 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
             )
         return existing
 
+    def _record(self, row: Any) -> JobRecord:
+        return JobRepositorySupport.strict_job_rows().to_record(dict(row))
+
     async def list_for_cycle(
         self, project_id: UUID, *, cycle: int, kind: str
     ) -> tuple[JobRecord, ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT * FROM job
-                WHERE project_id = $1 AND cycle = $2 AND kind = $3
-                ORDER BY created_at ASC, id ASC
-                """,
-                project_id,
-                cycle,
-                kind,
-            )
-            return tuple(JobRepositorySupport.strict_job_rows().to_record(row) for row in rows)
+        statement = self._statements.list_for_cycle(project_id, cycle=cycle, kind=kind)
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
+        return tuple(self._record(row) for row in rows)
 
     async def claim(self, project_id: UUID, *, owner: str, lease: timedelta) -> JobRecord | None:
         async with self._pool.acquire() as conn:
@@ -387,30 +358,18 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
     async def count_unsettled(
         self, project_id: UUID, *, cycle: int, phase: Phase, exclude: UUID | None = None
     ) -> int:
-        async with self._pool.acquire() as conn:
-            count = await conn.fetchval(
-                """
-                SELECT count(*) FROM job
-                WHERE project_id = $1 AND cycle = $2 AND phase = $3
-                  AND state NOT IN ('succeeded', 'failed', 'cancelled')
-                  AND ($4::uuid IS NULL OR id <> $4)
-                """,
-                project_id,
-                cycle,
-                phase.value,
-                exclude,
-            )
-            return int(count)
+        statement = self._statements.count_unsettled(
+            project_id, cycle=cycle, phase=phase, exclude=exclude
+        )
+        async with self._orm.connect() as conn:
+            return int(await conn.scalar(statement))
 
     async def queue_depth(self, project_id: UUID) -> Mapping[StoredJobState, int]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT state, count(*) as count FROM job WHERE project_id = $1 GROUP BY state",
-                project_id,
-            )
-            counts: dict[StoredJobState, int] = {state: 0 for state in JobState}
-            for row in rows:
-                counts[Job.JOB_STATE_PARSER.parse(str(row["state"]))] = int(row["count"])
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(self._statements.depth(project_id))).mappings().all()
+        counts: dict[StoredJobState, int] = {state: 0 for state in JobState}
+        for row in rows:
+            counts[Job.JOB_STATE_PARSER.parse(str(row["state"]))] = int(row["count"])
         if self._telemetry is not None:
             self._telemetry.record_queue_depth(
                 project_id, {str(getattr(state, "value", state)): n for state, n in counts.items()}
@@ -418,8 +377,6 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         return counts
 
     async def get(self, job_id: UUID) -> JobRecord | None:
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM job WHERE id = $1", job_id)
-            return (
-                JobRepositorySupport.strict_job_rows().to_record(row) if row is not None else None
-            )
+        async with self._orm.connect() as conn:
+            row = (await conn.execute(self._statements.get(job_id))).mappings().first()
+        return None if row is None else self._record(row)

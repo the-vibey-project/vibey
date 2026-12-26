@@ -96,7 +96,8 @@ async def test_job_enqueue_stays_within_its_query_budget(
 ) -> None:
     repo = PostgresJobRepository(migrated_pool)
 
-    async with query_counter.count(migrated_pool) as log:
+    await repo.get(uuid4())  # the engine's first connection sets itself up
+    async with query_counter.count_engine(migrated_pool.engine) as log:
         await repo.enqueue(_request(project_id))
 
     check_budget("job_enqueue", log)
