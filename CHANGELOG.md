@@ -19,6 +19,9 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
+- The test-harness service consumes one machine's queue, one run at a time, records requests that
+  die on the way as dead letters, and requeues a run cut short by shutdown (#738).
+
 ## [0.8.0] (2026-09-16)
 
 ### Features
