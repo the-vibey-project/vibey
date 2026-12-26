@@ -776,6 +776,7 @@ itself leave the machine. A runner on another host is read only with `--online` 
 | `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |
 | `network_samples` | integer / `3` | Attempts per endpoint. |
 | `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
+| `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
 
 ```toml
 [estimate]

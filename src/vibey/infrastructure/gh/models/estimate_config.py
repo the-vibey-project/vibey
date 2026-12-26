@@ -37,6 +37,8 @@ class EstimateConfig:
       the network unknown.
     - `network_samples` (3) and `network_timeout_s` (5.0): attempts per endpoint, and
       seconds each may take.
+    - `pins` (empty): `distribution = "version"` pairs the software probe compares with what
+      is installed; a pin is exact.
 
     Only the SHAPE is checked here. Whether `agency` is a material and `develop` a stage
     is `vibey.infrastructure.gh.services.feasibility`'s vocabulary, and it is checked there, where the words are
@@ -79,6 +81,9 @@ class EstimateConfig:
     endpoints: tuple[tuple[str, tuple[str, ...]], ...] = ()
     network_samples: int = 3
     network_timeout_s: float = 5.0
+    # [estimate.pins]: distribution = "exact version". Empty pins nothing, so version drift is
+    # unknown.
+    pins: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
@@ -171,6 +176,12 @@ class EstimateConfig:
         )
         if timeout <= 0:
             raise ValueError("estimate.network_timeout_s must be a positive number of seconds")
+        InfrastructureGhConfig._unique_nonempty("estimate.pins", tuple(n for n, _ in self.pins))
+        for name, version in self.pins:
+            if not isinstance(version, str) or not version.strip():
+                raise ValueError(
+                    f"estimate.pins.{name} must be a non-empty version string: {version!r}"
+                )
 
     @classmethod
     def from_table(cls, section: TomlTable) -> EstimateConfig:
@@ -204,6 +215,9 @@ class EstimateConfig:
             raise TypeError(
                 'estimate.endpoints must be a table of stage = ["tcp://host:port", ...]'
             )
+        pins = section.get("pins", {})
+        if not isinstance(pins, dict):
+            raise TypeError('estimate.pins must be a table of distribution = "version"')
         return cls(
             offline=bool(section.get("offline", True)),
             model=str(section.get("model", "")),
@@ -245,4 +259,5 @@ class EstimateConfig:
             network_timeout_s=InfrastructureGhConfig._finite_forecast_number(
                 "estimate.network_timeout_s", section.get("network_timeout_s", 5.0)
             ),
+            pins=tuple((str(name), version) for name, version in pins.items()),
         )
