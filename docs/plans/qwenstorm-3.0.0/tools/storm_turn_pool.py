@@ -312,6 +312,8 @@ class SpecTurnPool(SpecTurnPoolInterface):
                 issues=[self._item(number=number, title=title, body=text + self._rules)],
                 pull_requests=[],
                 author=self._author,
+                # The body already carries the storm's own EDITING-RULES.md.
+                editing_rules="",
             )
             cwd = self._repo / "lanes" / spec.stem
             preamble = [

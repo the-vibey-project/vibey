@@ -24,8 +24,9 @@ class LocalStack(LocalStackInterface):
     operating system.  All types are frozen dataclasses with ``slots`` for
     memory efficiency and to help type‑checkers.
 
-    The catalogue is declared data: the core entries (PostgreSQL, Ollama, the local model) and
-    the container runtime vibey builds and gates in.
+    The catalogue is declared data: the core entries (PostgreSQL, Ollama, the local model), the
+    container runtime vibey builds and gates in, the developer toolchain, and the opt-in
+    GitHub CLI and cluster tools.
 
     The code is pure – it contains no I/O, no async, no reliance on external
     services, and follows the same constraints as the rest of ``vibey.domain.engine``.
@@ -66,6 +67,32 @@ class LocalStack(LocalStackInterface):
     @functools.cache
     def _postgres_macos_recipe(cls) -> HostRecipe:
         return HostRecipe(LocalStack._package_postgres_macos(), hint=LocalStack._POSTGRES_HINT)
+
+    @staticmethod
+    def _tool(
+        key: str,
+        title: str,
+        group: str,
+        arch: str,
+        brew: str,
+        binary: str,
+        *,
+        default: bool = True,
+        note: str = "",
+        requires: tuple[str, ...] = (),
+    ) -> DependencySpec:
+        """A tool that is only a package: no daemon, probe or post-install step."""
+        return DependencySpec(
+            key=key,
+            title=title,
+            group=group,
+            default=default,
+            installer=InstallerKind.PACKAGE,
+            arch=HostRecipe(PackageSpec(PackageSource.PACMAN, (arch,), (binary,))),
+            macos=HostRecipe(PackageSpec(PackageSource.BREW_FORMULA, (brew,), (binary,))),
+            note=note,
+            requires=requires,
+        )
 
     @classmethod
     @functools.cache
@@ -141,6 +168,46 @@ class LocalStack(LocalStackInterface):
                 note="Arch: the pacman engine (Apache-2.0, official repositories) over the "
                 "AUR-only, proprietary Docker Desktop for Linux (8.a). macOS: Docker Desktop, the "
                 "operator's choice, 2026-09-22. No Fedora recipe yet: its unit name is unverified.",
+            ),
+            LocalStack._tool("git", "git", "toolchain", "git", "git", "git"),
+            LocalStack._tool(
+                "gh",
+                "GitHub CLI",
+                "toolchain",
+                "github-cli",
+                "gh",
+                "gh",
+                default=False,
+                note="opt-in: GitHub is declared-only under 8.b; Forgejo is the forge default",
+            ),
+            LocalStack._tool("uv", "uv", "toolchain", "uv", "uv", "uv"),
+            LocalStack._tool(
+                "llama-server",
+                "llama.cpp server",
+                "toolchain",
+                "llama-cpp",
+                "llama.cpp",
+                "llama-server",
+            ),
+            LocalStack._tool("helm", "Helm", "cluster", "helm", "helm", "helm", default=False),
+            LocalStack._tool(
+                "kubectl",
+                "kubectl",
+                "cluster",
+                "kubectl",
+                "kubernetes-cli",
+                "kubectl",
+                default=False,
+            ),
+            LocalStack._tool(
+                "minikube",
+                "minikube",
+                "cluster",
+                "minikube",
+                "minikube",
+                "minikube",
+                default=False,
+                requires=("docker",),
             ),
         )
 
