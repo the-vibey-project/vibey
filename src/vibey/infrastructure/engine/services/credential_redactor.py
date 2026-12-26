@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Redaction on write, ported in spirit from the *loop family: secrets must
-never reach the ledger column, because the ledger is replicated into every
+"""Redaction on write, ported in spirit from the *loop family: credentials and
+people's private details must never reach the ledger column, because the ledger is replicated into every
 receiving worktree's .vibey/handoff/ledger.jsonl and read by whichever
 engine is rotated in next. Pure text transform -- no I/O, safe to unit test
 without a database, and applied by the ledger repository immediately
@@ -9,18 +9,12 @@ before a payload is persisted."""
 from __future__ import annotations
 
 import functools
-import re
 from collections.abc import Mapping
-from typing import Final
 
 from vibey.infrastructure.engine.services.interfaces.credential_redactor_interface import (
     CredentialRedactorInterface,
 )
-from vibey.infrastructure.runners.services.credential_shapes import CredentialShapes
-from vibey.infrastructure.runners.services.interfaces.secret_text_redactor_interface import (
-    SecretTextRedactorInterface,
-)
-from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
+from vibey.infrastructure.engine.services.payload_redactor import PayloadRedactor
 
 
 class CredentialRedactor(CredentialRedactorInterface):
@@ -28,38 +22,22 @@ class CredentialRedactor(CredentialRedactorInterface):
 
     The seam is declared where it is consumed, as the domain's
     `CredentialRedactorInterface` (domain/publication_policy.py), so the policy
-    stays pure and the credential patterns stay here, in one place.
+    stays pure and the redaction stays in one place (`PayloadRedactor`), which
+    also redacts people's private details (7.c).
     """
-
-    _SENSITIVE_KEY_NAMES = re.compile(
-        r"(api[_-]?key|secret|password|passwd|token|auth[_-]?header|private[_-]?key|access[_-]?key)",
-        re.IGNORECASE,
-    )
-
-    _TEXT_REDACTOR: Final[SecretTextRedactorInterface] = SecretTextRedactor()
-
-    @staticmethod
-    def _redact_value(key: str | None, value: object) -> object:
-        if key is not None and CredentialRedactor._SENSITIVE_KEY_NAMES.search(key):
-            return CredentialShapes.REDACTED
-        if isinstance(value, str):
-            return CredentialRedactor._TEXT_REDACTOR.redact(value)
-        if isinstance(value, Mapping):
-            return CredentialRedactor.redact_payload(value)
-        if isinstance(value, list | tuple):
-            return [CredentialRedactor._redact_value(None, item) for item in value]
-        return value
 
     @staticmethod
     def redact_payload(payload: Mapping[str, object]) -> dict[str, object]:
-        """Recursively redacts sensitive key names and vendor-shaped secret
-        patterns found anywhere in the payload, including inside nested
-        mappings, lists, and free text."""
-        return {key: CredentialRedactor._redact_value(key, value) for key, value in payload.items()}
+        """Recursively redacts sensitive key names, vendor-shaped secret patterns and
+        people's private details (7.c), inside nested mappings, lists and free text.
+
+        Static because it is the stable call site of the ledger appender, the log
+        processor, the wire logs and the in-memory ledger fake."""
+        return PayloadRedactor.payload_redactor().redact(payload)
 
     @staticmethod
     def contains_secret(payload: Mapping[str, object]) -> bool:
-        """True if redact_payload would change anything -- useful for a fast
+        """True if the payload holds a credential or a private detail -- useful for a fast
         assertion in tests without diffing the whole structure."""
         return CredentialRedactor.redact_payload(payload) != dict(payload)
 
