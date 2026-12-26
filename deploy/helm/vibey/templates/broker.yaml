@@ -1,0 +1,137 @@
+{{- /* The broker is core infrastructure, not a surface (ADR-0044 section 15): the queue and
+       the loop services use it with every surface off. Its image, credentials, storage and
+       resources stay at surfaces.rabbitmq.*, so no key moved. */}}
+{{- if include "vibey.brokerEnabled" . }}
+{{- $fullName := include "vibey.fullname" . }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $fullName }}-rabbitmq
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+type: Opaque
+stringData:
+  username: {{ .Values.surfaces.rabbitmq.username }}
+  password: {{ .Values.surfaces.rabbitmq.password }}
+  # What a client dials, and what KEDA's RabbitMQ scaler reads. Qualified names, because
+  # KEDA dials from another namespace (ADR-0025).
+  amqp-url: {{ printf "amqp://%s@%s-rabbitmq.%s.svc.%s:5672/%s" (include "vibey.brokerUserinfo" .) $fullName .Release.Namespace .Values.clusterDomain (include "vibey.urlescape" .Values.broker.vhost) | quote }}
+  keda-host: {{ printf "http://%s@%s-rabbitmq.%s.svc.%s:15672/" (include "vibey.brokerUserinfo" .) $fullName .Release.Namespace .Values.clusterDomain | quote }}
+---
+{{- /* Broker configuration declared as code (ADR-0056). A conf.d snippet, so the image's
+       own 10-defaults.conf still loads beside it. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-rabbitmq-conf
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+data:
+  20-vibey-reap.conf: |
+    # How long a consumer may hold an unacknowledged delivery before the broker
+    # closes its channel and requeues everything on it (ADR-0056, condition (a)).
+    consumer_timeout = {{ .Values.surfaces.rabbitmq.consumerTimeoutMs | int }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $fullName }}-rabbitmq-data
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if .Values.surfaces.rabbitmq.storage.storageClass }}
+  storageClassName: {{ .Values.surfaces.rabbitmq.storage.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.surfaces.rabbitmq.storage.size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullName }}-rabbitmq
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: ClusterIP
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: 15672
+      targetPort: 15672
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: {{ include "vibey.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: rabbitmq
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}-rabbitmq
+  labels: {{- include "vibey.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rabbitmq
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "vibey.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: rabbitmq
+  template:
+    metadata:
+      labels: {{- include "vibey.labels" . | nindent 8 }}
+        app.kubernetes.io/component: rabbitmq
+      annotations:
+        # A changed consumer_timeout reaches the broker by restarting it.
+        checksum/rabbitmq-conf: {{ .Values.surfaces.rabbitmq.consumerTimeoutMs | int | toString | sha256sum }}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: {{ include "vibey.image" .Values.surfaces.rabbitmq.image }}
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: username
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}-rabbitmq
+                  key: password
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources: {{- toYaml .Values.surfaces.rabbitmq.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            - name: conf
+              mountPath: /etc/rabbitmq/conf.d/20-vibey-reap.conf
+              subPath: 20-vibey-reap.conf
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $fullName }}-rabbitmq-data
+        - name: conf
+          configMap:
+            name: {{ $fullName }}-rabbitmq-conf
+{{- end }}

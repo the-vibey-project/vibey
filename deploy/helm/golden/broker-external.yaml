@@ -1,0 +1,334 @@
+---
+# Source: vibey/templates/worker.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vibey-vibey
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+
+
+---
+# Source: vibey/templates/worker.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vibey-vibey-worktrees
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+
+
+---
+# Source: vibey/templates/worker.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-worker
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.3.0
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.3.0
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: vibey-vibey
+      # Long enough for an engine session to finish its current turn.
+      # Cutting a session mid-turn is not merely wasteful: the work is
+      # already paid for, and the ledger would carry a turn with no
+      # verdict.
+      terminationGracePeriodSeconds: 7200
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        # The `migrate` init container (or, on a single-DSN install, the
+        # worker itself) applies migrations at startup, but it cannot
+        # do that against a database that is not accepting connections
+        # yet. Waiting here keeps the failure mode "pod pending" rather
+        # than "CrashLoopBackOff with a stack trace".
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        # The same reason as wait-for-postgres, for a worker that needs the broker to start.
+        # The address comes from the Secret, so an external broker is waited for too.
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-amqp
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: migrate
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args: ["migrate"]
+          env:
+            - name: VIBEY_PG_MIGRATE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: migrate-dsn
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: worker
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - worker
+            - --provider
+            - "scripted"
+            - -j
+            - "2"
+            # A worker that exits when no project exists restart-loops
+            # until a human creates one, and the crash counter makes a
+            # healthy deployment look broken.
+            - --wait-for-project
+            - "15"
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            # The queue and the engine invocation, and the broker they and the surfaces use.
+            # Outside the surfaces block: they hold with every surface off.
+            - name: VIBEY_QUEUE_BACKEND
+              value: "rabbitmq"
+            - name: VIBEY_ENGINE_INVOCATION
+              value: "subprocess"
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-amqp
+                  key: amqp-url
+            - name: VIBEY_DOCS_URL
+              value: "http://vibey-vibey-bookstack.vibey.svc.cluster.local:80"
+            - name: VIBEY_DOCS_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-bookstack-token
+                  key: token-id
+                  optional: true
+            - name: VIBEY_DOCS_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-bookstack-token
+                  key: token-secret
+                  optional: true
+            - name: VIBEY_DOCS_BOOK_ID
+              value: "1"
+            - name: VIBEY_SECRETS_URL
+              value: "http://vibey-vibey-openbao.vibey.svc.cluster.local:8200"
+            - name: VIBEY_SECRETS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-openbao
+                  key: root-token
+            - name: VIBEY_FILES_URL
+              value: "http://vibey-vibey-nextcloud.vibey.svc.cluster.local:80"
+            - name: VIBEY_FILES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-nextcloud
+                  key: username
+            - name: VIBEY_FILES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-nextcloud
+                  key: password
+            - name: VIBEY_EMAIL_SMTP_HOST
+              value: "vibey-vibey-postfix.vibey.svc.cluster.local"
+            - name: VIBEY_EMAIL_SMTP_PORT
+              value: "587"
+            - name: VIBEY_EMAIL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-postfix
+                  key: username
+            - name: VIBEY_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-postfix
+                  key: password
+            - name: VIBEY_EMAIL_FROM
+              value: "vibey@cluster.local"
+            - name: VIBEY_SMS_URL
+              value: "http://vibey-vibey-kannel.vibey.svc.cluster.local:13013/cgi-bin/sendsms"
+            - name: VIBEY_SMS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-kannel
+                  key: username
+            - name: VIBEY_SMS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-kannel
+                  key: password
+            - name: VIBEY_SMS_SENDER
+              value: "vibey"
+            - name: VIBEY_MESSAGING_URL
+              value: "http://vibey-vibey-synapse.vibey.svc.cluster.local:8008"
+            - name: VIBEY_MESSAGING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-synapse
+                  key: access-token
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: "!general:cluster.local"
+            - name: VIBEY_CONFIG_STORE_URL
+              value: "http://vibey-vibey-infisical.vibey.svc.cluster.local:8080"
+            - name: VIBEY_CONFIG_STORE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-infisical-token
+                  key: machine-token
+                  optional: true
+            - name: VIBEY_CONFIG_STORE_PROJECT_ID
+              value: "vibey"
+            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
+              value: "dev"
+            - name: VIBEY_CACHE_URL
+              value: "redis://vibey-vibey-redis.vibey.svc.cluster.local:6379/0"
+            - name: VIBEY_QUEUE_REAP_ENABLED
+              value: "true"
+            - name: VIBEY_QUEUE_REAP_INTERVAL_SECONDS
+              value: "60"
+            - name: VIBEY_QUEUE_REAP_LEASE_GRACE_SECONDS
+              value: "0"
+            - name: VIBEY_QUEUE_REAP_STALE_READY_SECONDS
+              value: "900"
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_MIN_DEPTH
+              value: "1"
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_PEEK_LIMIT
+              value: "100"
+            - name: VIBEY_QUEUE_REAP_OWNED_QUEUE_PATTERN
+              value: "^vibey\\."
+            - name: VIBEY_QUEUE_REAP_DEAD_LETTER_QUEUE_PATTERN
+              value: "(\\.dlq|\\.dead)$"
+            - name: VIBEY_QUEUE_REAP_POLICY_NAME
+              value: "vibey-reap"
+            - name: VIBEY_QUEUE_REAP_POLICY_PRIORITY
+              value: "0"
+            - name: VIBEY_QUEUE_REAP_CONSUMER_TIMEOUT_SECONDS
+              value: "21600"
+            - name: VIBEY_QUEUE_REAP_DELIVERY_LIMIT
+              value: "20"
+            - name: VIBEY_BLOB_URL
+              value: "http://vibey-vibey-garage.vibey.svc.cluster.local:3900"
+            - name: VIBEY_BLOB_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-garage
+                  key: access-key
+            - name: VIBEY_BLOB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-garage
+                  key: secret-key
+            - name: VIBEY_BLOB_REGION
+              value: "us-east-1"
+            - name: VIBEY_SIEM_URL
+              value: "http://vibey-vibey-wazuh-indexer.vibey.svc.cluster.local:9200"
+            - name: VIBEY_SIEM_INDEX
+              value: "vibey-audit"
+          volumeMounts:
+            - name: worktrees
+              mountPath: /work
+          workingDir: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+      volumes:
+        - name: worktrees
+          persistentVolumeClaim:
+            claimName: vibey-vibey-worktrees
+
+
