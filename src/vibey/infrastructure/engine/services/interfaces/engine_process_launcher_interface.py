@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol, TextIO, runtime_checkable
+
+from vibey.infrastructure.engine.services.interfaces.spawned_process_interface import (
+    SpawnedProcessInterface,
+)
 
 
 @runtime_checkable
@@ -23,7 +26,7 @@ class EngineProcessLauncherInterface(Protocol):
         cwd: Path | None = None,
         start_new_session: bool = False,
         session: Mapping[str, str] | None = None,
-    ) -> asyncio.subprocess.Process:
+    ) -> SpawnedProcessInterface:
         """Start `argv` with `environment(session)`. There is no way to pass another one."""
         ...
 

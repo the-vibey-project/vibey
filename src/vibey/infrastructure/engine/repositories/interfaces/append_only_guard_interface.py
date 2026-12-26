@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""What `AsyncpgConnector` offers: the signatures of its public methods; interfaces declare, they never consume."""
+"""What `AppendOnlyGuard` offers: the signatures of its public methods; interfaces declare, they never consume."""
 
 from __future__ import annotations
 
@@ -7,8 +7,7 @@ from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
-class AsyncpgConnectorInterface(Protocol):
-    async def connect(self, dsn: str) -> Any: ...
-
-    @classmethod
-    def asyncpg_connector(cls) -> AsyncpgConnectorInterface: ...
+class AppendOnlyGuardInterface(Protocol):
+    def install(self, engine: Any) -> None:
+        """Refuse, on `engine`, every UPDATE or DELETE of an append-only table."""
+        ...

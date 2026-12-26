@@ -7,6 +7,7 @@ import typer
 
 from vibey.bootstrap.claudeloop.services.bootstrap_ops import BootstrapOps
 from vibey.cli.claudeloop.controllers.interfaces.response_cmd_interface import ResponseCmdInterface
+from vibey.cli.claudeloop.services.claudeloop_composition import ClaudeloopComposition
 
 
 class ResponseCmd(ResponseCmdInterface):
@@ -17,10 +18,12 @@ class ResponseCmd(ResponseCmdInterface):
     @staticmethod
     @app.command("copy")
     def copy(
+        ctx: typer.Context,
         run_id: str | None = typer.Option(None, "--run-id"),
     ) -> None:
+        composition = ClaudeloopComposition.current(ctx)
         try:
-            text = BootstrapOps.copy_response(Path.cwd(), run_id)
+            text = composition.copy_response(Path.cwd(), run_id)
         except FileNotFoundError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=1) from exc

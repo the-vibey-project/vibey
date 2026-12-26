@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 
@@ -41,7 +42,12 @@ class Surfaces(SurfacesInterface):
             raise TypeError("arguments must be strings")
 
     @staticmethod
-    def invoke(capability: str, arguments: list[str] | None = None) -> Result:
+    def invoke(
+        capability: str,
+        arguments: list[str] | None = None,
+        *,
+        main: Callable[[list[str]], int] | None = None,
+    ) -> Result:
         """Python SDK entry point; all remote adapters delegate to this exact behavior."""
         argv = list(arguments or [])
         Surfaces._validate(capability, argv)
@@ -50,13 +56,13 @@ class Surfaces(SurfacesInterface):
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
             try:
-                code = Cli.main([capability, *argv])
+                code = (main or Cli.main)([capability, *argv])
             except SystemExit as exc:
                 code = int(exc.code or 0)
         return Result(capability, code, stdout.getvalue(), stderr.getvalue())
 
-    @staticmethod
-    def api_dispatch(method: str, path: str, body: bytes = b"") -> tuple[int, dict[str, Any]]:
+    @classmethod
+    def api_dispatch(cls, method: str, path: str, body: bytes = b"") -> tuple[int, dict[str, Any]]:
         """Dependency-free JSON API application callable from any WSGI/HTTP adapter."""
         if method == "GET" and path == "/v1/capabilities":
             return 200, {
@@ -73,13 +79,13 @@ class Surfaces(SurfacesInterface):
             if not isinstance(arguments, list):
                 raise TypeError("arguments must be an array")
             Surfaces._validate(capability, arguments)
-            result = Surfaces.invoke(capability, arguments)
+            result = cls.invoke(capability, arguments)
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
             return 400, {"error": str(exc)}
         return 200, result.as_dict()
 
-    @staticmethod
-    def mcp_dispatch(request: dict[str, Any]) -> dict[str, Any]:
+    @classmethod
+    def mcp_dispatch(cls, request: dict[str, Any]) -> dict[str, Any]:
         """Handle MCP initialize, tools/list, and tools/call JSON-RPC requests."""
         request_id = request.get("id")
         method = request.get("method")
@@ -97,7 +103,7 @@ class Surfaces(SurfacesInterface):
             arguments = params.get("arguments", {}).get("arguments", [])
             try:
                 Surfaces._validate(name, arguments)
-                payload = Surfaces.invoke(name, arguments).as_dict()
+                payload = cls.invoke(name, arguments).as_dict()
                 result = {"content": [{"type": "text", "text": json.dumps(payload)}]}
             except (TypeError, ValueError) as exc:
                 return {
