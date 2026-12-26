@@ -2680,6 +2680,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         from vibey.application.engine.services.worker_loop import WorkerLoop
         from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
         from vibey.domain.engine.models.engine_id import EngineId
+        from vibey.domain.engine.services.engine import Engine
         from vibey.infrastructure.engine.services.local_endpoint_environment import (
             LocalEndpointEnvironment,
         )
@@ -2690,7 +2691,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         allow_list: frozenset[EngineId] | None = None
         if engines_opt:
             try:
-                allow_list = frozenset(EngineId(e.strip()) for e in engines_opt.split(","))
+                allow_list = frozenset(
+                    EngineId(name)
+                    for name in Engine.expand_loop_keywords(
+                        e.strip() for e in engines_opt.split(",")
+                    )
+                )
             except ValueError as exc:
                 typer.echo(f"Invalid engine: {exc}")
                 raise typer.Exit(2) from exc
