@@ -389,3 +389,50 @@ def test_valkey_serves_the_redis_protocol_on_both_oses():
         assert recipe.probe.argv == ("valkey-cli", "ping")
         assert recipe.package.names == ("valkey",)
     assert "8.b" in spec.note
+
+
+def _editors(*extra: str) -> list[str]:
+    catalogue = LocalStackCatalogue()
+    return [
+        e.key
+        for e in catalogue.resolve(HostOs.ARCH, extra=extra)
+        if e.key in ("vscode", "vscode-paid")
+    ]
+
+
+@pytest.mark.parametrize("host", [HostOs.ARCH, HostOs.MACOS])
+def test_both_vscode_entries_are_opt_in(host):
+    keys = {e.key for e in LocalStackCatalogue().resolve(host)}
+
+    assert keys.isdisjoint({"vscode", "vscode-paid"})
+
+
+@pytest.mark.parametrize(
+    ("key", "host", "source", "package", "binary"),
+    [
+        ("vscode", HostOs.ARCH, PackageSource.PACMAN, "code", "code"),
+        ("vscode", HostOs.MACOS, PackageSource.BREW_CASK, "vscodium", "codium"),
+        ("vscode-paid", HostOs.ARCH, PackageSource.AUR, "visual-studio-code-bin", "code"),
+        ("vscode-paid", HostOs.MACOS, PackageSource.BREW_CASK, "visual-studio-code", "code"),
+    ],
+)
+def test_each_vscode_entry_is_the_declared_build(key, host, source, package, binary):
+    (entry,) = [e for e in LocalStack.catalogue_entries() if e.key == key]
+
+    recipe = entry.recipe(host)
+
+    assert recipe is not None
+    assert recipe.package == PackageSpec(source, (package,), (binary,))
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("vscode", "vscode"),
+        ("editor", "vscode"),
+        ("vscode-paid", "vscode-paid"),
+        ("paid-editor", "vscode-paid"),
+    ],
+)
+def test_editor_and_paid_editor_groups_select_their_own_entry(name, key):
+    assert _editors(name) == [key]
