@@ -10,6 +10,7 @@ from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.job import StoredJobState
 from vibey.domain.engine.services.phase_support import StoredPhase
+from vibey.domain.engine.services.status_claim import StatusClaim
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +27,15 @@ class DashboardState:
     circuits: tuple[EngineHealthRecord, ...]
     active_worktrees: tuple[str, ...]
     ledger_tail: tuple[LedgerEvent, ...]
+    #: What the state stands on (10.f, ADR-0040): object, source, scope and cutoff.
+    evidence: tuple[StatusClaim, ...] = ()
+
+    @property
+    def status_line(self) -> str:
+        """The first claim as the operator reads it, or that nothing has been read."""
+        if not self.evidence:
+            return "unknown (no evidence read yet)"
+        return self.evidence[0].render()
 
     @property
     def phase_label(self) -> str:
