@@ -10,11 +10,10 @@ class TestSigtermAsSigint:
     def test_sends_sigint(self) -> None:
         import os
         import signal
-        from unittest.mock import patch
 
-        with patch("os.kill") as mock_kill:
-            Asyncio._sigterm_as_sigint(15, None)
-            mock_kill.assert_called_once_with(os.getpid(), signal.SIGINT)
+        sent: list[tuple[int, int]] = []
+        Asyncio._sigterm_as_sigint(15, None, kill=lambda pid, sig: sent.append((pid, sig)))
+        assert sent == [(os.getpid(), signal.SIGINT)]
 
 
 class TestAsyncCommand:

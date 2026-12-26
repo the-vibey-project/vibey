@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_cli import StandIn
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.hooks_self_source import HooksSelfSource
@@ -80,13 +81,12 @@ def test_a_declaration_with_nothing_set_is_reported(root):
     assert f"{HooksSelfSource.KEY} is not set" in problem and "vibey-gh install" in problem
 
 
-def test_a_git_that_cannot_write_is_reported_not_raised(root, monkeypatch):
+def test_a_git_that_cannot_write_is_reported_not_raised(root):
     def refuse(cfg, *args):
         code = 1
         return subprocess.CompletedProcess(["git", *args], code, "", "boom\n")
 
-    monkeypatch.setattr(HooksSelfSource, "_git", staticmethod(refuse))
-    assert HooksSelfSource().reconcile(declared(root)) == "failed: boom"
+    assert StandIn.over(HooksSelfSource, _git=refuse)().reconcile(declared(root)) == "failed: boom"
 
 
 def test_install_writes_the_key_only_with_the_hooks_path(root):

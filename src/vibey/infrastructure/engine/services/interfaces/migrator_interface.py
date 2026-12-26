@@ -2,18 +2,21 @@
 
 """The contract for bringing one database's schema up to date.
 
-Mirrors `vibey/infrastructure/db/migrator.py` (ADR-0016). Interfaces declare;
-they never consume. The seam names the asyncpg connection and the `Migration`
-record it is declared over, imported under TYPE_CHECKING so the module has no
-runtime dependency on the code that implements it.
+Interfaces declare; they never consume. The seam names the connections and the
+`Migration` record it is declared over, imported under TYPE_CHECKING so the module
+has no runtime dependency on the code that implements it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.migration import Migration
+
+type Connector = Callable[[str], Awaitable[Any]]
 
 
 @runtime_checkable
@@ -25,8 +28,19 @@ class MigratorInterface(Protocol):
     `build_app()` runs this on every start, and replicas start together.
     """
 
+    def connected(
+        self, dsn: str, *, connect: Connector | None = ...
+    ) -> AbstractAsyncContextManager[Any]:
+        """A connection of the migrator's own to `dsn`, closed on the way out."""
+        ...
+
     async def apply_url(
-        self, dsn: str, migrations: tuple[Migration, ...], *, check_only: bool = ...
+        self,
+        dsn: str,
+        migrations: tuple[Migration, ...],
+        *,
+        check_only: bool = ...,
+        connect: Connector | None = ...,
     ) -> tuple[str, ...]:
         """`apply` on a connection opened from `dsn` for this one run."""
         ...

@@ -8,6 +8,8 @@ from vibey.infrastructure.gh.services.interfaces.memory_sampler_interface import
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from vibey.infrastructure.runners.services.interfaces.memory_probe_interface import (
         MemoryProbeInterface,
     )
@@ -25,8 +27,14 @@ class DarwinMemorySampler(DarwinMemorySamplerInterface, MemorySamplerInterface):
     size reports `readable=False` so the caller can fail loudly instead.
     """
 
-    def __init__(self, probe: MemoryProbeInterface | None = None) -> None:
+    def __init__(
+        self,
+        probe: MemoryProbeInterface | None = None,
+        *,
+        run: Callable[..., str] | None = None,
+    ) -> None:
         self._probe = probe
+        self._run = run
 
     def _physical_total(self) -> int:
         """Bytes of physical memory, read by the family probe (#383, sub-doctrine 10.e)."""
@@ -39,17 +47,18 @@ class DarwinMemorySampler(DarwinMemorySamplerInterface, MemorySamplerInterface):
             # (vibey_gh/templates/githooks/pre-push, `vibey_gh_self`).
             from vibey.infrastructure.runners.services.memory_probe import MemoryProbe
 
-            # `_run` is looked up per call, so the fit's own command seam still reaches it.
-            probe = MemoryProbe(platform_name="darwin", runner=lambda argv: FitSupport._run(*argv))
+            run = self._run or FitSupport._run
+            probe = MemoryProbe(platform_name="darwin", runner=lambda argv: run(*argv))
         return probe.total_bytes() or 0
 
     def sample(self) -> Machine:
         from vibey.infrastructure.gh.services.fit_support import FitSupport
 
         total_bytes = self._physical_total()
+        run = self._run or FitSupport._run
 
         free_gb = 0.0
-        stat = FitSupport._run("vm_stat")
+        stat = run("vm_stat")
         if stat:
             page_size = 4096
             first = stat.splitlines()[0] if stat.splitlines() else ""
@@ -67,7 +76,7 @@ class DarwinMemorySampler(DarwinMemorySamplerInterface, MemorySamplerInterface):
             free_gb = round(free_pages * page_size / 1e9, 2)
 
         swap_used = swap_total = 0.0
-        swap = FitSupport._run("sysctl", "-n", "vm.swapusage")
+        swap = run("sysctl", "-n", "vm.swapusage")
         for token in swap.replace("=", " ").split():
             if token.endswith("M") and token[:-1].replace(".", "", 1).isdigit():
                 gb = float(token[:-1]) / 1024
