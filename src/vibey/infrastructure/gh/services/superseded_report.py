@@ -58,6 +58,15 @@ class SupersededReport(SupersededReportInterface):
         TESTPYPI: "https://test.pypi.org/manage/project/{project}/releases/",
     }
 
+    _INDEX_NAMES = {PYPI: "PyPI", TESTPYPI: "TestPyPI"}
+
+    _GOVERNANCE_LAW = (
+        "**Article V.4 — a ratified governance change.** Every previous release is named, zero"
+        " exceptions, no retention window. This is the maintainer's immediate next act."
+    )
+
+    _HOUSEKEEPING_LAW = "Retention housekeeping: releases older than the configured keep window."
+
     index: str
     superseded: tuple[str, ...] = ()
     skipped: tuple[str, ...] = ()
@@ -70,6 +79,24 @@ class SupersededReport(SupersededReportInterface):
     @property
     def ok(self) -> bool:
         return not self.problems
+
+    def checklist_markdown(self, version: str) -> str:
+        """The list as a Markdown task list the maintainer can work through; "" when empty."""
+        if not self.superseded:
+            return ""
+        law = self._GOVERNANCE_LAW if self.governance else self._HOUSEKEEPING_LAW
+        lines = [
+            f"## Releases superseded by {version} on {self._INDEX_NAMES[self.index]}",
+            "",
+            law,
+            "",
+            # Said of PyPI on either index: neither has a yank API (see the module docstring).
+            "PyPI offers no yank API (see vibey_gh/yank.py), so each release is yanked by hand at"
+            f" {self.manage_url} — Options, Yank.",
+            "",
+            *(f"- [ ] {superseded}" for superseded in self.superseded),
+        ]
+        return "\n".join(lines) + "\n"
 
     @staticmethod
     def governance_changed(patterns: tuple[str, ...], changed: list[str]) -> bool:

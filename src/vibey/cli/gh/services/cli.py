@@ -6,6 +6,7 @@ import dataclasses
 import json
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -98,6 +99,7 @@ if TYPE_CHECKING:
     )
     from vibey.infrastructure.gh.services.sovereign_runner import SovereignRunner
     from vibey.infrastructure.gh.services.state_vector import StateVector
+    from vibey.infrastructure.gh.services.superseded_report import SupersededReport
 
 
 class Cli(CliInterface):
@@ -745,7 +747,9 @@ class Cli(CliInterface):
         return 0
 
     @staticmethod
-    def _report_superseded(args: argparse.Namespace) -> int:
+    def _report_superseded(
+        args: argparse.Namespace, reporter: Callable[..., SupersededReport] | None = None
+    ) -> int:
         import subprocess
 
         from vibey.infrastructure.gh.services.superseded_report import SupersededReport
@@ -773,7 +777,7 @@ class Cli(CliInterface):
                     "evaluated for this release; check it by hand",
                     file=sys.stderr,
                 )
-        report = SupersededReport.report_superseded(
+        report = (reporter or SupersededReport.report_superseded)(
             cfg, args.index, args.project, args.version, changed
         )
         if report.governance:
@@ -797,6 +801,15 @@ class Cli(CliInterface):
             print(f"\n  Yank at: {report.manage_url}")
         # A publish has already succeeded by the time this runs. Reporting a bookkeeping failure
         # as a failed release would misrepresent it, so problems are printed, not fatal.
+        checklist = report.checklist_markdown(args.version)
+        if args.checklist_out and checklist:
+            # The release is already published: a failed write is reported, never fatal.
+            try:
+                Path(args.checklist_out).write_text(checklist, encoding="utf-8")
+            except OSError as error:
+                print(f"vibey-gh: could not write the yank checklist: {error}", file=sys.stderr)
+            else:
+                print(f"vibey-gh: wrote the yank checklist to {args.checklist_out}")
         return 0
 
     @staticmethod
@@ -2436,6 +2449,11 @@ class Cli(CliInterface):
                 " (constitution, commandments, bill of rights, standing subdoctrines), every"
                 " previous release is reported superseded — Article V.4, zero exceptions"
             ),
+        )
+        y.add_argument(
+            "--checklist-out",
+            default="",
+            help="also write the list as a Markdown yank checklist; no file when nothing is listed",
         )
         y.set_defaults(func=Cli._report_superseded)
 
