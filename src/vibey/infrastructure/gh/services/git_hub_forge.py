@@ -868,3 +868,41 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         if not isinstance(value, dict):
             return {}, "`gh api graphql` returned a JSON list where an object was expected"
         return value, ""
+
+    def branch_rules(self, name: str, branch: str) -> tuple[dict[str, Any] | None, str]:
+        repository, problem = self.repository_name()
+        if problem:
+            return None, problem
+        path = f"repos/{repository}/rulesets"
+        listing, problem = self._read(["api", path])
+        if problem:
+            return None, problem
+        if listing is not None and not isinstance(listing, list):
+            return None, f"`gh api {path}` did not answer a list"
+        for item in listing or []:
+            if isinstance(item, dict) and item.get("name") == name:
+                document, problem = self._read(["api", f"{path}/{item['id']}"])
+                if problem:
+                    return None, problem
+                return (document if isinstance(document, dict) else None), ""
+        return None, ""
+
+    def create_branch_rules(self, document: dict[str, Any]) -> tuple[bool, str]:
+        return self._write_rules("", "POST", document)
+
+    def update_branch_rules(self, rules_id: str, document: dict[str, Any]) -> tuple[bool, str]:
+        return self._write_rules(f"/{rules_id}", "PUT", document)
+
+    def _write_rules(self, suffix: str, method: str, document: dict[str, Any]) -> tuple[bool, str]:
+        repository, problem = self.repository_name()
+        if problem:
+            return False, problem
+        args = ["api", f"repos/{repository}/rulesets{suffix}", "--method", method]
+        # `gh api` ignores stdin unless told to read it; the body would be silently empty.
+        run, problem = self._run([*args, "--input", "-"], stdin=json.dumps(document))
+        if run is None:
+            return False, problem
+        if run.returncode == 0:
+            return True, ""
+        label = " ".join((self.transport.executable, *args))
+        return False, f"{label}: {(run.stderr or '').strip()}"
