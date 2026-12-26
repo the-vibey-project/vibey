@@ -830,17 +830,17 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh.py": {
-    "setattr": 6,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_cli.py": {
-    "setattr": 104,
+    "setattr": 33,
     "patch": 0,
     "mock": 0
   },
   "tests/infrastructure/gh/test_gh_internals.py": {
-    "setattr": 9,
+    "setattr": 8,
     "patch": 0,
     "mock": 0
   },
@@ -866,11 +866,6 @@
   },
   "tests/infrastructure/gh/test_hosted_sovereign_lane.py": {
     "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/gh/test_issue_automation.py": {
-    "setattr": 6,
     "patch": 0,
     "mock": 0
   },
@@ -920,7 +915,7 @@
     "mock": 0
   },
   "tests/infrastructure/gh/test_protected_paths.py": {
-    "setattr": 5,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },

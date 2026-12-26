@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.interfaces.cli_interface import CliInterface
 from vibey.cli.gh.services.surfaces import Surfaces
 from vibey.cli.gh.services.webhook_dispatcher import WebhookDispatcher
@@ -439,13 +440,14 @@ class Cli(CliInterface):
 
     @staticmethod
     def _merge_train(args: argparse.Namespace) -> int:
+        train = args.services.merge_train
         cfg = InfrastructureGhConfig.load_config()
         if Cli._held_for_the_sabbath(args, cfg):
             return 0
         prs = (
-            Verdict.open_pull_requests(cfg, number=args.pr)
+            train.open_pull_requests(cfg, number=args.pr)
             if args.pr is not None
-            else Verdict.open_pull_requests(cfg)
+            else train.open_pull_requests(cfg)
         )
         if not prs:
             print(f"vibey-gh: no open pull requests into {cfg.integration_branch}")
@@ -455,7 +457,7 @@ class Cli(CliInterface):
         merged = skipped = 0
         rows: list[tuple[int, str, str]] = []
         for pr in prs:
-            v = Verdict.judge(pr, cfg)
+            v = train.judge(pr, cfg)
 
             if not v.ready:
                 # A conflicting or behind head is the one obstacle the train can clear for
@@ -491,7 +493,7 @@ class Cli(CliInterface):
                 # fix and needs no notification; this one waits on somebody who does not
                 # know yet (ADR-0053).
                 if v.held_for_review and not args.dry_run and args.label != "":
-                    Verdict.hold_for_review(v, cfg, label=args.label)
+                    train.hold_for_review(v, cfg, label=args.label)
                 print(f"  #{v.number} skipped — {v.reason}")
                 rows.append((v.number, v.title, f"skipped — {v.reason}"))
                 skipped += 1
@@ -502,7 +504,7 @@ class Cli(CliInterface):
                 rows.append((v.number, v.title, f"would {args.method}-merge"))
                 continue
 
-            method = Verdict.method_for(pr, cfg, args.method)
+            method = train.method_for(pr, cfg, args.method)
             # A squash commit takes its body from the pull request, and a bot's pull request
             # never carries the Made-With trailer — so supply a body that does, or the
             # provenance check rejects the very commit this train creates. A rebase preserves
@@ -511,16 +513,16 @@ class Cli(CliInterface):
             if method == "squash" and cfg.trailer not in (pr.get("body") or ""):
                 existing = (pr.get("body") or "").strip()
                 squash_body = (existing + "\n\n" if existing else "") + cfg.trailer
-            ok, bypassed, error = Verdict.merge(
+            ok, bypassed, error = train.merge(
                 v.number, method, squash_body, admin_fallback=args.admin_fallback
             )
             if ok:
                 note = " (review requirement bypassed)" if bypassed else ""
                 cleanup = ""
-                if Verdict.should_delete_head(pr, cfg):
+                if train.should_delete_head(pr, cfg):
                     cleanup = (
                         "; deleted merged topic branch"
-                        if Verdict.delete_head_branch(pr)
+                        if train.delete_head_branch(pr)
                         else "; topic-branch cleanup failed"
                     )
                 print(f"  #{v.number} {method}-merged{note}{cleanup}")
@@ -549,18 +551,19 @@ class Cli(CliInterface):
 
     @staticmethod
     def _pr_automation(args: argparse.Namespace) -> int:
+        automation = args.services.pr_automation
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action == "evaluate":
-                print(PrAutomation.evaluate_pr(args.pr, args.head_sha, cfg).to_json())
+                print(automation.evaluate_pr(args.pr, args.head_sha, cfg).to_json())
             elif args.action == "repair-budget":
-                print(json.dumps(PrAutomation.repair_budget(args.pr, cfg), sort_keys=True))
+                print(json.dumps(automation.repair_budget(args.pr, cfg), sort_keys=True))
             elif args.action == "ready-draft":
-                result = PrAutomation.ready_draft(args.pr, args.head_sha, cfg)
+                result = automation.ready_draft(args.pr, args.head_sha, cfg)
                 print(json.dumps(result, sort_keys=True))
             elif args.action in {"record-review", "record-repair"}:
                 kind = args.action.removeprefix("record-")
-                state = PrAutomation.record(args.pr, Cli._read_json(args.input), kind)
+                state = automation.record(args.pr, Cli._read_json(args.input), kind)
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "combine":
                 # An empty --sovereign is how the workflow says the sovereign lane produced no
@@ -578,13 +581,13 @@ class Cli(CliInterface):
                 )
                 print(json.dumps(envelope, ensure_ascii=False))
             elif args.action == "mirror-fork":
-                print(json.dumps(PrAutomation.mirror_fork(args.pr, cfg), sort_keys=True))
+                print(json.dumps(automation.mirror_fork(args.pr, cfg), sort_keys=True))
             elif args.action == "self-heal":
-                numbers = [args.pr] if args.pr else PrAutomation.exhausted_pull_requests(cfg)
-                results = [PrAutomation.self_heal(number, cfg) for number in numbers]
+                numbers = [args.pr] if args.pr else automation.exhausted_pull_requests(cfg)
+                results = [automation.self_heal(number, cfg) for number in numbers]
                 print(json.dumps(results, sort_keys=True))
             elif args.action == "ensure-labels":
-                PrAutomation.ensure_labels()
+                automation.ensure_labels()
                 print("vibey-gh: PR automation labels are ready")
             else:  # pragma: no cover - argparse constrains this
                 raise ValueError(f"unknown action: {args.action}")
@@ -595,13 +598,14 @@ class Cli(CliInterface):
 
     @staticmethod
     def _issue_automation(args: argparse.Namespace) -> int:
+        automation = args.services.issue_automation
         cfg = InfrastructureGhConfig.load_config()
         try:
             if args.action == "evaluate":
-                print(IssueAutomation.evaluate_issue(args.issue, cfg).to_json())
+                print(automation.evaluate_issue(args.issue, cfg).to_json())
             elif args.action == "context":
-                document = IssueAutomation.context(
-                    IssueAutomation.fetch_issue(args.issue), max_bytes=args.max_bytes
+                document = automation.context(
+                    automation.fetch_issue(args.issue), max_bytes=args.max_bytes
                 )
                 if args.output:
                     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -610,20 +614,17 @@ class Cli(CliInterface):
                 else:
                     print(document, end="")
             elif args.action == "record-solution":
-                state = IssueAutomation.record(args.issue, Cli._read_json(args.input))
+                state = automation.record(args.issue, Cli._read_json(args.input))
                 print(json.dumps(asdict(state), sort_keys=True))
             elif args.action == "list-eligible":
                 print(
                     json.dumps(
-                        [
-                            json.loads(item.to_json())
-                            for item in IssueAutomation.eligible_issues(cfg)
-                        ],
+                        [json.loads(item.to_json()) for item in automation.eligible_issues(cfg)],
                         sort_keys=True,
                     )
                 )
             elif args.action == "ensure-labels":
-                IssueAutomation.ensure_labels()
+                automation.ensure_labels()
                 print("vibey-gh: issue automation labels are ready")
             else:  # pragma: no cover - argparse constrains this
                 raise ValueError(f"unknown action: {args.action}")
@@ -2076,7 +2077,7 @@ class Cli(CliInterface):
         return capability_exit if status == 200 else 1
 
     @staticmethod
-    def main(argv: list[str] | None = None) -> int:
+    def main(argv: list[str] | None = None, *, services: CliServices | None = None) -> int:
         BranchTracer.enable()
         parser = argparse.ArgumentParser(prog="vibey-gh", description=__doc__)
         sub = parser.add_subparsers(dest="cmd", required=True)
@@ -3326,4 +3327,5 @@ class Cli(CliInterface):
             adapter.set_defaults(func=Cli._surface)
 
         args = parser.parse_args(argv)
+        args.services = services or CliServices()
         return int(args.func(args))

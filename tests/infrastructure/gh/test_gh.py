@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_transport import ScriptedGhTransport
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.pr_automation_config import PrAutomationConfig
@@ -720,43 +721,26 @@ def test_merge_train_ignores_internal_draft_gate_after_public_gate_passes(tmp_pa
     assert Verdict.judge(pr, cfg).ready
 
 
-def test_pull_request_recovers_fresh_exact_head_gate(monkeypatch):
-    calls = []
+def test_pull_request_recovers_fresh_exact_head_gate():
+    checks = [
+        {"name": gate, "status": "completed", "conclusion": "success"} for gate in Verdict.GATES
+    ]
 
-    def fake(*args):
-        calls.append(args)
-        if args[:2] == ("pr", "view"):
-            return _pr(headRefOid="abc", statusCheckRollup=[])
-        if args[:2] == ("repo", "view"):
-            return {"nameWithOwner": "owner/repo"}
-        return {
-            "check_runs": [
-                {
-                    "name": "PR evaluate / gate",
-                    "status": "completed",
-                    "conclusion": "success",
-                },
-                {
-                    "name": "PR review / gate",
-                    "status": "completed",
-                    "conclusion": "success",
-                },
-            ]
-        }
+    def respond(args):
+        if args[:2] == ["pr", "view"]:
+            return 0, json.dumps(_pr(headRefOid="abc", statusCheckRollup=[])), ""
+        if args[:2] == ["repo", "view"]:
+            return 0, json.dumps({"nameWithOwner": "owner/repo"}), ""
+        return 0, json.dumps({"check_runs": checks}), ""
 
-    monkeypatch.setattr(Verdict, "_gh_json", fake)
-    pr = Verdict.pull_request(1)
-    assert pr["statusCheckRollup"][-1]["conclusion"] == "SUCCESS"
-    assert any(args[0] == "api" for args in calls)
+    gh = ScriptedGhTransport(respond=respond)
+    pr = Verdict.pull_request(1, gh=gh)
+    assert {item["name"] for item in pr["statusCheckRollup"]} == set(Verdict.GATES)
+    assert any(args[0] == "api" for args in gh.calls)
 
 
-def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_present(monkeypatch):
-    called = []
-    monkeypatch.setattr(
-        Verdict,
-        "_gh_json",
-        lambda *args: called.append(args) or {"check_runs": []},
-    )
+def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_present():
+    gh = ScriptedGhTransport()
     both = {
         "statusCheckRollup": [
             {"name": "PR evaluate / gate", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -764,38 +748,38 @@ def test_exact_head_gate_lookup_returns_early_when_both_gates_are_already_presen
         ],
         "headRefOid": "x",
     }
-    Verdict._include_exact_head_gate(both)
-    assert called == [], "both gates present: no exact-head read should be needed"
+    Verdict._include_exact_head_gate(both, gh=gh)
+    assert gh.calls == [], "both gates present: no exact-head read should be needed"
     assert len(both["statusCheckRollup"]) == 2
 
 
-def test_exact_head_gate_lookup_skips_existing_missing_sha_and_nonpassing(monkeypatch):
-    called = []
-    monkeypatch.setattr(
-        Verdict,
-        "_gh_json",
-        lambda *args: (
-            called.append(args) or {"nameWithOwner": "owner/repo"}
-            if args[0] == "repo"
-            else {
-                "check_runs": [
-                    {"name": "PR evaluate / gate", "status": "completed", "conclusion": "failure"}
-                ]
-            }
-        ),
-    )
+def test_exact_head_gate_lookup_skips_existing_missing_sha_and_nonpassing():
+    def respond(args):
+        if args[0] == "repo":
+            return 0, json.dumps({"nameWithOwner": "owner/repo"}), ""
+        failed = {"name": "PR evaluate / gate", "status": "completed", "conclusion": "failure"}
+        return 0, json.dumps({"check_runs": [failed]}), ""
+
+    gh = ScriptedGhTransport(respond=respond)
     existing = {"statusCheckRollup": [{"name": "PR evaluate / gate"}], "headRefOid": "x"}
-    Verdict._include_exact_head_gate(existing)
-    Verdict._include_exact_head_gate({"statusCheckRollup": []})
+    Verdict._include_exact_head_gate(existing, gh=gh)
+    Verdict._include_exact_head_gate({"statusCheckRollup": []}, gh=gh)
     failing = {"statusCheckRollup": [], "headRefOid": "x"}
-    Verdict._include_exact_head_gate(failing)
+    Verdict._include_exact_head_gate(failing, gh=gh)
     assert failing["statusCheckRollup"] == []
 
 
-def test_open_pull_requests_reuses_exact_head_lookup(monkeypatch, tmp_path):
-    monkeypatch.setattr(Verdict, "_gh_json", lambda *args: [{"number": 2}])
-    monkeypatch.setattr(Verdict, "pull_request", lambda number, cfg=None: {"number": number})
-    assert Verdict.open_pull_requests(cfg_for(tmp_path)) == [{"number": 2}]
+def test_open_pull_requests_reuses_exact_head_lookup(tmp_path):
+    def respond(args):
+        if args[:2] == ["pr", "list"]:
+            return 0, json.dumps([{"number": 2}]), ""
+        green = [
+            {"name": gate, "status": "COMPLETED", "conclusion": "SUCCESS"} for gate in Verdict.GATES
+        ]
+        return 0, json.dumps({"number": 2, "statusCheckRollup": green}), ""
+
+    found = Verdict.open_pull_requests(cfg_for(tmp_path), gh=ScriptedGhTransport(respond=respond))
+    assert [pr["number"] for pr in found] == [2]
 
 
 # -------------------------------------------------------------------------- install
