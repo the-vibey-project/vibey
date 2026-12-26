@@ -525,7 +525,10 @@ the class against its declared seam."""
 
     BILLING_ALLOWLIST: Final[Mapping[EventKind, frozenset[str]]] = MappingProxyType(
         {
-            EventKind.TURN_COMPLETED: frozenset({"cost_usd"}),
+            # `model_ms` and `server_timings` are the local lane's per-turn timings
+            # (qwenloop's `turn.completed`, #382), kept so the billing ledger carries
+            # generation-seconds beside dollars (#134).
+            EventKind.TURN_COMPLETED: frozenset({"cost_usd", "model_ms", "server_timings"}),
             EventKind.BUDGET_SPENT: frozenset({"dollars", "turns"}),
             EventKind.PHASE_TRANSITIONED: frozenset(),
             EventKind.CAPACITY_REJECTED: frozenset(),

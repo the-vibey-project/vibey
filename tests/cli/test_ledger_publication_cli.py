@@ -281,6 +281,48 @@ def test_operator_billing_export_keeps_metered_usage_for_forecast(tmp_path: Path
     ]
 
 
+def test_the_billing_ledger_carries_local_turn_timings(tmp_path: Path) -> None:
+    payload = {"model_ms": 900, "duration_ms": 5000, "server_timings": {"prompt_ms": 120.5}}
+    events = (
+        LedgerEvent(
+            event_id=UUID(int=13),
+            project_id=PROJECT,
+            cycle=1,
+            phase=Phase.BUILD,
+            seq=1,
+            kind=EventKind.TURN_COMPLETED,
+            engine_id=EngineId.QWENLOOP,
+            job_id=None,
+            causation_id=None,
+            correlation_id=PROJECT,
+            provenance=Provenance.AGENT,
+            produced_at=T0,
+            payload=payload,
+            digest=Ledger.digest_event(payload),
+        ),
+    )
+
+    class _Projects:
+        async def get(self, project_id: UUID) -> object:
+            return type("Project", (), {"project_id": project_id, "name": "billing"})()
+
+    class _Ledger:
+        async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
+            return events
+
+    @asynccontextmanager
+    async def _app() -> AsyncIterator[AppResources]:
+        yield type("Resources", (), {"projects": _Projects(), "ledger": _Ledger()})()  # type: ignore[misc]
+
+    path = tmp_path / "billing.jsonl"
+    asyncio.run(LedgerExportCommand(open_app=_app).run(PROJECT, path, billing=True))
+    records = [json.loads(line) for line in path.read_text().splitlines()[1:]]
+
+    assert [record["payload"] for record in records] == [
+        {"model_ms": 900, "server_timings": {"prompt_ms": 120.5}}
+    ]
+
+
 def test_site_builds_from_a_shard_file_alone(tmp_path: Path) -> None:
     shard = _shard_file(tmp_path)
     site = tmp_path / "site"
