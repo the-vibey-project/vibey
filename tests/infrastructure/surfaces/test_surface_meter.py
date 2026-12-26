@@ -163,3 +163,40 @@ def test_the_meter_satisfies_its_interfaces() -> None:
     assert isinstance(meter, MeasurementSourceInterface)
     assert isinstance(meter, SurfaceMeterInterface)
     assert meter.name == "surfaces"
+
+
+async def test_an_uncollected_meter_keeps_a_bounded_sample_and_exact_counts() -> None:
+    """A process with no ticker (the hub) never collects: what it holds must not grow."""
+    meter = SurfaceMeter(clock=FakeClock())
+    for index in range(5_000):
+        meter.observe("cache", "get", 9.0 if index == 4_000 else 0.001, failed=index % 10 == 0)
+
+    assert meter.retained <= 1_024
+
+    (found,) = await meter.collect()
+    readings = {r.metric: r.value for r in found.readings}
+    assert readings[Metric.COUNT] == 5_000
+    assert readings[Metric.ERRORS] == 500
+    assert readings[Metric.LATENCY_MAX_SECONDS] == 9.0
+    assert found.detail == "500 of 5000 calls failed; percentiles from 1024 sampled calls"
+    assert meter.retained == 0
+
+
+async def test_the_sample_replaces_an_earlier_call_only_when_the_draw_lands_inside_it() -> None:
+    draws = iter([0, 2])
+    meter = SurfaceMeter(clock=FakeClock(), sample_limit=2, randbelow=lambda _: next(draws))
+    for seconds in (1.0, 2.0, 3.0, 4.0):
+        meter.observe("cache", "get", seconds, failed=False)
+
+    (found,) = await meter.collect()
+
+    readings = {r.metric: r.value for r in found.readings}
+    assert readings[Metric.LATENCY_P50_SECONDS] == 2.0
+    assert readings[Metric.LATENCY_P95_SECONDS] == 3.0
+    assert readings[Metric.LATENCY_MAX_SECONDS] == 4.0
+    assert found.detail == "percentiles from 2 sampled calls"
+
+
+def test_a_meter_must_keep_at_least_one_sample() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        SurfaceMeter(clock=FakeClock(), sample_limit=0)
