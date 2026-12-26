@@ -6,14 +6,19 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
+from tests.fakes.projects import LedgerAppender
 from vibey.application.engine.contracts.coordinate_reading import CoordinateReading
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
+from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
+)
+from vibey.application.engine.services.interfaces.project_store_interface import (
+    ProjectStoreInterface,
 )
 from vibey.domain.engine.models.circuit_state import CircuitState
 from vibey.domain.engine.models.engine_id import EngineId
@@ -21,13 +26,29 @@ from vibey.domain.engine.services.circuit import Circuit
 from vibey.domain.engine.services.engine import Engine
 from vibey.infrastructure.engine.models.model_turn_end import ModelTurnEnd
 from vibey.infrastructure.engine.models.model_turn_start import ModelTurnStart
+from vibey.infrastructure.engine.services.engine_health_changed_draft_builder import (
+    EngineHealthChangedDraftBuilder,
+)
 
 
 class FakeEngineHealthRepository:
     """Implements `EngineHealthRepositoryInterface`, keyed by the stored engine id string."""
 
-    def __init__(self, records: Iterable[EngineHealthRecord] = ()) -> None:
+    def __init__(
+        self,
+        records: Iterable[EngineHealthRecord] = (),
+        *,
+        ledger: LedgerAppender | None = None,
+        projects: ProjectStoreInterface | None = None,
+        clock: ClockInterface | None = None,
+    ) -> None:
+        if ledger is not None and projects is None:
+            raise ValueError("a ledgered health fake needs the projects its events are filed under")
         self._records = {(r.project_id, r.engine_id.value): r for r in records}
+        self._ledger = ledger
+        self._projects = projects
+        self._clock = clock
+        self._drafts = EngineHealthChangedDraftBuilder()
 
     async def get(self, project_id: UUID, engine_id: str) -> EngineHealthRecord | None:
         key = engine_id.value if isinstance(engine_id, EngineId) else engine_id
@@ -40,8 +61,30 @@ class FakeEngineHealthRepository:
             raise ValueError(f"refusing to write unknown circuit {record.circuit!s}")
         if Engine.engine_id_parser().known(str(record.engine_id)) is None:
             raise ValueError(f"refusing to write health for unknown engine {record.engine_id}")
-        self._records[(record.project_id, record.engine_id.value)] = record
+        key = (record.project_id, record.engine_id.value)
+        await self._ledger_change(self._records.get(key), record)
+        self._records[key] = record
         return record
+
+    async def _ledger_change(
+        self, before: EngineHealthRecord | None, after: EngineHealthRecord
+    ) -> None:
+        if self._ledger is None or self._projects is None:
+            return
+        if not self._drafts.changed(before, after):
+            return
+        project = await self._projects.get(after.project_id)
+        if project is None:
+            raise LookupError(f"no project {after.project_id} to file engine health under")
+        await self._ledger.append(
+            self._drafts.build(
+                before=before,
+                after=after,
+                cycle=project.cycle,
+                phase=project.phase,
+                produced_at=self._clock.now() if self._clock else datetime.now(UTC),
+            )
+        )
 
     async def list_for_project(self, project_id: UUID) -> tuple[EngineHealthRecord, ...]:
         mine = (r for (pid, _), r in self._records.items() if pid == project_id)

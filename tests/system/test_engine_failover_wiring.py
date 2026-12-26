@@ -197,11 +197,13 @@ async def _claim(rig: Rig, item: str) -> JobRecord:
 
 async def _kinds(rig: Rig) -> list[EventKind]:
     events = await rig.resources.ledger.all_for_project(rig.project.project_id)
-    # The failover's own record: every selection writes `EngineSelected` beside it.
+    # The failover's own record: every selection writes `EngineSelected`, and every health
+    # transition `EngineHealthChanged`, beside it.
+    beside = {EventKind.ENGINE_SELECTED, EventKind.ENGINE_HEALTH_CHANGED}
     return [
         event.kind
         for event in events
-        if event.kind.name.startswith("ENGINE_") and event.kind is not EventKind.ENGINE_SELECTED
+        if event.kind.name.startswith("ENGINE_") and event.kind not in beside
     ]
 
 
