@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.migration import Migration
@@ -17,7 +17,7 @@ class MigratorInterface(Protocol):
 
     @staticmethod
     async def apply_migrations(
-        conn: Any, migrations: tuple[Migration, ...], *, check_only: bool = ...
+        dsn: str, migrations: tuple[Migration, ...], *, check_only: bool = ...
     ) -> tuple[str, ...]:
-        """`PostgresMigrator().apply` with the default wait."""
+        """`PostgresMigrator().apply_url` with the default wait."""
         ...

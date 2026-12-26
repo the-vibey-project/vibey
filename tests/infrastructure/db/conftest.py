@@ -69,12 +69,12 @@ async def pg_pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
 
 
 @pytest_asyncio.fixture
-async def owner_pool(pg_pool: asyncpg.Pool) -> asyncpg.Pool:
+async def owner_pool(pg_pool: asyncpg.Pool, database_url: str) -> asyncpg.Pool:
     """The migrated schema, as its owner: for setting up or inspecting state the
     application itself never touches."""
+    migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
+    await Migrator.apply_migrations(database_url, migrations)
     async with pg_pool.acquire() as conn:
-        migrations = Migrator.discover_migrations(MIGRATIONS_DIR)
-        await Migrator.apply_migrations(conn, migrations)
         await TestDatabaseRoles.from_environ(os.environ).grant(conn)
     return pg_pool
 

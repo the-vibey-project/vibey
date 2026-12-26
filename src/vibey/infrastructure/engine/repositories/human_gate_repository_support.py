@@ -4,11 +4,8 @@ from __future__ import annotations
 import functools
 import json
 from collections.abc import Mapping
-from typing import Final
+from typing import Any
 
-import asyncpg
-
-from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.infrastructure.engine.repositories.gate_answered_draft_builder import (
     GateAnsweredDraftBuilder,
 )
@@ -38,52 +35,15 @@ class HumanGateRepositorySupport(HumanGateRepositorySupportInterface):
     append-only.
     """
 
-    _ANSWER_ONCE: Final = """
-UPDATE human_gate SET
-    answer = $2::jsonb, answered_at = now(), answered_by = $3, answer_request_id = $4
-WHERE gate_id = $1 AND answered_at IS NULL
-RETURNING *
-"""
-
-    _PROJECT: Final = "SELECT * FROM project WHERE id = $1"
-
-    _READY: Final = """
-UPDATE job SET state = 'ready', run_after = greatest(run_after, now()), updated_at = now()
-WHERE id = $1 AND state = 'awaiting_human'
-"""
-
-    _CANCEL: Final = """
-UPDATE job SET state = 'cancelled', updated_at = now()
-WHERE id = $1 AND state = 'awaiting_human'
-"""
-
     @staticmethod
     def _canonical(answer: Mapping[str, object] | None) -> str:
         return json.dumps(answer, sort_keys=True, separators=(",", ":"))
 
     @staticmethod
-    def _require(row: asyncpg.Record | None, *, context: str) -> asyncpg.Record:
+    def _require(row: Mapping[str, Any] | None, *, context: str) -> Mapping[str, Any]:
         if row is None:
             raise LookupError(f"{context}: expected a row but got none")
         return row
-
-    @staticmethod
-    def _row_to_record(row: asyncpg.Record) -> HumanGateRecord:
-        return HumanGateRecord(
-            gate_id=row["gate_id"],
-            project_id=row["project_id"],
-            job_id=row["job_id"],
-            kind=row["kind"],
-            prompt=row["prompt"],
-            options=tuple(json.loads(row["options"])),
-            default_answer=row["default_answer"],
-            answer=json.loads(row["answer"]) if row["answer"] is not None else None,
-            raised_at=row["raised_at"],
-            timeout_at=row["timeout_at"],
-            answered_at=row["answered_at"],
-            answered_by=row["answered_by"],
-            answer_request_id=row["answer_request_id"],
-        )
 
     @classmethod
     @functools.cache

@@ -1,9 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
-
-import asyncpg
+from typing import Any
 
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.domain.engine.models.phase import Phase
@@ -30,7 +30,9 @@ class ProjectRowMapper:
     ) -> None:
         self._phases = phases
 
-    def to_record(self, row: asyncpg.Record) -> ProjectRecord:
+    def to_record(self, row: Mapping[str, Any]) -> ProjectRecord:
+        # asyncpg hands a jsonb column back as text, the ORM seam already decoded.
+        config = row["config"]
         return ProjectRecord(
             project_id=row["id"],
             name=row["name"],
@@ -38,7 +40,7 @@ class ProjectRowMapper:
             phase=self._phases.parse(row["phase"]),
             cycle=row["cycle"],
             max_cycles=row["max_cycles"],
-            config=json.loads(row["config"]),
+            config=json.loads(config) if isinstance(config, str) else dict(config),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )

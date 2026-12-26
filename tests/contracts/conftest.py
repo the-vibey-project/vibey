@@ -97,7 +97,7 @@ async def migrated_pool(database_url: str) -> AsyncIterator[MigratedDatabase]:
     try:
         await owner.execute("DROP SCHEMA public CASCADE")
         await owner.execute("CREATE SCHEMA public")
-        await Migrator.apply_migrations(owner, Migrator.discover_migrations(MIGRATIONS_DIR))
+        await Migrator.apply_migrations(database_url, Migrator.discover_migrations(MIGRATIONS_DIR))
         await roles.grant(owner)
     finally:
         await owner.close()

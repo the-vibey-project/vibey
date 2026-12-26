@@ -30,10 +30,11 @@ import json
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC
-from typing import Protocol
+from typing import NoReturn, Protocol
 from uuid import UUID, uuid4
 
 import asyncpg
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.ledger_event import LedgerEvent
@@ -116,9 +117,13 @@ class InMemoryLedgerRepository:
         # runs, so jsonb's refusals come before the foreign key's; none claims a seq.
         self._as_jsonb(stored)
         if not self._any_project and draft.project_id not in self.projects:
-            raise asyncpg.ForeignKeyViolationError(
-                'insert or update on table "event_seq" violates foreign key constraint '
-                '"event_seq_project_id_fkey"'
+            raise IntegrityError(
+                None,
+                None,
+                asyncpg.ForeignKeyViolationError(
+                    'insert or update on table "event_seq" violates foreign key constraint '
+                    '"event_seq_project_id_fkey"'
+                ),
             )
         rows = self._events.setdefault(draft.project_id, [])
         event = LedgerEvent(
@@ -190,12 +195,21 @@ class InMemoryLedgerRepository:
         `{"b":NaN,"a":"\\u0000"}` for the token)."""
         cls._refuse(json.loads(text, parse_constant=lambda token: _NON_FINITE))
 
+    @staticmethod
+    def _driver_refusal(error: Exception) -> NoReturn:
+        """Raised as the ORM seam raises it: SQLAlchemy's `DBAPIError` around the driver's."""
+        raise DBAPIError(None, None, error)
+
     @classmethod
     def _refuse(cls, value: object) -> None:
         if value is _NON_FINITE:
-            raise asyncpg.InvalidTextRepresentationError("invalid input syntax for type json")
+            cls._driver_refusal(
+                asyncpg.InvalidTextRepresentationError("invalid input syntax for type json")
+            )
         if isinstance(value, str) and "\x00" in value:
-            raise asyncpg.UntranslatableCharacterError("unsupported Unicode escape sequence")
+            cls._driver_refusal(
+                asyncpg.UntranslatableCharacterError("unsupported Unicode escape sequence")
+            )
         if isinstance(value, dict):
             for key, item in value.items():
                 cls._refuse(key)

@@ -5,14 +5,13 @@ import functools
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy.dialects.postgresql import ENUM
-
 from vibey.infrastructure.engine.models.event_seq_orm import EventSeqOrm
 from vibey.infrastructure.engine.models.job_dependency_orm import JobDependencyOrm
 from vibey.infrastructure.engine.models.rotation_cursor_orm import RotationCursorOrm
 from vibey.infrastructure.engine.repositories.interfaces.orm_models_interface import (
     OrmModelsInterface,
 )
+from vibey.infrastructure.engine.repositories.stored_enum import StoredEnum
 
 if TYPE_CHECKING:
     pass
@@ -33,7 +32,7 @@ class OrmModels(OrmModelsInterface):
     Pydantic-native object model without weakening those paths.
     """
 
-    PHASE_ENUM = ENUM(
+    PHASE_ENUM = StoredEnum(
         "intake",
         "design",
         "visual_design",
@@ -50,7 +49,7 @@ class OrmModels(OrmModelsInterface):
         validate_strings=False,
     )
 
-    PROVENANCE_ENUM = ENUM(
+    PROVENANCE_ENUM = StoredEnum(
         "trusted",
         "agent",
         "untrusted",
@@ -59,7 +58,7 @@ class OrmModels(OrmModelsInterface):
         validate_strings=False,
     )
 
-    JOB_STATE_ENUM = ENUM(
+    JOB_STATE_ENUM = StoredEnum(
         "ready",
         "leased",
         "succeeded",
@@ -72,7 +71,7 @@ class OrmModels(OrmModelsInterface):
         validate_strings=False,
     )
 
-    WORK_ITEM_STATE_ENUM = ENUM(
+    WORK_ITEM_STATE_ENUM = StoredEnum(
         "pending",
         "implementing",
         "verifying",
@@ -85,7 +84,7 @@ class OrmModels(OrmModelsInterface):
         validate_strings=False,
     )
 
-    OPEN_KIND_ENUM = ENUM(
+    OPEN_KIND_ENUM = StoredEnum(
         "question",
         "decision",
         "assumption",
@@ -95,7 +94,7 @@ class OrmModels(OrmModelsInterface):
         validate_strings=False,
     )
 
-    CIRCUIT_STATE_ENUM = ENUM(
+    CIRCUIT_STATE_ENUM = StoredEnum(
         "closed",
         "half_open",
         "open",
