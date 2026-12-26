@@ -21,7 +21,9 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
     server's own compute. No exchange rate joins the two.
     """
 
-    def read(self, path: Path) -> BillingLedgerSnapshot:
+    def read(self, path: Path, *, cycle: int | None = None) -> BillingLedgerSnapshot:
+        """Measure the export at `path`; with `cycle`, only that cycle's records, which is
+        the span `vibey cost` totals."""
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError as exc:
@@ -45,6 +47,9 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
                 problems.append(f"billing ledger line {number}: expected an object")
                 continue
             events.append(value)
+        if cycle is not None and events:
+            events, scoped = self._of_cycle(events, cycle)
+            problems.extend(scoped)
         if not events:
             if lines and not problems:
                 problems.append("billing ledger contains no event records")
@@ -52,6 +57,26 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
         usage = self._usage(events)
         problems.extend(self._untimed_local_turns(events))
         return BillingLedgerSnapshot(usage=usage, problems=tuple(problems))
+
+    @staticmethod
+    def _of_cycle(
+        events: list[Mapping[str, object]], cycle: int
+    ) -> tuple[list[Mapping[str, object]], list[str]]:
+        """The records of `cycle`, and what kept others out of the question. A record that
+        names no cycle cannot be placed, so it is counted aloud rather than assumed."""
+        unplaced = sum(type(event.get("cycle")) is not int for event in events)
+        problems = (
+            [
+                f"billing ledger: {unplaced} record(s) carry no cycle and are left out of"
+                f" cycle {cycle}"
+            ]
+            if unplaced
+            else []
+        )
+        kept = [e for e in events if type(e.get("cycle")) is int and e.get("cycle") == cycle]
+        if not kept:
+            problems.append(f"billing ledger has no record for cycle {cycle}")
+        return kept, problems
 
     @classmethod
     def _usage(cls, events: list[Mapping[str, object]]) -> BillingUsage:

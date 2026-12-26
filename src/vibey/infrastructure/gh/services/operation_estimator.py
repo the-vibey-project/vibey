@@ -92,7 +92,8 @@ class OperationEstimator(OperationEstimatorInterface):
     is the family's one graded estimator, and `journal` is where the fit loop already
     keeps its observations (`None` reads none). `probes` measure the other materials, in
     the order given; there are none by default. `billing_ledger` is the ledger whose
-    measured cost is shown beside `C(o)` (`None` reads none), through `billing_reader`.
+    measured cost is shown beside `C(o)` (`None` reads none), through `billing_reader`;
+    `billing_cycle` scopes it to one project cycle (`None` takes the whole export).
     """
 
     def __init__(
@@ -112,6 +113,7 @@ class OperationEstimator(OperationEstimatorInterface):
         probes: Sequence[MaterialProbeInterface] = (),
         billing_ledger: Path | None = None,
         billing_reader: BillingLedgerReaderInterface | None = None,
+        billing_cycle: int | None = None,
     ) -> None:
         self.model_name = model_name
         self.base_url = OllamaModelSampler.resolve_base_url(base_url, environ=environ)
@@ -135,6 +137,7 @@ class OperationEstimator(OperationEstimatorInterface):
         self._clock = clock or time.time
         self._probes: tuple[MaterialProbeInterface, ...] = tuple(probes)
         self.billing_ledger = billing_ledger
+        self.billing_cycle = billing_cycle
         self._billing_reader: BillingLedgerReaderInterface = (
             BillingLedgerReader() if billing_reader is None else billing_reader
         )
@@ -199,13 +202,14 @@ class OperationEstimator(OperationEstimatorInterface):
         the report names, never a zero."""
         if self.billing_ledger is None:
             return MeasuredCost()
-        snapshot = self._billing_reader.read(self.billing_ledger)
+        snapshot = self._billing_reader.read(self.billing_ledger, cycle=self.billing_cycle)
         return MeasuredCost(
             paid_dollars=snapshot.usage.dollars,
             generation_seconds=snapshot.usage.generation_seconds,
             window_seconds=snapshot.usage.elapsed_seconds,
             ledger=self.billing_ledger,
             problems=snapshot.problems,
+            cycle=self.billing_cycle,
         )
 
     def _fit_coordinates(

@@ -1497,6 +1497,7 @@ class Cli(CliInterface):
             evaluator=evaluator,
             probes=measured_by,
             billing_ledger=billing_ledger,
+            billing_cycle=args.cycle,
         )
         try:
             result = estimator.estimate(
@@ -3011,6 +3012,12 @@ class Cli(CliInterface):
             type=Path,
             help="the billing ledger whose measured cost is shown beside C(o) (default:"
             " [estimate.forecast] billing_ledger, the file vibey-gh forecast reads)",
+        )
+        es.add_argument(
+            "--cycle",
+            type=int,
+            help="show the measured cost of this project cycle only, the span `vibey cost`"
+            " totals (default: the whole billing ledger)",
         )
         es_journal = es.add_mutually_exclusive_group()
         es_journal.add_argument(

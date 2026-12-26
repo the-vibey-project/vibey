@@ -23,6 +23,15 @@ class MeasuredCost(MeasuredCostInterface):
     window_seconds: float | None = None
     ledger: Path | None = None
     problems: tuple[str, ...] = ()
+    cycle: int | None = None
+
+    def reason(self, value: float | None, unmeasured: str) -> str | None:
+        """Why a lane's `value` is null, or `None` when it was measured."""
+        if value is not None:
+            return None
+        if self.ledger is None:
+            return "no billing ledger was given to this estimate"
+        return "; ".join(self.problems) or unmeasured
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -31,6 +40,11 @@ class MeasuredCost(MeasuredCostInterface):
             "window_seconds": self.window_seconds,
             "ledger": None if self.ledger is None else str(self.ledger),
             "problems": list(self.problems),
+            "cycle": self.cycle,
+            "paid_reason": self.reason(self.paid_dollars, "no spend record was read"),
+            "generation_reason": self.reason(
+                self.generation_seconds, "no timed local turn was read"
+            ),
         }
 
     def describe(self) -> str:
@@ -49,5 +63,6 @@ class MeasuredCost(MeasuredCostInterface):
         window = (
             "an untimed window" if self.window_seconds is None else f"{self.window_seconds:.0f}s"
         )
-        text = f"paid lane {paid}, local lane {local}, over {window} of {self.ledger}"
+        scope = "" if self.cycle is None else f" in cycle {self.cycle}"
+        text = f"paid lane {paid}, local lane {local}, over {window}{scope} of {self.ledger}"
         return f"{text} — {why}" if why else text

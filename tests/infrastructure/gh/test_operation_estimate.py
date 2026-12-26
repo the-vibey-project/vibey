@@ -71,6 +71,7 @@ def _estimator(
     pipeline: Pipeline | None = None,
     models: Models | None = None,
     billing_ledger: Path | None = None,
+    billing_cycle: int | None = None,
 ) -> OperationEstimator:
     return OperationEstimator(
         "qwen2.5-coder:14b",
@@ -82,6 +83,7 @@ def _estimator(
         model_sampler=models or Models(model),
         clock=lambda: 1_800_000_000.0,
         billing_ledger=billing_ledger,
+        billing_cycle=billing_cycle,
     )
 
 
@@ -555,6 +557,9 @@ def test_measured_cost_shows_both_lanes_apart():
         "window_seconds": 60.0,
         "ledger": ".vibey/billing-ledger.jsonl",
         "problems": [],
+        "cycle": None,
+        "paid_reason": None,
+        "generation_reason": None,
     }
 
 
