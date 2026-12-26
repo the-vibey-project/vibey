@@ -34,6 +34,7 @@ from tests.fakes.design import (
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     FakeRotationCursorRepository,
+    RecordingModelTurns,
     RecordingPreflightHealthService,
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
@@ -370,6 +371,9 @@ from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interfac
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
+    ModelTurnRecorderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -998,9 +1002,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SmsPortInterface, build=InMemorySms),
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
     SurfaceTransportSelectorInterface,
