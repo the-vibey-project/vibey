@@ -23,11 +23,9 @@ import shutil
 import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import tempfile
-import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar, TextIO
 from uuid import uuid4
@@ -43,7 +41,6 @@ from vibey.application.engine.contracts.snapshot_ref import SnapshotRef
 from vibey.application.engine.contracts.stop_summary import StopSummary
 from vibey.domain.engine.models.engine_capacity import EngineCapacity
 from vibey.domain.engine.models.engine_id import EngineId
-from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.failure_class import FailureClass
 from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
@@ -54,7 +51,6 @@ from vibey.infrastructure.engine.services.classify_support import ClassifySuppor
 from vibey.infrastructure.engine.services.contained_files import ContainedFiles
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_process_launcher import EngineProcessLauncher
-from vibey.infrastructure.engine.services.events_tail import EventsTail
 from vibey.infrastructure.engine.services.executable_locator import ExecutableLocator
 from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_interface import (
     AsyncioProcessSpawnerInterface,
@@ -80,20 +76,25 @@ from vibey.infrastructure.engine.services.interfaces.orchestrator_python_env_int
 from vibey.infrastructure.engine.services.interfaces.process_reaper_interface import (
     ProcessReaperInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.run_inbox_interface import (
+    RunInboxInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.session_log_interface import (
     SessionLogInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
     WorktreeFilesInterface,
 )
-from vibey.infrastructure.engine.services.loop_events import LoopEvents
 from vibey.infrastructure.engine.services.orchestrator_python_env import OrchestratorPythonEnv
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
 from vibey.infrastructure.engine.services.process_reaper import ProcessReaper
 from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
+from vibey.infrastructure.engine.services.run_dir_tailer import RunDirTailer
+from vibey.infrastructure.engine.services.run_inbox import RunInbox
 from vibey.infrastructure.engine.services.session_log import SessionLog
 from vibey.infrastructure.engine.services.session_web_overlay import SessionWebOverlay
+from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
 
 
 @dataclass(slots=True, frozen=True)
@@ -638,225 +639,26 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
         loop_events.LOOP_EVENT_MAP, yields EngineEvent with the vibey EventKind
         as the kind field.
         """
-        events_path = handle.run_dir / "events.jsonl"
-        files = self._files_of(handle.run_dir)
+        tailer = RunDirTailer(
+            self.descriptor,
+            files=self._files_of(handle.run_dir),
+            events_wait_seconds=self.events_wait_seconds,
+        )
+        async for event in tailer.tail(
+            handle.run_dir, run_id=handle.run_id, exit_code=lambda: self.run_exit_code(handle)
+        ):
+            yield event
 
-        # Wait for events.jsonl to exist
-        events_deadline = time.monotonic() + self.events_wait_seconds
-        while files.size(events_path) is None and time.monotonic() < events_deadline:
-            await asyncio.sleep(min(0.1, self.events_wait_seconds))
-        if files.size(events_path) is None:
-            LoopProcessAdapter.logger.warning(
-                "events_file_missing",
-                run_id=str(handle.run_id),
-                path=str(events_path),
-            )
-            return
-
-        tail = EventsTail(events_path, opener=lambda: files.open_read(events_path))
-        process_exited_without_status_since: float | None = None
-        while True:
-            try:
-                for event in self._drain(handle, await asyncio.to_thread(tail.read_new)):
-                    yield event
-
-                # Check if done via meta.json's own status field. Every loop
-                # engine's RunMeta documents the same terminal vocabulary
-                # (active | stopped | finished | failed) -- none of the four
-                # ever write the literal "complete". Checking for that
-                # non-existent value meant this loop never broke on its own
-                # for any real engine and ran until the read raised (or, if
-                # nothing ever raised, forever).
-                meta_text = files.read_text(handle.run_dir / "meta.json")
-                if meta_text is not None:
-                    meta = json.loads(meta_text)
-                    if meta.get("status") in ("finished", "failed", "stopped"):
-                        # The engine may have appended its last line (normally the
-                        # verdict) and written the terminal status after the read at
-                        # the top of this poll -- the window includes the consumer's
-                        # processing of every event yielded above. Read once more
-                        # before flushing, or that line is never seen and the run
-                        # reads as "did not report completion".
-                        late = await asyncio.to_thread(tail.read_new)
-                        for event in self._drain(handle, late + tail.flush()):
-                            yield event
-                        break
-
-                # A well-behaved engine always writes a terminal status
-                # before its process exits. A crash, an early validation
-                # failure (confirmed real: codexloop exits immediately with
-                # "work plan has no checkbox items" and never touches
-                # meta.json's status field), or an unhandled signal means
-                # nothing will ever flip that status -- without this check
-                # the loop above spins forever, exactly the failure mode its
-                # own comment already warned about. Give one extra poll
-                # interval after first observing the exit, in case the
-                # terminal status write and process exit are racing each
-                # other, then give up rather than hang indefinitely.
-                process = LoopProcessAdapter._active_processes.get(handle.run_id)
-                if process is not None and process.returncode is not None:
-                    now = asyncio.get_running_loop().time()
-                    if process_exited_without_status_since is None:
-                        process_exited_without_status_since = now
-                    elif now - process_exited_without_status_since > 1.0:
-                        LoopProcessAdapter.logger.warning(
-                            "process_exited_without_terminal_status",
-                            run_id=str(handle.run_id),
-                            returncode=process.returncode,
-                        )
-                        for event in self._drain(handle, tail.flush()):
-                            yield event
-                        break
-                else:
-                    process_exited_without_status_since = None
-
-                await asyncio.sleep(0.5)  # Poll interval
-            except Exception as e:
-                LoopProcessAdapter.logger.error(
-                    "tail_error",
-                    run_id=str(handle.run_id),
-                    error=str(e),
-                )
-                break
-
-    def _drain(self, handle: RunHandle, lines: list[str]) -> list[EngineEvent]:
-        """Translate each line, dropping the ones that are skipped."""
-        events = (self._translate_line(handle, line) for line in lines)
-        return [event for event in events if event is not None]
-
-    def _translate_line(self, handle: RunHandle, line: str) -> EngineEvent | None:
-        """Translate one events.jsonl line, or None when it is skipped.
-
-        A blank, untyped, unknown-type or unparseable line is skipped (the last
-        three are logged); a complete line is never retried.
-        """
-        if not line.strip():
-            return None
-        try:
-            raw = json.loads(line)
-            if not isinstance(raw, dict):
-                raise ValueError(f"event line is a {type(raw).__name__}, not an object")
-            # claudeloop writes {"event_type": ..., "payload": {...}}.
-            # codexloop passes the wrapped codex CLI's own stream
-            # through nearly verbatim, where the key is "type" and
-            # the fields sit at the top level with no payload
-            # envelope. Accepting only event_type/kind meant every
-            # codexloop event was dropped as "event_missing_type" --
-            # its whole entry in LOOP_EVENT_MAP was unreachable, and
-            # conformance failures downstream (no verdict, no
-            # completion) were really this one parse gap.
-            event_type = raw.get("event_type") or raw.get("kind") or raw.get("type")
-            if not event_type:
-                LoopProcessAdapter.logger.warning(
-                    "event_missing_type",
-                    run_id=str(handle.run_id),
-                    raw=raw,
-                )
-                return None
-
-            # Translate event_type to EventKind
-            kind = LoopEvents.translate_event_type(self.descriptor.engine_id, event_type)
-            if kind is None:
-                LoopProcessAdapter.logger.info(
-                    "unknown_event_type",
-                    engine=self.descriptor.engine_id.value,
-                    event_type=event_type,
-                    detail="skipping gracefully",
-                )
-                return None
-
-            # Parse timestamp
-            at_str = raw.get("at") or raw.get("timestamp") or raw.get("ts")
-            at = datetime.fromisoformat(at_str) if at_str else datetime.now(UTC)
-
-            # Enrich payload for verdict events with done_marker.
-            # claudeloop's own "finished" event_type covers both
-            # success and failure (see application/runner.py),
-            # distinguished only by payload["success"] -- require
-            # it explicitly True rather than defaulting when
-            # absent, since other engines' verdict payloads use a
-            # different field ("complete", not "success") whose
-            # true/false state this code can't read here. A
-            # missing or falsy "success" must never enrich, or a
-            # failed run could report a false done_marker match.
-            # A flat event (codexloop's shape) is its own payload:
-            # success/complete/done_marker/usage live at the top
-            # level, so an empty dict here would discard exactly
-            # the fields every consumer downstream reads.
-            if "payload" in raw:
-                payload = dict(raw.get("payload", {}))
-            else:
-                payload = {
-                    k: v
-                    for k, v in raw.items()
-                    if k not in {"event_type", "kind", "type", "at", "timestamp", "ts"}
-                }
-            if (
-                kind == EventKind.VERDICT_RENDERED
-                and "done_marker" not in payload
-                and payload.get("success") is True
-            ):
-                payload["done_marker"] = self.descriptor.done_marker
-            # Normalize the completion key: claudeloop's
-            # verdict payloads say {"success": bool} while every
-            # vibey consumer (run_and_record, the brief builder)
-            # reads {"complete": bool}. Caught live: a real
-            # claudeloop run finished its item, rendered
-            # success=true, and the handler still failed it as
-            # "did not report completion".
-            if (
-                kind == EventKind.VERDICT_RENDERED
-                and "complete" not in payload
-                and "success" in payload
-            ):
-                payload["complete"] = payload.get("success") is True
-            # qwenloop and gptossloop end a run with a bare
-            # {"type": "completed"} or {"type": "failed"} (qwenloop
-            # application/runner.py): the event's name is the verdict.
-            # Without this every sovereign BUILD session read as "did
-            # not report completion" -- caught by the ULTRA proof run.
-            raw_type = raw.get("type")
-            if (
-                kind == EventKind.VERDICT_RENDERED
-                and "complete" not in payload
-                and raw_type in {"completed", "failed"}
-            ):
-                payload["complete"] = raw_type == "completed"
-                if payload["complete"]:
-                    payload.setdefault("done_marker", self.descriptor.done_marker)
-
-            # Translated event
-            return EngineEvent(
-                kind=kind.value,  # EventKind enum value
-                at=at,
-                payload=payload,
-            )
-        except (json.JSONDecodeError, KeyError, ValueError) as e:
-            LoopProcessAdapter.logger.warning(
-                "event_parse_failed",
-                run_id=str(handle.run_id),
-                line=line[:200],
-                error=str(e),
-            )
-            return None
+    def _inbox(self, handle: RunHandle) -> RunInboxInterface:
+        return RunInbox(
+            handle.run_dir,
+            files=self._files_of(handle.run_dir),
+            engine_id=self.descriptor.engine_id,
+        )
 
     async def send_prompt(self, handle: RunHandle, text: str, *, now: bool) -> None:
         """Write prompt to inbox/ directory for mid-run prompting."""
-        inbox = handle.run_dir / "inbox"
-
-        ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
-        command = "prompt-now" if now else "prompt-at-break"
-        prompt_file = inbox / f"{ts}-{command}.json"
-
-        self._files_of(handle.run_dir).write_text(
-            prompt_file,
-            json.dumps(
-                {
-                    "command": command,
-                    "text": text,
-                }
-            ),
-        )
+        prompt_file = self._inbox(handle).write_prompt(text, now=now)
 
         LoopProcessAdapter.logger.info(
             "prompt_sent",
@@ -908,44 +710,15 @@ class LoopProcessAdapter(LoopProcessAdapterInterface):
 
     async def stop(self, handle: RunHandle) -> StopSummary:
         """Send stop signal and collect stop-summary.md."""
-        # Write the control shape consumed by the selected runner.  The old
-        # generic ``*-stop.json`` file was invisible to every real runner:
-        # paid loops poll ``*.cmd.json`` and the sovereign runner polls
-        # ``control/inbox/*.json``.
-        if self.descriptor.engine_id in {
-            EngineId.GPTOSSLOOP,
-            EngineId.QWENLOOP,
-        }:
-            inbox = handle.run_dir / "control" / "inbox"
-            suffix = ".json"
-            payload = {"type": "stop"}
-        elif self.descriptor.engine_id is EngineId.CODEXLOOP:
-            inbox = handle.run_dir / "inbox"
-            suffix = ".json"
-            payload = {"kind": "stop"}
-        else:
-            inbox = handle.run_dir / "inbox"
-            suffix = ".cmd.json"
-            payload = {"type": "stop"}
+        self._inbox(handle).write_stop()
         files = self._files_of(handle.run_dir)
-        stop_file = inbox / (f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%S%f')}-stop{suffix}")
-        files.write_text(stop_file, json.dumps(payload) + "\n")
+        summary, complete = await StopSummaryReader(
+            self.descriptor.done_marker,
+            files=files,
+            wait_seconds=self.stop_summary_wait_seconds,
+        ).read(handle.run_dir)
 
-        # Wait for stop-summary.md (with timeout)
-        summary_path = handle.run_dir / "stop-summary.md"
-        summary_deadline = time.monotonic() + self.stop_summary_wait_seconds
-        while time.monotonic() < summary_deadline and (files.size(summary_path) or 0) <= 0:
-            await asyncio.sleep(min(0.5, self.stop_summary_wait_seconds))
-
-        summary = ""
-        complete = False
         remaining_work: list[str] = []
-
-        summary_text = files.read_text(summary_path)
-        if summary_text is not None:
-            summary = summary_text
-            # Look for done marker in summary
-            complete = self.descriptor.done_marker in summary
 
         # Try to get remaining work from final snapshot
         snapshot_ref = await self.snapshot(handle)
