@@ -349,11 +349,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_alerts_dispatcher_fill.py": {
-    "setattr": 15,
-    "patch": 0,
-    "mock": 25
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_closing_gaps_fill.py": {
     "setattr": 8,
     "patch": 4,
@@ -368,11 +363,6 @@
     "setattr": 7,
     "patch": 0,
     "mock": 10
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_locks_masking_webhook_fill.py": {
-    "setattr": 9,
-    "patch": 3,
-    "mock": 16
   },
   "tests/infrastructure/bootstrap/coverage_fill/test_long_tail_fill.py": {
     "setattr": 11,
@@ -433,11 +423,6 @@
     "setattr": 0,
     "patch": 6,
     "mock": 0
-  },
-  "tests/infrastructure/bootstrap/sb_lock/test_sb_lock.py": {
-    "setattr": 0,
-    "patch": 6,
-    "mock": 17
   },
   "tests/infrastructure/bootstrap/services/test_telemetry.py": {
     "setattr": 0,

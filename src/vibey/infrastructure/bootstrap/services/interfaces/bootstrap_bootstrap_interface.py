@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -15,11 +16,13 @@ class BootstrapBootstrapInterface(Protocol):
         ...
 
     @staticmethod
-    def ensure_bootstrap() -> None:
+    def ensure_bootstrap(initialize: Callable[[], object] | None = None) -> None:
         """Lazy idempotent wrapper around v1 ``initialize_application``."""
         ...
 
     @staticmethod
-    def load_local_settings(path: str | Path = ...) -> int:
+    def load_local_settings(
+        path: str | Path = ..., environ: MutableMapping[str, str] | None = None
+    ) -> int:
         """Load env vars from an Azure-Functions-style ``local.settings.json``."""
         ...

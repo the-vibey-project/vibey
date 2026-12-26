@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
 
 from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
@@ -33,7 +34,7 @@ class BootstrapBootstrap(BootstrapBootstrapInterface):
         return BootstrapBootstrap._bootstrap_initialized
 
     @staticmethod
-    def ensure_bootstrap() -> None:
+    def ensure_bootstrap(initialize: Callable[[], object] | None = None) -> None:
         """Lazy idempotent wrapper around v1 ``initialize_application``.
 
         Short-circuits when ``USE_MOCK_BOOTSTRAP`` is truthy (sets the
@@ -50,18 +51,23 @@ class BootstrapBootstrap(BootstrapBootstrapInterface):
             BootstrapBootstrap._bootstrap_initialized = True
             return
         try:
-            from vibey.infrastructure.bootstrap.services.application_bootstrap import (
-                ApplicationBootstrap,
-            )
+            if initialize is None:
+                from vibey.infrastructure.bootstrap.services.application_bootstrap import (
+                    ApplicationBootstrap,
+                )
 
-            ApplicationBootstrap.initialize_application()
+                initialize = ApplicationBootstrap.initialize_application
+            initialize()
             BootstrapBootstrap._bootstrap_initialized = True
         except Exception:
             logger.error("Bootstrap initialization failed", exc_info=True)
             raise
 
     @staticmethod
-    def load_local_settings(path: str | Path = "local.settings.json") -> int:
+    def load_local_settings(
+        path: str | Path = "local.settings.json",
+        environ: MutableMapping[str, str] | None = None,
+    ) -> int:
         """Load env vars from an Azure-Functions-style ``local.settings.json``.
 
         Behavior:
@@ -83,14 +89,15 @@ class BootstrapBootstrap(BootstrapBootstrapInterface):
         values = data.get("Values") if isinstance(data, dict) else None
         if not isinstance(values, dict):
             return 0
+        target = os.environ if environ is None else environ
         loaded = 0
         for key, value in values.items():
             if not isinstance(key, str) or key.startswith("_"):
                 continue
-            if key in os.environ:
+            if key in target:
                 continue
             try:
-                os.environ[key] = str(value)
+                target[key] = str(value)
                 loaded += 1
             except Exception:
                 continue
