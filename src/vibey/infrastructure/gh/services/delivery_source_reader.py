@@ -2,53 +2,114 @@
 from __future__ import annotations
 
 import subprocess  # nosec B404 - fixed argv, never shell=True
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from vibey.infrastructure.gh.models.commit_observation import CommitObservation
+from vibey.infrastructure.gh.models.issue_observation import IssueObservation
+from vibey.infrastructure.gh.models.pull_request_observation import PullRequestObservation
 from vibey.infrastructure.gh.services.delivery_source_snapshot import DeliverySourceSnapshot
 from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.interfaces.delivery_source_reader_interface import (
     DeliverySourceReaderInterface,
 )
-from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
-    ForgeAdapterInterface,
-)
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 
 type GitRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 
 
 class DeliverySourceReader(DeliverySourceReaderInterface):
-    """Reads issue and change-request state through the forge adapter, and the local git history."""
+    """Reads GitHub issue/PR state and the local complete git history."""
 
     def __init__(
         self,
         *,
-        forge: ForgeAdapterInterface,
+        transport: GhTransportInterface | None = None,
         git_run: GitRunner | None = None,
     ) -> None:
-        self._forge = forge
+        self._transport = transport or GhTransport()
         self._git_run = git_run or DeliverySources._run_git
 
     def read(self, repository: str, *, root: Path, limit: int = 1000) -> DeliverySourceSnapshot:
         if limit < 1:
             raise ValueError("delivery history limit must be positive")
-        forge = self._forge.for_repository(repository)
         problems: list[str] = []
-        issues, issue_problem = forge.delivery_issues(limit=limit)
+        issue_rows, issue_problem = self._transport.survey(
+            [
+                "issue",
+                "list",
+                "--repo",
+                repository,
+                "--state",
+                "all",
+                "--limit",
+                str(limit),
+                "--json",
+                DeliverySources._ISSUE_FIELDS,
+            ],
+            cwd=root,
+        )
         if issue_problem:
             problems.append(f"issues: {issue_problem}")
-        pulls, pr_problem = forge.delivery_change_requests(limit=limit)
+        pr_rows, pr_problem = self._transport.survey(
+            [
+                "pr",
+                "list",
+                "--repo",
+                repository,
+                "--state",
+                "all",
+                "--limit",
+                str(limit),
+                "--json",
+                DeliverySources._PR_FIELDS,
+            ],
+            cwd=root,
+        )
         if pr_problem:
             problems.append(f"pull requests: {pr_problem}")
         commit_rows, revision, git_problems = self._git_history(root)
         problems.extend(git_problems)
         return DeliverySourceSnapshot(
-            issues=issues,
-            pull_requests=pulls,
+            issues=self._issues(issue_rows),
+            pull_requests=self._pull_requests(pr_rows),
             commits=commit_rows,
             source_revision=revision,
             problems=tuple(problems),
+        )
+
+    @staticmethod
+    def _issues(value: list[Any] | dict[str, Any]) -> tuple[IssueObservation, ...]:
+        if not isinstance(value, list):
+            return ()
+        return tuple(
+            IssueObservation(
+                number=number,
+                state=str(row.get("state", "")),
+                is_pull_request=isinstance(row.get("pullRequest"), Mapping),
+                labels=DeliverySources._labels(row.get("labels")),
+            )
+            for row in value
+            if isinstance(row, Mapping)
+            and (number := DeliverySources._integer(row.get("number"))) is not None
+        )
+
+    @staticmethod
+    def _pull_requests(value: list[Any] | dict[str, Any]) -> tuple[PullRequestObservation, ...]:
+        if not isinstance(value, list):
+            return ()
+        return tuple(
+            PullRequestObservation(
+                number=number,
+                state=str(row.get("state", "")),
+                merged_at=DeliverySources._optional_text(row.get("mergedAt")),
+                labels=DeliverySources._labels(row.get("labels")),
+            )
+            for row in value
+            if isinstance(row, Mapping)
+            and (number := DeliverySources._integer(row.get("number"))) is not None
         )
 
     def _git_history(

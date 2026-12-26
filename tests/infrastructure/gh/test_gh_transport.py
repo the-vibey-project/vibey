@@ -212,8 +212,9 @@ def key(*argv: str) -> str:
 # ------------------------------------------------------------------- the contract
 
 
-def test_the_transport_is_the_declared_seam():
+def test_the_transport_is_the_declared_seam_and_the_one_github_state_rides_on():
     assert isinstance(GhTransport(), GhTransportInterface)
+    assert isinstance(GithubState._transport, GhTransport)
     assert GhTransport().executable == "gh"
 
 
@@ -393,6 +394,56 @@ def test_survey_is_tidys_runner_when_there_is_no_client_at_all(witness, tmp_path
 
 
 # ------------------------------------ before/after: github_state onto the transport
+
+
+@pytest.mark.parametrize(
+    ("args", "answer", "outcome"),
+    [
+        (
+            ("pr", "view", "7", "--json", "number"),
+            {"out": '{"number": 7}'},
+            ("returned", {"number": 7}),
+        ),
+        (("pr", "list", "--json", "number"), {"out": ""}, ("returned", None)),
+        (
+            ("api", "graphql", "--raw-field", "query=q r", "--raw-field", "owner=o"),
+            {"err": "HTTP 401: Bad credentials\n", "code": 1},
+            (
+                "raised",
+                "RuntimeError",
+                (
+                    "gh api graphql --raw-field query=q r --raw-field owner=o: "
+                    "HTTP 401: Bad credentials"
+                ),
+            ),
+        ),
+    ],
+)
+def test_gh_json_is_unchanged(witness, workdir, args, answer, outcome):
+    witness.fake.script({key(*args): answer})
+    seen = witness.compare(lambda: Before.gh_json(*args), lambda: GithubState.gh_json(*args))
+    assert seen["outcome"] == outcome
+    assert seen["invocations"] == [{"argv": list(args), "cwd": str(workdir), "stdin": None}]
+
+
+def test_repository_asks_gh_only_when_the_environment_does_not_say(witness, workdir, monkeypatch):
+    monkeypatch.delenv("GH_REPO", raising=False)
+    witness.fake.script(
+        {key("repo", "view", "--json", "nameWithOwner"): {"out": '{"nameWithOwner": "o/r"}'}}
+    )
+    seen = witness.compare(Before.repository, GithubState.repository)
+    assert seen["outcome"] == ("returned", "o/r")
+    assert seen["invocations"] == [
+        {"argv": ["repo", "view", "--json", "nameWithOwner"], "cwd": str(workdir), "stdin": None}
+    ]
+
+    monkeypatch.setenv("GH_REPO", "explicit/repository")
+    seen = witness.compare(Before.repository, GithubState.repository)
+    assert seen == {
+        "outcome": ("returned", "explicit/repository"),
+        "invocations": [],
+        "calls": [],
+    }
 
 
 CREATE = ["pr", "comment", "7", "--repo", "o/r", "--body", BODY]

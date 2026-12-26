@@ -30,15 +30,14 @@ from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.diff import Diff
-from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
-from vibey.infrastructure.gh.services.interfaces.git_hub_reads_interface import (
-    GitHubReadsInterface,
-)
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.ruleset_drift_interface import (
     RulesetDriftInterface,
 )
-from vibey.infrastructure.gh.services.paginated_json import PaginatedJson
+from vibey.infrastructure.gh.services.tracking_issue import TrackingIssue
 
 
 class RulesetDrift(RulesetDriftInterface):
@@ -48,22 +47,23 @@ class RulesetDrift(RulesetDriftInterface):
         self,
         *,
         config: Callable[[], GhConfig] = InfrastructureGhConfig.load_config,
-        reads: GitHubReadsInterface | None = None,
-        repository: Callable[[], str] | None = None,
+        transport: GhTransportInterface | None = None,
+        repository: Callable[[], str] = GithubState.repository,
     ) -> None:
         self._config = config
-        self._reads: GitHubReadsInterface = reads or GitHubReads()
-        self._repository = repository or self._reads.own_repository
+        self._transport: GhTransportInterface = transport or GhTransport()
+        self._repository = repository
 
     def fetch(self) -> list[dict[str, Any]]:
         repository = self._repository()
         path = f"repos/{repository}/rulesets?includes_parents=false&per_page=100"
-        run = self._reads.rulesets(path)
+        run = self._transport.run(["api", "--paginate", path])
         if run.returncode:
             raise RuntimeError(f"gh api {path}: {run.stderr.strip()}")
         # The listing omits every ruleset's rules and bypass actors, so each is re-read.
         return [
-            self._reads.ruleset(repository, item["id"]) for item in PaginatedJson.decode(run.stdout)
+            self._transport.json(["api", f"repos/{repository}/rulesets/{item['id']}"])
+            for item in TrackingIssue.decode_pages(run.stdout)
         ]
 
     def compare(self, cfg: GhConfig, live: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:

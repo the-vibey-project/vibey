@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Sequence
 from typing import Any, cast
 
 from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
 )
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.github_state_interface import GithubStateInterface
 
 
@@ -27,8 +30,16 @@ class GithubState(GithubStateInterface):
     `gh issue comment` create, and `repos/{repo}/issues/comments/{id}` edits either one.
 
     The state comment is written through the forge adapter (`ForgeAdapterInterface`), so it
-    lands on whichever forge `[platform]` names.
+    lands on whichever forge `[platform]` names. `gh_json` and `repository` remain the GitHub
+    CLI facade, kept for the commands that are still GitHub-only (`forge-snapshot`,
+    `forecast`) and for the modules that have not yet moved onto the adapter.
     """
+
+    _transport: GhTransportInterface = GhTransport()
+
+    @staticmethod
+    def gh_json(*args: str) -> Any:
+        return GithubState._transport.json(args)
 
     @staticmethod
     def marker_pattern(marker: str) -> re.Pattern[str]:
@@ -57,6 +68,16 @@ class GithubState(GithubStateInterface):
     def render_body(marker: str, payload: dict[str, Any], heading: str, summary: str) -> str:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         return f"<!-- {marker}:{encoded} -->\n## {heading}\n\n{summary.strip()}\n"
+
+    @staticmethod
+    def repository() -> str:
+        """The `owner/name` every `gh` call is given explicitly rather than inferring."""
+        name = os.environ.get("GH_REPO")
+        if not name:
+            name = str(
+                GithubState.gh_json("repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
+            )
+        return name
 
     @staticmethod
     def upsert_comment(

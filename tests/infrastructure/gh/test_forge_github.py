@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from vibey.infrastructure.gh.models.check_result import CheckResult
 from vibey.infrastructure.gh.models.forge_release import ForgeRelease
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.tidy_config import TidyConfig
@@ -533,3 +534,69 @@ def test_a_problem_from_the_transport_is_passed_on_with_nothing_read():
         frozenset(),
         "could not ask",
     )
+
+
+def _runs(count: int, first: int = 0) -> list[dict[str, str]]:
+    return [
+        {"name": f"job-{n}", "status": "completed", "conclusion": "success"}
+        for n in range(first, first + count)
+    ]
+
+
+def _page(page: int, size: int = 100) -> str:
+    return f"api repos/o/r/commits/abc/check-runs?per_page={size}&page={page}"
+
+
+def _paged(fake_gh, pages: list[dict[str, Any]], size: int = 100) -> None:
+    fake_gh.script(
+        {_page(n, size): {"out": json.dumps(body)} for n, body in enumerate(pages, start=1)}
+    )
+
+
+def _asked(fake_gh) -> list[str]:
+    return [call["argv"][1].rsplit("&", 1)[1] for call in fake_gh.invocations()]
+
+
+def test_check_results_read_every_page(fake_gh, tmp_path):
+    _paged(fake_gh, [{"check_runs": _runs(100)}, {"check_runs": _runs(30, 100)}])
+    results, problem = GitHubForge(root=tmp_path, repository="o/r").get_check_results("abc")
+    assert problem == ""
+    assert [r.name for r in results] == [f"job-{n}" for n in range(130)]
+    assert _asked(fake_gh) == ["page=1", "page=2"]
+
+
+def test_a_gate_on_page_two_is_seen(fake_gh, tmp_path):
+    gate = {"name": "gates", "status": "completed", "conclusion": "success"}
+    _paged(fake_gh, [{"check_runs": _runs(100)}, {"check_runs": [gate]}])
+    results, problem = GitHubForge(root=tmp_path, repository="o/r").get_check_results("abc")
+    assert problem == ""
+    assert results[-1] == CheckResult("gates", "abc", "success")
+
+
+def test_total_count_ends_the_listing(fake_gh, tmp_path):
+    _paged(fake_gh, [{"total_count": 100, "check_runs": _runs(100)}])
+    results, problem = GitHubForge(root=tmp_path, repository="o/r").get_check_results("abc")
+    assert (len(results), problem) == (100, "")
+    assert _asked(fake_gh) == ["page=1"]
+
+
+def test_too_many_pages_is_refused_not_truncated(fake_gh, tmp_path):
+    _paged(fake_gh, [{"check_runs": _runs(2)}, {"check_runs": _runs(2, 2)}], size=2)
+    forge = GitHubForge(root=tmp_path, repository="o/r", check_page_size=2, check_max_pages=2)
+    assert forge.get_check_results("abc") == (
+        (),
+        "check-runs for abc exceed 2 pages of 2; refusing a partial gate read",
+    )
+
+
+@pytest.mark.parametrize(
+    ("second", "problem"),
+    [
+        ([], "Expected object for check-runs"),
+        ({"check_runs": {}}, "check_runs field is not a list"),
+    ],
+)
+def test_a_malformed_later_page_is_a_problem(fake_gh, tmp_path, second, problem):
+    _paged(fake_gh, [{"check_runs": _runs(100)}, second])
+    forge = GitHubForge(root=tmp_path, repository="o/r")
+    assert forge.get_check_results("abc") == ((), problem)

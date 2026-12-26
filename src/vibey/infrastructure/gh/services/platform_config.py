@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from vibey.infrastructure.gh.models.forge_kind import ForgeKind
@@ -33,9 +33,6 @@ class PlatformConfig(PlatformConfigInterface):
     host: str = ""
     repository: str = ""
     token_env: str = ""
-    # Whether `.vibey-gh.toml` wrote `kind` itself. Commands that drove GitHub before there
-    # was a platform table stay on GitHub until it did (`ForgeSelector.automation`).
-    declared: bool = field(default=False, compare=False)
     # The hosts whose repositories live on a hosted forge: an origin on one of them with no
     # declared `kind` is what `doctor` warns about.
     hosted_origin_hosts: tuple[str, ...] = ("github.com", "gitlab.com", "bitbucket.org")

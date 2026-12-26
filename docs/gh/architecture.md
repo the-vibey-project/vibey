@@ -20,8 +20,8 @@ thread into a bounded briefing, and leaving both the reply and any bounded file 
 trusted step. `vibey.infrastructure.gh.services.github_state` is the single implementation of durable
 marker-comment state, shared by all three.
 
-Other modules persist their state through its `upsert_comment`, which writes through the forge
-adapter. The GitHub adapter's own `gh` calls run on `vibey.infrastructure.gh.services.gh_transport`: the one declared seam for invoking the
+Its `gh` calls, and every call other modules make through its `gh_json`, `repository` and
+`upsert_comment`, run on `vibey.infrastructure.gh.services.gh_transport`: the one declared seam for invoking the
 forge's command-line client (`vibey_gh/interfaces/gh_transport_interface.py`). The package
 grew seven private `gh` runners that disagree about what a failure is, so the transport
 offers the three answers they give rather than a fourth — raise on failure, report success

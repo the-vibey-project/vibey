@@ -6,7 +6,7 @@ the extraction of a runner that exists today, kept to the byte — the error tex
 answer, which exceptions escape — because a module only moves onto this transport safely if
 nothing it returns to its own callers changes when it does:
 
-- `json` is the merge train's `_gh_json`, and was `github_state.gh_json` before it.
+- `json` is `github_state.gh_json`, and the merge train's `_gh_json`, which is its twin.
 - `probe` is `promote._gh` by default and the merge train's `_gh` with
   `strip=False, with_stderr=True`.
 - `survey` is what `tidy._gh_json` was, before the clean-repo survey moved onto the GitHub

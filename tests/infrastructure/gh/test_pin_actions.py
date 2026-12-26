@@ -17,7 +17,6 @@ import pytest
 from vibey.cli.gh.services.cli import Cli
 from vibey.infrastructure.gh.models.action_use import ActionUse
 from vibey.infrastructure.gh.models.pinned_use import PinnedUse
-from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
 from vibey.infrastructure.gh.services.interfaces.pin_actions_interface import PinActionsInterface
 from vibey.infrastructure.gh.services.pin_actions import PinActions
 
@@ -45,7 +44,7 @@ class FakeForge:
 
 
 def pinner(forge: FakeForge | None = None) -> PinActions:
-    return PinActions(reads=GitHubReads(forge or FakeForge()))  # type: ignore[arg-type]
+    return PinActions(transport=forge or FakeForge())  # type: ignore[arg-type]
 
 
 def test_it_satisfies_its_interface() -> None:
@@ -321,7 +320,7 @@ def refresher(
     labels: tuple[str, ...] = (),
 ) -> PinActions:
     return PinActions(
-        reads=GitHubReads(forge or FakeForge()),  # type: ignore[arg-type]
+        transport=forge or FakeForge(),  # type: ignore[arg-type]
         issues=issues,  # type: ignore[arg-type]
         hold=hold,
         labels=labels,
@@ -509,7 +508,7 @@ class _BadJson:
 
 def test_resolve_turns_an_undecodable_answer_into_the_error_the_callers_handle() -> None:
     with pytest.raises(RuntimeError, match=r"o/r@v1: .*Expecting value"):
-        PinActions(reads=GitHubReads(_BadJson())).resolve("o/r", "v1")  # type: ignore[arg-type]
+        PinActions(transport=_BadJson()).resolve("o/r", "v1")  # type: ignore[arg-type]
 
 
 def test_announce_opens_one_issue_for_stale_pins_and_exits_0(tmp_path: Path) -> None:
@@ -549,9 +548,7 @@ def test_announce_fails_when_the_issue_cannot_be_kept(tmp_path: Path) -> None:
     assert refresher(forge, issues=FakeIssues(fail=True)).announce([workflow]) == 1
 
 
-def test_announce_builds_its_own_tracking_issue_when_none_is_given(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_announce_builds_its_own_tracking_issue_when_none_is_given(tmp_path: Path) -> None:
     built: list[object] = []
 
     class Built(FakeIssues):
@@ -562,11 +559,10 @@ def test_announce_builds_its_own_tracking_issue_when_none_is_given(
             super().__init__()
             built.append(self)
 
-    monkeypatch.setattr("vibey.infrastructure.gh.services.pin_actions.TrackingIssue", Built)
     workflow = tmp_path / "w.yml"
     workflow.write_text(f"  - uses: a/b@{NEW} # v4\n")
     forge = FakeForge({"a/b/commits/v4": {"sha": NEW}})
-    assert PinActions(reads=GitHubReads(forge)).announce([workflow]) == 0  # type: ignore[arg-type]
+    assert PinActions(transport=forge, tracker=Built).announce([workflow]) == 0  # type: ignore[arg-type]
     assert len(built) == 1
 
 
@@ -583,16 +579,15 @@ def test_the_flags_are_exclusive_and_dispatch_reads_hold_and_labels_from_the_con
     workflow.write_text(f"  - uses: a/b@{OLD} # v4\n")
     monkeypatch.chdir(tmp_path)
     seen: list[PinActions] = []
-    real = PinActions.refresh
 
-    def spy(self: PinActions, paths: Any, *, write: bool) -> int:
-        seen.append(self)
-        return real(self, paths, write=write)
+    class Spying(PinActions):
+        def refresh(self, paths: Any, *, write: bool) -> int:
+            seen.append(self)
+            return super().refresh(paths, write=write)
 
-    monkeypatch.setattr(PinActions, "refresh", spy)
-    assert PinActions.dispatch(parser.parse_args(["--check-stale", str(workflow)])) == 0
+    assert Spying.dispatch(parser.parse_args(["--check-stale", str(workflow)])) == 0
     assert "is held" in capsys.readouterr().out
-    assert PinActions.dispatch(parser.parse_args(["--refresh", str(workflow)])) == 0
+    assert Spying.dispatch(parser.parse_args(["--refresh", str(workflow)])) == 0
     assert len(seen) == 2
 
 
@@ -605,14 +600,14 @@ def test_dispatch_announces_with_the_tracking_issue_flag_and_refuses_it_alone(
     monkeypatch.chdir(tmp_path)
     announced: list[list[Path]] = []
 
-    def fake(self: PinActions, paths: Any) -> int:
-        announced.append(list(paths))
-        return 0
+    class Announcing(PinActions):
+        def announce(self, paths: Any) -> int:
+            announced.append(list(paths))
+            return 0
 
-    monkeypatch.setattr(PinActions, "announce", fake)
     args = parser.parse_args(["--check-stale", "--tracking-issue", str(workflow)])
-    assert PinActions.dispatch(args) == 0 and announced == [[workflow]]
-    assert PinActions.dispatch(parser.parse_args(["--tracking-issue", str(workflow)])) == 2
+    assert Announcing.dispatch(args) == 0 and announced == [[workflow]]
+    assert Announcing.dispatch(parser.parse_args(["--tracking-issue", str(workflow)])) == 2
     assert "--tracking-issue goes with --check-stale" in capsys.readouterr().out
 
 

@@ -22,10 +22,9 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
-from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
-from vibey.infrastructure.gh.services.interfaces.git_hub_reads_interface import (
-    GitHubReadsInterface,
-)
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.github_state import GithubState
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.profile_drift_interface import (
     ProfileDriftInterface,
 )
@@ -46,11 +45,11 @@ class ProfileDrift(ProfileDriftInterface):
     def __init__(
         self,
         *,
-        reads: GitHubReadsInterface | None = None,
-        repository: Callable[[], str] | None = None,
+        transport: GhTransportInterface | None = None,
+        repository: Callable[[], str] = GithubState.repository,
     ) -> None:
-        self._reads: GitHubReadsInterface = reads or GitHubReads()
-        self._repository = repository or self._reads.own_repository
+        self._transport: GhTransportInterface = transport or GhTransport()
+        self._repository = repository
 
     def survey(self, cfg: GhConfig) -> tuple[tuple[str, ...], tuple[str, ...]]:
         if not cfg.repository_profile.enabled:
@@ -72,9 +71,9 @@ class ProfileDrift(ProfileDriftInterface):
         unread: dict[str, str] = {}
         live["_unread"] = unread
         try:
-            repo_run = self._reads.repository(repository)
+            repo_run = self._transport.run(["api", f"repos/{repository}"])
         except FileNotFoundError:
-            unread["*"] = f"the GitHub CLI (`{self._reads.executable}`) is not installed"
+            unread["*"] = f"the GitHub CLI (`{self._transport.executable}`) is not installed"
             return live
         if repo_run.returncode:
             unread["*"] = f"repository settings could not be read: {self._detail(repo_run)}"
@@ -84,7 +83,7 @@ class ProfileDrift(ProfileDriftInterface):
         except (TypeError, ValueError) as exc:
             unread["*"] = f"repository settings could not be read: {exc}"
             return live
-        topics = self._reads.topics(repository)
+        topics = self._transport.run(["api", f"repos/{repository}/topics"])
         if topics.returncode:
             unread["topics"] = self._detail(topics)
         else:
@@ -93,7 +92,7 @@ class ProfileDrift(ProfileDriftInterface):
             except (TypeError, ValueError) as exc:
                 unread["topics"] = str(exc)
         for name, endpoint in ProfileDrift.SECURITY_ENDPOINTS.items():
-            run = self._reads.setting(repository, endpoint)
+            run = self._transport.run(["api", f"repos/{repository}/{endpoint}"])
             if run.returncode == 0:
                 live[name] = True
             elif "404" in (run.stderr or ""):

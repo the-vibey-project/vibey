@@ -17,14 +17,12 @@ from vibey.infrastructure.gh.models.advisory_service_unavailable import Advisory
 from vibey.infrastructure.gh.models.advisory_verdict import AdvisoryVerdict
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.advisories import Advisories
-from vibey.infrastructure.gh.services.git_hub_reads import GitHubReads
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.advisory_gate_interface import (
     AdvisoryGateInterface,
 )
-from vibey.infrastructure.gh.services.interfaces.git_hub_reads_interface import (
-    GitHubReadsInterface,
-)
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 
 
 class AdvisoryGate(AdvisoryGateInterface):
@@ -35,12 +33,12 @@ class AdvisoryGate(AdvisoryGateInterface):
         *,
         config: Callable[[], GhConfig] = InfrastructureGhConfig.load_config,
         npm: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
-        reads: GitHubReadsInterface | None = None,
+        gh: GhTransportInterface | None = None,
         today: Callable[[], date] = Advisories._today,
     ) -> None:
         self._config = config
         self._npm = npm
-        self._reads: GitHubReadsInterface = reads if reads is not None else GitHubReads()
+        self._gh = gh if gh is not None else GhTransport()
         self._today = today
 
     # ------------------------------------------------------------------ the exceptions
@@ -303,7 +301,7 @@ class AdvisoryGate(AdvisoryGateInterface):
 
     def patched_version(self, advisory: str, package: str) -> str | None:
         try:
-            data = self._reads.advisory(advisory)
+            data = self._gh.json(["api", f"/advisories/{advisory}"])
         except (RuntimeError, OSError, ValueError) as exc:
             raise RuntimeError(f"the advisory database could not be read: {exc}") from exc
         affected = data.get("vulnerabilities") if isinstance(data, Mapping) else None

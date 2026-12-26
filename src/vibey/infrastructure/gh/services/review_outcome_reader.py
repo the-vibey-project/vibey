@@ -8,10 +8,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
-from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
-    GitHubPipelinesInterface,
-)
+from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.interfaces.gh_transport_interface import GhTransportInterface
 from vibey.infrastructure.gh.services.interfaces.outcome_vocabulary_interface import (
     OutcomeVocabularyInterface,
 )
@@ -37,33 +35,37 @@ class ReviewOutcomeReader(ReviewOutcomeReaderInterface):
         repository: str = "",
         *,
         workflow: str = "pr-review.yml",
-        pipelines: GitHubPipelinesInterface | None = None,
+        transport: GhTransportInterface | None = None,
         vocabulary: OutcomeVocabularyInterface | None = None,
         clock: ReviewOutcome.Clock | None = None,
     ) -> None:
         self._repository = repository
         self._workflow = workflow
-        self._injected = pipelines
+        self._gh = transport or GhTransport()
         self._vocabulary = vocabulary or ReviewOutcome.review_outcomes()
         self._clock = clock or time.time
 
     @property
-    def _pipelines(self) -> GitHubPipelinesInterface:
-        return self._injected or ForgeSelector().pipelines(repository=self._repository)
+    def _repo_path(self) -> str:
+        return self._repository or "{owner}/{repo}"
 
-    @staticmethod
-    def _answer(answered: tuple[Any, str]) -> Any:
-        value, problem = answered
-        if problem:
-            raise RuntimeError(problem)
-        return value
+    def _repo_flag(self) -> list[str]:
+        return ["--repo", self._repository] if self._repository else []
 
     def list_runs(self, limit: int) -> list[Mapping[str, Any]]:
         """The workflow's newest `limit` runs, newest first, paging 100 at a time."""
         runs: list[Mapping[str, Any]] = []
         page = 1
         while len(runs) < limit:
-            listed = self._answer(self._pipelines.workflow_runs(self._workflow, page=page))
+            listed = self._gh.json(
+                [
+                    "api",
+                    (
+                        f"repos/{self._repo_path}/actions/workflows/{self._workflow}/runs"
+                        f"?per_page=100&page={page}"
+                    ),
+                ]
+            )
             batch = (listed or {}).get("workflow_runs") or []
             runs.extend(batch)
             if len(batch) < 100:
@@ -78,10 +80,13 @@ class ReviewOutcomeReader(ReviewOutcomeReaderInterface):
         conclusion = str(run.get("conclusion") or run.get("status") or "")
         if run.get("status") not in (None, "completed"):
             return RunRecord(run_id, created, conclusion, ReviewOutcome.SOURCE_IN_PROGRESS)
-        listed, problem = self._pipelines.run_artifacts(run_id)
-        if problem:
+        try:
+            listed = self._gh.json(
+                ["api", f"repos/{self._repo_path}/actions/runs/{run_id}/artifacts?per_page=100"]
+            )
+        except (RuntimeError, ValueError) as error:
             return RunRecord(
-                run_id, created, conclusion, ReviewOutcome.SOURCE_UNREADABLE, problem=problem
+                run_id, created, conclusion, ReviewOutcome.SOURCE_UNREADABLE, problem=str(error)
             )
         artifacts = {item.get("name"): item for item in (listed or {}).get("artifacts") or []}
         for name, source in (
@@ -112,14 +117,18 @@ class ReviewOutcomeReader(ReviewOutcomeReaderInterface):
         self, run_id: int, created: str, conclusion: str, name: str, source: str
     ) -> RunRecord:
         with tempfile.TemporaryDirectory(prefix="vibey-gh-outcome-") as scratch:
-            done, said = self._pipelines.download_artifact(run_id, name, scratch)
-            if not done:
+            done = self._gh.run(
+                ["run", "download", str(run_id), "--name", name, "--dir", scratch]
+                + self._repo_flag()
+            )
+            if done.returncode != 0:
+                said = (done.stderr or "").strip().splitlines()
                 return RunRecord(
                     run_id,
                     created,
                     conclusion,
                     ReviewOutcome.SOURCE_UNREADABLE,
-                    problem=f"could not download {name}: {said}",
+                    problem=f"could not download {name}: {said[-1] if said else done.returncode}",
                 )
             path = Path(scratch) / ReviewOutcome.RECORD_FILE
             try:
