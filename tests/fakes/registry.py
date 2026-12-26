@@ -71,7 +71,12 @@ from tests.fakes.queue import (
     InMemoryJobWakeupOpener,
     ScriptedJobHandler,
 )
-from tests.fakes.qwenloop import ScriptedGitWorktree, ScriptedInferenceServer
+from tests.fakes.qwenloop import (
+    ScriptedGithub,
+    ScriptedGitWorktree,
+    ScriptedGuttedFileGuard,
+    ScriptedInferenceServer,
+)
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
@@ -503,6 +508,10 @@ from vibey.infrastructure.engine.services.surface_transport_selector import (
 from vibey.infrastructure.qwenloop.services.interfaces.git_worktree_interface import (
     GitWorktreeInterface,
 )
+from vibey.infrastructure.qwenloop.services.interfaces.github_interface import GithubInterface
+from vibey.infrastructure.qwenloop.services.interfaces.gutted_file_guard_interface import (
+    GuttedFileGuardInterface,
+)
 
 
 class ExemptReason(StrEnum):
@@ -566,6 +575,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
     FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
     FakeRegistration(port=GitWorktreeInterface, build=ScriptedGitWorktree),
+    FakeRegistration(port=GuttedFileGuardInterface, build=ScriptedGuttedFileGuard),
+    FakeRegistration(port=GithubInterface, build=ScriptedGithub),
     FakeRegistration(
         port=WebAuditPortInterface, build=lambda: InMemoryResourcesFactory.wired().web_audit
     ),
