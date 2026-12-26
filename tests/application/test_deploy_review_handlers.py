@@ -1,11 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, make_job
+from tests.fakes.ledger import LedgerViews
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.success import Success
@@ -13,56 +14,16 @@ from vibey.application.engine.services.deploy_review_demo_handler import DeployR
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
 from vibey.domain.engine.models.cost_boundary import CostBoundary
 from vibey.domain.engine.models.deployment_failure_class import DeploymentFailureClass
-from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.identity_authority import IdentityAuthority
-from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.recovery_policy import RecoveryPolicy
 from vibey.domain.engine.models.topology_config import TopologyConfig
 from vibey.domain.engine.models.verification_contract import VerificationContract
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
-from vibey.domain.engine.services.ledger import Ledger
 
 NOW = datetime(2026, 8, 15, tzinfo=UTC)
-
-
-class FakeDeployLedger:
-    def __init__(self, events: Sequence[LedgerEvent] | None = None) -> None:
-        self.events: list[LedgerEvent] = list(events or [])
-
-    async def all_for_project(self, project_id: UUID) -> Sequence[LedgerEvent]:
-        return [e for e in self.events if e.project_id == project_id]
-
-    async def append_event(
-        self,
-        project_id: UUID,
-        cycle: int,
-        job_id: UUID,
-        kind: EventKind,
-        payload: Mapping[str, object],
-    ) -> None:
-        seq = len(self.events) + 1
-        self.events.append(
-            LedgerEvent(
-                event_id=uuid4(),
-                project_id=project_id,
-                cycle=cycle,
-                phase=Phase.DEPLOY_REVIEW,
-                seq=seq,
-                kind=kind,
-                engine_id=EngineId.CLAUDELOOP,
-                job_id=job_id,
-                causation_id=None,
-                correlation_id=uuid4(),
-                provenance=Provenance.TRUSTED,
-                produced_at=NOW,
-                payload=dict(payload),
-                digest=Ledger.digest_event(payload),
-            )
-        )
 
 
 def _sample_spec() -> DeploymentSpec:
@@ -77,7 +38,7 @@ def _sample_spec() -> DeploymentSpec:
 
 @pytest.mark.asyncio
 async def test_deploy_review_demo_creates_gate_and_handles_answer() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     spec = _sample_spec()
 
@@ -132,7 +93,7 @@ async def test_deploy_review_demo_creates_gate_and_handles_answer() -> None:
 
 @pytest.mark.asyncio
 async def test_deploy_review_triage_creates_gate_and_handles_answer() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     spec = _sample_spec()
 
@@ -190,7 +151,7 @@ async def test_deploy_review_triage_creates_gate_and_handles_answer() -> None:
 
 @pytest.mark.asyncio
 async def test_deploy_review_edge_cases() -> None:
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
     handler_demo = DeployReviewDemoHandler(ledger=ledger, human_gates=gates)
     handler_triage = DeployReviewTriageHandler(ledger=ledger, human_gates=gates)
@@ -213,7 +174,7 @@ async def test_deploy_review_edge_cases() -> None:
 @pytest.mark.asyncio
 async def test_deploy_review_demo_uses_default_endpoint_with_no_artifact_events() -> None:
     """When there are no ARTIFACT_PRODUCED events, the demo endpoint defaults."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
 
     handler = DeployReviewDemoHandler(ledger=ledger, human_gates=gates)
@@ -239,7 +200,7 @@ async def test_deploy_review_demo_uses_default_endpoint_with_no_artifact_events(
 async def test_deploy_review_demo_ignores_non_dict_outputs() -> None:
     """When the artifact event has non-dict outputs, the endpoint defaults."""
     dep_id = uuid4()
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     await ledger.append_event(
         project_id=dep_id,
         cycle=1,
@@ -273,7 +234,7 @@ async def test_deploy_review_demo_ignores_non_dict_outputs() -> None:
 @pytest.mark.asyncio
 async def test_deploy_review_triage_uses_defaults_with_no_finding_events() -> None:
     """When there are no FINDING_RAISED events, default failure info is used."""
-    ledger = FakeDeployLedger()
+    ledger = LedgerViews.deploy_review(InMemoryLedgerRepository(None))
     gates = FakeHumanGateRepository()
 
     handler = DeployReviewTriageHandler(ledger=ledger, human_gates=gates)
@@ -303,7 +264,11 @@ async def test_deploy_demo_answer_enqueues_a_route_job() -> None:
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    handler = DeployReviewDemoHandler(ledger=FakeDeployLedger(), human_gates=gates, jobs=jobs)
+    handler = DeployReviewDemoHandler(
+        ledger=LedgerViews.deploy_review(InMemoryLedgerRepository(None)),
+        human_gates=gates,
+        jobs=jobs,
+    )
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_REVIEW, kind="deploy.demo")
 
     first = await handler.handle(job)
@@ -329,7 +294,11 @@ async def test_deploy_triage_answer_enqueues_a_route_job_with_the_choice() -> No
 
     gates = FakeHumanGateRepository()
     jobs = FakeJobRepository()
-    handler = DeployReviewTriageHandler(ledger=FakeDeployLedger(), human_gates=gates, jobs=jobs)
+    handler = DeployReviewTriageHandler(
+        ledger=LedgerViews.deploy_review(InMemoryLedgerRepository(None)),
+        human_gates=gates,
+        jobs=jobs,
+    )
     job = replace(make_job(uuid4()), phase=Phase.DEPLOY_REVIEW, kind="deploy.triage")
 
     first = await handler.handle(job)
