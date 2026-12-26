@@ -377,6 +377,12 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
+    CoverageDataKeeperInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface import (
+    CoverageGatesInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
 )
@@ -1108,6 +1114,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     TestHarnessRunStoreInterface,
     TestHarnessRunExecutorInterface,
     MachineLoadReaderInterface,
+    CoverageGatesInterface,
+    CoverageDataKeeperInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1388,4 +1396,6 @@ PENDING: Mapping[str, str] = {
     "driver.AtomicFileInterface": "fakes-test-harness",
     "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
     "driver.TestHarnessRunExecutorInterface": "fakes-test-harness",
+    "driver.CoverageGatesInterface": "fakes-test-harness",
+    "driver.CoverageDataKeeperInterface": "fakes-test-harness",
 }
