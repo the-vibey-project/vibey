@@ -41,6 +41,8 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_client import ScriptedHarnessClient
+from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
 from tests.fakes.harness_fakes import (
@@ -48,6 +50,7 @@ from tests.fakes.harness_fakes import (
     InMemoryCoverageDataKeeper,
     InMemoryMachineLock,
     InMemoryTestRunStore,
+    RecordingSupervisorSpawner,
     ScriptedCoverageGates,
     ScriptedEnvironmentProbe,
     ScriptedTestRunExecutor,
@@ -335,6 +338,9 @@ from vibey.application.engine.services.ledger_budget_source import LedgerBudgetS
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
+from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
+    HarnessCompositionInterface,
+)
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
@@ -415,6 +421,9 @@ from vibey.infrastructure.engine.services.interfaces.environment_probe_interface
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.harness_client_interface import (
+    HarnessClientInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.harness_instance_interface import (
     HarnessInstanceInterface,
 )
@@ -486,6 +495,9 @@ from vibey.infrastructure.engine.services.interfaces.socket_connector_interface 
 )
 from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
     StreamConnectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.supervisor_spawner_interface import (
+    SupervisorSpawnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
@@ -1150,6 +1162,21 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(
         port=ReuseFastPathInterface, build=ScriptedFastPath, note="scripted repeat answers"
     ),
+    FakeRegistration(
+        port=HarnessClientInterface,
+        build=ScriptedHarnessClient,
+        note="scripted answers, recorded calls, failure on cue",
+    ),
+    FakeRegistration(
+        port=SupervisorSpawnerInterface,
+        build=RecordingSupervisorSpawner,
+        note="records each spawn and starts nothing",
+    ),
+    FakeRegistration(
+        port=HarnessCompositionInterface,
+        build=InMemoryHarnessComposition,
+        note="the harness composition over the in-memory harness fakes",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1216,6 +1243,9 @@ DRIVER_SEAMS: tuple[type, ...] = (
     HarnessInstanceInterface,
     TestHarnessRequestBuilderInterface,
     ReuseFastPathInterface,
+    SupervisorSpawnerInterface,
+    HarnessClientInterface,
+    HarnessCompositionInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {

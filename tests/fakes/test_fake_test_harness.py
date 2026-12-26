@@ -285,3 +285,30 @@ async def test_gates_keeper_probe_atomic_file_and_spawner() -> None:
     files.write(Path("/x"), b"1")
     files.write(Path("/x"), b"2")
     assert files.written == {Path("/x"): b"2"}
+
+
+async def test_spawner_records_the_argv_env_and_cwd_and_starts_nothing() -> None:
+    seen: list[Path] = []
+    spawner = fakes.RecordingSupervisorSpawner(argv_prefix=("run",), on_spawn=seen.append)
+    request_file = Path("/memory/requests/r.json")
+    env = {"A": "1"}
+    first = await spawner.spawn(
+        request_file=request_file,
+        config_path=Path("/memory/vibey.toml"),
+        log_path=Path("/memory/logs/s.log"),
+        env=env,
+        cwd=Path("/memory"),
+    )
+    env["A"] = "2"
+    second = await spawner.spawn(
+        request_file=request_file,
+        config_path=None,
+        log_path=Path("/memory/logs/s.log"),
+        env={},
+        cwd=Path("/memory"),
+    )
+    assert second != first
+    assert spawner.calls[0].argv == ("run", str(request_file), "--config", "/memory/vibey.toml")
+    assert spawner.calls[0].env == {"A": "1"}
+    assert spawner.calls[1].argv == ("run", str(request_file))
+    assert seen == [request_file, request_file]
