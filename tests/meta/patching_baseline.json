@@ -339,16 +339,6 @@
     "patch": 3,
     "mock": 0
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_closing_gaps_fill.py": {
-    "setattr": 8,
-    "patch": 4,
-    "mock": 18
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_pdf_telemetry_fill.py": {
-    "setattr": 22,
-    "patch": 2,
-    "mock": 16
-  },
   "tests/infrastructure/bus/test_rabbitmq_inspector.py": {
     "setattr": 0,
     "patch": 0,
