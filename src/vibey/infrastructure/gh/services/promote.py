@@ -7,7 +7,11 @@ from datetime import UTC, datetime
 
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.changelog import Changelog
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
+from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+    ForgeAdapterInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.promote_interface import PromoteInterface
 from vibey.infrastructure.gh.services.promotion import Promotion
 from vibey.infrastructure.gh.services.versioning import Versioning
@@ -51,8 +55,6 @@ class Promote(PromoteInterface):
 
     _VERSION = re.compile(r"\S+")
 
-    _PROJECTS_CLASSIC = re.compile(r"projects \(classic\)|projectcards", re.IGNORECASE)
-
     @staticmethod
     def _git(cfg: GhConfig, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -60,86 +62,87 @@ class Promote(PromoteInterface):
         )
 
     @staticmethod
-    def _gh(cfg: GhConfig, *args: str) -> tuple[bool, str]:
-        r = subprocess.run(["gh", *args], cwd=cfg.root, capture_output=True, text=True, check=False)
-        return r.returncode == 0, (r.stdout or "").strip()
+    def open_pull_request(
+        cfg: GhConfig, *, forge: ForgeAdapterInterface | None = None
+    ) -> int | None:
+        """The open promotion pull request, if there already is one.
 
-    @staticmethod
-    def open_pull_request(cfg: GhConfig) -> int | None:
-        """The open promotion pull request, if there already is one."""
-        ok, out = Promote._gh(
-            cfg,
-            "pr",
-            "list",
-            "--base",
-            cfg.release_branch,
-            "--head",
-            cfg.integration_branch,
-            "--state",
-            "open",
-            "--json",
-            "number",
-            "--jq",
-            '.[0].number // ""',
+        Module-level for `promote`, which sequences it with the three below (ADR-0016). A
+        failed listing reads as none open; the create that follows reports its own failure.
+        """
+        number, _ = (
+            ForgeSelector()
+            .resolve(forge, cfg)
+            .open_change_request_between(base=cfg.release_branch, head=cfg.integration_branch)
         )
-        return int(out) if ok and out.isdigit() else None
+        return number
 
     @staticmethod
-    def create_pull_request(cfg: GhConfig, body: str) -> int | None:
+    def create_pull_request(
+        cfg: GhConfig, body: str, *, forge: ForgeAdapterInterface | None = None
+    ) -> int | None:
         """Open the promotion pull request, titled by the one spelling an edit also uses.
 
         Module-level beside `open_pull_request`, `checks_pass` and `merge` (ADR-0016's method
-        of last resort, and the reason): the four are the `gh` verbs `promote` sequences, and
+        of last resort, and the reason): the four are the forge verbs `promote` sequences, and
         moving one of them alone into `PromotionPullRequest` would split a set that converges
         together. The title is not spelled here; it is asked of the class that also edits it.
         """
         from vibey.infrastructure.gh.services.promotion_pull_request import PromotionPullRequest
 
-        ok, out = Promote._gh(
-            cfg,
-            "pr",
-            "create",
-            "--base",
-            cfg.release_branch,
-            "--head",
-            cfg.integration_branch,
-            "--title",
-            PromotionPullRequest(cfg).title(Versioning.read_version(cfg)),
-            "--body",
-            body,
+        forge = ForgeSelector().resolve(forge, cfg)
+        number, _ = forge.create_change_request(
+            base=cfg.release_branch,
+            head=cfg.integration_branch,
+            title=PromotionPullRequest(cfg, forge).title(Versioning.read_version(cfg)),
+            body=body,
         )
-        if not ok:
-            return None
-        digits = "".join(c for c in out.rsplit("/", 1)[-1] if c.isdigit())
-        return int(digits) if digits else None
+        return number
 
     @staticmethod
-    def checks_pass(cfg: GhConfig, number: int) -> bool:
-        """Block until the checks settle. `--watch` exits non-zero if any of them fail."""
-        ok, _ = Promote._gh(cfg, "pr", "checks", str(number), "--watch", "--interval", "30")
-        return ok
+    def checks_pass(
+        cfg: GhConfig, number: int, *, forge: ForgeAdapterInterface | None = None
+    ) -> tuple[bool, str]:
+        """Block until the checks settle: (all passed, the forge's reason when not).
+
+        Module-level beside `promote`, its one caller (ADR-0016).
+        """
+        return (
+            ForgeSelector()
+            .resolve(forge, cfg)
+            .wait_for_checks(
+                number, interval_seconds=30, timeout_seconds=Promote.CHECK_TIMEOUT_SECONDS
+            )
+        )
 
     @staticmethod
     def merge(
-        cfg: GhConfig, number: int, method: str = DEFAULT_METHOD, admin_fallback: bool = False
+        cfg: GhConfig,
+        number: int,
+        method: str = DEFAULT_METHOD,
+        admin_fallback: bool = False,
+        *,
+        forge: ForgeAdapterInterface | None = None,
     ) -> tuple[bool, bool, str]:
         """(merged, bypassed, error). A plain merge, and by default nothing else: a ruleset's
         approving-review requirement refuses it, and that refusal is the gate working. Only
         with `admin_fallback` -- `vibey-gh promote --wait --admin-fallback`, a person's choice
         for one run and never a configuration default (vibey ADR-0053, sub-doctrine 12.d) --
-        is it retried with `--admin`. `error` is GitHub's own reason, "" on success.
+        is it retried bypassing the rules. `error` is the forge's own reason, "" on success.
 
         Module-level beside `promote`, its one caller: callers and tests substitute it by name.
         """
-        base = ["gh", "pr", "merge", str(number), f"--{method}"]
-        attempts = [base, base + ["--admin"]] if admin_fallback else [base]
-        detail = ""
-        for bypassed, argv in enumerate(attempts):
-            run = subprocess.run(argv, cwd=cfg.root, capture_output=True, text=True, check=False)
-            if run.returncode == 0:
-                return True, bool(bypassed), ""
-            detail = (run.stderr or run.stdout or "").strip() or detail
-        return False, admin_fallback, " ".join((detail or "GitHub refused the merge").split())[:300]
+        forge = ForgeSelector().resolve(forge, cfg)
+        ok, detail = forge.merge_change_request(number, method=method)
+        if ok:
+            return True, False, ""
+        if admin_fallback:
+            ok, second = forge.merge_change_request(number, method=method, bypass_rules=True)
+            if ok:
+                return True, True, ""
+            detail = second or detail
+        reason = " ".join((detail or "the forge refused the merge").split())[:300]
+        return False, admin_fallback, reason
 
     @staticmethod
     def promote(
@@ -149,6 +152,7 @@ class Promote(PromoteInterface):
         method: str = DEFAULT_METHOD,
         wait: bool = False,
         admin_fallback: bool = False,
+        forge: ForgeAdapterInterface | None = None,
     ) -> Promotion:
         """Promote the integration branch, opening a pull request or refreshing the open one.
 
@@ -237,10 +241,12 @@ class Promote(PromoteInterface):
             result.say("dry run — stopping before opening the pull request")
             return result
 
-        pull_request = PromotionPullRequest(cfg)
-        number = Promote.open_pull_request(cfg)
+        # Resolved after the dry-run return: a dry run asks the forge nothing.
+        forge = ForgeSelector().resolve(forge, cfg)
+        pull_request = PromotionPullRequest(cfg, forge)
+        number = Promote.open_pull_request(cfg, forge=forge)
         if number is None:
-            number = Promote.create_pull_request(cfg, pull_request.body(result))
+            number = Promote.create_pull_request(cfg, pull_request.body(result), forge=forge)
             if number is None:
                 raise RuntimeError("could not open the promotion pull request")
             result.say(f"opened #{number}")
@@ -253,11 +259,13 @@ class Promote(PromoteInterface):
             result.say(f"#{number} will be merged by the event-driven PR automation gate")
             return result
 
-        if not Promote.checks_pass(cfg, number):
-            result.say(f"checks did not pass on #{number}; leaving it open")
+        passed, problem = Promote.checks_pass(cfg, number, forge=forge)
+        if not passed:
+            why = f" — {problem}" if problem else ""
+            result.say(f"checks did not pass on #{number}; leaving it open{why}")
             return result
 
-        merged, bypassed, error = Promote.merge(cfg, number, method, admin_fallback)
+        merged, bypassed, error = Promote.merge(cfg, number, method, admin_fallback, forge=forge)
         result.merged, result.bypassed = merged, bypassed
         if merged:
             result.say(
