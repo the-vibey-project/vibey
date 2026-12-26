@@ -991,6 +991,11 @@ class Cli(CliInterface):
         problems = ReleaseSurfaceCheck().problems(
             Path(args.site_dir), paper=args.paper, book=args.book
         )
+        if args.paper and args.paper_source:
+            from vibey.infrastructure.gh.services.paper_artifact_check import PaperArtifactCheck
+
+            check = PaperArtifactCheck(pdf_min_bytes=args.pdf_min_bytes)
+            problems += check.problems(Path(args.site_dir), Path(args.paper_source))
         for problem in problems:
             print(f"{prefix} {problem}", file=sys.stderr)
         if problems:
@@ -2749,6 +2754,13 @@ class Cli(CliInterface):
         rs.add_argument("--site-dir", required=True, help="the built channel site")
         rs.add_argument("--paper", action="store_true", help="this project publishes a paper")
         rs.add_argument("--book", action="store_true", help="this project publishes a book")
+        rs.add_argument(
+            "--paper-source",
+            help="the paper's Markdown; also checks paper.pdf is a PDF and paper.docx is it (#1628)",
+        )
+        rs.add_argument(
+            "--pdf-min-bytes", type=int, default=1024, help="the smallest paper.pdf accepted"
+        )
         rs.set_defaults(func=Cli._release_surface_check)
 
         ci_ = sub.add_parser(

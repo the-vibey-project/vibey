@@ -78,4 +78,5 @@ def test_the_docs_job_checks_after_it_builds_and_before_it_uploads(workflow: Pat
 
     assert build < check < upload
     assert "::warning::release surfaces were not checked" in runs[check]
+    assert "--paper-source docs/paper.md" in runs[check]
     assert not steps[check].get("continue-on-error")

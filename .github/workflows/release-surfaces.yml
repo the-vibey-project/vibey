@@ -849,6 +849,10 @@ jobs:
           if [ "${#expect[@]}" -eq 0 ]; then
             echo "this project publishes neither a paper nor a book"
           elif vibey-gh release-surface-check --help >/dev/null 2>&1; then
+            if printf '%s ' "${expect[@]}" | grep -q -- --paper \
+              && vibey-gh release-surface-check --help | grep -q -- --paper-source; then
+              expect+=(--paper-source docs/paper.md)
+            fi
             vibey-gh release-surface-check --site-dir channel-site "${expect[@]}"
           else
             echo "::warning::release surfaces were not checked: this checkout's vibey-gh has no release-surface-check"
