@@ -1,7 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections.abc import Awaitable, Callable
-
 import asyncpg
 
 from vibey.infrastructure.engine.models.database_endpoints import DatabaseEndpoints
@@ -16,9 +14,10 @@ from vibey.infrastructure.engine.services.interfaces.database_role_reconciler_in
 from vibey.infrastructure.engine.services.interfaces.ledger_guard_inspector_interface import (
     LedgerGuardInspectorInterface,
 )
-from vibey.infrastructure.engine.services.interfaces.migrator_interface import MigratorInterface
-
-type Connector = Callable[[str], Awaitable[asyncpg.Connection]]
+from vibey.infrastructure.engine.services.interfaces.migrator_interface import (
+    Connector,
+    MigratorInterface,
+)
 
 
 class OwnerMigration(OwnerMigrationInterface):
@@ -52,7 +51,7 @@ class OwnerMigration(OwnerMigrationInterface):
             # Before any migration SQL runs as the owner, nobody else may create in
             # `public` -- where an unqualified name in that SQL would look.
             await self._reconciler.close_schema(owner)
-            applied = await self._migrator.apply(owner, migrations)
+            applied = await self._migrator.apply_url(owner_url, migrations, connect=self._connect)
             if app is None:
                 return MigrationReport(applied, None, None)
             owner_role = str(await owner.fetchval("SELECT current_user"))

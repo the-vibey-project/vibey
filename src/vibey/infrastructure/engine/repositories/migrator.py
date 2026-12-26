@@ -4,12 +4,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-import asyncpg
-
 from vibey.infrastructure.engine.models.migration import Migration
 from vibey.infrastructure.engine.repositories.interfaces.migrator_interface import MigratorInterface
-
-type OwnedConnection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
 
 
 class Migrator(MigratorInterface):
@@ -54,46 +50,20 @@ CREATE TABLE IF NOT EXISTS schema_migration (
 );
 """
 
-    _LOCK_HOLDERS = """
-SELECT pid
-FROM pg_locks
-WHERE locktype = 'advisory'
-  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
-  AND objsubid = 1
-  AND granted
-  AND ((classid::bigint << 32) | objid::bigint) = $1
-ORDER BY pid
-"""
-
-    _MAY_MIGRATE = """
-SELECT r.rolsuper
-    OR CASE
-           WHEN to_regclass('schema_migration') IS NULL
-               THEN has_schema_privilege('public', 'CREATE')
-           ELSE pg_has_role(
-               current_user,
-               (SELECT relowner FROM pg_class WHERE oid = to_regclass('schema_migration')),
-               'MEMBER'
-           )
-       END
-FROM pg_roles r
-WHERE r.rolname = current_user
-"""
-
     @staticmethod
     async def apply_migrations(
-        conn: OwnedConnection,
+        dsn: str,
         migrations: tuple[Migration, ...],
         *,
         check_only: bool = False,
     ) -> tuple[str, ...]:
-        """`PostgresMigrator().apply` with the default wait.
+        """`PostgresMigrator().apply_url` with the default wait.
 
         A module-level function because it is this module's public façade (the
-        exception ADR-0016 names): the test harness migrates its template database
+        exception ADR-0016 names): the test harness migrates its databases by URL
         through it, as do the contract and repository fixtures, and it predates the
         class. New callers that need a configured wait take a `PostgresMigrator`.
         """
         from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 
-        return await PostgresMigrator().apply(conn, migrations, check_only=check_only)
+        return await PostgresMigrator().apply_url(dsn, migrations, check_only=check_only)

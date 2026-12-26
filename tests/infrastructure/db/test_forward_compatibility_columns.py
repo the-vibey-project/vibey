@@ -1,8 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import asyncpg
 import pytest
 
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -18,6 +19,9 @@ from vibey.domain.engine.models.unrecognized_provenance import UnrecognizedProve
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.phase_transitioned_draft_builder import (
     PhaseTransitionedDraftBuilder,
+)
+from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
+    PostgresLedgerRepository,
 )
 from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
     PostgresRotationCursorRepository,
@@ -197,3 +201,21 @@ async def test_engine_health_repository_refuses_unrecognized_circuit_and_engine(
 
     with pytest.raises(ValueError, match="refusing to write health for engine 'unknown_engine'"):
         await repo.upsert(bad_engine_record)
+
+
+async def test_an_event_in_a_phase_a_newer_vibey_wrote_is_still_read(
+    migrated_pool: asyncpg.Pool, project_id: UUID, owner_pool: asyncpg.Pool
+) -> None:
+    async with owner_pool.acquire() as conn:
+        await conn.execute("ALTER TYPE phase ADD VALUE IF NOT EXISTS 'triage'")
+    async with migrated_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO event (event_id, project_id, cycle, phase, seq, kind, correlation_id, "
+            "provenance, produced_at, payload, digest) VALUES (gen_random_uuid(), $1, 1, "
+            "'triage', 1, 'QuestionAsked', gen_random_uuid(), 'agent', now(), '{}'::jsonb, 'd')",
+            project_id,
+        )
+
+    (event,) = await PostgresLedgerRepository(migrated_pool).all_for_project(project_id)
+
+    assert event.phase == UnrecognizedPhase("triage")
