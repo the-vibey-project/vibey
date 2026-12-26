@@ -26,6 +26,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 import pytest_asyncio
+from sqlalchemy.exc import IntegrityError
 
 from tests.application.fakes import FakeJobRepository
 from tests.contracts.conftest import backends
@@ -542,9 +543,9 @@ async def test_enqueue_refuses_a_dependency_on_a_job_that_does_not_exist(
     queue: Queue, project_id: UUID
 ) -> None:
     # SQL: `job_dependency.depends_on_job_id` is a foreign key, so the insert fails and the
-    # transaction rolls the job back (asyncpg ForeignKeyViolationError); the fake raises
+    # transaction rolls the job back (`sqlalchemy.exc.IntegrityError`); the fake raises
     # LookupError, as for an unknown depends_on_keys. Either way nothing is left behind.
-    with pytest.raises((LookupError, asyncpg.PostgresError)):
+    with pytest.raises((LookupError, IntegrityError)):
         await queue.repo.enqueue(req(project_id, "orphan", depends_on=(uuid4(),)))
     assert await queue.repo.list_for_cycle(project_id, cycle=1, kind="build.implement") == ()
 

@@ -84,6 +84,9 @@ from vibey.infrastructure.engine.services.gptossloop_design_provider import Gpto
 from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
+from vibey.infrastructure.engine.services.measuring_harness_instance import (
+    MeasuringHarnessInstance,
+)
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
@@ -1292,7 +1295,9 @@ async def test_test_harness_pieces_are_built_once(tmp_path: Path) -> None:
 
 def test_test_harness_instance_is_wired_with_the_settings(tmp_path: Path) -> None:
     harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
-    instance = harness.instance("rabbitmq")
+    measured = harness.instance("rabbitmq")
+    assert isinstance(measured, MeasuringHarnessInstance)
+    instance = measured._inner
     assert isinstance(instance, HarnessInstance)
     assert instance._backend == "rabbitmq"
     assert instance._pid == os.getpid()
@@ -1317,3 +1322,12 @@ async def test_the_in_memory_composition_answers_over_the_fakes() -> None:
     failing = InMemoryHarnessComposition(fail_client=TestHarnessNotConfigured("cue"))
     with pytest.raises(TestHarnessNotConfigured, match="cue"):
         await failing.client()
+
+
+def test_the_harness_instance_is_measured_into_its_state_dir(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    instance = harness.instance()
+    assert isinstance(instance, MeasuringHarnessInstance)
+    assert instance._measurements.path == tmp_path / "state" / "measurements.jsonl"  # type: ignore[attr-defined]
+    assert instance._store is harness.store()
+    assert instance._clock is harness.clock

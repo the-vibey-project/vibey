@@ -15,12 +15,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.gh_transport import ScriptedGhTransport
+from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
 from vibey.infrastructure.gh.models.issue_state import IssueState
 from vibey.infrastructure.gh.services.action import Action
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
-from vibey.infrastructure.gh.services.github_state import GithubState
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.issue_automation import IssueAutomation
 
@@ -309,27 +310,26 @@ def test_state_is_persisted_against_the_issue_subject(monkeypatch, tmp_path, fak
 
 
 def test_record_fetches_summarizes_and_persists(monkeypatch):
-    monkeypatch.setattr(IssueAutomation, "fetch_issue", lambda number: issue())
-    captured = []
-    monkeypatch.setattr(IssueAutomation, "upsert_state", lambda *a: captured.append(a))
+    monkeypatch.setenv("GH_REPO", "o/r")
+    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(issue()), ""))
+    forge = RecordingForge(comment_on_issue=(True, ""))
     state = IssueAutomation.record(
-        55, {"summary": "did the thing", "branch": "b", "pull_request": 4}
+        55, {"summary": "did the thing", "branch": "b", "pull_request": 4}, gh=gh, forge=forge
     )
     assert state.pull_request == 4
-    assert "Proposed solution: #4 on `b`." in captured[0][2]
+    assert gh.calls[0][:3] == ["issue", "view", "55"]
+    assert "Proposed solution: #4 on `b`." in forge.calls[-1][2]
 
-    captured.clear()
-    IssueAutomation.record(55, {})
-    assert "Recorded a solution attempt for #55." in captured[0][2]
+    IssueAutomation.record(55, {}, gh=gh, forge=forge)
+    assert "Recorded a solution attempt for #55." in forge.calls[-1][2]
 
 
-def test_labels_are_created_idempotently(monkeypatch):
-    calls = []
-    monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args) or completed())
-    IssueAutomation.ensure_labels()
-    assert len(calls) == len(IssueAutomation.LABEL_DEFINITIONS)
-    assert all(call[:3] == ["gh", "label", "create"] for call in calls)
-    assert all(call[-1] == "--force" for call in calls)
+def test_labels_are_created_idempotently():
+    gh = ScriptedGhTransport()
+    IssueAutomation.ensure_labels(gh=gh)
+    assert len(gh.calls) == len(IssueAutomation.LABEL_DEFINITIONS)
+    assert all(call[:2] == ["label", "create"] for call in gh.calls)
+    assert all(call[-1] == "--force" for call in gh.calls)
 
 
 # -------------------------------------------------------------------------- context
@@ -388,23 +388,20 @@ def test_a_pathological_issue_body_cannot_dominate_the_prompt():
 
 def test_fetch_and_evaluate_read_one_issue(monkeypatch):
     monkeypatch.setenv("GH_REPO", "o/r")
-    monkeypatch.setattr(GithubState, "gh_json", lambda *a: issue())
-    assert IssueAutomation.fetch_issue(55)["number"] == 55
-    assert IssueAutomation.evaluate_issue(55, InfrastructureGhConfig.load_config()).state in {
-        "solve",
-        "skip",
-        "blocked",
-    }
+    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(issue()), ""))
+    assert IssueAutomation.fetch_issue(55, gh=gh)["number"] == 55
+    decision = IssueAutomation.evaluate_issue(55, InfrastructureGhConfig.load_config(), gh=gh)
+    assert decision.state in {"solve", "skip", "blocked"}
 
 
 def test_a_recovery_sweep_dispatches_only_eligible_issues(monkeypatch, tmp_path):
     monkeypatch.setenv("GH_REPO", "o/r")
     listing = [issue(), issue(number=56, state="CLOSED")]
-    monkeypatch.setattr(GithubState, "gh_json", lambda *a: listing)
-    assert [item.issue for item in IssueAutomation.eligible_issues(cfg(tmp_path))] == [55]
+    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(listing), ""))
+    assert [item.issue for item in IssueAutomation.eligible_issues(cfg(tmp_path), gh=gh)] == [55]
 
-    monkeypatch.setattr(GithubState, "gh_json", lambda *a: None)
-    assert IssueAutomation.eligible_issues(cfg(tmp_path)) == []
+    silent = ScriptedGhTransport()
+    assert IssueAutomation.eligible_issues(cfg(tmp_path), gh=silent) == []
 
 
 # -------------------------------------------------------------------------- workflow

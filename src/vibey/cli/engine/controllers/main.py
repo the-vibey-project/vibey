@@ -50,6 +50,7 @@ from vibey.application.engine.services.interfaces.visual_inventory_producer_inte
 from vibey.application.engine.services.measurement_ticker import MeasurementTicker
 from vibey.application.engine.services.project_kickoff import ProjectKickoff
 from vibey.application.engine.services.visual_acceptance_service import VisualAcceptanceService
+from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.cli.engine.controllers.interfaces.main_interface import MainInterface
@@ -70,6 +71,7 @@ from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
+from vibey.cli.engine.services.harness_execute_command import HarnessExecuteCommand
 from vibey.cli.engine.services.harness_run_command import HarnessRunCommand
 from vibey.cli.engine.services.help_layout import HelpLayout
 from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
@@ -90,6 +92,7 @@ from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
+from vibey.cli.engine.services.measure_support import MeasureSupport
 from vibey.cli.engine.services.models import Models
 from vibey.cli.engine.services.projects import Projects
 from vibey.cli.engine.services.queue_support import QueueSupport
@@ -168,12 +171,18 @@ from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interfa
 from vibey.infrastructure.engine.services.interfaces.ollama_chat_client_interface import (
     OllamaChatClientInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
+    OllamaTransportInterface,
+)
 from vibey.infrastructure.engine.services.ledger_model_turn_recorder import (
     LedgerModelTurnRecorder,
 )
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_engines import LocalEngines
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
+from vibey.infrastructure.engine.services.measuring_ollama_transport import (
+    MeasuringOllamaTransport,
+)
 from vibey.infrastructure.engine.services.ollama_chat import OllamaChat
 from vibey.infrastructure.engine.services.ollama_chat_client import OllamaChatClient
 from vibey.infrastructure.engine.services.postgres import Postgres
@@ -181,6 +190,7 @@ from vibey.infrastructure.engine.services.postgres_local_service import Postgres
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 from vibey.infrastructure.engine.services.vm_engine_launcher import VmEngineLauncher
 from vibey.infrastructure.engine.services.wire_log import WireLog
 from vibey.infrastructure.engine.services.worker_launcher import WorkerLauncher
@@ -241,6 +251,14 @@ class Main(MainInterface):
 
     ledger_app.command("site")(LedgerPublicationSupport.ledger_site)
 
+    measure_app = typer.Typer(name="measure", invoke_without_command=True)
+
+    app.add_typer(measure_app, name="measure")
+
+    measure_app.command("show")(MeasureSupport.measure_show)
+
+    measure_app.command("ingest")(MeasureSupport.measure_ingest)
+
     app.add_typer(QueueSupport.queue_app, name="queue")
 
     app.add_typer(SurfaceSupport.surface_app, name="surface")
@@ -248,6 +266,10 @@ class Main(MainInterface):
     app.add_typer(BudgetSupport.budget_app, name="budget")
 
     app.command("abandon")(Abandon.abandon)
+
+    app.add_typer(HarnessRunCommand.test_app, name="test")
+
+    app.add_typer(HarnessExecuteCommand.harness_app, name="test-harness", hidden=True)
 
     app.add_typer(HarnessRunCommand.test_app, name="test")
 
@@ -991,6 +1013,18 @@ kept under this name for the same reason as `_database_security_section`."""
         return DeployConfig.from_mapping({"deploy": stored})
 
     @staticmethod
+    def _ollama_transport(resources: AppResources) -> OllamaTransportInterface:
+        """The local model's transport, measured (8.g) when there is a port to record to."""
+        if resources.measurements is None:
+            return UrllibOllamaTransport()
+        return MeasuringOllamaTransport(
+            UrllibOllamaTransport(),
+            measurements=resources.measurements,
+            clock=resources.clock,
+            instance=platform.node(),
+        )
+
+    @staticmethod
     def _resolve_provider(explicit: str | None) -> str:
         """The provider to run: the operator's explicit choice, else `claudeloop`.
 
@@ -1019,6 +1053,7 @@ kept under this name for the same reason as `_database_security_section`."""
         ollama_model: str | None,
         chat: OllamaChatClientInterface | None = None,
         turns: ModelTurnRecorderInterface | None = None,
+        transport: OllamaTransportInterface | None = None,
     ) -> VisualInventoryProducerInterface:
         """VISUAL_DESIGN's inventory producer for a resolved provider name.
 
@@ -1032,7 +1067,9 @@ kept under this name for the same reason as `_database_security_section`."""
         if provider not in Main._PROVIDERS:
             raise UnknownProvider(Main._UNKNOWN_PROVIDER)
         if chat is None:
-            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model, turns=turns)
+            chat = OllamaChatClient.from_environment(
+                os.environ, model=ollama_model, turns=turns, transport=transport
+            )
         return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
 
     @staticmethod
@@ -1058,6 +1095,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     provider=Main._visual_provider(
                         Main._resolve_provider(provider_opt),
                         ollama_model=ollama_model,
+                        transport=Main._ollama_transport(resources),
                         turns=Main._sovereign_turns(
                             ledger=resources.ledger,
                             projects=resources.projects,
@@ -1106,6 +1144,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     chat=OllamaChatClient.from_environment(
                         os.environ,
                         model=ollama_model,
+                        transport=Main._ollama_transport(resources),
                         turns=Main._sovereign_turns(
                             ledger=resources.ledger,
                             projects=resources.projects,
@@ -3231,6 +3270,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                         chat = OllamaChatClient.from_environment(
                             os.environ,
                             model=ollama_model,
+                            transport=Main._ollama_transport(resources),
                             turns=Main._sovereign_turns(
                                 ledger=resources.ledger,
                                 projects=resources.projects,
@@ -3338,6 +3378,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                                 provider,
                                 ollama_model=ollama_model,
                                 chat=chat,
+                                transport=Main._ollama_transport(resources),
                                 turns=Main._sovereign_turns(
                                     ledger=resources.ledger,
                                     projects=resources.projects,

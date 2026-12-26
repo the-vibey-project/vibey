@@ -4,7 +4,9 @@ from uuid import UUID
 
 import asyncpg
 import pytest
+from sqlalchemy.exc import IntegrityError
 
+from tests.fakes.orm import FakeOrm, FakeResult
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.domain.engine.models.backoff_probe import BackoffProbe
@@ -125,7 +127,7 @@ async def test_credits_exhausted_with_a_resets_at_violates_the_db_check_constrai
     itself refuses to represent one."""
     repo = PostgresEngineHealthRepository(migrated_pool)
 
-    with pytest.raises(asyncpg.exceptions.CheckViolationError):
+    with pytest.raises(IntegrityError) as caught:
         await repo.upsert(
             _record(
                 project_id,
@@ -134,6 +136,10 @@ async def test_credits_exhausted_with_a_resets_at_violates_the_db_check_constrai
                 resets_at=NOW + timedelta(minutes=5),
             )
         )
+
+    assert getattr(caught.value.orig, "sqlstate", None) == "23514"
+    assert "credits_never_have_a_deadline" in str(caught.value)
+    assert await repo.list_for_project(project_id) == ()
 
 
 async def test_credits_exhausted_without_a_resets_at_is_allowed(
@@ -177,22 +183,9 @@ async def test_probe_scheduling_round_trip_for_window_exhausted(
     assert written.resets_at == resets_at
 
 
-async def test_upsert_raises_lookup_error_when_fetchrow_returns_none() -> None:
-    class _NullConn:
-        async def fetchrow(self, *a: object, **kw: object) -> None:
-            return None
+async def test_upsert_raises_lookup_error_when_no_row_comes_back() -> None:
+    repo = PostgresEngineHealthRepository(FakeOrm(FakeResult()))
 
-    class _NullPool:
-        def acquire(self) -> "_NullPool":
-            return self
-
-        async def __aenter__(self) -> _NullConn:
-            return _NullConn()
-
-        async def __aexit__(self, *a: object) -> None:
-            pass
-
-    repo = PostgresEngineHealthRepository(_NullPool())  # type: ignore[arg-type]
     with pytest.raises(LookupError, match="upsert"):
         await repo.upsert(_record(UUID(int=0)))
 
