@@ -12,6 +12,7 @@ from vibey.application.engine.contracts.human_gate_request import HumanGateReque
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.defer import Defer
+from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.models.queue import Queue
@@ -174,6 +175,9 @@ class WorkerLoop(WorkerLoopInterface):
                         capacity=True,
                         capacity_state=exc.capacity_state,
                     )
+                except EngineQueueSaturated as exc:
+                    # Busy is not a capacity signal (ADR-0046 §5): no circuit, no attempt.
+                    outcome = Defer(exc.retry_at, exc.detail, capacity=False)
                 except ClassifiedFailure as exc:
                     # A failure that knows its cause is recorded as that cause: an
                     # exhausted model output budget is CAPACITY and a malformed model

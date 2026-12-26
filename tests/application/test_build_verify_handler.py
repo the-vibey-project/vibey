@@ -1099,3 +1099,38 @@ async def test_the_review_session_asks_for_the_isolation_the_project_configured(
     jobs.seed_leased(job)
     await handle_leased(handler, job)
     assert Recording.seen == [IsolationLevel.CONTAINER]
+
+
+async def test_the_review_run_carries_its_job_identity(tmp_path: Path) -> None:
+    specs = []
+
+    class _SpecCapturingReviewer(ScriptedEngine):
+        async def start(self, spec):  # type: ignore[no-untyped-def]
+            specs.append(spec)
+            return await super().start(spec)
+
+    reviewer = _SpecCapturingReviewer(
+        descriptor=ClaudeloopLocalDescriptors.CLAUDELOOP, base_dir=tmp_path / "engine"
+    )
+    jobs = FakeJobRepository()
+    handler = BuildVerifyHandler(
+        worktrees=InMemoryWorktrees(tmp_path),
+        gates=ScriptedGateRunner(),
+        reviewer=reviewer,
+        ledger=LedgerViews.build(InMemoryLedgerRepository(None)),
+        jobs=jobs,
+        clock=FixedClock(),
+    )
+    job = replace(
+        make_job(uuid4()),
+        kind="build.verify",
+        work_item_id="item-1",
+        attempts=2,
+        payload={"verification": {"commands": [], "criteria_checked": ["ac-1"]}},
+        requirement={"implementer_engine_id": "qwenloop"},
+    )
+    jobs.seed_leased(job)
+
+    await handle_leased(handler, job)
+
+    assert [(spec.supersede_key, spec.attempt) for spec in specs] == [(str(job.id), 2)]

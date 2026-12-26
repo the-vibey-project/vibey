@@ -246,6 +246,8 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 ),
                 effort=Effort.LOW,
                 isolation=self._isolation,
+                supersede_key=str(job.id),
+                attempt=job.attempts,
             )
         )
         run_outcome = await RunOutcome.run_and_record(
