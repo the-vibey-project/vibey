@@ -92,12 +92,18 @@ class Bootstrap(BootstrapInterface):
         return Bootstrap._ACTIVE_DRAIN
 
     @staticmethod
+    def clear_drain() -> None:
+        """Forget the process-wide drain; the next `register_drain()` makes a new one."""
+        Bootstrap._ACTIVE_DRAIN = None
+
+    @staticmethod
     def _select_gateway(
         transport: str,
         *,
         cwd: Path,
         config: RunnerConfig,
         event_sink: RunEventSinkInterface | None = None,
+        probe_transport: Callable[..., Any] | None = None,
     ) -> AgentGatewayInterface:
         opts = ExecOpts(
             prompt="",
@@ -114,7 +120,8 @@ class Bootstrap(BootstrapInterface):
                 return CodexExecGateway(cwd=cwd, opts=opts, event_sink=event_sink)
 
             async def _probe() -> tuple[AgentGatewayInterface | None, str | None]:
-                return await CodexloopGateway.probe_app_server_transport(cwd=cwd)
+                probe = probe_transport or CodexloopGateway.probe_app_server_transport
+                return await probe(cwd=cwd)
 
             gateway, reason = anyio.run(_probe)
             if gateway is not None:
@@ -143,6 +150,7 @@ class Bootstrap(BootstrapInterface):
         flags: Mapping[str, object] | None = None,
         ensure_run: bool = True,
         run_id: str | None = None,
+        probe_transport: Callable[..., Any] | None = None,
     ) -> RunnerContext:
         """Wire ports for one CLI invocation. ``cli/`` must not import infrastructure."""
         cwd = Path.cwd() if cwd is None else cwd
@@ -202,7 +210,11 @@ class Bootstrap(BootstrapInterface):
             )
         else:
             gateway = Bootstrap._select_gateway(
-                transport, cwd=cwd, config=config, event_sink=event_sink
+                transport,
+                cwd=cwd,
+                config=config,
+                event_sink=event_sink,
+                probe_transport=probe_transport,
             )
             probe = CompositeCapacityProbe(
                 ExecCapacityProbe(cwd=cwd),
@@ -339,9 +351,13 @@ class Bootstrap(BootstrapInterface):
         return Doctor.run_doctor(env, cwd=root)
 
     @staticmethod
-    def read_capacity_windows(*, cwd: Path | None = None) -> PlanWindows | None:
+    def read_capacity_windows(
+        *,
+        cwd: Path | None = None,
+        read_rollout: Callable[[], PlanWindows | None] | None = None,
+    ) -> PlanWindows | None:
         del cwd
-        return Rollout.read_rollout_rate_limits()
+        return (read_rollout or Rollout.read_rollout_rate_limits)()
 
     @staticmethod
     def read_run_state(run_id: str | None = None, *, cwd: Path | None = None) -> dict[str, object]:
@@ -351,8 +367,13 @@ class Bootstrap(BootstrapInterface):
         return StateBusSupport.read_state(Path(str(record["root"])) / "state.json")
 
     @staticmethod
-    def run_is_live(run_id: str | None = None, *, cwd: Path | None = None) -> bool:
-        record = Bootstrap.read_run_record(run_id, cwd=cwd)
+    def run_is_live(
+        run_id: str | None = None,
+        *,
+        cwd: Path | None = None,
+        read_record: Callable[..., dict[str, Any] | None] | None = None,
+    ) -> bool:
+        record = (read_record or Bootstrap.read_run_record)(run_id, cwd=cwd)
         if record is None:
             return False
         meta = record.get("meta")
@@ -402,13 +423,18 @@ class Bootstrap(BootstrapInterface):
         run_id: str | None = None,
         cwd: Path | None = None,
         backup: bool = True,
+        run_is_live: Callable[..., bool] | None = None,
+        store_factory: Callable[..., Any] = GitSavePointStore,
     ) -> UnwindResult:
         root = Path.cwd() if cwd is None else cwd
         directory = Bootstrap._run_directory(run_id, cwd=root)
-        if Bootstrap.run_is_live(directory.run_id, cwd=root):
+        if (run_is_live or Bootstrap.run_is_live)(directory.run_id, cwd=root):
             raise ConfigurationError("unwind refuses while a run is live")
-        store = GitSavePointStore(cwd=root, index_path=directory.savepoints_path)
-        return store.unwind(run_id=directory.run_id, to=to, backup=backup, live=False)
+        store = store_factory(cwd=root, index_path=directory.savepoints_path)
+        unwound: UnwindResult = store.unwind(
+            run_id=directory.run_id, to=to, backup=backup, live=False
+        )
+        return unwound
 
     @staticmethod
     def take_snapshot(
@@ -440,9 +466,11 @@ class Bootstrap(BootstrapInterface):
         return BinderSupport.build_api_typer_app()
 
     @staticmethod
-    def run_stream_ui_for_events(path: Path) -> None:
+    def run_stream_ui_for_events(
+        path: Path, *, run_ui: Callable[[Path], None] | None = None
+    ) -> None:
         """Launch the optional Textual stream UI against an events JSONL file."""
-        StreamUiApp.run_stream_ui(path)
+        (run_ui or StreamUiApp.run_stream_ui)(path)
 
     @staticmethod
     def events_path_for_run(run_id: str | None = None, *, cwd: Path | None = None) -> Path:

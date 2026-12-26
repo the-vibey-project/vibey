@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class CapacityInterface(Protocol):
     @staticmethod
-    def capacity() -> None:
+    def capacity(ctx: Any) -> None:
         """Show ChatGPT plan windows when known; say so honestly when not."""
         ...

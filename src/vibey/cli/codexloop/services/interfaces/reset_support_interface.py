@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class ResetSupportInterface(Protocol):
     @staticmethod
-    def reset(run_id: str | None = ..., label: str = ...) -> None:
+    def reset(ctx: Any, run_id: str | None = ..., label: str = ...) -> None:
         """Record a savepoint (commit if dirty, else ref-tag only)."""
         ...

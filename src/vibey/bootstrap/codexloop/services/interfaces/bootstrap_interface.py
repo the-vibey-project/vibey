@@ -30,6 +30,11 @@ class BootstrapInterface(Protocol):
         ...
 
     @staticmethod
+    def clear_drain() -> None:
+        """Forget the process-wide drain."""
+        ...
+
+    @staticmethod
     def build_runner(
         config: Any = ...,
         *,
@@ -38,6 +43,7 @@ class BootstrapInterface(Protocol):
         flags: Mapping[str, object] | None = ...,
         ensure_run: bool = ...,
         run_id: str | None = ...,
+        probe_transport: Any = ...,
     ) -> RunnerContext:
         """Wire ports for one CLI invocation. ``cli/`` must not import infrastructure."""
         ...
@@ -62,7 +68,9 @@ class BootstrapInterface(Protocol):
     def run_doctor_checks(*, cwd: Path | None = ...) -> DoctorReport: ...
 
     @staticmethod
-    def read_capacity_windows(*, cwd: Path | None = ...) -> PlanWindows | None: ...
+    def read_capacity_windows(
+        *, cwd: Path | None = ..., read_rollout: Any = ...
+    ) -> PlanWindows | None: ...
 
     @staticmethod
     def read_run_state(
@@ -70,7 +78,9 @@ class BootstrapInterface(Protocol):
     ) -> dict[str, object]: ...
 
     @staticmethod
-    def run_is_live(run_id: str | None = ..., *, cwd: Path | None = ...) -> bool: ...
+    def run_is_live(
+        run_id: str | None = ..., *, cwd: Path | None = ..., read_record: Any = ...
+    ) -> bool: ...
 
     @staticmethod
     def list_savepoints(
@@ -89,7 +99,13 @@ class BootstrapInterface(Protocol):
 
     @staticmethod
     def unwind_savepoint(
-        to: str, *, run_id: str | None = ..., cwd: Path | None = ..., backup: bool = ...
+        to: str,
+        *,
+        run_id: str | None = ...,
+        cwd: Path | None = ...,
+        backup: bool = ...,
+        run_is_live: Any = ...,
+        store_factory: Any = ...,
     ) -> UnwindResult: ...
 
     @staticmethod
@@ -108,7 +124,7 @@ class BootstrapInterface(Protocol):
         ...
 
     @staticmethod
-    def run_stream_ui_for_events(path: Path) -> None:
+    def run_stream_ui_for_events(path: Path, *, run_ui: Any = ...) -> None:
         """Launch the optional Textual stream UI against an events JSONL file."""
         ...
 

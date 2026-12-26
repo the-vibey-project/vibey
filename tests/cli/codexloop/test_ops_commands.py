@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 from vibey.application.codexloop.models.doctor_check import DoctorCheck
 from vibey.application.codexloop.models.doctor_report import DoctorReport
 from vibey.cli.codexloop.controllers.app_support import AppSupport
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.domain.codexloop.models.plan_windows import PlanWindows
 from vibey.domain.codexloop.models.rate_limit_window import RateLimitWindow
 from vibey.domain.codexloop.models.save_point_ref import SavePointRef
@@ -39,8 +40,9 @@ OPS = (
 )
 
 
-def _invoke(*args: str) -> object:
-    return _RUNNER.invoke(AppSupport.app, list(args))
+def _invoke(*args: str, **seams: object) -> object:
+    obj = CodexloopComposition(**seams) if seams else None  # type: ignore[arg-type]
+    return _RUNNER.invoke(AppSupport.app, list(args), obj=obj)
 
 
 def _seed_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> RunDirectory:
@@ -83,10 +85,10 @@ def test_prompt_now_writes_inbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_capacity_says_unavailable_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows", lambda: None
-    )
-    result = _invoke("capacity")
+    def read_capacity_windows_seam() -> object:
+        return None
+
+    result = _invoke("capacity", read_capacity_windows=read_capacity_windows_seam)
     assert result.exit_code == 0
     assert "unavailable" in result.output.lower()
 
@@ -98,11 +100,11 @@ def test_capacity_prints_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         plan_type="plus",
         limit_reached=None,
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows",
-        lambda: windows,
-    )
-    result = _invoke("capacity")
+
+    def read_capacity_windows_seam() -> object:
+        return windows
+
+    result = _invoke("capacity", read_capacity_windows=read_capacity_windows_seam)
     assert result.exit_code == 0
     assert "plus" in result.output
     assert "primary:" in result.output
@@ -118,11 +120,11 @@ def test_doctor_prints_auth_and_strategies(monkeypatch: pytest.MonkeyPatch) -> N
         auth_mode="api_key",
         probe_strategies={"exec": True, "app-server": False, "rollout": True},
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_doctor_checks",
-        lambda cwd=None: report,
-    )
-    result = _invoke("doctor")
+
+    def run_doctor_checks_seam(cwd=None) -> object:
+        return report
+
+    result = _invoke("doctor", run_doctor_checks=run_doctor_checks_seam)
     assert result.exit_code == 0
     assert "auth_mode: api_key" in result.output
     assert "exec=live" in result.output
@@ -135,11 +137,11 @@ def test_doctor_exits_1_on_failed_check(monkeypatch: pytest.MonkeyPatch) -> None
         auth_mode="none",
         probe_strategies={"exec": True},
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_doctor_checks",
-        lambda cwd=None: report,
-    )
-    result = _invoke("doctor")
+
+    def run_doctor_checks_seam(cwd=None) -> object:
+        return report
+
+    result = _invoke("doctor", run_doctor_checks=run_doctor_checks_seam)
     assert result.exit_code == 1
 
 
@@ -161,11 +163,11 @@ def test_watch_prints_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_watch_exits_when_no_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
-        lambda run_id=None: {},
-    )
-    result = _invoke("watch")
+
+    def read_run_state_seam(run_id=None) -> object:
+        return {}
+
+    result = _invoke("watch", read_run_state=read_run_state_seam)
     assert result.exit_code == 1
     assert "no run state" in result.output
 
@@ -173,11 +175,11 @@ def test_watch_exits_when_no_state(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 def test_watch_replay_opens_stream_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _seed_run(tmp_path, monkeypatch)
     seen: list[object] = []
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_stream_ui_for_events",
-        lambda path: seen.append(path),
-    )
-    result = _invoke("watch", "--replay")
+
+    def run_stream_ui_for_events_seam(path) -> object:
+        return seen.append(path)
+
+    result = _invoke("watch", "--replay", run_stream_ui_for_events=run_stream_ui_for_events_seam)
     assert result.exit_code == 0
     assert len(seen) == 1
 
@@ -195,16 +197,24 @@ def test_watch_follow_prints_updates_then_exits(
     )
     live = iter([True, True, False])
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
-        lambda run_id=None: next(states),
+    def read_run_state_seam(run_id=None) -> object:
+        return next(states)
+
+    def run_is_live_seam(run_id=None) -> object:
+        return next(live)
+
+    def sleep_seam(_s) -> object:
+        return None
+
+    result = _invoke(
+        "watch",
+        "--follow",
+        "--interval",
+        "0.1",
+        run_is_live=run_is_live_seam,
+        read_run_state=read_run_state_seam,
+        sleep=sleep_seam,
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live",
-        lambda run_id=None: next(live),
-    )
-    monkeypatch.setattr("vibey.cli.codexloop.services.watch_support.time.sleep", lambda _s: None)
-    result = _invoke("watch", "--follow", "--interval", "0.1")
     assert result.exit_code == 0
     assert result.output.count("running") >= 1
     assert "done" in result.output
@@ -212,16 +222,23 @@ def test_watch_follow_prints_updates_then_exits(
 
 def test_watch_follow_exits_when_no_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_state",
-        lambda run_id=None: {},
+
+    def read_run_state_seam(run_id=None) -> object:
+        return {}
+
+    def run_is_live_seam(run_id=None) -> object:
+        return False
+
+    def sleep_seam(_s) -> object:
+        return None
+
+    result = _invoke(
+        "watch",
+        "--follow",
+        run_is_live=run_is_live_seam,
+        read_run_state=read_run_state_seam,
+        sleep=sleep_seam,
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live",
-        lambda run_id=None: False,
-    )
-    monkeypatch.setattr("vibey.cli.codexloop.services.watch_support.time.sleep", lambda _s: None)
-    result = _invoke("watch", "--follow")
     assert result.exit_code == 1
     assert "no run state" in result.output
 
@@ -245,11 +262,11 @@ def test_prompt_requires_exactly_one_timing() -> None:
 
 def test_savepoints_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _seed_run(tmp_path, monkeypatch)
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
-        lambda run_id=None: [],
-    )
-    result = _invoke("savepoints")
+
+    def list_savepoints_seam(run_id=None) -> object:
+        return []
+
+    result = _invoke("savepoints", list_savepoints=list_savepoints_seam)
     assert result.exit_code == 0
     assert "no savepoints" in result.output
 
@@ -265,11 +282,11 @@ def test_savepoints_lists_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         plan_item=None,
         committed=False,
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
-        lambda run_id=None: [point],
-    )
-    result = _invoke("savepoints")
+
+    def list_savepoints_seam(run_id=None) -> object:
+        return [point]
+
+    result = _invoke("savepoints", list_savepoints=list_savepoints_seam)
     assert result.exit_code == 0
     assert "deadbeef" in result.output
     assert "ref-only" in result.output or "turn" in result.output
@@ -286,11 +303,11 @@ def test_unwind_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         plan_item=None,
         committed=True,
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
-        lambda *a, **k: UnwindResult(to=point, backup_ref="refs/backup", restored_sha="abc123"),
-    )
-    result = _invoke("unwind", "1")
+
+    def unwind_savepoint_seam(*a, **k) -> object:
+        return UnwindResult(to=point, backup_ref="refs/backup", restored_sha="abc123")
+
+    result = _invoke("unwind", "1", unwind_savepoint=unwind_savepoint_seam)
     assert result.exit_code == 0
     assert "restored" in result.output
 
@@ -305,55 +322,56 @@ def test_reset_and_snapshot_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         ref = "refs/codexloop/x/1"
         committed = True
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
-        lambda **kwargs: _Point(),
-    )
-    result = _invoke("reset")
+    def create_savepoint_seam(**kwargs) -> object:
+        return _Point()
+
+    result = _invoke("reset", create_savepoint=create_savepoint_seam)
     assert result.exit_code == 0
     assert "savepoint 1" in result.output
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
-        lambda **kwargs: Path("/tmp/snap"),
+    def take_snapshot_seam(**kwargs) -> object:
+        return Path("/tmp/snap")
+
+    result = _invoke(
+        "snapshot",
+        "named",
+        take_snapshot=take_snapshot_seam,
+        create_savepoint=create_savepoint_seam,
     )
-    result = _invoke("snapshot", "named")
     assert result.exit_code == 0
     assert "snapshot" in result.output
 
 
-def test_ops_configuration_errors_exit_2(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ops_configuration_errors_exit_2() -> None:
     from vibey.domain.codexloop.models.configuration_error import ConfigurationError
 
     def boom(*_a: object, **_k: object) -> object:
         raise ConfigurationError("no run")
 
-    for target in (
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.enqueue_run_control",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.list_savepoints",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
+    seams = dict.fromkeys(
+        (
+            "enqueue_run_control",
+            "list_savepoints",
+            "unwind_savepoint",
+            "create_savepoint",
+            "take_snapshot",
+        ),
+        boom,
+    )
+    for args in (
+        ("stop",),
+        ("prompt", "hi", "--now"),
+        ("model", "gpt-5"),
+        ("effort", "high"),
+        ("approval", "never"),
+        ("sandbox", "workspace-write"),
+        ("cwd", "/tmp"),
+        ("savepoints",),
+        ("unwind", "1"),
+        ("reset",),
+        ("snapshot", "x"),
     ):
-        monkeypatch.setattr(target, boom)
-
-    assert _invoke("stop").exit_code == 2
-    assert _invoke("prompt", "hi", "--now").exit_code == 2
-    assert _invoke("model", "gpt-5").exit_code == 2
-    assert _invoke("effort", "high").exit_code == 2
-    assert _invoke("approval", "never").exit_code == 2
-    assert _invoke("sandbox", "workspace-write").exit_code == 2
-    assert _invoke("cwd", "/tmp").exit_code == 2
-    assert _invoke("savepoints").exit_code == 2
-    assert _invoke("unwind", "1").exit_code == 2
-    assert _invoke("reset").exit_code == 2
-    assert _invoke("snapshot", "x").exit_code == 2
+        assert _invoke(*args, **seams).exit_code == 2, args
 
 
 def test_effort_rejects_invalid_value() -> None:
@@ -368,11 +386,11 @@ def test_capacity_prints_both_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         plan_type=None,
         limit_reached="primary",
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_capacity_windows",
-        lambda: windows,
-    )
-    result = _invoke("capacity")
+
+    def read_capacity_windows_seam() -> object:
+        return windows
+
+    result = _invoke("capacity", read_capacity_windows=read_capacity_windows_seam)
     assert result.exit_code == 0
     assert "primary: unavailable" in result.output
     assert "secondary: used=20.0%" in result.output
@@ -380,11 +398,10 @@ def test_capacity_prints_both_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_reset_none_exits_1(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
-        lambda **kwargs: None,
-    )
-    result = _invoke("reset")
+    def create_savepoint_seam(**kwargs) -> object:
+        return None
+
+    result = _invoke("reset", create_savepoint=create_savepoint_seam)
     assert result.exit_code == 1
     assert "not a git repository" in result.output
 
@@ -397,31 +414,33 @@ def test_reset_ref_only(monkeypatch: pytest.MonkeyPatch) -> None:
         ref = "refs/codexloop/x/2"
         committed = False
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.create_savepoint",
-        lambda **kwargs: _Point(),
-    )
-    result = _invoke("reset")
+    def create_savepoint_seam(**kwargs) -> object:
+        return _Point()
+
+    result = _invoke("reset", create_savepoint=create_savepoint_seam)
     assert result.exit_code == 0
     assert "ref-only" in result.output
 
 
 def test_snapshot_restore_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[str] = []
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.restore_run_snapshot",
-        lambda name, run_id=None: seen.append(name),
+
+    def restore_run_snapshot_seam(name, run_id=None) -> object:
+        return seen.append(name)
+
+    result = _invoke(
+        "snapshot", "--restore", "snap-a", restore_run_snapshot=restore_run_snapshot_seam
     )
-    result = _invoke("snapshot", "--restore", "snap-a")
     assert result.exit_code == 0
     assert seen == ["snap-a"]
     assert "restored snapshot snap-a" in result.output
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.take_snapshot",
-        lambda **kwargs: (_ for _ in ()).throw(FileNotFoundError("missing")),
+    def take_snapshot_seam(**kwargs) -> object:
+        return (_ for _ in ()).throw(FileNotFoundError("missing"))
+
+    result = _invoke(
+        "snapshot", take_snapshot=take_snapshot_seam, restore_run_snapshot=restore_run_snapshot_seam
     )
-    result = _invoke("snapshot")
     assert result.exit_code == 2
 
 
@@ -433,10 +452,10 @@ def test_unwind_without_backup_ref(monkeypatch: pytest.MonkeyPatch) -> None:
         ref="refs/codexloop/r/1",
         at=datetime(2026, 1, 1, tzinfo=UTC),
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.unwind_savepoint",
-        lambda *a, **k: UnwindResult(to=point, backup_ref=None, restored_sha="abc123"),
-    )
-    result = _invoke("unwind", "1", "--no-backup")
+
+    def unwind_savepoint_seam(*a, **k) -> object:
+        return UnwindResult(to=point, backup_ref=None, restored_sha="abc123")
+
+    result = _invoke("unwind", "1", "--no-backup", unwind_savepoint=unwind_savepoint_seam)
     assert result.exit_code == 0
     assert "backup" not in result.output

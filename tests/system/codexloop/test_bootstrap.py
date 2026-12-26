@@ -25,10 +25,8 @@ def _seed_run(tmp_path: Path) -> RunDirectory:
     return RunDirectory.create(RunDirectory.runs_root_for(tmp_path))
 
 
-def test_register_drain_creates_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap._ACTIVE_DRAIN", None
-    )
+def test_register_drain_creates_when_missing() -> None:
+    Bootstrap.clear_drain()
     drain = Bootstrap.register_drain()
     assert isinstance(drain, DrainControl)
     assert Bootstrap.register_drain() is drain
@@ -76,51 +74,44 @@ def test_json_thread_catalog_tolerates_bad_payloads(tmp_path: Path) -> None:
     assert ctx.catalog.get("new") is not None
 
 
-def test_select_gateway_returns_app_server_when_probe_succeeds(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_select_gateway_returns_app_server_when_probe_succeeds(tmp_path: Path) -> None:
     fake = object()
 
     async def ok(*, cwd: Path) -> tuple[object, None]:
         del cwd
         return fake, None
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.codexloop_gateway.CodexloopGateway.probe_app_server_transport",
-        ok,
+    ctx = Bootstrap.build_runner(
+        RunnerConfig(), transport="app-server", cwd=tmp_path, probe_transport=ok
     )
-    ctx = Bootstrap.build_runner(RunnerConfig(), transport="app-server", cwd=tmp_path)
     assert ctx.gateway is fake
 
 
 def test_select_gateway_prints_reason_on_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def fail(*, cwd: Path) -> tuple[None, str]:
         del cwd
         return None, "appserver unavailable"
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.codexloop_gateway.CodexloopGateway.probe_app_server_transport",
-        fail,
+    Bootstrap.build_runner(
+        RunnerConfig(), transport="app-server", cwd=tmp_path, probe_transport=fail
     )
-    Bootstrap.build_runner(RunnerConfig(), transport="app-server", cwd=tmp_path)
     assert "appserver unavailable" in capsys.readouterr().err
 
 
 def test_network_access_forces_exec_without_app_server_probe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def should_not_run(*, cwd: Path) -> tuple[object, None]:
         del cwd
         raise AssertionError("app-server probe must not run with network access")
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.codexloop_gateway.CodexloopGateway.probe_app_server_transport",
-        should_not_run,
-    )
     ctx = Bootstrap.build_runner(
-        RunnerConfig(network_access=True), transport="app-server", cwd=tmp_path
+        RunnerConfig(network_access=True),
+        transport="app-server",
+        cwd=tmp_path,
+        probe_transport=should_not_run,
     )
     assert ctx.gateway.__class__.__name__ == "CodexExecGateway"
     assert "network access requires exec transport" in capsys.readouterr().err
@@ -203,15 +194,11 @@ def test_list_and_read_run_helpers(tmp_path: Path) -> None:
     assert Bootstrap.run_is_live("run_dead", cwd=tmp_path) is False
 
 
-def test_latest_run_key_oserror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_latest_run_key_oserror(tmp_path: Path) -> None:
     from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
 
     record = {"root": str(tmp_path / "missing"), "meta": {}}
 
-    def boom(self: Path) -> object:
-        raise OSError("gone")
-
-    monkeypatch.setattr(Path, "stat", boom)
     assert Bootstrap._latest_run_key(record) == datetime.min.replace(tzinfo=UTC)
 
 
@@ -244,35 +231,24 @@ def test_enqueue_and_savepoint_helpers(tmp_path: Path) -> None:
     assert Bootstrap.events_path_for_run(cwd=tmp_path) == rundir.events_path
 
 
-def test_unwind_refuses_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unwind_refuses_live(tmp_path: Path) -> None:
     _seed_run(tmp_path)
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live", lambda *a, **k: True
-    )
     with pytest.raises(ConfigurationError, match="live"):
-        Bootstrap.unwind_savepoint("1", cwd=tmp_path)
+        Bootstrap.unwind_savepoint("1", cwd=tmp_path, run_is_live=lambda *a, **k: True)
 
 
-def test_doctor_and_capacity_and_ui(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_doctor_and_capacity_and_ui(tmp_path: Path) -> None:
     report = Bootstrap.run_doctor_checks(cwd=tmp_path)
     assert report.auth_mode
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.rollout.Rollout.read_rollout_rate_limits",
-        lambda: None,
-    )
-    assert Bootstrap.read_capacity_windows(cwd=tmp_path) is None
+    assert Bootstrap.read_capacity_windows(cwd=tmp_path, read_rollout=lambda: None) is None
 
     seen: list[Path] = []
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.stream_ui_app.StreamUiApp.run_stream_ui",
-        lambda path: seen.append(path),
-    )
-    Bootstrap.run_stream_ui_for_events(tmp_path / "events.jsonl")
+    Bootstrap.run_stream_ui_for_events(tmp_path / "events.jsonl", run_ui=seen.append)
     assert seen == [tmp_path / "events.jsonl"]
     assert Bootstrap.build_api_typer_app() is not None
 
 
-def test_unwind_success_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unwind_success_path(tmp_path: Path) -> None:
     _seed_run(tmp_path)
 
     class _Store:
@@ -290,21 +266,20 @@ def test_unwind_success_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
             )
             return UnwindResult(to=point, backup_ref=None, restored_sha="abc")
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.run_is_live", lambda *a, **k: False
+    result = Bootstrap.unwind_savepoint(
+        "1",
+        cwd=tmp_path,
+        backup=False,
+        run_is_live=lambda *a, **k: False,
+        store_factory=lambda **k: _Store(),
     )
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.GitSavePointStore",
-        lambda **k: _Store(),
-    )
-    result = Bootstrap.unwind_savepoint("1", cwd=tmp_path, backup=False)
     assert result.restored_sha == "abc"
 
 
-def test_drain_and_register_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_drain_and_register_paths() -> None:
     from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
 
-    monkeypatch.setattr(Bootstrap, "_ACTIVE_DRAIN", None)
+    Bootstrap.clear_drain()
     assert Bootstrap.current_drain() is None
     custom = DrainControl()
     assert Bootstrap.register_drain(custom) is custom
@@ -315,17 +290,15 @@ def test_drain_and_register_paths(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_gateway_fallback_without_reason(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def fail(*, cwd: Path) -> tuple[None, str | None]:
         del cwd
         return None, None
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.codexloop.services.codexloop_gateway.CodexloopGateway.probe_app_server_transport",
-        fail,
+    Bootstrap.build_runner(
+        RunnerConfig(), transport="app-server", cwd=tmp_path, probe_transport=fail
     )
-    Bootstrap.build_runner(RunnerConfig(), transport="app-server", cwd=tmp_path)
     assert capsys.readouterr().err == ""
 
 
@@ -336,7 +309,7 @@ def test_unknown_transport_and_load_config(tmp_path: Path) -> None:
     assert ctx.model == "gpt-test"
 
 
-def test_latest_key_and_meta_branches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_latest_key_and_meta_branches(tmp_path: Path) -> None:
     from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
 
     # started_at present but not a string → fall through to mtime
@@ -357,8 +330,9 @@ def test_latest_key_and_meta_branches(tmp_path: Path, monkeypatch: pytest.Monkey
     assert record["meta"] == {}
     assert record["state"] == {"a": 1}
 
-    monkeypatch.setattr(
-        "vibey.bootstrap.codexloop.services.bootstrap.Bootstrap.read_run_record",
-        lambda *a, **k: {"meta": "bad", "root": str(tmp_path)},
+    assert (
+        Bootstrap.run_is_live(
+            cwd=tmp_path, read_record=lambda *a, **k: {"meta": "bad", "root": str(tmp_path)}
+        )
+        is False
     )
-    assert Bootstrap.run_is_live(cwd=tmp_path) is False

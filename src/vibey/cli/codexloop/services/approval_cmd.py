@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.approval_cmd_interface import ApprovalCmdInterface
 from vibey.domain.codexloop.models.approval_policy import ApprovalPolicy
 from vibey.domain.codexloop.models.configuration_error import ConfigurationError
@@ -15,13 +15,15 @@ class ApprovalCmd(ApprovalCmdInterface):
 
     @staticmethod
     def approval_cmd(
+        ctx: typer.Context,
         policy: str = typer.Argument(..., help="Approval policy."),
         run_id: str | None = typer.Option(None, "--run-id", help="Target run id."),
     ) -> None:
         """Queue an approval-policy change for the next control boundary."""
+        composition = CodexloopComposition.current(ctx)
         try:
             value = ApprovalPolicy(policy)
-            path = Bootstrap.enqueue_run_control(SetApproval(policy=value), run_id=run_id)
+            path = composition.enqueue_run_control(SetApproval(policy=value), run_id=run_id)
         except (ConfigurationError, ValueError) as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(2) from exc

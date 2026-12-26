@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class UnwindSupportInterface(Protocol):
     @staticmethod
-    def unwind(to: str = ..., run_id: str | None = ..., backup: bool = ...) -> None:
+    def unwind(ctx: Any, to: str = ..., run_id: str | None = ..., backup: bool = ...) -> None:
         """Hard-reset to a save point. Refuses while a run is live."""
         ...
