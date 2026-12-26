@@ -97,7 +97,7 @@ under *Start here*).
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
 - **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
-- **Maintain:** `migrate`, `state`…, `sabbath`, `explain`
+- **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
 
 Bare `vibey`, and each bare command group, prints help, with two exceptions:
@@ -204,7 +204,7 @@ Every other command is not guarded: `connect`, `doctor`, `install`, `status`, `w
 `recover`, `operator`, `migrate`, `sabbath`, `explain`, `mcp`, `acp`, `search`, `fetch`,
 `serve`, `inputs add` and `inputs list`, every `deploy` subcommand, `ledger search`, `ledger
 export`, `ledger site` and `ledger show`, every `hub`, `supervisor`, `driver`, `state` and
-`searxng` subcommand, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
+`searxng` subcommand, `test run`, `llm tail`, and the `loops` subcommands (`marketplace`, `plugin`, `mcp`,
 `skills`, `snapshots`). Their own checks exit with the codes their sections give; any other
 error surfaces as a Python traceback and exit 1. For example, with `VIBEY_PG_URL` unset,
 `vibey status`, `vibey watch`, `vibey recover --all`, `vibey ledger show`, `vibey deploy status`
@@ -1307,6 +1307,31 @@ computer holds that one) and the hub serves its own certificate (`[hub] lan = tr
 is https, verified against that certificate in your state folder alone, and never follows a
 redirect. A `--host` the record does not back, a LAN hub without its certificate, or a record
 naming anything off the loopback without `--host` is refused before the token is read (exit 2).
+
+## `vibey test run`
+
+Runs tests through the one test harness (sub-doctrine 8.e): one run per machine at a time, and a
+tree that already has a recorded result is answered from the record. `python -m vibey` is the
+same command line as `vibey`.
+
+```
+vibey test run [--gate INCLUDE=MIN]... [--fresh] [--backend auto|local|rabbitmq]
+               [--wait-seconds N] [--cwd DIR] [--config FILE] [--full-output] -- PYTEST_ARGS...
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `--gate INCLUDE=MIN` | none | A coverage floor for the files matching `INCLUDE`. Repeatable. |
+| `--fresh` | off | Run again even if a result is on record. `VIBEY_HARNESS_FRESH=1` does the same. |
+| `--backend` | configured | Sets `VIBEY_HARNESS_BACKEND`. Only `local` is available in this build. |
+| `--wait-seconds N` | configured | How long to wait for the run (`VIBEY_HARNESS_WAIT_SECONDS`). |
+| `--cwd DIR` | current directory | The directory to test. |
+| `--config FILE` | `./vibey.toml` if present | The configuration to read. |
+| `--full-output` | off | Print the whole log instead of its tail. |
+
+Exit codes: `0` passed; the run's own code (or `1`) failed; `2` a bad gate or a harness that is
+not configured; `3` the run was set aside (dead-lettered); `75` busy or still running, so try
+again.
 
 ## `vibey sabbath`
 
