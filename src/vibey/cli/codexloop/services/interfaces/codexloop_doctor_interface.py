@@ -4,12 +4,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
 class CodexloopDoctorInterface(Protocol):
     @staticmethod
-    def doctor(cwd: Path | None = ...) -> None:
+    def doctor(ctx: Any, cwd: Path | None = ...) -> None:
         """Report auth mode, probe strategies, and other pre-flight gates."""
         ...

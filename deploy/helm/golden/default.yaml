@@ -1,4 +1,17 @@
 ---
+# Source: vibey/templates/operator.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vibey-vibey-operator
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+
+---
 # Source: vibey/templates/worker.yaml
 apiVersion: v1
 kind: ServiceAccount
@@ -9,7 +22,29 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: rabbitmq
+type: Opaque
+stringData:
+  username: vibey
+  password: rabbitmqpassword
+  # What a client dials, and what KEDA's RabbitMQ scaler reads. Qualified names, because
+  # KEDA dials from another namespace (ADR-0025).
+  amqp-url: "amqp://vibey:rabbitmqpassword@vibey-vibey-rabbitmq.vibey.svc.cluster.local:5672/%2F"
+  keda-host: "http://vibey:rabbitmqpassword@vibey-vibey-rabbitmq.vibey.svc.cluster.local:15672/"
 
 ---
 # Source: vibey/templates/docs.yaml
@@ -22,7 +57,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: docs
 type: Opaque
 stringData:
@@ -41,7 +76,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: kannel
 type: Opaque
 stringData:
@@ -59,7 +94,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane
 type: Opaque
 stringData:
@@ -80,7 +115,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 type: Opaque
 stringData:
   # The queue is PostgreSQL and only PostgreSQL (ADR-0002: FOR UPDATE SKIP
@@ -109,31 +144,13 @@ stringData:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-type: Opaque
-stringData:
-  username: vibey
-  password: rabbitmqpassword
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: Secret
-metadata:
   name: vibey-vibey-openbao
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: openbao
 type: Opaque
 stringData:
@@ -150,7 +167,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: nextcloud
 type: Opaque
 stringData:
@@ -168,7 +185,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: postfix
 type: Opaque
 stringData:
@@ -186,7 +203,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: infisical
 type: Opaque
 stringData:
@@ -204,7 +221,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 type: Opaque
 stringData:
@@ -222,7 +239,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: gitea
 type: Opaque
 stringData:
@@ -240,7 +257,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: keycloak
 type: Opaque
 stringData:
@@ -258,12 +275,31 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: synapse
 type: Opaque
 stringData:
   access-token: synapse-admin-access-token
   registration-shared-secret: synapse-registration-shared-secret
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vibey-vibey-rabbitmq-conf
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: rabbitmq
+data:
+  20-vibey-reap.conf: |
+    # How long a consumer may hold an unacknowledged delivery before the broker
+    # closes its channel and requeues everything on it (ADR-0056, condition (a)).
+    consumer_timeout = 1800000
 
 ---
 # Source: vibey/templates/kannel.yaml
@@ -276,7 +312,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: kannel
 data:
   kannel.conf: |
@@ -316,7 +352,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: prometheus
 data:
   prometheus.yml: |
@@ -338,7 +374,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: grafana
 data:
   datasources.yaml: |
@@ -365,7 +401,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 data:
   # Each additional database is owned by a login role of its own, never by the owner
   # (ADR-0055): a surface pod holds its own database's credentials and nothing that
@@ -462,7 +498,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 data:
   # Every connection authenticates with scram-sha-256, local and remote alike --
   # never trust, never md5, never a password in clear (sub-doctrine 10.j, ADR-0061;
@@ -482,32 +518,13 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: vibey-vibey-rabbitmq-conf
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-data:
-  20-vibey-reap.conf: |
-    # How long a consumer may hold an unacknowledged delivery before the broker
-    # closes its channel and requeues everything on it (ADR-0056, condition (a)).
-    consumer_timeout = 1800000
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: vibey-vibey-garage-config
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 data:
   garage.toml: |
@@ -540,7 +557,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: loki
 data:
   local-config.yaml: |
@@ -579,7 +596,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-indexer
 data:
   opensearch.yml: |
@@ -598,7 +615,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-dashboard
 data:
   opensearch_dashboards.yml: |
@@ -606,6 +623,25 @@ data:
     server.port: 5601
     opensearch.hosts: ["http://vibey-vibey-wazuh-indexer:9200"]
     opensearch.ssl.verificationMode: none
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vibey-vibey-rabbitmq-data
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
 
 ---
 # Source: vibey/templates/docs.yaml
@@ -618,7 +654,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack-mariadb
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -637,7 +673,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -656,7 +692,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: prometheus
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -675,7 +711,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: grafana
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -694,27 +730,8 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: redis
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 2Gi
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: vibey-vibey-rabbitmq-data
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -732,7 +749,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: nextcloud
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -751,7 +768,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: postfix
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -770,7 +787,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -789,7 +806,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -808,7 +825,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: gitea
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -827,7 +844,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: registry
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -846,7 +863,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: loki
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -865,7 +882,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: uptime-kuma
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -884,7 +901,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: synapse
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -903,7 +920,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-indexer
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -922,7 +939,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-manager
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -941,12 +958,324 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
     requests:
       storage: 5Gi
+
+---
+# Source: vibey/templates/crd-vibeyproject.yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: vibeyprojects.vibey.dev
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+  annotations:
+    # Keep the CRD when the release goes: custom resources outlive the
+    # operator that reconciles them, and removing the definition takes
+    # every VibeyProject with it. A project mid-BUILD is not something a
+    # `helm uninstall` should be able to erase by accident.
+    "helm.sh/resource-policy": keep
+spec:
+  group: vibey.dev
+  scope: Namespaced
+  names:
+    kind: VibeyProject
+    listKind: VibeyProjectList
+    plural: vibeyprojects
+    singular: vibeyproject
+    shortNames: [vp]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        # status is a subresource so the operator's constant status writes
+        # never collide with a human editing spec.answers.
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Cycle
+          type: integer
+          jsonPath: .status.cycle
+        - name: Ready
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Ready")].status
+        - name: Parked
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Parked")].status
+        - name: Reason
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Parked")].reason
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [repo]
+              properties:
+                repo:
+                  type: string
+                  description: Path or URL of the repository to conduct.
+                maxCycles:
+                  type: integer
+                  minimum: 1
+                  default: 10
+                maxCycleDollars:
+                  type: number
+                  minimum: 0.01
+                  description: >-
+                    Cap engine spend per cycle. Exceeding it parks a
+                    budget_exhausted gate rather than starting more sessions.
+                maxCycleTurns:
+                  type: integer
+                  minimum: 1
+                engines:
+                  type: array
+                  items:
+                    type: string
+                    enum: [claudeloop, codexloop, gptossloop, qwenloop, claudeloop-local]
+                  description: Engine allow-list; empty means all eligible.
+                skillsContext:
+                  type: object
+                  description: Optional deterministic vibey-skills retrieval policy.
+                  properties:
+                    mode:
+                      type: string
+                      enum: ["off", shadow, inject]
+                      default: "off"
+                    budget:
+                      type: integer
+                      minimum: 1000
+                      maximum: 32000
+                      default: 6000
+                    timeout_seconds:
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                    kill_grace_seconds:
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                gates:
+                  type: object
+                  description: >-
+                    How gate commands run, stored as the project record's `gates`
+                    object (vibey.toml's [gates]). A gate command starts from the
+                    system basics plus env_allow, never the worker's environment;
+                    VIBEY_*, PG* and GIT_* can never be declared.
+                  properties:
+                    timeout_seconds:
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                    kill_grace_seconds:
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                    isolate_python_env:
+                      type: boolean
+                    env_allow:
+                      type: array
+                      items:
+                        type: string
+                engineEnvironment:
+                  type: object
+                  description: >-
+                    What an engine session may see of the worker's environment beyond
+                    the system basics and its descriptor's own variables, stored as the
+                    project record's `engine_environment` object (vibey.toml's
+                    [engine_environment]). A trailing `*` names a prefix. VIBEY_*, PG*
+                    and any name containing DSN, DATABASE_URL, PASSWORD or PASSWD can
+                    never be declared.
+                  properties:
+                    allow:
+                      type: array
+                      items:
+                        type: string
+                    engines:
+                      type: object
+                      additionalProperties:
+                        type: array
+                        items:
+                          type: string
+                answers:
+                  type: object
+                  description: >-
+                    Answers to parked gates, keyed by gate id. Applied through
+                    the same application service `vibey answer` calls, so this
+                    is a second entry point and never a second code path.
+                    Keys naming a gate that is already answered are reported
+                    in status.ignoredAnswers rather than failing.
+                  additionalProperties:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                projectId:
+                  type: string
+                phase:
+                  type: string
+                cycle:
+                  type: integer
+                maxCycles:
+                  type: integer
+                openGates:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                ignoredAnswers:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type: {type: string}
+                      status: {type: string}
+                      reason: {type: string}
+                      message: {type: string}
+
+---
+# Source: vibey/templates/operator.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vibey-vibey-operator
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+rules:
+  # kopf's discovery, read-only and needed in either mode: it watches CRDs
+  # to learn when the resources it serves appear, and lists namespaces to
+  # resolve the one it watches.
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [list, watch]
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list, watch]
+
+---
+# Source: vibey/templates/operator.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vibey-vibey-operator
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vibey-vibey-operator
+subjects:
+  - kind: ServiceAccount
+    name: vibey-vibey-operator
+    namespace: vibey
+
+---
+# Source: vibey/templates/operator.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vibey-vibey-operator
+  namespace: vibey
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+rules:
+  - apiGroups: [kopf.dev]
+    resources: [kopfpeerings]
+    verbs: [list, watch, patch, get]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create]
+  - apiGroups: [vibey.dev]
+    resources: [vibeyprojects, vibeyprojects/status, vibeysurfaces, vibeysurfaces/status]
+    verbs: [list, watch, get, patch, update]
+  - apiGroups: [apps]
+    resources: [deployments, deployments/status]
+    verbs: [get, list, watch]
+
+---
+# Source: vibey/templates/operator.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vibey-vibey-operator
+  namespace: vibey
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vibey-vibey-operator
+subjects:
+  - kind: ServiceAccount
+    name: vibey-vibey-operator
+    namespace: vibey
+
+---
+# Source: vibey/templates/broker.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  type: ClusterIP
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: 15672
+      targetPort: 15672
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/component: rabbitmq
 
 ---
 # Source: vibey/templates/docs.yaml
@@ -959,7 +1288,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack-mariadb
 spec:
   type: ClusterIP
@@ -984,7 +1313,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack
 spec:
   type: ClusterIP
@@ -1009,7 +1338,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: kannel
 spec:
   type: ClusterIP
@@ -1038,7 +1367,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: prometheus
 spec:
   type: ClusterIP
@@ -1063,7 +1392,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: grafana
 spec:
   type: ClusterIP
@@ -1088,7 +1417,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-api
 spec:
   type: ClusterIP
@@ -1113,7 +1442,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-web
 spec:
   type: ClusterIP
@@ -1138,7 +1467,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 spec:
   clusterIP: None
   ports:
@@ -1161,7 +1490,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: redis
 spec:
   type: ClusterIP
@@ -1180,42 +1509,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-spec:
-  type: ClusterIP
-  ports:
-    - name: amqp
-      port: 5672
-      targetPort: 5672
-      protocol: TCP
-    - name: management
-      port: 15672
-      targetPort: 15672
-      protocol: TCP
-  selector:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/component: rabbitmq
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: v1
-kind: Service
-metadata:
   name: vibey-vibey-openbao
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: openbao
 spec:
   type: ClusterIP
@@ -1240,7 +1540,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: nextcloud
 spec:
   type: ClusterIP
@@ -1265,7 +1565,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: postfix
 spec:
   type: ClusterIP
@@ -1294,7 +1594,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: infisical
 spec:
   type: ClusterIP
@@ -1319,7 +1619,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 spec:
   type: ClusterIP
@@ -1352,7 +1652,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: gitea
 spec:
   type: ClusterIP
@@ -1381,7 +1681,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: registry
 spec:
   type: ClusterIP
@@ -1406,7 +1706,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: keycloak
 spec:
   type: ClusterIP
@@ -1431,7 +1731,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: loki
 spec:
   type: ClusterIP
@@ -1456,7 +1756,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: uptime-kuma
 spec:
   type: ClusterIP
@@ -1481,7 +1781,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: synapse
 spec:
   type: ClusterIP
@@ -1506,7 +1806,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-indexer
 spec:
   type: ClusterIP
@@ -1531,7 +1831,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-manager
 spec:
   type: ClusterIP
@@ -1564,7 +1864,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-dashboard
 spec:
   type: ClusterIP
@@ -1579,6 +1879,89 @@ spec:
     app.kubernetes.io/component: wazuh-dashboard
 
 ---
+# Source: vibey/templates/broker.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-rabbitmq
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: rabbitmq
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: rabbitmq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: rabbitmq
+      annotations:
+        # A changed consumer_timeout reaches the broker by restarting it.
+        checksum/rabbitmq-conf: 37bf94938358f1fd6031153af84471b3d8340245e0bc61606ecc70ce65381aa8
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: username
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: password
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          readinessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 5672
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            - name: conf
+              mountPath: /etc/rabbitmq/conf.d/20-vibey-reap.conf
+              subPath: 20-vibey-reap.conf
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vibey-vibey-rabbitmq-data
+        - name: conf
+          configMap:
+            name: vibey-vibey-rabbitmq-conf
+
+---
 # Source: vibey/templates/docs.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -1589,7 +1972,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack-mariadb
 spec:
   replicas: 1
@@ -1607,7 +1990,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: bookstack-mariadb
     spec:
       securityContext:
@@ -1670,7 +2053,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bookstack
 spec:
   replicas: 1
@@ -1688,7 +2071,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: bookstack
     spec:
       securityContext:
@@ -1757,7 +2140,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: kannel
 spec:
   replicas: 1
@@ -1773,7 +2156,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: kannel
     spec:
       securityContext:
@@ -1861,7 +2244,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: prometheus
 spec:
   replicas: 1
@@ -1879,7 +2262,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: prometheus
     spec:
       containers:
@@ -1931,7 +2314,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: grafana
 spec:
   replicas: 1
@@ -1949,7 +2332,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: grafana
     spec:
       containers:
@@ -1993,6 +2376,110 @@ spec:
             claimName: vibey-vibey-grafana-data
 
 ---
+# Source: vibey/templates/operator.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-operator
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: operator
+spec:
+  # Exactly one. kopf supports peering for HA, but two operators patching
+  # the same CR is a race with no upside at this scale.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: operator
+    spec:
+      serviceAccountName: vibey-vibey-operator
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: migrate
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args: ["migrate"]
+          env:
+            - name: VIBEY_PG_MIGRATE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: migrate-dsn
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: operator
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - operator
+            - --namespace
+            - "vibey"
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
 # Source: vibey/templates/plane.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -2003,7 +2490,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-api
 spec:
   replicas: 1
@@ -2022,7 +2509,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: plane-api
     spec:
       initContainers:
@@ -2120,7 +2607,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-worker
 spec:
   replicas: 1
@@ -2136,7 +2623,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: plane-worker
     spec:
       containers:
@@ -2182,7 +2669,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-beat
 spec:
   replicas: 1
@@ -2198,7 +2685,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: plane-beat
     spec:
       containers:
@@ -2244,7 +2731,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-web
 spec:
   replicas: 1
@@ -2260,7 +2747,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: plane-web
     spec:
       containers:
@@ -2302,7 +2789,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: redis
 spec:
   replicas: 1
@@ -2320,12 +2807,12 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: redis
     spec:
       containers:
         - name: redis
-          image: redis:8-alpine@sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d
+          image: valkey/valkey:9.1-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc
           ports:
             - containerPort: 6379
           readinessProbe:
@@ -2357,96 +2844,13 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: vibey-vibey-rabbitmq
-  labels:
-    app.kubernetes.io/name: vibey
-    app.kubernetes.io/instance: vibey
-    app.kubernetes.io/version: "0.1.2"
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
-    app.kubernetes.io/component: rabbitmq
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: vibey
-      app.kubernetes.io/instance: vibey
-      app.kubernetes.io/component: rabbitmq
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: vibey
-        app.kubernetes.io/instance: vibey
-        app.kubernetes.io/version: "0.1.2"
-        app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
-        app.kubernetes.io/component: rabbitmq
-      annotations:
-        # A changed consumer_timeout reaches the broker by restarting it.
-        checksum/rabbitmq-conf: 37bf94938358f1fd6031153af84471b3d8340245e0bc61606ecc70ce65381aa8
-    spec:
-      containers:
-        - name: rabbitmq
-          image: rabbitmq:4-management-alpine@sha256:b839b492a91788a1d9406ef3ec0e1d8a8448032c48148a54a9e0c68ed66cde9b
-          env:
-            - name: RABBITMQ_DEFAULT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-rabbitmq
-                  key: username
-            - name: RABBITMQ_DEFAULT_PASS
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-rabbitmq
-                  key: password
-          ports:
-            - containerPort: 5672
-            - containerPort: 15672
-          readinessProbe:
-            tcpSocket:
-              port: 5672
-            initialDelaySeconds: 10
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket:
-              port: 5672
-            initialDelaySeconds: 20
-            periodSeconds: 20
-          resources:
-            limits:
-              memory: 512Mi
-            requests:
-              cpu: 100m
-              memory: 128Mi
-          volumeMounts:
-            - name: data
-              mountPath: /var/lib/rabbitmq
-            - name: conf
-              mountPath: /etc/rabbitmq/conf.d/20-vibey-reap.conf
-              subPath: 20-vibey-reap.conf
-              readOnly: true
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: vibey-vibey-rabbitmq-data
-        - name: conf
-          configMap:
-            name: vibey-vibey-rabbitmq-conf
-
----
-# Source: vibey/templates/surfaces.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
   name: vibey-vibey-openbao
   labels:
     app.kubernetes.io/name: vibey
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: openbao
 spec:
   replicas: 1
@@ -2462,7 +2866,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: openbao
     spec:
       containers:
@@ -2503,7 +2907,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: nextcloud
 spec:
   replicas: 1
@@ -2521,7 +2925,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: nextcloud
     spec:
       securityContext:
@@ -2580,7 +2984,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: postfix
 spec:
   replicas: 1
@@ -2598,7 +3002,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: postfix
     spec:
       securityContext:
@@ -2656,7 +3060,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: infisical
 spec:
   replicas: 1
@@ -2672,7 +3076,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: infisical
     spec:
       containers:
@@ -2733,7 +3137,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: garage
 spec:
   replicas: 1
@@ -2751,7 +3155,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: garage
     spec:
       securityContext:
@@ -2811,7 +3215,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: gitea
 spec:
   replicas: 1
@@ -2829,7 +3233,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: gitea
     spec:
       containers:
@@ -2884,7 +3288,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: registry
 spec:
   replicas: 1
@@ -2902,7 +3306,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: registry
     spec:
       containers:
@@ -2950,7 +3354,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: keycloak
 spec:
   replicas: 1
@@ -2966,7 +3370,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: keycloak
     spec:
       containers:
@@ -3018,7 +3422,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: loki
 spec:
   replicas: 1
@@ -3036,7 +3440,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: loki
     spec:
       containers:
@@ -3087,7 +3491,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: uptime-kuma
 spec:
   replicas: 1
@@ -3105,7 +3509,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: uptime-kuma
     spec:
       containers:
@@ -3148,7 +3552,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: synapse
 spec:
   replicas: 1
@@ -3166,7 +3570,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: synapse
     spec:
       initContainers:
@@ -3239,7 +3643,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-indexer
 spec:
   replicas: 1
@@ -3257,7 +3661,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: wazuh-indexer
     spec:
       containers:
@@ -3311,7 +3715,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-manager
 spec:
   replicas: 1
@@ -3329,7 +3733,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: wazuh-manager
     spec:
       containers:
@@ -3374,7 +3778,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: wazuh-dashboard
 spec:
   replicas: 1
@@ -3390,7 +3794,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: wazuh-dashboard
     spec:
       containers:
@@ -3439,7 +3843,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: worker
 spec:
   replicas: 1
@@ -3455,7 +3859,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: worker
     spec:
       serviceAccountName: vibey-vibey
@@ -3532,6 +3936,21 @@ spec:
                 secretKeyRef:
                   name: vibey-vibey-dsn
                   key: dsn
+            # The queue and the engine invocation, and the broker they and the surfaces use.
+            # Outside the surfaces block: they hold with every surface off.
+            - name: VIBEY_QUEUE_BACKEND
+              value: "postgres"
+            - name: VIBEY_ENGINE_INVOCATION
+              value: "subprocess"
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
             - name: VIBEY_TRACKER_URL
               value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
             - name: VIBEY_TRACKER_TOKEN
@@ -3718,7 +4137,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 spec:
   serviceName: vibey-vibey-postgres
   replicas: 1
@@ -3734,7 +4153,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: postgres
     spec:
       containers:
@@ -3837,7 +4256,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: plane-migrator
 spec:
   backoffLimit: 5
@@ -3848,7 +4267,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: plane-migrator
     spec:
       restartPolicy: OnFailure
@@ -3895,7 +4314,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: docs
 spec:
   surface: docs
@@ -3914,7 +4333,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: sms
 spec:
   surface: sms
@@ -3932,7 +4351,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: monitoring
 spec:
   surface: monitoring
@@ -3951,7 +4370,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: tracker
 spec:
   surface: tracker
@@ -3972,7 +4391,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: cache
 spec:
   surface: cache
@@ -3990,7 +4409,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: bus
 spec:
   surface: bus
@@ -4008,7 +4427,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: secrets
 spec:
   surface: secrets
@@ -4026,7 +4445,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: files
 spec:
   surface: files
@@ -4044,7 +4463,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: email
 spec:
   surface: email
@@ -4062,7 +4481,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: configstore
 spec:
   surface: configstore
@@ -4080,7 +4499,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: blob
 spec:
   surface: blob
@@ -4098,7 +4517,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: forge
 spec:
   surface: forge
@@ -4116,7 +4535,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: registry
 spec:
   surface: registry
@@ -4134,7 +4553,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: identity
 spec:
   surface: identity
@@ -4152,7 +4571,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: logs
 spec:
   surface: logs
@@ -4170,7 +4589,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: status
 spec:
   surface: status
@@ -4188,7 +4607,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: messaging
 spec:
   surface: messaging
@@ -4206,7 +4625,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: siem
 spec:
   surface: siem
