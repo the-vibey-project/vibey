@@ -721,7 +721,7 @@ def test_work_once_unknown_provider(tmp_path: Path) -> None:
     assert res.exit_code != 0
 
 
-def test_work_once_visual_phase_rejects_non_scripted_provider(tmp_path: Path) -> None:
+def test_work_once_visual_phase_rejects_an_unknown_provider(tmp_path: Path) -> None:
     async def seed() -> UUID:
         async with BootstrapSupport.build_app() as resources:
             p = await resources.projects.create("vis-test", tmp_path, max_cycles=1, config={})
@@ -731,8 +731,9 @@ def test_work_once_visual_phase_rejects_non_scripted_provider(tmp_path: Path) ->
             return p.project_id
 
     pid = asyncio.run(seed())
-    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "claudeloop"])
-    assert res.exit_code != 0
+    res = runner.invoke(Main.app, ["work", str(pid), "--provider", "nonexistent"])
+    assert res.exit_code == 3, res.output
+    assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output
 
 
 def test_work_once_claudeloop_provider(tmp_path: Path) -> None:
