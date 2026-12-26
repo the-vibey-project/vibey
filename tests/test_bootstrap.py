@@ -42,10 +42,17 @@ from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
 )
+from vibey.infrastructure.engine.models.surface_dead_letter_entry import SurfaceDeadLetterEntry
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
 from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
+from vibey.infrastructure.engine.repositories.postgres_surface_dead_letter_repository import (
+    PostgresSurfaceDeadLetterRepository,
+)
+from vibey.infrastructure.engine.repositories.postgres_surface_operation_repository import (
+    PostgresSurfaceOperationRepository,
+)
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
@@ -179,6 +186,33 @@ async def test_build_app_hands_out_the_orm_seam() -> None:
         assert isinstance(resources.orm, PostgresOrmInterface)
         async with resources.orm.connect() as conn:
             assert await conn.scalar(select(1)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_offers_the_surface_stores_over_the_orm() -> None:
+    entry = SurfaceDeadLetterEntry(
+        surface="email",
+        operation="send",
+        op_id="op-1",
+        request_id="r-1",
+        dedupe_key="d-1",
+        reason="failed",
+        detail="smtp said no",
+        attempts=1,
+        delivery_count=1,
+        instance="lane-1",
+        dead_lettered_at=datetime(2026, 1, 1, tzinfo=UTC),
+        request={"args": {}},
+        retained=True,
+    )
+    async with BootstrapSupport.build_app() as resources:
+        assert isinstance(resources.surface_operations, PostgresSurfaceOperationRepository)
+        assert isinstance(resources.surface_dead_letters, PostgresSurfaceDeadLetterRepository)
+        assert await resources.surface_dead_letters.record(entry) is True
+
+    async with BootstrapSupport.build_app() as again:
+        assert [row.op_id for row in await again.surface_dead_letters.recent()] == ["op-1"]
 
 
 @pytest.mark.integration

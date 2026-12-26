@@ -44,6 +44,8 @@ class SettingsLoader(SettingsLoaderInterface):
 
     ENV_API_KEY = ConfigSupport.qwenloop().env_api_key
 
+    ENV_SHELL_TIMEOUT = ConfigSupport.qwenloop().env_shell_timeout
+
     def __init__(
         self,
         environ: Mapping[str, str],
@@ -60,7 +62,11 @@ class SettingsLoader(SettingsLoaderInterface):
     @property
     def environment_keys(self) -> Mapping[str, str]:
         """Each environment variable this engine reads, and the setting it fills."""
-        return {self._identity.env_base_url: "base_url", self._identity.env_model: "model"}
+        return {
+            self._identity.env_base_url: "base_url",
+            self._identity.env_model: "model",
+            self._identity.env_shell_timeout: "shell_timeout_seconds",
+        }
 
     @property
     def path(self) -> Path:
