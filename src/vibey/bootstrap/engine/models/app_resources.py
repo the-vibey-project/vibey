@@ -76,6 +76,9 @@ from vibey.application.engine.services.interfaces.ledger_search_interface import
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
@@ -246,6 +249,8 @@ class AppResources:
     # built without a database -- measures nothing.
     measurements: MeasurementPortInterface | None = None
     measure: MeasureConfig = field(default_factory=MeasureConfig)
+    # What `vibey worker` samples every `measure.sample_seconds`; later lanes add sources.
+    measurement_sources: tuple[MeasurementSourceInterface, ...] = ()
     # `[design.research]` as resolved, like `[queue.defect]`: what a research job does when
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.

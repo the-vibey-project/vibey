@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.fakes.gh_transport import ScriptedGhTransport
 from tests.infrastructure.gh.forge_doubles import RecordingForge
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.issue_automation_config import IssueAutomationConfig
@@ -309,27 +308,23 @@ def test_state_is_persisted_against_the_issue_subject(monkeypatch, tmp_path, fak
     assert first["argv"][:5] == ["issue", "comment", "55", "--repo", "o/r"]
 
 
-def test_record_fetches_summarizes_and_persists(monkeypatch):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(issue()), ""))
-    forge = RecordingForge(comment_on_issue=(True, ""))
+def test_record_fetches_summarizes_and_persists():
+    forge = RecordingForge(issue_facts=(issue(), ""), comment_on_issue=(True, ""))
     state = IssueAutomation.record(
-        55, {"summary": "did the thing", "branch": "b", "pull_request": 4}, gh=gh, forge=forge
+        55, {"summary": "did the thing", "branch": "b", "pull_request": 4}, forge=forge
     )
     assert state.pull_request == 4
-    assert gh.calls[0][:3] == ["issue", "view", "55"]
     assert "Proposed solution: #4 on `b`." in forge.calls[-1][2]
 
-    IssueAutomation.record(55, {}, gh=gh, forge=forge)
+    IssueAutomation.record(55, {}, forge=forge)
     assert "Recorded a solution attempt for #55." in forge.calls[-1][2]
 
 
 def test_labels_are_created_idempotently():
-    gh = ScriptedGhTransport()
-    IssueAutomation.ensure_labels(gh=gh)
-    assert len(gh.calls) == len(IssueAutomation.LABEL_DEFINITIONS)
-    assert all(call[:2] == ["label", "create"] for call in gh.calls)
-    assert all(call[-1] == "--force" for call in gh.calls)
+    forge = RecordingForge(create_label=(True, ""))
+    IssueAutomation.ensure_labels(forge=forge)
+    assert [c[1] for c in forge.calls] == list(IssueAutomation.LABEL_DEFINITIONS)
+    assert all(("update_existing", True) in c for c in forge.calls)
 
 
 # -------------------------------------------------------------------------- context
@@ -386,22 +381,40 @@ def test_a_pathological_issue_body_cannot_dominate_the_prompt():
 # ----------------------------------------------------------------------- gh adapters
 
 
-def test_fetch_and_evaluate_read_one_issue(monkeypatch):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(issue()), ""))
-    assert IssueAutomation.fetch_issue(55, gh=gh)["number"] == 55
-    decision = IssueAutomation.evaluate_issue(55, InfrastructureGhConfig.load_config(), gh=gh)
-    assert decision.state in {"solve", "skip", "blocked"}
+def test_fetch_and_evaluate_read_one_issue(tmp_path):
+    forge = RecordingForge(issue_facts=(issue(), ""))
+    assert IssueAutomation.fetch_issue(55, forge=forge)["number"] == 55
+    assert forge.calls[-2:] == [("for_repository", "o/r"), ("issue_facts", 55)]
+    assert IssueAutomation.evaluate_issue(55, cfg(tmp_path), forge=forge).state == "solve"
 
 
-def test_a_recovery_sweep_dispatches_only_eligible_issues(monkeypatch, tmp_path):
-    monkeypatch.setenv("GH_REPO", "o/r")
-    listing = [issue(), issue(number=56, state="CLOSED")]
-    gh = ScriptedGhTransport(respond=lambda _args: (0, json.dumps(listing), ""))
-    assert [item.issue for item in IssueAutomation.eligible_issues(cfg(tmp_path), gh=gh)] == [55]
+@pytest.mark.parametrize(
+    "answers",
+    [{"repository_name": ("", "boom")}, {"issue_facts": (None, "boom")}],
+)
+def test_an_issue_that_cannot_be_read_raises_the_forges_problem(answers):
+    with pytest.raises(RuntimeError, match="^boom$"):
+        IssueAutomation.fetch_issue(55, forge=RecordingForge(**answers))
 
-    silent = ScriptedGhTransport()
-    assert IssueAutomation.eligible_issues(cfg(tmp_path), gh=silent) == []
+
+def test_a_recovery_sweep_dispatches_only_eligible_issues(tmp_path):
+    listing = (issue(), issue(number=56, state="CLOSED"))
+    forge = RecordingForge(open_issues=(listing, ""))
+    swept = IssueAutomation.eligible_issues(cfg(tmp_path), limit=7, forge=forge)
+    assert [item.issue for item in swept] == [55]
+    assert forge.calls[-1] == ("open_issues", ("limit", 7))
+
+    empty = RecordingForge(open_issues=((), ""))
+    assert IssueAutomation.eligible_issues(cfg(tmp_path), forge=empty) == []
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [{"repository_name": ("", "boom")}, {"open_issues": ((), "boom")}],
+)
+def test_eligible_issues_raise_when_the_forge_cannot_list(tmp_path, answers):
+    with pytest.raises(RuntimeError, match="^boom$"):
+        IssueAutomation.eligible_issues(cfg(tmp_path), forge=RecordingForge(**answers))
 
 
 # -------------------------------------------------------------------------- workflow

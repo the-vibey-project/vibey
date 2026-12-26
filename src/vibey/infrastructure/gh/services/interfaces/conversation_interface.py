@@ -71,7 +71,7 @@ class ConversationInterface(Protocol):
         ...
 
     @staticmethod
-    def fetch_subject(number: int) -> dict[str, Any]:
+    def fetch_subject(number: int, *, forge: ForgeAdapterInterface | None = ...) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both."""
         ...
 
@@ -79,7 +79,9 @@ class ConversationInterface(Protocol):
     def updated_state(subject: dict[str, Any], payload: dict[str, Any]) -> ConversationState: ...
 
     @staticmethod
-    def record(number: int, payload: dict[str, Any]) -> ConversationState: ...
+    def record(
+        number: int, payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = ...
+    ) -> ConversationState: ...
 
     @staticmethod
     def reply(
