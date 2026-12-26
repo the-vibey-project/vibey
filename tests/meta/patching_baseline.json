@@ -344,16 +344,6 @@
     "patch": 4,
     "mock": 18
   },
-  "tests/infrastructure/bootstrap/coverage_fill/test_final_tail_fill.py": {
-    "setattr": 7,
-    "patch": 0,
-    "mock": 10
-  },
-  "tests/infrastructure/bootstrap/coverage_fill/test_long_tail_fill.py": {
-    "setattr": 11,
-    "patch": 2,
-    "mock": 9
-  },
   "tests/infrastructure/bootstrap/coverage_fill/test_pdf_telemetry_fill.py": {
     "setattr": 22,
     "patch": 2,
