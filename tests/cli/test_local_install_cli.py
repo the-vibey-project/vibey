@@ -132,11 +132,10 @@ def test_the_command_satisfies_its_interface() -> None:
     assert isinstance(LocalInstallCommand.local_install(), LocalInstallCommandInterface)
 
 
-def test_install_with_no_target_names_every_target() -> None:
+def test_install_with_no_target_installs_nothing_on_a_host_that_is_no_default_os() -> None:
     res = runner.invoke(Main.app, ["install"])
-    assert res.exit_code == 2
-    for target in ("install --postgres", "--database", "--model"):
-        assert target in res.output
+    assert res.exit_code == 1
+    assert "`vibey install --postgres`" in res.output
 
 
 def test_the_database_is_made_and_the_lines_to_keep_are_printed(

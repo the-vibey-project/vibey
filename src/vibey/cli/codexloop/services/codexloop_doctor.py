@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from vibey.bootstrap.codexloop.services.bootstrap import Bootstrap
+from vibey.cli.codexloop.services.codexloop_composition import CodexloopComposition
 from vibey.cli.codexloop.services.interfaces.codexloop_doctor_interface import (
     CodexloopDoctorInterface,
 )
@@ -16,10 +16,12 @@ class CodexloopDoctor(CodexloopDoctorInterface):
 
     @staticmethod
     def doctor(
+        ctx: typer.Context,
         cwd: Path | None = typer.Option(None, "--cwd", help="Working directory to check."),
     ) -> None:
         """Report auth mode, probe strategies, and other pre-flight gates."""
-        report = Bootstrap.run_doctor_checks(cwd=cwd)
+        composition = CodexloopComposition.current(ctx)
+        report = composition.run_doctor_checks(cwd=cwd)
         typer.echo(f"auth_mode: {report.auth_mode}")
         strategies = ", ".join(
             f"{name}={'live' if live else 'unavailable'}"

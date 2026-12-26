@@ -119,10 +119,13 @@ GATED_BY_LINT = {
     "noloss",
     "postgres-compatibility",
     "python-compatibility",
+    "linux-platform",
     "docs",
     "image",
     "image-arm64",
     "cluster-smoke",
+    "installer-smoke-arch",
+    "installer-smoke-macos",
 }
 # `plan` is neither: it has no `needs` at all (it must never wait on, or be cut by, another
 # job) and it gates nothing itself: the jobs read its outputs (SP1-B). tests/meta/test_ci_plan_job.py
@@ -185,7 +188,14 @@ def test_exactly_the_python_and_container_jobs_wait_for_lint() -> None:
 
 
 def test_jobs_that_waited_for_uv_lock_still_do() -> None:
-    for job in ("tests", "gates", "noloss", "postgres-compatibility", "python-compatibility"):
+    for job in (
+        "tests",
+        "gates",
+        "noloss",
+        "postgres-compatibility",
+        "python-compatibility",
+        "linux-platform",
+    ):
         assert {"uv-lock", LINT} <= _needs(job), job
 
 
