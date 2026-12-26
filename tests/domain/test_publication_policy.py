@@ -688,3 +688,36 @@ def test_no_redacted_value_or_private_key_ever_reaches_the_published_bytes(
     assert _VALUE not in text and "alice@example.com" not in text and "passwd" not in text
     for entry in payload.get("_redactions", []):  # type: ignore[attr-defined]
         assert set(entry) == {"path", "class"}
+
+
+_TIMED_TURN = {
+    "model_ms": 900,
+    "duration_ms": 5000,
+    "server_timings": {"prompt_ms": 120.5, "predicted_ms": 800.0, "prompt_n": 10},
+    "text": "answer",
+}
+
+
+def _timed_turn() -> LedgerEvent:
+    return _event(
+        kind=EventKind.TURN_COMPLETED,
+        provenance=Provenance.AGENT,
+        engine_id=EngineId.QWENLOOP,
+        payload=_TIMED_TURN,
+    )
+
+
+def test_billing_projection_keeps_local_turn_timings() -> None:
+    records = PublicationPolicy.billing_policy().apply((_timed_turn(),)).records
+
+    assert records[0].payload == {
+        "model_ms": 900,
+        "server_timings": {"prompt_ms": 120.5, "predicted_ms": 800.0, "prompt_n": 10},
+    }
+
+
+def test_the_public_policy_still_withholds_local_turn_timings() -> None:
+    decision = PublicationPolicy.default_policy().decide(_timed_turn())
+
+    assert decision.record is None
+    assert decision.withheld is WithheldReason.ENGINE_CHATTER

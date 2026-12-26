@@ -40,6 +40,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_client import ScriptedHarnessClient
 from tests.fakes.harness_composition import InMemoryHarnessComposition
@@ -74,6 +75,7 @@ from tests.fakes.observability import (
     InMemoryTelemetryTracer,
     RecordedSpan,
     RecordingLogger,
+    RecordingLogScope,
     RecordingNotificationSink,
 )
 from tests.fakes.orm import FakeOrm
@@ -100,6 +102,14 @@ from tests.fakes.qwenloop import (
     ScriptedInferenceServer,
 )
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.runners import (
+    FakeSleeper,
+    InMemoryControlChannel,
+    InMemoryRunStateStore,
+    InMemorySessionLock,
+    InMemoryStateBus,
+    RecordingStreamUi,
+)
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
@@ -140,6 +150,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 )
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
+)
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
 )
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
@@ -189,6 +202,9 @@ from vibey.application.engine.services.interfaces.feasibility_probe_interface im
     FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.forge_record_sink_interface import (
+    ForgeRecordSinkInterface,
+)
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
     GateNoticeStoreInterface,
 )
@@ -242,6 +258,9 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 )
 from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
     LocalStackFactoryInterface,
+)
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -333,6 +352,33 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
+)
+from vibey.application.runners.services.interfaces.clock_interface import (
+    ClockInterface as RunnerClockInterface,
+)
+from vibey.application.runners.services.interfaces.control_inbox_interface import (
+    ControlInboxInterface as RunnerControlInboxInterface,
+)
+from vibey.application.runners.services.interfaces.logger_interface import (
+    LoggerInterface as RunnerLoggerInterface,
+)
+from vibey.application.runners.services.interfaces.run_control_interface import (
+    RunControlInterface as RunnerRunControlInterface,
+)
+from vibey.application.runners.services.interfaces.run_state_store_interface import (
+    RunStateStoreInterface as RunnerRunStateStoreInterface,
+)
+from vibey.application.runners.services.interfaces.session_lock_interface import (
+    SessionLockInterface as RunnerSessionLockInterface,
+)
+from vibey.application.runners.services.interfaces.sleeper_interface import (
+    SleeperInterface as RunnerSleeperInterface,
+)
+from vibey.application.runners.services.interfaces.state_bus_interface import (
+    StateBusInterface as RunnerStateBusInterface,
+)
+from vibey.application.runners.services.interfaces.stream_ui_interface import (
+    StreamUiInterface as RunnerStreamUiInterface,
 )
 from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
     HarnessCompositionInterface,
@@ -624,6 +670,16 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=RunnerClockInterface, build=FakeClock),
+    FakeRegistration(port=RunnerControlInboxInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerLoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=RunnerRunControlInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerRunStateStoreInterface, build=InMemoryRunStateStore),
+    FakeRegistration(port=RunnerSessionLockInterface, build=InMemorySessionLock),
+    FakeRegistration(port=RunnerSleeperInterface, build=FakeSleeper),
+    FakeRegistration(port=RunnerStateBusInterface, build=InMemoryStateBus),
+    FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
+    FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -677,6 +733,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
     FakeRegistration(port=ClockInterface, build=FakeClock),
     FakeRegistration(port=LoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=LogCorrelationScopeInterface, build=RecordingLogScope),
     FakeRegistration(port=NotificationSinkInterface, build=RecordingNotificationSink),
     FakeRegistration(port=TelemetryMetricsInterface, build=InMemoryTelemetryMetrics),
     FakeRegistration(port=TelemetrySpanInterface, build=lambda: RecordedSpan("job")),
@@ -1044,6 +1101,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
     ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(
+        port=CloudPlanPreviewPortInterface,
+        build=FaultyCloudClient,
+        note="delegates to InMemoryAzureClientAdapter.preview_plan",
+    ),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
@@ -1503,13 +1565,4 @@ PENDING: Mapping[str, str] = {
     "qwenloop.RunStoreInterface": "fakes-tenant-qwen-1",
     "qwenloop.ToolExecutorInterface": "fakes-tenant-qwen-1",
     "qwenloop.TurnDispatcherInterface": "fakes-tenant-qwen-1",
-    "runners.ClockInterface": "fakes-tenant-common",
-    "runners.ControlInboxInterface": "fakes-tenant-common",
-    "runners.LoggerInterface": "fakes-tenant-common",
-    "runners.RunControlInterface": "fakes-tenant-common",
-    "runners.RunStateStoreInterface": "fakes-tenant-common",
-    "runners.SessionLockInterface": "fakes-tenant-common",
-    "runners.SleeperInterface": "fakes-tenant-common",
-    "runners.StateBusInterface": "fakes-tenant-common",
-    "runners.StreamUiInterface": "fakes-tenant-common",
 }
