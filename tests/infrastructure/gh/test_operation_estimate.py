@@ -10,12 +10,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.material_probe import ScriptedMaterialProbe
 from vibey.cli.gh.services.cli import Cli
+from vibey.infrastructure.gh.models.coordinate import Coordinate
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
 from vibey.infrastructure.gh.services.feasibility import Feasibility
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
+from vibey.infrastructure.gh.services.interfaces.material_probe_interface import (
+    MaterialProbeInterface,
+)
 from vibey.infrastructure.gh.services.interfaces.measured_cost_interface import (
     MeasuredCostInterface,
 )
@@ -65,6 +70,7 @@ def _estimator(
     journal: Path | None = None,
     pipeline: Pipeline | None = None,
     models: Models | None = None,
+    billing_ledger: Path | None = None,
 ) -> OperationEstimator:
     return OperationEstimator(
         "qwen2.5-coder:14b",
@@ -75,6 +81,7 @@ def _estimator(
         machine_sampler=Machines(machine),
         model_sampler=models or Models(model),
         clock=lambda: 1_800_000_000.0,
+        billing_ledger=billing_ledger,
     )
 
 
@@ -343,7 +350,7 @@ def repo(monkeypatch, tmp_path):
     monkeypatch.setenv(Fitloop.JOURNAL_ENV, str(tmp_path / "default-journal.jsonl"))
     monkeypatch.delenv("VIBEY_OLLAMA_URL", raising=False)
     models = Models()
-    monkeypatch.setattr(FitSupport, "machine_sampler", lambda: Machines())
+    monkeypatch.setattr(FitSupport, "machine_sampler", lambda platform_name="": Machines())
     stub = _StubRunner(models)
     for module in ("ollama_model_sampler", "fit_loop", "operation_estimator"):
         monkeypatch.setattr(f"vibey.infrastructure.gh.services.{module}.OllamaModelSampler", stub)
@@ -468,6 +475,71 @@ def test_estimate_is_a_capability_on_every_surface():
     assert Surfaces.parity()["estimate"] == Surfaces.SURFACES
 
 
+def _probed(*probes: MaterialProbeInterface, offline: bool = True) -> OperationEstimator:
+    return OperationEstimator(
+        "qwen2.5-coder:14b",
+        base_url=LOCAL,
+        offline=offline,
+        machine_sampler=Machines(),
+        model_sampler=Models(),
+        clock=lambda: 1_800_000_000.0,
+        probes=probes,
+    )
+
+
+def test_the_probe_seam_is_declared():
+    assert isinstance(ScriptedMaterialProbe(), MaterialProbeInterface)
+
+
+def test_probes_join_the_state_before_the_verdict():
+    probe = ScriptedMaterialProbe(
+        Coordinate("network", "availability", 1.0, "probe: every endpoint answered"),
+        Coordinate("agency", "availability", 0.0, "probe: no merge rights"),
+    )
+
+    result = _probed(probe).estimate("develop")
+
+    assert result.state.measured == 4
+    assert result.state.get("network", "availability").measured_at == 1_800_000_000.0
+    assert result.verdict.verdict == Feasibility.NO
+    assert result.verdict.blocked_at == "install"
+    assert result.verdict.shortfalls[0].name == "agency.availability"
+
+
+def test_every_probe_is_asked_about_the_path_with_the_switch_and_the_moment():
+    probe = ScriptedMaterialProbe()
+
+    _probed(probe).estimate("main", start="develop-validation")
+    _probed(probe, offline=False).estimate("main", start="main")
+
+    assert probe.calls == [
+        (("develop-validation", "main"), True, 1_800_000_000.0),
+        (("main",), False, 1_800_000_000.0),
+    ]
+
+
+def test_a_probe_never_replaces_what_the_fit_measured():
+    probe = ScriptedMaterialProbe(Coordinate("hardware", "availability", 0.0, "probe: wrong"))
+
+    hardware = _probed(probe).estimate("develop").state.get("hardware", "availability")
+
+    assert hardware.value == 1.0
+    assert hardware.source.startswith("fit: ")
+
+
+def test_a_later_probe_replaces_an_earlier_reading():
+    first = ScriptedMaterialProbe(Coordinate("network", "availability", 0.5, "first"))
+    second = ScriptedMaterialProbe(Coordinate("network", "availability", 1.0, "second"))
+
+    reading = _probed(first, second).estimate("develop").state.get("network", "availability")
+
+    assert (reading.value, reading.source) == (1.0, "second")
+
+
+def test_without_probes_the_estimate_is_the_fit_alone():
+    assert _estimator().estimate("develop").state.measured == 2
+
+
 # -- the measured history of both lanes (#792) ---------------------------------------------
 
 
@@ -523,3 +595,68 @@ def test_the_report_shows_measured_cost_under_an_unknown_c_of_o():
 
 def test_measured_cost_satisfies_its_seam():
     assert isinstance(MeasuredCost(), MeasuredCostInterface)
+
+
+# -- reading the billing ledger (#793) -----------------------------------------------------
+
+
+def _billing(path: Path) -> Path:
+    """One paid turn and, sixty seconds later, one local turn of 2.0 generation-seconds."""
+    records = (
+        {"shard": {}},
+        {
+            "kind": "TurnCompleted",
+            "produced_at": "2026-09-18T00:00:00+00:00",
+            "payload": {"cost_usd": 2.5},
+        },
+        {
+            "kind": "TurnCompleted",
+            "produced_at": "2026-09-18T00:01:00+00:00",
+            "payload": {
+                "model_ms": 900,
+                "server_timings": {"prompt_ms": 500.0, "predicted_ms": 1500.0},
+            },
+        },
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    return path
+
+
+def test_the_estimator_reads_measured_cost_from_the_billing_ledger(tmp_path):
+    path = _billing(tmp_path / "billing.jsonl")
+    cost = _estimator(billing_ledger=path).estimate("develop").cost
+    assert cost == MeasuredCost(2.5, 2.0, 60.0, path, ())
+
+
+def test_without_a_billing_ledger_nothing_is_read():
+    assert _estimator().estimate("develop").cost == MeasuredCost()
+
+
+def test_a_missing_billing_ledger_is_a_named_problem(tmp_path):
+    cost = _estimator(billing_ledger=tmp_path / "absent.jsonl").estimate("develop").cost
+    assert (cost.paid_dollars, cost.generation_seconds) == (None, None)
+    assert cost.problems[0].startswith("billing ledger unavailable at")
+
+
+def test_the_command_reads_the_forecasts_billing_ledger(repo, capsys):
+    root, _models = repo
+    _billing(root / ".vibey" / "billing-ledger.jsonl")
+    assert Cli.main(["estimate", "--operation", "develop", "--json"]) == 3
+    cost = json.loads(capsys.readouterr().out)["cost"]
+    assert cost["value"] is None
+    assert cost["measured"]["paid_dollars"] == 2.5
+    assert cost["measured"]["generation_seconds"] == 2.0
+    assert cost["measured"]["ledger"].endswith(".vibey/billing-ledger.jsonl")
+
+
+def test_the_command_takes_a_billing_ledger_flag(repo, capsys, tmp_path):
+    path = _billing(tmp_path / "elsewhere" / "ledger.jsonl")
+    argv = ["estimate", "--operation", "develop", "--json", "--billing-ledger", str(path)]
+    assert Cli.main(argv) == 3
+    assert json.loads(capsys.readouterr().out)["cost"]["measured"]["ledger"] == str(path)
+
+
+def test_the_command_says_when_the_billing_ledger_is_absent(repo, capsys):
+    assert Cli.main(["estimate", "--operation", "develop"]) == 3
+    assert "cost measured: unknown — billing ledger unavailable at" in capsys.readouterr().out
