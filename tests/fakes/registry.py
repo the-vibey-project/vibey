@@ -84,6 +84,7 @@ from tests.fakes.qwenloop import (
 )
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
+from tests.fakes.sovereign_chat import InMemoryRoutedChatRecorder, InMemorySovereignChat
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
     InMemorySurfaceDeadLetterRepository,
@@ -274,6 +275,9 @@ from vibey.application.engine.services.interfaces.review_artifact_writer_interfa
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.routed_chat_recorder_interface import (
+    RoutedChatRecorderInterface,
+)
 from vibey.application.engine.services.interfaces.run_feasibility_evaluator_interface import (
     RunFeasibilityEvaluatorInterface,
 )
@@ -283,6 +287,9 @@ from vibey.application.engine.services.interfaces.skills_context_compiler_interf
     SkillsContextCompilerInterface,
 )
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.application.engine.services.interfaces.sovereign_chat_port_interface import (
+    SovereignChatPortInterface,
+)
 from vibey.application.engine.services.interfaces.spec_synthesizer_interface import (
     SpecSynthesizerInterface,
 )
@@ -559,6 +566,10 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
+    ),
+    FakeRegistration(port=RoutedChatRecorderInterface, build=InMemoryRoutedChatRecorder),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
@@ -1081,6 +1092,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "engine.RecordingSovereignChatInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
