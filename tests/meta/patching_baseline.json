@@ -914,11 +914,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/gh/test_pr_automation.py": {
-    "setattr": 2,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/gh/test_profile_drift.py": {
     "setattr": 3,
     "patch": 0,
