@@ -222,6 +222,7 @@ variable wins. Engine sessions never inherit them: each engine starts from the a
 | `VIBEY_INPUTS_ACCESS_KEY`, `VIBEY_INPUTS_SECRET_KEY` | The SeaweedFS run-input store, when a run or `vibey inputs` needs it | The two credentials of a [`[inputs] store = "seaweedfs"`](#inputs) store. These are the default names; `[inputs] access_key_env` and `secret_key_env` name others. Never written to a log, an error or `vibey doctor` output. |
 | `VIBEY_LLM_WIRE_LOG` | `vibey` with `-ddd` sets it when unset; the sovereign DESIGN and DECOMPOSE client reads it (`OllamaChatClient.from_environment`); `vibey llm tail` reads it to find the file | Path of the wire log: every request to the local model and its reply as it streams, one JSON object per line (`request`, `chunk`, `response`, `error`), redacted by the ledger's redactor and created readable by its owner alone. Set, the client asks Ollama for a streamed reply (`stream: true`) and writes each piece as it arrives; unset, it makes the one blocking request it always made. `-ddd` sets it to `~/.local/state/vibey/llm-wire.jsonl` unless it is already set, so a path you chose is never overridden. Covers the sovereign providers' traffic to Ollama; a BUILD engine's own conversation is in its run directory's `events.jsonl`. The file is never rotated: remove it when it is large. |
 | `VIBEY_CONFORMANCE_POLL_SECONDS` | `vibey doctor --conformance` (`infrastructure/engines/conformance_window.py`) | How long conformance waits for an engine's run directory (`meta.json`, `events.jsonl`, `snapshots/latest.json`) to appear before failing `run_dir_shape`, and with it `snapshot_schema`, `done_marker` and `structured_verdict`. Seconds, fractions allowed; unset or blank keeps the default of `30`. A local model on ordinary hardware needs far longer than a hosted engine: raise it for the host, not for the engine. A value that is not a finite number above zero is refused with exit 2, naming the variable, before any engine is started. |
+| `VIBEY_VISUAL_MAX_ATTEMPTS` | VISUAL_DESIGN under every provider but `scripted` (`vibey work`, `vibey worker`) | How many model answers the screen inventory judges before the job fails: 1 to 10, default 3. |
 | `VIBEY_EVIDENCE_DIR` | `vibey work --provider gptossloop`, `vibey worker --provider gptossloop` | Directory of reading that the sovereign DESIGN provider's research stage draws from ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). Unset, research refuses rather than inventing a source; what the research job does then is [`[design.research] on_unavailable`](#designresearch) — by default it parks for a person. |
 | `VIBEY_ENGINE_MAX_RUN_MINUTES` | `vibey worker`, for every `build.implement` and `build.verify` session (`bootstrap._engine_run_deadline`) | Overrides [`[engines] max_run_minutes`](#engines): the wall-clock limit on one BUILD engine session, in whole minutes. Set, it beats the project's stored config. A value that is not a positive whole number is ignored, never read as "no limit"; the default is `240`. |
 | `VIBEY_ENGINES_MODE`, `VIBEY_ENGINES_OVERFLOW_AFTER_SECONDS`, `VIBEY_ENGINES_PAID_DAILY_CAP` | `vibey worker` (`bootstrap._engine_dispatch`, through `EngineDispatchConfigLoader`), and every whole-`vibey.toml` load | Override [`[engines] mode`, `overflow_after_seconds` and `paid_daily_cap`](#engine-dispatch). Set, they beat the project's stored config; empty counts as unset; a value that is not valid for its key fails building that project's worker. No value of `VIBEY_ENGINES_PAID_DAILY_CAP` means "uncapped". |
@@ -705,6 +706,23 @@ runs with the default.
 require_independent_review = true
 ```
 
+## `[measure]`
+
+Where measurements go and how often samplers run (sub-doctrine 8.g). Each key can also be
+set by `VIBEY_MEASURE_<KEY>` in capitals, which wins over the file and works with no file at
+all; the two lists are comma-separated there.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `fleet_project_id` | the fleet ledger's UUID | The ledger that holds measurements no one project owns. |
+| `sample_seconds` | `60` | How often samplers run; a whole number, at least 1. |
+| `family_telemetry` | `true` | Whether the family telemetry sink is on. |
+| `family_spans` | `false` | Whether it records spans. |
+| `logs` | `[".vibey/measurements.jsonl"]` | Measurement logs to ingest, as written. |
+| `amqp_queues` | `[]` | RabbitMQ queues to sample. |
+
+No component reads these keys yet.
+
 ## `[publish]` { #publish }
 
 What happens to a finished project's work after REVIEW. Nothing leaves the machine unless
@@ -778,6 +796,11 @@ it is refused as an unknown engine. `cursorloop` and `agyloop` were retired by
 ADR-0078: a `vibey.toml` that names either — in `[engines]`, `[phases.*].engines` or
 `[engine_environment]` — is refused with an error that names the ADR.
 
+`paidloop` may be written where one of these ids goes — in `enabled`, `weights`,
+`[phases.*].engines` or `--engines` — and declares paidloop with `claudeloop` alone.
+Name another paid adapter to add it. A weight for both `paidloop` and `claudeloop`
+is refused. `sovereignloop` is not accepted this way.
+
 ### `[engines.slots]` { #enginesslots }
 
 Copied by `vibey new` with the other dispatch keys, and read by the worker under `hybrid`.
@@ -785,6 +808,21 @@ Copied by `vibey new` with the other dispatch keys, and read by the worker under
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | *engine id* | integer ≥ 1 | `1` for a local engine, `2` for a paid one | The engine's concurrent slots under `hybrid`: how many leased BUILD jobs it may hold at once. Keys must be known engines. One is what a default Ollama serves; declare more where the host measured it can carry them (sub-doctrine 8.j). |
+
+### `[engines.evidence]` { #enginesevidence }
+
+The limits within which measured evidence may move rotation weights (sub-doctrine 8.g).
+It is validated now and nothing reads the measurements yet. Each key has an environment
+override, `VIBEY_ENGINES_EVIDENCE_<KEY>`, which beats the file.
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Whether evidence may move weights. |
+| `floor` | number above 0, at most 1 | `0.5` | The smallest factor. |
+| `ceiling` | number at least 1 | `1.5` | The largest factor. |
+| `min_samples` | integer ≥ 1 | `20` | Fewer measured runs than this leave the factor at 1. |
+| `success_share` | number 0–1 | `0.5` | How much of the factor is success rate; the rest is latency. |
+| `window` | integer 1–1000 | `50` | The most recent measured runs per engine that are read. |
 
 ### Hybrid engine dispatch { #engine-dispatch }
 

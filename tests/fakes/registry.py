@@ -40,7 +40,26 @@ from tests.fakes.engines import (
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
+from tests.fakes.harness_amqp import InMemoryHarnessTopology
+from tests.fakes.harness_client import ScriptedHarnessClient
+from tests.fakes.harness_composition import InMemoryHarnessComposition
+from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
+from tests.fakes.harness_executor import FixedMachineLoadReader
+from tests.fakes.harness_fakes import (
+    InMemoryAtomicFile,
+    InMemoryCoverageDataKeeper,
+    InMemoryMachineLock,
+    InMemoryTestRunStore,
+    RecordingSupervisorSpawner,
+    ScriptedCoverageGates,
+    ScriptedEnvironmentProbe,
+    ScriptedTestRunExecutor,
+    ScriptedTreeDigest,
+)
+from tests.fakes.harness_instance import ScriptedHarnessInstance
+from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -50,6 +69,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.measurement import InMemoryMeasurements, ScriptedMeasurementSource
 from tests.fakes.observability import (
@@ -57,6 +77,7 @@ from tests.fakes.observability import (
     InMemoryTelemetryTracer,
     RecordedSpan,
     RecordingLogger,
+    RecordingLogScope,
     RecordingNotificationSink,
 )
 from tests.fakes.orm import FakeOrm
@@ -83,7 +104,16 @@ from tests.fakes.qwenloop import (
     ScriptedInferenceServer,
 )
 from tests.fakes.review import InMemoryReviewArtifactWriter, ScriptedAutomatedReviewRunner
+from tests.fakes.runners import (
+    FakeSleeper,
+    InMemoryControlChannel,
+    InMemoryRunStateStore,
+    InMemorySessionLock,
+    InMemoryStateBus,
+    RecordingStreamUi,
+)
 from tests.fakes.sockets import InMemoryPinnedConnections, InMemoryRedis, StaticResolver
+from tests.fakes.sovereign_chat import InMemoryRoutedChatRecorder, InMemorySovereignChat
 from tests.fakes.surface_lanes import RecordingLatencyRecorder, RecordingSurfaceLaneClient
 from tests.fakes.surface_records import (
     InMemorySurfaceDeadLetterRepository,
@@ -123,6 +153,9 @@ from vibey.application.engine.services.interfaces.clock_interface import (
 )
 from vibey.application.engine.services.interfaces.cloud_client_port_interface import (
     CloudClientPortInterface,
+)
+from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
+    CloudPlanPreviewPortInterface,
 )
 from vibey.application.engine.services.interfaces.config_store_port_interface import (
     ConfigStorePortInterface,
@@ -172,6 +205,9 @@ from vibey.application.engine.services.interfaces.feasibility_probe_interface im
     FeasibilityProbeInterface,
 )
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
+from vibey.application.engine.services.interfaces.forge_record_sink_interface import (
+    ForgeRecordSinkInterface,
+)
 from vibey.application.engine.services.interfaces.gate_notice_store_interface import (
     GateNoticeStoreInterface,
 )
@@ -217,6 +253,9 @@ from vibey.application.engine.services.interfaces.ledger_reader_interface import
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
+)
 from vibey.application.engine.services.interfaces.ledger_shard_store_interface import (
     LedgerShardStoreInterface,
 )
@@ -225,6 +264,9 @@ from vibey.application.engine.services.interfaces.ledger_site_writer_interface i
 )
 from vibey.application.engine.services.interfaces.local_stack_factory_interface import (
     LocalStackFactoryInterface,
+)
+from vibey.application.engine.services.interfaces.log_correlation_scope_interface import (
+    LogCorrelationScopeInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
@@ -274,6 +316,9 @@ from vibey.application.engine.services.interfaces.review_artifact_writer_interfa
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.routed_chat_recorder_interface import (
+    RoutedChatRecorderInterface,
+)
 from vibey.application.engine.services.interfaces.run_feasibility_evaluator_interface import (
     RunFeasibilityEvaluatorInterface,
 )
@@ -283,6 +328,9 @@ from vibey.application.engine.services.interfaces.skills_context_compiler_interf
     SkillsContextCompilerInterface,
 )
 from vibey.application.engine.services.interfaces.sms_port_interface import SmsPortInterface
+from vibey.application.engine.services.interfaces.sovereign_chat_port_interface import (
+    SovereignChatPortInterface,
+)
 from vibey.application.engine.services.interfaces.spec_synthesizer_interface import (
     SpecSynthesizerInterface,
 )
@@ -317,6 +365,36 @@ from vibey.application.engine.services.ledger_budget_source import LedgerBudgetS
 from vibey.application.qwenloop.services.interfaces.inference_server_interface import (
     InferenceServerInterface,
 )
+from vibey.application.runners.services.interfaces.clock_interface import (
+    ClockInterface as RunnerClockInterface,
+)
+from vibey.application.runners.services.interfaces.control_inbox_interface import (
+    ControlInboxInterface as RunnerControlInboxInterface,
+)
+from vibey.application.runners.services.interfaces.logger_interface import (
+    LoggerInterface as RunnerLoggerInterface,
+)
+from vibey.application.runners.services.interfaces.run_control_interface import (
+    RunControlInterface as RunnerRunControlInterface,
+)
+from vibey.application.runners.services.interfaces.run_state_store_interface import (
+    RunStateStoreInterface as RunnerRunStateStoreInterface,
+)
+from vibey.application.runners.services.interfaces.session_lock_interface import (
+    SessionLockInterface as RunnerSessionLockInterface,
+)
+from vibey.application.runners.services.interfaces.sleeper_interface import (
+    SleeperInterface as RunnerSleeperInterface,
+)
+from vibey.application.runners.services.interfaces.state_bus_interface import (
+    StateBusInterface as RunnerStateBusInterface,
+)
+from vibey.application.runners.services.interfaces.stream_ui_interface import (
+    StreamUiInterface as RunnerStreamUiInterface,
+)
+from vibey.bootstrap.engine.services.interfaces.harness_composition_interface import (
+    HarnessCompositionInterface,
+)
 from vibey.bootstrap.engine.services.interfaces.job_wakeup_opener_interface import (
     JobWakeupOpenerInterface,
 )
@@ -331,6 +409,9 @@ from vibey.domain.engine.services.design_spec import DesignSpec
 from vibey.domain.engine.services.surface_queue_names import SurfaceQueueNames
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
 from vibey.infrastructure.engine.repositories.in_memory_cache import InMemoryCache
 from vibey.infrastructure.engine.repositories.in_memory_config_store import InMemoryConfigStore
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
@@ -364,6 +445,9 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
+    AtomicFileInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -373,17 +457,41 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
+    CoverageDataKeeperInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface import (
+    CoverageGatesInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.database_version_reader_interface import (
+    DatabaseVersionReaderInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.environment_probe_interface import (
+    EnvironmentProbeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.harness_client_interface import (
+    HarnessClientInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.harness_instance_interface import (
+    HarnessInstanceInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
     InterpreterPrefixInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.latency_recorder_interface import (
     LatencyRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
+    MachineLoadReaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
+    MachineLockInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
@@ -433,11 +541,17 @@ from vibey.infrastructure.engine.services.interfaces.queued_sms_interface import
 from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
     QueuedTrackerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
+    ReuseFastPathInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.stream_connector_interface import (
     StreamConnectorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.supervisor_spawner_interface import (
+    SupervisorSpawnerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.surface_caller_scope_interface import (
     SurfaceCallerScopeInterface,
@@ -490,7 +604,22 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.test_harness_request_builder_interface import (
+    TestHarnessRequestBuilderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_executor_interface import (
+    TestHarnessRunExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
+    TestHarnessRunStoreInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_topology_interface import (
+    TestHarnessTopologyInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
+from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
+    WorkingTreeDigestInterface,
+)
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
@@ -559,7 +688,32 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=TestHarnessTopologyInterface,
+        build=InMemoryHarnessTopology,
+        note="the real topology over InMemoryAmqpClient (A2)",
+    ),
+    FakeRegistration(
+        port=AmqpClientInterface,
+        build=InMemoryAmqpClient,
+        note="the family's in-memory broker (rmq-r04; amendment A4)",
+    ),
+    FakeRegistration(
+        port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
+    ),
+    FakeRegistration(port=RoutedChatRecorderInterface, build=InMemoryRoutedChatRecorder),
+    FakeRegistration(port=RunnerClockInterface, build=FakeClock),
+    FakeRegistration(port=RunnerControlInboxInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerLoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=RunnerRunControlInterface, build=InMemoryControlChannel),
+    FakeRegistration(port=RunnerRunStateStoreInterface, build=InMemoryRunStateStore),
+    FakeRegistration(port=RunnerSessionLockInterface, build=InMemorySessionLock),
+    FakeRegistration(port=RunnerSleeperInterface, build=FakeSleeper),
+    FakeRegistration(port=RunnerStateBusInterface, build=InMemoryStateBus),
+    FakeRegistration(port=RunnerStreamUiInterface, build=RecordingStreamUi),
+    FakeRegistration(port=ForgeRecordSinkInterface, build=InMemoryForgeRecordSink),
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
+    FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
     ),
@@ -612,6 +766,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=JobRepositoryInterface, build=FakeJobRepository),
     FakeRegistration(port=ClockInterface, build=FakeClock),
     FakeRegistration(port=LoggerInterface, build=RecordingLogger),
+    FakeRegistration(port=LogCorrelationScopeInterface, build=RecordingLogScope),
     FakeRegistration(port=NotificationSinkInterface, build=RecordingNotificationSink),
     FakeRegistration(port=TelemetryMetricsInterface, build=InMemoryTelemetryMetrics),
     FakeRegistration(port=TelemetrySpanInterface, build=lambda: RecordedSpan("job")),
@@ -979,6 +1134,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=VisualInventoryRepositoryInterface, build=InMemoryVisualInventoryRepository
     ),
     FakeRegistration(port=CloudClientPortInterface, build=FaultyCloudClient),
+    FakeRegistration(
+        port=CloudPlanPreviewPortInterface,
+        build=FaultyCloudClient,
+        note="delegates to InMemoryAzureClientAdapter.preview_plan",
+    ),
     FakeRegistration(port=DeploymentSpecStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=DeploymentConsentStoreInterface, build=InMemoryDeploymentStateStore),
     FakeRegistration(port=ProjectRepositoryInterface, build=InMemoryProjectRepository),
@@ -1025,10 +1185,90 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=IssueTrackerPortInterface, build=InMemoryTracker),
     FakeRegistration(port=LocalStackFactoryInterface, build=FakeLocalStackFactory),
     FakeRegistration(port=SysfsGpuProbeInterface, build=lambda: FixedGpuProbe((GpuVendor.NONE,))),
+    FakeRegistration(port=AmqpClientInterface, build=InMemoryAmqpClient),
     FakeRegistration(port=ModelTurnRecorderInterface, build=RecordingModelTurns),
+    FakeRegistration(
+        port=MachineLoadReaderInterface,
+        build=FixedMachineLoadReader,
+        note="a fixed machine load, counted",
+    ),
+    FakeRegistration(
+        port=DatabaseVersionReaderInterface,
+        build=ScriptedDatabaseVersionReader,
+        note="a scripted server version",
+    ),
+    FakeRegistration(
+        port=MachineLockInterface,
+        build=InMemoryMachineLock,
+        note="one lock in memory; `seize` plays another process",
+    ),
+    FakeRegistration(
+        port=WorkingTreeDigestInterface,
+        build=ScriptedTreeDigest,
+        note="scripted digests per directory",
+    ),
+    FakeRegistration(
+        port=AtomicFileInterface,
+        build=InMemoryAtomicFile,
+        note="writes kept in a dict",
+    ),
+    FakeRegistration(
+        port=TestHarnessRunStoreInterface,
+        build=InMemoryTestRunStore,
+        note="the file store's rules over dicts",
+    ),
+    FakeRegistration(
+        port=TestHarnessRunExecutorInterface,
+        build=ScriptedTestRunExecutor,
+        note="runs nothing, answers by argv",
+    ),
+    FakeRegistration(
+        port=CoverageGatesInterface,
+        build=ScriptedCoverageGates,
+        note="gates pass unless scripted",
+    ),
+    FakeRegistration(
+        port=CoverageDataKeeperInterface,
+        build=InMemoryCoverageDataKeeper,
+        note="remembers what was kept and restored",
+    ),
+    FakeRegistration(
+        port=EnvironmentProbeInterface,
+        build=ScriptedEnvironmentProbe,
+        note="a fixed environment with real name patterns",
+    ),
+    FakeRegistration(
+        port=HarnessInstanceInterface,
+        build=ScriptedHarnessInstance,
+        note="scripted answers, abandon and failure on cue",
+    ),
+    FakeRegistration(
+        port=TestHarnessRequestBuilderInterface,
+        build=FixedRequestBuilder,
+        note="builds requests with a fixed environment and clock",
+    ),
+    FakeRegistration(
+        port=ReuseFastPathInterface, build=ScriptedFastPath, note="scripted repeat answers"
+    ),
+    FakeRegistration(
+        port=HarnessClientInterface,
+        build=ScriptedHarnessClient,
+        note="scripted answers, recorded calls, failure on cue",
+    ),
+    FakeRegistration(
+        port=SupervisorSpawnerInterface,
+        build=RecordingSupervisorSpawner,
+        note="records each spawn and starts nothing",
+    ),
+    FakeRegistration(
+        port=HarnessCompositionInterface,
+        build=InMemoryHarnessComposition,
+        note="the harness composition over the in-memory harness fakes",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    AmqpClientInterface,
     ModelTurnRecorderInterface,
     ResourcesFactoryInterface,
     SurfaceRequeuerInterface,
@@ -1078,9 +1318,28 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CloudClientSelectorInterface,
     PostgresLedgerRepositoryInterface,
     SysfsGpuProbeInterface,
+    TestHarnessTopologyInterface,
+    AmqpClientInterface,
+    MachineLockInterface,
+    WorkingTreeDigestInterface,
+    AtomicFileInterface,
+    TestHarnessRunStoreInterface,
+    TestHarnessRunExecutorInterface,
+    MachineLoadReaderInterface,
+    CoverageGatesInterface,
+    CoverageDataKeeperInterface,
+    EnvironmentProbeInterface,
+    DatabaseVersionReaderInterface,
+    HarnessInstanceInterface,
+    TestHarnessRequestBuilderInterface,
+    ReuseFastPathInterface,
+    SupervisorSpawnerInterface,
+    HarnessClientInterface,
+    HarnessCompositionInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
+    "engine.RecordingSovereignChatInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementFanOutInterface": ExemptReason.CLASS_CONTRACT,
     "engine.MeasurementSamplingInterface": ExemptReason.CLASS_CONTRACT,
     "claudeloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
@@ -1129,6 +1388,9 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.DeployDesignHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployExecuteHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployInterviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeployPlanHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanEvaluatorInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.DeploymentPlanReportInterface": ExemptReason.VALUE_CONTRACT,
     "engine.DeployReviewDemoHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployReviewRoutingHandlerInterface": ExemptReason.CLASS_CONTRACT,
@@ -1207,6 +1469,7 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.RotationSeedServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunInputsSettingsLoaderInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.EngineRunMeterInterface": ExemptReason.PURE_POLICY,
     "engine.RunOutcomeInterface": ExemptReason.CLASS_CONTRACT,
     "engine.RunWebGrantsInterface": ExemptReason.CLASS_CONTRACT,
     "engine.SearchTokenizerInterface": ExemptReason.CLASS_CONTRACT,
@@ -1232,9 +1495,11 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.WebToolsServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.WindDownOrchestratorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.JobScopeInterface": ExemptReason.PURE_POLICY,
+    "engine.LoopSelectorInterface": ExemptReason.PURE_POLICY,
     "engine.WorkerLoopInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.AutonomousRunnerInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.BackendSelectorInterface": ExemptReason.CLASS_CONTRACT,
+    "qwenloop.ModelBenchInterface": ExemptReason.CLASS_CONTRACT,
     "qwenloop.StormInterface": ExemptReason.CLASS_CONTRACT,
     "runners.CompletionInterface": ExemptReason.CLASS_CONTRACT,
     "skills.ContextEngineErrorInterface": ExemptReason.CLASS_CONTRACT,
@@ -1345,13 +1610,4 @@ PENDING: Mapping[str, str] = {
     "qwenloop.RunStoreInterface": "fakes-tenant-qwen-1",
     "qwenloop.ToolExecutorInterface": "fakes-tenant-qwen-1",
     "qwenloop.TurnDispatcherInterface": "fakes-tenant-qwen-1",
-    "runners.ClockInterface": "fakes-tenant-common",
-    "runners.ControlInboxInterface": "fakes-tenant-common",
-    "runners.LoggerInterface": "fakes-tenant-common",
-    "runners.RunControlInterface": "fakes-tenant-common",
-    "runners.RunStateStoreInterface": "fakes-tenant-common",
-    "runners.SessionLockInterface": "fakes-tenant-common",
-    "runners.SleeperInterface": "fakes-tenant-common",
-    "runners.StateBusInterface": "fakes-tenant-common",
-    "runners.StreamUiInterface": "fakes-tenant-common",
 }
