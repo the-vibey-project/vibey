@@ -1021,6 +1021,7 @@ kept under this name for the same reason as `_database_security_section`."""
         *,
         ollama_model: str | None,
         chat: OllamaChatClientInterface | None = None,
+        turns: ModelTurnRecorderInterface | None = None,
     ) -> VisualInventoryProducerInterface:
         """VISUAL_DESIGN's inventory producer for a resolved provider name.
 
@@ -1034,7 +1035,7 @@ kept under this name for the same reason as `_database_security_section`."""
         if provider not in Main._PROVIDERS:
             raise UnknownProvider(Main._UNKNOWN_PROVIDER)
         if chat is None:
-            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model)
+            chat = OllamaChatClient.from_environment(os.environ, model=ollama_model, turns=turns)
         return GptossloopVisualProvider.from_environment(os.environ, chat=chat)
 
     @staticmethod
@@ -1058,7 +1059,13 @@ kept under this name for the same reason as `_database_security_section`."""
                 worker = BootstrapSupport.build_visual_worker(
                     resources=resources,
                     provider=Main._visual_provider(
-                        Main._resolve_provider(provider_opt), ollama_model=ollama_model
+                        Main._resolve_provider(provider_opt),
+                        ollama_model=ollama_model,
+                        turns=Main._sovereign_turns(
+                            ledger=resources.ledger,
+                            projects=resources.projects,
+                            project_id=project.project_id,
+                        ),
                     ),
                     owner=owner,
                     project=project,
@@ -3331,7 +3338,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             project=project,
                             design_provider=design_provider,
                             visual_provider=Main._visual_provider(
-                                provider, ollama_model=ollama_model, chat=chat
+                                provider,
+                                ollama_model=ollama_model,
+                                chat=chat,
+                                turns=Main._sovereign_turns(
+                                    ledger=resources.ledger,
+                                    projects=resources.projects,
+                                    project_id=project.project_id,
+                                ),
                             ),
                             decomposer=decomposer,
                             owner=f"worker-{os.getpid()}-{i}",
