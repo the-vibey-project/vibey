@@ -14,5 +14,9 @@ class RunnerPlan:
     label: str
     repository: str
     repo_url: str
+    # The unit that keeps the supervisor alive: a LaunchAgent plist, or a `.service`.
     plist: Path
     files: tuple[RunnerFile, ...]
+    scheduler: str = "launchd"
+    # Where the unit appends the supervisor's output; its directory must exist first.
+    log: Path | None = None

@@ -156,6 +156,19 @@ def _quiet_worker() -> Iterator[None]:
         yield
 
 
+async def _turns(project_id: UUID) -> list[tuple[str, str]]:
+    """The project's ledgered turns, as (kind, engine), oldest first (#634)."""
+    rows = await _rows(
+        "SELECT kind, engine_id FROM event WHERE project_id = $1 "
+        "AND kind IN ('TurnRequested', 'TurnCompleted') ORDER BY seq",
+        project_id,
+    )
+    return [(row["kind"], row["engine_id"]) for row in rows]
+
+
+_ONE_TURN = [("TurnRequested", "gptossloop"), ("TurnCompleted", "gptossloop")]
+
+
 def _spec() -> DesignSpec:
     return DesignSpec(
         objective="a greeter",
@@ -234,6 +247,7 @@ def test_the_worker_decomposes_on_the_local_model(tmp_path: Path) -> None:
     assert request["path"] == "/api/chat"
     assert request["model"] == "sovereign:test"
     assert request["format"] == "json"
+    assert asyncio.run(_turns(project_id)) == _ONE_TURN
 
     rows = asyncio.run(
         _rows(
@@ -366,25 +380,98 @@ def test_the_deleted_opencode_provider_is_refused_on_work(tmp_path: Path) -> Non
     assert "provider must be 'scripted', 'claudeloop', or 'gptossloop'" in res.output
 
 
-@pytest.mark.usefixtures("_sovereign_env")
-def test_the_visual_phase_keeps_the_scripted_default_when_local_engines_are_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """No sovereign visual producer exists, so the default stops at DESIGN/DECOMPOSE."""
-    monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "1")
+INVENTORY = {
+    "surfaces": [
+        {
+            "screen_id": "greet",
+            "name": "Greet",
+            "action": "create",
+            "responsive_states": ["mobile"],
+            "accessibility_requirements": ["keyboard navigable"],
+            "media_manifest": [{"asset_key": "hero", "modality": "image", "prompt": "a wave"}],
+        }
+    ]
+}
 
-    async def seed() -> UUID:
-        async with BootstrapSupport.build_app() as resources:
-            project = await resources.projects.create("visual", tmp_path, max_cycles=1, config={})
-            await resources.projects.transition(
-                project.project_id, expected=Phase.INTAKE, to=Phase.VISUAL_DESIGN
+
+async def _seed_visual(tmp_path: Path) -> UUID:
+    async with BootstrapSupport.build_app() as resources:
+        project = await resources.projects.create("visual", tmp_path, max_cycles=1, config={})
+        project = await resources.projects.transition(
+            project.project_id, expected=Phase.INTAKE, to=Phase.VISUAL_DESIGN
+        )
+        await resources.jobs.enqueue(
+            EnqueueRequest(
+                project_id=project.project_id,
+                cycle=project.cycle,
+                phase=Phase.VISUAL_DESIGN,
+                kind="visual.inventory",
+                idempotency_key=Job.idempotency_key(
+                    project.project_id, project.cycle, "visual.inventory", "all"
+                ),
+                payload={},
             )
-            return project.project_id
+        )
+        return project.project_id
 
-    res = runner.invoke(Main.app, ["work", str(asyncio.run(seed()))])
+
+def _inventory_state(project_id: UUID) -> str:
+    (job,) = asyncio.run(
+        _rows(
+            "SELECT state FROM job WHERE project_id = $1 AND kind = 'visual.inventory'",
+            project_id,
+        )
+    )
+    return str(job["state"])
+
+
+@pytest.mark.usefixtures("_sovereign_env")
+@pytest.mark.parametrize("flag", [[], ["--provider", "claudeloop"], ["--provider", "gptossloop"]])
+def test_work_runs_the_visual_inventory_on_the_local_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: list[str]
+) -> None:
+    """8.b: every provider but scripted derives the screen inventory on the local model."""
+    project_id = asyncio.run(_seed_visual(tmp_path))
+
+    with FakeOllama(INVENTORY) as server:
+        monkeypatch.setenv("VIBEY_OLLAMA_URL", server.url)
+        res = runner.invoke(
+            Main.app, ["work", str(project_id), *flag, "--ollama-model", "picked:model"]
+        )
 
     assert res.exit_code == 0, res.output
-    assert "no ready job" in res.output
+    assert [request["model"] for request in server.requests] == ["picked:model"]
+    assert _inventory_state(project_id) == "succeeded"
+
+
+@pytest.mark.usefixtures("_sovereign_env")
+def test_work_with_the_scripted_provider_never_calls_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_id = asyncio.run(_seed_visual(tmp_path))
+
+    with FakeOllama(INVENTORY) as server:
+        monkeypatch.setenv("VIBEY_OLLAMA_URL", server.url)
+        res = runner.invoke(Main.app, ["work", str(project_id), "--provider", "scripted"])
+
+    assert res.exit_code == 0, res.output
+    assert server.requests == []
+    assert _inventory_state(project_id) == "succeeded"
+
+
+@pytest.mark.usefixtures("_sovereign_env", "_quiet_worker")
+def test_worker_runs_the_visual_inventory_on_the_local_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_id = asyncio.run(_seed_visual(tmp_path))
+
+    with FakeOllama(INVENTORY) as server:
+        monkeypatch.setenv("VIBEY_OLLAMA_URL", server.url)
+        res = runner.invoke(Main.app, ["worker", "--once", "--provider", "gptossloop"])
+
+    assert res.exit_code == 0, res.output
+    assert len(server.requests) == 1
+    assert _inventory_state(project_id) == "succeeded"
 
 
 @pytest.mark.usefixtures("_sovereign_env")
@@ -433,6 +520,7 @@ def test_work_passes_the_chosen_model_to_the_design_provider(tmp_path: Path) -> 
 
     assert res.exit_code == 0, res.output
     assert [request["model"] for request in ollama.requests] == ["picked:1"]
+    assert asyncio.run(_turns(project_id)) == _ONE_TURN
 
 
 def test_both_commands_document_the_model_option() -> None:
