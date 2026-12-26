@@ -1,11 +1,13 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
+import asyncio
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, NoReturn
 from uuid import UUID
 
 import asyncpg
+from sqlalchemy import Executable, Select, insert, literal_column, select
 
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.services.interfaces.notification_sink_interface import (
@@ -16,10 +18,14 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_project_repository_interface import (
     PostgresProjectRepositoryInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -34,6 +40,7 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         self,
         pool: asyncpg.Pool,
         *,
+        orm: PostgresOrmInterface,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         drafts: PhaseTransitionedDraftBuilderInterface | None = None,
         rows: ProjectRowMapper | None = None,
@@ -43,7 +50,11 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
             drafts = ProjectRepository.default_transition_drafts()
         if rows is None:
             rows = ProjectRepository.project_rows()
+        # The phase move is still on the pool: it shares its connection with the ledger
+        # append and with `vibey abandon`'s transaction.
         self._pool = pool
+        self._orm = orm
+        self._projects = OrmTables().table("project")
         self._events = appender
         self._drafts = drafts
         self._rows = rows
@@ -76,39 +87,24 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         them. Any other unique violation is not this rule's and is raised unchanged.
         """
         path = str(repo_path.resolve())
-        async with self._pool.acquire() as conn:
-            try:
-                row = await conn.fetchrow(
-                    """
-                    INSERT INTO project (name, repo_path, max_cycles, config)
-                    VALUES ($1, $2, $3, $4::jsonb)
-                    RETURNING *
-                    """,
-                    name,
-                    path,
-                    max_cycles,
-                    json.dumps(dict(config)),
-                )
-            except asyncpg.exceptions.UniqueViolationError as refused:
-                if refused.constraint_name != ProjectRepository.LIVE_CHECKOUT_INDEX:
-                    raise
-                # Autocommit, so the failed insert left no transaction to abort: the
-                # read that names the holder runs on the same connection. At most one
-                # row can match -- the index this lookup mirrors guarantees it.
-                holder = await conn.fetchrow(ProjectRepository._LIVE_AT_PATH, path)
-                raise CheckoutHeld(
-                    path,
-                    holder_id=holder["id"] if holder is not None else None,
-                    holder_phase=holder["phase"] if holder is not None else None,
-                ) from refused
-            if row is None:
-                raise LookupError("project insert returned no row")
-            return self._rows.to_record(row)
+        statement = (
+            insert(self._projects)
+            .values(name=name, repo_path=path, max_cycles=max_cycles, config=dict(config))
+            .returning(*self._projects.c)
+        )
+        # Gathered, not awaited in a `try`: an error leaving SQLAlchemy's greenlet
+        # silences line tracing until the frame is next resumed (see the migrator).
+        outcomes = await asyncio.gather(self._first(statement), return_exceptions=True)
+        outcome: Mapping[str, Any] | BaseException | None = outcomes[0]
+        if isinstance(outcome, BaseException):
+            await self._refuse(path, outcome)
+        if outcome is None:
+            raise LookupError("project insert returned no row")
+        return self._rows.to_record(outcome)
 
     async def get(self, project_id: UUID) -> ProjectRecord | None:
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM project WHERE id = $1", project_id)
-            return self._rows.to_record(row) if row is not None else None
+        row = await self._first(select(self._projects).where(self._projects.c["id"] == project_id))
+        return self._rows.to_record(row) if row is not None else None
 
     async def get_latest(self) -> ProjectRecord | None:
         """The newest project, what a command given no `PROJECT_ID` acts on: `created_at`
@@ -120,11 +116,8 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         free to take once every project before it there was abandoned -- so of the two it
         is the live one this returns.
         """
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM project ORDER BY created_at DESC, id DESC LIMIT 1"
-            )
-            return self._rows.to_record(row) if row is not None else None
+        row = await self._first(self._newest_first().limit(1))
+        return self._rows.to_record(row) if row is not None else None
 
     async def list_all(self) -> tuple[ProjectRecord, ...]:
         """Every project, newest first: `created_at` descending, then id, so two projects
@@ -133,9 +126,47 @@ class PostgresProjectRepository(PostgresProjectRepositoryInterface):
         Read through the shared row mapper, so a project in a phase a newer vibey wrote
         is listed with its stored text (vibey#287) rather than taking the listing down.
         """
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch("SELECT * FROM project ORDER BY created_at DESC, id DESC")
-            return tuple(self._rows.to_record(row) for row in rows)
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(self._newest_first())).mappings().all()
+        return tuple(self._rows.to_record(row) for row in rows)
+
+    def _newest_first(self) -> Select[Any]:
+        return select(self._projects).order_by(
+            self._projects.c["created_at"].desc(), self._projects.c["id"].desc()
+        )
+
+    async def _first(self, statement: Executable) -> Mapping[str, Any] | None:
+        """The statement's first row, in a transaction of its own: committed, for the insert."""
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+        return None if row is None else dict(row)
+
+    async def _refuse(self, path: str, failure: BaseException) -> NoReturn:
+        """Raise what a failed insert means. A second live project at `path` is
+        `CheckoutHeld`, naming the holder; any other error the database raised is the
+        driver's own, unwrapped; anything else is itself."""
+        driver = getattr(getattr(failure, "orig", None), "__cause__", None)
+        if not isinstance(driver, asyncpg.PostgresError):
+            raise failure
+        if (
+            not isinstance(driver, asyncpg.exceptions.UniqueViolationError)
+            or driver.constraint_name != ProjectRepository.LIVE_CHECKOUT_INDEX
+        ):
+            raise driver
+        # The failed insert's transaction is gone, so this reads on its own. At most one
+        # row can match -- the index this lookup mirrors guarantees it, and the literal
+        # is what lets the planner prove the partial index serves it.
+        holder = await self._first(
+            select(self._projects).where(
+                self._projects.c["repo_path"] == path,
+                self._projects.c["phase"] != literal_column("'abandoned'"),
+            )
+        )
+        raise CheckoutHeld(
+            path,
+            holder_id=holder["id"] if holder is not None else None,
+            holder_phase=holder["phase"] if holder is not None else None,
+        ) from driver
 
     async def transition(
         self,

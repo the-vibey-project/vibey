@@ -30,7 +30,9 @@ from vibey.infrastructure.engine.repositories.postgres_project_repository import
 def repo(request: pytest.FixtureRequest) -> ProjectRepositoryInterface:
     if request.param == "memory":
         return InMemoryProjectRepository()
-    return PostgresProjectRepository(request.getfixturevalue("migrated_pool"))
+    return PostgresProjectRepository(
+        request.getfixturevalue("migrated_pool"), orm=request.getfixturevalue("migrated_pool")
+    )
 
 
 async def test_a_new_project_round_trips(repo: ProjectRepositoryInterface, tmp_path: Path) -> None:
@@ -104,7 +106,7 @@ async def test_create_starts_at_intake_and_the_latest_is_the_newest(
     repo: ProjectRepositoryInterface = (
         InMemoryProjectRepository(clock=clock)
         if database is None
-        else PostgresProjectRepository(database)
+        else PostgresProjectRepository(database, orm=database)
     )
     assert await repo.get_latest() is None
     old = await repo.create("p", tmp_path / "a" / "..", max_cycles=5, config={})
@@ -126,7 +128,7 @@ async def test_a_move_is_ledgered_once_and_a_replay_appends_nothing(
         repo: ProjectRepositoryInterface = InMemoryProjectRepository(ledger=ledger)  # type: ignore[arg-type]
     else:
         ledger = PostgresLedgerRepository(database)
-        repo = PostgresProjectRepository(database)
+        repo = PostgresProjectRepository(database, orm=database)
     record = await repo.create("p", tmp_path, max_cycles=5, config={})
 
     await repo.transition(record.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)

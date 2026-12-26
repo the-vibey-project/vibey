@@ -151,7 +151,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                         conn, endpoints, MigrationCatalog.packaged().migrations()
                     )
 
-                projects = PostgresProjectRepository(pool, notifications=notifications)
+                projects = PostgresProjectRepository(pool, orm=orm, notifications=notifications)
                 ledger = PostgresLedgerRepository(orm, telemetry=telemetry)
                 yield Persistence(
                     projects=projects,

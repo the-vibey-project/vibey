@@ -105,7 +105,7 @@ async def test_decompose_implement_verify_integrate_run_end_to_end_through_the_q
         ("git", "-C", str(repo_path), "rev-parse", "vibey/1/skeleton", "vibey/1/integration")
     )
 
-    projects = PostgresProjectRepository(migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
     project = await projects.create("scripted-build", repo_path, max_cycles=10, config={})
     project_id = project.project_id
     naming = WorktreeNaming(project_id, 1)
