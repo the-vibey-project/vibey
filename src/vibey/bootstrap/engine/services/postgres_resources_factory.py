@@ -165,7 +165,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     review_ledger=PostgresReviewLedger(ledger),
                     deploy_review_ledger=PostgresReviewLedger(ledger, phase=Phase.DEPLOY_REVIEW),
                     ledger_search=PostgresLedgerSearchRepository(orm),
-                    engine_health_repo=PostgresEngineHealthRepository(pool),
+                    engine_health_repo=PostgresEngineHealthRepository(orm),
                     rotation_cursors=PostgresRotationCursorRepository(pool),
                     handoffs=PostgresHandoffRepository(orm),
                     integration_lock=PostgresAdvisoryLock(orm),
