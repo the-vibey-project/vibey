@@ -1,13 +1,16 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import dataclasses
 import json
+from uuid import uuid4
 
 import pytest
 
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.services import test_harness_config
 from vibey.domain.engine.services.config import Config
 from vibey.domain.engine.services.interfaces import test_harness_config_interface
+from vibey.domain.engine.services.measure_config import MeasureConfig
 
 ARCHITECTURE_DOC_EXAMPLE = """
 [project]
@@ -1223,3 +1226,73 @@ def test_test_harness_config_satisfies_its_interface() -> None:
         test_harness_config.TestHarnessConfig(),
         test_harness_config_interface.TestHarnessConfigInterface,
     )
+
+
+# ── [measure] (vibey#645) ────────────────────────────────────────────────────
+
+_PROJECT = '[project]\nname = "p"\n'
+
+
+def test_measure_defaults() -> None:
+    measure = Config.load_config_from_string(_PROJECT).measure
+
+    assert measure == MeasureConfig()
+    assert measure.fleet_project_id == MeasurementScope.FLEET_PROJECT_ID
+    assert measure.sample_seconds == 60
+    assert (measure.family_telemetry, measure.family_spans) == (True, False)
+    assert measure.logs == (".vibey/measurements.jsonl",)
+    assert measure.amqp_queues == ()
+
+
+def test_measure_keys_parse_from_toml() -> None:
+    project_id = uuid4()
+
+    measure = Config.load_config_from_string(
+        f'{_PROJECT}[measure]\nfleet_project_id = "{project_id}"\nsample_seconds = 5\n'
+        "family_telemetry = false\nfamily_spans = true\n"
+        'logs = [" a.jsonl ", "b.jsonl"]\namqp_queues = []\n'
+    ).measure
+
+    assert measure == MeasureConfig(
+        fleet_project_id=project_id,
+        sample_seconds=5,
+        family_telemetry=False,
+        family_spans=True,
+        logs=("a.jsonl", "b.jsonl"),
+        amqp_queues=(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ('fleet_project_id = "nope"', "fleet_project_id"),
+        ("sample_seconds = 0", "sample_seconds"),
+        ("sample_seconds = true", "sample_seconds"),
+        ("sample_seconds = 1.5", "sample_seconds"),
+        ('logs = [""]', "logs"),
+        ("logs = 3", "logs"),
+        ("amqp_queues = [1]", "amqp_queues"),
+        ('family_spans = "yes"', "family_spans"),
+    ],
+)
+def test_invalid_measure_config_is_rejected(line: str, key: str) -> None:
+    with pytest.raises(ConfigError) as refused:
+        Config.load_config_from_string(f"{_PROJECT}[measure]\n{line}\n")
+
+    assert refused.value.path == f"measure.{key}"
+
+
+def test_a_measure_table_that_is_not_a_table_is_refused() -> None:
+    with pytest.raises(ConfigError) as refused:
+        Config.load_config_from_string("measure = 1\n" + _PROJECT)
+
+    assert refused.value.path == "measure"
+
+
+def test_measure_lists_accept_comma_separated_text() -> None:
+    measure = MeasureConfig.from_data({"measure": {"logs": "a, b"}})
+
+    assert measure.logs == ("a", "b")
+    with pytest.raises(ConfigError):
+        MeasureConfig.from_data({"measure": {"logs": "a,,b"}})

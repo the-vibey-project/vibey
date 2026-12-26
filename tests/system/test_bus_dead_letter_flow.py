@@ -92,7 +92,7 @@ async def test_a_parked_dead_letter_is_settled_by_its_answer(
 
         job = await resources.jobs.get(job_id)
         assert job is not None and job.state is JobState.SUCCEEDED
-        bus = resources.bus
+        bus = resources.bus.inner
         assert isinstance(bus, InMemoryBus)
         depths = {d.queue: d.ready for d in await bus.depths()}
         assert depths.get("vibey.jobs", 0) == (1 if replayed else 0)
