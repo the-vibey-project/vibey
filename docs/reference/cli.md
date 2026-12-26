@@ -1610,11 +1610,15 @@ vibey work 0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10 --provider scripted --max-turns 
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | With no `--provider`, DESIGN runs on `claudeloop`, the Claude Code CLI (ADR-0107). `gptossloop` runs the sovereign local DESIGN provider on Ollama (ADR-0015, ADR-0027, ADR-0064); its research stage searches the web [local first](#local-first-search) and reads material from `$VIBEY_EVIDENCE_DIR`, and with no evidence at all it refuses rather than inventing a source: by default it parks a `research_evidence` gate (see `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE`). `claudeloop` (the default) runs a real, paid session capped by `--max-turns` and `--max-dollars`; its spend is recorded as `budget_spent` ledger events so the budget brake counts it. `scripted` needs no live engine. `qwenloop` is still accepted: it is read as `gptossloop`, with `--provider qwenloop is now --provider gptossloop (ADR-0064) ...` on stderr. Any other value exits 3 with `Error: provider must be 'scripted', 'claudeloop', or 'gptossloop'`. |
 | `--max-turns N` | `1` | Turn cap for this one job (min 1). |
 | `--max-dollars F` | `0.25` | Dollar cap for this one job (0.01–10). |
-| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`; ignored by the other providers. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
+| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and for VISUAL_DESIGN under every provider but `scripted`. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
 | `--ignore-sabbath` | off | Run even while the Sabbath window would rest this command; for this one command only, said on stderr, never stored (see [`vibey sabbath`](#vibey-sabbath)). |
 
-In VISUAL_DESIGN only `--provider scripted` works; any other provider exits
-3 with `Error: no live VisualInventoryProducer is implemented yet; use --provider scripted`.
+In VISUAL_DESIGN, `--provider scripted` runs the offline fake. Every other
+provider, and no `--provider` at all, derives the screen inventory on the local
+model (`$VIBEY_OLLAMA_URL`, `--ollama-model`): there is no paid visual producer,
+so a paid provider relays through the sovereign host. An answer that breaks the
+inventory's rules is asked again, at most `$VIBEY_VISUAL_MAX_ATTEMPTS` answers in
+all (default 3, 1 to 10).
 An unknown `PROJECT_ID` exits 3.
 
 ## `vibey design`
@@ -2973,7 +2977,7 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | DESIGN and decomposition providers. `claudeloop` is the default (ADR-0107). `gptossloop` uses the sovereign local DESIGN and decomposition providers on Ollama (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; reads `$VIBEY_EVIDENCE_DIR`), recorded in the ledger as `gptossloop`. `claudeloop` uses a live session for both DESIGN and decomposition, capped by `--max-turns` / `--max-dollars`. `scripted` is fully offline. `qwenloop` is still accepted and read as `gptossloop`, with a notice on stderr (ADR-0064). Any other value exits 2. |
 | `--max-turns N` | `25` | Turn cap per claudeloop DESIGN or decomposition session (min 1). |
 | `--max-dollars F` | `2.0` | Dollar cap per claudeloop DESIGN or decomposition session (0.01–10). |
-| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and the model the worker hands gptossloop (below); accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). Ignored by the other providers. |
+| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and the model the worker hands gptossloop (below); accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). Under every provider but `scripted` it also serves VISUAL_DESIGN. |
 | `--project ID` | latest | Project to work on. |
 | `--all-projects` | off | Serve every project ([#1189](https://github.com/the-vibey-project/vibey/issues/1189)). Each pass asks the queue which projects have a job the claim would hand out now, ordered by each project's next job in the claim's own order (bump, priority, due time), and claims through that project's own loop — the same `FOR UPDATE SKIP LOCKED` claim, budgets, Sabbath gate, capacity circuits, phase gates and engine selection a single-project worker uses. A project's loops are built, and its engines preflighted, the first time it has work. A project that cannot be served (an unknown phase, an `--engines` list matching none of its engines, a forbidden `engine_environment`) prints `project <name> refused: its jobs stay queued for a worker that can serve them` and the worker goes on with the others. With nothing queued anywhere it waits on any project's `vibey_job_ready` instead of exiting, so a supervised worker never restart-loops. Parallel loops (`-j`) are clamped to the CPU count only. Exits 2 with `--project`, `--wait-for-project` or `--auto-answer`. This is what `vibey supervisor install` runs. |
 | `--wait-for-project SECONDS` | unset (min 1.0) | Poll every N seconds for a project instead of exiting 1 when none exists yet — for long-lived deployments, where exiting means a restart loop. |
@@ -2993,7 +2997,8 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 
 **What no acceptance flag answers.** The publish interview is answered only by `--auto-publish`. The deployment gates (`deploy_interview`, `deploy_acceptance`, `deploy_demo_review`, `deploy_failure_triage`) and every spending gate (`budget_exhausted`) are never answered by any of these flags, together or alone. `deploy_acceptance` is explicit consent to change real infrastructure, which no flag sends. `--auto-accept-design` never opts into VISUAL_DESIGN, so that stage is never entered by an unattended run.
 
-The VISUAL_DESIGN stage always uses the scripted visual provider.
+The VISUAL_DESIGN stage derives its screen inventory on the local model under
+every provider but `scripted`, which uses the offline fake.
 
 On start the worker preflights every allowed engine — including each local
 engine that is switched on, so a local engine is visible in `vibey engines`
@@ -3192,6 +3197,7 @@ Read by [`vibey -w`](#running-a-command-on-the-workflows) and by the hub's
 
 | Variable | Read by | Default and effect |
 |---|---|---|
+| `VIBEY_VISUAL_MAX_ATTEMPTS` | `work`, `worker` | How many model answers VISUAL_DESIGN's inventory judges before the job fails: 1 to 10, default 3. |
 | `VIBEY_EVIDENCE_DIR` | `work --provider gptossloop`, `worker --provider gptossloop` | Unset. A directory of reading material for the gptossloop DESIGN provider's research stage ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). With it unset and no search backend answering, research has no evidence, and what happens is `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` (below). |
 | `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` | every command that opens the queue (`build_app`, through the environment overlay) | Unset: [`[design.research] on_unavailable`](configuration.md#designresearch), default `gate`. `gate` parks a `research_evidence` gate for a person; `record_gap` records the topic as not researched and goes on. Any other value fails the start. `worker --auto-record-research-gaps` and `--autonomous` set it to `record_gap` for that worker. |
 
