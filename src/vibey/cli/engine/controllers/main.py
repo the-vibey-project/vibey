@@ -1171,6 +1171,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         health=health_repo,
                         ledger=resources.ledger,
                         project_id=project.project_id,
+                        observed_at=resources.clock.now(),
                     )
 
                     async def _fetch_state() -> DashboardState:
@@ -1180,6 +1181,7 @@ kept under this name for the same reason as `_database_security_section`."""
                             health=health_repo,
                             ledger=resources.ledger,
                             project_id=project.project_id,
+                            observed_at=resources.clock.now(),
                         )
 
                     tui_app = VibeyDashboardApp(
@@ -1429,6 +1431,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     health=health_repo,
                     ledger=resources.ledger,
                     project_id=target_id,
+                    observed_at=resources.clock.now(),
                 )
 
                 if as_json:
@@ -1447,6 +1450,7 @@ kept under this name for the same reason as `_database_security_section`."""
                         f"Phase: {state.phase_label} | Cycle: {state.cycle}/{state.max_cycles}{vis}{dep}"
                     )
                     typer.echo(f"Repo: {state.repo_path}")
+                    typer.echo(f"Status: {state.status_line}")
                     typer.echo("\nQueue Depth:")
                     for k, v in state.queue_depth.items():
                         typer.echo(f"  {k.name if isinstance(k, JobState) else k.value}: {v}")

@@ -3584,3 +3584,43 @@ def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cann
     assert res.exit_code == 0, res.output
     assert "project stuck refused: its jobs stay queued" in res.output
     assert "no ready job" in res.output
+
+
+def test_status_names_its_object_source_and_cutoff(tmp_path: Path) -> None:
+    """10.f: the text says what the status is about, where it was read, and when."""
+    project_id = asyncio.run(_seed_status_project(tmp_path))
+
+    res = runner.invoke(Main.app, ["status", str(project_id)])
+
+    assert res.exit_code == 0, res.output
+    lines = res.stdout.splitlines()
+    status = lines[next(i for i, line in enumerate(lines) if line.startswith("Repo: ")) + 1]
+    assert status.startswith(
+        f"Status: project {project_id}: active (ready 1, leased 0) — scope: cycle 1; "
+        "source: store-snapshot (project, job and engine_health rows; ledger"
+    ), status
+    assert datetime.fromisoformat(status.split("; cutoff: ")[1]).utcoffset() is not None
+
+
+def test_status_json_carries_the_evidence_claim(tmp_path: Path) -> None:
+    project_id = asyncio.run(_seed_status_project(tmp_path))
+
+    before = datetime.now(UTC)
+    res = runner.invoke(Main.app, ["status", "--json", str(project_id)])
+    after = datetime.now(UTC)
+
+    assert res.exit_code == 0, res.output
+    (claim,) = json.loads(res.stdout)["evidence"]
+    assert set(claim) == {
+        "subject",
+        "status",
+        "detail",
+        "source",
+        "locator",
+        "scope",
+        "cutoff",
+    }
+    assert claim["status"] == "active"
+    assert claim["source"] == "store-snapshot"
+    assert claim["scope"] == "cycle 1"
+    assert before <= datetime.fromisoformat(claim["cutoff"]) <= after

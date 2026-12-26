@@ -62,6 +62,7 @@ class CliHubProbes(CliHubProbesInterface):
             health=resources.engine_health_repo,
             ledger=resources.ledger,
             project_id=project_id,
+            observed_at=resources.clock.now(),
         )
         return self._status.document(state)
 
