@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+import click
+import pytest
 from typer.testing import CliRunner, Result
 
 from vibey.cli.claudeloop.controllers.app import App
@@ -32,41 +34,19 @@ def test_version_flag() -> None:
     assert VibeyVersion.CURRENT in _plain(result.stdout)
 
 
-def test_root_help_is_man_page(monkeypatch) -> None:
-    import io
-    import sys
-
-    from vibey.cli.claudeloop.controllers.app import App
-
-    buffer = io.StringIO()
-    monkeypatch.setattr(sys, "argv", ["claudeloop", "--help"])
-    monkeypatch.setattr(sys, "stdout", buffer)
-    assert App.main() == 0
-    stdout = buffer.getvalue()
+def test_root_help_is_man_page(capsys) -> None:
+    assert App.main(["claudeloop", "--help"]) == 0
+    stdout = capsys.readouterr().out
     assert "NAME" in stdout
     assert "SYNOPSIS" in stdout
     assert "claudeloop run" in stdout
     assert "SEE ALSO" in stdout
 
 
-def test_help_flag_lists_all_commands() -> None:
+def test_help_flag_lists_all_commands(capsys) -> None:
     """Installed entry point uses main(), which renders the manual for root --help."""
-    import io
-    import sys
-
-    from vibey.cli.claudeloop.controllers.app import App
-
-    buffer = io.StringIO()
-    old_argv = sys.argv
-    old_stdout = sys.stdout
-    try:
-        sys.argv = ["claudeloop", "--help"]
-        sys.stdout = buffer
-        assert App.main() == 0
-        stdout = _plain(buffer.getvalue())
-    finally:
-        sys.argv = old_argv
-        sys.stdout = old_stdout
+    assert App.main(["claudeloop", "--help"]) == 0
+    stdout = _plain(capsys.readouterr().out)
     for command in (
         "run",
         "resume",
@@ -131,21 +111,15 @@ def test_doctor_help() -> None:
     assert result.exit_code == 0
 
 
-def test_api_dispatch_via_main(monkeypatch) -> None:
-    import sys
-
-    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
-    from vibey.cli.claudeloop.controllers.app import App
-
+def test_api_dispatch_via_main() -> None:
     called: list[list[str]] = []
 
     class _FakeGroup:
         def main(self, *, args: list[str], prog_name: str, standalone_mode: bool) -> None:
             called.append(args)
 
-    monkeypatch.setattr(RunnerContext, "build_api_click_group", lambda: _FakeGroup())
-    monkeypatch.setattr(sys, "argv", ["claudeloop", "api", "models", "list", "--help"])
-    assert App.main() == 0
+    argv = ["claudeloop", "api", "models", "list", "--help"]
+    assert App.main(argv, api_group=_FakeGroup) == 0
     assert called == [["models", "list", "--help"]]
 
 
@@ -159,40 +133,21 @@ def test_api_stub_direct_invocation() -> None:
     assert "Usage" in plain
 
 
-def test_main_api_click_exit_propagates_as_system_exit(monkeypatch) -> None:
-    import sys
-
-    import click
-
-    from vibey.bootstrap.claudeloop.services.runner_context import RunnerContext
-    from vibey.cli.claudeloop.controllers.app import App
-
+def test_main_api_click_exit_propagates_as_system_exit() -> None:
     class _FakeGroup:
         def main(self, *, args: list[str], prog_name: str, standalone_mode: bool) -> None:
             raise click.exceptions.Exit(3)
 
-    monkeypatch.setattr(RunnerContext, "build_api_click_group", lambda: _FakeGroup())
-    monkeypatch.setattr(sys, "argv", ["claudeloop", "api", "models", "list"])
-    raised: SystemExit | None = None
-    try:
-        App.main()
-    except SystemExit as exc:
-        raised = exc
-    assert raised is not None
-    assert raised.code == 3
+    with pytest.raises(SystemExit) as raised:
+        App.main(["claudeloop", "api", "models", "list"], api_group=_FakeGroup)
+    assert raised.value.code == 3
 
 
-def test_main_dispatches_non_api_commands_to_app(monkeypatch) -> None:
-    import sys
+def test_main_dispatches_non_api_commands_to_app() -> None:
+    calls: list[dict[str, object]] = []
 
-    from vibey.cli.claudeloop.controllers.app import App
+    def _fake_app(*, args: list[str], prog_name: str) -> None:
+        calls.append({"args": args, "prog_name": prog_name})
 
-    calls: list[dict[str, str]] = []
-
-    def _fake_app(*, prog_name: str) -> None:
-        calls.append({"prog_name": prog_name})
-
-    monkeypatch.setattr(App, "app", _fake_app)
-    monkeypatch.setattr(sys, "argv", ["claudeloop", "status"])
-    assert App.main() == 0
-    assert calls == [{"prog_name": "claudeloop"}]
+    assert App.main(["claudeloop", "status"], run=_fake_app) == 0
+    assert calls == [{"args": ["status"], "prog_name": "claudeloop"}]

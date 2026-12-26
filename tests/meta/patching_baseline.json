@@ -19,41 +19,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/claudeloop/test_app.py": {
-    "setattr": 8,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_asyncio_bridge.py": {
-    "setattr": 0,
-    "patch": 1,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_backend_profiles_cli.py": {
-    "setattr": 2,
-    "patch": 6,
-    "mock": 6
-  },
-  "tests/cli/claudeloop/test_cli_commands.py": {
-    "setattr": 24,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_man_page.py": {
-    "setattr": 4,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/claudeloop/test_resume_cmd.py": {
-    "setattr": 0,
-    "patch": 27,
-    "mock": 28
-  },
-  "tests/cli/claudeloop/test_run_cmd.py": {
-    "setattr": 0,
-    "patch": 72,
-    "mock": 70
-  },
   "tests/cli/codexloop/test_app.py": {
     "setattr": 8,
     "patch": 0,

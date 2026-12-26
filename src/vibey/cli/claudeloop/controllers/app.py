@@ -1,7 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import typer
 
@@ -197,22 +199,29 @@ class App(AppInterface):
         RunnerContext.configure_cli_logging(plan=plan, log_file=log_file)
 
     @staticmethod
-    def main() -> int:
+    def main(
+        argv: list[str] | None = None,
+        *,
+        api_group: Callable[[], Any] | None = None,
+        run: Callable[..., object] | None = None,
+    ) -> int:
+        """Run the command line over `argv`, or the process's own arguments."""
         import sys
 
         import click
 
-        if App._root_wants_man_help(sys.argv):
+        line = sys.argv if argv is None else argv
+        if App._root_wants_man_help(line):
             ManPage.write_man_page()
             return 0
 
-        if len(sys.argv) > 1 and sys.argv[1] == "api":
-            group = RunnerContext.build_api_click_group()
+        if len(line) > 1 and line[1] == "api":
+            group = (api_group or RunnerContext.build_api_click_group)()
             try:
-                group.main(args=sys.argv[2:], prog_name="claudeloop api", standalone_mode=True)
+                group.main(args=line[2:], prog_name="claudeloop api", standalone_mode=True)
             except click.exceptions.Exit as exc:
                 code = 0 if exc.exit_code is None else exc.exit_code
                 raise SystemExit(code) from exc
             return 0
-        App.app(prog_name="claudeloop")
+        (run or App.app)(args=None if argv is None else argv[1:], prog_name="claudeloop")
         return 0
