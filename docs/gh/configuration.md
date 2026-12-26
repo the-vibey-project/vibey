@@ -769,6 +769,14 @@ itself leave the machine. A runner on another host is read only with `--online` 
 | `stages` | string list / empty | The pipeline, in order. Empty means the nine default stages: `install`, `interview`, `feature-branch`, `develop`, `develop-deployment`, `develop-validation`, `main`, `main-deployment`, `main-validation`. A stage that is not one of these needs its own `[estimate.requirements.<stage>]` table. |
 | `requirements` | table of stage tables / empty | `"material.property" = minimum` per stage, on the 0..1 scale where 1 is peak. A table **replaces** that stage's default vector outright. A table for a stage the pipeline never reaches is an error, and so is an unknown material or property. |
 | `report_first` | string list / `["agency"]` | Materials whose shortfalls lead the report, in order. |
+| `merge_stages` | table / `{develop = "integration", main = "release"}` | Which stages merge, and into which branch of `[branches]`. Read by the agency probe. |
+| `required_token_scopes` | string list / empty | Scopes the calling token must hold. One it lacks makes `agency.availability` 0. |
+| `hardware_window` | integer / `32` | How many of the latest `hardware_sample` lines of the fit journal the hardware series judges. |
+| `hardware_minimum` | integer / `3` | The fewest samples it will judge; with fewer, `hardware.stability` and `hardware.reliability` stay unknown. |
+| `endpoints` | table of string lists / empty | Per stage, the `tcp://host:port`, `http://` or `https://` endpoints the network probe samples. Empty leaves the network coordinates unknown. |
+| `network_samples` | integer / `3` | Attempts per endpoint. |
+| `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
+| `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
 
 ```toml
 [estimate]

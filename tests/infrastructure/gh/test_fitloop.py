@@ -11,6 +11,10 @@ import pytest
 
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.repositories.fit_journal import FitJournal
+from vibey.infrastructure.gh.repositories.interfaces.fit_journal_interface import (
+    FitJournalInterface,
+)
 from vibey.infrastructure.gh.services.fit_loop import FitLoop
 from vibey.infrastructure.gh.services.fit_support import FitSupport
 from vibey.infrastructure.gh.services.fitloop import Fitloop
@@ -477,3 +481,65 @@ def test_replay_never_mixes_one_models_timings_into_anothers(tmp_path: Path):
     assert again.replay() == 1
     assert again.estimate.base_s == 60.0
     assert len(Fitloop.recorded_observations(journal)) == 2
+
+
+def test_the_journal_declares_its_seam() -> None:
+    assert isinstance(FitJournal(None), FitJournalInterface)
+    assert FitJournal(None).path is None
+
+
+def test_the_journal_appends_one_sorted_line_per_entry(tmp_path: Path) -> None:
+    path = tmp_path / "deep" / "fit.jsonl"
+
+    FitJournal(path).append({"kind": "hardware_sample", "b": 2, "a": 1})
+
+    assert path.read_text(encoding="utf-8") == '{"a": 1, "b": 2, "kind": "hardware_sample"}\n'
+
+
+def test_the_journal_reads_back_one_kind_and_skips_damage(tmp_path: Path) -> None:
+    path = tmp_path / "fit.jsonl"
+    path.write_text(
+        '{"kind": "observation"}\n'
+        '{"kind": "hardware_sample", "n": 1}\n'
+        '{"kind": "hardware_sample", "n": 2}\n'
+        "not json\n"
+        "[1, 2]\n"
+        '{"kind": "hardware_sample", "n": 3}\n',
+        encoding="utf-8",
+    )
+    journal = FitJournal(path)
+
+    assert [e["n"] for e in journal.entries("hardware_sample")] == [1, 2, 3]
+    assert [e["n"] for e in journal.entries("hardware_sample", last=2)] == [2, 3]
+    assert journal.entries("hardware_sample", last=0) == []
+    assert journal.entries("decision") == []
+
+
+def test_a_journal_that_cannot_be_read_or_written_never_raises(tmp_path: Path) -> None:
+    journal = FitJournal(tmp_path)  # a directory
+
+    journal.append({"kind": "x"})
+
+    assert journal.entries("x") == []
+
+
+def test_a_journal_of_bytes_that_are_not_text_yields_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "fit.jsonl"
+    path.write_bytes(b"\xff\xfe\n")
+
+    assert FitJournal(path).entries("x") == []
+
+
+def test_no_journal_keeps_nothing() -> None:
+    FitJournal(None).append({"kind": "x"})
+
+    assert FitJournal(None).entries("x") == []
+
+
+def test_the_fit_loop_writes_through_the_journal(tmp_path: Path) -> None:
+    path = tmp_path / "j.jsonl"
+
+    FitLoop("m", journal=path, model_sampler=_Sampler(None)).observe(1024, 1.5, 1)
+
+    assert FitJournal(path).entries("observation")[0]["elapsed_s"] == 1.5
+    assert len(Fitloop.recorded_observations(path, "m")) == 1
