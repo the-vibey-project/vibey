@@ -124,3 +124,123 @@ class RecordingEmails:
 def broken_alerting(*args: Any, **kwargs: Any) -> None:
     """An alert seam that always fails."""
     raise RuntimeError("alerting is down")
+
+
+class MessageLockLostError(Exception):
+    """A settlement of a message whose lock is gone."""
+
+
+@dataclass(eq=False)
+class BusMessage:
+    body: Any
+    delivery_count: int = 0
+    locked_until: float | None = None
+
+
+@dataclass(frozen=True)
+class DeadLetter:
+    body: Any
+    reason: str
+    error_description: str
+
+
+@dataclass
+class BusQueue:
+    waiting: list[BusMessage] = field(default_factory=list)
+    locked: list[BusMessage] = field(default_factory=list)
+    dead: list[DeadLetter] = field(default_factory=list)
+
+
+class InMemoryServiceBus:
+    """Queues with peek-lock delivery. A lock lasts `lock_seconds` by the injected clock."""
+
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float],
+        lock_seconds: float = 30.0,
+        max_delivery_count: int = 10,
+    ) -> None:
+        self.clock = clock
+        self.lock_seconds = lock_seconds
+        self.max_delivery_count = max_delivery_count
+        self.queues: dict[str, BusQueue] = {}
+
+    def queue(self, name: str) -> BusQueue:
+        return self.queues.setdefault(name, BusQueue())
+
+    def get_queue_sender(self, *, queue_name: str) -> InMemoryBusSender:
+        return InMemoryBusSender(self, queue_name)
+
+    def get_queue_receiver(self, *, queue_name: str) -> InMemoryBusReceiver:
+        return InMemoryBusReceiver(self, queue_name)
+
+    def dead_letters(self, queue_name: str) -> list[DeadLetter]:
+        self.release_expired(queue_name)
+        return list(self.queue(queue_name).dead)
+
+    def release_expired(self, queue_name: str) -> None:
+        for message in list(self.queue(queue_name).locked):
+            if message.locked_until is not None and self.clock() >= message.locked_until:
+                self.release(queue_name, message)
+
+    def release(self, queue_name: str, message: BusMessage) -> None:
+        """Return a locked message to its queue, or dead-letter it once it is used up."""
+        queue = self.queue(queue_name)
+        queue.locked.remove(message)
+        message.locked_until = None
+        if message.delivery_count >= self.max_delivery_count:
+            queue.dead.append(DeadLetter(message.body, "MaxDeliveryCountExceeded", ""))
+        else:
+            queue.waiting.append(message)
+
+
+class InMemoryBusSender:
+    def __init__(self, bus: InMemoryServiceBus, queue_name: str) -> None:
+        self._bus = bus
+        self._queue_name = queue_name
+
+    def send_messages(self, body: Any) -> None:
+        self._bus.queue(self._queue_name).waiting.append(BusMessage(body))
+
+
+class InMemoryBusReceiver:
+    def __init__(self, bus: InMemoryServiceBus, queue_name: str) -> None:
+        self._bus = bus
+        self._queue_name = queue_name
+
+    def receive_messages(self, *, max_message_count: int = 1) -> list[BusMessage]:
+        self._bus.release_expired(self._queue_name)
+        queue = self._bus.queue(self._queue_name)
+        taken = queue.waiting[:max_message_count]
+        del queue.waiting[: len(taken)]
+        for message in taken:
+            message.delivery_count += 1
+            message.locked_until = self._bus.clock() + self._bus.lock_seconds
+            queue.locked.append(message)
+        return taken
+
+    def complete_message(self, message: BusMessage) -> None:
+        self._take(message)
+
+    def abandon_message(self, message: BusMessage) -> None:
+        self._check(message)
+        self._bus.release(self._queue_name, message)
+
+    def dead_letter_message(
+        self, message: BusMessage, *, reason: str, error_description: str
+    ) -> None:
+        self._take(message)
+        self._bus.queue(self._queue_name).dead.append(
+            DeadLetter(message.body, reason, error_description)
+        )
+
+    def _check(self, message: BusMessage) -> None:
+        self._bus.release_expired(self._queue_name)
+        if message not in self._bus.queue(self._queue_name).locked:
+            raise MessageLockLostError(message.body)
+
+    def _take(self, message: BusMessage) -> None:
+        self._check(message)
+        self._bus.queue(self._queue_name).locked.remove(message)
+        message.locked_until = None
