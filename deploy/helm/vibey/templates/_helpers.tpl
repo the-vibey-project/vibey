@@ -363,6 +363,7 @@ Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
               value: {{ printf "redis://%s-redis.%s.svc.%s:6379/0" $fullName $root.Release.Namespace $root.Values.clusterDomain | quote }}
             {{- end }}
             {{- if and (or (eq $only "") (eq $only "bus")) $root.Values.surfaces.rabbitmq.enabled }}
+            {{- if include "vibey.brokerEnabled" $root }}
             - name: VIBEY_BUS_URL
               value: {{ include "vibey.surfaceURL" (dict "root" $root "name" "rabbitmq" "port" 15672) | quote }}
             - name: VIBEY_BUS_USERNAME
@@ -375,6 +376,7 @@ Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
                 secretKeyRef:
                   name: {{ $fullName }}-rabbitmq
                   key: password
+            {{- end }}
             {{- end }}
             {{- if eq $only "" }}
             {{- /* The queue reaper's thresholds, as code (ADR-0056). The same ones judge the
@@ -429,4 +431,56 @@ Moved here verbatim from worker.yaml; the goldens are byte-for-byte unchanged.
               value: "vibey-audit"
             {{- end }}
             {{- end }}
+{{- end -}}
+
+{{/*
+Whether the chart runs the broker itself: "true", or empty. Both switches must be on:
+broker.enabled, and surfaces.rabbitmq.enabled, which switched it off before broker.* existed.
+*/}}
+{{- define "vibey.brokerEnabled" -}}
+{{- if and .Values.broker.enabled .Values.surfaces.rabbitmq.enabled }}true{{ end -}}
+{{- end -}}
+
+{{/* A string safe in a URL's userinfo or path segment. urlquery writes a space as "+",
+which a URL reads as a plus sign there. */}}
+{{- define "vibey.urlescape" -}}
+{{- . | toString | urlquery | replace "+" "%20" -}}
+{{- end -}}
+
+{{- define "vibey.brokerUserinfo" -}}
+{{- printf "%s:%s" (include "vibey.urlescape" .Values.surfaces.rabbitmq.username) (include "vibey.urlescape" .Values.surfaces.rabbitmq.password) -}}
+{{- end -}}
+
+{{/*
+The Secret and key holding the broker's AMQP URL, as a secretKeyRef body: the chart's own
+broker, else broker.existingSecret. Empty when there is neither.
+*/}}
+{{- define "vibey.brokerAmqpSecretRef" -}}
+{{- if include "vibey.brokerEnabled" . -}}
+name: {{ include "vibey.fullname" . }}-rabbitmq
+key: amqp-url
+{{- else if .Values.broker.existingSecret -}}
+name: {{ .Values.broker.existingSecret }}
+key: {{ .Values.broker.existingSecretUrlKey }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The operator's rules on the resources it serves, in one place so the
+namespaced Role and the cluster-wide ClusterRole can never disagree.
+kopf's own bookkeeping first (events so parks and surface changes show up
+in `kubectl describe`), then the two custom resources and the Deployments a
+VibeySurface names. Deliberately read, create and update only: the operator
+reconciles, it does not remove.
+*/}}
+{{- define "vibey.operatorRules" -}}
+- apiGroups: [""]
+  resources: [events]
+  verbs: [create]
+- apiGroups: [vibey.dev]
+  resources: [vibeyprojects, vibeyprojects/status, vibeysurfaces, vibeysurfaces/status]
+  verbs: [list, watch, get, patch, update]
+- apiGroups: [apps]
+  resources: [deployments, deployments/status]
+  verbs: [get, list, watch]
 {{- end -}}

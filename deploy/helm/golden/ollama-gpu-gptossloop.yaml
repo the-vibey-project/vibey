@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -31,7 +31,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
 spec:
   type: ClusterIP
@@ -56,7 +56,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama
 spec:
   # One server per release. The weights volume is ReadWriteOnce, so a
@@ -78,7 +78,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: ollama
     spec:
       # Not the chart-wide podSecurityContext. The ollama image runs as root
@@ -160,7 +160,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: ollama-pull
 spec:
   backoffLimit: 6
@@ -236,7 +236,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 
 
 ---
@@ -250,7 +250,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:
@@ -269,7 +269,7 @@ metadata:
     app.kubernetes.io/instance: vibey
     app.kubernetes.io/version: "0.1.2"
     app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: vibey-0.3.0
+    helm.sh/chart: vibey-0.4.0
     app.kubernetes.io/component: worker
 spec:
   replicas: 1
@@ -285,7 +285,7 @@ spec:
         app.kubernetes.io/instance: vibey
         app.kubernetes.io/version: "0.1.2"
         app.kubernetes.io/managed-by: Helm
-        helm.sh/chart: vibey-0.3.0
+        helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: worker
     spec:
       serviceAccountName: vibey-vibey
@@ -385,6 +385,21 @@ spec:
               value: "qwen3:14b"
             - name: VIBEY_FEATURE_QWENLOOP
               value: "1"
+            # The queue and the engine invocation, and the broker they and the surfaces use.
+            # Outside the surfaces block: they hold with every surface off.
+            - name: VIBEY_QUEUE_BACKEND
+              value: "postgres"
+            - name: VIBEY_ENGINE_INVOCATION
+              value: "subprocess"
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
             - name: VIBEY_TRACKER_URL
               value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
             - name: VIBEY_TRACKER_TOKEN

@@ -138,11 +138,19 @@ engineAuth:
   #   key: anthropic
 
 operator:
-  # The kopf operator reconciling VibeyProject custom resources. Off by
-  # default: it is a cluster-scoped controller, and a chart that installs
-  # one without being asked is a surprise.
-  enabled: false
-  # Leave empty to watch cluster-wide.
+  # The kopf operator (ADR-0025, ADR-0043): reconciles VibeyProject custom
+  # resources and keeps the Ready condition of every VibeySurface this chart
+  # installs current. On by default: without it the surfaces' health is
+  # never observed and every VibeySurface carries no status at all.
+  enabled: true
+  # false (the default): watch one namespace -- watchNamespace, or the
+  # release namespace when that is empty -- through a namespaced Role
+  # there. The only cluster-scoped grant left is kopf's read-only discovery
+  # (list/watch CRDs and namespaces). true: watch every namespace, with
+  # every rule in a ClusterRole; watchNamespace must then be empty.
+  clusterWide: false
+  # The namespace a namespaced operator watches. Empty means the release
+  # namespace, which is where the chart puts every VibeySurface.
   watchNamespace: ""
   # The CRD is a cluster-scoped object shared by every release. Turn this
   # off when a second release installs into the same cluster, or when the
@@ -280,6 +288,31 @@ securityContext:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# The RabbitMQ broker is core infrastructure: it runs with every surface off. Its image,
+# credentials, storage and resources are at surfaces.rabbitmq.*.
+broker:
+  # Run the broker in this release. surfaces.rabbitmq.enabled=false also switches it off.
+  enabled: true
+  # A Secret naming a broker you run yourself, read when the chart runs none.
+  existingSecret: ""
+  # Its key holding the AMQP URL (amqp://user:pass@host:5672/vhost).
+  existingSecretUrlKey: amqp-url
+  # Its key holding the management URL with credentials, for KEDA's RabbitMQ scaler.
+  existingSecretKedaHostKey: keda-host
+  # The vhost vibey uses. The chart creates no vhost: the in-cluster broker has only "/",
+  # so another one must already exist. Plane stays on "/" whatever this says.
+  vhost: "/"
+  # The prefix on every queue and exchange name vibey declares.
+  prefix: vibey
+
+queue:
+  # Where the job queue lives: postgres, or rabbitmq (ADR-0044).
+  backend: postgres
+
+engines:
+  # How an engine is run: subprocess, or service (a loop service reached over the broker).
+  invocation: subprocess
 
 surfaces:
   # Master toggle for all 18 sovereign operational surfaces (ADR-0042, ADR-0043).
@@ -486,13 +519,13 @@ surfaces:
       limits:
         memory: 1Gi
 
-  # 9. Cache: Redis
+  # 9. Cache: Valkey — serves the Redis protocol (the operator's ruling of 2026-09-22; 8.a: BSD-3-Clause)
   redis:
     enabled: true
     image:
-      repository: redis
-      tag: 8-alpine
-      digest: "sha256:ba6e394f6acc2a695ef1b6944f161b9ca813711739be68319fa0db3470673f1d"
+      repository: valkey/valkey
+      tag: 9.1-alpine
+      digest: "sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc"
     storage:
       size: 2Gi
       storageClass: ""
@@ -594,15 +627,20 @@ surfaces:
         limits:
           memory: 512Mi
 
-  # 13. Forge: Gitea
-  gitea:
+  # 13. Forge: Forgejo (sub-doctrine 8.b names Forgejo as the forge default).
+  # The rootful image: HTTP on 3000, OpenSSH on 22, everything under /data.
+  # Formerly surfaces.gitea; that key is now rejected at render time rather
+  # than silently ignored.
+  forgejo:
     enabled: true
     image:
-      repository: gitea/gitea
-      tag: latest
-      digest: "sha256:87a67ee09d3ae0d1df5fda5dcda3e2a1f9236a45b0a59025d6e00e46adc43bef"
-    adminUser: gitea_admin
-    adminPassword: gitea_password
+      repository: codeberg.org/forgejo/forgejo
+      tag: "16.0.5"
+      # The multi-arch index (amd64, arm64, arm/v6), read from the registry.
+      # Bump tag and digest together.
+      digest: "sha256:cf5f5ae6acf2ababca0ee3d255705b83a47f35b25e07fc931d694d60664053fe"
+    adminUser: forgejo_admin
+    adminPassword: forgejo_password
     storage:
       size: 10Gi
       storageClass: ""

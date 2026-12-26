@@ -100,5 +100,12 @@ profile surfaces-off -- --set surfaces.enabled=false
 # upgrade never strands the worker on a key the Secret does not have.
 profile existing-secret --show-only templates/worker.yaml -- \
   --set postgres.enabled=false --set dsn.existingSecret=vibey-db
+# The worker on the broker: the service invocation and the RabbitMQ queue, against
+# the chart's own broker and against one named by an existing Secret.
+profile broker-service --show-only templates/worker.yaml -- \
+  --set queue.backend=rabbitmq --set engines.invocation=service
+profile broker-external --show-only templates/worker.yaml -- \
+  --set broker.enabled=false --set broker.existingSecret=vibey-amqp \
+  --set surfaces.plane.enabled=false --set queue.backend=rabbitmq
 
 exit "$failed"
