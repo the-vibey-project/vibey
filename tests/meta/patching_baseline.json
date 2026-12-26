@@ -1201,8 +1201,8 @@
   },
   "tests/infrastructure/test_sovereign_surfaces.py": {
     "setattr": 0,
-    "patch": 15,
-    "mock": 16
+    "patch": 10,
+    "mock": 12
   },
   "tests/infrastructure/test_supervisor_installer.py": {
     "setattr": 5,
