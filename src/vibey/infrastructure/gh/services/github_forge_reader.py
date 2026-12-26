@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from vibey.infrastructure.gh.models.forge_read import ForgeRead
 from vibey.infrastructure.gh.models.forge_snapshot_interface_support import (
@@ -38,6 +39,10 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
 
     # GitHub lists at most this many workflow runs for a `created` filter (its documented cap).
     _RUN_FILTER_CAP = 1000
+
+    # What GitHub answers an administrator for a protected branch that has no classic
+    # protection (a ruleset protects it). Anyone else is answered `Not Found`.
+    _UNPROTECTED = "Branch not protected"
 
     def __init__(
         self,
@@ -78,6 +83,10 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
             return self._traffic(spec)
         if spec.name == "workflow-run":
             return self._workflow_runs(spec, since)
+        if spec.name == "ruleset":
+            return self._rulesets(spec)
+        if spec.name == "branch-protection":
+            return self._protections(spec)
         return self._walk(spec, since)
 
     def _walk(self, spec: ForgeClass, since: str | None) -> ForgeRead:
@@ -364,6 +373,69 @@ class GithubForgeReader(GithubForgeReaderInterface, ForgeReaderInterface):
                 return ForgeRead(spec.name, spec.native_class, problem=problem)
             items.extend(found)
         return self._observed(spec, items, pulls.high_water)
+
+    def _rulesets(self, spec: ForgeClass) -> ForgeRead:
+        """Every ruleset in full: the listing only names them, and only the ruleset holds its
+        rules, conditions and (to an administrator) its bypass actors."""
+        listed, problem = self._listing(
+            spec.endpoint.format(repository=self.repository, per_page=self._per_page)
+        )
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        items: list[dict[str, Any]] = []
+        for summary in listed:
+            ruleset_id = summary.get("id")
+            if not isinstance(ruleset_id, int) or isinstance(ruleset_id, bool):
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem=f"the forge listed a {spec.native_class} with no `id`",
+                )
+            detail, problem = self._object(
+                f"repos/{self.repository}/rulesets/{ruleset_id}?includes_parents=true"
+            )
+            if problem:
+                return ForgeRead(spec.name, spec.native_class, problem=problem)
+            items.append(detail)
+        return self._observed(spec, items, None)
+
+    def _protections(self, spec: ForgeClass) -> ForgeRead:
+        """Each protected branch's classic protection, named by its branch.
+
+        Reading a protection needs administration permission. A token without it is a named
+        could-not-look, never a branch recorded as unprotected. A branch GitHub says has no
+        classic protection adds no record.
+        """
+        branches, problem = self._listing(
+            spec.endpoint.format(repository=self.repository, per_page=self._per_page)
+        )
+        if problem:
+            return ForgeRead(spec.name, spec.native_class, problem=problem)
+        observations: list[Observation] = []
+        for branch in branches:
+            name = branch.get("name")
+            if not isinstance(name, str) or not name:
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem="the forge listed a protected branch with no `name`",
+                )
+            protection, problem = self._object(
+                f"repos/{self.repository}/branches/{quote(name, safe='')}/protection"
+            )
+            if self._UNPROTECTED in problem:
+                continue
+            if problem:
+                return ForgeRead(
+                    spec.name,
+                    spec.native_class,
+                    problem=(
+                        f"could not read the protection of branch {name!r} (reading it needs"
+                        f" administration permission): {problem}"
+                    ),
+                )
+            observations.append((name, protection))
+        return ForgeRead(spec.name, spec.native_class, tuple(observations))
 
     @staticmethod
     def _redacted(payload: Mapping[str, Any], paths: Sequence[str]) -> dict[str, Any]:

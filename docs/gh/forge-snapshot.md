@@ -147,6 +147,8 @@ Two honest limits:
 | `timeline-event.jsonl` | `timeline-event` | `timeline_event` | `/repos/{repo}/issues/{number}/timeline`, for each captured issue | `{number}/{event}/{id}`, or its `sha`, or its content digest | yes |
 | `traffic.jsonl` | `traffic` | `traffic` | `/repos/{repo}/traffic/views`, `/clones`, `/popular/referrers`, `/popular/paths` | `views`, `clones`, `referrer:{referrer}`, `path:{path}` | no |
 | `workflow-run.jsonl` | `workflow-run` | `workflow_run` | `/repos/{repo}/actions/runs`, from a moment by `created`; a run still in progress holds the resume point at its creation | `id` | yes |
+| `ruleset.jsonl` | `ruleset` | `repository_ruleset` | `/repos/{repo}/rulesets?includes_parents=true`, then each ruleset in full | `id` | no |
+| `branch-protection.jsonl` | `branch-protection` | `branch_protection` | `/repos/{repo}/branches?protected=true`, then each branch's `/protection`; a branch GitHub says has no classic protection adds no record | the branch's `name` | no |
 
 A few things about GitHub that the files keep rather than hide:
 
@@ -304,7 +306,7 @@ nothing in it.
 
 ## What is not captured
 
-A capture holds the thirteen classes above, and names everything else in the manifest's
+A capture holds the classes above, and names everything else in the manifest's
 `excluded` list with a reason, so that nothing a repository holds is dropped without saying
 so. The list, as this version writes it:
 
@@ -318,8 +320,6 @@ so. The list, as this version writes it:
 | `release-asset-content` | Asset manifests are captured; asset bytes are not downloaded. |
 | `discussion` | Discussions exist only in the GraphQL API. |
 | `project` | Projects belong to an account, not the repository, and exist only in the GraphQL API. |
-| `ruleset` | Not read. vibey-gh's own are declared in `.vibey-gh.toml` and reconciled by `vibey-gh rulesets`. |
-| `branch-protection` | Needs administration permission to read. |
 | `collaborator` | Needs administration permission, and is personal data. |
 | `git-object` | Commits, trees, blobs and branches, `refs/pull/*` among them, are git itself: `git clone --mirror` is their lossless snapshot. Tags are captured as the forge lists them. |
 | `wiki` | A git repository of its own, kept by cloning it. |

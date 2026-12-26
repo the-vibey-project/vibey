@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 
@@ -94,6 +95,8 @@ class World:
     timelines: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
     traffic: dict[str, Any] = field(default_factory=dict)
     workflow_runs: list[dict[str, Any]] = field(default_factory=list)
+    rulesets: list[dict[str, Any]] = field(default_factory=list)
+    protections: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -409,6 +412,34 @@ class World:
                 "url": f"{API}/actions/runs/2701",
             },
         ]
+        world.rulesets = [
+            {
+                "id": 5001,
+                "name": "develop",
+                "target": "branch",
+                "source_type": "Repository",
+                "source": REPO,
+                "enforcement": "active",
+                "conditions": {"ref_name": {"include": ["refs/heads/develop"], "exclude": []}},
+                "rules": [{"type": "pull_request"}, {"type": "non_fast_forward"}],
+                "bypass_actors": [],
+                "node_id": "RRS_5001",
+                "created_at": "2026-08-01T00:00:00Z",
+                "updated_at": "2026-09-01T00:00:00Z",
+            },
+        ]
+        world.protections = {
+            "main": {
+                "url": f"{API}/branches/main/protection",
+                "required_linear_history": {"enabled": True},
+                "allow_force_pushes": {"enabled": False},
+                "allow_deletions": {"enabled": False},
+                "enforce_admins": {
+                    "url": f"{API}/branches/main/protection/enforce_admins",
+                    "enabled": True,
+                },
+            },
+        }
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -502,6 +533,20 @@ class World:
             out[self.listing(self.path("commit-status", sha=sha))] = {
                 "out": json.dumps(self._pages(self.statuses.get(sha, [])))
             }
+        summary_keys = ("id", "name", "target", "source_type", "source", "enforcement", "node_id")
+        summaries = [{key: ruleset[key] for key in summary_keys} for ruleset in self.rulesets]
+        out[self.listing(self.path("ruleset"))] = {"out": json.dumps(self._pages(summaries))}
+        for ruleset in self.rulesets:
+            detail = f"api repos/{REPO}/rulesets/{ruleset['id']}?includes_parents=true"
+            out[detail] = {"out": json.dumps(ruleset)}
+        branches = [{"name": name, "protected": True} for name in self.protections]
+        out[self.listing(self.path("branch-protection"))] = {
+            "out": json.dumps(self._pages(branches))
+        }
+        for name, protection in self.protections.items():
+            out[f"api repos/{REPO}/branches/{quote(name, safe='')}/protection"] = {
+                "out": json.dumps(protection)
+            }
         return out
 
 
@@ -578,6 +623,7 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "commit-comment": world.commit_comments,
         "check-run": world.check_runs["a" * 40],
         "commit-status": world.statuses["a" * 40],
+        "ruleset": world.rulesets,
     }
     for name, items in expected.items():
         spec = ForgeClass.named(name)
@@ -619,6 +665,8 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "timeline-event": floor,
         "traffic": None,
         "workflow-run": floor,
+        "ruleset": None,
+        "branch-protection": None,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
@@ -907,6 +955,8 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "timeline-event": (1, 0, 1),  # only the updated issue's timeline is walked
         "traffic": (4, 0, 4),
         "workflow-run": (0, 0, 0),  # the seeded run predates the resume point
+        "ruleset": (1, 0, 1),
+        "branch-protection": (1, 0, 1),
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -2082,3 +2132,122 @@ def test_a_created_filter_that_reaches_githubs_cap_is_could_not_look(fake_gh, sn
         " reached it, so it may be partial; a full capture (no --since) reads every run"
     )
     assert not (snap / "workflow-run.jsonl").exists()
+
+
+# -- rulesets and classic branch protection (#819) -----------------------------------------
+
+
+def test_each_ruleset_is_captured_in_full_not_as_its_listing_summary(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["ruleset"])
+    records = lines(snap / "ruleset.jsonl")
+    assert [r["payload"] for r in records] == world.rulesets
+    assert records[0]["native_id"] == "5001" and "rules" in records[0]["payload"]
+    assert fake_gh.calls() == [
+        World.listing(world.path("ruleset")),
+        f"api repos/{REPO}/rulesets/5001?includes_parents=true",
+    ]
+
+
+def test_branch_protection_is_read_for_every_protected_branch(fake_gh, snap):
+    world = World.seeded()
+    world.protections["release/1.0"] = {"url": f"{API}/branches/release/1.0/protection"}
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["branch-protection"])
+    records = lines(snap / "branch-protection.jsonl")
+    assert [r["native_id"] for r in records] == ["main", "release/1.0"]
+    assert [r["payload"] for r in records] == list(world.protections.values())
+    assert f"api repos/{REPO}/branches/release%2F1.0/protection" in fake_gh.calls()
+
+
+def test_branch_protection_without_administration_is_a_named_could_not_look(fake_gh, snap):
+    answers = World.seeded().answers()
+    call = f"api repos/{REPO}/branches/main/protection"
+    answers[call] = {"err": "HTTP 403: Must have admin rights to Repository.\n", "code": 1}
+    fake_gh.script(answers)
+    manifest = snapshot(snap).capture(classes=["branch-protection", "label"])
+    entry = manifest["classes"]["branch-protection"]
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"] == (
+        "could not read the protection of branch 'main' (reading it needs administration"
+        f" permission): `gh {call}` failed: HTTP 403: Must have admin rights to Repository."
+    )
+    assert not (snap / "branch-protection.jsonl").exists()
+    assert manifest["complete"] is False
+    assert manifest["classes"]["label"]["status"] == "captured"
+
+
+def test_a_branch_the_forge_says_has_no_classic_protection_is_not_a_record(fake_gh, snap):
+    # A branch a ruleset protects is listed as protected and has no classic protection: that
+    # is GitHub's own answer, not a refusal to look.
+    world = World.seeded()
+    world.protections["develop"] = {}
+    answers = world.answers()
+    answers[f"api repos/{REPO}/branches/develop/protection"] = {
+        "err": "gh: Branch not protected (HTTP 404)\n",
+        "code": 1,
+    }
+    fake_gh.script(answers)
+    snapshot(snap).capture(classes=["branch-protection"])
+    assert [r["native_id"] for r in lines(snap / "branch-protection.jsonl")] == ["main"]
+
+
+def test_a_repository_with_no_protected_branches_is_captured_as_having_none(fake_gh, snap):
+    world = World.seeded()
+    world.protections = {}
+    fake_gh.script(world.answers())
+    entry = snapshot(snap).capture(classes=["branch-protection"])["classes"]["branch-protection"]
+    assert (entry["status"], entry["observed"]) == ("captured", 0)
+    assert not (snap / "branch-protection.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    ("forge_class", "which", "code"),
+    [
+        ("ruleset", "listing", "502"),
+        ("ruleset", "detail", "404"),
+        ("branch-protection", "listing", "502"),
+    ],
+)
+def test_a_failed_ruleset_or_protected_branch_listing_is_could_not_look(
+    fake_gh, snap, forge_class, which, code
+):
+    world = World.seeded()
+    answers = world.answers()
+    call = (
+        f"api repos/{REPO}/rulesets/5001?includes_parents=true"
+        if which == "detail"
+        else World.listing(world.path(forge_class))
+    )
+    answers[call] = {"err": f"HTTP {code}\n", "code": 1}
+    fake_gh.script(answers)
+    entry = snapshot(snap).capture(classes=[forge_class])["classes"][forge_class]
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(f"failed: HTTP {code}")
+
+
+@pytest.mark.parametrize(
+    ("forge_class", "listed", "problem"),
+    [
+        (
+            "ruleset",
+            [[{"name": "no id"}]],
+            "the forge listed a repository_ruleset with no `id`",
+        ),
+        (
+            "branch-protection",
+            [[{"protected": True}]],
+            "the forge listed a protected branch with no `name`",
+        ),
+    ],
+)
+def test_rulesets_and_protected_branches_the_forge_cannot_identify_are_refused(
+    fake_gh, snap, forge_class, listed, problem
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path(forge_class))] = {"out": json.dumps(listed)}
+    fake_gh.script(answers)
+    entry = snapshot(snap).capture(classes=[forge_class])["classes"][forge_class]
+    assert (entry["status"], entry["problem"]) == ("could-not-look", problem)

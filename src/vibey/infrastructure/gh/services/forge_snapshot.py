@@ -197,6 +197,17 @@ class ForgeSnapshot(ForgeSnapshotInterface):
                 cursor=True,
                 redact=("head_commit.author.email", "head_commit.committer.email"),
             ),
+            ForgeClass(
+                "ruleset",
+                "repository_ruleset",
+                "repos/{repository}/rulesets?includes_parents=true&per_page={per_page}",
+            ),
+            ForgeClass(
+                "branch-protection",
+                "branch_protection",
+                "repos/{repository}/branches?protected=true&per_page={per_page}",
+                id_field="name",
+            ),
         )
 
     EXCLUDED: tuple[tuple[str, str], ...] = (
@@ -208,8 +219,6 @@ class ForgeSnapshot(ForgeSnapshotInterface):
         ("release-asset-content", "Asset bytes themselves are not downloaded."),
         ("discussion", "Discussions exist only in the GraphQL API."),
         ("project", "Projects belong to a user or an organisation."),
-        ("ruleset", "Repository rulesets are not read."),
-        ("branch-protection", "Classic branch protection needs administration permission."),
         ("collaborator", "Collaborators and their permissions are not read."),
         ("git-object", "Commits, trees, blobs are the git repository itself."),
         ("wiki", "The wiki is a git repository of its own."),
