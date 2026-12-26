@@ -134,6 +134,17 @@ class AmqpClient(AmqpClientInterface):
         target = self._declared.get(queue) or await channel.get_queue(queue, ensure=False)
         await target.bind(exchange, routing_key=routing_key)
 
+    async def delete_queue(self, name: str) -> None:
+        _, channel = await self._open()
+        await channel.queue_delete(name)
+        # Forgotten too, or a reconnect would declare it again.
+        self._declared.pop(name, None)
+        self._transient.pop(name, None)
+
+    async def delete_exchange(self, name: str) -> None:
+        _, channel = await self._open()
+        await channel.exchange_delete(name)
+
     async def publish(
         self,
         exchange: str,

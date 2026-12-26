@@ -533,3 +533,39 @@ async def test_the_default_exchange_cannot_be_declared() -> None:
 
     with pytest.raises(AmqpError, match="the default exchange cannot be declared"):
         await client.declare_exchange("", "direct")
+
+
+async def test_a_deleted_queue_and_exchange_are_gone() -> None:
+    client = InMemoryAmqpClient()
+    await client.declare_exchange("x", "direct")
+    await client.declare_queue("q")
+    await client.bind("q", "x", "k")
+
+    async def take(delivery: AmqpDeliveryInterface) -> None:
+        await delivery.complete()
+
+    async def hold(delivery: AmqpDeliveryInterface) -> None:
+        return None
+
+    await client.consume("q", prefetch=1, handler=take)
+    await client.declare_queue("kept")
+    await client.consume("kept", prefetch=1, handler=take)
+    # Unsettled on the deleted queue and on another: only the first is forgotten.
+    for name in ("held", "also-held"):
+        await client.declare_queue(name)
+        await client.consume(name, prefetch=1, handler=hold)
+        await client.publish("", name, b"", AmqpProperties())
+
+    await client.delete_queue("q")
+    await client.delete_queue("held")
+    assert await client.consumer_count("kept") == 1
+    await client.delete_queue("never-declared")
+    await client.declare_queue("q")
+
+    assert await client.consumer_count("q") == 0
+    with pytest.raises(AmqpPublishError, match="NO_ROUTE"):
+        await client.publish("x", "k", b"", AmqpProperties())
+    await client.delete_exchange("x")
+    await client.delete_exchange("x")
+    with pytest.raises(AmqpPublishError, match="NOT_FOUND"):
+        await client.publish("x", "k", b"", AmqpProperties())
