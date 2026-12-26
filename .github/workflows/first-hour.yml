@@ -54,8 +54,11 @@ jobs:
       VIBEY_TEST_DATABASE_URL: postgresql://vibey:vibey@localhost:5432/vibey_test
     steps:
       # This checkout carries only the script and its record. The first hour itself is
-      # performed in a second, empty directory, from a clone the script makes.
+      # performed in a second, empty directory, from a clone the script makes. This job runs
+      # whatever the guide says, so it keeps no credential and may only read.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
@@ -72,6 +75,39 @@ jobs:
           # A failed first hour is a finding, not a broken job: the record is kept below and
           # the job ends red afterwards, so the failure is both recorded and visible.
           exit 0
+
+      - name: Hand the record over
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: first-hour-record
+          path: docs/architecture/evidence/first-hour.jsonl
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: End red when the first hour did not complete
+        if: steps.measure.outputs.status != '0'
+        run: |
+          echo "::error::the documented first hour did not complete (exit ${{ steps.measure.outputs.status }}); the failing step is in the record"
+          exit 1
+
+  publish:
+    name: Open the first-hour pull request
+    needs: measure
+    # A failed first hour is still recorded, so this runs unless the run was cancelled.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Take the record
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: first-hour-record
+          path: docs/architecture/evidence
 
       - name: Regenerate the guide and check it against the record
         run: |
@@ -111,19 +147,14 @@ jobs:
               --body "Weekly timing of CONTRIBUTING.md \"Your first hour\" on a GitHub-hosted runner (\`scripts/first_hour.py\`, #1692). The measurement is appended to docs/architecture/evidence/first-hour.jsonl and the guide's generated block is regenerated from it. A run that failed part-way is recorded with the failing step and is not the time the guide states. Merge through the repository's normal train after the checks pass."
           fi
 
-      - name: End red when the first hour did not complete
-        if: steps.measure.outputs.status != '0'
-        run: |
-          echo "::error::the documented first hour did not complete (exit ${{ steps.measure.outputs.status }}); the failing step is in the record"
-          exit 1
-
   survey:
     name: Ask about the first hour
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read
+      contents: write
       issues: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
