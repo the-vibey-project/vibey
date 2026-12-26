@@ -36,6 +36,12 @@ class RunnerIdentity:
         return f"{self.env_prefix}_MODEL"
 
     @property
+    def env_shell_timeout(self) -> str:
+        """How long the shell tool lets one command run (`shell_timeout_seconds`); 120 when
+        unset."""
+        return f"{self.env_prefix}_SHELL_TIMEOUT_SECONDS"
+
+    @property
     def env_api_key(self) -> str:
         """The endpoint's API key: environment only, never a file or a flag."""
         return f"{self.env_prefix}_API_KEY"

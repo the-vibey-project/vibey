@@ -19,7 +19,7 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     config.write_text("", encoding="utf-8")
     monkeypatch.setenv("QWENLOOP_CONFIG", str(config))
     for prefix in ("QWENLOOP", "GPTOSSLOOP"):
-        for suffix in ("BASE_URL", "MODEL", "API_KEY"):
+        for suffix in ("BASE_URL", "MODEL", "API_KEY", "SHELL_TIMEOUT_SECONDS"):
             monkeypatch.delenv(f"{prefix}_{suffix}", raising=False)
     monkeypatch.delenv("GPTOSSLOOP_CONFIG", raising=False)
     return config

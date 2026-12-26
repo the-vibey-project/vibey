@@ -28,6 +28,9 @@ class SandboxToolsInterface(ToolExecutorInterface, Protocol):
 
     limits: ToolLimits
 
+    #: How long one `shell` command may run before it is killed.
+    shell_timeout_seconds: float
+
     @property
     def tool_names(self) -> tuple[str, ...]:
         """Every tool name `execute` dispatches, in the order the model is told them."""

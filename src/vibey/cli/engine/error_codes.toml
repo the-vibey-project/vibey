@@ -777,7 +777,7 @@ fix = "Add the role's line (`localhost:5432:<database>:<role>:<its password>`) t
 code = "E0100"
 class = "vibey.infrastructure.engine.models.postgres_admin_failed.PostgresAdminFailed"
 title = "psql, run as the PostgreSQL administrator, failed"
-cause = "`vibey install --database` ran `psql` as the local PostgreSQL's administrator (you with Homebrew, the postgres account through sudo with apt-get or dnf) and it failed: sudo was refused, the administrator cannot connect, or a statement failed. The message quotes psql with any password verifier redacted."
+cause = "`vibey install --database` ran `psql` as the local PostgreSQL's administrator (you with Homebrew, the postgres account through sudo with pacman, apt-get or dnf) and it failed: sudo was refused, the administrator cannot connect, or a statement failed. The message quotes psql with any password verifier redacted."
 fix = "Fix what psql said (start PostgreSQL with `vibey install --postgres`, or name the account that administers it with `--admin-user`), then run `vibey install --database` again; it keeps what it already did."
 
 [[error]]

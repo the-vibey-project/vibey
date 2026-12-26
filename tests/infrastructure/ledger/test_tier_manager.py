@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import patch
 from uuid import uuid4
@@ -69,7 +70,7 @@ def test_reconciliation_verifies_compressed_copies_before_removing_raw_events() 
     # Reconciliation is idempotent when a compressed copy already exists, and
     # range reads ignore records outside the requested window.
     store.put_raw(events[0])
-    assert manager.reconcile_tiers(project_id, TierConfig(standard_n=0, mid_tier_n=2)) == (0, 3)
+    assert manager.reconcile_tiers(project_id, TierConfig(standard_n=1, mid_tier_n=2)) == (1, 2)
     assert manager.get_range(project_id, 4, 3) == ()
     assert manager.get_range(project_id, 4, 5) == ()
 
@@ -92,17 +93,19 @@ def test_reconciliation_keeps_raw_event_when_verification_fails() -> None:
         payload={},
         digest=Ledger.digest_event({}),
     )
+    newer = replace(event, event_id=uuid4(), seq=2)
     store = InMemoryLedgerTierStore()
     store.put_raw(event)
+    store.put_raw(newer)
     manager = TierManager(store)
 
     with (
         patch.object(manager, "get_event", return_value=None),
         pytest.raises(ValueError, match="failed verification"),
     ):
-        manager.reconcile_tiers(project_id, TierConfig(standard_n=0, mid_tier_n=0))
+        manager.reconcile_tiers(project_id, TierConfig(standard_n=1, mid_tier_n=0))
 
-    assert store.raw_events(project_id) == (event,)
+    assert store.raw_events(project_id) == (event, newer)
 
 
 def test_range_skips_a_compressed_record_that_decodes_to_none() -> None:

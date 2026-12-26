@@ -3,6 +3,7 @@
 import asyncio
 import fnmatch
 import json
+import math
 import os
 import re
 import sys
@@ -53,7 +54,11 @@ class SandboxTools(SandboxToolsInterface):
         web_search: WebSearchToolInterface | None = None,
         shelf: SkillShelfInterface | None = None,
         answer_chars: int | None = None,
+        shell_timeout_seconds: float = 120.0,
     ) -> None:
+        if not math.isfinite(shell_timeout_seconds) or shell_timeout_seconds <= 0:
+            raise ValueError("shell_timeout_seconds must be a positive number of seconds")
+        self.shell_timeout_seconds = shell_timeout_seconds
         self._mcp = mcp
         self._shelf = shelf
         default = self.answer_budget(
@@ -158,7 +163,9 @@ class SandboxTools(SandboxToolsInterface):
             except OSError as exc:
                 return {"error": str(exc)}
             try:
-                output, _ = await asyncio.wait_for(process.communicate(), timeout=120)
+                output, _ = await asyncio.wait_for(
+                    process.communicate(), timeout=self.shell_timeout_seconds
+                )
             except TimeoutError:
                 process.kill()
                 await process.wait()

@@ -17,8 +17,6 @@ findings on the ledger before the human developer sees them.
 On success, records an ARTIFACT_PRODUCED ledger event and enqueues ``review.collect``.
 """
 
-from uuid import uuid4
-
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.models.failure import Failure
@@ -86,33 +84,7 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
         )
 
         if self._automated_reviewer is not None:
-            # A fresh scan supersedes every earlier automated finding:
-            # anything still true is re-raised below, and anything fixed
-            # since the last scan must not stay open -- a stale worktree's
-            # dead-code finding looped an accepted review back into BUILD
-            # live. User-raised findings are never touched here.
-            await self._supersede_stale_automated_findings(job)
-            automated_findings = await self._automated_reviewer.run_automated_reviews(
-                job.project_id, job.cycle
-            )
-            for finding in automated_findings:
-                fid = (
-                    finding.finding_id or f"f_{finding.category[:4]}_{job.cycle}_{uuid4().hex[:8]}"
-                )
-                await self._ledger.append_event(
-                    project_id=job.project_id,
-                    cycle=job.cycle,
-                    job_id=job.id,
-                    kind=EventKind.FINDING_RAISED,
-                    payload={
-                        "finding_id": fid,
-                        "text": finding.text,
-                        "severity": finding.severity.value,
-                        "ambiguity": finding.ambiguity.value,
-                        "category": finding.category,
-                        "automated": True,
-                    },
-                )
+            await self._record_automated_scan(job, self._automated_reviewer)
 
         events = await self._ledger.all_for_project(job.project_id)
         deltas = Projections.build_deltas(events)
@@ -174,7 +146,14 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
             }
         )
 
-    async def _supersede_stale_automated_findings(self, job: JobRecord) -> None:
+    async def _record_automated_scan(
+        self, job: JobRecord, reviewer: AutomatedReviewRunnerInterface
+    ) -> None:
+        """A fresh scan is the whole truth about automated findings. What it no longer
+        finds is superseded -- a stale worktree's dead-code finding looped an accepted
+        review back into BUILD live. What it finds again stays open under its own id, so a
+        redelivery adds nothing (#1889). User-raised findings are never touched."""
+        scan = await reviewer.run_automated_reviews(job.project_id, job.cycle)
         raised: list[str] = []
         resolved: set[str] = set()
         for event in await self._ledger.all_for_project(job.project_id):
@@ -187,8 +166,21 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
                 raised.append(finding_id)
             elif event.kind is EventKind.FINDING_RESOLVED:
                 resolved.add(finding_id)
-        for finding_id in raised:
-            if finding_id in resolved:
+
+        found = {
+            Review.automated_finding_id(
+                category=finding.category,
+                text=finding.text,
+                severity=finding.severity,
+                ambiguity=finding.ambiguity,
+                resolved=resolved,
+                supplied=finding.finding_id,
+            ): finding
+            for finding in scan
+        }
+        still_open = [finding_id for finding_id in raised if finding_id not in resolved]
+        for finding_id in still_open:
+            if finding_id in found:
                 continue
             await self._ledger.append_event(
                 project_id=job.project_id,
@@ -200,5 +192,22 @@ class ReviewDemoHandler(ReviewDemoHandlerInterface):
                     "resolution": (
                         f"superseded by the fresh automated review scan of cycle {job.cycle}"
                     ),
+                },
+            )
+        for finding_id, finding in found.items():
+            if finding_id in still_open:
+                continue
+            await self._ledger.append_event(
+                project_id=job.project_id,
+                cycle=job.cycle,
+                job_id=job.id,
+                kind=EventKind.FINDING_RAISED,
+                payload={
+                    "finding_id": finding_id,
+                    "text": finding.text,
+                    "severity": finding.severity.value,
+                    "ambiguity": finding.ambiguity.value,
+                    "category": finding.category,
+                    "automated": True,
                 },
             )

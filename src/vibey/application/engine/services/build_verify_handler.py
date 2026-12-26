@@ -380,13 +380,14 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
 
     async def _verify_findings(
         self, job: JobRecord, item_id: str, repair: VerifyRepairPolicy
-    ) -> tuple[list[str], list[str], list[tuple[datetime, str]]]:
-        """(all f_verify finding ids for this item+cycle, the open subset, and when each was
-        raised with the failure it recorded, oldest first)."""
+    ) -> tuple[list[str], list[str], list[tuple[datetime, str]], set[str]]:
+        """(all f_verify finding ids for this item+cycle, the open subset, when each was
+        raised with the failure it recorded, oldest first, and those this job raised)."""
         prefix = f"f_verify_{item_id}_"
         raised: list[str] = []
         history: list[tuple[datetime, str]] = []
         resolved: set[str] = set()
+        raised_by_this_job: set[str] = set()
         for event in await repair.ledger_reader.all_for_project(job.project_id):
             if not event.interpretable or event.cycle != job.cycle:
                 continue
@@ -395,6 +396,8 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 continue
             if event.kind is EventKind.FINDING_RAISED:
                 raised.append(finding_id)
+                if event.job_id == job.id:
+                    raised_by_this_job.add(finding_id)
                 history.append((event.produced_at, str(event.payload.get("text", ""))))
             elif event.kind is EventKind.FINDING_RESOLVED:
                 resolved.add(finding_id)
@@ -402,17 +405,23 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
             raised,
             [finding_id for finding_id in raised if finding_id not in resolved],
             history,
+            raised_by_this_job,
         )
 
     async def _repair_or_park(
         self, job: JobRecord, item_id: str, detail: str, repair: VerifyRepairPolicy
     ) -> Queue.Outcome:
-        raised, open_findings, history = await self._verify_findings(job, item_id, repair)
+        raised, open_findings, history, own = await self._verify_findings(job, item_id, repair)
         retry_at = repair.clock.now() + repair.backoff
 
         if open_findings:
             # A repair for this item is already in flight; raising another
-            # would double-spend an engine session on the same failure.
+            # would double-spend an engine session on the same failure. This job's own
+            # finding may have outlived a worker that died before it enqueued the
+            # repair (#1890): the enqueue is idempotent by finding, so ask again.
+            for finding_id in open_findings:
+                if finding_id in own:
+                    await self._enqueue_repair(job, item_id, finding_id, detail)
             return Defer(
                 retry_at=retry_at,
                 detail=f"verify gates failing for {item_id!r}; repair in flight",
@@ -470,6 +479,15 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 },
             ),
         )
+        await self._enqueue_repair(job, item_id, finding_id, detail)
+        return Defer(
+            retry_at=retry_at,
+            detail=f"verify gates failed for {item_id!r}; repair {finding_id} enqueued",
+        )
+
+    async def _enqueue_repair(
+        self, job: JobRecord, item_id: str, finding_id: str, detail: str
+    ) -> None:
         await self._jobs.enqueue(
             EnqueueRequest(
                 project_id=job.project_id,
@@ -487,15 +505,11 @@ class BuildVerifyHandler(BuildVerifyHandlerInterface):
                 },
             )
         )
-        return Defer(
-            retry_at=retry_at,
-            detail=f"verify gates failed for {item_id!r}; repair {finding_id} enqueued",
-        )
 
     async def _resolve_open_findings(
         self, job: JobRecord, item_id: str, repair: VerifyRepairPolicy
     ) -> None:
-        _, open_findings, _ = await self._verify_findings(job, item_id, repair)
+        _, open_findings, _, _ = await self._verify_findings(job, item_id, repair)
         for finding_id in open_findings:
             await self._ledger.record(
                 project_id=job.project_id,
