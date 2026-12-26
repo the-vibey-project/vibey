@@ -118,7 +118,11 @@ async def test_memo_composition_reaches_reconcile_surface(handler: Any) -> None:
         name="tracker",
         namespace="vibey",
         patch=patch_obj,
-        memo=kopf.Memo(composition=OperatorComposition(apps_client=lambda: api)),
+        memo=kopf.Memo(
+            composition=OperatorComposition(
+                open_app=BootstrapSupport.build_app, apps_client=lambda: api
+            )
+        ),
     )
     assert patch_obj.status["surface"] == "tracker"
     assert api.reads == [("plane-api", "vibey")]
