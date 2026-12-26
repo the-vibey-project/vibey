@@ -247,8 +247,16 @@ class MainInterface(Protocol):
         app_role: str = ...,
         admin_user: str | None = ...,
         wait_seconds: float = ...,
+        only: list[str] | None = ...,
+        with_: list[str] | None = ...,
+        ollama: bool = ...,
+        rabbitmq: bool = ...,
+        yes: bool = ...,
+        no_model: bool = ...,
+        model_name: str | None = ...,
+        check: bool = ...,
     ) -> None:
-        """Install local dependencies that vibey can manage explicitly."""
+        """Install what vibey needs on this machine."""
         ...
 
     @staticmethod
