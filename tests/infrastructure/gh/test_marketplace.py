@@ -390,7 +390,7 @@ def test_the_configuration_refuses_what_claude_code_would_choke_on(kwargs: dict,
 
 
 @pytest.fixture
-def repo(tmp_path: Path, monkeypatch) -> Path:
+def repo(tmp_path: Path, monkeypatch, fake_gh) -> Path:
     def git(*a: str) -> None:
         subprocess.run(["git", *a], cwd=tmp_path, capture_output=True, check=True)
 
@@ -401,6 +401,7 @@ def repo(tmp_path: Path, monkeypatch) -> Path:
     (tmp_path / "src" / "__init__.py").write_text('__version__ = "1.0.0"\n')
     _workspace(tmp_path)
     (tmp_path / ".vibey-gh.toml").write_text(
+        '[platform]\nkind = "github"\n'
         '[fingerprint]\nsources = ["src/*.py"]\n'
         '[version]\nfiles = ["src/__init__.py"]\ncode_paths = ["src/"]\n'
         '[merge_train]\nowner = "owner"\ntrusted_authors = ["owner"]\n'
