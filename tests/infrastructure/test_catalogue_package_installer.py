@@ -19,6 +19,7 @@ from vibey.domain.engine.models.probe_spec import ProbeSpec
 from vibey.domain.engine.models.service_manager import ServiceManager
 from vibey.domain.engine.models.service_spec import ServiceSpec
 from vibey.domain.engine.services.dependency_spec import DependencySpec
+from vibey.domain.engine.services.local_stack_catalogue import LocalStackCatalogue
 from vibey.infrastructure.engine.models.host_packages_command_result import (
     HostPackagesCommandResult,
 )
@@ -241,3 +242,50 @@ def test_installer_satisfies_the_port() -> None:
     assert isinstance(installer, DependencyInstallerInterface)
     assert isinstance(installer, CataloguePackageInstallerInterface)
     assert installer.key == "x"
+
+
+def _docker(executor: FakeCommandExecutor, host: HostOs) -> CataloguePackageInstaller:
+    return _installer(executor, LocalStackCatalogue().get("docker"), host)
+
+
+def test_docker_on_arch_installs_the_engine_and_waits_for_docker_info() -> None:
+    executor = FakeCommandExecutor(
+        on_path=("sudo",),
+        responses={("pacman", "-Q"): _NO, ("sudo", "docker", "info"): [_NO, _NO, _OK]},
+    )
+    report = _docker(executor, HostOs.ARCH).install()
+    assert (report.state, report.changed) == (DependencyState.READY, True)
+    assert [c for c in executor.calls if c[0] != "pacman" and c[-1] != "info"] == [
+        ("sudo", "pacman", "-S", "--needed", "--noconfirm", "docker", "docker-buildx"),
+        ("sudo", "usermod", "-aG", "docker", "alice"),
+        ("sudo", "systemctl", "enable", "--now", "docker"),
+    ]
+    assert executor.calls[-1] == ("sudo", "docker", "info")
+
+
+def test_docker_on_macos_opens_docker_desktop_and_waits() -> None:
+    executor = FakeCommandExecutor(
+        on_path=("brew",),
+        responses={("brew", "list"): _NO, ("docker", "info"): [_NO, _NO, _OK]},
+    )
+    report = _docker(executor, HostOs.MACOS).install()
+    assert report.state == DependencyState.READY
+    assert [c for c in executor.calls if c[-1] != "info" and c[:2] != ("brew", "list")] == [
+        ("brew", "install", "--cask", "docker-desktop"),
+        ("open", "-g", "-a", "Docker"),
+    ]
+
+
+def test_docker_desktop_timeout_names_the_agreement_window() -> None:
+    executor = FakeCommandExecutor(on_path=("brew", "docker"), responses={("docker", "info"): _NO})
+    report = _docker(executor, HostOs.MACOS).install()
+    assert report.state == DependencyState.FAILED
+    assert "within 180 s" in report.detail
+    assert "accept its service agreement" in report.detail
+
+
+def test_ready_docker_is_left_alone() -> None:
+    executor = FakeCommandExecutor(on_path=("sudo", "docker"))
+    report = _docker(executor, HostOs.ARCH).install()
+    assert (report.state, report.changed) == (DependencyState.READY, False)
+    assert executor.calls == [("sudo", "docker", "info")]

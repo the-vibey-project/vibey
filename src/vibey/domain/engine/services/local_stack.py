@@ -24,8 +24,8 @@ class LocalStack(LocalStackInterface):
     operating system.  All types are frozen dataclasses with ``slots`` for
     memory efficiency and to help type‑checkers.
 
-    The catalogue is intentionally small: it currently contains the three core
-    entries required for the installer.
+    The catalogue is declared data: the core entries (PostgreSQL, Ollama, the local model) and
+    the container runtime vibey builds and gates in.
 
     The code is pure – it contains no I/O, no async, no reliance on external
     services, and follows the same constraints as the rest of ``vibey.domain.engine``.
@@ -114,6 +114,33 @@ class LocalStack(LocalStackInterface):
                 fedora=HostRecipe(PackageSpec(PackageSource.NONE)),
                 macos=HostRecipe(PackageSpec(PackageSource.NONE)),
                 requires=("ollama",),
+            ),
+            DependencySpec(
+                key="docker",
+                title="Docker",
+                group="services",
+                default=True,
+                installer=InstallerKind.PACKAGE,
+                arch=HostRecipe(
+                    PackageSpec(PackageSource.PACMAN, ("docker", "docker-buildx"), ("docker",)),
+                    ServiceSpec(ServiceManager.SYSTEMD, "docker"),
+                    ProbeSpec(("docker", "info"), privileged=True, timeout_seconds=60.0),
+                    post_install=(("usermod", "-aG", "docker", "{user}"),),
+                    hint="log out and back in once so your user can reach Docker without sudo",
+                ),
+                macos=HostRecipe(
+                    PackageSpec(PackageSource.BREW_CASK, ("docker-desktop",), ("docker",)),
+                    ServiceSpec(ServiceManager.MACOS_APP, "Docker"),
+                    ProbeSpec(
+                        ("docker", "info"),
+                        timeout_seconds=180.0,
+                        timeout_hint="Docker Desktop opens a window on its first start: accept its "
+                        "service agreement there, then re-run `vibey install --only docker`",
+                    ),
+                ),
+                note="Arch: the pacman engine (Apache-2.0, official repositories) over the "
+                "AUR-only, proprietary Docker Desktop for Linux (8.a). macOS: Docker Desktop, the "
+                "operator's choice, 2026-09-22. No Fedora recipe yet: its unit name is unverified.",
             ),
         )
 
