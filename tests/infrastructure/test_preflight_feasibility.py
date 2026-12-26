@@ -1,4 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -16,9 +18,11 @@ from vibey.domain.engine.models.engine_id import EngineId
 from vibey.infrastructure.engine.services.vibey_gh_feasibility_adapter import (
     VibeyGhFeasibilityAdapter,
 )
+from vibey.infrastructure.gh.models.pipeline_verdict import PipelineVerdict
 from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
 from vibey.infrastructure.gh.services.pipeline import Pipeline
 from vibey.infrastructure.gh.services.stage import Stage
+from vibey.infrastructure.gh.services.state_vector import StateVector
 
 
 def _health(
@@ -196,3 +200,128 @@ def test_the_sweep_outranks_a_probe_on_the_same_coordinate() -> None:
 def test_a_reading_outside_the_vocabulary_is_refused() -> None:
     with pytest.raises(ValueError, match="is not a material"):
         _with_readings(CoordinateReading("weather", "availability", 1.0, "probe"))
+
+
+class _RecordingEvaluator(FeasibilityEvaluator):
+    def __init__(self) -> None:
+        super().__init__()
+        self.states: list[StateVector] = []
+
+    def evaluate(self, state: StateVector, stages: Sequence[Stage]) -> PipelineVerdict:
+        self.states.append(state)
+        return super().evaluate(state, stages)
+
+
+def _measured_state(*records: EngineHealthRecord) -> StateVector:
+    evaluator = _RecordingEvaluator()
+    VibeyGhFeasibilityAdapter(evaluator=evaluator).evaluate(
+        project_id=uuid4(),
+        preflights={record.engine_id: _preflight() for record in records},
+        health_records=records,
+    )
+    return evaluator.states[0]
+
+
+def _agent(engine_id: EngineId, **changes: object) -> EngineHealthRecord:
+    return replace(_health(uuid4(), engine_id, conformant=True), **changes)  # type: ignore[arg-type]
+
+
+def test_agent_load_is_the_share_of_conformant_agents_with_a_closed_circuit() -> None:
+    state = _measured_state(
+        _agent(EngineId.CLAUDELOOP),
+        _agent(EngineId.CODEXLOOP, circuit=CircuitState.OPEN, capacity_state="WindowExhausted"),
+    )
+
+    load = state.get("agent", "stability")
+    assert load.value == 0.5
+    assert "1 of 2" in load.source
+    assert "codexloop (WindowExhausted)" in load.source
+
+
+def test_agent_load_is_full_when_every_circuit_is_closed() -> None:
+    load = _measured_state(_agent(EngineId.CLAUDELOOP)).get("agent", "stability")
+
+    assert load.value == 1.0
+    assert load.source.endswith("shedding: none")
+
+
+def test_a_shedding_agent_without_a_capacity_state_names_its_circuit() -> None:
+    load = _measured_state(_agent(EngineId.CLAUDELOOP, circuit=CircuitState.OPEN)).get(
+        "agent", "stability"
+    )
+
+    assert load.value == 0.0
+    assert load.source.endswith("shedding: claudeloop (open)")
+
+
+def test_agent_success_is_selection_weighted() -> None:
+    success = _measured_state(
+        _agent(EngineId.CLAUDELOOP, selected_count=3, ewma_failure=0.1),
+        _agent(EngineId.CODEXLOOP, selected_count=1, ewma_failure=0.5),
+    ).get("agent", "reliability")
+
+    assert success.value == 0.8
+    assert "4 selection(s)" in success.source
+
+
+def test_an_agent_that_never_ran_leaves_success_unknown() -> None:
+    success = _measured_state(_agent(EngineId.CLAUDELOOP, selected_count=0)).get(
+        "agent", "reliability"
+    )
+
+    assert success.value is None
+    assert success.source.startswith("unmeasured — no conformant agent has run yet")
+
+
+def test_no_conformant_agent_measures_neither_load_nor_success() -> None:
+    state = _measured_state(replace(_agent(EngineId.CLAUDELOOP), conformance_ok=False))
+
+    for prop in ("stability", "reliability"):
+        coordinate = state.get("agent", prop)
+        assert coordinate.value is None
+        assert coordinate.source.startswith("unmeasured — would come from")
+
+
+def test_exhausted_paid_credit_is_an_agency_shortfall() -> None:
+    assessment = VibeyGhFeasibilityAdapter().evaluate(
+        project_id=uuid4(),
+        preflights={EngineId.CLAUDELOOP: _preflight()},
+        health_records=(_agent(EngineId.CLAUDELOOP, capacity_state="CreditsExhausted"),),
+    )
+
+    assert assessment.status == "infeasible"
+    assert assessment.blocked_at == "feature-branch"
+    assert assessment.first_repair is not None
+    assert assessment.first_repair.startswith("agency.availability — Fund the paid lane")
+
+
+def test_a_local_engine_keeps_agency_when_paid_credit_is_gone() -> None:
+    assessment = VibeyGhFeasibilityAdapter().evaluate(
+        project_id=uuid4(),
+        preflights={EngineId.CLAUDELOOP: _preflight(), EngineId.QWENLOOP: _preflight()},
+        health_records=(
+            _agent(EngineId.CLAUDELOOP, capacity_state="CreditsExhausted"),
+            _agent(EngineId.QWENLOOP),
+        ),
+    )
+
+    assert assessment.status == "unknown"
+    assert assessment.first_repair is None
+
+
+def test_load_and_success_change_no_default_verdict() -> None:
+    assessment = VibeyGhFeasibilityAdapter().evaluate(
+        project_id=uuid4(),
+        preflights={EngineId.CLAUDELOOP: _preflight()},
+        health_records=(
+            _agent(
+                EngineId.CLAUDELOOP,
+                circuit=CircuitState.OPEN,
+                selected_count=5,
+                ewma_failure=1.0,
+            ),
+        ),
+    )
+
+    assert assessment.status == "unknown"
+    assert assessment.required_measured == 2
