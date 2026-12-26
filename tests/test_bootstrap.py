@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 import ast
 import dataclasses
+import inspect
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -1164,3 +1165,25 @@ async def test_build_app_records_measurements_into_the_fleet_ledger() -> None:
         (event,) = await resources.ledger.all_for_project(resources.measure.fleet_project_id)
 
     assert event.kind is EventKind.MEASUREMENT_RECORDED
+
+
+def test_build_full_worker_measures_both_build_handlers() -> None:
+    tree = ast.parse(Path(inspect.getfile(BootstrapSupport)).read_text(encoding="utf-8"))
+    (factory,) = (
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.name == "build_full_worker"
+    )
+    measured = {
+        call.func.id: ast.unparse(keyword.value)
+        for call in ast.walk(factory)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+        for keyword in call.keywords
+        if keyword.arg == "measurements"
+    }
+
+    assert measured == {
+        "BuildImplementHandler": "resources.measurements",
+        "BuildVerifyHandler": "resources.measurements",
+    }

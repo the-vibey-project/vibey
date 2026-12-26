@@ -975,6 +975,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 skills_context=skills_context,
                 run_deadline=run_deadline,
                 tracer=tracer,
+                measurements=resources.measurements,
                 ultra_ledger=resources.ledger,
                 checkpoint=GitCheckpoint(),
                 specs=resources.design_specs,
@@ -1006,6 +1007,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 ),
                 run_deadline=run_deadline,
                 tracer=tracer,
+                measurements=resources.measurements,
                 isolation=container_isolation.level,
             )
             return _recording(handler, adapter, meter)
