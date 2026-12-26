@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -18,6 +19,9 @@ if TYPE_CHECKING:
 class EngineInterface(Protocol):
     @classmethod
     def paid_default_engine(cls) -> EngineId: ...
+
+    @classmethod
+    def expand_loop_keywords(cls, names: Iterable[str]) -> tuple[str, ...]: ...
 
     @classmethod
     def renamed_engines(cls) -> MappingProxyType[EngineId, str]: ...

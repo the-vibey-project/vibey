@@ -28,9 +28,6 @@ from vibey.domain.engine.models.web_tool_unavailable import WebToolUnavailable
 from vibey.domain.engine.services.ledger_query import LedgerQuery
 from vibey.infrastructure.engine.controllers.postgres_web_audit import PostgresWebAudit
 from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
-from vibey.infrastructure.engine.repositories.postgres_ledger_search_repository import (
-    PostgresLedgerSearchRepository,
-)
 from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 AT = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.UTC)
@@ -92,7 +89,7 @@ async def test_a_use_is_recorded_on_the_latest_project_whatever_the_caller_names
         audit = PostgresWebAudit(pool)
         await audit.ready(old.project_id)
         assert await audit.record(EventKind.WEB_FETCHED, FETCH, AT, old.project_id) == 2
-        search = PostgresLedgerSearchRepository(pool)
+        search = resources.ledger_search
         for project in (old, latest):
             found = await search.search(
                 project.project_id, LedgerQuery(kinds=frozenset({EventKind.WEB_FETCHED}))

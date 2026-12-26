@@ -11,12 +11,12 @@ from typing import Protocol, runtime_checkable
 class CredentialRedactorInterface(Protocol):
     @staticmethod
     def redact_payload(payload: Mapping[str, object]) -> dict[str, object]:
-        """Recursively redacts sensitive key names and vendor-shaped secret patterns found anywhere in the payload, including inside nested mappings, lists, and free text."""
+        """Recursively redacts sensitive key names and vendor-shaped secret patterns and private details found anywhere in the payload, including inside nested mappings, lists, and free text."""
         ...
 
     @staticmethod
     def contains_secret(payload: Mapping[str, object]) -> bool:
-        """True if redact_payload would change anything -- useful for a fast assertion in tests without diffing the whole structure."""
+        """True if the payload holds a credential or a private detail -- useful for a fast assertion in tests without diffing the whole structure."""
         ...
 
     def redact(self, payload: Mapping[str, object]) -> Mapping[str, object]: ...

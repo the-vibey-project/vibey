@@ -15,6 +15,7 @@
 # never sees), fake-clock calls and waits of 0.05s or less.
 #
 # Remaining by directory: infrastructure 12, meta 5, cli 3, system 3 (total 23).
+# Added since: tests/contracts 1, the live cache backend's TTL.
 
 [entries]
 "tests/cli/test_operational_commands.py::test_worker_parallelism_spawns_gathered_loops.sigterm" = { count = 1, reason = "yields to the loop so a real SIGTERM (os.kill) is delivered before the next claim; a fixed 0.1s yield, not a wait on a clock" }
@@ -64,3 +65,4 @@
 "tests/live/claudeloop/test_paid_tier.py::test_mid_run_status_logs_and_soft_stop" = { count = 1, reason = "live paid tier: lets the real run progress before status, logs and soft stop; no clock seam across the process boundary" }
 "tests/live/codexloop/system/test_subprocess_smoke.py::test_subprocess_stop_mid_wait_exits_130._stop_later" = { count = 1, reason = "live subprocess: sends the stop after the real codexloop process reaches its wait; no clock seam across the process boundary" }
 "tests/system/codexloop/shim/test_fake_codex.py::test_hang_mode_stays_alive_until_killed" = { count = 1, reason = "proves a real fake-codex process is still alive after a delay; absence of exit cannot be observed without waiting" }
+"tests/contracts/test_surface_contracts.py::expiring_cache.wait" = { count = 1, reason = "live cache backend: waits for a real server to expire a one-second entry, which no injected clock can speed up" }
