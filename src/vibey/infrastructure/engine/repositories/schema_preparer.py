@@ -6,7 +6,7 @@ connection, and it never touches the owner's DSN -- only `vibey migrate` does, s
 process that runs engine sessions or gate commands holds it (review of #1100):
 
 - **A single-DSN install** (the application role may migrate: a superuser or the
-  schema's owner) migrates as today. The guard is not in force, and the returned status
+  schema's owner) migrates, by the application's URL. The guard is not in force, and the returned status
   says why -- `vibey worker` reports it at every start and `vibey doctor` fails on it.
 - **A split install** migrates nothing: `vibey migrate` (the Helm chart's init
   container) already did. It verifies, and refuses to start on a stale schema.
@@ -55,7 +55,7 @@ class SchemaPreparer(SchemaPreparerInterface):
         migrations: tuple[Migration, ...],
     ) -> LedgerGuardStatus:
         if await self._migrator.may_migrate(app):
-            await self._migrator.apply(app, migrations)
+            await self._migrator.apply_url(endpoints.app_url, migrations)
         else:
             pending = await self._migrator.pending(app, migrations)
             if pending:
