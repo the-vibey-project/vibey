@@ -12,6 +12,10 @@ class ForgejoBranchRulesInterface(Protocol):
         """The Forgejo branch protection saying `document`, or every item it cannot express."""
         ...
 
+    def waivers(self, document: dict[str, Any]) -> tuple[str, ...]:
+        """One line, with its reason, for each rule of `document` the profile waives."""
+        ...
+
     def branch(self, document: dict[str, Any]) -> str:
         """The one branch `document` governs, or `""`."""
         ...

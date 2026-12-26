@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 import pytest
-from textual.css.query import NoMatches
 
 from vibey.infrastructure.claudeloop.models.chat_update import ChatUpdate
 from vibey.infrastructure.claudeloop.models.stream_ui_state import StreamUiState
@@ -254,21 +253,19 @@ class TestStreamAppTickThinking:
 
         assert app._thinking_frame == 0
 
-    def test_tick_thinking_before_bar_is_inert(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    @pytest.mark.asyncio
+    async def test_tick_thinking_before_bar_is_inert(self, tmp_path: Path) -> None:
         """A thinking tick must wait until #thinking-bar is attached."""
         app = _make_app(_write_events(tmp_path, []), follow=False)
-        app._thinking = True
 
-        def missing_widget(*_args: object, **_kwargs: object) -> None:
-            raise NoMatches("#thinking-bar")
+        async with app.run_test(size=(120, 40)):
+            await app.query_one("#thinking-bar").remove()
+            app._thinking = True
+            app._thinking_frame = 0
 
-        monkeypatch.setattr(app, "query_one", missing_widget)
+            app._tick_thinking()
 
-        app._tick_thinking()
-
-        assert app._thinking_frame == 0
+            assert app._thinking_frame == 0
 
 
 class TestStreamAppTickLive:
@@ -295,24 +292,20 @@ class TestStreamAppTickLive:
 
         assert live.assistants == ["final answer"]
 
-    def test_tick_live_mount_started_before_children_is_inert(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    @pytest.mark.asyncio
+    async def test_tick_live_mount_started_before_children_is_inert(self, tmp_path: Path) -> None:
         """A mount timer must wait until every live-tick widget is attached."""
         f = _write_events(tmp_path, [])
         live = BufferingStreamUi()
-        live.on_assistant("final answer")
         app = _make_app(f, follow=True, live_source=live)
-        app._ui_mounted = True
 
-        def missing_widget(*_args: object, **_kwargs: object) -> None:
-            raise NoMatches("#header-bar")
+        async with app.run_test(size=(120, 40)):
+            await app.query_one("#header-bar").remove()
+            live.on_assistant("final answer")
 
-        monkeypatch.setattr(app, "query_one", missing_widget)
+            app._tick_live()
 
-        app._tick_live()
-
-        assert live.assistants == ["final answer"]
+            assert live.assistants == ["final answer"]
 
     @pytest.mark.asyncio
     async def test_tick_live_processes_prompts_deltas_assistants(self, tmp_path: Path) -> None:

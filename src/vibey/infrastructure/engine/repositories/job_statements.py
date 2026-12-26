@@ -5,14 +5,31 @@ Nothing here executes anything. Every value is a bound parameter, so nothing is 
 formatted into SQL text.
 """
 
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, func, literal, select
+from sqlalchemy import (
+    ColumnElement,
+    FromClause,
+    Interval,
+    Select,
+    Text,
+    Update,
+    case,
+    cast,
+    exists,
+    func,
+    literal,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import Insert, insert
-from sqlalchemy.sql.dml import ReturningInsert
+from sqlalchemy.sql.dml import ReturningInsert, ReturningUpdate
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
 from vibey.infrastructure.engine.repositories.interfaces.job_statements_interface import (
@@ -27,10 +44,17 @@ class JobStatements(JobStatementsInterface):
     # A job in one of these states will never run again.
     SETTLED = (JobState.SUCCEEDED.value, JobState.FAILED.value, JobState.CANCELLED.value)
 
+    # The phases this vibey can run; the claim selects only these (vibey#287).
+    KNOWN_PHASES = tuple(phase.value for phase in Phase)
+    # The retry ladder of `nack`: 2 s doubling per attempt, at most 15 min, then jittered.
+    BACKOFF_BASE = timedelta(seconds=2)
+    BACKOFF_CAP = timedelta(minutes=15)
+
     def __init__(self) -> None:
         tables = OrmTables()
         self._jobs = tables.table("job")
         self._dependencies = tables.table("job_dependency")
+        self._projects = tables.table("project")
 
     def insert_job(self, request: EnqueueRequest) -> ReturningInsert[Any]:
         jobs = self._jobs
@@ -115,3 +139,190 @@ class JobStatements(JobStatementsInterface):
 
     def get(self, job_id: UUID) -> Select[Any]:
         return select(self._jobs).where(self._jobs.c["id"] == job_id)
+
+    def claimable(self, job: FromClause) -> tuple[ColumnElement[bool], ...]:
+        """Ready, due, of a phase this vibey runs, in a project still standing, and
+        waiting on nothing."""
+        projects = self._projects
+        return (
+            job.c["state"] == JobState.READY.value,
+            job.c["run_after"] <= func.now(),
+            cast(job.c["phase"], Text).in_(self.KNOWN_PHASES),
+            ~exists().where(
+                projects.c["id"] == job.c["project_id"],
+                cast(projects.c["phase"], Text) == "abandoned",
+            ),
+            ~self.deps_unmet(job),
+        )
+
+    def deps_unmet(self, job: FromClause) -> ColumnElement[bool]:
+        parent = self._jobs.alias("p")
+        dependencies = self._dependencies
+        return exists().where(
+            dependencies.c["job_id"] == job.c["id"],
+            dependencies.c["depends_on_job_id"] == parent.c["id"],
+            parent.c["state"] != JobState.SUCCEEDED.value,
+        )
+
+    def claim(self, project_id: UUID, *, owner: str, lease: timedelta) -> ReturningUpdate[Any]:
+        jobs = self._jobs
+        j = jobs.alias("j")
+        pick = (
+            select(j.c["id"])
+            .where(j.c["project_id"] == project_id, *self.claimable(j))
+            .order_by(
+                j.c["bump_seq"].asc().nulls_last(),
+                j.c["priority"].desc(),
+                j.c["run_after"].asc(),
+                j.c["id"].asc(),
+            )
+            .limit(1)
+            .with_for_update(skip_locked=True)
+            .scalar_subquery()
+        )
+        return (
+            update(jobs)
+            .where(jobs.c["id"] == pick)
+            .values(
+                state=JobState.LEASED.value,
+                lease_owner=owner,
+                lease_expires_at=self._from_now(lease),
+                attempts=jobs.c["attempts"] + 1,
+                updated_at=func.now(),
+            )
+            .returning(*jobs.c)
+        )
+
+    def heartbeat(self, job_id: UUID, *, owner: str, lease: timedelta) -> Update:
+        return self._leased_by(job_id, owner).values(lease_expires_at=self._from_now(lease))
+
+    def ack(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
+        return (
+            self._owned_by(job_id, owner)
+            .values(
+                state=JobState.SUCCEEDED.value,
+                lease_owner=None,
+                lease_expires_at=None,
+                updated_at=func.now(),
+            )
+            .returning(self._jobs.c["project_id"])
+        )
+
+    def nack(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object]
+    ) -> ReturningUpdate[Any]:
+        jobs = self._jobs
+        # Typed with the column's own enum: an untyped string renders as VARCHAR, which
+        # PostgreSQL will not assign to a `job_state` column.
+        state = jobs.c["state"].type
+        backoff = func.least(
+            func.power(2, jobs.c["attempts"]) * literal(self.BACKOFF_BASE, Interval()),
+            literal(self.BACKOFF_CAP, Interval()),
+        )
+        return (
+            self._owned_by(job_id, owner)
+            .values(
+                state=case(
+                    (
+                        jobs.c["attempts"] >= jobs.c["max_attempts"],
+                        literal(JobState.FAILED.value, state),
+                    ),
+                    else_=literal(JobState.READY.value, state),
+                ),
+                lease_owner=None,
+                lease_expires_at=None,
+                run_after=func.now() + backoff * func.random(),
+                last_error=dict(error),
+                updated_at=func.now(),
+            )
+            .returning(jobs.c["project_id"])
+        )
+
+    def park(self, job_id: UUID, *, owner: str) -> ReturningUpdate[Any]:
+        return (
+            self._owned_by(job_id, owner)
+            .values(
+                state=JobState.AWAITING_HUMAN.value,
+                lease_owner=None,
+                lease_expires_at=None,
+                attempts=self._attempt_refunded(),
+                updated_at=func.now(),
+            )
+            .returning(self._jobs.c["project_id"])
+        )
+
+    def grant_attempts(self, job_id: UUID, *, owner: str, max_attempts: int) -> Update:
+        return (
+            self._owned_by(job_id, owner)
+            .where(self._jobs.c["max_attempts"] < max_attempts)
+            .values(max_attempts=max_attempts, updated_at=func.now())
+        )
+
+    def defer(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> ReturningUpdate[Any]:
+        return (
+            self._leased_by(job_id, owner)
+            .values(
+                state=JobState.READY.value,
+                lease_owner=None,
+                lease_expires_at=None,
+                attempts=self._attempt_refunded(),
+                run_after=retry_at,
+                last_error=dict(error),
+                updated_at=func.now(),
+            )
+            .returning(self._jobs.c["project_id"])
+        )
+
+    def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> Update:
+        return self._leased_by(job_id, owner).values(
+            assigned_engine=engine_id.value, updated_at=func.now()
+        )
+
+    def recover_leased(self, project_id: UUID | None) -> Update:
+        jobs = self._jobs
+        statement = (
+            update(jobs)
+            .where(jobs.c["state"] == JobState.LEASED.value)
+            .values(
+                state=JobState.READY.value,
+                lease_owner=None,
+                lease_expires_at=None,
+                assigned_engine=None,
+                run_after=func.greatest(jobs.c["run_after"], func.now()),
+                updated_at=func.now(),
+            )
+        )
+        if project_id is None:
+            return statement
+        return statement.where(jobs.c["project_id"] == project_id)
+
+    def count_leased(self, project_id: UUID | None) -> Select[Any]:
+        jobs = self._jobs
+        statement = (
+            select(func.count()).select_from(jobs).where(jobs.c["state"] == JobState.LEASED.value)
+        )
+        if project_id is None:
+            return statement
+        return statement.where(jobs.c["project_id"] == project_id)
+
+    def _owned_by(self, job_id: UUID, owner: str) -> Update:
+        """The row a settlement may move: only while this owner holds it."""
+        jobs = self._jobs
+        return update(jobs).where(jobs.c["id"] == job_id, jobs.c["lease_owner"] == owner)
+
+    def _leased_by(self, job_id: UUID, owner: str) -> Update:
+        return self._owned_by(job_id, owner).where(self._jobs.c["state"] == JobState.LEASED.value)
+
+    def _attempt_refunded(self) -> ColumnElement[int]:
+        return func.greatest(self._jobs.c["attempts"] - 1, 0)
+
+    @staticmethod
+    def _from_now(lease: timedelta) -> ColumnElement[datetime]:
+        return func.now() + literal(lease, Interval())
