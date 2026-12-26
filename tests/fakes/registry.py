@@ -43,6 +43,16 @@ from tests.fakes.engines import (
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
+from tests.fakes.harness_fakes import (
+    InMemoryAtomicFile,
+    InMemoryCoverageDataKeeper,
+    InMemoryMachineLock,
+    InMemoryTestRunStore,
+    ScriptedCoverageGates,
+    ScriptedEnvironmentProbe,
+    ScriptedTestRunExecutor,
+    ScriptedTreeDigest,
+)
 from tests.fakes.harness_instance import ScriptedHarnessInstance
 from tests.fakes.harness_requests import FixedRequestBuilder, ScriptedFastPath
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
@@ -1080,6 +1090,46 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         note="a scripted server version",
     ),
     FakeRegistration(
+        port=MachineLockInterface,
+        build=InMemoryMachineLock,
+        note="one lock in memory; `seize` plays another process",
+    ),
+    FakeRegistration(
+        port=WorkingTreeDigestInterface,
+        build=ScriptedTreeDigest,
+        note="scripted digests per directory",
+    ),
+    FakeRegistration(
+        port=AtomicFileInterface,
+        build=InMemoryAtomicFile,
+        note="writes kept in a dict",
+    ),
+    FakeRegistration(
+        port=TestHarnessRunStoreInterface,
+        build=InMemoryTestRunStore,
+        note="the file store's rules over dicts",
+    ),
+    FakeRegistration(
+        port=TestHarnessRunExecutorInterface,
+        build=ScriptedTestRunExecutor,
+        note="runs nothing, answers by argv",
+    ),
+    FakeRegistration(
+        port=CoverageGatesInterface,
+        build=ScriptedCoverageGates,
+        note="gates pass unless scripted",
+    ),
+    FakeRegistration(
+        port=CoverageDataKeeperInterface,
+        build=InMemoryCoverageDataKeeper,
+        note="remembers what was kept and restored",
+    ),
+    FakeRegistration(
+        port=EnvironmentProbeInterface,
+        build=ScriptedEnvironmentProbe,
+        note="a fixed environment with real name patterns",
+    ),
+    FakeRegistration(
         port=HarnessInstanceInterface,
         build=ScriptedHarnessInstance,
         note="scripted answers, abandon and failure on cue",
@@ -1432,12 +1482,4 @@ PENDING: Mapping[str, str] = {
     "runners.SleeperInterface": "fakes-tenant-common",
     "runners.StateBusInterface": "fakes-tenant-common",
     "runners.StreamUiInterface": "fakes-tenant-common",
-    "driver.MachineLockInterface": "fakes-test-harness",
-    "driver.WorkingTreeDigestInterface": "fakes-test-harness",
-    "driver.AtomicFileInterface": "fakes-test-harness",
-    "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
-    "driver.TestHarnessRunExecutorInterface": "fakes-test-harness",
-    "driver.CoverageGatesInterface": "fakes-test-harness",
-    "driver.CoverageDataKeeperInterface": "fakes-test-harness",
-    "driver.EnvironmentProbeInterface": "fakes-test-harness",
 }
