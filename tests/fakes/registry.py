@@ -43,6 +43,7 @@ from tests.fakes.engines import (
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_environment import ScriptedDatabaseVersionReader
 from tests.fakes.harness_executor import FixedMachineLoadReader
+from tests.fakes.harness_instance import ScriptedHarnessInstance
 from tests.fakes.http import InMemoryHttpServer, ScriptedOllamaTransport
 from tests.fakes.hub_stores import InMemoryAcpSessionRepository
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
@@ -395,6 +396,9 @@ from vibey.infrastructure.engine.services.interfaces.environment_probe_interface
 )
 from vibey.infrastructure.engine.services.interfaces.executable_locator_interface import (
     ExecutableLocatorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.harness_instance_interface import (
+    HarnessInstanceInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.interpreter_prefix_interface import (
     InterpreterPrefixInterface,
@@ -1068,6 +1072,11 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         build=ScriptedDatabaseVersionReader,
         note="a scripted server version",
     ),
+    FakeRegistration(
+        port=HarnessInstanceInterface,
+        build=ScriptedHarnessInstance,
+        note="scripted answers, abandon and failure on cue",
+    ),
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
@@ -1130,6 +1139,7 @@ DRIVER_SEAMS: tuple[type, ...] = (
     CoverageDataKeeperInterface,
     EnvironmentProbeInterface,
     DatabaseVersionReaderInterface,
+    HarnessInstanceInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
