@@ -24,11 +24,6 @@ class ProjectRepository(ProjectRepositoryInterface):
     """The partial unique index (migration 0021) that lets one live project hold a checkout.
 Its name is how a refused insert is told apart from any other unique violation."""
 
-    _LIVE_AT_PATH: Final = "SELECT * FROM project WHERE repo_path = $1 AND phase <> 'abandoned'"
-
-    """The live project holding a checkout, if any: the index's own predicate, as a literal
-(`Phase.ABANDONED`'s value) so the planner can prove the partial index serves it."""
-
     @classmethod
     @functools.cache
     def project_rows(cls) -> ProjectRowMapper:
