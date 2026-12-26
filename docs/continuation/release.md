@@ -20,7 +20,7 @@ below still holds and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Derive the version, promote develop to main, and verify every channel and every asset.
-- **Decision records:** 126, the newest 0126 — Proposals that park before any project exists.
+- **Decision records:** 132, the newest 0132 — Stored vocabularies are read forward-compatibly and written strictly.
 - **Lanes it keeps usable:** [Promote](https://github.com/the-vibey-project/vibey/actions/workflows/promote-to-main.yml), [Release](https://github.com/the-vibey-project/vibey/actions/workflows/vibey-engine.yml), [GitHub Release](https://github.com/the-vibey-project/vibey/actions/workflows/github-release.yml), [Release binaries](https://github.com/the-vibey-project/vibey/actions/workflows/release-binaries.yml), [Release surfaces](https://github.com/the-vibey-project/vibey/actions/workflows/release-surfaces.yml).
 - **Agent skills it relies on:** `.claude/skills/vibey-releasing/SKILL.md`, `.claude/skills/claudeloop-releasing/SKILL.md`, `.claude/skills/codexloop-releasing/SKILL.md`.
 <!-- END GENERATED continuation:state -->

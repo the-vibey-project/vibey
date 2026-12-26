@@ -2733,6 +2733,13 @@ engine's allow-listed environment, never doctor's own: the defaults, or with
 declares reaches the auth check and the conformance run as it reaches a session. A
 forbidden declaration in that project exits 2.
 
+On Arch Linux, Fedora and macOS, the lines after `postgresql` check the rest of the
+local stack, one `stack:<name>` line per default dependency the catalogue has a
+recipe for on this system: `PASS`, or `WARN` with `(fix: vibey install --only <name>)`
+when it is missing or stopped. The check installs and starts nothing and never changes
+the exit code. `--only` is not in `vibey install` yet (issue #685). On any other system
+one line says only PostgreSQL is checked. `--cluster` does not print the section.
+
 <a id="vibey-doctor-json"></a>
 
 **`--json`.** One document, printed after every check has run:
@@ -3115,6 +3122,7 @@ covers the same variables from the `vibey.toml` side.
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor --sovereign-fit`; `loops`; `install --model`; the worker's local engines | The Ollama server, default `http://127.0.0.1:11434`. Only an `http(s)` URL with a host is accepted. |
 | `VIBEY_OLLAMA_MODEL` | as `VIBEY_OLLAMA_URL` | The local model tag (or variant key `heretic` / `stock`); `--ollama-model` beats it, and it beats `VIBEY_SOVEREIGN_MODEL` (ADR-0099). |
 | `VIBEY_SOVEREIGN_MODEL` | as `VIBEY_OLLAMA_URL` | Sovereign model variant key: `heretic` (default, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) or `stock` (`gpt-oss:20b`). Beaten by `--ollama-model` and `VIBEY_OLLAMA_MODEL`; an unknown value raises an error naming the valid keys (ADR-0099). |
+| `VIBEY_OLLAMA_VARIANT` | the local stack on Arch Linux (`doctor`) | The Arch package to install for Ollama: `ollama`, `ollama-cuda`, `ollama-rocm` or `ollama-vulkan`. Unset, the GPU in sysfs decides (NVIDIA, then AMD, then Intel, else plain `ollama`). Any other value is refused. Ignored on macOS and Fedora. |
 
 ### State sync (`vibey state`)
 
