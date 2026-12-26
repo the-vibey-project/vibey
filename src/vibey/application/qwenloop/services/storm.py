@@ -70,6 +70,28 @@ blocked, and do not move to another backlog item until this one has converged
 or has been reported as a concrete blocker.
 """
 
+    LANE_EDITING_RULES = """## Lane editing rules (read before changing any file)
+1. `write_file` REPLACES the whole file. Never use it on a file that already exists unless
+   you write back its complete content with your change applied. Every line you do not mean
+   to change must still be there. For any existing file longer than 100 lines, do not use
+   `write_file` at all.
+2. Change an existing file with the `edit_file` tool: `path`, an `old_string` copied exactly
+   from `read_file` output (enough lines to be unique), and the `new_string`. It replaces one
+   occurrence and tells you if the text is missing or not unique. `write_file` refuses to
+   shrink a long existing file. Only if `edit_file` cannot express a change, use a checked
+   replacement through the `shell` tool (an argv list, not a shell string) that asserts the
+   old text occurs exactly once before replacing it. If the assertion fails, read the file
+   again and fix the old text; never fall back to rewriting the file.
+3. Add tests by APPENDING to the existing test file, or by creating a new test file. Never
+   rewrite an existing test file.
+4. Only edit the files the item names. If you believe another file must change, say so in
+   your verdict instead.
+5. After each change, run the focused tests. If a test you did not mean to affect fails,
+   undo your change with a targeted replacement and try again.
+6. Before your final verdict, run `git diff --stat` and confirm no file lost lines you did
+   not mean to remove.
+"""
+
     @staticmethod
     def _indent_body(body: str) -> str:
         return body.replace("\n", "\n  ")
@@ -105,6 +127,7 @@ or has been reported as a concrete blocker.
         pull_requests: list[RepoItem] | None,
         author: str,
         repository_context: str = "",
+        editing_rules: str = LANE_EDITING_RULES,
     ) -> str:
         """Build the qwenloop plan text for one repo's storm-mode run."""
         issues_block = Storm._render_items(issues, "(none, or issues disabled)")
@@ -113,6 +136,7 @@ or has been reported as a concrete blocker.
             repository_context.strip()
             or "Repository grounding was unavailable; inspect git-tracked files first."
         )
+        rules_block = f"{editing_rules}\n" if editing_rules else ""
         return (
             f"# qwenstorm plan for {repo}\n\n"
             "## 1. Clear the backlog\n"
@@ -130,6 +154,7 @@ or has been reported as a concrete blocker.
             "inspect repository source or tests with a coding tool, not emit a completion\n"
             "marker. The qwenloop-verdict label is a plain-text final fence, never a tool.\n\n"
             f"{Storm._CDD_PROTOCOL}\n"
+            f"{rules_block}"
             f"### Repository grounding\n{context}\n\n"
             "### Open issues\n"
             f"{issues_block}"
@@ -150,6 +175,7 @@ or has been reported as a concrete blocker.
         pull_requests: list[RepoItem] | None,
         author: str,
         repository_context: str = "",
+        editing_rules: str = LANE_EDITING_RULES,
     ) -> list[Storm.StormPlan]:
         """Split one live backlog into bounded plans, one issue or PR per model run.
 
@@ -168,6 +194,7 @@ or has been reported as a concrete blocker.
                         pull_requests=pull_requests,
                         author=author,
                         repository_context=repository_context,
+                        editing_rules=editing_rules,
                     ),
                 )
             ]
@@ -182,6 +209,7 @@ or has been reported as a concrete blocker.
                         pull_requests=[],
                         author=author,
                         repository_context=repository_context,
+                        editing_rules=editing_rules,
                     ),
                 )
             )
@@ -195,6 +223,7 @@ or has been reported as a concrete blocker.
                         pull_requests=[item],
                         author=author,
                         repository_context=repository_context,
+                        editing_rules=editing_rules,
                     ),
                 )
             )
