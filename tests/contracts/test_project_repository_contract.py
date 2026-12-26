@@ -166,7 +166,7 @@ async def test_the_fleet_ledger_project_is_never_the_latest(
         )
     else:
         await FleetLedgerProject(database, project_id=fleet_id).ensure()
-        repo = PostgresProjectRepository(database)
+        repo = PostgresProjectRepository(database, orm=database)
 
     assert await repo.get_latest() is None
     real = await repo.create("p", tmp_path, max_cycles=5, config={})
