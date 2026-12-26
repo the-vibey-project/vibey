@@ -6,6 +6,9 @@ import subprocess
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.realign_interface import RealignInterface
+from vibey.infrastructure.gh.services.interfaces.reconcile_interface import (
+    ReconcileInterface,
+)
 from vibey.infrastructure.gh.services.reconcile import Reconcile
 
 
@@ -29,26 +32,28 @@ class Realign(RealignInterface):
             ["git", *args], cwd=cfg.root, capture_output=True, text=True, check=False
         )
 
-    @staticmethod
-    def realign(cfg: GhConfig | None = None) -> tuple[bool, str]:
+    @classmethod
+    def realign(
+        cls, cfg: GhConfig | None = None, *, reconciler: type[ReconcileInterface] | None = None
+    ) -> tuple[bool, str]:
         """(changed, message). Raises nothing; the caller decides whether a refusal is fatal."""
         cfg = cfg or InfrastructureGhConfig.load_config()
         dev, rel = f"origin/{cfg.integration_branch}", f"origin/{cfg.release_branch}"
-        Realign._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, cfg.release_branch)
+        cls._git(cfg, "fetch", "--quiet", "origin", cfg.integration_branch, cfg.release_branch)
 
-        if Realign._git(cfg, "diff", "--quiet", rel, dev).returncode != 0:
+        if cls._git(cfg, "diff", "--quiet", rel, dev).returncode != 0:
             return False, (
                 f"{cfg.integration_branch} has content {cfg.release_branch} does not; "
                 "left untouched. Promote it with a pull request."
             )
 
-        before = Realign._git(cfg, "rev-parse", dev).stdout.strip()
-        if before == Realign._git(cfg, "rev-parse", rel).stdout.strip():
+        before = cls._git(cfg, "rev-parse", dev).stdout.strip()
+        if before == cls._git(cfg, "rev-parse", rel).stdout.strip():
             return False, f"{cfg.integration_branch} already matches {cfg.release_branch}"
 
         # --force-with-lease pinned to the SHA just read: anything landing in between refuses
         # the push rather than being silently overwritten.
-        push = Realign._git(
+        push = cls._git(
             cfg,
             "push",
             f"--force-with-lease=refs/heads/{cfg.integration_branch}:{before}",
@@ -65,7 +70,7 @@ class Realign(RealignInterface):
             # not cause. Doing it inside `realign` means every adopter gets it wherever they
             # already call this, with no workflow change.
             try:
-                for outcome in Reconcile.reconcile(cfg):
+                for outcome in (reconciler or Reconcile).reconcile(cfg):
                     message += f"\n  {outcome['pr']} ({outcome['branch']}): {outcome['action']}"
             except (OSError, RuntimeError) as exc:
                 # The realign itself has already succeeded and must stand. Reconciliation is a

@@ -63,17 +63,29 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
         backend_probe_timeout: float = DEFAULT_BACKEND_PROBE_TIMEOUT_SECONDS,
         tool_probe_timeout: float = DEFAULT_TOOL_PROBE_TIMEOUT_SECONDS,
         opener: RealDoctorEnvironment.Opener | None = None,
+        run: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        which: Callable[[str], str | None] | None = None,
+        system: Callable[[], str] | None = None,
+        home: Callable[[], Path] | None = None,
+        sdk_version: Callable[[], str] | None = None,
+        api_surface: Callable[[], int] | None = None,
     ) -> None:
         self._sdk_package_dir = sdk_package_dir or Path(claude_agent_sdk.__file__).parent
         self._timeout = backend_probe_timeout
         self._tool_timeout = tool_probe_timeout
         self._open: RealDoctorEnvironment.Opener = opener or urllib.request.urlopen
+        self._run = run or subprocess.run
+        self._which = which or shutil.which
+        self._system = system or platform.system
+        self._home = home or Path.home
+        self._sdk_version = sdk_version or self._installed_sdk_version
+        self._api_surface = api_surface or self._discovered_method_count
 
     def find_claude_cli(self) -> str | None:
-        return shutil.which("claude")
+        return self._which("claude")
 
     def find_bundled_claude_cli(self) -> str | None:
-        name = "claude.exe" if platform.system() == "Windows" else "claude"
+        name = "claude.exe" if self._system() == "Windows" else "claude"
         bundled = self._sdk_package_dir / "_bundled" / name
         return str(bundled) if bundled.is_file() else None
 
@@ -83,7 +95,7 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
 
     def claude_cli_version(self, path: str) -> str | None:
         try:
-            result = subprocess.run(  # nosec B603
+            result = self._run(  # nosec B603
                 [path, "--version"],
                 capture_output=True,
                 text=True,
@@ -106,7 +118,7 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
         cli_path = self._resolved_cli()
         if cli_path is not None:
             try:
-                result = subprocess.run(  # nosec B603
+                result = self._run(  # nosec B603
                     [cli_path, "auth", "status"],
                     capture_output=True,
                     text=True,
@@ -118,7 +130,7 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
                     return True
             except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
                 pass
-        credentials_path = Path.home() / ".claude" / ".credentials.json"
+        credentials_path = self._home() / ".claude" / ".credentials.json"
         return credentials_path.is_file()
 
     def configured_mcp_servers(self) -> list[str]:
@@ -130,7 +142,7 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
             # (observed ~14s for 37 servers) — doctor is an explicit
             # pre-flight command, not latency-sensitive, so this gets a
             # generous timeout rather than racing the check itself.
-            result = subprocess.run(  # nosec B603
+            result = self._run(  # nosec B603
                 [cli_path, "mcp", "list"],
                 capture_output=True,
                 text=True,
@@ -149,21 +161,31 @@ class RealDoctorEnvironment(RealDoctorEnvironmentInterface):
             servers.append(line.split(":", 1)[0].strip())
         return servers
 
+    @staticmethod
+    def _installed_sdk_version() -> str:
+        import anthropic
+
+        return anthropic.__version__
+
+    @staticmethod
+    def _discovered_method_count() -> int:
+        from vibey.infrastructure.claudeloop.controllers.discovered_method import (
+            DiscoveredMethod,
+        )
+
+        return len(DiscoveredMethod.discover_surface())
+
     def anthropic_sdk_version(self) -> str | None:
         try:
-            import anthropic
+            return self._sdk_version()
         except ImportError:
             return None
-        return anthropic.__version__
 
     def api_surface_method_count(self) -> int | None:
         try:
-            from vibey.infrastructure.claudeloop.controllers.discovered_method import (
-                DiscoveredMethod,
-            )
+            return self._api_surface()
         except ImportError:
             return None
-        return len(DiscoveredMethod.discover_surface())
 
     @staticmethod
     def _headers(auth_token: str) -> dict[str, str]:

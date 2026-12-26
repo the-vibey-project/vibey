@@ -152,7 +152,7 @@ With `surfaces.enabled: true` (the default), the chart provisions this topology.
        +------------------------+------------------------+
        |                        |                        |
 [Port-backed: 12]       [Chart-managed: 6]       [Shared backing: 3]
-- Plane (tracker)       - Gitea (forge)          - PostgreSQL 17 (vibey,
+- Plane (tracker)       - Forgejo (forge)        - PostgreSQL 17 (vibey,
 - BookStack (docs)      - Distribution (registry)  plane, infisical DBs)
 - OpenBao (secrets)     - Keycloak (identity)    - Redis (db 0 worker,
 - Nextcloud (files)     - Loki (logs)              1 Plane, 2 Infisical)
@@ -218,10 +218,10 @@ live services for this page.
     /garage bucket create custom-bucket
   ```
 
-- **The forge is Gitea, not Forgejo.** The chart deploys `gitea/gitea:latest`
-  (`surfaces.gitea`). Ratified sub-doctrine 8.b names **self-hosted Forgejo** as the sovereign
-  default forge, and ADR-0096 and ADR-0097 are about Forgejo. The chart and the canon disagree;
-  this page reports the chart.
+- **The forge is Forgejo** (`surfaces.forgejo`), as sub-doctrine 8.b names it. An upgrade from a
+  release that ran Gitea refuses to render while the old `<release>-vibey-gitea-data` volume is
+  not annotated `helm.sh/resource-policy=keep`; Forgejo does not read that volume. No admin user is
+  created for you.
 - **The model server is off.** See the next section.
 
 ## Optional pieces in the chart

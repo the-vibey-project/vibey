@@ -24,6 +24,7 @@ from fastapi.routing import APIRoute
 from jsonschema import Draft202012Validator
 
 from tests.application.test_hub_service import Answers, Lookup, World, _gate, _project
+from tests.fakes.system import FakeClock
 from tests.infrastructure.hub.test_hub_acp_sessions import Repository
 from tests.infrastructure.hub.test_hub_input_routes import FakeInputs
 from tests.infrastructure.hub.test_hub_web_routes import Audit, Fetch, Quiet, _opener
@@ -200,6 +201,7 @@ class Resources:
     jobs: Store
     engine_health_repo: Store
     ledger: Store
+    clock: FakeClock
 
 
 class Gates(Answers):
@@ -286,7 +288,7 @@ def _hub(tmp_path: Path) -> tuple[FastAPI, Store, HubPairing]:
     os.utime(events, (AT.timestamp(), AT.timestamp()))
     state = tmp_path / "state"
     probes = CliHubProbes(
-        resources=Resources(world, store, store, store),  # type: ignore[arg-type]
+        resources=Resources(world, store, store, store, FakeClock(AT)),  # type: ignore[arg-type]
         settings=HubSettings(state_dir=state),
         store=LocalTokenStore(state),
         lanes=LaneScanner(
