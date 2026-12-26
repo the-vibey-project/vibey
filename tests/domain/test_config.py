@@ -6,6 +6,8 @@ from uuid import uuid4
 import pytest
 
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.evidence_band import EvidenceBand
+from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.measurement_scope import MeasurementScope
 from vibey.domain.engine.services import test_harness_config
 from vibey.domain.engine.services.config import Config
@@ -1296,3 +1298,56 @@ def test_measure_lists_accept_comma_separated_text() -> None:
     assert measure.logs == ("a", "b")
     with pytest.raises(ConfigError):
         MeasureConfig.from_data({"measure": {"logs": "a,,b"}})
+
+
+def test_engines_evidence_defaults() -> None:
+    evidence = Config.parse_config({"project": {"name": "x"}}).engines.evidence
+
+    assert evidence == EvidenceConfig()
+    assert evidence.to_band() == EvidenceBand()
+    assert evidence.enabled is True
+    assert evidence.window == 50
+
+
+def test_engines_evidence_parses_and_validates() -> None:
+    table = {
+        "enabled": False,
+        "floor": 0.8,
+        "ceiling": 2,
+        "min_samples": 5,
+        "success_share": 1,
+        "window": 1000,
+    }
+
+    evidence = Config.parse_config(
+        {"project": {"name": "x"}, "engines": {"evidence": table}}
+    ).engines.evidence
+
+    assert evidence.enabled is False
+    assert evidence.to_band() == EvidenceBand(
+        floor=0.8, ceiling=2.0, min_samples=5, success_share=1.0
+    )
+    assert evidence.window == 1000
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("floor", 1.2),
+        ("floor", "low"),
+        ("floor", True),
+        ("ceiling", 0.5),
+        ("min_samples", 0),
+        ("min_samples", True),
+        ("success_share", 1.5),
+        ("window", 0),
+        ("window", 1001),
+        ("window", True),
+        ("enabled", "yes"),
+    ],
+)
+def test_engines_evidence_refuses_a_value_outside_its_limits(key: str, value: object) -> None:
+    with pytest.raises(ConfigError) as refused:
+        Config.parse_config({"project": {"name": "x"}, "engines": {"evidence": {key: value}}})
+
+    assert refused.value.path == f"engines.evidence.{key}"
