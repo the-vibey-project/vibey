@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
@@ -12,8 +10,8 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.models.conversation_state import ConversationState
     from vibey.infrastructure.gh.models.evaluation import Evaluation
     from vibey.infrastructure.gh.models.gh_config import GhConfig
-    from vibey.infrastructure.gh.services.interfaces.github_state_interface import (
-        GithubStateInterface,
+    from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
+        ForgeAdapterInterface,
     )
     from vibey.infrastructure.gh.services.interfaces.interaction_policy_interface import (
         InteractionPolicyInterface,
@@ -73,25 +71,21 @@ class ConversationInterface(Protocol):
         ...
 
     @staticmethod
-    def fetch_subject(number: int, *, github: type[GithubStateInterface] = ...) -> dict[str, Any]:
+    def fetch_subject(number: int, *, forge: ForgeAdapterInterface | None = ...) -> dict[str, Any]:
         """One issue or pull request, with its thread. `gh issue view` serves both."""
         ...
 
     @staticmethod
     def updated_state(subject: dict[str, Any], payload: dict[str, Any]) -> ConversationState: ...
 
-    @classmethod
+    @staticmethod
     def record(
-        cls, number: int, payload: dict[str, Any], *, github: type[GithubStateInterface] = ...
+        number: int, payload: dict[str, Any], *, forge: ForgeAdapterInterface | None = ...
     ) -> ConversationState: ...
 
     @staticmethod
     def reply(
-        number: int,
-        body: str,
-        cfg: GhConfig,
-        *,
-        process: Callable[..., subprocess.CompletedProcess[str]] | None = ...,
+        number: int, body: str, cfg: GhConfig, *, forge: ForgeAdapterInterface | None = ...
     ) -> bool:
         """Post the answer. A trusted step does this; the agent is never given the tool."""
         ...
