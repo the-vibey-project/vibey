@@ -135,6 +135,9 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
     root: WorkingDirectory
     repository: str = ""
     transport: GhTransportInterface = field(default_factory=GhTransport)
+    # GitHub pages check runs, 30 at a time unless asked. Both limits are the adopter's (12.c).
+    check_page_size: int = 100
+    check_max_pages: int = 50
 
     def for_repository(self, repository: str) -> GitHubForge:
         return replace(self, repository=repository)
@@ -322,14 +325,9 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         name, problem = self.repository_name()
         if problem:
             return (), problem
-        val, problem = self._read(["api", f"repos/{name}/commits/{head_sha}/check-runs"])
+        runs, problem = self._check_runs(name, head_sha)
         if problem:
             return (), problem
-        if not isinstance(val, dict):
-            return (), "Expected object for check-runs"
-        runs = val.get("check_runs", [])
-        if not isinstance(runs, list):
-            return (), "check_runs field is not a list"
         results: list[CheckResult] = []
         for entry in runs:
             if not isinstance(entry, dict):
@@ -338,6 +336,33 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
             conclusion = str(entry.get("conclusion") or "") if finished else ""
             results.append(CheckResult(str(entry.get("name") or ""), head_sha, conclusion))
         return tuple(results), ""
+
+    def _check_runs(self, repository: str, head_sha: str) -> tuple[list[Any], str]:
+        """Every page of the commit's check runs, or a problem: never part of them.
+
+        A gate read off a partial list is a verdict wider than its evidence (10.f), so a
+        listing that does not end inside `check_max_pages` is refused.
+        """
+        route = f"repos/{repository}/commits/{head_sha}/check-runs"
+        runs: list[Any] = []
+        for page in range(1, self.check_max_pages + 1):
+            query = f"per_page={self.check_page_size}&page={page}"
+            val, problem = self._read(["api", f"{route}?{query}"])
+            if problem:
+                return [], problem
+            if not isinstance(val, dict):
+                return [], "Expected object for check-runs"
+            found = val.get("check_runs", [])
+            if not isinstance(found, list):
+                return [], "check_runs field is not a list"
+            runs.extend(found)
+            total = val.get("total_count")
+            if len(found) < self.check_page_size or (isinstance(total, int) and len(runs) >= total):
+                return runs, ""
+        return [], (
+            f"check-runs for {head_sha} exceed {self.check_max_pages} pages of "
+            f"{self.check_page_size}; refusing a partial gate read"
+        )
 
     def secret_names(self) -> tuple[frozenset[str], str]:
         value, problem = self._read(self._scoped(["secret", "list"], ["--json", "name"]))

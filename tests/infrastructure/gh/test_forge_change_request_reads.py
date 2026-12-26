@@ -176,7 +176,7 @@ def test_github_check_results_count_only_finished_checks(fake_gh, tmp_path, monk
             "not-a-run",
         ]
     }
-    key = "api repos/o/r/commits/abc/check-runs"
+    key = "api repos/o/r/commits/abc/check-runs?per_page=100&page=1"
     fake_gh.script({key: {"out": json.dumps(runs)}})
     forge = GitHubForge(root=tmp_path)
     expected = (
@@ -185,7 +185,7 @@ def test_github_check_results_count_only_finished_checks(fake_gh, tmp_path, monk
         CheckResult("Docs", "abc", ""),
     )
     assert forge.get_check_results("abc") == (expected, "")
-    argv = ["api", "repos/o/r/commits/abc/check-runs"]
+    argv = ["api", "repos/o/r/commits/abc/check-runs?per_page=100&page=1"]
     invoked = [{"argv": argv, "cwd": str(tmp_path.resolve()), "stdin": None}]
     assert fake_gh.invocations() == invoked
     fake_gh.script({key: {"out": "[]"}})
