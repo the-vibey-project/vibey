@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests.infrastructure.gh.forge_doubles import RoutedTransport
+from vibey.infrastructure.gh.models.forgejo_rules_profile import ForgejoRulesProfile
+from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.rulesets_config import RulesetsConfig
 from vibey.infrastructure.gh.services.bitbucket_forge import BitbucketForge
 from vibey.infrastructure.gh.services.diff import Diff
+from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
@@ -19,6 +23,7 @@ from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.interfaces.forgejo_branch_rules_interface import (
     ForgejoBranchRulesInterface,
 )
+from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 from vibey.infrastructure.gh.services.ruleset_config import RulesetConfig
 
 PROTECTIONS = "repos/o/r/branch_protections"
@@ -236,3 +241,156 @@ def test_gitlab_and_bitbucket_branch_rules_are_not_supported():
         assert forge.create_branch_rules({}) == (False, problem)
         assert forge.update_branch_rules("1", {}) == (False, problem)
         assert transport.calls == []
+
+
+# --- the declared profile (#538) ---
+
+LINEAR = "no merge commits on Forgejo yet"
+QUEUE = "the merge train serialises merges"
+THREADS = "review threads are not a Forgejo rule"
+BYPASS = "Forgejo whitelists are a follow-up"
+
+DECLARED = ForgejoRulesProfile(
+    map=("require_last_push_approval", "require_code_owner_review"),
+    waive=(
+        ("required_review_thread_resolution", THREADS),
+        ("required_linear_history", LINEAR),
+        ("bypass_actors", BYPASS),
+        ("merge_queue", QUEUE),
+    ),
+)
+
+
+def _every_refused_rule() -> dict[str, Any]:
+    document = Diff.build_ruleset("develop", RulesetsConfig().integration)
+    [pull] = [rule for rule in document["rules"] if rule["type"] == "pull_request"]
+    pull["parameters"]["require_code_owner_review"] = True
+    pull["parameters"]["require_last_push_approval"] = True
+    pull["parameters"].pop("allowed_merge_methods", None)
+    return document
+
+
+def test_default_profile_keeps_forge_0g_refusals() -> None:
+    document = _every_refused_rule()
+
+    payload, problem = ForgejoBranchRules().protection(document)
+
+    assert payload is None
+    for name in (
+        "bypass_actors",
+        "required_linear_history",
+        "required_review_thread_resolution",
+        "require_code_owner_review",
+        "require_last_push_approval",
+    ):
+        assert name in problem
+    assert ForgejoBranchRules().waivers(document) == ()
+
+
+def test_mapped_rules_translate_and_waived_rules_are_dropped() -> None:
+    payload, problem = ForgejoBranchRules(DECLARED).protection(_every_refused_rule())
+
+    assert problem == "" and payload is not None
+    assert payload["dismiss_stale_approvals"] is True
+    assert payload["block_on_official_review_requests"] is True
+
+
+def test_a_mapped_rule_that_is_absent_changes_nothing() -> None:
+    document = Diff.build_ruleset("develop", expressible())
+
+    assert ForgejoBranchRules(DECLARED).protection(document) == (
+        ForgejoBranchRules().protection(document)
+    )
+
+
+def test_waived_rules_are_listed_in_the_fixed_order_when_present() -> None:
+    rules = ForgejoBranchRules(DECLARED)
+
+    assert rules.waivers(_every_refused_rule()) == (
+        f"WAIVED on Forgejo: required_linear_history — {LINEAR}",
+        f"WAIVED on Forgejo: required_review_thread_resolution — {THREADS}",
+        f"WAIVED on Forgejo: bypass_actors — {BYPASS}",
+    )
+    assert rules.waivers({"rules": [{"type": "merge_queue"}]}) == (
+        f"WAIVED on Forgejo: merge_queue — {QUEUE}",
+    )
+    assert rules.waivers(Diff.build_ruleset("develop", expressible())) == ()
+
+
+def test_partially_declared_profile_still_refuses_the_rest() -> None:
+    profile = ForgejoRulesProfile(waive=(("merge_queue", QUEUE),))
+    document = Diff.build_ruleset("develop", RulesetsConfig().integration)
+    document["rules"].append({"type": "merge_queue"})
+
+    payload, problem = ForgejoBranchRules(profile).protection(document)
+
+    items = "bypass_actors, required_linear_history, required_review_thread_resolution"
+    assert (payload, problem) == (None, REFUSED + items)
+
+
+def test_a_waiver_never_covers_what_the_profile_cannot_name() -> None:
+    document = {**_every_refused_rule(), "enforcement": "disabled"}
+
+    _, problem = ForgejoBranchRules(DECLARED).protection(document)
+
+    assert problem == REFUSED + "enforcement 'disabled'"
+
+
+def test_the_waived_and_mapped_rules_read_back_as_drift() -> None:
+    """Known difference: Forgejo stores neither a waived rule nor the name of a mapped one, so
+    a reconcile of a profiled document finds drift and writes the same protection again."""
+    rules = ForgejoBranchRules(DECLARED)
+    document = _every_refused_rule()
+    payload, _ = rules.protection(document)
+    assert payload is not None
+
+    read_back = rules.document(payload, document["name"], "develop")
+
+    assert Diff.diff_ruleset(document, read_back).changed is True
+
+
+class _LoggedTransport(RoutedTransport):
+    """Notes what stderr already held when each request was sent."""
+
+    def __init__(self, capsys: pytest.CaptureFixture[str]) -> None:
+        super().__init__(
+            {f"{PROTECTIONS} POST": ({}, ""), f"{PROTECTIONS}/develop PATCH": ({}, "")}
+        )
+        self.capsys = capsys
+        self.seen: list[str] = []
+
+    def survey(self, args: Any, *, cwd: Any = None, stdin: str | None = None) -> tuple[Any, str]:
+        self.seen.append(self.capsys.readouterr().err)
+        return super().survey(args, cwd=cwd, stdin=stdin)
+
+
+@pytest.mark.parametrize("verb", ["create", "update"])
+def test_waivers_are_printed_before_the_write(
+    verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transport = _LoggedTransport(capsys)
+    forge = ForgejoForge(
+        root=".", repository="o/r", transport=transport, rules=ForgejoBranchRules(DECLARED)
+    )
+    document = _every_refused_rule()
+
+    if verb == "create":
+        assert forge.create_branch_rules(document) == (True, "")
+    else:
+        assert forge.update_branch_rules("develop", document) == (True, "")
+
+    [before] = transport.seen
+    assert before.splitlines() == list(ForgejoBranchRules(DECLARED).waivers(document))
+
+
+def test_the_selector_hands_forgejo_the_declared_profile(tmp_path: Path) -> None:
+    config = GhConfig(
+        root=tmp_path,
+        platform=PlatformConfig(kind="forgejo", repository="o/r"),
+        rulesets=RulesetsConfig(forgejo=DECLARED),
+    )
+
+    forge = ForgeSelector().select(config)
+
+    assert isinstance(forge, ForgejoForge)
+    assert forge.rules.waivers(_every_refused_rule())
