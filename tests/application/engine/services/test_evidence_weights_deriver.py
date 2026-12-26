@@ -191,3 +191,12 @@ async def test_factors_that_cannot_be_published_are_not_applied() -> None:
 
     assert await rig.factors() == {FAST: 1.0, SLOW: 1.0}
     assert await rig.derived() == []
+
+
+async def test_runs_of_engines_that_were_not_asked_about_are_ignored() -> None:
+    rig = _Rig()
+    await rig.runs(EngineId.QWENLOOP, 25, 1.0)
+    await rig.runs(FAST, 25, 10.0)
+    await rig.runs(SLOW, 25, 20.0)
+
+    assert await rig.factors() == {FAST: 1.2247, SLOW: 0.866}

@@ -40,8 +40,6 @@ from vibey.domain.engine.services.interfaces.evidence_weighting_interface import
 )
 from vibey.domain.engine.services.measurement_codec import MeasurementCodec
 
-_Sample = tuple[LedgerEvent, Measurement]
-
 
 class EvidenceWeightsDeriver(EvidenceWeightsDeriverInterface):
     def __init__(
@@ -116,9 +114,11 @@ class EvidenceWeightsDeriver(EvidenceWeightsDeriverInterface):
 
     def _samples(
         self, events: Sequence[LedgerEvent], engines: Sequence[EngineId]
-    ) -> dict[EngineId, list[_Sample]]:
+    ) -> dict[EngineId, list[tuple[LedgerEvent, Measurement]]]:
         """Each engine's last `window` runs that succeeded or failed, in ledger order."""
-        kept: dict[EngineId, list[_Sample]] = {engine: [] for engine in engines}
+        kept: dict[EngineId, list[tuple[LedgerEvent, Measurement]]] = {
+            engine: [] for engine in engines
+        }
         names = {engine.value: engine for engine in engines}
         for event in events:
             if event.kind is not EventKind.MEASUREMENT_RECORDED or not event.interpretable:
@@ -138,7 +138,9 @@ class EvidenceWeightsDeriver(EvidenceWeightsDeriverInterface):
         return {engine: runs[-self._config.window :] for engine, runs in kept.items()}
 
     @staticmethod
-    def _evidence(engine: EngineId, samples: Sequence[_Sample]) -> EngineEvidence:
+    def _evidence(
+        engine: EngineId, samples: Sequence[tuple[LedgerEvent, Measurement]]
+    ) -> EngineEvidence:
         ok = [run for _, run in samples if run.outcome is MeasuredOutcome.OK]
         latencies = [
             reading.value
