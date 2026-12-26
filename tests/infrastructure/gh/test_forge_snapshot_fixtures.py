@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """vibey#1592 (part of #145): no capture class without a fixture that exercises it.
 
 A class added to `ForgeSnapshot.classes()` fails here until `World` seeds it, so it cannot

@@ -1,3 +1,4 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey-gh forge-snapshot` against a real repository, read-only (#1592, part of #145).
 
 Every other snapshot test answers from a fixture, so the suite can be green against a wire
