@@ -1,9 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+import json
+
 import pytest
 
+from vibey.domain.engine.models.payload_redaction_class import PayloadRedactionClass
+from vibey.domain.engine.models.private_detail_class import PrivateDetailClass
 from vibey.domain.engine.services.interfaces.credential_redactor_interface import (
     CredentialRedactorInterface,
 )
+from vibey.domain.engine.services.ledger import Ledger
 from vibey.domain.engine.services.private_detail_patterns import PrivateDetailPatterns
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
@@ -20,6 +25,21 @@ from vibey.infrastructure.runners.services.interfaces.secret_text_redactor_inter
     SecretTextRedactorInterface,
 )
 from vibey.infrastructure.runners.services.secret_text_redactor import SecretTextRedactor
+
+
+def _values(
+    payload: dict[str, object], redactor: PayloadRedactorInterface | None = None
+) -> dict[str, object]:
+    """The redacted payload without its record, for the tests that are about the values."""
+    redact = CredentialRedactor.redact_payload if redactor is None else redactor.redact
+    return {key: value for key, value in redact(payload).items() if key != "_redactions"}
+
+
+def _record(payload: dict[str, object]) -> list[tuple[str, str]]:
+    entries = CredentialRedactor.redact_payload(payload).get("_redactions", [])
+    assert isinstance(entries, list)
+    assert all(set(entry) == {"path", "class"} for entry in entries)
+    return [(entry["path"], entry["class"]) for entry in entries]
 
 
 def test_sensitive_key_name_is_redacted_regardless_of_value() -> None:
@@ -65,7 +85,7 @@ def test_a_bearer_token_that_opens_like_an_openai_key_is_replaced_whole() -> Non
     # used to run first and leave "Bearer [REDACTED]", after which the Bearer pattern could
     # no longer match, so the scheme word and anything past the `sk-` run stayed behind.
     text = "Bearer sk-" + "0" * 37 + " "
-    assert CredentialRedactor.redact_payload({"t": text}) == {"t": f"{CredentialShapes.REDACTED} "}
+    assert _values({"t": text}) == {"t": f"{CredentialShapes.REDACTED} "}
 
 
 @pytest.mark.parametrize(
@@ -82,9 +102,7 @@ def test_a_bearer_token_that_opens_like_an_openai_key_is_replaced_whole() -> Non
 def test_no_byte_of_a_secret_survives_a_shorter_pattern_matching_inside_it(secret: str) -> None:
     # Each credential holds a shorter vendor shape inside it. Replacing the shorter match
     # first used to break the longer pattern's match, so the bytes past it survived.
-    assert CredentialRedactor.redact_payload({"t": f"x {secret} y"}) == {
-        "t": f"x {CredentialShapes.REDACTED} y"
-    }
+    assert _values({"t": f"x {secret} y"}) == {"t": f"x {CredentialShapes.REDACTED} y"}
 
 
 @pytest.mark.parametrize(
@@ -99,16 +117,12 @@ def test_no_byte_of_a_secret_survives_a_shorter_pattern_matching_inside_it(secre
 def test_a_secret_glued_to_the_one_before_it_is_redacted_to_its_last_byte(glued: str) -> None:
     # The second credential's prefix starts inside the first one's match, so scanning on
     # from where that match ended skipped it, and its body survived whole.
-    assert CredentialRedactor.redact_payload({"t": f"x {glued} y"}) == {
-        "t": f"x {CredentialShapes.REDACTED} y"
-    }
+    assert _values({"t": f"x {glued} y"}) == {"t": f"x {CredentialShapes.REDACTED} y"}
 
 
 def test_secrets_that_only_touch_are_still_replaced_one_by_one() -> None:
     text = "AKIA" + "A" * 16 + "AKIA" + "B" * 16
-    assert CredentialRedactor.redact_payload({"t": text}) == {
-        "t": CredentialShapes.REDACTED + CredentialShapes.REDACTED
-    }
+    assert _values({"t": text}) == {"t": CredentialShapes.REDACTED + CredentialShapes.REDACTED}
 
 
 def test_the_secret_text_redactor_takes_its_shapes_as_configuration() -> None:
@@ -166,7 +180,7 @@ def test_every_default_shape_passes_its_own_checks() -> None:
 
 def test_a_shape_needs_every_separator_and_every_run_minimum() -> None:
     jwt = "eyJ" + "a" * 10 + "." + "b" * 10 + "." + "c" * 10
-    assert CredentialRedactor.redact_payload({"t": jwt}) == {"t": CredentialShapes.REDACTED}
+    assert _values({"t": jwt}) == {"t": CredentialShapes.REDACTED}
     assert CredentialRedactor.redact_payload({"t": jwt.replace(".", "_", 1)}) == {
         "t": jwt.replace(".", "_", 1)
     }
@@ -211,6 +225,10 @@ def test_the_credential_redactor_is_redact_payload_behind_the_policys_seam() -> 
     assert CredentialRedactor.credential_redactor().redact(payload) == {
         "note": f"use {CredentialShapes.REDACTED}",
         "token": CredentialShapes.REDACTED,
+        "_redactions": [
+            {"path": "/note", "class": "credential-value"},
+            {"path": "/token", "class": "credential-key"},
+        ],
     }
 
 
@@ -223,12 +241,12 @@ def test_the_credential_redactor_is_redact_payload_behind_the_policys_seam() -> 
     ],
 )
 def test_a_private_detail_in_free_text_is_redacted(text: str, expected: str) -> None:
-    assert CredentialRedactor.redact_payload({"t": text}) == {"t": expected}
+    assert _values({"t": text}) == {"t": expected}
 
 
 def test_a_private_detail_key_is_redacted_whatever_its_value() -> None:
     payload = {"author_email": "a@b.co", "phone_number": 4155550132, "home_address": {"l": "x"}}
-    assert CredentialRedactor.redact_payload(payload) == {
+    assert _values(payload) == {
         "author_email": CredentialShapes.REDACTED,
         "phone_number": CredentialShapes.REDACTED,
         "home_address": CredentialShapes.REDACTED,
@@ -239,18 +257,21 @@ def test_a_noreply_address_is_kept_unless_the_patterns_say_otherwise() -> None:
     payload = {"t": "from noreply@anthropic.com"}
     assert CredentialRedactor.redact_payload(payload) == payload
     strict = PayloadRedactor(private_details=PrivateDetailPatterns(public_addresses=()))
-    assert strict.redact(payload) == {"t": "from [REDACTED]"}
+    assert _values(payload, strict) == {"t": "from [REDACTED]"}
 
 
 def test_credentials_and_private_details_in_one_string_are_both_redacted() -> None:
     payload = {"t": "sk-" + "a" * 20 + " jane@example.org"}
-    assert CredentialRedactor.redact_payload(payload) == {"t": "[REDACTED] [REDACTED]"}
+    assert _values(payload) == {"t": "[REDACTED] [REDACTED]"}
 
 
 def test_private_details_nested_in_lists_and_mappings_are_redacted() -> None:
     payload = {"a": [{"b": ("jane@example.org", 7)}]}
     redacted = CredentialRedactor.redact_payload(payload)
-    assert redacted == {"a": [{"b": [CredentialShapes.REDACTED, 7]}]}
+    assert redacted == {
+        "a": [{"b": [CredentialShapes.REDACTED, 7]}],
+        "_redactions": [{"path": "/a/0/b/0", "class": "email"}],
+    }
     assert CredentialRedactor.redact_payload(redacted) == redacted
     assert CredentialRedactor.contains_secret(payload) is True
 
@@ -262,3 +283,132 @@ def test_the_log_processor_redacts_private_details() -> None:
 
 def test_the_payload_redactor_satisfies_its_interface() -> None:
     assert isinstance(PayloadRedactor.payload_redactor(), PayloadRedactorInterface)
+
+
+# -- the record of what was redacted (7.c, #637) -------------------------------
+
+_SECRET = "sk-" + "a" * 20
+_ISSUE_PAYLOAD: dict[str, object] = {
+    "note": f"use {_SECRET}",
+    "outer": {"password": "p", "who": ["x", "mail jane@example.org"]},
+}
+_RECORDED: tuple[dict[str, object], ...] = (
+    _ISSUE_PAYLOAD,
+    {"a/b": {"c~d": "jane@example.org"}},
+    {"t": "call +14155550132 or jane@example.org"},
+    {"phone": 4155550132, "token": "t", "k": ("jane@example.org",)},
+    {"jane@example.org": "password is here", "password": "x"},
+    {"deep": {"_redactions": "jane@example.org"}},
+    {"_redactions": "jane@example.org"},
+)
+
+
+def test_a_clean_payload_gets_no_redaction_record() -> None:
+    assert CredentialRedactor.redact_payload({"summary": "clean"}) == {"summary": "clean"}
+
+
+def test_each_redaction_is_recorded_with_its_json_pointer_and_class() -> None:
+    assert _record(_ISSUE_PAYLOAD) == [
+        ("/note", "credential-value"),
+        ("/outer/password", "credential-key"),
+        ("/outer/who/1", "email"),
+    ]
+
+
+def test_json_pointer_escapes_slash_and_tilde() -> None:
+    assert _record({"a/b": {"c~d": "jane@example.org"}}) == [("/a~1b/c~0d", "email")]
+
+
+def test_two_classes_in_one_string_record_two_entries_in_order() -> None:
+    payload = {"t": "call +14155550132 or jane@example.org"}
+    assert _record(payload) == [("/t", "phone"), ("/t", "email")]
+
+
+def test_a_private_detail_key_is_recorded_as_its_own_class() -> None:
+    assert _record({"home_address": "1 Elm"}) == [("/home_address", "private-detail-key")]
+
+
+def test_a_credential_key_wins_over_a_private_detail_key() -> None:
+    # No real key matches both anchored name lists, so a catalogue that calls every key
+    # private stands in for one that does.
+    class EveryKey(PrivateDetailPatterns):
+        def is_private_key(self, key: str) -> bool:
+            return True
+
+    redacted = PayloadRedactor(private_details=EveryKey()).redact({"token": "t"})
+    assert redacted["_redactions"] == [{"path": "/token", "class": "credential-key"}]
+
+
+@pytest.mark.parametrize("payload", _RECORDED)
+def test_redaction_with_its_record_is_idempotent(payload: dict[str, object]) -> None:
+    once = CredentialRedactor.redact_payload(payload)
+    assert CredentialRedactor.redact_payload(once) == once
+    assert CredentialRedactor.contains_secret(payload) is True
+
+
+def test_a_value_that_already_holds_the_marker_is_not_a_new_redaction() -> None:
+    payload: dict[str, object] = {"password": CredentialShapes.REDACTED}
+    assert CredentialRedactor.redact_payload(payload) == payload
+    assert CredentialRedactor.contains_secret(payload) is False
+
+
+@pytest.mark.parametrize("payload", [_ISSUE_PAYLOAD, {"l": [{"m": [_SECRET]}]}])
+def test_the_record_never_holds_a_redacted_value(payload: dict[str, object]) -> None:
+    text = json.dumps(CredentialRedactor.redact_payload(payload))
+    assert "jane@example.org" not in text
+    assert _SECRET not in text
+
+
+@pytest.mark.parametrize("key", [_SECRET, "jane@example.org"])
+def test_a_secret_or_private_key_never_appears_in_a_recorded_path(key: str) -> None:
+    redacted = CredentialRedactor.redact_payload({key: {"password": "p"}})
+    assert redacted["_redactions"] == [{"path": "/[REDACTED]/password", "class": "credential-key"}]
+
+
+def test_the_record_is_inside_the_digested_payload() -> None:
+    redacted = CredentialRedactor.redact_payload(_ISSUE_PAYLOAD)
+    without = {key: value for key, value in redacted.items() if key != "_redactions"}
+    assert Ledger.digest_event(redacted) != Ledger.digest_event(without)
+
+
+def test_a_nested_redactions_key_is_walked_like_any_other_key() -> None:
+    redacted = CredentialRedactor.redact_payload({"deep": {"_redactions": "jane@example.org"}})
+    assert redacted["deep"] == {"_redactions": CredentialShapes.REDACTED}
+    assert redacted["_redactions"] == [{"path": "/deep/_redactions", "class": "email"}]
+
+
+def test_a_valid_prior_record_is_kept_first() -> None:
+    prior = [{"path": "/old", "class": "email"}]
+    redacted = CredentialRedactor.redact_payload({"_redactions": prior, "token": "t"})
+    assert redacted["_redactions"] == [*prior, {"path": "/token", "class": "credential-key"}]
+    assert CredentialRedactor.redact_payload({"_redactions": prior}) == {"_redactions": prior}
+
+
+@pytest.mark.parametrize(
+    "untrusted",
+    [
+        "jane@example.org",
+        {"path": "/a", "class": "email"},
+        ["jane@example.org"],
+        [{"path": "/a", "class": "email", "value": "jane@example.org"}],
+        [{"path": "/a", "class": "jane@example.org"}],
+        [{"path": 3, "class": "email"}],
+    ],
+)
+def test_a_malformed_prior_record_is_dropped_and_recorded(untrusted: object) -> None:
+    redacted = CredentialRedactor.redact_payload({"_redactions": untrusted})
+    assert redacted == {"_redactions": [{"path": "/_redactions", "class": "credential-key"}]}
+
+
+def test_a_secret_in_a_prior_path_is_scrubbed() -> None:
+    prior = [{"path": f"/{_SECRET}/x", "class": "email"}]
+    redacted = CredentialRedactor.redact_payload({"_redactions": prior})
+    assert redacted == {"_redactions": [{"path": "/[REDACTED]/x", "class": "email"}]}
+
+
+def test_redaction_classes_share_the_private_detail_values() -> None:
+    assert [
+        PayloadRedactionClass.EMAIL.value,
+        PayloadRedactionClass.PHONE.value,
+        PayloadRedactionClass.STREET_ADDRESS.value,
+    ] == [member.value for member in PrivateDetailClass]

@@ -10,7 +10,12 @@ from typing import Protocol, runtime_checkable
 @runtime_checkable
 class PayloadRedactorInterface(Protocol):
     def redact(self, payload: Mapping[str, object]) -> dict[str, object]:
-        """A copy of `payload` with every credential and private detail replaced. Pure: no I/O."""
+        """A copy of `payload` with every credential and private detail replaced. Pure: no I/O.
+
+        When anything was replaced the copy also carries `_redactions`, a list of
+        `{"path": <RFC 6901 pointer>, "class": <PayloadRedactionClass>}`, one per distinct
+        pair in walk order and never holding a value. A valid record already in the
+        input is kept first; anything else under that key is dropped and recorded."""
         ...
 
     @classmethod
