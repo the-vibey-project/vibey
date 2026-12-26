@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
+from uuid import UUID
 
 
 @runtime_checkable
@@ -12,4 +13,9 @@ class MeasureConfigInterface(Protocol):
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> MeasureConfigInterface:
         """Read `[measure]` from a whole parsed document."""
+        ...
+
+    @property
+    def fleet_project_id(self) -> UUID:
+        """The project whose ledger holds what belongs to no delivery."""
         ...

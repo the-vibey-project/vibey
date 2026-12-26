@@ -8,6 +8,8 @@ from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+import pytest
+
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.observability import LogLine, RecordingLogger
 from tests.fakes.projects import InMemoryProjectRepository
@@ -603,3 +605,24 @@ async def test_no_tuner_keeps_the_fixed_prefetch() -> None:
     assert [p for _, p in client.asked] == [1, 64]
     lane.stop.set()
     assert await running == 0
+
+
+async def test_a_tuner_without_a_ledger_is_refused() -> None:
+    lane = Lane()
+
+    with pytest.raises(ValueError, match="pass both or neither"):
+        SurfaceLaneHost(
+            surface=lane.surface,
+            client=lane.client,
+            leases=lane.leases,
+            topology=SurfaceLaneTopology(lane.client, NAMES, lane.settings),
+            names=NAMES,
+            dispatcher=None,  # type: ignore[arg-type]
+            reconciler=None,  # type: ignore[arg-type]
+            meter=lane.meter,
+            settings=lane.settings,
+            logger=lane.logger,
+            backend="InMemoryTracker",
+            instance="one",
+            capacity=LaneCapacityTuning(),
+        )

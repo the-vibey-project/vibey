@@ -9,7 +9,9 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.project_repository_interface import (
         ProjectRepositoryInterface,
     )
-    from vibey.domain.engine.services.interfaces.measure_config_interface import MeasureConfig
+    from vibey.domain.engine.services.interfaces.measure_config_interface import (
+        MeasureConfigInterface,
+    )
     from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
         PostgresLedgerRepositoryInterface,
     )
@@ -42,4 +44,4 @@ class SurfaceLaneResourcesInterface(Protocol):
     def orm(self) -> PostgresOrmInterface: ...
 
     @property
-    def measure(self) -> MeasureConfig: ...
+    def measure(self) -> MeasureConfigInterface: ...
