@@ -3,7 +3,7 @@
 
 The handler ships via a ``requests.Session`` whose mounted ``urllib3`` Retry
 adapter owns the 408/429/5xx backoff + ``Retry-After`` logic. These tests
-monkeypatch ``handler._session.post`` directly, so they assert the handler's own
+inject a recording session, so they assert the handler's own
 behavior (batching, headers, gzip, status-driven counters) independent of the
 adapter's internal retries.
 """
@@ -17,26 +17,9 @@ from collections.abc import Iterator
 
 import pytest
 
+from tests.fakes.bootstrap_transports import RecordingHttpSession
 from vibey.infrastructure.bootstrap.controllers.sumo_logic_handler import SumoLogicHandler
 from vibey.infrastructure.bootstrap.services.counters import Counters
-
-
-class _FakeResp:
-    def __init__(self, status_code: int = 200) -> None:
-        self.status_code = status_code
-        self.text = ""
-
-
-class _PostRecorder:
-    """Stand-in for ``requests.Session.post`` that records calls."""
-
-    def __init__(self, status_code: int = 200) -> None:
-        self.status_code = status_code
-        self.calls: list[dict] = []
-
-    def __call__(self, url, data=None, headers=None, timeout=None):  # noqa: ANN001
-        self.calls.append({"url": url, "data": data, "headers": headers or {}, "timeout": timeout})
-        return _FakeResp(self.status_code)
 
 
 def _record(msg: str = "hi", **extra: object) -> logging.LogRecord:
@@ -46,20 +29,17 @@ def _record(msg: str = "hi", **extra: object) -> logging.LogRecord:
     return rec
 
 
-def _handler(*, status_code: int = 200, **kw) -> tuple[SumoLogicHandler, _PostRecorder]:
-    """Build a handler with its session.post replaced by a recorder.
+def _handler(*, status_code: int = 200, **kw) -> tuple[SumoLogicHandler, RecordingHttpSession]:
+    """Build a handler over a recording session.
 
-    Returns ``(handler, recorder)``. The background thread is kept effectively
-    idle (long flush_interval, high batch_size) so tests drive flushing
-    explicitly via ``flush()`` / ``close()``.
+    The background thread is kept effectively idle (long flush_interval, high
+    batch_size) so tests drive flushing explicitly via ``flush()`` / ``close()``.
     """
     kw.setdefault("endpoint_url", "https://example.test/receiver")
     kw.setdefault("flush_interval", 3600.0)
     kw.setdefault("batch_size", 1000)
-    h = SumoLogicHandler(**kw)
-    recorder = _PostRecorder(status_code=status_code)
-    h._session.post = recorder  # type: ignore[method-assign]
-    return h, recorder
+    session = RecordingHttpSession(status_code)
+    return SumoLogicHandler(session_factory=session, **kw), session
 
 
 @pytest.fixture(autouse=True)
@@ -72,7 +52,7 @@ def test_emit_buffers_without_immediate_post() -> None:
     h, rec = _handler()
     try:
         h.emit(_record())
-        assert rec.calls == []  # nothing posted until flush/size/interval
+        assert rec.posts == []  # nothing posted until flush/size/interval
     finally:
         h.close()
 
@@ -85,12 +65,12 @@ def test_flush_posts_newline_delimited_json_with_headers() -> None:
         h.flush()
     finally:
         h.close()
-    assert len(rec.calls) == 1
-    call = rec.calls[0]
-    assert call["headers"]["X-Sumo-Category"] == "prod/app"
-    assert call["headers"]["X-Sumo-Host"] == "host-1"
-    assert call["headers"]["X-Sumo-Name"] == "vibey-bootstrap"
-    lines = call["data"].decode().split("\n")
+    assert len(rec.posts) == 1
+    call = rec.posts[0]
+    assert call.headers["X-Sumo-Category"] == "prod/app"
+    assert call.headers["X-Sumo-Host"] == "host-1"
+    assert call.headers["X-Sumo-Name"] == "vibey-bootstrap"
+    lines = call.data.decode().split("\n")
     assert len(lines) == 2
     assert json.loads(lines[0])["message"] == "one"
     assert json.loads(lines[0])["user_id"] == "u1"
@@ -133,7 +113,7 @@ def test_429_bumps_throttled_and_error_and_drops() -> None:
     snap = Counters.counter_snapshot()
     assert snap.get("sumologic.transport.throttled", 0) == before + 1
     assert snap.get("sumologic.transport.error", 0) >= 1
-    assert len(rec.calls) >= 1  # posted (and dropped) — not retried in-handler
+    assert len(rec.posts) >= 1  # posted (and dropped) — not retried in-handler
 
 
 def test_401_bumps_error_but_not_throttled() -> None:
@@ -153,10 +133,7 @@ def test_401_bumps_error_but_not_throttled() -> None:
 def test_never_raises_on_network_exception_and_bumps_error() -> None:
     h, _rec = _handler()
 
-    def boom(url, data=None, headers=None, timeout=None):  # noqa: ANN001
-        raise ConnectionError("down")
-
-    h._session.post = boom  # type: ignore[method-assign]
+    _rec.post_error = ConnectionError("down")
     before = Counters.counter_snapshot().get("sumologic.transport.error", 0)
     try:
         h.emit(_record())
@@ -173,10 +150,10 @@ def test_gzip_above_threshold() -> None:
         h.flush()
     finally:
         h.close()
-    call = rec.calls[0]
-    assert call["headers"].get("Content-Encoding") == "gzip"
+    call = rec.posts[0]
+    assert call.headers.get("Content-Encoding") == "gzip"
     # Body is real gzip and decompresses back to NDJSON.
-    decoded = gzip.decompress(call["data"]).decode()
+    decoded = gzip.decompress(call.data).decode()
     assert json.loads(decoded.split("\n")[0])["message"].startswith("a fairly long")
 
 
@@ -187,9 +164,9 @@ def test_no_gzip_below_threshold() -> None:
         h.flush()
     finally:
         h.close()
-    call = rec.calls[0]
-    assert "Content-Encoding" not in call["headers"]
-    assert json.loads(call["data"].decode())["message"] == "tiny"
+    call = rec.posts[0]
+    assert "Content-Encoding" not in call.headers
+    assert json.loads(call.data.decode())["message"] == "tiny"
 
 
 def test_source_token_sets_auth_header() -> None:
@@ -199,7 +176,7 @@ def test_source_token_sets_auth_header() -> None:
         h.flush()
     finally:
         h.close()
-    assert rec.calls[0]["headers"]["x-sumo-token"] == "abc123"
+    assert rec.posts[0].headers["x-sumo-token"] == "abc123"
 
 
 def test_fields_set_x_sumo_fields_header() -> None:
@@ -209,7 +186,7 @@ def test_fields_set_x_sumo_fields_header() -> None:
         h.flush()
     finally:
         h.close()
-    assert rec.calls[0]["headers"]["X-Sumo-Fields"] == "a=1,b=2"
+    assert rec.posts[0].headers["X-Sumo-Fields"] == "a=1,b=2"
 
 
 def test_byte_cap_splits_into_multiple_posts() -> None:
@@ -222,7 +199,7 @@ def test_byte_cap_splits_into_multiple_posts() -> None:
         h.flush()
     finally:
         h.close()
-    assert len(rec.calls) >= 3  # 5 large records cannot fit in one 600B POST
+    assert len(rec.posts) >= 3  # 5 large records cannot fit in one 600B POST
 
 
 def test_overflow_drops_and_counts() -> None:
@@ -246,7 +223,7 @@ def test_close_does_final_flush() -> None:
     h, rec = _handler()
     h.emit(_record())
     h.close()  # buffered record flushed on close
-    assert len(rec.calls) == 1
+    assert len(rec.posts) == 1
 
 
 def test_make_factory_returns_none_without_url() -> None:
@@ -272,15 +249,8 @@ def test_make_factory_builds_from_env(monkeypatch) -> None:
 
 def test_make_factory_returns_none_when_requests_missing(monkeypatch) -> None:
     monkeypatch.setenv("SUMO_LOGIC_COLLECTOR_URL", "https://example.test/r")
-
-    def _no_requests() -> object:
-        raise ImportError("No module named 'requests'")
-
-    monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.controllers.sumo_logic_handler.SumoLogicHandler._build_session",
-        _no_requests,
-    )
-    assert SumoLogicHandler.make_sumo_logic_handler() is None
+    session = RecordingHttpSession(construction_error=ImportError("No module named 'requests'"))
+    assert SumoLogicHandler.make_sumo_logic_handler(session_factory=session) is None
 
 
 def test_field_pairs_without_a_key_or_an_equals_sign_are_ignored() -> None:

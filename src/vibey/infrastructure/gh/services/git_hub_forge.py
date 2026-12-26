@@ -771,6 +771,21 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         args = self._scoped(["issue", "comment", str(number)], ["--body", body])
         return self._acted(args, "gh issue comment")
 
+    def create_issue_comment(self, number: int, body: str) -> tuple[str, str]:
+        name, problem = self.repository_name()
+        if problem:
+            return "", problem
+        route = f"repos/{name}/issues/{number}/comments"
+        # --raw-field, never --field: gh reads a --field value starting with `@` as a file.
+        value, problem = self._read(
+            ["api", route, "--method", "POST", "--raw-field", f"body={body}"]
+        )
+        if problem:
+            return "", problem
+        if not isinstance(value, dict) or not value.get("id"):
+            return "", "GitHub did not return the new comment's id"
+        return str(value["id"]), ""
+
     def update_comment(self, comment: Mapping[str, Any], body: str) -> tuple[bool, str]:
         if comment.get("databaseId") is not None:
             name, problem = self.repository_name()

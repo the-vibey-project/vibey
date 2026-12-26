@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any
 
 from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
@@ -46,21 +47,21 @@ class Heartbeat(HeartbeatInterface):
             return default
 
     @staticmethod
-    def record_message_settled() -> None:
+    def record_message_settled(lock: AbstractContextManager[Any] | None = None) -> None:
         """Stamp the last-settled time. Best-effort, never raises."""
         pass
         try:
-            with Heartbeat._state_lock:
+            with lock or Heartbeat._state_lock:
                 Heartbeat._last_message_settled_at = time.monotonic()
         except Exception:
             pass
 
     @staticmethod
-    def record_consumer_iteration() -> None:
+    def record_consumer_iteration(lock: AbstractContextManager[Any] | None = None) -> None:
         """Stamp the last-iteration time. Best-effort, never raises."""
         pass
         try:
-            with Heartbeat._state_lock:
+            with lock or Heartbeat._state_lock:
                 Heartbeat._last_consumer_iteration_at = time.monotonic()
             if Heartbeat._logger.isEnabledFor(logging.DEBUG):
                 Heartbeat._logger.debug("consumer_iteration recorded")
@@ -179,6 +180,7 @@ class Heartbeat(HeartbeatInterface):
         interval_seconds: float | None = None,
         silence_threshold_seconds: float | None = None,
         resilence_window_seconds: float | None = None,
+        iteration_age: Callable[[], float | None] | None = None,
     ) -> threading.Thread:
         """Spawn a daemon thread that alerts when consumer iteration stalls.
 
@@ -199,7 +201,7 @@ class Heartbeat(HeartbeatInterface):
             pass
             while not stop_event.wait(interval_seconds):
                 try:
-                    age = Heartbeat._last_iteration_age_seconds()
+                    age = (iteration_age or Heartbeat._last_iteration_age_seconds)()
                     if age is None or age <= silence_threshold_seconds:
                         continue
                     now = time.monotonic()

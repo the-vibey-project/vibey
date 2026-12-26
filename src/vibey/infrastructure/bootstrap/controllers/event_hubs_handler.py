@@ -10,6 +10,12 @@ from vibey.infrastructure.bootstrap.controllers.interfaces.event_hubs_handler_in
     EventHubsHandlerInterface,
 )
 from vibey.infrastructure.bootstrap.models.ship_result import ShipResult
+from vibey.infrastructure.bootstrap.repositories.event_hub_producer_factory import (
+    EventHubProducerFactory,
+)
+from vibey.infrastructure.bootstrap.repositories.interfaces.event_hub_producer_factory_interface import (
+    EventHubProducerFactoryInterface,
+)
 from vibey.infrastructure.bootstrap.services._buffered_shipper import _BufferedShipper
 from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 from vibey.infrastructure.bootstrap.services.counters import Counters
@@ -33,6 +39,7 @@ class EventHubsHandler(_BufferedShipper, EventHubsHandlerInterface):
         batch_size: int = 100,
         flush_interval: float = 5.0,
         max_buffer: int = 10_000,
+        client_factory: EventHubProducerFactoryInterface | None = None,
     ) -> None:
         super().__init__(
             counter_prefix="event_hubs",
@@ -44,23 +51,15 @@ class EventHubsHandler(_BufferedShipper, EventHubsHandlerInterface):
         self._eventhub_name = eventhub_name
         self._credential = credential
         self._producer: Any = None
+        self._client_factory = client_factory or EventHubProducerFactory()
 
         self.setFormatter(JsonLogFormatter())
         self.addFilter(CorrelationFilter())
 
     def _get_producer(self) -> Any:
         if self._producer is None:
-            from azure.eventhub import EventHubProducerClient
-
-            cred = self._credential
-            if cred is None:
-                from vibey.infrastructure.bootstrap.services.identity import Identity
-
-                cred = Identity.build_credential()
-            self._producer = EventHubProducerClient(
-                fully_qualified_namespace=self._fqns,
-                eventhub_name=self._eventhub_name,
-                credential=cred,
+            self._producer = self._client_factory.create(
+                self._fqns, self._eventhub_name, self._credential
             )
         return self._producer
 
@@ -87,14 +86,14 @@ class EventHubsHandler(_BufferedShipper, EventHubsHandlerInterface):
         except Exception:
             return ShipResult(ok=False, count=0)
 
-    @staticmethod
-    def make_event_hubs_handler() -> logging.Handler | None:
+    @classmethod
+    def make_event_hubs_handler(cls) -> logging.Handler | None:
         fqns = Failclose.fail_open_env("EVENTHUB_FQNS")
         name = Failclose.fail_open_env("EVENTHUB_NAME")
         if not fqns or not name:
             return None
         try:
-            return EventHubsHandler(
+            return cls(
                 fully_qualified_namespace=fqns,
                 eventhub_name=name,
                 batch_size=EventHubsHandler._int_env("EVENTHUB_BATCH_SIZE", 100),

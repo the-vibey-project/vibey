@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
-from typing import Any
 
 import pytest
 
+from tests.fakes.bootstrap_clients import SettingsProbe
+from vibey.infrastructure.bootstrap.repositories.app_configuration_client_factory import (
+    AppConfigurationClientFactory,
+)
 from vibey.infrastructure.bootstrap.services.health import Health
 
 
@@ -32,88 +34,53 @@ def test_app_config_unconfigured() -> None:
     assert Health.check_app_config_health() == {"status": "not_configured"}
 
 
-class _FakeClient:
-    """Stand-in for ``AzureAppConfigurationClient``.
-
-    ``yielded`` counts how many settings the probe actually pulled, which is
-    what proves the check stays cheap.
-    """
-
-    created_from_conn: str | None = None
-    created_args: tuple[Any, ...] = ()
-    yielded = 0
-    raises: Exception | None = None
-
-    def __init__(self, *args: Any) -> None:
-        type(self).created_args = args
-
-    @classmethod
-    def from_connection_string(cls, conn: str) -> _FakeClient:
-        cls.created_from_conn = conn
-        return cls.__new__(cls)
-
-    def list_configuration_settings(self, *args: Any, **kwargs: Any) -> Iterator[object]:
-        if type(self).raises is not None:
-            raise type(self).raises
-
-        def gen() -> Iterator[object]:
-            for _ in range(500):
-                type(self).yielded += 1
-                yield object()
-
-        return gen()
-
-
-@pytest.fixture
-def fake_client(monkeypatch: pytest.MonkeyPatch) -> type[_FakeClient]:
-    _FakeClient.created_from_conn = None
-    _FakeClient.created_args = ()
-    _FakeClient.yielded = 0
-    _FakeClient.raises = None
-    monkeypatch.setattr(
-        "azure.appconfiguration.AzureAppConfigurationClient", _FakeClient, raising=True
-    )
-    monkeypatch.setattr(
-        "azure.identity.DefaultAzureCredential", lambda *a, **k: "CRED", raising=True
-    )
-    return _FakeClient
-
-
-def test_app_config_connection_string_ok(
-    monkeypatch: pytest.MonkeyPatch, fake_client: type[_FakeClient]
-) -> None:
+def test_app_config_connection_string_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(
         "AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x;Id=y;Secret=z"
     )
-    assert Health.check_app_config_health() == {"status": "ok"}
-    assert fake_client.created_from_conn == "Endpoint=https://x;Id=y;Secret=z"
+    probe = SettingsProbe()
+    assert Health.check_app_config_health(probe) == {"status": "ok"}
+    assert probe.created == [("Endpoint=https://x;Id=y;Secret=z", "")]
 
 
-def test_app_config_probe_pulls_only_one_setting(
-    monkeypatch: pytest.MonkeyPatch, fake_client: type[_FakeClient]
-) -> None:
-    """The probe must not drain the whole store — that was the old load() bug."""
+def test_app_config_probe_pulls_only_one_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probe must not drain the whole store: that was the old load() bug."""
     monkeypatch.setenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x")
-    Health.check_app_config_health()
-    assert fake_client.yielded == 1
+    probe = SettingsProbe()
+    Health.check_app_config_health(probe)
+    assert probe.pulled == 1
 
 
-def test_app_config_endpoint_uses_credential(
-    monkeypatch: pytest.MonkeyPatch, fake_client: type[_FakeClient]
-) -> None:
+def test_app_config_endpoint_is_handed_to_the_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AZURE_APPCONFIG_ENDPOINT", "https://cfg.azconfig.io")
-    assert Health.check_app_config_health() == {"status": "ok"}
-    assert fake_client.created_args == ("https://cfg.azconfig.io", "CRED")
+    probe = SettingsProbe()
+    assert Health.check_app_config_health(probe) == {"status": "ok"}
+    assert probe.created == [("", "https://cfg.azconfig.io")]
 
 
-def test_app_config_error_is_reported_and_truncated(
-    monkeypatch: pytest.MonkeyPatch, fake_client: type[_FakeClient]
-) -> None:
+def test_app_config_error_is_reported_and_truncated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x")
-    fake_client.raises = RuntimeError("boom " * 100)
-    result = Health.check_app_config_health()
+    result = Health.check_app_config_health(SettingsProbe(list_error=RuntimeError("boom " * 100)))
     assert result["status"] == "error"
     assert len(result["message"]) == 200
+
+
+def test_app_config_without_the_sdk_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AZURE_APP_CONFIGURATION_CONNECTION_STRING", "Endpoint=https://x")
+    result = Health.check_app_config_health(SettingsProbe(construction_error=ImportError("azure")))
+    assert result == {"status": "error", "message": "azure-appconfiguration not installed"}
+
+
+@pytest.mark.parametrize(
+    "connection_string, endpoint",
+    [("Endpoint=https://x.azconfig.io;Id=a;Secret=eQ==", ""), ("", "https://x.azconfig.io")],
+)
+def test_the_default_factory_builds_the_sdk_client(connection_string: str, endpoint: str) -> None:
+    appconfiguration = pytest.importorskip("azure.appconfiguration")
+    client = AppConfigurationClientFactory().create(
+        connection_string=connection_string, endpoint=endpoint
+    )
+    assert isinstance(client, appconfiguration.AzureAppConfigurationClient)
 
 
 def test_app_insights_mock(monkeypatch: pytest.MonkeyPatch) -> None:

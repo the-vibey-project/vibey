@@ -5,6 +5,11 @@ from __future__ import annotations
 
 import pytest
 
+from tests.fakes.bootstrap_transports import (
+    InMemoryBlobService,
+    InMemorySqlEngine,
+    RecordingHttpSession,
+)
 from vibey.infrastructure.bootstrap.controllers._counting_file_handler import _CountingFileHandler
 from vibey.infrastructure.bootstrap.controllers.adx_handler import AdxHandler
 from vibey.infrastructure.bootstrap.controllers.blob_handler import BlobHandler
@@ -62,36 +67,18 @@ def test_panther_factory_returns_none_without_requests(monkeypatch) -> None:
     monkeypatch.setenv("PANTHER_LOG_SOURCE_ID", "1")
     monkeypatch.setenv("PANTHER_LOG_SOURCE_TOKEN", "tok")
 
-    def _boom() -> object:
-        raise ImportError("no requests")
-
-    monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.services.panther.Panther._build_session", _boom
-    )
-    assert Panther.make_panther_handler() is None
+    session = RecordingHttpSession(construction_error=ImportError("no requests"))
+    assert Panther.make_panther_handler(session_factory=session) is None
 
 
 def test_sql_factory_returns_none_without_sqlalchemy(monkeypatch) -> None:
     monkeypatch.setenv("SQL_LOG_DSN", "sqlite:///:memory:")
-
-    def _boom(*a, **k) -> object:
-        raise ImportError("no sqlalchemy")
-
-    monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.controllers.sql_handler.SqlHandler._build_engine", _boom
-    )
-    assert SqlHandler.make_sql_handler() is None
+    engine = InMemorySqlEngine(construction_error=ImportError("no sqlalchemy"))
+    assert SqlHandler.make_sql_handler(engine_factory=engine) is None
 
 
 def test_blob_factory_returns_none_without_sdk(monkeypatch) -> None:
     monkeypatch.setenv("BLOB_LOG_CONTAINER", "logs")
     monkeypatch.setenv("BLOB_LOG_CONNECTION_STRING", "UseDevelopmentStorage=true")
-
-    def _boom(**k) -> object:
-        raise ImportError("no azure.storage.blob")
-
-    monkeypatch.setattr(
-        "vibey.infrastructure.bootstrap.controllers.blob_handler.BlobHandler._build_container_client",
-        _boom,
-    )
-    assert BlobHandler.make_blob_handler() is None
+    service = InMemoryBlobService(construction_error=ImportError("no azure.storage.blob"))
+    assert BlobHandler.make_blob_handler(client_factory=service) is None

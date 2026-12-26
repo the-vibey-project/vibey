@@ -278,4 +278,7 @@ spec:
     - deployment: {{ $fullName }}-wazuh-manager
     - deployment: {{ $fullName }}-wazuh-indexer
     - deployment: {{ $fullName }}-wazuh-dashboard
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.siem.enabled }}
+    - deployment: {{ $fullName }}-surface-siem
+    {{- end }}
 {{- end }}
