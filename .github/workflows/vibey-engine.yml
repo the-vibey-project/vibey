@@ -409,6 +409,44 @@ jobs:
             "${IMAGE}@${DIGEST}"
           echo "tagged ${IMAGE}@${DIGEST} as ${VERSION}${TAG_SUFFIX}, main${TAG_SUFFIX}, latest${TAG_SUFFIX}"
 
+      # The sovereign forge's registry (2.b, 8.b), declared in packaging/channels.toml and off
+      # until a host exists (ADR-0097). This reads the file with tomllib, not the family loader,
+      # only because this job installs no vibey-gh; tests/meta/test_release_image_sovereign.py
+      # keeps the two readers in agreement.
+      - name: Read the sovereign registry declaration
+        id: sovereign
+        run: |
+          python3 -c 'import pathlib; import tomllib; data = tomllib.loads(pathlib.Path("packaging/channels.toml").read_text(encoding="utf-8")); entry = next((c for c in data.get("channel", []) if c.get("name") == "oci-image-sovereign"), {}); options = entry.get("options", {}); enabled = bool(entry.get("enabled")) and bool(options.get("registry")); print("enabled=" + ("true" if enabled else "false")); print("registry=" + str(options.get("registry", ""))); print("user=" + str(options.get("registry_user", "")))' >> "$GITHUB_OUTPUT"
+      - name: Mirror the tested digest to the sovereign registry
+        # A mirror is optional, and github-release.yml and release-surfaces.yml follow only a
+        # successful Release: a failed copy annotates the run and does not stop it.
+        continue-on-error: true
+        env:
+          ENABLED: ${{ steps.sovereign.outputs.enabled }}
+          SOURCE: ${{ steps.name.outputs.image }}@${{ steps.push.outputs.digest }}
+          TARGET: ${{ steps.sovereign.outputs.registry }}
+          REGISTRY_USER: ${{ steps.sovereign.outputs.user }}
+          REGISTRY_TOKEN: ${{ secrets.SOVEREIGN_REGISTRY_TOKEN }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$ENABLED" != "true" ]; then
+            echo "::notice::oci-image-sovereign is not enabled in packaging/channels.toml; nothing mirrored (ADR-0097)"
+            exit 0
+          fi
+          if [ -z "$REGISTRY_TOKEN" ]; then
+            echo "::error::oci-image-sovereign is enabled but the SOVEREIGN_REGISTRY_TOKEN secret is empty"
+            exit 1
+          fi
+          for tag in "${VERSION}${TAG_SUFFIX}" "main${TAG_SUFFIX}" "latest${TAG_SUFFIX}"; do
+            skopeo copy --all --preserve-digests \
+              --src-creds "${GITHUB_ACTOR}:${GHCR_TOKEN}" \
+              --dest-creds "${REGISTRY_USER}:${REGISTRY_TOKEN}" \
+              "docker://${SOURCE}" "docker://${TARGET}:${tag}" \
+              || { echo "::error::mirroring ${SOURCE} to ${TARGET}:${tag} failed"; exit 1; }
+          done
+          echo "mirrored ${SOURCE} to ${TARGET} as ${VERSION}${TAG_SUFFIX}, main${TAG_SUFFIX}, latest${TAG_SUFFIX}"
+
   realign:
     name: Realign develop with main
     needs: [build, pypi]
