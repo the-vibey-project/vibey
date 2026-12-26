@@ -39,6 +39,7 @@ WITHOUT_POSTGRESQL = frozenset(
         "DeploymentConsentStoreInterface",
         "DeploymentSpecStoreInterface",
         "DesignSpecRepositoryInterface",  # spec files in the project's checkout
+        "LedgerSegmentStoreInterface",  # no adapter yet (vibey#114); its contract runs on memory
         "LedgerShardStoreInterface",
         "QueuedConfigStoreInterface",  # carried by the configuration lane
         "VisualInventoryRepositoryInterface",  # inventory files in the project's checkout
