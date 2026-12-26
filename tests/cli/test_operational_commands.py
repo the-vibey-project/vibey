@@ -43,7 +43,11 @@ from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDra
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.services.az_cli_client_adapter import AzCliClientAdapter
 from vibey.infrastructure.engine.services.cloud_client_selector import CloudClientSelector
+from vibey.infrastructure.engine.services.measuring_ollama_transport import (
+    MeasuringOllamaTransport,
+)
 from vibey.infrastructure.engine.services.open_stack_cli_adapter import OpenStackCliAdapter
+from vibey.infrastructure.engine.services.urllib_ollama_transport import UrllibOllamaTransport
 
 pytestmark = pytest.mark.integration
 # Typer force-enables rich ANSI styling whenever GITHUB_ACTIONS is set
@@ -3584,3 +3588,36 @@ def test_all_projects_picks_each_projects_cloud_and_refuses_only_the_one_it_cann
     assert res.exit_code == 0, res.output
     assert "project stuck refused: its jobs stay queued" in res.output
     assert "no ready job" in res.output
+
+
+class _ComposedWithoutMeasurements(_ComposedWithFakeWakeup):
+    """Resources built with no measurement port, as a bare `AppResources` is."""
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with BootstrapSupport.build_app() as resources:
+            yield dataclasses.replace(resources, wakeup=self.wakeup, measurements=None)
+
+
+@pytest.mark.usefixtures("_fast_engine_preflight")
+def test_a_worker_with_no_measurement_port_starts_no_ticker(tmp_path: Path) -> None:
+    async def seed_empty() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create("unmeasured", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+
+    wired = _ComposedWithoutMeasurements()
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    assert "no ready job" in res.output
+
+
+async def test_the_local_models_transport_is_measured_only_with_a_port() -> None:
+    async with BootstrapSupport.build_app() as resources:
+        measured = Main._ollama_transport(resources)
+        plain = Main._ollama_transport(dataclasses.replace(resources, measurements=None))
+
+    assert isinstance(measured, MeasuringOllamaTransport)
+    assert isinstance(plain, UrllibOllamaTransport)
