@@ -212,6 +212,241 @@ jobs:
         with:
           skip-existing: true
 
+  image:
+    # ADR-0019 step 1; sub-doctrine 2.b. The image users pull is the digest that passed the same
+    # Image contract steps as CI (ci.yml, job `image`), never a rebuild of it.
+    name: Publish the runnable image (amd64 + arm64)
+    needs: [build, pypi]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # A variant (another Dockerfile) joins as a copy of this job with its own DOCKERFILE and
+      # TAG_SUFFIX, and its own [[channel]] in packaging/channels.toml.
+      DOCKERFILE: deploy/docker/Dockerfile
+      TAG_SUFFIX: ""
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The checkout carries the released version
+        run: |
+          grep -qx "version = \"${VERSION}\"" pyproject.toml || { echo "::error::pyproject.toml does not declare ${VERSION}"; exit 1; }
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+      - name: Name the image
+        id: name
+        # ghcr.io requires a lower-case repository name.
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Build and push both architectures by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.name.outputs.image }}:sha-${{ github.sha }}${{ env.TAG_SUFFIX }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.documentation=https://the-vibey-project.github.io/vibey/main/governance/constitution/
+          annotations: |
+            index:org.opencontainers.image.description=vibey, the runnable worker and server image. It does not include PostgreSQL or Ollama; point VIBEY_PG_URL at a database. Governance: https://the-vibey-project.github.io/vibey/main/governance/constitution/
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - name: Pull the pushed amd64 image by digest
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/amd64 "${IMAGE}@${DIGEST}"
+          docker tag "${IMAGE}@${DIGEST}" vibey:ci
+
+      # Every claim the Dockerfile makes in prose is asserted here, one
+      # `Image contract - ...` step each. Prose does not survive a refactor:
+      # collapse the two stages or drop the USER line and this job fails
+      # instead of shipping. The docs name these steps rather than count
+      # them, so adding one cannot leave a stale number behind.
+      - name: Image contract - entrypoint runs
+        run: |
+          # One line: `vibey-engine <version>` (the apps are retired, ADR-0108).
+          out=$(docker run --rm vibey:ci --version)
+          echo "$out"
+          case "$out" in
+            "vibey-engine "*) ;;
+            *) echo "::error::unexpected --version output: $out"; exit 1 ;;
+          esac
+
+      - name: Image contract - runs as non-root uid 10001
+        run: |
+          uid=$(docker run --rm --entrypoint id vibey:ci -u)
+          echo "uid=$uid"
+          test "$uid" = "10001"
+
+      # apt-get is deliberately absent from this list: it installs git in
+      # the runtime stage and needs root to do anything, while the chart
+      # runs the pod non-root with allowPrivilegeEscalation false. pip is
+      # the one that mattered -- uid 10001 owns a writable $HOME, so
+      # `pip install --user` would have worked until it was removed.
+      # node and npm are listed because codex ships in the image: its npm
+      # package would have brought both, and the static binary exists so
+      # that neither does.
+      - name: Image contract - no compiler, no uv, no pip, no node/npm
+        run: |
+          docker run --rm --entrypoint sh vibey:ci -c '
+            status=0
+            for tool in uv pip pip3 gcc cc node npm npx; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "$tool present in runtime layer"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      - name: Image contract - migrations ship in the image
+        run: |
+          count=$(docker run --rm --entrypoint sh vibey:ci -c 'ls /app/migrations/*.sql | wc -l')
+          echo "migrations=$count"
+          test "$count" -gt 0
+
+      # codexloop drives the codex CLI, so the image carries upstream's static
+      # musl build (see the Dockerfile's build stage). The version is read from
+      # the Dockerfile's own pin rather than repeated here, so a bump changes
+      # one line and this check follows it.
+      - name: Image contract - codex runs and is the pinned build
+        run: |
+          want=$(sed -n 's/^ARG CODEX_VERSION=//p' deploy/docker/Dockerfile)
+          test -n "$want"
+          out=$(docker run --rm --entrypoint codex vibey:ci --version)
+          echo "$out (pinned: $want)"
+          case "$out" in
+            *"$want"*) ;;
+            *) echo "::error::codex --version printed '$out'; the Dockerfile pins $want"; exit 1 ;;
+          esac
+
+      # One distribution, ten console scripts (ADR-0037, ADR-0064, ADR-0078). That is the new product
+      # contract, and it is the one the Dockerfile's COPY list can break silently: a
+      # package root that never reaches the build context does not fail the build, it
+      # just is not there. tests/meta/test_shipped_trees_are_reachable.py catches the
+      # omission in the manifest; this catches it in the artifact.
+      # The image installs the project editable, so the shipped marketplace is found through
+      # the source layout, not the wheel's (SP-LOOPS Phase 3c, review B1): every lock and
+      # every run's capability bundle reads it. This asserts the lookup works in the artifact
+      # and finds every plugin the repository root's manifest lists.
+      - name: Image contract - the shipped marketplace is found and carries every root plugin
+        run: |
+          want=$(python3 -c 'import json; print(len(json.load(open(".claude-plugin/marketplace.json"))["plugins"]))')
+          # Every entry's plugin folder must be in the image too, not only the manifest that
+          # lists it: a dropped plugins COPY would otherwise pass on the count (fix review M1).
+          got=$(docker run --rm -i --entrypoint python vibey:ci - <<'PY'
+          import json
+          import sys
+          from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+          root = BootstrapSupport.loops_shipped_root()
+          plugins = json.load(open(root / ".claude-plugin" / "marketplace.json"))["plugins"]
+          missing = [
+              p["name"]
+              for p in plugins
+              if not (root / p["source"] / ".claude-plugin" / "plugin.json").is_file()
+          ]
+          if missing:
+              print("plugin folders missing from the image: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          print(len(plugins))
+          PY
+          )
+          echo "shipped marketplace plugins=$got (root manifest: $want)"
+          test -n "$got" && test "$got" = "$want"
+
+      - name: Image contract - every console script is on PATH
+        run: |
+          docker run --rm --entrypoint sh vibey:ci -c '
+            status=0
+            for tool in vibey vibey-gh vibey-skills vibe-skills vibey-bootstrap \
+                        azbootstrap claudeloop codexloop gptossloop qwenloop; do
+              if command -v "$tool" >/dev/null 2>&1; then
+                echo "ok      $tool"
+              else
+                echo "MISSING $tool"; status=1
+              fi
+            done
+            exit $status
+          '
+
+      - name: Release image - arm64 entrypoint runs under emulation
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          out=$(docker run --rm --platform linux/arm64 "${IMAGE}@${DIGEST}" --version)
+          echo "$out"
+          case "$out" in "vibey-engine "*) ;; *) echo "::error::arm64 --version printed: $out"; exit 1 ;; esac
+
+      - name: Tag the tested digest as the release
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            --tag "${IMAGE}:${VERSION}${TAG_SUFFIX}" \
+            --tag "${IMAGE}:main${TAG_SUFFIX}" \
+            --tag "${IMAGE}:latest${TAG_SUFFIX}" \
+            "${IMAGE}@${DIGEST}"
+          echo "tagged ${IMAGE}@${DIGEST} as ${VERSION}${TAG_SUFFIX}, main${TAG_SUFFIX}, latest${TAG_SUFFIX}"
+
+      # The sovereign forge's registry (2.b, 8.b), declared in packaging/channels.toml and off
+      # until a host exists (ADR-0097). This reads the file with tomllib, not the family loader,
+      # only because this job installs no vibey-gh; tests/meta/test_release_image_sovereign.py
+      # keeps the two readers in agreement.
+      - name: Read the sovereign registry declaration
+        id: sovereign
+        run: |
+          python3 -c 'import pathlib; import tomllib; data = tomllib.loads(pathlib.Path("packaging/channels.toml").read_text(encoding="utf-8")); entry = next((c for c in data.get("channel", []) if c.get("name") == "oci-image-sovereign"), {}); options = entry.get("options", {}); enabled = bool(entry.get("enabled")) and bool(options.get("registry")); print("enabled=" + ("true" if enabled else "false")); print("registry=" + str(options.get("registry", ""))); print("user=" + str(options.get("registry_user", "")))' >> "$GITHUB_OUTPUT"
+      - name: Mirror the tested digest to the sovereign registry
+        # A mirror is optional, and github-release.yml and release-surfaces.yml follow only a
+        # successful Release: a failed copy annotates the run and does not stop it.
+        continue-on-error: true
+        env:
+          ENABLED: ${{ steps.sovereign.outputs.enabled }}
+          SOURCE: ${{ steps.name.outputs.image }}@${{ steps.push.outputs.digest }}
+          TARGET: ${{ steps.sovereign.outputs.registry }}
+          REGISTRY_USER: ${{ steps.sovereign.outputs.user }}
+          REGISTRY_TOKEN: ${{ secrets.SOVEREIGN_REGISTRY_TOKEN }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$ENABLED" != "true" ]; then
+            echo "::notice::oci-image-sovereign is not enabled in packaging/channels.toml; nothing mirrored (ADR-0097)"
+            exit 0
+          fi
+          if [ -z "$REGISTRY_TOKEN" ]; then
+            echo "::error::oci-image-sovereign is enabled but the SOVEREIGN_REGISTRY_TOKEN secret is empty"
+            exit 1
+          fi
+          for tag in "${VERSION}${TAG_SUFFIX}" "main${TAG_SUFFIX}" "latest${TAG_SUFFIX}"; do
+            skopeo copy --all --preserve-digests \
+              --src-creds "${GITHUB_ACTOR}:${GHCR_TOKEN}" \
+              --dest-creds "${REGISTRY_USER}:${REGISTRY_TOKEN}" \
+              "docker://${SOURCE}" "docker://${TARGET}:${tag}" \
+              || { echo "::error::mirroring ${SOURCE} to ${TARGET}:${tag} failed"; exit 1; }
+          done
+          echo "mirrored ${SOURCE} to ${TARGET} as ${VERSION}${TAG_SUFFIX}, main${TAG_SUFFIX}, latest${TAG_SUFFIX}"
+
   realign:
     name: Realign develop with main
     needs: [build, pypi]
