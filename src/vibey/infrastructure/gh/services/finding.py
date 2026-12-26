@@ -388,6 +388,9 @@ class Finding(FindingInterface):
         cfg = cfg or InfrastructureGhConfig.load_config(root)
         findings: list[Finding] = []
         findings += Finding._check_unknown_keys(cfg.root)
+        note = PlatformConfig.declaration_note_for(cfg.root)
+        if note:
+            findings.append(Finding("info", note))
         findings += Finding._check_gate_installed(cfg)
         findings += Finding._check_ruff_e501(cfg)
         findings += Finding._check_pages_contention(cfg)
