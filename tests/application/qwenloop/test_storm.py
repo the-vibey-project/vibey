@@ -79,3 +79,51 @@ def test_build_plan_includes_tracked_repository_context() -> None:
     )
     assert "- tracked manifests: pyproject.toml" in plan
     assert "- no tracked Go manifest" in plan
+
+
+_RULES_HEADING = "## Lane editing rules (read before changing any file)"
+
+
+def test_the_plan_carries_the_lane_editing_rules_between_the_protocol_and_the_grounding() -> None:
+    plan = Storm.build_plan(repo="widgets", issues=[], pull_requests=[], author="Author")
+    assert plan.count(_RULES_HEADING) == 1
+    assert plan.index("## Convergence-Driven Development (CDD)") < plan.index(_RULES_HEADING)
+    assert plan.index(_RULES_HEADING) < plan.index("### Repository grounding")
+    assert "`edit_file`" in Storm.LANE_EDITING_RULES
+    assert "`write_file`" in Storm.LANE_EDITING_RULES
+    assert "Made with" not in Storm.LANE_EDITING_RULES
+    assert "src/vibey" not in Storm.LANE_EDITING_RULES
+
+
+def test_the_lane_editing_rules_can_be_replaced_or_dropped() -> None:
+    replaced = Storm.build_plan(
+        repo="widgets", issues=[], pull_requests=[], author="A", editing_rules="## Mine\n"
+    )
+    assert "## Mine\n" in replaced
+    assert _RULES_HEADING not in replaced
+    dropped = Storm.build_plan(
+        repo="widgets", issues=[], pull_requests=[], author="A", editing_rules=""
+    )
+    assert _RULES_HEADING not in dropped
+    assert f"{Storm._CDD_PROTOCOL}\n### Repository grounding" in dropped
+
+
+def test_every_item_plan_carries_the_rules_it_was_given() -> None:
+    issues = [RepoItem(number=1, title="a", body=""), RepoItem(number=2, title="b", body="")]
+    pull_requests = [RepoItem(number=3, title="c", body="")]
+    plans = Storm.build_item_plans(
+        repo="widgets", issues=issues, pull_requests=pull_requests, author="A"
+    )
+    assert [plan.count(_RULES_HEADING) for _label, plan in plans] == [1, 1, 1]
+    mine = Storm.build_item_plans(
+        repo="widgets",
+        issues=issues,
+        pull_requests=pull_requests,
+        author="A",
+        editing_rules="## Mine\n",
+    )
+    assert all("## Mine\n" in plan and _RULES_HEADING not in plan for _label, plan in mine)
+    unavailable = Storm.build_item_plans(
+        repo="widgets", issues=None, pull_requests=None, author="A", editing_rules="## Mine\n"
+    )
+    assert "## Mine\n" in unavailable[0][1]

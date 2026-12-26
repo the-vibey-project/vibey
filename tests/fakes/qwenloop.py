@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """In-memory fakes for qwenloop's application ports."""
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 
 from vibey.domain.qwenloop.contracts.chat_message import ChatMessage
@@ -62,3 +62,29 @@ class ScriptedInferenceServer:
     async def stop(self, info: ServerInfo) -> None:
         del info
         self.calls.append("stop")
+
+
+class ScriptedGitWorktree:
+    """A worktree held in memory: the changed rows and HEAD line counts it was told, and the
+    paths it was asked to restore."""
+
+    def __init__(
+        self,
+        rows: Sequence[tuple[str, int, int]] = (),
+        head_lines: Mapping[str, int] | None = None,
+    ) -> None:
+        self.rows = tuple(rows)
+        self.head_lines = dict(head_lines or {})
+        self.restored: list[str] = []
+
+    def changed_line_counts(self, worktree: Path) -> tuple[tuple[str, int, int], ...]:
+        del worktree
+        return self.rows
+
+    def head_line_count(self, worktree: Path, path: str) -> int:
+        del worktree
+        return self.head_lines.get(path, 0)
+
+    def restore(self, worktree: Path, path: str) -> None:
+        del worktree
+        self.restored.append(path)
