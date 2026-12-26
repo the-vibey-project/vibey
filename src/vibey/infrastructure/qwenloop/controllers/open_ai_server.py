@@ -41,8 +41,16 @@ class OpenAIServer(OpenAiServerInterface):
     #: request is made.
     opener: Callable[..., Any] | None = None
 
-    def __init__(self, cache_dir: Path | None = None) -> None:
+    def __init__(
+        self, cache_dir: Path | None = None, *, opener: Callable[..., Any] | None = None
+    ) -> None:
         self.cache_dir = cache_dir or user_cache_path("qwenloop")
+        self.opener = opener
+
+    def _open(self, request: urllib.request.Request, *, timeout: float | None) -> Any:
+        """One HTTP exchange through the injected opener, else the standard library's."""
+        opener = self.opener or urllib.request.urlopen
+        return opener(request, timeout=timeout)
 
     def inspect(self, profile: ModelProfile) -> ServerInfo | None:
         state = self.cache_dir / "servers" / f"{profile.name}.json"
@@ -123,7 +131,7 @@ class OpenAIServer(OpenAiServerInterface):
     async def health(self, info: ServerInfo) -> bool:
         request = urllib.request.Request(f"{info.endpoint}/models", headers=self._auth(info.token))
         try:
-            response = await asyncio.to_thread(urllib.request.urlopen, request, timeout=2)
+            response = await asyncio.to_thread(self._open, request, timeout=2)
             return bool(response.status == 200)
         except (OSError, urllib.error.URLError):
             return False
@@ -146,9 +154,7 @@ class OpenAIServer(OpenAiServerInterface):
         )
         try:
             response = await asyncio.to_thread(
-                self.opener or urllib.request.urlopen,
-                request,
-                timeout=self.request_timeout_seconds,
+                self._open, request, timeout=self.request_timeout_seconds
             )
         except urllib.error.HTTPError as exc:
             detail = Inference._http_error_detail(exc)

@@ -44,6 +44,7 @@ from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDra
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
@@ -54,7 +55,10 @@ from vibey.infrastructure.engine.services.interfaces.event_appender_interface im
 class PostgresWebAudit(PostgresWebAuditInterface):
     """Declared by `interfaces/web_audit_interface.py::WebAuditInterface`."""
 
-    _LATEST: Final = "SELECT * FROM project ORDER BY created_at DESC, id DESC LIMIT 1"
+    _LATEST: Final = (
+        "SELECT * FROM project WHERE repo_path NOT LIKE $1 "
+        "ORDER BY created_at DESC, id DESC LIMIT 1"
+    )
 
     """The latest project, chosen exactly as `ProjectRepository.get_latest` chooses it."""
 
@@ -118,7 +122,9 @@ class PostgresWebAudit(PostgresWebAuditInterface):
         """The latest project, and the named one when it is another, each in a phase this vibey
         knows; or the refusal that says which is missing."""
         tail = PostgresWebAudit._LOCK if lock else ""
-        latest = await conn.fetchrow(PostgresWebAudit._LATEST + tail)
+        latest = await conn.fetchrow(
+            PostgresWebAudit._LATEST + tail, f"{FleetLedgerProject.REPO_PATH_PREFIX}%"
+        )
         if latest is None:
             raise WebToolUnavailable(PostgresWebAudit.NO_LEDGER)
         rows = [latest]

@@ -62,6 +62,7 @@ class HelpLayout(HelpLayoutInterface):
                 Entry("cost", "Show this cycle's spend against its caps"),
                 Entry("budget", "See, set or remove a project's spending caps"),
                 Entry("ledger", "Search, export or publish the append-only ledger"),
+                Entry("measure", "Show what was measured, and ingest measurement logs"),
                 Entry("surface", "List the operations a surface lane gave up on"),
                 Entry("ultra", "Run BUILD passes at ULTRA effort"),
                 Entry("retry", "Get a stalled project moving again"),
@@ -144,7 +145,15 @@ Documentation: https://the-vibey-project.github.io/vibey/main/"""
         ]
 
     def unplaced(self, app: typer.Typer) -> list[str]:
-        return [name for name in self._command_names(app) if name not in self._placement]
+        """The names a person could see in `--help` that have no panel; a hidden one is never
+        listed, so it needs none."""
+        hidden = {self._command_name(c) for c in app.registered_commands if c.hidden is True}
+        hidden |= {self._group_name(g) for g in app.registered_groups if g.hidden is True}
+        return [
+            name
+            for name in self._command_names(app)
+            if name not in self._placement and name not in hidden
+        ]
 
     def _rank(self, name: str) -> int:
         # An unplaced name sorts after every placed one, and keeps its own panel.

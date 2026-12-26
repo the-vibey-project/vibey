@@ -41,11 +41,16 @@ from vibey.bootstrap.engine.services.job_wakeup_opener import JobWakeupOpener
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.log_plan import LogPlan
+from vibey.domain.engine.models.measured_outcome import MeasuredOutcome
+from vibey.domain.engine.models.measured_subject import MeasuredSubject
+from vibey.domain.engine.models.measurement import Measurement
 from vibey.domain.engine.models.messaging_config import MessagingConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
@@ -73,6 +78,9 @@ from vibey.infrastructure.engine.services.gptossloop_design_provider import Gpto
 from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
+from vibey.infrastructure.engine.services.measuring_harness_instance import (
+    MeasuringHarnessInstance,
+)
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
@@ -566,7 +574,6 @@ async def test_the_design_worker_researches_under_the_declared_policy(
     """`[design.research] on_unavailable` as `build_app` resolved it reaches the research
     handler; a harness that resolved none gets the default, which waits for a person."""
     from vibey.domain.engine.models.design_research_config import DesignResearchConfig
-    from vibey.domain.engine.models.event_kind import EventKind
     from vibey.domain.engine.models.research_on_unavailable import ResearchOnUnavailable
 
     project_id = uuid4()
@@ -1160,6 +1167,25 @@ def test_the_default_notifier_is_the_postgres_one() -> None:
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_records_measurements_into_the_fleet_ledger() -> None:
+    measurement = Measurement(
+        measurement_id=uuid4(),
+        subject=MeasuredSubject(SubjectKind.LANE, "x"),
+        outcome=MeasuredOutcome.OK,
+        started_at=datetime(2026, 12, 1, tzinfo=UTC),
+        ended_at=datetime(2026, 12, 1, 0, 0, 1, tzinfo=UTC),
+    )
+
+    async with BootstrapSupport.build_app() as resources:
+        assert resources.measurements is not None
+        await resources.measurements.record(measurement)
+        (event,) = await resources.ledger.all_for_project(resources.measure.fleet_project_id)
+
+    assert event.kind is EventKind.MEASUREMENT_RECORDED
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
 async def test_build_app_publishes_a_replayed_notification_once() -> None:
     cfg = VibeyConfig(
         project=ProjectConfig(name="demo"), messaging=MessagingConfig(room_id="!ops:matrix.test")
@@ -1241,7 +1267,9 @@ async def test_test_harness_pieces_are_built_once(tmp_path: Path) -> None:
 
 def test_test_harness_instance_is_wired_with_the_settings(tmp_path: Path) -> None:
     harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
-    instance = harness.instance("rabbitmq")
+    measured = harness.instance("rabbitmq")
+    assert isinstance(measured, MeasuringHarnessInstance)
+    instance = measured._inner
     assert isinstance(instance, HarnessInstance)
     assert instance._backend == "rabbitmq"
     assert instance._pid == os.getpid()
@@ -1266,3 +1294,12 @@ async def test_the_in_memory_composition_answers_over_the_fakes() -> None:
     failing = InMemoryHarnessComposition(fail_client=TestHarnessNotConfigured("cue"))
     with pytest.raises(TestHarnessNotConfigured, match="cue"):
         await failing.client()
+
+
+def test_the_harness_instance_is_measured_into_its_state_dir(tmp_path: Path) -> None:
+    harness = HarnessComposition.from_sources(None, _harness_environ(tmp_path))
+    instance = harness.instance()
+    assert isinstance(instance, MeasuringHarnessInstance)
+    assert instance._measurements.path == tmp_path / "state" / "measurements.jsonl"  # type: ignore[attr-defined]
+    assert instance._store is harness.store()
+    assert instance._clock is harness.clock

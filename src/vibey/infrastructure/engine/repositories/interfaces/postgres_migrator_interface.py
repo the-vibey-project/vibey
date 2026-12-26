@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from vibey.infrastructure.engine.models.migration import Migration
+    from vibey.infrastructure.engine.services.interfaces.migrator_interface import Connector
 
 
 @runtime_checkable
@@ -19,6 +21,23 @@ class PostgresMigratorInterface(Protocol):
 
     @property
     def lock_timeout_seconds(self) -> float: ...
+
+    def connected(
+        self, dsn: str, *, connect: Connector | None = ...
+    ) -> AbstractAsyncContextManager[Any]:
+        """A connection of the migrator's own to `dsn`, closed on the way out."""
+        ...
+
+    async def apply_url(
+        self,
+        dsn: str,
+        migrations: tuple[Migration, ...],
+        *,
+        check_only: bool = ...,
+        connect: Connector | None = ...,
+    ) -> tuple[str, ...]:
+        """`apply` on a connection opened from `dsn` for this one run."""
+        ...
 
     async def apply(
         self, conn: Any, migrations: tuple[Migration, ...], *, check_only: bool = ...
