@@ -364,6 +364,9 @@ from vibey.infrastructure.engine.services.in_memory_tracker import InMemoryTrack
 from vibey.infrastructure.engine.services.interfaces.address_resolver_interface import (
     AddressResolverInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
+    AtomicFileInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -492,6 +495,9 @@ from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interfa
 )
 from vibey.infrastructure.engine.services.interfaces.sysfs_gpu_probe_interface import (
     SysfsGpuProbeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.test_harness_run_store_interface import (
+    TestHarnessRunStoreInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.url_opener_interface import UrlOpenerInterface
 from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interface import (
@@ -1086,6 +1092,8 @@ DRIVER_SEAMS: tuple[type, ...] = (
     SysfsGpuProbeInterface,
     MachineLockInterface,
     WorkingTreeDigestInterface,
+    AtomicFileInterface,
+    TestHarnessRunStoreInterface,
 )
 
 EXEMPT: Mapping[str, ExemptReason] = {
@@ -1363,4 +1371,6 @@ PENDING: Mapping[str, str] = {
     "runners.StreamUiInterface": "fakes-tenant-common",
     "driver.MachineLockInterface": "fakes-test-harness",
     "driver.WorkingTreeDigestInterface": "fakes-test-harness",
+    "driver.AtomicFileInterface": "fakes-test-harness",
+    "driver.TestHarnessRunStoreInterface": "fakes-test-harness",
 }
