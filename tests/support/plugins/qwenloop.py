@@ -25,23 +25,14 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return config
 
 
-@pytest.fixture(autouse=True)
-def no_local_ollama(monkeypatch: pytest.MonkeyPatch) -> FakeOllamaProbe:
-    """No test reaches a real Ollama: the CLI's probe answers "not running" unless a test
-    says otherwise (#388). A developer's own running Ollama would otherwise change which
-    backend every CLI test selects."""
-    probe = FakeOllamaProbe(available=False)
-    monkeypatch.setattr(
-        "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._ollama_probe", probe
-    )
-    return probe
+@pytest.fixture
+def no_local_ollama() -> FakeOllamaProbe:
+    """A local-Ollama probe that answers "not running" unless a test says otherwise (#388),
+    for a test to hand to the command line's composition."""
+    return FakeOllamaProbe(available=False)
 
 
-@pytest.fixture(autouse=True)
-def unknown_model_capabilities(monkeypatch: pytest.MonkeyPatch) -> FakeOllamaModelProbe:
-    """No test reaches a real Ollama for a model's capabilities: unknown unless a test says."""
-    probe = FakeOllamaModelProbe()
-    monkeypatch.setattr(
-        "vibey.cli.qwenloop.controllers.qwenloop_app.QwenloopApp._model_probe", probe
-    )
-    return probe
+@pytest.fixture
+def unknown_model_capabilities() -> FakeOllamaModelProbe:
+    """What an Ollama says a model can do: unknown unless a test says."""
+    return FakeOllamaModelProbe()

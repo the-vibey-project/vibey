@@ -1094,11 +1094,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/qwenloop/test_cli.py": {
-    "setattr": 108,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/infrastructure/qwenloop/test_dispatch_benchmark.py": {
     "setattr": 3,
     "patch": 0,
@@ -1361,11 +1356,6 @@
   },
   "tests/support/plugins/gh.py": {
     "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/support/plugins/qwenloop.py": {
-    "setattr": 2,
     "patch": 0,
     "mock": 0
   },

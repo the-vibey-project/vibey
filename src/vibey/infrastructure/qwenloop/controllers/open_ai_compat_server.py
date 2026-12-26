@@ -4,8 +4,10 @@ import asyncio
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from vibey.domain.qwenloop.models.backend import Backend
@@ -39,8 +41,9 @@ class OpenAICompatServer(OpenAIServer, OpenAiCompatServerInterface):
         timeout_seconds: float = 5,
         context_window: int = 32_768,
         cache_dir: Path | None = None,
+        opener: Callable[..., Any] | None = None,
     ) -> None:
-        super().__init__(cache_dir)
+        super().__init__(cache_dir, opener=opener)
         base = base_url.rstrip("/")
         parts = urlsplit(base)
         if parts.scheme not in {"http", "https"} or not parts.hostname:
@@ -134,7 +137,7 @@ class OpenAICompatServer(OpenAIServer, OpenAiCompatServerInterface):
     def _fetch(self, request: urllib.request.Request) -> bytes:
         # The scheme was restricted to http/https in __init__, so this cannot open a file:
         # or ftp: URL, which is the whole of what B310 guards against.
-        with urllib.request.urlopen(request, timeout=self._timeout_seconds) as response:  # nosec B310
+        with self._open(request, timeout=self._timeout_seconds) as response:
             return bytes(response.read())
 
     @staticmethod
