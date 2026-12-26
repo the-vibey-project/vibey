@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Async SQLAlchemy engines, built the way the family builds its synchronous ones."""
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -19,7 +20,12 @@ class AsyncEngineFactory(AsyncEngineFactoryInterface):
     def url(self, dsn: str) -> str:
         for scheme in ("postgres://", "postgresql://"):
             if dsn.startswith(scheme):
-                return "postgresql+asyncpg://" + dsn.removeprefix(scheme)
+                dsn = "postgresql+asyncpg://" + dsn.removeprefix(scheme)
+        if dsn.startswith("postgresql+asyncpg://"):
+            # SQLAlchemy hands the query to `asyncpg.connect` as keywords, and asyncpg takes
+            # libpq's `sslmode` values under `ssl` there (only its own DSN parser knows the
+            # other name).
+            return re.sub(r"([?&])sslmode=", r"\1ssl=", dsn)
         return dsn
 
     def create(self, dsn: str, **options: Any) -> Any:

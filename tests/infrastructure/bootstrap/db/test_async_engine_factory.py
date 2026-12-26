@@ -34,6 +34,22 @@ def test_url_leaves_any_other_url_alone(dsn: str) -> None:
     assert AsyncEngineFactory().url(dsn) == dsn
 
 
+@pytest.mark.parametrize(
+    ("dsn", "expected"),
+    [
+        ("postgresql://u@h/db?sslmode=require", "postgresql+asyncpg://u@h/db?ssl=require"),
+        (
+            "postgresql+asyncpg://u@h/db?host=/s&sslmode=disable",
+            "postgresql+asyncpg://u@h/db?host=/s&ssl=disable",
+        ),
+        ("sqlite:///x?sslmode=require", "sqlite:///x?sslmode=require"),
+    ],
+)
+def test_url_spells_sslmode_as_the_asyncpg_dialect_takes_it(dsn: str, expected: str) -> None:
+    """A libpq-style DSN that asyncpg accepts must still connect through an engine."""
+    assert AsyncEngineFactory().url(dsn) == expected
+
+
 def test_create_merges_pool_pre_ping_under_the_callers_options() -> None:
     creator = RecordingCreator()
     engines = AsyncEngineFactory(creator)
