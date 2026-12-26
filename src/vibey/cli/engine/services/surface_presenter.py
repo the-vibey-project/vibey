@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import fields
 from datetime import UTC, datetime
 
@@ -37,6 +37,25 @@ class SurfacePresenter(SurfacePresenterInterface):
                 {field.name: getattr(record, field.name) for field in fields(record)}
                 for record in records
             ]
+        }
+        return json.dumps(document, indent=2, default=self._plain)
+
+    def ping_line(
+        self, surface: str, answer: Mapping[str, object] | None, error: str | None
+    ) -> str:
+        if answer is None:
+            return f"surface {surface}: unavailable ({' '.join(str(error).split())})"
+        return (
+            f"surface {surface}: ok instance={answer['instance']} "
+            f"backend={answer['backend']} since={answer['started_at']}"
+        )
+
+    def ping_json(
+        self, results: Sequence[tuple[str, Mapping[str, object] | None, str | None]]
+    ) -> str:
+        document = {
+            surface: {"ok": False, "error": error} if answer is None else {"ok": True, **answer}
+            for surface, answer, error in results
         }
         return json.dumps(document, indent=2, default=self._plain)
 

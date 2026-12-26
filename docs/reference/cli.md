@@ -2575,6 +2575,29 @@ thresholds are [`[queue.reap]`](configuration.md#queuereap).
 
 Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
 
+### `vibey surface serve`
+
+Run one surface's lane, or with `--all` every lane in this process, until SIGTERM or SIGINT.
+Give exactly one of `NAME` and `--all`; `bus`, or an unknown name, is a usage error (exit 2).
+A lane needs the database and an AMQP URL (`VIBEY_BUS_AMQP_URL`). A second process for the
+same surface waits as a standby. If any lane loses its lease, all of them stop and the exit
+code is 3, for the supervisor to restart the process.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Serve every surface's lane. |
+
+### `vibey surface ping`
+
+Ask a surface's lane, or with `--all` every lane, who it is. It needs the bus and no database.
+Each line reads `surface <name>: ok instance=<instance> backend=<backend> since=<time>` or
+`surface <name>: unavailable (<why>)`. Exit 0 when every lane answered, else 1.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--all` | off | Ask every surface's lane. |
+| `--json` | off | One JSON document, `{"<name>": {"ok": true, ...}}`. |
+
 ### `vibey surface dead-letters`
 
 List the operations a surface lane gave up on, newest first. It reads PostgreSQL, not a lane,
