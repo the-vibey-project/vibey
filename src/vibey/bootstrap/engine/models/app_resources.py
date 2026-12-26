@@ -125,6 +125,9 @@ from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_int
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
 )
@@ -210,6 +213,7 @@ class AppResources:
     wakeup: JobWakeupOpenerInterface
     # Search over the ledger (`vibey ledger search`, the hub).
     ledger_search: LedgerSearchInterface
+    orm: PostgresOrmInterface
     # The hub's own stores: paired devices, ACP sessions and what its web tools fetched.
     pairing_ledger: PairingLedgerInterface
     acp_session_repository: AcpSessionRepositoryInterface

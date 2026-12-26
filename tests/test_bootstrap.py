@@ -10,8 +10,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
+import asyncpg
 import pytest
 import structlog
+from sqlalchemy import select
 
 import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
 from tests.application.fakes import (
@@ -20,6 +22,8 @@ from tests.application.fakes import (
     InMemoryJobWakeupOpener,
     make_job,
 )
+from tests.db_roles import TestDatabaseRoles
+from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
@@ -37,6 +41,9 @@ from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
+)
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
 )
 from vibey.infrastructure.engine.repositories.postgres_migrator import PostgresMigrator
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
@@ -115,6 +122,7 @@ async def test_postgres_factory_rejects_a_server_below_the_floor_and_closes_the_
             self.closed = True
 
     pool = Pool()
+    orm = FakeOrm()
 
     async def create_pool(*_args: object, **_kwargs: object) -> Pool:
         return pool
@@ -122,6 +130,7 @@ async def test_postgres_factory_rejects_a_server_below_the_floor_and_closes_the_
     factory = PostgresResourcesFactory(
         database_url=BootstrapSupport.database_url,
         pool_factory=create_pool,  # type: ignore[arg-type]
+        orm_factory=lambda _dsn: orm,
     )
 
     with pytest.raises(UnsupportedPostgresVersion):
@@ -129,6 +138,7 @@ async def test_postgres_factory_rejects_a_server_below_the_floor_and_closes_the_
             pass
 
     assert pool.closed is True
+    assert orm.disposed is True
 
 
 async def test_postgres_factory_says_when_no_pool_was_made() -> None:
@@ -143,6 +153,80 @@ async def test_postgres_factory_says_when_no_pool_was_made() -> None:
     with pytest.raises(RuntimeError, match="did not create a pool"):
         async with BootstrapSupport.build_app(resources_factory=factory):
             pass
+
+
+@pytest.fixture
+async def _a_freshly_migrated_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`build_app` runs as the application role, which cannot migrate; CI's shard order can
+    hand it an empty schema, so the test lays its own."""
+    owner = os.environ["VIBEY_TEST_DATABASE_URL"]
+    conn = await asyncpg.connect(owner)
+    try:
+        await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
+        await conn.execute("CREATE SCHEMA public")
+    finally:
+        await conn.close()
+    await TestDatabaseRoles.from_environ(os.environ).restore(
+        owner, BootstrapSupport.migrations_dir()
+    )
+    monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_APP_DATABASE_URL"])
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_build_app_hands_out_the_orm_seam() -> None:
+    async with BootstrapSupport.build_app() as resources:
+        assert isinstance(resources.orm, PostgresOrmInterface)
+        async with resources.orm.connect() as conn:
+            assert await conn.scalar(select(1)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("_a_freshly_migrated_database")
+async def test_the_orm_seam_opens_on_the_apps_database_and_is_disposed_with_it() -> None:
+    orm = FakeOrm()
+    opened: list[str] = []
+
+    def orm_factory(dsn: str) -> FakeOrm:
+        opened.append(dsn)
+        return orm
+
+    factory = PostgresResourcesFactory(
+        database_url=BootstrapSupport.database_url, orm_factory=orm_factory
+    )
+    async with BootstrapSupport.build_app(resources_factory=factory) as resources:
+        assert resources.orm is orm and not orm.disposed
+
+    assert opened == [BootstrapSupport.database_url()]
+    assert orm.disposed
+
+
+async def test_an_orm_seam_that_cannot_be_built_still_closes_the_pool() -> None:
+    class Pool:
+        closed = False
+
+        async def close(self) -> None:
+            self.closed = True
+
+    pool = Pool()
+
+    async def create_pool(*_args: object, **_kwargs: object) -> Pool:
+        return pool
+
+    def orm_factory(_dsn: str) -> FakeOrm:
+        raise ValueError("no engine")
+
+    factory = PostgresResourcesFactory(
+        database_url=lambda: "postgresql://nobody@127.0.0.1:1/nothing",
+        pool_factory=create_pool,  # type: ignore[arg-type]
+        orm_factory=orm_factory,
+    )
+
+    with pytest.raises(ValueError, match="no engine"):
+        async with BootstrapSupport.build_app(resources_factory=factory):
+            pass
+
+    assert pool.closed is True
 
 
 class SentinelResourcesFactory:

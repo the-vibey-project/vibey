@@ -212,7 +212,10 @@ def test_json_carries_every_field_of_every_event(tmp_path: Path) -> None:
 async def _seed_with_a_newer_kind(tmp_path: Path) -> UUID:
     pid, _ = await _seed(tmp_path)
     payload = {"transcript_ref": "runs/1/t.jsonl"}
-    async with BootstrapSupport.build_app() as resources, resources.ledger._pool.acquire() as conn:
+    async with (
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+        pool.acquire() as conn,
+    ):
         # A newer vibey's appender, through the same SQL function.
         await conn.execute(
             "SELECT append_event($1, 1, 'build', 'FutureKindX', 'claudeloop', NULL, NULL, "

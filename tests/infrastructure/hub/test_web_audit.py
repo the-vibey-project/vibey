@@ -58,8 +58,11 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_with_no_project_there_is_no_ledger_to_record_a_use_in() -> None:
-    async with BootstrapSupport.build_app() as resources:
-        audit = PostgresWebAudit(resources.ledger._pool)
+    async with (
+        BootstrapSupport.build_app(),
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
+        audit = PostgresWebAudit(pool)
         assert isinstance(audit, WebAuditPortInterface)
         for named in (None, uuid4()):
             with pytest.raises(WebToolUnavailable, match="no project ledger"):
@@ -76,14 +79,17 @@ async def test_a_use_is_recorded_on_the_latest_project_whatever_the_caller_names
     """A model steered to name an old project cannot keep the record out of the person's default
     view: the latest project's ledger, which `vibey ledger search` reads with no project named,
     always has it; the named one has it too."""
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         old = await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
         middle = await resources.projects.create("b", tmp_path / "b", max_cycles=1, config={})
         latest = await resources.projects.create("c", tmp_path / "c", max_cycles=1, config={})
-        audit = PostgresWebAudit(resources.ledger._pool)
+        audit = PostgresWebAudit(pool)
         await audit.ready(old.project_id)
         assert await audit.record(EventKind.WEB_FETCHED, FETCH, AT, old.project_id) == 2
-        search = PostgresLedgerSearchRepository(resources.ledger._pool)
+        search = PostgresLedgerSearchRepository(pool)
         for project in (old, latest):
             found = await search.search(
                 project.project_id, LedgerQuery(kinds=frozenset({EventKind.WEB_FETCHED}))
@@ -102,10 +108,13 @@ async def test_a_use_is_recorded_on_the_latest_project_whatever_the_caller_names
 async def test_no_project_named_or_the_latest_named_is_one_record_on_the_latest(
     tmp_path: Path,
 ) -> None:
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         first = await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
         second = await resources.projects.create("b", tmp_path / "b", max_cycles=1, config={})
-        audit = PostgresWebAudit(resources.ledger._pool)
+        audit = PostgresWebAudit(pool)
         await audit.ready(None)
         payload = {"tool": "search", "principal": "agent", "outcome": "ok", "backend": "searxng"}
         assert await audit.record(EventKind.WEB_SEARCHED, payload, AT, None) == 1
@@ -120,9 +129,12 @@ async def test_no_project_named_or_the_latest_named_is_one_record_on_the_latest(
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_a_project_named_that_does_not_exist_is_never_written(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
-        audit = PostgresWebAudit(resources.ledger._pool)
+        audit = PostgresWebAudit(pool)
         with pytest.raises(UnknownProject):
             await audit.ready(uuid4())
         with pytest.raises(UnknownProject):
@@ -134,14 +146,17 @@ async def test_a_project_named_that_does_not_exist_is_never_written(tmp_path: Pa
 async def test_a_project_in_an_unknown_phase_is_refused_before_the_act_and_at_the_write(
     tmp_path: Path,
 ) -> None:
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
 
         class Rows:
             def to_record(self, row: Any) -> Any:
                 return SimpleNamespace(project_id=row["id"], cycle=1, phase=_Unknown())
 
-        audit = PostgresWebAudit(resources.ledger._pool, rows=Rows())  # type: ignore[arg-type]
+        audit = PostgresWebAudit(pool, rows=Rows())  # type: ignore[arg-type]
         with pytest.raises(WebToolUnavailable, match="phase this vibey does not know"):
             await audit.ready(None)
         with pytest.raises(WebToolUnavailable, match="phase this vibey does not know"):

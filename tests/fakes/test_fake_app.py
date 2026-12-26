@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
+from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
 from vibey.domain.engine.models.job_state import JobState
@@ -55,6 +56,11 @@ async def test_answering_a_gate_wakes_a_waiter_through_the_wired_notifier(tmp_pa
         await app.gate_answers.answer(gate.gate_id, {"choice": "yes"}, by="adam")
 
         assert await waiting
+
+
+async def test_the_in_memory_app_hands_out_an_orm_seam_with_no_server() -> None:
+    async with InMemoryApp().open_app() as app:
+        assert isinstance(app.orm, FakeOrm)
 
 
 async def test_in_memory_factory_refuses_a_real_url() -> None:

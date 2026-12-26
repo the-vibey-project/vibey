@@ -708,10 +708,13 @@ async def _an_empty_database(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_a_pairing_is_written_to_every_projects_ledger(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         first = await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
         second = await resources.projects.create("b", tmp_path / "b", max_cycles=1, config={})
-        ledger = PostgresPairingLedger(resources.ledger._pool)
+        ledger = PostgresPairingLedger(pool)
         assert isinstance(ledger, PairingLedgerInterface)
         at = dt.datetime(2026, 9, 25, tzinfo=dt.UTC)
         payload = {"device_id": "d1", "name": "phone", "scopes": ["view"], "by": "host"}
@@ -725,14 +728,17 @@ async def test_a_pairing_is_written_to_every_projects_ledger(tmp_path: Path) -> 
 @pytest.mark.integration
 @pytest.mark.usefixtures("_an_empty_database")
 async def test_a_project_in_an_unknown_phase_refuses_the_whole_pairing(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+    async with (
+        BootstrapSupport.build_app() as resources,
+        asyncpg.create_pool(BootstrapSupport.database_url()) as pool,
+    ):
         await resources.projects.create("a", tmp_path / "a", max_cycles=1, config={})
 
         class Rows:
             def to_record(self, row: Any) -> Any:
                 return SimpleNamespace(project_id=row["id"], cycle=1, phase=_Unknown())
 
-        ledger = PostgresPairingLedger(resources.ledger._pool, rows=Rows())  # type: ignore[arg-type]
+        ledger = PostgresPairingLedger(pool, rows=Rows())  # type: ignore[arg-type]
         with pytest.raises(WrongPhase):
             await ledger.record(EventKind.HUB_DEVICE_PAIRED, {}, dt.datetime.now(dt.UTC))
 

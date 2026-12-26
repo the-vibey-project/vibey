@@ -1513,6 +1513,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
                     ledger_search=store.ledger_search,
+                    orm=store.orm,
                     pairing_ledger=store.pairing_ledger,
                     acp_session_repository=store.acp_session_repository,
                     web_audit=store.web_audit,
