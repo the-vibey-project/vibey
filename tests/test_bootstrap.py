@@ -23,11 +23,13 @@ from tests.application.fakes import (
     make_job,
 )
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.measurement import InMemoryMeasurements
 from tests.fakes.orm import FakeOrm
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.bootstrap.engine.models.persistence import Persistence
 from vibey.bootstrap.engine.models.unsupported_postgres_version import UnsupportedPostgresVersion
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
@@ -44,6 +46,7 @@ from vibey.domain.engine.models.measurement import Measurement
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.subject_kind import SubjectKind
 from vibey.domain.engine.models.vibey_version import VibeyVersion
+from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.infrastructure.engine.models.invalid_migration_lock_timeout import (
     InvalidMigrationLockTimeout,
 )
@@ -62,6 +65,9 @@ from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
+from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
+    FamilyTelemetryMeasurementSink,
+)
 from vibey.infrastructure.engine.services.gptossloop_design_provider import GptossloopDesignProvider
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
@@ -1164,3 +1170,25 @@ async def test_build_app_records_measurements_into_the_fleet_ledger() -> None:
         (event,) = await resources.ledger.all_for_project(resources.measure.fleet_project_id)
 
     assert event.kind is EventKind.MEASUREMENT_RECORDED
+
+
+@pytest.mark.parametrize(
+    ("family_telemetry", "family_spans", "expected"),
+    [(False, True, 0), (True, False, 1), (True, True, 1)],
+)
+def test_family_telemetry_sits_beside_the_ledger_sink(
+    family_telemetry: bool, family_spans: bool, expected: int
+) -> None:
+    ledger_sink = InMemoryMeasurements()
+    settings = MeasureConfig(family_telemetry=family_telemetry, family_spans=family_spans)
+
+    composed = BootstrapSupport.compose_measurements(ledger_sink, settings)
+
+    if not expected:
+        assert composed is ledger_sink
+        return
+    assert isinstance(composed, MeasurementFanOut)
+    first, second = composed.sinks
+    assert first is ledger_sink
+    assert isinstance(second, FamilyTelemetryMeasurementSink)
+    assert (second.spans is not None) is family_spans

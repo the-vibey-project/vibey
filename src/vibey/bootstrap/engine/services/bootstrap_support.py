@@ -97,6 +97,9 @@ from vibey.application.engine.services.interfaces.host_connector_interface impor
 )
 from vibey.application.engine.services.interfaces.input_store_interface import InputStoreInterface
 from vibey.application.engine.services.interfaces.job_handler_interface import JobHandlerInterface
+from vibey.application.engine.services.interfaces.measurement_port_interface import (
+    MeasurementPortInterface,
+)
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
@@ -123,6 +126,7 @@ from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
+from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
 from vibey.application.engine.services.media_handler import MediaHandler
 from vibey.application.engine.services.media_plan_fanout import MediaPlanFanout
@@ -275,6 +279,9 @@ from vibey.infrastructure.engine.services.configured_media_catalog import Config
 from vibey.infrastructure.engine.services.container_isolation import ContainerIsolation
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
+    FamilyTelemetryMeasurementSink,
+)
 from vibey.infrastructure.engine.services.file_review_artifact_writer import (
     FileReviewArtifactWriter,
 )
@@ -298,6 +305,9 @@ from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface
 )
 from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface import (
     SearxngServeInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
+    SpanFactoryInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
@@ -699,6 +709,27 @@ limit, not a policy limit -- about 1.4 million years."""
         return max(
             BootstrapSupport._engine_run_deadline(config, environ) for config in (*configs, {})
         )
+
+    @staticmethod
+    def compose_measurements(
+        ledger_sink: MeasurementPortInterface, settings: MeasureConfig
+    ) -> MeasurementPortInterface:
+        """The ledger sink, with the family's telemetry after it unless `[measure]` says not.
+
+        The ledger sink is first: a measurement never reaches telemetry without it.
+        """
+        if not settings.family_telemetry:
+            return ledger_sink
+        spans: SpanFactoryInterface | None = None
+        if settings.family_spans:
+            # Imported only when spans are asked for: the module warns at import without
+            # the vibey[azure] extra.
+            from vibey.infrastructure.bootstrap.services.telemetry_manager import (
+                TelemetryManager,
+            )
+
+            spans = TelemetryManager.telemetry_manager_instance()
+        return MeasurementFanOut((ledger_sink, FamilyTelemetryMeasurementSink(spans=spans)))
 
     @staticmethod
     def _independence_policy(
@@ -1526,9 +1557,14 @@ limit, not a policy limit -- about 1.4 million years."""
                     wakeup=store.wakeup,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
-                    measurements=LedgerMeasurementSink(
-                        ledger,
-                        FleetLedgerProject(store.orm, project_id=measure_settings.fleet_project_id),
+                    measurements=BootstrapSupport.compose_measurements(
+                        LedgerMeasurementSink(
+                            ledger,
+                            FleetLedgerProject(
+                                store.orm, project_id=measure_settings.fleet_project_id
+                            ),
+                        ),
+                        measure_settings,
                     ),
                     measure=measure_settings,
                     ledger_search=store.ledger_search,
