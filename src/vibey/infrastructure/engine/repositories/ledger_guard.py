@@ -74,6 +74,8 @@ class LedgerGuard(LedgerGuardInterface):
                     "job": ("SELECT", "INSERT", "UPDATE"),
                     "job_dependency": ("SELECT", "INSERT"),
                     "handoff": ("SELECT", "INSERT"),
+                    # Sealed segments (migration 0026): a verified copy, append-only.
+                    "ledger_segment": ("SELECT", "INSERT"),
                     # Upserts: INSERT ... ON CONFLICT DO UPDATE.
                     "engine_health": ("SELECT", "INSERT", "UPDATE"),
                     "rotation_cursor": ("SELECT", "INSERT", "UPDATE"),
