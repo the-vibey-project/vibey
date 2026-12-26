@@ -1,45 +1,43 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Operator handlers against a real database.
+"""Operator handlers against the in-memory app.
 
 The handlers are thin, but the things they must get right -- creating a
 project exactly once, answering through the shared service, staying a
 no-op on unchanged input -- are all statements about persisted state, so
-they are checked against Postgres rather than a mock.
+they are checked against the stores' real in-memory behaviour rather than a mock.
 """
 
-import os
 import re
 from pathlib import Path
 from uuid import uuid4
 
-import asyncpg
 import kopf
 import pytest
 
+from tests.fakes.app import InMemoryApp
+from tests.fakes.k8s import InMemoryAppsApi
 from vibey.application.engine.contracts.human_gate_request import HumanGateRequest
-from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
+from vibey.infrastructure.engine.contracts.operator_composition import OperatorComposition
 from vibey.infrastructure.engine.controllers.handlers import Handlers
 
-pytestmark = pytest.mark.integration
+
+@pytest.fixture
+def memory_app() -> InMemoryApp:
+    return InMemoryApp()
 
 
-@pytest.fixture(autouse=True)
-async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
+def _memo(memory_app: InMemoryApp) -> kopf.Memo:
+    return kopf.Memo(
+        composition=OperatorComposition(open_app=memory_app.open_app, apps_client=InMemoryAppsApi)
     )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-    await conn.close()
 
 
-async def test_ensure_project_creates_once_and_is_a_no_op_thereafter(tmp_path: Path) -> None:
+async def test_ensure_project_creates_once_and_is_a_no_op_thereafter(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     """A reconcile loop calls this every interval. Without the status guard
     each pass would start another project against the same repository."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         spec = {"repo": str(tmp_path), "maxCycles": 2}
         first = await Handlers.ensure_project(
             resources, name="demo", spec=spec, known_project_id=None
@@ -51,11 +49,12 @@ async def test_ensure_project_creates_once_and_is_a_no_op_thereafter(tmp_path: P
 
 
 async def test_ensure_project_recreates_when_status_names_a_missing_project(
+    memory_app: InMemoryApp,
     tmp_path: Path,
 ) -> None:
     """A stale id -- a database restored from before the project existed --
     must not wedge the operator into never creating anything again."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources,
             name="demo",
@@ -65,8 +64,10 @@ async def test_ensure_project_recreates_when_status_names_a_missing_project(
     assert project.name == "demo"
 
 
-async def test_creating_a_project_enqueues_its_design_interview(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+async def test_creating_a_project_enqueues_its_design_interview(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -74,8 +75,10 @@ async def test_creating_a_project_enqueues_its_design_interview(tmp_path: Path) 
     assert sum(depth.values()) == 1
 
 
-async def test_spec_carries_budget_caps_into_project_config(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+async def test_spec_carries_budget_caps_into_project_config(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources,
             name="demo",
@@ -98,10 +101,12 @@ async def test_spec_carries_budget_caps_into_project_config(tmp_path: Path) -> N
         Handlers._project_config("demo", {"skillsContext": "shadow"})
 
 
-async def test_spec_carries_the_declared_gate_and_engine_environments(tmp_path: Path) -> None:
+async def test_spec_carries_the_declared_gate_and_engine_environments(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     """The CR declares what `vibey new` reads from vibey.toml: `spec.gates` and
     `spec.engineEnvironment` reach the record as `gates` and `engine_environment`."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources,
             name="demo",
@@ -136,11 +141,13 @@ def test_a_malformed_or_forbidden_environment_in_the_spec_is_refused(
         Handlers._project_config("demo", spec)
 
 
-async def test_answers_from_the_cr_go_through_the_shared_gate_service(tmp_path: Path) -> None:
+async def test_answers_from_the_cr_go_through_the_shared_gate_service(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     """The CR is a second entry point and must never become a second code
     path: the gate is answered by the same service `vibey answer` calls,
     and the answer is attributed to the operator."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -162,8 +169,10 @@ async def test_answers_from_the_cr_go_through_the_shared_gate_service(tmp_path: 
     assert answered.answered_by == "operator"
 
 
-async def test_reapplying_an_unchanged_cr_answers_nothing_twice(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+async def test_reapplying_an_unchanged_cr_answers_nothing_twice(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -182,8 +191,10 @@ async def test_reapplying_an_unchanged_cr_answers_nothing_twice(tmp_path: Path) 
     assert second.ignored == ((str(gate.gate_id), "no open gate with that id"),)
 
 
-async def test_open_gates_are_listed_oldest_first_and_exclude_answered(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+async def test_open_gates_are_listed_oldest_first_and_exclude_answered(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -199,8 +210,10 @@ async def test_open_gates_are_listed_oldest_first_and_exclude_answered(tmp_path:
     assert [g.gate_id for g in still_open] == [second.gate_id]
 
 
-async def test_status_reports_the_park_a_human_has_to_answer(tmp_path: Path) -> None:
-    async with BootstrapSupport.build_app() as resources:
+async def test_status_reports_the_park_a_human_has_to_answer(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -216,30 +229,39 @@ async def test_status_reports_the_park_a_human_has_to_answer(tmp_path: Path) -> 
     assert parked["reason"] == "BudgetExhausted"
 
 
-async def test_status_for_a_vanished_project_is_unknown_not_a_crash() -> None:
+async def test_status_for_a_vanished_project_is_unknown_not_a_crash(
+    memory_app: InMemoryApp,
+) -> None:
     """The operator must keep reconciling other resources when one CR's
     project has been deleted out from under it."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         status = await Handlers.build_status(resources, project_id=uuid4())
     assert status["phase"] == "unknown"
     assert status["conditions"][0]["status"] == "Unknown"  # type: ignore[index]
 
 
-async def test_on_create_patches_status_with_the_new_project(tmp_path: Path) -> None:
+async def test_on_create_patches_status_with_the_new_project(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     patch_obj = kopf.Patch()
-    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=patch_obj)
+    await Handlers.on_create(
+        spec={"repo": str(tmp_path)}, name="demo", patch=patch_obj, memo=_memo(memory_app)
+    )
     assert patch_obj["status"]["phase"] == "design"
     assert patch_obj["status"]["projectId"]
 
 
 async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
+    memory_app: InMemoryApp,
     tmp_path: Path,
 ) -> None:
     create_patch = kopf.Patch()
-    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
+    await Handlers.on_create(
+        spec={"repo": str(tmp_path)}, name="demo", patch=create_patch, memo=_memo(memory_app)
+    )
     project_id = create_patch["status"]["projectId"]
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         from uuid import UUID
 
         gate = await resources.gates.raise_gate(
@@ -257,6 +279,7 @@ async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
         status={"projectId": project_id},
         name="demo",
         patch=patch_obj,
+        memo=_memo(memory_app),
     )
 
     assert patch_obj["status"]["ignoredAnswers"] == [{"key": "bogus", "reason": "not a gate id"}]
@@ -264,9 +287,13 @@ async def test_reconcile_applies_answers_and_reports_the_ones_it_ignored(
     assert parked["status"] == "False"
 
 
-async def test_reconcile_without_answers_leaves_no_ignored_key(tmp_path: Path) -> None:
+async def test_reconcile_without_answers_leaves_no_ignored_key(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     create_patch = kopf.Patch()
-    await Handlers.on_create(spec={"repo": str(tmp_path)}, name="demo", patch=create_patch)
+    await Handlers.on_create(
+        spec={"repo": str(tmp_path)}, name="demo", patch=create_patch, memo=_memo(memory_app)
+    )
 
     patch_obj = kopf.Patch()
     await Handlers.reconcile(
@@ -274,6 +301,7 @@ async def test_reconcile_without_answers_leaves_no_ignored_key(tmp_path: Path) -
         status={"projectId": create_patch["status"]["projectId"]},
         name="demo",
         patch=patch_obj,
+        memo=_memo(memory_app),
     )
     assert "ignoredAnswers" not in patch_obj["status"]
 
@@ -294,12 +322,12 @@ def test_run_scoped_to_one_namespace_is_not_cluster_wide() -> None:
 
 
 async def test_a_gate_answered_elsewhere_mid_reconcile_is_reported_not_overwritten(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    memory_app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The compare-and-set, seen from the operator: it lists a gate as open, someone
     answers it first, and the operator's answer is refused and reported as ignored --
     the first answer stands."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -327,11 +355,11 @@ async def test_a_gate_answered_elsewhere_mid_reconcile_is_reported_not_overwritt
 
 
 async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    memory_app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Its request id is derived from the gate and the answer, so a reconcile that saw
     the gate open while its own earlier pass was landing replays, and is not refused."""
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )
@@ -355,11 +383,11 @@ async def test_the_operator_s_replay_of_an_answer_that_landed_is_a_no_op(
 
 
 async def test_a_gate_that_cannot_be_answered_is_reported_and_the_rest_still_apply(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    memory_app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from vibey.domain.engine.models.wrong_phase import WrongPhase
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await Handlers.ensure_project(
             resources, name="demo", spec={"repo": str(tmp_path)}, known_project_id=None
         )

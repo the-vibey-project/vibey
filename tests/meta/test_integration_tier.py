@@ -30,7 +30,6 @@ PER_TEST_MODULES: dict[str, str] = {
     "infrastructure/hub/test_hub_pairing.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_web_audit.py": "marks its database tests one by one; the rest need none",
     "infrastructure/test_cluster_preflight.py": "marks its database tests one by one; the rest need none",
-    "tui/test_dashboard.py": "marks its database tests one by one; the rest need none",
     "domain/test_domain_purity.py": "plants the call in a file for the purity walk to find",
     "domain/test_test_harness_protocol.py": "names it as data; opens nothing",
     "domain/test_test_run_record.py": "names it as data; opens nothing",

@@ -2,7 +2,7 @@
 """Faked full-worker E2E (worker-orchestration plan, milestone test A).
 
 A real project travels INTAKE -> DESIGN -> BUILD -> REVIEW -> DONE(local)
-through `bootstrap.build_full_worker`'s dispatcher against real Postgres and
+through `bootstrap.build_full_worker`'s dispatcher over the in-memory app and
 a real temp git repository -- ScriptedEngine adapters and scripted providers
 stand in for models, but every queue transition, gate park/answer/resume,
 worktree, merge, subprocess gate, and ledger write is the production code
@@ -10,17 +10,21 @@ path `vibey worker` runs.
 """
 
 import asyncio
+import json
 import os
 import re
 import subprocess  # nosec B404 - fixed argv, never shell=True
+from collections import Counter
 from pathlib import Path
 from uuid import UUID
 
-import asyncpg
 import pytest
 
+from tests.fakes.app import InMemoryApp
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
+from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
@@ -42,20 +46,7 @@ from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
 
-pytestmark = [pytest.mark.system, pytest.mark.integration]
-
-
-@pytest.fixture(autouse=True)
-async def _use_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = os.environ.get(
-        "VIBEY_TEST_DATABASE_URL",
-        f"postgresql://{os.environ.get('USER', 'postgres')}@localhost:5432/vibey_test",
-    )
-    monkeypatch.setenv("VIBEY_PG_URL", url)
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    await conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-    await conn.close()
+pytestmark = pytest.mark.system
 
 
 def _clean_git_env() -> dict[str, str]:
@@ -110,22 +101,25 @@ def _make_repo(root: Path) -> Path:
     return repo
 
 
-async def _open_gate(project_id: UUID) -> tuple[UUID, str, str] | None:
-    conn = await asyncpg.connect(BootstrapSupport.database_url())
-    try:
-        row = await conn.fetchrow(
-            """
-            SELECT gate_id, kind, prompt FROM human_gate
-            WHERE project_id = $1 AND answered_at IS NULL
-            ORDER BY raised_at LIMIT 1
-            """,
-            project_id,
-        )
-    finally:
-        await conn.close()
-    if row is None:
+async def _open_gate(resources: AppResources, project_id: UUID) -> tuple[UUID, str, str] | None:
+    gates = await resources.gates.open_for_project(project_id)
+    if not gates:
         return None
-    return row["gate_id"], str(row["kind"]), str(row["prompt"])
+    gate = gates[0]
+    return gate.gate_id, str(gate.kind), str(gate.prompt)
+
+
+def _jobs(memory_app: InMemoryApp, project_id: UUID) -> list[JobRecord]:
+    """Every job the project has, in the order they were enqueued."""
+    store = memory_app.factory.persistence.jobs.store
+    return sorted(
+        (job for job in store.jobs.values() if job.project_id == project_id),
+        key=lambda job: job.created_at,
+    )
+
+
+def _counts(jobs: list[JobRecord]) -> Counter[tuple[str, str]]:
+    return Counter((job.kind, str(job.state)) for job in jobs)
 
 
 def _answer_for(kind: str, prompt: str, *, deploy: bool) -> dict[str, object]:
@@ -143,10 +137,12 @@ def _answer_for(kind: str, prompt: str, *, deploy: bool) -> dict[str, object]:
     return {"answers": {f"q-{n}": f"scripted-default-{n}" for n in question_ids}}
 
 
-async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> None:
+async def test_full_worker_drives_a_project_to_done_local(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     repo = _make_repo(tmp_path)
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await resources.projects.create(
             "faked-e2e", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -193,7 +189,7 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
             if await worker.run_once(project_id):
                 continue
 
-            gate = await _open_gate(project_id)
+            gate = await _open_gate(resources, project_id)
             if gate is not None:
                 gate_id, kind, prompt = gate
                 await resources.gates.answer(
@@ -227,22 +223,9 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
         assert depth[JobState.READY] == 0
         assert depth[JobState.AWAITING_HUMAN] == 0
 
-        conn = await asyncpg.connect(BootstrapSupport.database_url())
-        try:
-            kinds = {
-                (row["kind"], row["state"]): row["count"]
-                for row in await conn.fetch(
-                    "SELECT kind, state, count(*) AS count FROM job "
-                    "WHERE project_id = $1 GROUP BY kind, state",
-                    project_id,
-                )
-            }
-            deploy_jobs = await conn.fetchval(
-                "SELECT count(*) FROM job WHERE project_id = $1 AND kind LIKE 'deploy.%'",
-                project_id,
-            )
-        finally:
-            await conn.close()
+        jobs = _jobs(memory_app, project_id)
+        kinds = _counts(jobs)
+        deploy_jobs = sum(job.kind.startswith("deploy.") for job in jobs)
 
         # The scripted spec has one criterion: walking skeleton + one item,
         # each through implement -> verify -> integrate.
@@ -253,23 +236,13 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
         # Real per-job rotation: every engine-driven job durably recorded
         # its selected engine, and each verify's reviewer differs from its
         # item's implementer.
-        conn = await asyncpg.connect(BootstrapSupport.database_url())
-        try:
-            engine_rows = await conn.fetch(
-                "SELECT kind, work_item_id, assigned_engine, requirement FROM job "
-                "WHERE project_id = $1 AND kind IN ('build.implement', 'build.verify')",
-                project_id,
-            )
-        finally:
-            await conn.close()
-        assert all(row["assigned_engine"] for row in engine_rows)
-        import json as _json
-
-        for row in engine_rows:
-            if row["kind"] == "build.verify":
-                implementer = _json.loads(row["requirement"]).get("implementer_engine_id")
+        engine_rows = [job for job in jobs if job.kind in ("build.implement", "build.verify")]
+        assert all(job.assigned_engine for job in engine_rows)
+        for job in engine_rows:
+            if job.kind == "build.verify":
+                implementer = job.requirement.get("implementer_engine_id")
                 assert implementer is not None
-                assert row["assigned_engine"] != implementer
+                assert job.assigned_engine != implementer
 
         # #209: every BUILD session's spend lands on the engine that ran it.
         # ScriptedEngine's default run reports $0.01 on its TurnCompleted, and
@@ -295,14 +268,16 @@ async def test_full_worker_drives_a_project_to_done_local(tmp_path: Path) -> Non
         assert demo_files, "review.demo produced no DEMO.md artifact"
 
 
-async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path: Path) -> None:
+async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     """Milestone test B: the same flow, opting INTO deployment -- the bridge,
     the deploy design chain, spec+consent persistence, execute against the
     in-memory Azure adapter, demo approval, and routing to DONE."""
     repo = _make_repo(tmp_path)
     azure = InMemoryAzureClientAdapter()
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await resources.projects.create(
             "faked-e2e-deploy", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -349,7 +324,7 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
         for _ in range(200):
             if await worker.run_once(project_id):
                 continue
-            gate = await _open_gate(project_id)
+            gate = await _open_gate(resources, project_id)
             if gate is not None:
                 gate_id, kind, prompt = gate
                 await resources.gates.answer(
@@ -370,24 +345,14 @@ async def test_full_worker_drives_the_deploy_stage_set_to_done_deployed(tmp_path
                 ).accept(project_id, visual_choice=VisualDecision.DECLINED)
                 accepted_design = True
                 continue
+            # idle but not done: a WORK retry's backoff may be pending
             await asyncio.sleep(0.3)
 
         final = await resources.projects.get(project_id)
         assert final is not None
         assert final.phase is Phase.DONE, f"ended in {final.phase} (cycle {final.cycle})"
 
-        conn = await asyncpg.connect(BootstrapSupport.database_url())
-        try:
-            kinds = {
-                (row["kind"], row["state"]): row["count"]
-                for row in await conn.fetch(
-                    "SELECT kind, state, count(*) AS count FROM job "
-                    "WHERE project_id = $1 GROUP BY kind, state",
-                    project_id,
-                )
-            }
-        finally:
-            await conn.close()
+        kinds = _counts(_jobs(memory_app, project_id))
 
         for deploy_kind in (
             "deploy.design",
@@ -463,14 +428,16 @@ class _WindsDownOnSkeleton:
         return await self._inner.start(spec)
 
 
-async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) -> None:
+async def test_full_worker_survives_a_forced_wind_down_rotation(
+    memory_app: InMemoryApp, tmp_path: Path
+) -> None:
     """Milestone test C: the skeleton's first implement run winds down mid-
     item. The no-loss pipeline must persist a verified handoff envelope,
     seed a follow-up on a DIFFERENT engine whose prompt carries every
     closable id verbatim, and the project must still reach DONE(local)."""
     repo = _make_repo(tmp_path)
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await resources.projects.create(
             "faked-e2e-wind", repo, max_cycles=3, config=_REVIEW_CONFIG
         )
@@ -517,7 +484,7 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
         for _ in range(200):
             if await worker.run_once(project_id):
                 continue
-            gate = await _open_gate(project_id)
+            gate = await _open_gate(resources, project_id)
             if gate is not None:
                 gate_id, kind, prompt = gate
                 await resources.gates.answer(
@@ -538,42 +505,28 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
                 ).accept(project_id, visual_choice=VisualDecision.DECLINED)
                 accepted_design = True
                 continue
+            # idle but not done: a WORK retry's backoff may be pending
             await asyncio.sleep(0.3)
 
         final = await resources.projects.get(project_id)
         assert final is not None
         assert final.phase is Phase.DONE, f"ended in {final.phase} (cycle {final.cycle})"
 
-        import json as _json
-
-        conn = await asyncpg.connect(BootstrapSupport.database_url())
-        try:
-            handoffs = await conn.fetch(
-                "SELECT from_engine, to_engine, reason, accepted, gate_mode, envelope "
-                "FROM handoff WHERE project_id = $1",
-                project_id,
-            )
-            implements = await conn.fetch(
-                "SELECT id, state, assigned_engine, payload, requirement FROM job "
-                "WHERE project_id = $1 AND kind = 'build.implement' ORDER BY created_at",
-                project_id,
-            )
-            kinds = {
-                (row["kind"], row["state"]): row["count"]
-                for row in await conn.fetch(
-                    "SELECT kind, state, count(*) AS count FROM job "
-                    "WHERE project_id = $1 GROUP BY kind, state",
-                    project_id,
-                )
-            }
-        finally:
-            await conn.close()
+        handoffs = [
+            envelope
+            for envelope in memory_app.factory.persistence.handoffs.envelopes
+            if envelope.project_id == project_id
+        ]
+        jobs = _jobs(memory_app, project_id)
+        implements = [job for job in jobs if job.kind == "build.implement"]
+        kinds = _counts(jobs)
 
         # Exactly one verified handoff, accepted by the no-loss gate.
         (handoff,) = handoffs
-        assert handoff["accepted"] is True
-        assert handoff["reason"] == "rotation"
-        assert handoff["from_engine"] != handoff["to_engine"]
+        assert handoff.gate.ok is True
+        assert handoff.reason.value == "rotation"
+        assert handoff.from_engine is not None
+        assert handoff.from_engine != handoff.to_engine
 
         # Three implements: the wind-down (Success), its seeded follow-up,
         # and item-001; each verified item still integrated exactly once.
@@ -581,12 +534,9 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
         assert kinds[("build.verify", "succeeded")] == 2
         assert kinds[("build.integrate", "succeeded")] == 2
 
-        by_payload = {job_row["id"]: _json.loads(job_row["payload"]) for job_row in implements}
-        follow_ups = [
-            job_row for job_row in implements if "seed_prompt" in by_payload[job_row["id"]]
-        ]
+        follow_ups = [job for job in implements if "seed_prompt" in job.payload]
         (follow_up,) = follow_ups
-        seed = by_payload[follow_up["id"]]["seed_prompt"]
+        seed = str(follow_up.payload["seed_prompt"])
 
         # Every closable id the winding-down engine raised appears verbatim.
         for closable in ("q_wind_1", "d_wind_1", "a_wind_1"):
@@ -595,12 +545,13 @@ async def test_full_worker_survives_a_forced_wind_down_rotation(tmp_path: Path) 
 
         # The follow-up rotated: different engine, with the wound-down
         # engine durably excluded in its requirement.
-        assert follow_up["assigned_engine"] != handoff["from_engine"]
-        excluded = _json.loads(follow_up["requirement"])["excluded_engine_ids"]
-        assert excluded == [handoff["from_engine"]]
+        assert follow_up.assigned_engine != handoff.from_engine.value
+        excluded = json.loads(json.dumps(follow_up.requirement["excluded_engine_ids"]))
+        assert excluded == [handoff.from_engine.value]
 
 
 async def test_a_project_that_declares_vibeys_dsn_for_its_engines_gets_no_worker(
+    memory_app: InMemoryApp,
     tmp_path: Path,
 ) -> None:
     """The engine environment is read from the project's own record when the worker is
@@ -608,7 +559,7 @@ async def test_a_project_that_declares_vibeys_dsn_for_its_engines_gets_no_worker
     stops it there -- before any session could start with it."""
     repo = _make_repo(tmp_path)
 
-    async with BootstrapSupport.build_app() as resources:
+    async with memory_app.open_app() as resources:
         project = await resources.projects.create(
             "engine-env-refused",
             repo,
