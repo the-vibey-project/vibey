@@ -32,5 +32,3 @@ class RulesetsConfig:
     )
     # Applied by `ForgejoBranchRules` when the Forgejo adapter writes branch rules.
     forgejo: ForgejoRulesProfile = ForgejoRulesProfile()
-    # Applying this to Forgejo is #538's; today it is declared and read, nothing more.
-    forgejo: ForgejoRulesProfile = ForgejoRulesProfile()
