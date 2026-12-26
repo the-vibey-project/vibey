@@ -166,3 +166,42 @@ def test_a_render_that_could_not_run_is_refused(args: tuple[str, ...], message: 
 
     assert result.returncode != 0
     assert message in result.stderr
+
+
+def _surfaces(documents: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Each `VibeySurface`'s component Deployments, keyed by its `spec.surface`."""
+    return {
+        d["spec"]["surface"]: [component["deployment"] for component in d["spec"]["components"]]
+        for d in documents
+        if d["kind"] == "VibeySurface"
+    }
+
+
+# The one surface the chart and the surface names spell differently.
+RESOURCE_NAMES = {"configuration": "configstore"}
+
+
+def test_each_laned_surface_lists_its_lane_as_a_component() -> None:
+    surfaces = _surfaces(_documents("surface-lanes"))
+    for name in NAMES:
+        components = surfaces[RESOURCE_NAMES.get(name, name)]
+        assert components[-1] == f"{PREFIX}{name}", components
+        assert len(components) > 1, f"{name} lists its lane and no server"
+
+
+def test_the_bus_surface_lists_no_lane() -> None:
+    components = _surfaces(_documents("surface-lanes"))["bus"]
+    assert not [c for c in components if c.startswith(PREFIX)], components
+
+
+def test_a_disabled_lane_is_not_a_component() -> None:
+    rendered = _template(
+        "--set",
+        "surfaceLanes.transport=queue",
+        "--set",
+        "surfaceLanes.lanes.blob.enabled=false",
+    )
+    assert rendered.returncode == 0, rendered.stderr
+    surfaces = _surfaces(_parse(rendered.stdout))
+    assert not [c for c in surfaces["blob"] if c.startswith(PREFIX)]
+    assert surfaces["cache"][-1] == f"{PREFIX}cache"

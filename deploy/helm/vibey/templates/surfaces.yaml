@@ -92,6 +92,9 @@ spec:
   surface: cache
   components:
     - deployment: {{ $fullName }}-redis
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.cache.enabled }}
+    - deployment: {{ $fullName }}-surface-cache
+    {{- end }}
 ---
 {{- end }}
 
@@ -194,6 +197,9 @@ spec:
   surface: secrets
   components:
     - deployment: {{ $fullName }}-openbao
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.secrets.enabled }}
+    - deployment: {{ $fullName }}-surface-secrets
+    {{- end }}
 ---
 {{- end }}
 
@@ -315,6 +321,9 @@ spec:
   surface: files
   components:
     - deployment: {{ $fullName }}-nextcloud
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.files.enabled }}
+    - deployment: {{ $fullName }}-surface-files
+    {{- end }}
 ---
 {{- end }}
 
@@ -439,6 +448,9 @@ spec:
   surface: email
   components:
     - deployment: {{ $fullName }}-postfix
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.email.enabled }}
+    - deployment: {{ $fullName }}-surface-email
+    {{- end }}
 ---
 {{- end }}
 
@@ -544,6 +556,9 @@ spec:
   surface: configstore
   components:
     - deployment: {{ $fullName }}-infisical
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.configuration.enabled }}
+    - deployment: {{ $fullName }}-surface-configuration
+    {{- end }}
 ---
 {{- end }}
 
@@ -715,6 +730,9 @@ spec:
   surface: blob
   components:
     - deployment: {{ $fullName }}-garage
+    {{- if and (eq .Values.surfaceLanes.transport "queue") .Values.surfaceLanes.lanes.blob.enabled }}
+    - deployment: {{ $fullName }}-surface-blob
+    {{- end }}
 ---
 {{- end }}
 
