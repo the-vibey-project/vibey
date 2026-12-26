@@ -31,7 +31,7 @@ PULL = {
     "base": {"ref": "develop", "repo_id": 1},
     "changed_files": 1,
 }
-STATUSES = [{"context": "CI (pull_request)", "state": "success"}]
+STATUSES = [{"context": "CI (pull_request)", "status": "success"}]
 REVIEWS = [{"user": {"login": "bo"}, "state": "APPROVED"}]
 COMMENTS = [{"id": 1, "body": "hi", "user": {"login": "bo"}}]
 MR = {

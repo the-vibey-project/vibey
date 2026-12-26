@@ -235,10 +235,14 @@ summary with its assumptions beside it."""
             EventKind.ENGINE_FAILED_OVER,
             EventKind.ENGINE_PROBED,
             EventKind.ENGINE_HANDED_BACK,
+            # Names the operator's engines and their measured outcomes.
+            EventKind.WEIGHTS_DERIVED,
             # Hybrid dispatch names the operator's engines, their slots and the paid cap.
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,
             EventKind.ENGINE_DISPATCH_MEASURED,
+            # A selection names the operator's engines, their weights and their health.
+            EventKind.ENGINE_SELECTED,
             # Who answered a gate, from which account, and what they answered: the answer
             # can carry anything a person typed, and the account is the operator's.
             EventKind.GATE_ANSWERED,
@@ -293,6 +297,8 @@ summary with its assumptions beside it."""
             EventKind.LANE_CAPACITY_CHANGED,
             # An iteration's distance to done and which way it moved: the operator's own work.
             EventKind.TRAJECTORY_RECORDED,
+            # Where the operator found a piece of work and what it offers to pay.
+            EventKind.PROJECT_SOURCE_RECORDED,
         }
     )
 
@@ -525,7 +531,10 @@ the class against its declared seam."""
 
     BILLING_ALLOWLIST: Final[Mapping[EventKind, frozenset[str]]] = MappingProxyType(
         {
-            EventKind.TURN_COMPLETED: frozenset({"cost_usd"}),
+            # `model_ms` and `server_timings` are the local lane's per-turn timings
+            # (qwenloop's `turn.completed`, #382), kept so the billing ledger carries
+            # generation-seconds beside dollars (#134).
+            EventKind.TURN_COMPLETED: frozenset({"cost_usd", "model_ms", "server_timings"}),
             EventKind.BUDGET_SPENT: frozenset({"dollars", "turns"}),
             EventKind.PHASE_TRANSITIONED: frozenset(),
             EventKind.CAPACITY_REJECTED: frozenset(),

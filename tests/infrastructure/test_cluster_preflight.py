@@ -510,3 +510,11 @@ async def test_full_preflight_against_the_probe_server(tmp_path: Path) -> None:
 def test_all_ok_is_false_when_any_check_failed() -> None:
     assert ClusterPreflight.all_ok([ClusterCheck("a", True), ClusterCheck("b", True)])
     assert not ClusterPreflight.all_ok([ClusterCheck("a", True), ClusterCheck("b", False)])
+
+
+def test_the_preflight_reads_paidloop_in_the_allow_list_as_claudeloop_alone() -> None:
+    check = EngineAuthCheck.for_worker(engines="paidloop", provider=None, which=_every_binary)
+
+    assert check.check({"ANTHROPIC_API_KEY": "x"}) == EngineAuthCheck.for_worker(
+        engines="claudeloop", provider=None, which=_every_binary
+    ).check({"ANTHROPIC_API_KEY": "x"})
