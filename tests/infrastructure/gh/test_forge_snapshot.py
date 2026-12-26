@@ -86,6 +86,10 @@ class World:
     milestones: list[dict[str, Any]] = field(default_factory=list)
     releases: list[dict[str, Any]] = field(default_factory=list)
     tags: list[dict[str, Any]] = field(default_factory=list)
+    repository: dict[str, Any] = field(default_factory=dict)
+    commit_comments: list[dict[str, Any]] = field(default_factory=list)
+    check_runs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    statuses: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     @classmethod
     def seeded(cls, per_page: int = 100) -> World:
@@ -290,6 +294,60 @@ class World:
                 "tarball_url": f"{API}/tarball/refs/tags/v1.0.0",
             },
         ]
+        world.repository = {
+            "id": 42,
+            "node_id": "R_42",
+            "name": "widgets",
+            "full_name": REPO,
+            "private": False,
+            "owner": ada,
+            "description": "Widgets, made well.",
+            "default_branch": "develop",
+            "allow_squash_merge": True,
+            "topics": ["widgets"],
+            "temp_clone_token": None,
+            "updated_at": "2026-09-02T12:00:00Z",
+            "url": API,
+        }
+        world.commit_comments = [
+            {
+                "id": 4001,
+                "node_id": "CC_4001",
+                "user": bo,
+                "body": "Why this constant?",
+                "path": "src/app.py",
+                "line": 12,
+                "commit_id": "c" * 40,
+                "created_at": "2026-09-02T13:00:00Z",
+                "updated_at": "2026-09-02T13:00:00Z",
+                "url": f"{API}/comments/4001",
+            },
+        ]
+        head = "a" * 40
+        world.check_runs = {
+            head: [
+                {
+                    "id": 3001,
+                    "head_sha": head,
+                    "name": "gates",
+                    "status": "completed",
+                    "conclusion": "success",
+                    "url": f"{API}/check-runs/3001",
+                },
+            ]
+        }
+        world.statuses = {
+            head: [
+                {
+                    "id": 3501,
+                    "state": "success",
+                    "context": "ci/external",
+                    "creator": ada,
+                    "created_at": "2026-09-02T10:06:00Z",
+                    "url": f"{API}/statuses/{head}",
+                },
+            ]
+        }
         return world
 
     # -- the command lines a capture makes -------------------------------------------------
@@ -346,6 +404,19 @@ class World:
             reviews = self._pages(self.reviews.get(pull["number"], []))
             out[self.listing(self.path("review", number=pull["number"]))] = {
                 "out": json.dumps(reviews)
+            }
+        out[f"api {self.path('repository-metadata')}"] = {"out": json.dumps(self.repository)}
+        out[self.listing(self.path("commit-comment"))] = {
+            "out": json.dumps(self._pages(self.commit_comments))
+        }
+        heads = [pull.get("head") for pull in self.pulls]
+        shas = [h["sha"] for h in heads if isinstance(h, dict) and isinstance(h.get("sha"), str)]
+        for sha in dict.fromkeys(shas):
+            runs = self.check_runs.get(sha, [])
+            wrapped = [{"total_count": len(runs), "check_runs": page} for page in self._pages(runs)]
+            out[self.listing(self.path("check-run", sha=sha))] = {"out": json.dumps(wrapped)}
+            out[self.listing(self.path("commit-status", sha=sha))] = {
+                "out": json.dumps(self._pages(self.statuses.get(sha, [])))
             }
         return out
 
@@ -419,6 +490,10 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "milestone": world.milestones,
         "release": world.releases,
         "tag": world.tags,
+        "repository-metadata": [world.repository],
+        "commit-comment": world.commit_comments,
+        "check-run": world.check_runs["a" * 40],
+        "commit-status": world.statuses["a" * 40],
     }
     for name, items in expected.items():
         spec = ForgeClass.named(name)
@@ -453,13 +528,17 @@ def test_a_full_capture_writes_every_class_verbatim_and_chained(fake_gh, snap):
         "milestone": None,
         "release": None,
         "tag": None,
+        "repository-metadata": None,
+        "commit-comment": None,
+        "check-run": floor,
+        "commit-status": floor,
     }
     assert manifest["resume_since"] == floor
     assert manifest["clock_skew_seconds"] == 300
     assert json.loads((snap / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8")) == manifest
     assert not (snap / f"{ForgeSnapshot.MANIFEST_NAME}.partial").exists()
     # Read-only: every call a capture made is a GET listing, nothing else.
-    assert all(call.startswith("api repos/acme/widgets/") for call in fake_gh.calls())
+    assert all(call.startswith("api repos/acme/widgets") for call in fake_gh.calls())
     assert not any("--method" in call or " -f " in call for call in fake_gh.calls())
 
 
@@ -734,6 +813,10 @@ def test_a_capture_resumes_from_its_cursor_and_continues_every_chain(fake_gh, sn
         "milestone": (1, 0, 1),
         "release": (1, 0, 1),
         "tag": (1, 0, 1),
+        "repository-metadata": (1, 0, 1),
+        "commit-comment": (1, 0, 1),
+        "check-run": (1, 0, 1),
+        "commit-status": (1, 0, 1),
     }
     for name in NAMES:
         records = lines(snap / f"{name}.jsonl")
@@ -1397,3 +1480,187 @@ def test_the_store_and_the_verifier_share_one_definition_of_a_good_line(captured
     assert record is not None and fault == ""
     assert checker.check(good, "0" * 64) == (None, "does not link to the preceding record")
     assert checker.kind(b"nope", None) == "malformed"
+
+
+def test_repository_metadata_is_one_record_of_the_repository_object(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["repository-metadata"])
+
+    (record,) = lines(snap / "repository-metadata.jsonl")
+    assert (record["native_id"], record["native_class"]) == ("42", "repository")
+    assert record["payload"] == world.repository
+    assert fake_gh.calls() == [f"api repos/{REPO}"]
+
+
+def test_a_temporary_clone_token_is_redacted_and_the_redaction_shows(fake_gh, snap):
+    world = World.seeded()
+    world.repository["temp_clone_token"] = "AAAA1111"
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["repository-metadata"])
+
+    (record,) = lines(snap / "repository-metadata.jsonl")
+    assert record["payload"] == {**world.repository, "temp_clone_token": "[REDACTED]"}
+    assert "AAAA1111" not in (snap / "repository-metadata.jsonl").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        (
+            {"err": "HTTP 404: Not Found\n", "code": 1},
+            f"`gh api repos/{REPO}` failed: HTTP 404: Not Found",
+        ),
+        ({"out": json.dumps([1, 2])}, f"`api repos/{REPO}` did not answer with a JSON object"),
+    ],
+)
+def test_a_repository_that_cannot_be_read_is_could_not_look(fake_gh, snap, answer, problem):
+    answers = World.seeded().answers()
+    answers[f"api repos/{REPO}"] = answer
+    fake_gh.script(answers)
+
+    manifest = snapshot(snap).capture(classes=["repository-metadata"])
+
+    entry = manifest["classes"]["repository-metadata"]
+    assert (entry["status"], entry["problem"]) == ("could-not-look", problem)
+    assert not (snap / "repository-metadata.jsonl").exists()
+
+
+def test_commit_comments_are_walked_whole_and_written_only_when_changed(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+    snapshot(snap).capture(classes=["commit-comment"])
+
+    second = snapshot(snap).capture(classes=["commit-comment"])["classes"]["commit-comment"]
+    assert (second["observed"], second["appended"], second["unchanged"]) == (1, 0, 1)
+
+    world.commit_comments.append({**world.commit_comments[0], "id": 4002, "body": "And this?"})
+    fake_gh.script(world.answers())
+    third = snapshot(snap).capture(classes=["commit-comment"])["classes"]["commit-comment"]
+    assert (third["observed"], third["appended"], third["unchanged"]) == (2, 1, 1)
+    assert World.listing(world.path("commit-comment")) in fake_gh.calls()
+
+
+def test_a_declared_redaction_replaces_only_values_that_are_there():
+    payload = {"a": {"b": "x", "k": 1}, "c": None, "t": "tok"}
+
+    redacted = GithubForgeReader._redacted(payload, ("a.b", "c", "t", "d.e", "t.z"))
+
+    assert redacted == {"a": {"b": "[REDACTED]", "k": 1}, "c": None, "t": "[REDACTED]"}
+    assert payload == {"a": {"b": "x", "k": 1}, "c": None, "t": "tok"}
+
+
+HEAD = "a" * 40
+HEAD_CLASSES = ("check-run", "commit-status")
+
+
+def test_check_runs_and_statuses_are_read_for_each_change_request_head(fake_gh, snap):
+    world = World.seeded()
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=list(HEAD_CLASSES))
+
+    for name, expected in zip(HEAD_CLASSES, (world.check_runs, world.statuses), strict=True):
+        assert [r["payload"] for r in lines(snap / f"{name}.jsonl")] == expected[HEAD]
+        assert World.listing(world.path(name, sha=HEAD)) in fake_gh.calls()
+    assert "filter=all" in world.path("check-run", sha=HEAD)
+
+
+def test_two_change_requests_on_one_head_list_its_checks_once(fake_gh, snap):
+    world = World.seeded()
+    world.pulls.append({**world.pulls[0], "id": 2003, "number": 3})
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["check-run"])
+
+    listing = World.listing(world.path("check-run", sha=HEAD))
+    assert fake_gh.calls().count(listing) == 1
+
+
+def test_only_the_heads_of_change_requests_walked_since_the_moment_are_read(fake_gh, snap):
+    world = World.seeded()
+    newer = {"ref": "feat/x", "sha": "e" * 40}
+    world.pulls.append(
+        {
+            **world.pulls[0],
+            "id": 2003,
+            "number": 3,
+            "head": newer,
+            "updated_at": "2026-09-05T00:00:00Z",
+        }
+    )
+    fake_gh.script(world.answers())
+
+    snapshot(snap).capture(classes=["check-run"], since="2026-09-04T00:00:00Z")
+
+    assert World.listing(world.path("check-run", sha="e" * 40)) in fake_gh.calls()
+    assert World.listing(world.path("check-run", sha=HEAD)) not in fake_gh.calls()
+
+
+@pytest.mark.parametrize("name", HEAD_CLASSES)
+@pytest.mark.parametrize("head", [{"ref": "fix/crash"}, {"sha": "not-a-sha"}, None])
+def test_a_change_request_with_no_head_sha_is_could_not_look(fake_gh, snap, name, head):
+    world = World.seeded()
+    world.pulls[0] = {**world.pulls[0], "head": head}
+    fake_gh.script(world.answers())
+
+    entry = snapshot(snap).capture(classes=[name])["classes"][name]
+
+    assert entry["problem"] == (
+        f"change request {world.pulls[0]['id']} has no head commit sha to list its"
+        f" {name} records by"
+    )
+    assert not (snap / f"{name}.jsonl").exists()
+
+
+def test_check_runs_whose_change_requests_could_not_be_listed_say_so(fake_gh, snap):
+    world = World.seeded()
+    answers = world.answers()
+    answers[world.page(1)] = {"err": "HTTP 500\n", "code": 1}
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["check-run"])["classes"]["check-run"]
+
+    assert entry["problem"] == (
+        "the change requests whose head commits these belong to could not be listed:"
+        f" `gh api {world.page(1)[4:]}` failed: HTTP 500"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "ending"),
+    [
+        ({"err": "HTTP 403\n", "code": 1}, "failed: HTTP 403"),
+        (
+            {"out": json.dumps([{"total_count": 0}])},
+            "did not answer with pages holding `check_runs`",
+        ),
+        (
+            {"out": json.dumps([{"total_count": 1, "check_runs": [1]}])},
+            "listed something that is not a JSON object",
+        ),
+    ],
+)
+def test_a_check_run_listing_that_fails_or_is_malformed_is_could_not_look(
+    fake_gh, snap, answer, ending
+):
+    world = World.seeded()
+    answers = world.answers()
+    answers[World.listing(world.path("check-run", sha=HEAD))] = answer
+    fake_gh.script(answers)
+
+    entry = snapshot(snap).capture(classes=["check-run"])["classes"]["check-run"]
+
+    assert entry["status"] == "could-not-look"
+    assert entry["problem"].endswith(ending)
+    assert not (snap / "check-run.jsonl").exists()
+
+
+def test_one_walk_of_the_change_requests_serves_every_class_that_needs_them(fake_gh, snap):
+    fake_gh.script(World.seeded().answers())
+
+    snapshot(snap).capture(classes=["change-request", "review", *HEAD_CLASSES])
+
+    assert sum(call.startswith(f"api repos/{REPO}/pulls?") for call in fake_gh.calls()) == 1
