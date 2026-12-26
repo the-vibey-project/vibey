@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +15,11 @@ from vibey.infrastructure.gh.services.interfaces.billing_ledger_reader_interface
 
 
 class BillingLedgerReader(BillingLedgerReaderInterface):
-    """Reads a core ledger export without treating absent data as zero spend."""
+    """Reads a core ledger export without treating absent data as zero spend.
+
+    Beside the paid lane's dollars it measures the local lane in generation-seconds, the
+    server's own compute. No exchange rate joins the two.
+    """
 
     def read(self, path: Path) -> BillingLedgerSnapshot:
         try:
@@ -45,6 +50,7 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
                 problems.append("billing ledger contains no event records")
             return BillingLedgerSnapshot(usage=BillingUsage(), problems=tuple(problems))
         usage = self._usage(events)
+        problems.extend(self._untimed_local_turns(events))
         return BillingLedgerSnapshot(usage=usage, problems=tuple(problems))
 
     @classmethod
@@ -59,6 +65,8 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
         tools = 0
         files = 0
         artifacts = 0
+        generation_ms = 0.0
+        timed_turns = 0
         moments: list[datetime] = []
         for event in events:
             kind = str(event.get("kind", ""))
@@ -68,6 +76,10 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
                 spend_events += 1
                 turn_completed_events += 1
                 dollars += cls._number(body.get("cost_usd"))
+                timed = cls._generation_ms(body.get("server_timings"))
+                if timed is not None:
+                    generation_ms += timed
+                    timed_turns += 1
             elif kind == "BudgetSpent":
                 spend_events += 1
                 dollars += cls._number(body.get("dollars"))
@@ -102,7 +114,51 @@ class BillingLedgerReader(BillingLedgerReaderInterface):
             tool_invocations=tools,
             file_edits=files,
             artifacts_produced=artifacts,
+            generation_seconds=generation_ms / 1000 if timed_turns else None,
         )
+
+    @classmethod
+    def _untimed_local_turns(cls, events: list[Mapping[str, object]]) -> list[str]:
+        """Say how many local turns carried no server timings, rather than guessing them.
+
+        A local turn is a `TurnCompleted` carrying `model_ms` or `server_timings`: only a
+        local runner writes those fields.
+        """
+        local: list[Mapping[str, object]] = []
+        for event in events:
+            payload = event.get("payload")
+            if (
+                str(event.get("kind", "")) == "TurnCompleted"
+                and isinstance(payload, Mapping)
+                and ("model_ms" in payload or "server_timings" in payload)
+            ):
+                local.append(payload)
+        timed = sum(cls._generation_ms(body.get("server_timings")) is not None for body in local)
+        if len(local) == timed:
+            return []
+        return [
+            f"billing ledger: {len(local) - timed} of {len(local)} local turn(s) carry no server"
+            " timings (Ollama's OpenAI-compatible endpoint reports none), so generation_seconds"
+            f" covers {timed}"
+        ]
+
+    @staticmethod
+    def _generation_ms(value: object) -> float | None:
+        """The server's own compute for one turn, `prompt_ms + predicted_ms`, or `None`."""
+        if not isinstance(value, Mapping):
+            return None
+        total = 0.0
+        for key in ("prompt_ms", "predicted_ms"):
+            part = value.get(key)
+            if (
+                isinstance(part, bool)
+                or not isinstance(part, int | float)
+                or not math.isfinite(part)
+                or part < 0
+            ):
+                return None
+            total += part
+        return total
 
     @staticmethod
     def _number(value: object) -> float:
