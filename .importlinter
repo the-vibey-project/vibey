@@ -36,6 +36,9 @@ forbidden_modules =
     vibey.bootstrap
     asyncpg
     psycopg
+    sqlalchemy
+    sqlmodel
+    alembic
     httpx
     aio_pika
     aiormq
@@ -46,6 +49,22 @@ forbidden_modules =
     textual
     azure
     opentelemetry
+
+# Persistence is an infrastructure concern (ADR-0016, sub-doctrine 9.b). The application
+# talks to ports and the TUI to the application; neither imports the ORM or a driver.
+[importlinter:contract:persistence-free]
+name = application and tui import no ORM and no database driver
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    vibey.application
+    vibey.tui
+forbidden_modules =
+    asyncpg
+    psycopg
+    sqlalchemy
+    sqlmodel
+    alembic
 
 # `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.
 # Recorded debt, each entry a lazy lookup of a context's package-root facade that the
