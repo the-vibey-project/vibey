@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from vibey.application.engine.contracts.job_record import JobRecord
+from vibey.application.engine.contracts.weighted_candidates import WeightedCandidates
 from vibey.application.engine.models.capacity_deferred import CapacityDeferred
 from vibey.application.engine.models.selection_inputs import SelectionInputs
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
@@ -29,6 +30,12 @@ from vibey.application.engine.services.interfaces.engine_failover_prober_interfa
 from vibey.application.engine.services.interfaces.job_repository_interface import (
     JobRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.loop_selector_interface import (
+    LoopSelectorInterface,
+)
+from vibey.application.engine.services.interfaces.phase_ledger_interface import (
+    PhaseLedgerInterface,
+)
 from vibey.application.engine.services.interfaces.selecting_engine_provider_interface import (
     SelectingEngineProviderInterface,
 )
@@ -37,7 +44,10 @@ from vibey.application.engine.services.interfaces.telemetry_metrics_interface im
 )
 from vibey.domain.engine.models.dispatch_mode import DispatchMode
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
+from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.no_eligible_engine import NoEligibleEngine
+from vibey.domain.engine.models.paid_fallback_declaration import PaidFallbackDeclaration
 from vibey.domain.engine.models.slot_held import SlotHeld
 from vibey.domain.engine.services.engine_dispatch_policy import EngineDispatchPolicy
 
@@ -58,6 +68,8 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         backoff: timedelta = timedelta(minutes=5),
         local_engines: tuple[EngineId, ...] = (),
         metrics: TelemetryMetricsInterface | None = None,
+        decisions: PhaseLedgerInterface | None = None,
+        loop_selector: LoopSelectorInterface | None = None,
         auth_refresh_after: timedelta = EngineSelector.AUTH_TTL / 2,
         auth_recheck_every: timedelta = timedelta(minutes=15),
         dispatch: EngineDispatchServiceInterface | None = None,
@@ -91,6 +103,15 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
         self._auth_refresh_after = auth_refresh_after
         self._auth_recheck_every = auth_recheck_every
         self._auth_checked_at: dict[tuple[UUID, EngineId], datetime] = {}
+        if (decisions is None) != (loop_selector is None):
+            raise ValueError("decisions and loop_selector are given together or not at all")
+        # Sub-doctrine 8.a: a paid choice that passed over a sovereign engine is declared,
+        # with the reasons (ADR-0046 §2). None is today's selection, writing nothing.
+        self._declaration: tuple[PhaseLedgerInterface, LoopSelectorInterface] | None = (
+            (decisions, loop_selector)
+            if decisions is not None and loop_selector is not None
+            else None
+        )
 
     @property
     def pool(self) -> frozenset[EngineId]:
@@ -125,7 +146,7 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             )
         await self._refresh_ageing_logins(job.project_id)
         try:
-            engine_id = await self._select(job, inputs)
+            engine_id, weighted = await self._select(job, inputs)
         except NoEligibleEngine as exc:
             raise CapacityDeferred(self._clock.now() + self._backoff, str(exc)) from exc
         adapter = self._adapters.get(engine_id)
@@ -142,10 +163,54 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
             with suppress(Exception):
                 self._metrics.record_engine_selection(job.project_id, engine_id)
         await self._jobs.assign_engine(job.id, owner=self._owner, engine_id=engine_id)
+        await self._declare_paid_fallback(job, inputs, adapter, weighted)
         return adapter
 
-    async def _select(self, job: JobRecord, inputs: SelectionInputs) -> EngineId:
-        """The engine this job runs on.
+    async def _declare_paid_fallback(
+        self,
+        job: JobRecord,
+        inputs: SelectionInputs,
+        adapter: EngineAdapterInterface,
+        weighted: WeightedCandidates | None,
+    ) -> None:
+        """One `PaidFallbackDeclared` event when a paid engine was chosen and the pool held a
+        sovereign engine it passed over (vibey#591). `weighted` is what the choice was made
+        from; None (a hybrid or failover-confined choice) reads the whole pool again.
+
+        A failing append propagates: the engine is assigned already, so a replay selects
+        and declares again, and the append-only ledger keeps both.
+        """
+        if self._declaration is None or adapter.descriptor.tier is not EngineTier.PAID:
+            return
+        decisions, loop_selector = self._declaration
+        if weighted is None:
+            weighted = await self._selector.weighted_candidates(
+                job.project_id,
+                inputs.requirement,
+                allow_list=self._pool,
+                affinity_engine=inputs.affinity,
+            )
+        passed_over = loop_selector.sovereign_exclusions(weighted)
+        if not passed_over:
+            return
+        declaration = PaidFallbackDeclaration(
+            engine_id=adapter.descriptor.engine_id.value,
+            invocation="subprocess",
+            sovereign=passed_over,
+        )
+        await decisions.append_event(
+            job.project_id,
+            job.cycle,
+            job.id,
+            EventKind.PAID_FALLBACK_DECLARED,
+            declaration.to_payload(),
+        )
+
+    async def _select(
+        self, job: JobRecord, inputs: SelectionInputs
+    ) -> tuple[EngineId, WeightedCandidates | None]:
+        """The engine this job runs on, and the whole pool's candidates it came from when
+        one read weighed them all.
 
         The pool, never None: the selector reads every health row the project has, and a
         row outlives the switch that created it. Offered an engine this worker has no
@@ -177,18 +242,28 @@ class SelectingEngineProvider(SelectingEngineProviderInterface):
 
     async def _choose(
         self, job: JobRecord, inputs: SelectionInputs, allow_list: frozenset[EngineId]
-    ) -> EngineId:
+    ) -> tuple[EngineId, WeightedCandidates | None]:
         if self._dispatch is not None:
             policy = await self._dispatch.policy(job.project_id)
             if policy.mode is DispatchMode.HYBRID:
-                return await self._select_hybrid(job, inputs, self._dispatch, policy, allow_list)
-        engine_id, _selection = await self._selector.select_engine(
+                chosen = await self._select_hybrid(job, inputs, self._dispatch, policy, allow_list)
+                return chosen, None
+        if self._declaration is None or allow_list != self._pool:
+            engine_id, _selection = await self._selector.select_engine(
+                job.project_id,
+                inputs.requirement,
+                allow_list=allow_list,
+                affinity_engine=inputs.affinity,
+            )
+            return engine_id, None
+        weighted = await self._selector.weighted_candidates(
             job.project_id,
             inputs.requirement,
             allow_list=allow_list,
             affinity_engine=inputs.affinity,
         )
-        return engine_id
+        engine_id, _selection = await self._selector.select_from(weighted)
+        return engine_id, weighted
 
     async def _select_hybrid(
         self,

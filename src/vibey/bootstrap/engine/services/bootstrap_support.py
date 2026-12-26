@@ -122,6 +122,7 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
+from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
 from vibey.application.engine.services.media_generate_handler import MediaGenerateHandler
 from vibey.application.engine.services.media_handler import MediaHandler
@@ -868,6 +869,8 @@ limit, not a policy limit -- about 1.4 million years."""
             allow_list=allow_list,
             local_engines=local.enabled_engines,
             metrics=metrics,
+            decisions=PostgresReviewLedger(resources.ledger, phase=Phase.BUILD),
+            loop_selector=LoopSelector(descriptors=ClaudeloopLocalDescriptors.by_engine_id()),
             dispatch=BootstrapSupport._engine_dispatch(
                 resources, project, local.enabled_engines, adapters, allow_list
             ),
