@@ -103,7 +103,7 @@ class _Connection:
     def __init__(self) -> None:
         self.calls = 0
 
-    async def execute(self, statement: object) -> _Result:
+    async def execute(self, statement: object, parameters: object = None) -> _Result:
         self.calls += 1
         if self.calls > 3:
             original = Exception("no")

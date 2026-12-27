@@ -14,7 +14,7 @@ import json
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,7 @@ _DECODERS: Mapping[str, Callable[[str], object]] = {
     "$datetime": datetime.fromisoformat,
     "$decimal": Decimal,
     "$bytes": bytes.fromhex,
+    "$timedelta": lambda seconds: timedelta(seconds=float(seconds)),
 }
 
 
@@ -74,6 +75,16 @@ class SqlTranscript:
         return " ".join(str(compiled).split()), dict(compiled.params)
 
     @classmethod
+    def issued(cls, statement: Any, parameters: object = None) -> tuple[str, dict[str, object]]:
+        """`statement`, with any execution-time parameters, spelt as a transcript holds
+        them: a round trip through the file's encoding, so a tuple and a list compare
+        equal, and so do an enum and its value."""
+        sql, params = cls.statement(statement)
+        if parameters is not None:
+            params["$parameters"] = parameters
+        return sql, json.loads(json.dumps(params, default=cls._encode), object_hook=cls._decode)
+
+    @classmethod
     def load(cls, path: Path) -> "SqlTranscript":
         data = json.loads(path.read_text(encoding="utf-8"), object_hook=cls._decode)
         return cls(data["schema_digest"], [SqlExchange(**each) for each in data["exchanges"]])
@@ -95,6 +106,8 @@ class SqlTranscript:
             return {"$decimal": str(value)}
         if isinstance(value, bytes):
             return {"$bytes": value.hex()}
+        if isinstance(value, timedelta):
+            return {"$timedelta": str(value.total_seconds())}
         raise TypeError(f"a transcript cannot hold {type(value).__name__}: {value!r}")
 
     @staticmethod
@@ -112,10 +125,10 @@ class RecordingConnection:
         self._connection = connection
         self._transcript = transcript
 
-    async def execute(self, statement: Any) -> MemoryResult:
-        sql, params = SqlTranscript.statement(statement)
+    async def execute(self, statement: Any, parameters: Any = None) -> MemoryResult:
+        sql, params = SqlTranscript.issued(statement, parameters)
         try:
-            result = await self._connection.execute(statement)
+            result = await self._connection.execute(statement, parameters)
         except DBAPIError as error:
             code = str(getattr(error.orig, "sqlstate", ""))
             self._transcript.exchanges.append(SqlExchange(sql, params, sqlstate=code))
@@ -125,11 +138,11 @@ class RecordingConnection:
         self._transcript.exchanges.append(SqlExchange(sql, params, keys, rows, result.rowcount))
         return MemoryResult(keys, [tuple(row) for row in rows], result.rowcount)
 
-    async def scalar(self, statement: Any) -> Any:
-        return (await self.execute(statement)).scalar()
+    async def scalar(self, statement: Any, parameters: Any = None) -> Any:
+        return (await self.execute(statement, parameters)).scalar()
 
-    async def scalars(self, statement: Any) -> Any:
-        return (await self.execute(statement)).scalars()
+    async def scalars(self, statement: Any, parameters: Any = None) -> Any:
+        return (await self.execute(statement, parameters)).scalars()
 
 
 class RecordingOrm:
@@ -171,14 +184,14 @@ class ReplayConnection:
     def __init__(self, orm: "ReplayOrm") -> None:
         self._orm = orm
 
-    async def execute(self, statement: Any) -> MemoryResult:
-        return self._orm.answer(statement)
+    async def execute(self, statement: Any, parameters: Any = None) -> MemoryResult:
+        return self._orm.answer(statement, parameters)
 
-    async def scalar(self, statement: Any) -> Any:
-        return self._orm.answer(statement).scalar()
+    async def scalar(self, statement: Any, parameters: Any = None) -> Any:
+        return self._orm.answer(statement, parameters).scalar()
 
-    async def scalars(self, statement: Any) -> Any:
-        return self._orm.answer(statement).scalars()
+    async def scalars(self, statement: Any, parameters: Any = None) -> Any:
+        return self._orm.answer(statement, parameters).scalars()
 
 
 class ReplayOrm:
@@ -214,8 +227,8 @@ class ReplayOrm:
     async def dispose(self) -> None:
         self._position = len(self._exchanges)
 
-    def answer(self, statement: Any) -> MemoryResult:
-        sql, params = SqlTranscript.statement(statement)
+    def answer(self, statement: Any, parameters: object = None) -> MemoryResult:
+        sql, params = SqlTranscript.issued(statement, parameters)
         if not self.unplayed:
             raise AssertionError(f"the transcript has ended, but this was issued: {sql}")
         expected = self.unplayed[0]
