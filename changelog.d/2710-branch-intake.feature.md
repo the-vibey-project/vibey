@@ -1,0 +1,1 @@
+- Branch intake now reaches the forge through `vibey-gh forge` (#2710), falling back to `gh` only when the installed tooling predates those verbs. It checks out the default branch and installs the tooling first. A test counts the `gh` calls left in each workflow template, so a new one fails.
