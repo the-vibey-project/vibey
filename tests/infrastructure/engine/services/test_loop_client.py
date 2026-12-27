@@ -21,6 +21,8 @@ from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
@@ -368,3 +370,22 @@ async def test_an_acceptance_is_reported_before_the_result() -> None:
 
     assert await call == result(request)
     assert seen == [accepted(request)]
+
+
+async def test_a_control_is_published_to_its_loop_with_no_reply() -> None:
+    side = await Loopside().open()
+    exchange = NAMES.control_exchange()
+    await side.amqp.declare_exchange(exchange, "topic")
+    await side.amqp.declare_queue("controls")
+    await side.amqp.bind("controls", exchange, NAMES.control_keys(Loop.SOVEREIGNLOOP)[0])
+    control = RunControl(uuid4(), RunControlCommand.STOP, None, None)
+
+    await side.client.publish_control(Loop.SOVEREIGNLOOP, control)
+    fake = InMemoryLoopClient(clock=Clock())
+    await fake.publish_control(Loop.SOVEREIGNLOOP, control)
+
+    delivery = await side.amqp.get("controls")
+    assert delivery is not None
+    assert CODEC.from_bytes(delivery.body) == control
+    assert delivery.properties.reply_to is None
+    assert fake.controls == [(Loop.SOVEREIGNLOOP, control)]

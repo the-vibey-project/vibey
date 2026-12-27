@@ -14,6 +14,7 @@ from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
 from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -41,6 +42,7 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
         self.started = False
         self.requests: list[RouteRequest] = []
         self.submitted: list[RunRequest] = []
+        self.controls: list[tuple[Loop, RunControl]] = []
 
     async def start(self) -> None:
         self.started = True
@@ -76,3 +78,6 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
     async def submit(self, request: RunRequest) -> str:
         self.submitted.append(request)
         return str(request.run_id)
+
+    async def publish_control(self, loop_id: Loop, control: RunControl) -> None:
+        self.controls.append((loop_id, control))
