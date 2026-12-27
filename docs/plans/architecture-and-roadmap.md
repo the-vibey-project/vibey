@@ -866,6 +866,7 @@ Added since, grouped by what they record:
 | Stages and publishing | `StageSettled`, `PublishCompleted`, `PublishSkipped`, `DeliveryEstimateRecorded` |
 | Queue | `JobPriorityBumped`, `JobPriorityUnbumped`, `JobPriorityRefused`, `QueueReaped`, `JobFailed` |
 | Budget and ULTRA | `BudgetCapChanged`, `UltraStarted`, `UltraStopped`, `UltraPassCompleted`, `UltraNoCapChanged` |
+| ETERNITY | `EternityBackedOff` |
 | Gates | `GateAnswered`, `GateWithdrawn`, `GateNotified`, `GateNoticeUndeliverable` |
 | Hub devices | `HubDevicePaired`, `HubDeviceRevoked` |
 | Engines | `EngineFailedOver`, `EngineProbed`, `EngineHandedBack`, `EngineSlotWaitStarted`, `EngineOverflowSelected`, `EngineDispatchMeasured` |

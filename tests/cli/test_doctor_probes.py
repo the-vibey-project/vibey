@@ -419,3 +419,28 @@ def test_the_section_is_in_doctor_and_in_the_editor_probes() -> None:
         p.name for p in DoctorProbes.local_doctor().for_doctor(**common)
     ]  # type: ignore[arg-type]
     assert DoctorProbes.RUN_INPUTS in [p.name for p in DoctorProbes.local_doctor().for_editor()]
+
+
+def test_the_eternity_section_is_in_doctor_only_when_given() -> None:
+    """#1178: after host health, and only while ETERNITY is on."""
+    from vibey.cli.engine.services.doctor_probes import DoctorProbes
+
+    async def section() -> bool:
+        return True
+
+    def lines() -> tuple[list[str], bool]:
+        return [], True
+
+    common = {
+        "database_security": section,
+        "passwordless_reach": section,
+        "hub_exposure": lambda: True,
+        "sabbath": lines,
+        "gate_notices": lambda: section(),
+        "supervisor": lines,
+        "host_health": lines,
+        "ollama_enabled": lambda: False,
+    }
+    probes = DoctorProbes.local_doctor().for_doctor(**common, eternity=lines)  # type: ignore[arg-type]
+    names = [p.name for p in probes]
+    assert names[names.index("host-health") + 1] == "eternity"

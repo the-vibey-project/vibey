@@ -77,6 +77,7 @@ from vibey.cli.engine.services.driver import Driver
 from vibey.cli.engine.services.engines import Engines
 from vibey.cli.engine.services.error_explainer import ErrorExplainer
 from vibey.cli.engine.services.errors import Errors
+from vibey.cli.engine.services.eternity_command import EternityCommand
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
@@ -777,6 +778,19 @@ class Main(MainInterface):
         """The Sabbath window on this host (sub-doctrine 8.i): zone, location source, and when
         the current or next rest ends. Reads only; never held."""
         for line in Sabbath.sabbath().status():
+            typer.echo(line)
+
+    @staticmethod
+    @app.command("eternity")
+    def eternity_status() -> None:
+        """ETERNITY on this host: one lane at a time, a duty cycle, and what the host reads
+        now (#1178). Reads only; never held."""
+        try:
+            lines = EternityCommand().status()
+        except ValueError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise typer.Exit(Errors.EXIT_USAGE) from exc
+        for line in lines:
             typer.echo(line)
 
     @staticmethod
@@ -2605,6 +2619,7 @@ kept under this name for the same reason as `_database_security_section`."""
                     ).doctor_lines,
                     isolation=IsolationDoctor.isolation_doctor().doctor_lines,
                     run_inputs=RunInputsDoctor.run_inputs_doctor().doctor_lines,
+                    eternity=EternityCommand().doctor_section(),
                 )
             )
             found: list[DoctorResult] = []
@@ -2907,6 +2922,17 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             ),
         ] = False,
         ignore_sabbath: Main.IgnoreSabbath = False,
+        eternity_mode: Annotated[
+            bool,
+            typer.Option(
+                "--eternity",
+                help=(
+                    "Run for ever without wearing this host out: one lane at a time, rest "
+                    "after each job (an 80% duty cycle by default), and back off when the "
+                    "host is strained. Limits come from `[eternity]` in ./vibey.toml."
+                ),
+            ),
+        ] = False,
         auto_answer: Annotated[
             bool,
             typer.Option(
@@ -3220,6 +3246,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 if ignore_sabbath:
                     Main._sabbath().decline_if_resting("worker", ignore=True)
                 sabbath = Main._sabbath().gate(ignore=ignore_sabbath)
+                # #1178: one gate for every loop, so the host has one lane and one rest.
+                try:
+                    eternity = EternityCommand().gate(force=eternity_mode)
+                except ValueError as exc:
+                    typer.echo(f"error: {exc}", err=True)
+                    raise typer.Exit(Errors.EXIT_USAGE) from exc
+                if eternity is not None:
+                    typer.echo("eternity: one lane at a time; see `vibey eternity`", err=True)
                 try:
                     web_settings = WebSearchSettings.from_environment(os.environ)
                 except ConfigError as exc:
@@ -3457,7 +3491,9 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     )
 
                     count = (
-                        slots
+                        1
+                        if eternity is not None
+                        else slots
                         if slots is not None
                         else max(
                             1,
@@ -3491,6 +3527,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             azure_client=cloud_client,
                             deploy=deploy,
                             sabbath=sabbath,
+                            eternity=eternity,
                         )
                         for i in range(count)
                     ]
@@ -3498,7 +3535,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 runs: list[Callable[[], Awaitable[bool]]]
                 wake: UUID | None
                 if all_projects:
-                    count = max(1, min(parallelism, CliComposition.current().cpu_count() or 1))
+                    count = (
+                        1
+                        if eternity is not None
+                        else max(1, min(parallelism, CliComposition.current().cpu_count() or 1))
+                    )
 
                     async def serve(project_id: UUID) -> list[WorkerLoop] | None:
                         served = await resources.projects.get(project_id)
