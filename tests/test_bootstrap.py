@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from uuid import uuid4
 
 import asyncpg
@@ -33,9 +34,6 @@ from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.engine_failover_wiring import EngineFailoverWiring
 from vibey.application.engine.services.interfaces.cache_port_interface import CachePortInterface
-from vibey.application.engine.services.interfaces.engine_adapter_interface import (
-    EngineAdapterInterface,
-)
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
 from vibey.application.engine.services.measurement_fan_out import MeasurementFanOut
 from vibey.bootstrap.engine.models.persistence import Persistence
@@ -84,7 +82,6 @@ from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
 from vibey.infrastructure.engine.services.config_loader import ConfigLoader
-from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
@@ -99,9 +96,6 @@ from vibey.infrastructure.engine.services.measuring_harness_instance import (
 )
 from vibey.infrastructure.engine.services.scripted_design_provider import ScriptedDesignProvider
 from vibey.infrastructure.engine.services.scripted_visual_provider import ScriptedVisualProvider
-from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
-    ScriptedWorkPlanProducer,
-)
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
 
@@ -1443,27 +1437,14 @@ async def _engine_environments(
     config_file = tmp_path / "vibey.toml"
     config_file.write_text(toml)
     monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "true")
-    built: dict[EngineId, LoopProcessAdapter] = {}
-    real = EngineEnvironmentPolicy.applied_to
-
-    def recording(
-        policy: EngineEnvironmentPolicy, adapter: LoopProcessAdapter
-    ) -> EngineAdapterInterface:
-        built[adapter.descriptor.engine_id] = adapter
-        return real(policy, adapter)
-
-    monkeypatch.setattr(EngineEnvironmentPolicy, "applied_to", recording)
     config = ConfigLoader.load_config_from_path(config_file, os.environ)
     async with InMemoryApp(config=config).open_app() as resources:
         project = await resources.projects.create("routed", tmp_path, max_cycles=3, config={})
-        BootstrapSupport.build_full_worker(
-            resources=resources,
-            project=project,
-            design_provider=ScriptedDesignProvider(),
-            visual_provider=ScriptedVisualProvider(),
-            decomposer=ScriptedWorkPlanProducer(),
-            owner="routing",
-        )
+        _, adapters, _ = BootstrapSupport._worker_engine_adapters(resources, project, None)
+    built = {
+        engine: cast(LoopProcessAdapter, adapters[engine])
+        for engine in (EngineId.CLAUDELOOP, EngineId.QWENLOOP)
+    }
     return {
         engine: built[engine]
         .environment.environment(
@@ -1472,7 +1453,7 @@ async def _engine_environments(
             python_env=built[engine].python_env,
         )
         .build()
-        for engine in (EngineId.CLAUDELOOP, EngineId.QWENLOOP)
+        for engine in built
     }
 
 

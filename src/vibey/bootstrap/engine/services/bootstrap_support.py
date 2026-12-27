@@ -837,32 +837,14 @@ limit, not a policy limit -- about 1.4 million years."""
         raw = config.get("telemetry")
         return not isinstance(raw, Mapping) or raw.get("enabled", True) is True
 
-    @staticmethod
-    def build_full_worker(
-        *,
+    @classmethod
+    def _worker_engine_adapters(
+        cls,
         resources: AppResources,
         project: ProjectRecord,
-        design_provider: DesignProviderInterface,
-        visual_provider: VisualInventoryProducerInterface,
-        decomposer: WorkPlanProducerInterface,
-        owner: str,
-        engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None = None,
-        allow_list: frozenset[EngineId] | None = None,
-        azure_client: CloudClientPortInterface | None = None,
-        sabbath: SabbathGateInterface | None = None,
-        deploy: DeployConfig | None = None,
-    ) -> WorkerLoop:
-        """The full-phase dispatcher: every job kind vibey enqueues, routed.
-
-        `engine_adapters` overrides resources.engine_adapters -- the faked
-        harness injects ScriptedEngines here instead of patching. Engine-driven
-        BUILD jobs select their engine per job via the rotation stack
-        (SelectingEngineProvider -> EngineSelector SWRR), honoring the
-        `allow_list`; selection requires populated engine_health records
-        (`vibey doctor --conformance --record` + the worker's startup preflight
-        sweep). `azure_client` defaults to the in-memory adapter -- real `az`
-        wiring is an explicit later decision, never an accidental default.
-        """
+        engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None,
+    ) -> tuple[LocalEngineSettings, dict[EngineId, EngineAdapterInterface], ContainerIsolation]:
+        """The engines a full worker runs, each as its sessions will be started."""
         adapters = dict(
             engine_adapters if engine_adapters is not None else resources.engine_adapters
         )
@@ -895,6 +877,37 @@ limit, not a policy limit -- about 1.4 million years."""
             engine_id: container_isolation.applied_to(adapter)
             for engine_id, adapter in adapters.items()
         }
+        return local, adapters, container_isolation
+
+    @staticmethod
+    def build_full_worker(
+        *,
+        resources: AppResources,
+        project: ProjectRecord,
+        design_provider: DesignProviderInterface,
+        visual_provider: VisualInventoryProducerInterface,
+        decomposer: WorkPlanProducerInterface,
+        owner: str,
+        engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None = None,
+        allow_list: frozenset[EngineId] | None = None,
+        azure_client: CloudClientPortInterface | None = None,
+        sabbath: SabbathGateInterface | None = None,
+        deploy: DeployConfig | None = None,
+    ) -> WorkerLoop:
+        """The full-phase dispatcher: every job kind vibey enqueues, routed.
+
+        `engine_adapters` overrides resources.engine_adapters -- the faked
+        harness injects ScriptedEngines here instead of patching. Engine-driven
+        BUILD jobs select their engine per job via the rotation stack
+        (SelectingEngineProvider -> EngineSelector SWRR), honoring the
+        `allow_list`; selection requires populated engine_health records
+        (`vibey doctor --conformance --record` + the worker's startup preflight
+        sweep). `azure_client` defaults to the in-memory adapter -- real `az`
+        wiring is an explicit later decision, never an accidental default.
+        """
+        local, adapters, container_isolation = BootstrapSupport._worker_engine_adapters(
+            resources, project, engine_adapters
+        )
         azure = azure_client if azure_client is not None else InMemoryAzureClientAdapter()
         deploy_config = deploy if deploy is not None else DeployConfig.from_mapping(project.config)
         clock = resources.clock
