@@ -10,7 +10,7 @@ import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, cast
 from uuid import UUID
@@ -41,11 +41,17 @@ from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interfa
     GateAutoAnswerSweepInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
+from vibey.application.engine.services.interfaces.loop_capabilities_service_interface import (
+    LoopCapabilitiesServiceInterface,
+)
 from vibey.application.engine.services.interfaces.project_reader_interface import (
     ProjectReaderInterface,
 )
 from vibey.application.engine.services.interfaces.project_store_interface import (
     ProjectStoreInterface,
+)
+from vibey.application.engine.services.interfaces.session_registry_sweep_interface import (
+    SessionRegistrySweepInterface,
 )
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
@@ -2758,7 +2764,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
     @staticmethod
     async def _sweep_loop_snapshots(
-        logger: LoggerInterface, projects: ProjectReaderInterface
+        logger: LoggerInterface,
+        projects: ProjectReaderInterface,
+        *,
+        compose: Callable[..., LoopCapabilitiesServiceInterface] | None = None,
+        deadline_of: Callable[..., timedelta] | None = None,
     ) -> None:
         """Removes the run snapshots a crashed worker left, once, before this worker claims a job
         (SP-LOOPS Phase 4, R10): those older than the person's `[loops] snapshot_max_age_days` or
@@ -2782,10 +2792,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         try:
             # Inside the guard: a deadline arithmetic cannot carry is a refused sweep, never a
             # worker that cannot start.
-            deadline = BootstrapSupport.longest_engine_run_deadline(
-                record.config for record in known
-            )
-            report = BootstrapSupport.loop_capabilities_service(deadline).sweep()
+            longest = deadline_of or BootstrapSupport.longest_engine_run_deadline
+            deadline = longest(record.config for record in known)
+            service = compose or BootstrapSupport.loop_capabilities_service
+            report = service(deadline).sweep()
         except (ArithmeticError, ConfigError, OSError, ValueError) as exc:
             logger.warning("loop_snapshot_sweep_refused", error=str(exc))
             return
@@ -2794,7 +2804,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             logger.warning("loop_snapshot_left", path=str(path), reason=reason)
 
     @staticmethod
-    def _sweep_session_registry(logger: LoggerInterface) -> None:
+    def _sweep_session_registry(
+        logger: LoggerInterface,
+        *,
+        compose: Callable[..., SessionRegistrySweepInterface] | None = None,
+    ) -> None:
         """Removes the session principals a crashed or killed worker never revoked, once, before
         this worker claims a job (SP-LOOPS Phase 6, Task 7; R4): the registry entries in the hub's
         state folder whose expiry -- the run deadline and an hour after the mint -- has passed. The
@@ -2807,7 +2821,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
         try:
-            report = BootstrapSupport.session_registry_sweep().sweep()
+            report = (compose or BootstrapSupport.session_registry_sweep)().sweep()
         except (ConfigError, OSError, ValueError) as exc:
             logger.warning("session_registry_sweep_refused", error=str(exc))
             return
@@ -3024,7 +3038,6 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         ] = None,
     ) -> None:
         """Long-running worker: LISTEN vibey_job_ready, dispatch across all phases."""
-        from datetime import timedelta
 
         from vibey.application.engine.services.multi_project_worker import MultiProjectWorker
         from vibey.application.engine.services.worker_loop import WorkerLoop

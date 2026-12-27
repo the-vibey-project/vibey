@@ -94,11 +94,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_llm.py": {
-    "setattr": 7,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_local_install_cli.py": {
     "setattr": 1,
     "patch": 0,
@@ -175,12 +170,7 @@
     "mock": 0
   },
   "tests/cli/test_worker_session_sweep.py": {
-    "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/cli/test_worker_snapshot_sweep.py": {
-    "setattr": 5,
+    "setattr": 1,
     "patch": 0,
     "mock": 0
   },
@@ -281,11 +271,6 @@
   },
   "tests/infrastructure/container/test_isolation.py": {
     "setattr": 3,
-    "patch": 0,
-    "mock": 0
-  },
-  "tests/infrastructure/db/test_reachability.py": {
-    "setattr": 5,
     "patch": 0,
     "mock": 0
   },

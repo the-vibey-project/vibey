@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, Self, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Iterator
     from contextlib import AbstractAsyncContextManager, AbstractContextManager
 
     from vibey.application.engine.contracts.conformance_report import ConformanceReport
@@ -154,6 +154,11 @@ class CliCompositionInterface(Protocol):
     @property
     def cpu_count(self) -> Callable[[], int | None]:
         """How many processors `vibey worker` sizes its drive loops by."""
+        ...
+
+    @property
+    def wire_follow(self) -> Callable[..., Iterator[Any]] | None:
+        """What `vibey llm tail` follows the logs with. `None` for the CLI's own."""
         ...
 
     @property
