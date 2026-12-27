@@ -99,11 +99,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_json_engines_cost_ledger.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_llm.py": {
     "setattr": 7,
     "patch": 0,
@@ -124,20 +119,10 @@
     "patch": 0,
     "mock": 1
   },
-  "tests/cli/test_main.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_main_integration.py": {
     "setattr": 1,
     "patch": 0,
     "mock": 0
-  },
-  "tests/cli/test_operational_commands.py": {
-    "setattr": 7,
-    "patch": 43,
-    "mock": 43
   },
   "tests/cli/test_retry.py": {
     "setattr": 1,
@@ -261,8 +246,8 @@
   },
   "tests/infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": {
     "setattr": 1,
-    "patch": 4,
-    "mock": 3
+    "patch": 2,
+    "mock": 2
   },
   "tests/infrastructure/bootstrap/composition_roots/skills/test_package_facade.py": {
     "setattr": 0,
@@ -566,8 +551,8 @@
   },
   "tests/infrastructure/test_sovereign_surfaces.py": {
     "setattr": 0,
-    "patch": 10,
-    "mock": 12
+    "patch": 6,
+    "mock": 5
   },
   "tests/infrastructure/test_supervisor_installer.py": {
     "setattr": 5,
@@ -751,13 +736,13 @@
   },
   "tests/test_bootstrap_notification_surfaces.py": {
     "setattr": 0,
-    "patch": 12,
-    "mock": 14
+    "patch": 6,
+    "mock": 6
   },
   "tests/test_bootstrap_surface_timeouts.py": {
     "setattr": 0,
-    "patch": 4,
-    "mock": 3
+    "patch": 2,
+    "mock": 2
   },
   "tests/test_bootstrap_telemetry_caps.py": {
     "setattr": 1,

@@ -36,6 +36,13 @@ class FakeResult:
         return self._scalar
 
 
+class FakeRawConnection:
+    """What `get_raw_connection` hands over: a driver connection nothing is scripted on."""
+
+    def __init__(self) -> None:
+        self.driver_connection = object()
+
+
 class FakeConnection:
     """Answers from the script, then with empty results once it runs out."""
 
@@ -50,6 +57,9 @@ class FakeConnection:
 
     async def scalar(self, statement: object, parameters: object = None) -> object:
         return (await self.execute(statement, parameters)).scalar()
+
+    async def get_raw_connection(self) -> "FakeRawConnection":
+        return FakeRawConnection()
 
     def in_transaction(self) -> bool:
         return False

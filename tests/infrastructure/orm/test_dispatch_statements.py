@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The dispatch statements and the outbox writer, with no database."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy.dialects.postgresql import asyncpg as asyncpg_dialect
@@ -67,3 +67,68 @@ def test_the_statements_and_the_writer_are_their_declared_seams() -> None:
     assert isinstance(DispatchStatements(), DispatchStatementsInterface)
     assert isinstance(DispatchOutboxWriter(), DispatchOutboxWriterInterface)
     assert "RETURNING job.id" in _sql(DispatchStatements().release_enqueued(uuid4()))
+
+
+def test_the_dispatched_claim_is_fenced_by_job_generation_and_project() -> None:
+    dispatch = _dispatch()
+    compiled = (
+        DispatchStatements()
+        .claim_dispatched(dispatch, owner="w", lease=timedelta(seconds=30))
+        .compile(dialect=asyncpg_dialect.dialect())
+    )
+
+    where = str(compiled).split("WHERE", 1)[1]
+    assert "job.id = " in where and "job.project_id = " in where
+    assert "job.dispatch_seq = " in where
+    assert dispatch.job_id in compiled.params.values()
+
+
+def test_the_dispatched_claim_takes_over_only_an_expired_lease() -> None:
+    sql = _sql(
+        DispatchStatements().claim_dispatched(_dispatch(), owner="w", lease=timedelta(seconds=30))
+    )
+
+    assert "job.lease_expires_at < now()" in sql
+
+
+def test_the_snapshot_computes_deps_met() -> None:
+    assert "AS deps_met" in _sql(DispatchStatements().snapshot(uuid4()))
+
+
+def test_mark_dispatched_names_the_generation() -> None:
+    compiled = (
+        DispatchStatements().mark_dispatched(uuid4(), 3).compile(dialect=asyncpg_dialect.dialect())
+    )
+
+    assert "job.dispatch_seq = " in str(compiled)
+    assert 3 in compiled.params.values()
+
+
+def test_nack_redispatch_bumps_below_the_bound_and_clears_the_stamp() -> None:
+    statement = DispatchStatements().nack_redispatch(uuid4(), owner="w", error={"r": "x"})
+    compiled = statement.compile(dialect=asyncpg_dialect.dialect())
+    sql = str(compiled)
+
+    assert "THEN job.dispatch_seq ELSE job.dispatch_seq +" in sql
+    assert "job.lease_owner =" in sql
+    assert "CASE WHEN (job.attempts >= job.max_attempts)" in sql
+    assert "least(" in sql and "power(" in sql and "random()" in sql
+    assert compiled.params["dispatched_at"] is None
+    assert (
+        "RETURNING job.project_id, job.id, job.state, job.dispatch_seq, job.kind, job.run_after"
+        in sql
+    )
+
+
+def test_defer_redispatch_always_bumps() -> None:
+    retry_at = datetime.now(UTC)
+    statement = DispatchStatements().defer_redispatch(
+        uuid4(), owner="w", retry_at=retry_at, error={"r": "x"}
+    )
+    compiled = statement.compile(dialect=asyncpg_dialect.dialect())
+    sql = str(compiled)
+
+    assert "dispatch_seq=(job.dispatch_seq +" in sql
+    assert "job.lease_owner =" in sql and "job.state =" in sql
+    assert retry_at in compiled.params.values()
+    assert "RETURNING job.project_id, job.id, job.dispatch_seq, job.kind, job.run_after" in sql

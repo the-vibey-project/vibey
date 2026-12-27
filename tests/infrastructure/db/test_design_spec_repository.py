@@ -32,7 +32,7 @@ def buildable_spec() -> DesignSpec:
 async def test_save_load_and_publish_spec_artifacts(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     specs = FileDesignSpecRepository(projects)
 
@@ -47,7 +47,7 @@ async def test_save_load_and_publish_spec_artifacts(
 async def test_research_gaps_survive_a_save_and_load_and_reach_the_published_spec(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     specs = FileDesignSpecRepository(projects)
     gapped = replace(
@@ -66,7 +66,7 @@ async def test_research_gaps_survive_a_save_and_load_and_reach_the_published_spe
 async def test_a_spec_saved_before_gaps_were_recorded_loads_with_none(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     specs = FileDesignSpecRepository(projects)
     await specs.save(project.project_id, 1, buildable_spec())
@@ -83,7 +83,7 @@ async def test_load_missing_spec_returns_none_and_unknown_project_fails(
 ) -> None:
     from uuid import UUID
 
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     specs = FileDesignSpecRepository(projects)
     assert await specs.load(project.project_id, 1) is None
