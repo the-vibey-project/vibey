@@ -78,12 +78,15 @@ from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
+    FakeControlConsumer,
+    FakeDeadLetterReplier,
     FakeLocalRun,
     FakeLocalRunExecutor,
     FakeLoopRouter,
     FakeMeasuredResidencyBounds,
     FakeModelRuntime,
     FakeOllamaJsonTransport,
+    FakeProbeConsumer,
     FakeResidentScheduler,
     FakeSeatHost,
     InMemoryLoopCursorStore,
@@ -529,6 +532,9 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.control_consumer_interface import (
+    ControlConsumerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
     CoverageDataKeeperInterface,
 )
@@ -537,6 +543,9 @@ from vibey.infrastructure.engine.services.interfaces.coverage_gates_interface im
 )
 from vibey.infrastructure.engine.services.interfaces.database_version_reader_interface import (
     DatabaseVersionReaderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.dead_letter_replier_interface import (
+    DeadLetterReplierInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.direct_surface_factory_interface import (
     DirectSurfaceFactoryInterface,
@@ -595,6 +604,12 @@ from vibey.infrastructure.engine.services.interfaces.pinned_connection_factory_i
 )
 from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
     PostgresLocalServiceInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.probe_cache_interface import (
+    ProbeCacheInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.probe_consumer_interface import (
+    ProbeConsumerInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.process_group_killer_interface import (
     ProcessGroupKillerInterface,
@@ -722,6 +737,7 @@ from vibey.infrastructure.engine.services.interfaces.working_tree_digest_interfa
     WorkingTreeDigestInterface,
 )
 from vibey.infrastructure.engine.services.pipelined_redis_cache import PipelinedRedisCache
+from vibey.infrastructure.engine.services.probe_cache import ProbeCache
 from vibey.infrastructure.engine.services.queued_blob import QueuedBlob
 from vibey.infrastructure.engine.services.queued_cache import QueuedCache
 from vibey.infrastructure.engine.services.queued_config_store import QueuedConfigStore
@@ -825,6 +841,14 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LoopRouterInterface, build=FakeLoopRouter),
+    FakeRegistration(
+        port=ProbeCacheInterface,
+        build=ProbeCache,
+        note="production in-memory: a fresh process has probed nothing yet (ADR-0046 §4)",
+    ),
+    FakeRegistration(port=ProbeConsumerInterface, build=FakeProbeConsumer),
+    FakeRegistration(port=DeadLetterReplierInterface, build=FakeDeadLetterReplier),
+    FakeRegistration(port=ControlConsumerInterface, build=FakeControlConsumer),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
     FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
     FakeRegistration(port=RouteStoreInterface, build=InMemoryRouteStore),
@@ -1435,6 +1459,10 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    ProbeCacheInterface,
+    ProbeConsumerInterface,
+    DeadLetterReplierInterface,
+    ControlConsumerInterface,
     LoopRouterInterface,
     MeasuredResidencyBoundsInterface,
     SeatBacklogInterface,
