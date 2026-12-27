@@ -404,3 +404,71 @@ async def test_a_duplicate_dispatch_key_ledgers_nothing() -> None:
 
     assert await records.writer.write(None, again) is False
     assert _job_events(store) == before
+
+
+def _payloads(store: InMemoryQueueStore, kind: str) -> list[dict[str, object]]:
+    return [dict(e.payload) for e in store.ledger.events if e.kind.value == kind]
+
+
+async def test_a_dispatched_claim_ledgers_its_generation() -> None:
+    records, store = _ledgered()
+
+    await _claimed(records, PROJECT)
+
+    [payload] = _payloads(store, "JobClaimed")
+    assert (payload["dispatch_seq"], payload["owner"]) == (1, "w1")
+
+
+async def test_a_missed_dispatched_claim_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.claim_dispatched(_named(job, 2), owner="w1", lease=LEASE) is None
+
+    assert _payloads(store, "JobClaimed") == []
+
+
+async def test_ack_and_release_ledgers_the_completion_before_the_releases() -> None:
+    records, store = _ledgered()
+    first = await _claimed(records, PROJECT, "a")
+    second = await records.enqueue(_request(PROJECT, "b", depends_on=(first.id,)))
+
+    ok, _ = await records.ack_and_release(first.id, owner="w1")
+
+    assert ok
+    assert _job_events(store)[-2:] == [("JobSucceeded", first.id), ("JobDispatched", second.id)]
+
+
+async def test_a_non_owner_ack_and_release_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await _claimed(records, PROJECT)
+    before = _job_events(store)
+
+    assert await records.ack_and_release(job.id, owner="w2") == (False, ())
+
+    assert _job_events(store) == before
+
+
+async def test_a_dead_letter_park_ledgers_job_parked() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is True
+
+    [payload] = _payloads(store, "JobParked")
+    assert (payload["reason"], payload["owner"], payload["state"]) == (
+        "dead_lettered",
+        None,
+        "awaiting_human",
+    )
+    assert len(store.gates) == 1
+
+
+async def test_a_stale_dead_letter_park_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 2), delivery_limit=20) is False
+
+    assert _payloads(store, "JobParked") == []
+    assert store.gates == {}

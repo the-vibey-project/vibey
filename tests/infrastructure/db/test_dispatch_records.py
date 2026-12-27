@@ -552,3 +552,87 @@ async def test_a_reaps_redispatch_is_ledgered_after_the_expiry(
         ("JobLeaseExpired", job.id),
         ("JobDispatched", job.id),
     ]
+
+
+async def _events(pool: asyncpg.Pool, kind: str) -> list[dict[str, object]]:
+    rows = await pool.fetch("SELECT payload FROM event WHERE kind = $1 ORDER BY seq", kind)
+    return [json.loads(row["payload"]) for row in rows]
+
+
+async def test_a_dispatched_claim_ledgers_its_generation(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+
+    await _claimed(records, project_id)
+
+    [payload] = await _events(migrated_pool, "JobClaimed")
+    assert (payload["dispatch_seq"], payload["owner"]) == (1, "w1")
+
+
+async def test_a_missed_dispatched_claim_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await records.enqueue(_request(project_id, "a"))
+
+    assert await records.claim_dispatched(_named(job, 2), owner="w1", lease=LEASE) is None
+
+    assert await _events(migrated_pool, "JobClaimed") == []
+
+
+async def test_ack_and_release_ledgers_the_completion_before_the_releases(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    first = await _claimed(records, project_id, "a")
+    second = await records.enqueue(_request(project_id, "b", depends_on=(first.id,)))
+
+    ok, _ = await records.ack_and_release(first.id, owner="w1")
+
+    assert ok
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobSucceeded", first.id),
+        ("JobDispatched", second.id),
+    ]
+
+
+async def test_a_non_owner_ack_and_release_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id)
+    before = await _job_events(migrated_pool)
+
+    assert await records.ack_and_release(job.id, owner="w2") == (False, ())
+
+    assert await _job_events(migrated_pool) == before
+
+
+async def test_a_dead_letter_park_ledgers_job_parked(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await records.enqueue(_request(project_id, "a"))
+
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is True
+
+    [payload] = await _events(migrated_pool, "JobParked")
+    assert (payload["reason"], payload["owner"], payload["state"]) == (
+        "dead_lettered",
+        None,
+        "awaiting_human",
+    )
+    assert await migrated_pool.fetchval("SELECT count(*) FROM human_gate") == 1
+
+
+async def test_a_stale_dead_letter_park_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await records.enqueue(_request(project_id, "a"))
+
+    assert await records.park_dead_letter(_named(job, 2), delivery_limit=20) is False
+
+    assert await _events(migrated_pool, "JobParked") == []
+    assert await migrated_pool.fetchval("SELECT count(*) FROM human_gate") == 0

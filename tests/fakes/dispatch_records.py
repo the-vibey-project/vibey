@@ -166,7 +166,12 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             or not self._deps_met(job.id)
         ):
             return None
-        return self.lease(job.id, owner=owner, lease=lease)
+        leased = self._leased_row(job, owner=owner, lease=lease)
+        await self.store.ledger.append(
+            self.store.drafts.claimed(leased, dispatch_seq=dispatch.dispatch_seq)
+        )
+        self._jobs[job.id] = leased
+        return leased
 
     async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None:
         job = self._jobs.get(job_id)
@@ -228,7 +233,7 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             )
         ):
             return False
-        self.store.jobs[job.id] = replace(
+        parked = replace(
             job,
             state=JobState.AWAITING_HUMAN,
             lease_owner=None,
@@ -236,6 +241,10 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             attempts=max(job.attempts - 1, 0),
             updated_at=now,
         )
+        await self.store.ledger.append(
+            self.store.drafts.parked(parked, owner=None, reason="dead_lettered")
+        )
+        self.store.jobs[job.id] = parked
         gate = HumanGateRecord(
             gate_id=uuid4(),
             project_id=job.project_id,
