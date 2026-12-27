@@ -118,21 +118,12 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         await self._dispatch(self._jobs[job_id])
         return True
 
-    async def reap(self) -> int:
-        now = self.store.clock.now()
-        dispatched = [
-            job.id
-            for job in self._jobs.values()
-            if job.state is JobState.LEASED
-            and job.lease_expires_at is not None
-            and job.lease_expires_at < now
-            and self.dispatch_seq.get(job.id, 0) > 0
-        ]
-        reaped = await super().reap()
-        for job_id in dispatched:
-            if self._jobs[job_id].state is JobState.READY:
-                await self._dispatch(self._jobs[job_id])
-        return reaped
+    async def _settle_reaped(self, job: JobRecord) -> None:
+        """Each re-readied row that was dispatched before is dispatched again, right after
+        its own expiry, as the PostgreSQL store's one-transaction-per-row reap does."""
+        await super()._settle_reaped(job)
+        if job.state is JobState.READY and self.dispatch_seq.get(job.id, 0) > 0:
+            await self._dispatch(job)
 
     async def ack_and_release(
         self, job_id: UUID, *, owner: str

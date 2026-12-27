@@ -636,3 +636,94 @@ async def test_a_stale_dead_letter_park_ledgers_nothing(
 
     assert await _events(migrated_pool, "JobParked") == []
     assert await migrated_pool.fetchval("SELECT count(*) FROM human_gate") == 0
+
+
+async def test_a_retryable_nack_ledgers_the_failure_then_the_redispatch(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id, max_attempts=3)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "x"})
+
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobAttemptFailed", job.id),
+        ("JobDispatched", job.id),
+    ]
+    [failed] = await _events(migrated_pool, "JobAttemptFailed")
+    assert failed["final"] is False
+    assert [e["dispatch_seq"] for e in await _events(migrated_pool, "JobDispatched")] == [1, 2]
+
+
+async def test_a_final_nack_ledgers_the_failure_and_no_dispatch(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id, max_attempts=1)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "x"})
+
+    assert (await _job_events(migrated_pool))[-1] == ("JobAttemptFailed", job.id)
+    [failed] = await _events(migrated_pool, "JobAttemptFailed")
+    assert failed["final"] is True
+    assert len(await _events(migrated_pool, "JobDispatched")) == 1
+
+
+async def test_a_stale_nack_ledgers_nothing(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id)
+    before = await _job_events(migrated_pool)
+
+    assert await records.nack(job.id, owner="w2", error={"reason": "x"}) is False
+
+    assert await _job_events(migrated_pool) == before
+
+
+async def test_a_defer_ledgers_the_defer_then_the_redispatch_at_retry_at(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id)
+    retry_at = datetime.now(UTC) + timedelta(hours=1)
+
+    assert await records.defer(job.id, owner="w1", retry_at=retry_at, error={"reason": "x"})
+
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobDeferred", job.id),
+        ("JobDispatched", job.id),
+    ]
+    [deferred] = await _events(migrated_pool, "JobDeferred")
+    dispatched = (await _events(migrated_pool, "JobDispatched"))[-1]
+    assert deferred["retry_at"] == dispatched["not_before"] == retry_at.isoformat()
+
+
+async def test_a_reap_ledgers_each_expired_owner_before_its_redispatch(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    retryable = await _claimed(records, project_id, "a", max_attempts=3)
+    exhausted = await _claimed(records, project_id, "b", max_attempts=1)
+    await _expire(migrated_pool, retryable.id)
+    await _expire(migrated_pool, exhausted.id)
+
+    assert await records.reap() == 2
+
+    assert (await _job_events(migrated_pool))[-3:] == [
+        ("JobLeaseExpired", retryable.id),
+        ("JobDispatched", retryable.id),
+        ("JobLeaseExpired", exhausted.id),
+    ]
+    expired = await _events(migrated_pool, "JobLeaseExpired")
+    assert [e["expired_owner"] for e in expired] == ["w1", "w1"]
+
+
+async def test_a_reap_with_nothing_expired_ledgers_nothing(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    await _claimed(records, project_id)
+    before = await _job_events(migrated_pool)
+
+    assert await records.reap() == 0
+
+    assert await _job_events(migrated_pool) == before
