@@ -30,6 +30,7 @@ from vibey.domain.gh.services.interfaces.rest_window_interface import RestWindow
 from vibey.domain.gh.services.sabbath_window import SabbathWindow
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.models.sabbath_config import SabbathConfig
+from vibey.infrastructure.gh.services.git_hub_workflow_dispatch import GitHubWorkflowDispatch
 from vibey.infrastructure.gh.services.interfaces.location_source_interface import (
     LocationSourceInterface,
 )
@@ -195,7 +196,7 @@ class SabbathGuard(SabbathGuardInterface):
         it is one `gh` call per workflow and holds no state of its own."""
         lines = []
         for workflow in (cfg.workflow_names.merge_train, cfg.workflow_names.promote):
-            code, out = run(("gh", "workflow", "run", workflow), cwd)
+            code, out = GitHubWorkflowDispatch(run).dispatch(workflow, cwd=cwd)
             verdict = (
                 "dispatched"
                 if code == 0

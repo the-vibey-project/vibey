@@ -64,11 +64,11 @@ RUN set -eu; \
     tag="rust-v${CODEX_VERSION}"; \
     mkdir -p /opt/codex/bin /opt/codex/share /tmp/codex; \
     cd /tmp/codex; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o codex.tar.gz \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o codex.tar.gz \
       "https://github.com/openai/codex/releases/download/${tag}/codex-${triple}.tar.gz"; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o LICENSE \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o LICENSE \
       "https://raw.githubusercontent.com/openai/codex/${tag}/LICENSE"; \
-    curl --proto '=https' --tlsv1.2 -fsSL -o NOTICE \
+    curl --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 -fsSL -o NOTICE \
       "https://raw.githubusercontent.com/openai/codex/${tag}/NOTICE"; \
     printf '%s  %s\n' \
       "$sha" codex.tar.gz \
