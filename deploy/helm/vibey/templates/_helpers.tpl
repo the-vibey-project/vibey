@@ -494,3 +494,31 @@ reconciles, it does not remove.
   resources: [deployments, deployments/status]
   verbs: [get, list, watch]
 {{- end -}}
+
+{{/*
+The pods that mount the ReadWriteOnce worktrees volume must share a node. Each carries this
+label and requires a pod carrying it on its node; the first matches its own term. The
+operator's other affinity keys render beside it.
+*/}}
+{{- define "vibey.worktreesLabel" -}}
+vibey.dev/worktrees: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "vibey.worktreesAffinity" -}}
+{{- if .Values.affinity.podAffinity }}
+{{- fail "affinity.podAffinity cannot be combined with testHarness or loopServices: the pods sharing the worktrees volume already require one another" }}
+{{- end }}
+{{- $term := dict "labelSelector" (dict "matchLabels" (dict "vibey.dev/worktrees" .Release.Name)) "topologyKey" "kubernetes.io/hostname" }}
+{{- $affinity := deepCopy .Values.affinity }}
+{{- $_ := set $affinity "podAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list $term)) }}
+{{- toYaml $affinity }}
+{{- end -}}
+
+{{- define "vibey.loopsEnabled" -}}
+{{- if or .Values.loopServices.sovereignloop.enabled .Values.loopServices.paidloop.enabled }}true{{ end }}
+{{- end -}}
+
+{{/* Non-empty when the worker must share a node with other pods mounting its worktrees. */}}
+{{- define "vibey.workerSharesWorktrees" -}}
+{{- if and (eq .Values.worker.worktrees.accessMode "ReadWriteOnce") (or .Values.testHarness.enabled (include "vibey.loopsEnabled" .)) }}true{{ end }}
+{{- end -}}

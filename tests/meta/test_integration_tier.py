@@ -30,6 +30,7 @@ _OPENS_A_DATABASE = (
 _MARKED_OR_OPT_IN = ("infrastructure/db/", "contracts/", "live/", "meta/")
 # Modules that name one of the strings above but are not database modules as a whole.
 PER_TEST_MODULES: dict[str, str] = {
+    "cli/engine/services/test_pytest_harness_route.py": "names it as data; opens nothing",
     "infrastructure/bootstrap/composition_roots/engine/test_service_mode_composition.py": (
         "builds the app over the in-memory resources factory; opens nothing"
     ),
@@ -43,6 +44,8 @@ PER_TEST_MODULES: dict[str, str] = {
     "domain/test_test_run_record.py": "names it as data; opens nothing",
     "infrastructure/engines/test_engine_environment.py": "names it as data; opens nothing",
     "infrastructure/gh/test_contributor_setup.py": "names it as data; opens nothing",
+    "infrastructure/test_chart_loop_services_golden.py": "names it as data; opens nothing",
+    "infrastructure/test_chart_test_harness_golden.py": "names it as data; opens nothing",
     "infrastructure/bootstrap/auth/test_auth.py": "its own _build_app, over a web app",
     "infrastructure/bootstrap/composition_roots/engine/test_build_app_and_searxng.py": "replaces the pool, so it opens no database",
     "infrastructure/test_bootstrap_otlp.py": "replaces the pool, so it opens no database",

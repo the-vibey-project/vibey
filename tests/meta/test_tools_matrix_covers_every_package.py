@@ -102,8 +102,9 @@ def test_pytest_reaches_the_whole_suite_from_one_root() -> None:
 
 
 def test_the_suite_runs_in_ci_with_branch_coverage_over_the_whole_package() -> None:
-    shards = "\n".join(_commands("tests"))
-    assert re.search(r"pytest\b.*--cov=vibey\b.*--cov-branch", shards), (
+    # The suite is requested from the family's test harness (#736), on a continued line.
+    shards = "\n".join(_commands("tests")).replace("\\\n", " ")
+    assert re.search(r"(?:pytest|vibey test run)\b.*--cov=vibey\b.*--cov-branch", shards), (
         "the `tests` shards no longer run the suite with `--cov=vibey --cov-branch`: the layer "
         "floors below read their combined data."
     )

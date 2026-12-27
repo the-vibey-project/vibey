@@ -81,8 +81,10 @@ from vibey.cli.engine.services.eternity_command import EternityCommand
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
-from vibey.cli.engine.services.harness_execute_command import HarnessExecuteCommand
-from vibey.cli.engine.services.harness_run_command import HarnessRunCommand
+from vibey.cli.engine.services.harness_dead_letters_command import HarnessDeadLettersCommand
+from vibey.cli.engine.services.harness_requeue_command import HarnessRequeueCommand
+from vibey.cli.engine.services.harness_serve_command import HarnessServeCommand
+from vibey.cli.engine.services.harness_status_command import HarnessStatusCommand
 from vibey.cli.engine.services.help_layout import HelpLayout
 from vibey.cli.engine.services.host_health_doctor import HostHealthDoctor
 from vibey.cli.engine.services.hub_engine import HubEngine
@@ -298,11 +300,16 @@ class Main(MainInterface):
 
     app.command("abandon")(Abandon.abandon)
 
-    app.add_typer(HarnessRunCommand.test_app, name="test")
+    # One `test` app: each operator command registers on it when its module is imported.
+    (test_app,) = {
+        HarnessStatusCommand.test_app,
+        HarnessDeadLettersCommand.test_app,
+        HarnessRequeueCommand.test_app,
+    }
+    app.add_typer(test_app, name="test")
 
-    app.add_typer(HarnessExecuteCommand.harness_app, name="test-harness", hidden=True)
-
-    app.add_typer(HarnessRunCommand.test_app, name="test")
+    # The one `test-harness` app: `execute` and `serve` are registered on it by their modules.
+    app.add_typer(HarnessServeCommand.harness_app, name="test-harness", hidden=True)
 
     app.add_typer(UltraCommand.ultra_app, name="ultra")
 
