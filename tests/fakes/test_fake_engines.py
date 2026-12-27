@@ -12,6 +12,7 @@ import pytest
 from tests.fakes.engines import (
     FakeEngineHealthRepository,
     RecordingPreflightHealthService,
+    ScriptedBoundedLoop,
     ScriptedFeasibilityEvaluator,
     StaticEngineProvider,
 )
@@ -188,3 +189,14 @@ async def test_a_ledgered_health_fake_needs_its_projects_and_a_known_project() -
                 selected_count=0,
             )
         )
+
+
+async def test_scripted_bounded_loop_returns_in_order_and_records(tmp_path: Path) -> None:
+    loop = ScriptedBoundedLoop(["first", "second"])
+    spec = SimpleNamespace(worktree_path=tmp_path)
+
+    first = await loop.run(spec)  # type: ignore[arg-type]
+    second = await loop.run(spec, web_search=True)  # type: ignore[arg-type]
+
+    assert (first.response, second.response) == ("first", "second")
+    assert loop.calls == [(spec, False), (spec, True)]

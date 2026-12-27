@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.error
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -1842,3 +1843,60 @@ def test_run_plan_shell_timeout_is_keyword_only_with_the_old_default() -> None:
     parameter = inspect.signature(QwenloopApp._run_plan).parameters["shell_timeout_seconds"]
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
     assert parameter.default == 120.0
+
+
+def test_the_sovereign_engine_asks_its_memory_and_says_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GPTOSSLOOP_MODEL_BY_MEMORY", "1")
+    settings = tmp_path / "gptossloop.toml"
+    settings.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GPTOSSLOOP_CONFIG", str(settings))
+    plan = tmp_path / "plan.md"
+    plan.write_text("do it")
+    seen: list[dict[str, object]] = []
+
+    class Server:
+        def inspect(self, _profile):  # type: ignore[no-untyped-def]
+            return ServerInfo(Backend.LLAMA_CPP, Profiles.PORTABLE.name, "x", False, True)
+
+        async def health(self, _info):  # type: ignore[no-untyped-def]
+            return True
+
+    class FakeRunner:
+        def __init__(self, *_args, **_kwargs):  # type: ignore[no-untyped-def]
+            pass
+
+        async def run(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.append(kwargs["model_selection"])
+            return RunState(str(kwargs["run_id"]), status=RunStatus.COMPLETED)
+
+    result = invoke(
+        ["run", str(plan), "--cwd", str(tmp_path)],
+        identity=ConfigSupport.gptossloop(),
+        total_memory=lambda: 8 * 1024**3,
+        llama_server=Server,
+        runner_factory=FakeRunner,
+    )
+    assert result.exit_code == 0, result.output
+    assert "gptossloop model: gemma4:e2b (8 GiB of memory is below" in result.stderr
+    assert seen == [
+        {
+            "model": Profiles.PORTABLE.name,
+            "reason": "the managed llama.cpp server loads its pinned profile",
+        }
+    ]
+
+
+def test_an_attached_endpoint_records_the_chosen_model() -> None:
+    config = replace(QwenConfig(), model="m:1", model_reason="r")
+    profile = OpenAICompatServer("http://h:1/v1", "m:1").profile
+    assert QwenloopApp._model_selection(config, profile) == {"model": "m:1", "reason": "r"}
+
+
+def test_doctor_names_the_endpoint_model_and_why() -> None:
+    result = invoke(
+        ["doctor", "--base-url", "http://127.0.0.1:11434/v1", "--model", "m:1"],
+        compat_server=endpoint(FakeHttp()),
+    )
+    assert "selected: m:1 (explicitly configured" in result.stdout

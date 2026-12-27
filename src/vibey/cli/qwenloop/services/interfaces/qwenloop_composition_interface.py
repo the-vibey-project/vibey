@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 @runtime_checkable
 class QwenloopCompositionInterface(Protocol):
     @property
+    def total_memory(self) -> Callable[[], int | None]: ...
+
+    @property
     def which(self) -> Callable[[str], str | None]: ...
 
     @property
@@ -75,6 +78,9 @@ class QwenloopCompositionInterface(Protocol):
 
     @property
     def clock(self) -> Callable[[], Any]: ...
+
+    @property
+    def schema_chat(self) -> Callable[[], Any]: ...
 
     @classmethod
     def bind(cls, ctx: Any) -> None:

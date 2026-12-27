@@ -11,3 +11,5 @@ class InboundMessage:
     channel_id: str
     author: str
     body: str
+    # The surface's own id for the message; empty when it gives none.
+    message_id: str = ""

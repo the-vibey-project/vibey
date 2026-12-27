@@ -137,7 +137,8 @@ async def test_a_bump_reorders_the_queue_and_is_recorded(
     assert [m.job_id for m in undone.moved] == [later.id]
     unbumped = await stores.jobs.get(later.id)
     assert unbumped is not None and unbumped.updated_at > bumped.updated_at
-    assert len(await _kinds(stores, project)) == 2
+    priority = (EventKind.JOB_PRIORITY_BUMPED, EventKind.JOB_PRIORITY_UNBUMPED)
+    assert [k for k in await _kinds(stores, project) if k in priority] == list(priority)
 
 
 async def test_abandoning_cancels_the_jobs_and_records_the_move(

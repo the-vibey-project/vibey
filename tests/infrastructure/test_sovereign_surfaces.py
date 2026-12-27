@@ -4,17 +4,19 @@ adapters, config parsing, and build_app wiring."""
 
 from __future__ import annotations
 
+import io
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from tests.fakes.app import InMemoryApp
+from tests.fakes.app import InMemoryApp, InMemoryResourcesFactory
+from tests.fakes.build_pool import VersionOnlyPool
 from tests.fakes.http import InMemoryHttpServer
 from tests.fakes.smtp import InMemorySmtpServer
 from tests.fakes.sockets import InMemoryRedis
@@ -530,14 +532,9 @@ def test_email_smtp_port_rejects_bool() -> None:
 # ----------------------------------------------------
 
 
-def _mock_pool() -> MagicMock:
-    mock_conn = MagicMock()
-    mock_conn.fetchval = AsyncMock(return_value="170000")
-    mock_pool = MagicMock()
-    mock_pool.acquire.return_value.__aenter__.return_value = mock_conn
-    mock_pool.acquire.return_value.__aexit__.return_value = None
-    mock_pool.close = AsyncMock()
-    return mock_pool
+# `_mock_pool` and `_InForcePreparer` serve the searxng composition test.
+def _mock_pool() -> VersionOnlyPool:
+    return VersionOnlyPool()
 
 
 class _InForcePreparer:
@@ -551,25 +548,24 @@ class _InForcePreparer:
 
 
 @pytest.mark.asyncio
-async def test_build_app_defaults_to_in_memory_surfaces() -> None:
-    with patch(
-        "vibey.infrastructure.engine.services.config_loader.ConfigLoader.load_config_from_path",
-        side_effect=FileNotFoundError,
-    ):
-        async with InMemoryApp().open_app() as resources:
-            assert isinstance(resources.tracker.inner, InMemoryTracker)
-            assert isinstance(resources.docs.inner, InMemoryDocs)
-            assert isinstance(resources.secrets.inner, InMemorySecrets)
-            assert isinstance(resources.files.inner, InMemoryFiles)
-            assert isinstance(resources.email.inner, InMemoryEmail)
-            assert isinstance(resources.sms.inner, InMemorySms)
-            assert isinstance(resources.messaging.inner, InMemoryMessaging)
-            assert isinstance(resources.config_store.inner, InMemoryConfigStore)
-            assert isinstance(resources.cache.inner, InMemoryCache)
-            assert isinstance(resources.bus.inner, InMemoryBus)
-            assert isinstance(resources.blob.inner, InMemoryBlob)
-            assert isinstance(resources.siem.inner, InMemorySiem)
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+async def test_build_app_defaults_to_in_memory_surfaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)  # no vibey.toml: nothing declares a surface
+    async with InMemoryApp().open_app() as resources:
+        assert isinstance(resources.tracker.inner, InMemoryTracker)
+        assert isinstance(resources.docs.inner, InMemoryDocs)
+        assert isinstance(resources.secrets.inner, InMemorySecrets)
+        assert isinstance(resources.files.inner, InMemoryFiles)
+        assert isinstance(resources.email.inner, InMemoryEmail)
+        assert isinstance(resources.sms.inner, InMemorySms)
+        assert isinstance(resources.messaging.inner, InMemoryMessaging)
+        assert isinstance(resources.config_store.inner, InMemoryConfigStore)
+        assert isinstance(resources.cache.inner, InMemoryCache)
+        assert isinstance(resources.bus.inner, InMemoryBus)
+        assert isinstance(resources.blob.inner, InMemoryBlob)
+        assert isinstance(resources.siem.inner, InMemorySiem)
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 @pytest.mark.asyncio
@@ -628,35 +624,19 @@ async def test_build_app_wires_concrete_adapters_from_config() -> None:
 
 @pytest.mark.asyncio
 async def test_build_app_composes_the_bus_and_the_reaper_from_the_environment_alone(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A cluster pod has no vibey.toml: its working directory is the worktrees volume.
     The chart renders the bus into the environment, and that alone must compose it --
     and the reaper's thresholds with it (ADR-0056)."""
+    monkeypatch.chdir(tmp_path)  # no vibey.toml
     monkeypatch.setenv("VIBEY_BUS_URL", "http://bus:15672")
     monkeypatch.setenv("VIBEY_BUS_USERNAME", "u")
     monkeypatch.setenv("VIBEY_BUS_PASSWORD", "p")
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
-        ) as migrator_cls,
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
-            new=_InForcePreparer,
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
-        patch("vibey.bootstrap.engine.services.bootstrap_support.Path.is_file", return_value=False),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app() as resources:
-            assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
-            assert isinstance(resources.queue_reaper, QueueReaperInterface)
+    factory = InMemoryResourcesFactory()
+    async with BootstrapSupport.build_app(resources_factory=factory) as resources:
+        assert isinstance(resources.bus.inner, (RabbitMqBusAdapter, BusDispatchAdapter))
+        assert isinstance(resources.queue_reaper, QueueReaperInterface)
 
 
 # ----------------------------------------------------
@@ -1287,9 +1267,11 @@ def test_resp_reader_raises_on_empty_read() -> None:
     from vibey.infrastructure.engine.models.redis_error import RedisError
     from vibey.infrastructure.engine.services._resp_reader import _RespReader
 
-    sock = MagicMock()
-    sock.makefile.return_value.readline.return_value = b""
-    reader = _RespReader(sock)
+    class _ClosedSocket:
+        def makefile(self, *_: object) -> io.BytesIO:
+            return io.BytesIO()
+
+    reader = _RespReader(_ClosedSocket())  # type: ignore[arg-type]
     with pytest.raises(RedisError, match="redis closed the connection"):
         reader.read()
 
@@ -1297,25 +1279,9 @@ def test_resp_reader_raises_on_empty_read() -> None:
 async def _reaper_from(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, toml: str) -> Any:
     (tmp_path / "vibey.toml").write_text(toml)
     monkeypatch.chdir(tmp_path)
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    with (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator"
-        ) as migrator_cls,
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
-            new=_InForcePreparer,
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
-    ):
-        migrator_cls.from_environ.return_value = migrator
-        async with BootstrapSupport.build_app() as resources:
-            return resources.queue_reaper
+    factory = InMemoryResourcesFactory()
+    async with BootstrapSupport.build_app(resources_factory=factory) as resources:
+        return resources.queue_reaper
 
 
 @pytest.mark.asyncio

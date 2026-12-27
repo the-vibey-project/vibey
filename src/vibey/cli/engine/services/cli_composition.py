@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import typer
 
@@ -48,6 +48,55 @@ from vibey.infrastructure.engine.services.startup_config_resolver import Startup
 from vibey.infrastructure.engine.services.structlog_app_logger import StructlogAppLogger
 from vibey.infrastructure.engine.services.sync_command_runner import SyncCommandRunner
 
+if TYPE_CHECKING:
+    from vibey.application.engine.contracts.conformance_report import ConformanceReport
+    from vibey.application.engine.services.interfaces.design_auto_accept_interface import (
+        DesignAutoAcceptInterface,
+    )
+    from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+        EngineAdapterInterface,
+    )
+    from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interface import (
+        GateAutoAnswerSweepInterface,
+    )
+    from vibey.cli.engine.services.interfaces.host_health_doctor_interface import (
+        HostHealthDoctorInterface,
+    )
+    from vibey.cli.engine.services.interfaces.llm_tooling_section_interface import (
+        LlmToolingSectionInterface,
+    )
+    from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
+        LocalDatabaseDoctorInterface,
+    )
+    from vibey.cli.engine.services.interfaces.loop_bus_doctor_interface import (
+        LoopBusDoctorInterface,
+    )
+    from vibey.cli.engine.services.interfaces.sabbath_command_interface import (
+        SabbathCommandInterface,
+    )
+    from vibey.cli.engine.services.interfaces.supervisor_command_interface import (
+        SupervisorCommandInterface,
+    )
+    from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
+        WebSearchDoctorInterface,
+    )
+    from vibey.domain.engine.models.log_plan import LogPlan
+    from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
+        ClaudeLoopProcessFactoryInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.cluster_preflight_interface import (
+        ClusterPreflightInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
+        DatabaseSecurityChecksInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.ollama_residency_interface import (
+        OllamaResidencyInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.worker_stopper_interface import (
+        WorkerStopperInterface,
+    )
+
 
 class CliComposition(CliCompositionInterface):
     """The CLI's declared seam: `runner.invoke(app, args, obj=CliComposition(...))`.
@@ -80,7 +129,31 @@ class CliComposition(CliCompositionInterface):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         sigterm: SigtermLatchInterface | None = None,
         on_a_terminal: Callable[[], bool] | None = None,
+        engine_adapter: Callable[[EngineAdapterInterface], EngineAdapterInterface] | None = None,
+        conformance: Callable[..., Awaitable[ConformanceReport]] | None = None,
+        database_doctor: LocalDatabaseDoctorInterface | None = None,
+        database_security: DatabaseSecurityChecksInterface | None = None,
+        supervisor: SupervisorCommandInterface | None = None,
+        host_health: HostHealthDoctorInterface | None = None,
+        ollama_residency: OllamaResidencyInterface | None = None,
+        claude_processes: ClaudeLoopProcessFactoryInterface | None = None,
+        sabbath: SabbathCommandInterface | None = None,
+        loop_bus: LoopBusDoctorInterface | None = None,
+        gate_auto_answer_sweep: Callable[..., GateAutoAnswerSweepInterface] | None = None,
+        design_auto_accept: Callable[..., DesignAutoAcceptInterface] | None = None,
+        worker_stopper: Callable[[], WorkerStopperInterface] | None = None,
+        log_plan: Callable[..., LogPlan] | None = None,
+        llm_tooling: LlmToolingSectionInterface | None = None,
+        web_search: WebSearchDoctorInterface | None = None,
+        cluster_preflight: Callable[..., ClusterPreflightInterface] | None = None,
+        cpu_count: Callable[[], int | None] = os.cpu_count,
+        wire_follow: Callable[..., Iterator[Any]] | None = None,
     ) -> None:
+        self._wire_follow = wire_follow
+        self._llm_tooling = llm_tooling
+        self._web_search = web_search
+        self._cluster_preflight = cluster_preflight
+        self._cpu_count = cpu_count
         self._postgres_local = postgres_local
         self._locator = locator or ExecutableLocator()
         self._runner = runner or SyncCommandRunner()
@@ -90,6 +163,20 @@ class CliComposition(CliCompositionInterface):
         self._sleep = sleep
         self._sigterm = sigterm or SigtermLatch.sigterm_latch()
         self._on_a_terminal = on_a_terminal
+        self._engine_adapter = engine_adapter
+        self._conformance = conformance
+        self._database_doctor = database_doctor
+        self._database_security = database_security
+        self._supervisor = supervisor
+        self._host_health = host_health
+        self._ollama_residency = ollama_residency
+        self._claude_processes = claude_processes
+        self._sabbath = sabbath
+        self._loop_bus = loop_bus
+        self._gate_auto_answer_sweep = gate_auto_answer_sweep
+        self._design_auto_accept = design_auto_accept
+        self._worker_stopper = worker_stopper
+        self._log_plan = log_plan
         self._local_stack = local_stack
         self._surface_composition = surface_composition
         self._open_app = open_app
@@ -148,6 +235,82 @@ class CliComposition(CliCompositionInterface):
     @property
     def on_a_terminal(self) -> Callable[[], bool] | None:
         return self._on_a_terminal
+
+    @property
+    def llm_tooling(self) -> LlmToolingSectionInterface | None:
+        return self._llm_tooling
+
+    @property
+    def web_search(self) -> WebSearchDoctorInterface | None:
+        return self._web_search
+
+    @property
+    def cluster_preflight(self) -> Callable[..., ClusterPreflightInterface] | None:
+        return self._cluster_preflight
+
+    @property
+    def cpu_count(self) -> Callable[[], int | None]:
+        return self._cpu_count
+
+    @property
+    def wire_follow(self) -> Callable[..., Iterator[Any]] | None:
+        return self._wire_follow
+
+    @property
+    def engine_adapter(self) -> Callable[[EngineAdapterInterface], EngineAdapterInterface] | None:
+        return self._engine_adapter
+
+    @property
+    def conformance(self) -> Callable[..., Awaitable[ConformanceReport]] | None:
+        return self._conformance
+
+    @property
+    def database_doctor(self) -> LocalDatabaseDoctorInterface | None:
+        return self._database_doctor
+
+    @property
+    def database_security(self) -> DatabaseSecurityChecksInterface | None:
+        return self._database_security
+
+    @property
+    def supervisor(self) -> SupervisorCommandInterface | None:
+        return self._supervisor
+
+    @property
+    def host_health(self) -> HostHealthDoctorInterface | None:
+        return self._host_health
+
+    @property
+    def ollama_residency(self) -> OllamaResidencyInterface | None:
+        return self._ollama_residency
+
+    @property
+    def claude_processes(self) -> ClaudeLoopProcessFactoryInterface | None:
+        return self._claude_processes
+
+    @property
+    def sabbath(self) -> SabbathCommandInterface | None:
+        return self._sabbath
+
+    @property
+    def loop_bus(self) -> LoopBusDoctorInterface | None:
+        return self._loop_bus
+
+    @property
+    def gate_auto_answer_sweep(self) -> Callable[..., GateAutoAnswerSweepInterface] | None:
+        return self._gate_auto_answer_sweep
+
+    @property
+    def design_auto_accept(self) -> Callable[..., DesignAutoAcceptInterface] | None:
+        return self._design_auto_accept
+
+    @property
+    def worker_stopper(self) -> Callable[[], WorkerStopperInterface] | None:
+        return self._worker_stopper
+
+    @property
+    def log_plan(self) -> Callable[..., LogPlan] | None:
+        return self._log_plan
 
     @property
     def local_stack(self) -> LocalStackFactoryInterface:

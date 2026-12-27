@@ -3,10 +3,29 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from pathlib import Path
+from typing import Any
+from uuid import UUID
 
+from vibey.application.engine.contracts.conformance_check_result import ConformanceCheckResult
+from vibey.application.engine.contracts.conformance_report import ConformanceReport
+from vibey.application.engine.contracts.preflight_result import PreflightResult
+from vibey.application.engine.services.interfaces.engine_adapter_interface import (
+    EngineAdapterInterface,
+)
+from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
+from vibey.infrastructure.engine.models.passwordless_reach_finding import (
+    PasswordlessReachFinding,
+)
 from vibey.infrastructure.engine.models.postgres_install_result import PostgresInstallResult
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
+from vibey.infrastructure.engine.models.process_info import ProcessInfo
+from vibey.infrastructure.engine.models.stop_plan import StopPlan
+from vibey.infrastructure.engine.models.stop_report import StopReport
+from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
+    DatabaseSecurityChecksInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.postgres_local_service_interface import (
     PostgresLocalServiceInterface,
 )
@@ -100,3 +119,183 @@ class FakeSigtermLatch:
 
     def release(self) -> None:
         self.releases += 1
+
+
+class PreflightedEngine:
+    """An engine adapter whose preflight answers from `preflights`; everything else is the
+    real adapter's, so a run still goes where it would."""
+
+    def __init__(self, inner: EngineAdapterInterface, preflights: ScriptedPreflights) -> None:
+        self.inner = inner
+        self._preflights = preflights
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    async def preflight(self) -> PreflightResult:
+        return self._preflights.answer(self.inner)
+
+
+class ScriptedPreflights:
+    """The `engine_adapter` seam: every preflight returns `result`, and records the engine,
+    its doctor arguments and the environment its probes would have been started with."""
+
+    def __init__(self, result: PreflightResult | None = None) -> None:
+        self.result = result or PreflightResult(installed=True, version="1.0.0", auth_ok=True)
+        self.probed: dict[str, dict[str, str]] = {}
+        self.arguments: list[tuple[str, ...]] = []
+
+    def wrap(self, adapter: EngineAdapterInterface) -> EngineAdapterInterface:
+        return PreflightedEngine(adapter, self)
+
+    def answer(self, adapter: Any) -> PreflightResult:
+        engine = adapter.descriptor.engine_id.value
+        self.arguments.append((engine, *getattr(adapter.descriptor, "doctor_args", ())))
+        environment = getattr(adapter, "_engine_environment", None)
+        self.probed[engine] = {} if environment is None else environment()
+        return self.result
+
+
+class ScriptedConformance:
+    """The `conformance` seam: reports the named checks for whichever engine was asked."""
+
+    def __init__(self, *checks: ConformanceCheckResult) -> None:
+        self._checks = checks or (ConformanceCheckResult(name="binary", ok=True),)
+        self.calls: list[dict[str, Any]] = []
+        self.environments: dict[str, dict[str, str]] = {}
+
+    async def __call__(self, adapter: Any, **kwargs: Any) -> ConformanceReport:
+        engine = adapter.descriptor.engine_id
+        self.calls.append(kwargs)
+        environment = getattr(adapter, "_engine_environment", None)
+        self.environments[engine.value] = {} if environment is None else environment()
+        return ConformanceReport(engine_id=engine, checks=self._checks)
+
+
+class ScriptedSweep:
+    """The worker's `--auto-answer` or `--auto-accept-design` sweep: one report, or one
+    failure, every time. Calling it stands in for building it."""
+
+    def __init__(self, outcome: object) -> None:
+        self._outcome = outcome
+        self.built = 0
+        self.scopes: list[UUID | None] = []
+
+    def __call__(self, **collaborators: object) -> ScriptedSweep:
+        self.built += 1
+        return self
+
+    async def run(self, project_id: UUID | None = None) -> Any:
+        self.scopes.append(project_id)
+        if isinstance(self._outcome, BaseException):
+            raise self._outcome
+        return self._outcome
+
+
+class FailingDoctorSection:
+    """A supervisor or host-health doctor with one failing line."""
+
+    def __init__(self, line: str) -> None:
+        self._line = line
+
+    def doctor_lines(self) -> tuple[list[str], bool]:
+        return [self._line], False
+
+
+class ScriptedResidency:
+    def __init__(self, line: str = "ollama   WARN: sentinel residency line") -> None:
+        self._line = line
+        self.asked = 0
+
+    async def line(self, environ: Mapping[str, str]) -> str:
+        self.asked += 1
+        return self._line
+
+
+class ScriptedDatabaseCheck:
+    """A database that answers: the `database` verdict, and both guard checks passing."""
+
+    async def run(
+        self,
+        dsn: str,
+        migrations_dir: Path | None,
+        *,
+        security: DatabaseSecurityChecksInterface | None = None,
+    ) -> tuple[ClusterCheck, ...]:
+        return (
+            ClusterCheck("database", True, "scripted"),
+            ClusterCheck("ledger-guard", True, "scripted"),
+            ClusterCheck("local-auth", True, "scripted"),
+        )
+
+
+class ScriptedReachProbe:
+    def __init__(self, finding: PasswordlessReachFinding) -> None:
+        self._finding = finding
+        self.probed: list[str] = []
+
+    def endpoints(self, dsn: str) -> tuple[tuple[str, int], ...]:
+        return (("127.0.0.1", 5432),)
+
+    def roles(self, dsn: str) -> tuple[str, ...]:
+        return ("vibey",)
+
+    def database(self, dsn: str) -> str:
+        return "vibey"
+
+    async def probe(self, dsn: str) -> PasswordlessReachFinding:
+        self.probed.append(dsn)
+        return self._finding
+
+
+class FakeWorkerStopper:
+    def __init__(self, *, survivors: tuple[int, ...] = (), workers: bool = True) -> None:
+        row = ProcessInfo(pid=4242, ppid=1, uid=501, state="S", argv=("vibey", "worker"))
+        self._plan = StopPlan((row,) if workers else (), ())
+        self._report = StopReport(
+            terminated=() if survivors else (4242,), killed=(), survivors=survivors
+        )
+        self.stopped = False
+
+    def plan(self, project_id: str | None = None, *, include_shared: bool = False) -> StopPlan:
+        return self._plan
+
+    def stop(self, plan: StopPlan, *, grace_seconds: float) -> StopReport:
+        self.stopped = True
+        return self._report
+
+
+class FailingReapJobs:
+    """A job repository whose lease reap fails; every other call is the real one's."""
+
+    def __init__(self, inner: object, message: str) -> None:
+        self._inner = inner
+        self._message = message
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    async def reap(self) -> int:
+        raise RuntimeError(self._message)
+
+
+class FailingHousekeeping:
+    """A queue reaper, gate reminder or gate timeout sweep that fails whenever it is due."""
+
+    def __init__(self, message: str) -> None:
+        self._message = message
+
+    async def run_if_due(self, *scope: object) -> None:
+        raise RuntimeError(self._message)
+
+
+class PassingDatabaseSecurity:
+    """The `database_security` seam: both guard checks pass. Whether the local server takes
+    a password-less login depends on the machine, and the real checks are tested on their
+    own (tests/cli/test_doctor_database.py)."""
+
+    async def run(self, conn: object, dsn: str) -> tuple[ClusterCheck, ...]:
+        return (
+            ClusterCheck("ledger-guard", True, "scripted"),
+            ClusterCheck("local-auth", True, "scripted"),
+        )

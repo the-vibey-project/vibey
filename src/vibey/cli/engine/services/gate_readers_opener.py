@@ -3,8 +3,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import asyncpg
-
 from vibey.cli.engine.models.gate_readers import GateReaders
 from vibey.cli.engine.services.interfaces.gate_readers_opener_interface import (
     GateReadersOpenerInterface,
@@ -25,13 +23,11 @@ class GateReadersOpener(GateReadersOpenerInterface):
 
     @asynccontextmanager
     async def open(self, dsn: str) -> AsyncIterator[GateReaders]:
-        pool = await asyncpg.create_pool(dsn, min_size=1, max_size=2)
         orm = PostgresOrm.from_dsn(dsn, pool_size=2)
         try:
             yield GateReaders(
                 gates=PostgresHumanGateRepository(orm),
-                projects=PostgresProjectRepository(pool, orm=orm),
+                projects=PostgresProjectRepository(orm),
             )
         finally:
             await orm.dispose()
-            await pool.close()

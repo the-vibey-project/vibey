@@ -135,6 +135,10 @@ class PhaseEntries(EntryBatches):
         kind: EventKind,
         payload: dict[str, object],
     ) -> None:
+        if not await self.restatements.admits(
+            kind, payload, project_id=project_id, cycle=cycle, job_id=job_id
+        ):
+            return
         self.add(
             {
                 "project_id": project_id,
@@ -142,7 +146,8 @@ class PhaseEntries(EntryBatches):
                 "job_id": job_id,
                 "kind": kind,
                 "payload": dict(payload),
-            }
+            },
+            identified=self.restatements.identified(kind, payload),
         )
         self._events.append(
             self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
@@ -193,6 +198,10 @@ class DesignEntries(EntryBatches):
         engine_id: EngineId | None,
         event: DesignEvent,
     ) -> None:
+        if not await self.restatements.admits(
+            event.kind, event.payload, project_id=project_id, cycle=cycle, job_id=job_id
+        ):
+            return
         self.add(
             {
                 "project_id": project_id,
@@ -200,7 +209,8 @@ class DesignEntries(EntryBatches):
                 "job_id": job_id,
                 "engine_id": engine_id,
                 "event": dataclasses.asdict(event),
-            }
+            },
+            identified=self.restatements.identified(event.kind, event.payload),
         )
         self._events.append(event)
 

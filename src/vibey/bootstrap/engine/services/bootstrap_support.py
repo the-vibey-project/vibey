@@ -50,6 +50,9 @@ from vibey.application.engine.services.deploy_review_routing_handler import (
 )
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
+from vibey.application.engine.services.deployment_plan_evaluator import (
+    DeploymentPlanEvaluator,
+)
 from vibey.application.engine.services.design_interview_handler import DesignInterviewHandler
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
 from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
@@ -58,6 +61,7 @@ from vibey.application.engine.services.doctor_checks import DoctorChecks
 from vibey.application.engine.services.engine_dispatch_service import EngineDispatchService
 from vibey.application.engine.services.engine_health_service import EngineHealthService
 from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.evidence_weights_deriver import EvidenceWeightsDeriver
 from vibey.application.engine.services.gate_answer_service import GateAnswerService
 from vibey.application.engine.services.gate_notice_service import GateNoticeService
 from vibey.application.engine.services.gate_reminder import GateReminder
@@ -101,6 +105,9 @@ from vibey.application.engine.services.interfaces.email_port_interface import Em
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
 )
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
+)
 from vibey.application.engine.services.interfaces.files_port_interface import FilesPortInterface
 from vibey.application.engine.services.interfaces.host_connector_interface import (
     HostConnectorInterface,
@@ -113,11 +120,17 @@ from vibey.application.engine.services.interfaces.job_handler_interface import J
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
+)
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
 )
 from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
     RunInputsServiceInterface,
@@ -175,6 +188,7 @@ from vibey.application.engine.services.run_inputs_service import RunInputsServic
 from vibey.application.engine.services.run_inputs_settings_loader import RunInputsSettingsLoader
 from vibey.application.engine.services.run_web_grants import RunWebGrants
 from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
+from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
 from vibey.application.engine.services.session_registry_sweep import SessionRegistrySweep
 from vibey.application.engine.services.session_web_principals import SessionWebPrincipals
 from vibey.application.engine.services.spend_metering_ledger import SpendMeteringLedger
@@ -198,7 +212,10 @@ from vibey.bootstrap.engine.services.interfaces.bootstrap_support_interface impo
 from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
     ResourcesFactoryInterface,
 )
+from vibey.bootstrap.engine.services.loop_client_composition import LoopClientComposition
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
+from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
+from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.bootstrap.engine.services.worker_gate_seams import WorkerGateSeams
@@ -220,6 +237,7 @@ from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.queue_defect_config import (
@@ -245,8 +263,14 @@ from vibey.domain.engine.services.interfaces.queue_reap_config_interface import 
 )
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
+from vibey.domain.engine.services.queue_names import QueueNames
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
 from vibey.infrastructure.engine.controllers.hub_start_router import HubStartRouter
 from vibey.infrastructure.engine.controllers.running_hub import RunningHub
 from vibey.infrastructure.engine.controllers.secrets_session_token_source import (
@@ -254,6 +278,10 @@ from vibey.infrastructure.engine.controllers.secrets_session_token_source import
 )
 from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
 from vibey.infrastructure.engine.controllers.settings_support import SettingsSupport
+from vibey.infrastructure.engine.models.engine_invocation_not_configured import (
+    EngineInvocationNotConfigured,
+)
+from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
 from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
@@ -283,6 +311,7 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
 )
+from vibey.infrastructure.engine.repositories.rabbit_mq_queue_sampler import RabbitMqQueueSampler
 from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
@@ -301,6 +330,9 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
+from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
+    EternityLedgerRecorder,
+)
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
 )
@@ -322,6 +354,9 @@ from vibey.infrastructure.engine.services.integration_branch import IntegrationB
 from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface import (
     HubGatewayInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
+    LoopClientInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
 )
@@ -330,6 +365,9 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 )
 from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
     SpanFactoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.startup_config_resolver_interface import (
+    StartupConfigResolverInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
@@ -346,11 +384,15 @@ from vibey.infrastructure.engine.services.measure_config_loader import MeasureCo
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
+from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
+    PostgresQueueConsumerControl,
+)
 from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.project_checkout_locator import ProjectCheckoutLocator
 from vibey.infrastructure.engine.services.project_priority_grant_reader import (
     ProjectPriorityGrantReader,
 )
+from vibey.infrastructure.engine.services.queue_backend_resolver import QueueBackendResolver
 from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
 from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
@@ -834,6 +876,38 @@ limit, not a policy limit -- about 1.4 million years."""
         return not isinstance(raw, Mapping) or raw.get("enabled", True) is True
 
     @staticmethod
+    def service_mode(resources: AppResources, *, owner: str) -> ServiceModeComposition | None:
+        """The service-mode composition, or None when engines are local processes. Service
+        mode with no broker URL raises before any adapter is built."""
+        # Read as the other optional fields are: a stand-in for `resources` may carry none.
+        settings = getattr(resources, "engine_invocation", None)
+        if settings is None or settings.mode != "service":
+            return None
+        if resources.loop_client is None:
+            raise EngineInvocationNotConfigured()
+        probe_cwd = UserStateFolder().path() / "loop-probe"
+        probe_cwd.mkdir(parents=True, exist_ok=True)
+        return ServiceModeComposition(
+            client=resources.loop_client,
+            config=settings.loop_services,
+            clock=resources.clock,
+            caller=owner,
+            probe_cwd=probe_cwd,
+        )
+
+    @staticmethod
+    def worker_engine_adapters(
+        resources: AppResources,
+        adapters: dict[EngineId, EngineAdapterInterface],
+        *,
+        owner: str,
+    ) -> dict[EngineId, EngineAdapterInterface]:
+        """The adapters this worker's engines are reached through: the given local processes,
+        or in service mode one bus adapter per engine of the same pool."""
+        service = BootstrapSupport.service_mode(resources, owner=owner)
+        return adapters if service is None else dict(service.adapters(frozenset(adapters)))
+
+    @staticmethod
     def build_full_worker(
         *,
         resources: AppResources,
@@ -847,6 +921,7 @@ limit, not a policy limit -- about 1.4 million years."""
         azure_client: CloudClientPortInterface | None = None,
         sabbath: SabbathGateInterface | None = None,
         deploy: DeployConfig | None = None,
+        eternity: EternityGateInterface | None = None,
     ) -> WorkerLoop:
         """The full-phase dispatcher: every job kind vibey enqueues, routed.
 
@@ -870,6 +945,11 @@ limit, not a policy limit -- about 1.4 million years."""
             LocalEndpointEnvironment(os.environ)
         ).items():
             adapters.setdefault(engine_id, local_adapter)
+        # `[engines] invocation = "service"`: the same pool, reached through the two loops.
+        service = BootstrapSupport.service_mode(resources, owner=owner)
+        if service is not None:
+            service.refuse_what_a_seat_host_would_drop(project.config)
+            adapters = dict(service.adapters(frozenset(adapters)))
         # What each engine session may see of this worker's environment: an allow-list,
         # widened only by the project's `engine_environment` object and never onto vibey's
         # own DSN. Built here, from the project record, so a malformed or forbidden
@@ -918,7 +998,7 @@ limit, not a policy limit -- about 1.4 million years."""
             gate_notices=gate_notices,
             notification_config=project.config,
         )
-        engine_provider = SelectingEngineProvider(
+        engine_provider: SelectingEngineProvider | SelectingLoopProvider = SelectingEngineProvider(
             selector=resources.engine_selector,
             health=resources.engine_health_service,
             adapters=adapters,
@@ -937,6 +1017,14 @@ limit, not a policy limit -- about 1.4 million years."""
             failover=failover.guard,
             failover_prober=failover.prober,
         )
+        if service is not None:
+            engine_provider = service.provider(
+                resources,
+                adapters=adapters,
+                owner=owner,
+                allow_list=allow_list,
+                local_engines=local.enabled_engines,
+            )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
         # `vibey budget`). Without either, spend stays uncapped -- opting in is
@@ -1213,6 +1301,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 clock=clock,
                 spec_provider=deploy_state.load_spec,
                 consent_provider=deploy_state.load_consent,
+                evaluator=DeploymentPlanEvaluator(),
             ),
             "deploy.plan": DeployPlanHandler(
                 # A plan may run in any deployment phase, so it records in the job's own.
@@ -1276,6 +1365,13 @@ limit, not a policy limit -- about 1.4 million years."""
             metrics=metrics,
             telemetry_enabled=telemetry_enabled,
             sabbath=sabbath,
+            eternity=eternity,
+            eternity_recorder=EternityLedgerRecorder(
+                ledger=resources.ledger,
+                projects=resources.projects,
+                clock=resources.clock,
+                logger=StructlogAppLogger(owner=owner),
+            ),
             gate_notices=gate_notices,
             defects=defects,
         )
@@ -1322,6 +1418,8 @@ limit, not a policy limit -- about 1.4 million years."""
         url: str | None = None,
         config: VibeyConfig | None = None,
         resources_factory: ResourcesFactoryInterface | None = None,
+        loop_amqp_factory: Callable[[AmqpSettings], AmqpClientInterface] = AmqpClient,
+        config_resolver: StartupConfigResolverInterface | None = None,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1330,6 +1428,8 @@ limit, not a policy limit -- about 1.4 million years."""
         bus_recomputer_task: asyncio.Task[None] | None = None
         telemetry_exporter: TelemetryExporterInterface | None = None
         surface_composition: SurfaceComposition | None = None
+        loop_composition: LoopClientComposition | None = None
+        queue_client: AmqpClientInterface | None = None
         try:
             resolved_config = config
             vibey_toml = Path("vibey.toml")
@@ -1343,7 +1443,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 # file). A file that cannot be used is logged by the resolver; its [queue] table is
                 # still read on its own below, so a skipped file cannot start the reaper on defaults
                 # (#1108 review).
-                resolver = StartupConfigResolver()
+                resolver = config_resolver or StartupConfigResolver()
                 resolved_config = resolver.resolve(Path.cwd())
                 skipped_toml = resolver.skipped_file
 
@@ -1374,6 +1474,15 @@ limit, not a policy limit -- about 1.4 million years."""
                 else ConfigLoader.environment_config().load()
             )
             bus_settings = declared.bus
+            # The loop bus has its own connection, apart from the job queue's. With no URL
+            # nothing is opened here; `service_mode` refuses when a worker is composed.
+            invocation = EngineInvocationSettings.from_sources(declared, os.environ)
+            loop_client: LoopClientInterface | None = None
+            if invocation.mode == "service" and invocation.amqp_url:
+                loop_composition = LoopClientComposition(
+                    settings=invocation, clock=SystemClock(), amqp_factory=loop_amqp_factory
+                )
+                loop_client = await loop_composition.open()
             reap_settings: QueueReapConfigInterface = declared.queue.reap
             defect_settings: QueueDefectConfig = declared.queue.defect
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
@@ -1473,6 +1582,12 @@ limit, not a policy limit -- about 1.4 million years."""
                 sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
                 caller=surface_composition.caller,
             )
+            queue_backend = QueueBackendResolver().resolve(declared, os.environ)
+            queue_composition = (
+                RabbitMqQueueComposition(queue_backend, clock=SystemClock())
+                if queue_backend.backend == "rabbitmq"
+                else None
+            )
             async with factory.open(
                 url,
                 notifications=notifications,
@@ -1487,6 +1602,12 @@ limit, not a policy limit -- about 1.4 million years."""
                     store.jobs,
                     store.gates,
                 )
+                wakeup = store.wakeup
+                queue_consumer: QueueConsumerControlInterface = PostgresQueueConsumerControl()
+                if queue_composition is not None:
+                    queue = queue_composition.compose(store, telemetry_metrics)
+                    jobs, gates, wakeup = queue.jobs, queue.gates, queue.wakeup
+                    queue_consumer, queue_client = queue.consumer, queue.client
                 engine_health_repo = store.engine_health_repo
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
@@ -1510,6 +1631,17 @@ limit, not a policy limit -- about 1.4 million years."""
                     health_service=engine_health_service,
                     cursor_repository=rotation_cursors,
                     descriptors=ClaudeloopLocalDescriptors.by_engine_id(),
+                    evidence=EvidenceWeightsDeriver(
+                        ledger=store.ledger,
+                        recorder=store.build_ledger,
+                        config=(
+                            resolved_config.engines.evidence
+                            if resolved_config
+                            else EvidenceConfig()
+                        ),
+                        clock=SystemClock(),
+                        logger=StructlogAppLogger(owner="evidence-weights"),
+                    ),
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
 
@@ -1545,6 +1677,22 @@ limit, not a policy limit -- about 1.4 million years."""
                     logger=StructlogAppLogger(owner="gate-reminder"),
                     interval_seconds=notice_settings.sweep_interval_seconds,
                 )
+                measurement_sources: tuple[MeasurementSourceInterface, ...] = (
+                    JobQueueSampler(store.orm, clock=clock),
+                    surfaces,
+                )
+                if queue_client is not None:
+                    # The job rows are measured above; this is what the broker itself holds.
+                    measurement_sources += (
+                        RabbitMqQueueSampler(
+                            queue_client,
+                            (
+                                QueueNames(queue_backend.prefix).dead_queue(),
+                                *measure_settings.amqp_queues,
+                            ),
+                            clock=clock,
+                        ),
+                    )
                 yield AppResources(
                     projects=projects,
                     jobs=jobs,
@@ -1615,7 +1763,8 @@ limit, not a policy limit -- about 1.4 million years."""
                         device=platform.node() or "unknown host",
                     ),
                     gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
-                    wakeup=store.wakeup,
+                    wakeup=wakeup,
+                    queue_consumer=queue_consumer,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
                     measurements=BootstrapSupport.compose_measurements(
@@ -1628,7 +1777,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         measure_settings,
                     ),
                     measure=measure_settings,
-                    measurement_sources=(JobQueueSampler(store.orm, clock=clock), surfaces),
+                    measurement_sources=measurement_sources,
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,
@@ -1654,10 +1803,16 @@ limit, not a policy limit -- about 1.4 million years."""
                     engine_dispatch_store=store.engine_dispatch_store,
                     failover_store=store.failover_store,
                     telemetry_exporter=telemetry_exporter,
+                    loop_client=loop_client,
+                    engine_invocation=invocation,
                     surface_client=selected.lane_client,
                     surface_caller=surface_composition.caller,
                 )
         finally:
+            if loop_composition is not None:
+                await loop_composition.aclose()
+            if queue_client is not None:
+                await queue_client.close()
             if surface_composition is not None:
                 await surface_composition.aclose()
             if telemetry_exporter is not None:

@@ -1,0 +1,85 @@
+{
+  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
+  "exchanges": [
+    {
+      "sql": "SELECT pg_try_advisory_lock(%(param_1)s) AS pg_try_advisory_lock_1",
+      "params": {
+        "param_1": -6563465032505827609
+      },
+      "keys": [
+        "pg_try_advisory_lock_1"
+      ],
+      "rows": [
+        [
+          true
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_try_advisory_lock(%(param_1)s) AS pg_try_advisory_lock_1",
+      "params": {
+        "param_1": -6563465032505827609
+      },
+      "keys": [
+        "pg_try_advisory_lock_1"
+      ],
+      "rows": [
+        [
+          false
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_unlock(%(param_1)s) AS pg_advisory_unlock_1",
+      "params": {
+        "param_1": -6563465032505827609
+      },
+      "keys": [
+        "pg_advisory_unlock_1"
+      ],
+      "rows": [
+        [
+          true
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_try_advisory_lock(%(param_1)s) AS pg_try_advisory_lock_1",
+      "params": {
+        "param_1": -6563465032505827609
+      },
+      "keys": [
+        "pg_try_advisory_lock_1"
+      ],
+      "rows": [
+        [
+          true
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_unlock(%(param_1)s) AS pg_advisory_unlock_1",
+      "params": {
+        "param_1": -6563465032505827609
+      },
+      "keys": [
+        "pg_advisory_unlock_1"
+      ],
+      "rows": [
+        [
+          true
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    }
+  ]
+}

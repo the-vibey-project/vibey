@@ -17,12 +17,12 @@ Declared by `application/acp/interfaces/acp_session_repository_interface.py`.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Final
+from typing import Any
 
-import asyncpg
+from sqlalchemy import Select, exists, false, func, literal, select, true, tuple_
+from sqlalchemy.dialects.postgresql import insert
 
 from vibey.application.engine.contracts.session_event import SessionEvent
 from vibey.application.engine.contracts.session_record import SessionRecord
@@ -32,106 +32,73 @@ from vibey.domain.engine.models.session_event_conflict import SessionEventConfli
 from vibey.infrastructure.engine.repositories.interfaces.postgres_acp_session_repository_interface import (
     PostgresAcpSessionRepositoryInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 
 
 class PostgresAcpSessionRepository(PostgresAcpSessionRepositoryInterface):
     """Declared by `application/acp/interfaces/acp_session_repository_interface.py`."""
 
-    _CREATE: Final = """
-INSERT INTO acp_session (session_id, cwd, created_by)
-SELECT $1, $2, $3
-WHERE (SELECT count(*) FROM acp_session WHERE created_by = $3) < $4
-ON CONFLICT (session_id) DO NOTHING
-RETURNING 1
-"""
-
-    _APPEND: Final = """
-WITH inserted AS (
-    INSERT INTO acp_session_event (session_id, seq, kind, payload)
-    SELECT $1::text, $2::bigint, $3::text, $4::jsonb
-    WHERE $2::bigint <= $5::bigint
-    ON CONFLICT (session_id, seq) DO NOTHING
-    RETURNING 1
-)
-SELECT EXISTS (SELECT 1 FROM inserted) AS inserted,
-       EXISTS (
-           SELECT 1 FROM acp_session_event
-           WHERE session_id = $1 AND seq = $2 AND kind = $3 AND payload = $4::jsonb
-       ) AS same
-"""
-
-    _SAME: Final = """
-SELECT kind = $3 AND payload = $4::jsonb AS same FROM acp_session_event
-WHERE session_id = $1 AND seq = $2
-"""
-
-    _EVENTS: Final = """
-SELECT seq, kind, payload FROM acp_session_event
-WHERE session_id = $1 AND seq > $2
-ORDER BY seq
-LIMIT $3
-"""
-
-    _LIST: Final = """
-WITH listed AS (
-    SELECT s.session_id, s.cwd,
-           COALESCE(newest.recorded_at, s.created_at) AS updated_at,
-           (SELECT e.payload->>'title' FROM acp_session_event e
-            WHERE e.session_id = s.session_id AND e.kind = 'title'
-            ORDER BY e.seq DESC LIMIT 1) AS title,
-           COALESCE(newest.kind = 'closed', false) AS closed
-    FROM acp_session s
-    LEFT JOIN LATERAL (
-        SELECT e.recorded_at, e.kind FROM acp_session_event e
-        WHERE e.session_id = s.session_id
-        ORDER BY e.seq DESC LIMIT 1
-    ) newest ON true
-    WHERE s.created_by = $1 AND ($2::text IS NULL OR s.cwd = $2)
-)
-SELECT session_id, cwd, updated_at, title, closed FROM listed
-WHERE $3::timestamptz IS NULL OR (updated_at, session_id) < ($3::timestamptz, $4::text)
-ORDER BY updated_at DESC, session_id DESC
-LIMIT $5
-"""
-
-    _OWNER: Final = "SELECT created_by, cwd FROM acp_session WHERE session_id = $1"
-
-    _SUMMARY: Final = """
-SELECT
-    (SELECT e.seq FROM acp_session_event e WHERE e.session_id = $1
-     ORDER BY e.seq DESC LIMIT 1) AS newest_seq,
-    (SELECT e.payload FROM acp_session_event e WHERE e.session_id = $1 AND e.kind = 'mode'
-     ORDER BY e.seq DESC LIMIT 1) AS mode,
-    (SELECT e.payload FROM acp_session_event e WHERE e.session_id = $1 AND e.kind = 'attach'
-     ORDER BY e.seq DESC LIMIT 1) AS attach,
-    (SELECT e.payload FROM acp_session_event e WHERE e.session_id = $1 AND e.kind = 'title'
-     ORDER BY e.seq DESC LIMIT 1) AS title
-"""
-
-    def __init__(self, pool: asyncpg.Pool) -> None:
-        self._pool = pool
+    def __init__(self, orm: PostgresOrmInterface) -> None:
+        self._orm = orm
+        tables = OrmTables()
+        self._sessions = tables.table("acp_session")
+        self._events = tables.table("acp_session_event")
 
     async def create(self, session_id: str, cwd: str, created_by: str, *, limit: int) -> bool:
-        async with self._pool.acquire() as conn:
-            return (
-                await conn.fetchval(
-                    PostgresAcpSessionRepository._CREATE, session_id, cwd, created_by, limit
-                )
-                is not None
+        sessions = self._sessions
+        held = (
+            select(func.count())
+            .select_from(sessions)
+            .where(sessions.c["created_by"] == created_by)
+            .scalar_subquery()
+        )
+        statement = (
+            insert(sessions)
+            .from_select(
+                ["session_id", "cwd", "created_by"],
+                select(literal(session_id), literal(cwd), literal(created_by)).where(held < limit),
             )
+            .on_conflict_do_nothing(index_elements=[sessions.c["session_id"]])
+            .returning(sessions.c["session_id"])
+        )
+        async with self._orm.autocommit() as conn:
+            return await conn.scalar(statement) is not None
 
     async def append(
         self, session_id: str, seq: int, kind: str, payload: Mapping[str, Any], *, limit: int
     ) -> bool:
-        document = json.dumps(dict(payload))
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                PostgresAcpSessionRepository._APPEND, session_id, seq, kind, document, limit
+        events = self._events
+        document = dict(payload)
+        at_seq = (events.c["session_id"] == session_id, events.c["seq"] == seq)
+        same = (events.c["kind"] == kind) & (events.c["payload"] == document)
+        inserted = (
+            insert(events)
+            .from_select(
+                ["session_id", "seq", "kind", "payload"],
+                select(
+                    literal(session_id),
+                    literal(seq, events.c["seq"].type),
+                    literal(kind),
+                    literal(document, events.c["payload"].type),
+                ).where(literal(seq, events.c["seq"].type) <= limit),
             )
+            .on_conflict_do_nothing(index_elements=[events.c["session_id"], events.c["seq"]])
+            .returning(events.c["seq"])
+            .cte("inserted")
+        )
+        statement = select(
+            exists(select(inserted.c["seq"])).label("inserted"),
+            exists(select(events.c["seq"]).where(*at_seq, same)).label("same"),
+        )
+        async with self._orm.autocommit() as conn:
+            row = (await conn.execute(statement)).mappings().first()
             if row is not None and (row["inserted"] or row["same"]):
                 return True
-            held = await conn.fetchrow(
-                PostgresAcpSessionRepository._SAME, session_id, seq, kind, document
+            held = (
+                (await conn.execute(select(same.label("same")).where(*at_seq))).mappings().first()
             )
         if held is None:
             raise AcpSessionLimitReached(
@@ -147,11 +114,17 @@ SELECT
     async def events_after(
         self, session_id: str, after: int, limit: int
     ) -> tuple[SessionEvent, ...]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(PostgresAcpSessionRepository._EVENTS, session_id, after, limit)
+        events = self._events
+        statement = (
+            select(events.c["seq"], events.c["kind"], events.c["payload"])
+            .where(events.c["session_id"] == session_id, events.c["seq"] > after)
+            .order_by(events.c["seq"])
+            .limit(limit)
+        )
+        async with self._orm.autocommit() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
         return tuple(
-            SessionEvent(seq=row["seq"], kind=row["kind"], payload=json.loads(row["payload"]))
-            for row in rows
+            SessionEvent(seq=row["seq"], kind=row["kind"], payload=row["payload"]) for row in rows
         )
 
     async def list(
@@ -162,11 +135,49 @@ SELECT
         cursor: tuple[datetime, str] | None,
         limit: int,
     ) -> tuple[SessionRecord, ...]:
-        stamp, after = cursor if cursor is not None else (None, None)
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                PostgresAcpSessionRepository._LIST, created_by, cwd, stamp, after, limit
+        sessions = self._sessions
+        events = self._events
+        newest = (
+            select(events.c["recorded_at"], events.c["kind"])
+            .where(events.c["session_id"] == sessions.c["session_id"])
+            .order_by(events.c["seq"].desc())
+            .limit(1)
+            .lateral("newest")
+        )
+        title = (
+            select(events.c["payload"]["title"].astext)
+            .where(events.c["session_id"] == sessions.c["session_id"], events.c["kind"] == "title")
+            .order_by(events.c["seq"].desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        owned = (
+            select(
+                sessions.c["session_id"],
+                sessions.c["cwd"],
+                func.coalesce(newest.c["recorded_at"], sessions.c["created_at"]).label(
+                    "updated_at"
+                ),
+                title.label("title"),
+                func.coalesce(newest.c["kind"] == "closed", false()).label("closed"),
             )
+            .select_from(sessions.outerjoin(newest, true()))
+            .where(sessions.c["created_by"] == created_by)
+        )
+        if cwd is not None:
+            owned = owned.where(sessions.c["cwd"] == cwd)
+        listed = owned.cte("listed")
+        statement = select(listed)
+        if cursor is not None:
+            statement = statement.where(
+                tuple_(listed.c["updated_at"], listed.c["session_id"])
+                < tuple_(literal(cursor[0]), literal(cursor[1]))
+            )
+        statement = statement.order_by(
+            listed.c["updated_at"].desc(), listed.c["session_id"].desc()
+        ).limit(limit)
+        async with self._orm.autocommit() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
         return tuple(
             SessionRecord(
                 session_id=row["session_id"],
@@ -179,18 +190,36 @@ SELECT
         )
 
     async def owner(self, session_id: str) -> tuple[str, str] | None:
-        async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(PostgresAcpSessionRepository._OWNER, session_id)
+        sessions = self._sessions
+        statement = select(sessions.c["created_by"], sessions.c["cwd"]).where(
+            sessions.c["session_id"] == session_id
+        )
+        async with self._orm.autocommit() as conn:
+            row = (await conn.execute(statement)).mappings().first()
         return (row["created_by"], row["cwd"]) if row is not None else None
 
     async def summary(self, session_id: str) -> SessionSummary:
-        async with self._pool.acquire() as conn:
-            # A SELECT of scalar subqueries returns exactly one row.
-            (row,) = await conn.fetch(PostgresAcpSessionRepository._SUMMARY, session_id)
-        mode, attach, title = (
-            json.loads(row[column]) if row[column] is not None else None
-            for column in ("mode", "attach", "title")
+        events = self._events
+
+        def newest(column: str, kind: str | None) -> Select[Any]:
+            found = select(events.c[column]).where(events.c["session_id"] == session_id)
+            if kind is not None:
+                found = found.where(events.c["kind"] == kind)
+            return found.order_by(events.c["seq"].desc()).limit(1)
+
+        statement = select(
+            newest("seq", None).scalar_subquery().label("newest_seq"),
+            *(
+                newest("payload", kind).scalar_subquery().label(kind)
+                for kind in ("mode", "attach", "title")
+            ),
         )
+        async with self._orm.autocommit() as conn:
+            # A SELECT of scalar subqueries returns exactly one row.
+            (row,) = (await conn.execute(statement)).mappings().all()
         return SessionSummary(
-            newest_seq=row["newest_seq"] or 0, mode=mode, attach=attach, title=title
+            newest_seq=row["newest_seq"] or 0,
+            mode=row["mode"],
+            attach=row["attach"],
+            title=row["title"],
         )

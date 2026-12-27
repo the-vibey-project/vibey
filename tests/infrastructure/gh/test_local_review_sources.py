@@ -142,7 +142,9 @@ def test_the_diff_half_says_which_sources_it_was_shown(capsys, tmp_path, harness
 
     out = json.loads(capsys.readouterr().out)
     assert out[ReviewContract.review_contract().scope_field] == [ReviewContract.DIFF_GROUNDABLE]
-    assert out["summary"].startswith("[SOVEREIGN LANE — gpt-oss:20b] Adds a flag.")
+    assert out["summary"].startswith(
+        "[SOVEREIGN LANE — gpt-oss:20b — direct Ollama: no broker configured] Adds a flag."
+    )
     assert out["summary"].endswith(
         " The full text at this head of the files it changes was shown beside the diff as"
         " reference only, never judged: a.py."

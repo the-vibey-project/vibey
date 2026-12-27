@@ -215,3 +215,7 @@ needed.
   It is worth having for storm lanes and laptops that must record SQL transcripts (A3) or run
   `-m integration` without a server. If the operator prefers no native third-party binaries, do
   not file that lane. Nothing else depends on it.
+
+**Ruling (2026-12-26).** The operator approved the recommendation in chat: `pgserver` is the
+optional `pg-embedded` extra of the opt-in tier only (#467). The paragraphs above are kept as
+the evaluation that was ruled on.

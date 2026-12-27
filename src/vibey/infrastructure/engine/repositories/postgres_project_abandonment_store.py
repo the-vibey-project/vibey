@@ -1,10 +1,11 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import ColumnElement, Text, cast, func, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from vibey.application.engine.contracts.abandonment_report import AbandonmentReport
 from vibey.application.engine.contracts.job_record import JobRecord
@@ -21,11 +22,15 @@ from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
 from vibey.infrastructure.engine.repositories.human_gate_row_mapper import HumanGateRowMapper
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_project_abandonment_store_interface import (
     PostgresProjectAbandonmentStoreInterface,
 )
 from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_abandonment_store_support import (
     ProjectAbandonmentStoreSupport,
 )
@@ -50,7 +55,7 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         projects: ProjectTransitionOnConnectionInterface,
         policy: AbandonmentPolicyInterface = Abandonment.abandonment_policy(),
@@ -61,7 +66,11 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
     ) -> None:
         if drafts is None:
             drafts = ProjectAbandonmentStoreSupport.gate_withdrawn_drafts()
-        self._pool = pool
+        self._orm = orm
+        tables = OrmTables()
+        self._project_table = tables.table("project")
+        self._job_table = tables.table("job")
+        self._gate_table = tables.table("human_gate")
         self._projects = projects
         self._policy = policy
         self._drafts = drafts
@@ -70,57 +79,70 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
         self._jobs = jobs
 
     async def preview(self, project_id: UUID) -> AbandonmentReport:
-        async with self._pool.acquire() as conn:
-            project = self._project(
-                project_id, await conn.fetchrow(ProjectAbandonmentStoreSupport._PROJECT, project_id)
-            )
+        async with self._orm.connect() as conn:
+            project = self._project(project_id, await self._read_project(conn, project_id))
             if self._decide(project) is AbandonmentVerdict.ALREADY_ABANDONED:
                 return self._unchanged(project)
-            jobs = await conn.fetch(
-                ProjectAbandonmentStoreSupport._UNSETTLED, project_id, self._states()
+            jobs = await self._unsettled_jobs(conn, project_id, lock=False)
+            gates = self._gate_table
+            open_gates = (
+                select(gates)
+                .where(*self._open_gates(project_id))
+                .order_by(gates.c["raised_at"], gates.c["gate_id"])
             )
-            gates = await conn.fetch(ProjectAbandonmentStoreSupport._OPEN_GATES, project_id)
+            rows = (await conn.execute(open_gates)).mappings().all()
             return AbandonmentReport(
                 project=project,
                 left=project.phase,
                 already_abandoned=False,
                 written=False,
-                jobs=self._job_records(jobs),
-                gates=tuple(HumanGateRowMapper().read(row) for row in gates),
+                jobs=jobs,
+                gates=tuple(HumanGateRowMapper().read(dict(row)) for row in rows),
             )
 
     async def abandon(
         self, project_id: UUID, *, reason: str, by: str, account: str
     ) -> AbandonmentReport:
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with self._orm.transaction() as conn:
             project = self._project(
-                project_id,
-                await conn.fetchrow(ProjectAbandonmentStoreSupport._LOCK_PROJECT, project_id),
+                project_id, await self._read_project(conn, project_id, lock=True)
             )
             if self._decide(project) is AbandonmentVerdict.ALREADY_ABANDONED:
                 return self._unchanged(project, reason=reason, by=by, account=account)
             # `decide` returned ABANDON, which the phase machine allows only from a phase
             # it knows, so this reads the stored phase back as its member and never fails.
             left = Phase(project.phase.value)
+            gates = self._gate_table
+            withdraw = (
+                update(gates)
+                .where(*self._open_gates(project_id))
+                .values(
+                    answer=self._policy.withdrawn_answer(),
+                    answered_at=func.now(),
+                    answered_by=by,
+                    answer_request_id=self._policy.request_id(project_id),
+                )
+                .returning(*gates.c)
+            )
             withdrawn = sorted(
                 (
-                    HumanGateRowMapper().read(row)
-                    for row in await conn.fetch(
-                        ProjectAbandonmentStoreSupport._WITHDRAW,
-                        project_id,
-                        json.dumps(self._policy.withdrawn_answer()),
-                        by,
-                        self._policy.request_id(project_id),
-                    )
+                    HumanGateRowMapper().read(dict(row))
+                    for row in (await conn.execute(withdraw)).mappings().all()
                 ),
                 key=lambda gate: (gate.raised_at, gate.gate_id),
             )
-            jobs = self._job_records(
-                await conn.fetch(
-                    ProjectAbandonmentStoreSupport._LOCK_UNSETTLED, project_id, self._states()
+            jobs = await self._unsettled_jobs(conn, project_id, lock=True)
+            table = self._job_table
+            await conn.execute(
+                update(table)
+                .where(table.c["id"].in_([job.id for job in jobs]))
+                .values(
+                    state="cancelled",
+                    lease_owner=None,
+                    lease_expires_at=None,
+                    updated_at=func.now(),
                 )
             )
-            await conn.execute(ProjectAbandonmentStoreSupport._CANCEL, [job.id for job in jobs])
             settled = await self._projects.transition_on(
                 conn,
                 project_id,
@@ -152,6 +174,37 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
             account=account,
         )
 
+    async def _read_project(
+        self, conn: AsyncConnection, project_id: UUID, *, lock: bool = False
+    ) -> Mapping[str, Any] | None:
+        statement = select(self._project_table).where(self._project_table.c["id"] == project_id)
+        if lock:
+            # FOR NO KEY UPDATE: never blocks the KEY SHARE an event or a job takes.
+            statement = statement.with_for_update(key_share=True)
+        row = (await conn.execute(statement)).mappings().first()
+        return None if row is None else dict(row)
+
+    async def _unsettled_jobs(
+        self, conn: AsyncConnection, project_id: UUID, *, lock: bool
+    ) -> tuple[JobRecord, ...]:
+        jobs = self._job_table
+        statement = (
+            select(jobs)
+            .where(
+                jobs.c["project_id"] == project_id,
+                cast(jobs.c["state"], Text).in_(self._states()),
+            )
+            .order_by(jobs.c["created_at"], jobs.c["id"])
+        )
+        if lock:
+            statement = statement.with_for_update()
+        rows = (await conn.execute(statement)).mappings().all()
+        return self._job_records([dict(row) for row in rows])
+
+    def _open_gates(self, project_id: UUID) -> tuple[ColumnElement[bool], ...]:
+        gates = self._gate_table
+        return (gates.c["project_id"] == project_id, gates.c["answered_at"].is_(None))
+
     def _decide(self, project: ProjectRecord) -> AbandonmentVerdict:
         return self._policy.decide(
             PhaseState(project.phase, project.cycle, project.max_cycles, project.updated_at)
@@ -160,10 +213,10 @@ class PostgresProjectAbandonmentStore(PostgresProjectAbandonmentStoreInterface):
     def _states(self) -> list[str]:
         return sorted(self._policy.unsettled_states)
 
-    def _job_records(self, rows: Sequence[asyncpg.Record]) -> tuple[JobRecord, ...]:
+    def _job_records(self, rows: Sequence[Mapping[str, Any]]) -> tuple[JobRecord, ...]:
         return tuple(self._jobs.to_record(row) for row in rows)
 
-    def _project(self, project_id: UUID, row: asyncpg.Record | None) -> ProjectRecord:
+    def _project(self, project_id: UUID, row: Mapping[str, Any] | None) -> ProjectRecord:
         if row is None:
             raise UnknownProject(f"unknown project {project_id}")
         return self._rows.to_record(row)

@@ -61,7 +61,6 @@ def test_the_sovereign_default_rule_is_in_every_door(door: str) -> None:
     assert "ADR-0107" in text
 
 
-def test_the_standing_subdoctrine_is_carried_by_claude_md_alone_as_declared() -> None:
-    assert "Subdoctrine SD-01" in _text("CLAUDE.md")
-    assert "Subdoctrine SD-01" not in _text("AGENTS.md")
-    assert "Subdoctrine SD-01" not in _text("GEMINI.md")
+def test_every_door_carries_the_standing_subdoctrine() -> None:
+    for door in DOORS:
+        assert "Subdoctrine SD-01" in _text(door)

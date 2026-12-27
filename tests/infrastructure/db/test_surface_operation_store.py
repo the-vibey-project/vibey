@@ -3,6 +3,9 @@
 
 from tests.infrastructure.db.migrated_database import MigratedDatabase
 from vibey.infrastructure.engine.models.surface_operation_state import SurfaceOperationState
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_surface_operation_repository import (
     PostgresSurfaceOperationRepository,
 )
@@ -23,8 +26,8 @@ async def _restart(store: PostgresSurfaceOperationRepository, op_id: str) -> boo
     return await store.restart(surface="email", op_id=op_id, request_id="req-2", instance="lane-b")
 
 
-async def test_start_is_won_once(migrated_pool: MigratedDatabase) -> None:
-    store = PostgresSurfaceOperationRepository(migrated_pool)
+async def test_start_is_won_once(orm: PostgresOrmInterface) -> None:
+    store = PostgresSurfaceOperationRepository(orm)
 
     assert await _start(store, "once") is True
     assert await _start(store, "once") is False
@@ -35,8 +38,8 @@ async def test_start_is_won_once(migrated_pool: MigratedDatabase) -> None:
     assert await store.get("email", "never") is None
 
 
-async def test_finish_then_get_round_trips_the_result(migrated_pool: MigratedDatabase) -> None:
-    store = PostgresSurfaceOperationRepository(migrated_pool)
+async def test_finish_then_get_round_trips_the_result(orm: PostgresOrmInterface) -> None:
+    store = PostgresSurfaceOperationRepository(orm)
     await _start(store, "page")
 
     assert await store.finish(

@@ -70,6 +70,13 @@ explicitly named the subject). This is the one failure mode unique to conversati
 reply that mentions the trigger again would otherwise recurse and bill indefinitely — so it
 is excluded before anything else is considered.
 
+A mention on a GitHub discussion (`discussion` or `discussion_comment`) is first handed back
+to this workflow as a `workflow_dispatch` with `discussion=true`, because the answering action
+accepts no discussion event. Each `conversation` subcommand then takes `--discussion`: the thread
+is read over GraphQL with its opening post first, a thread that cannot be read whole is refused,
+and the reply is posted as a discussion comment with the same machine label. A discussion is
+never a pull request, so no request on one may change files.
+
 The `evaluate` job holds read-only `contents: read`, `issues: read`, and `pull-requests:
 read`. It runs trusted default-branch workflow code, installs the published `vibey-gh`
 package, resolves the subject and comment ID from either the dispatch inputs or the

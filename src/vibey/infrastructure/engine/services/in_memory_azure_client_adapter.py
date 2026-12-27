@@ -7,7 +7,6 @@ from typing import Any
 from vibey.application.engine.models.azure_discovery_result import AzureDiscoveryResult
 from vibey.application.engine.models.azure_execution_result import AzureExecutionResult
 from vibey.application.engine.models.azure_resource_status import AzureResourceStatus
-from vibey.application.engine.models.mutation_not_authorized_error import MutationNotAuthorizedError
 from vibey.application.engine.services.interfaces.cloud_plan_preview_port_interface import (
     CloudPlanPreviewPortInterface,
 )
@@ -16,6 +15,7 @@ from vibey.domain.engine.models.normalized_resource_change import NormalizedReso
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.services.consent_guard import ConsentGuard
 from vibey.infrastructure.engine.services.interfaces.in_memory_azure_client_adapter_interface import (
     InMemoryAzureClientAdapterInterface,
 )
@@ -45,7 +45,7 @@ class InMemoryAzureClientAdapter(
     async def execute_plan(
         self, spec: DeploymentSpec, consent: DeploymentConsent
     ) -> AzureExecutionResult:
-        self._verify_consent(consent, spec.scope_digest())
+        ConsentGuard().require(consent, spec.scope_digest())
         now = datetime.now(UTC)
         result = AzureExecutionResult(
             deployment_id=f"dep-{spec.spec_id}",
@@ -73,7 +73,7 @@ class InMemoryAzureClientAdapter(
     async def delete_resource(
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
-        self._verify_consent(consent, scope.digest())
+        ConsentGuard().require(consent, scope.digest())
         self.resources.pop(resource_id, None)
 
     async def preview_plan(self, spec: DeploymentSpec) -> tuple[NormalizedResourceChange, ...]:
@@ -84,14 +84,3 @@ class InMemoryAzureClientAdapter(
                 resource_id=spec.spec_id, resource_type="vibey/deployment", action=action
             ),
         )
-
-    def _verify_consent(self, consent: DeploymentConsent, expected_digest: str) -> None:
-        if not consent.explicit_mutation_authorized:
-            raise MutationNotAuthorizedError(
-                "Mutation rejected: explicit mutation consent is not authorized."
-            )
-        if consent.target_scope_digest != expected_digest:
-            raise MutationNotAuthorizedError(
-                f"Mutation rejected: consent scope digest mismatch "
-                f"(expected {expected_digest}, got {consent.target_scope_digest})."
-            )
