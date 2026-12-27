@@ -208,11 +208,17 @@ def test_a_deploy_subcommand_needs_a_known_project(verb: str) -> None:
 
 
 @pytest.mark.parametrize("verb", ["plan", "cancel", "rollback"])
-def test_a_deploy_subcommand_takes_a_named_project(verb: str, tmp_path: Path) -> None:
+def test_a_deploy_subcommand_resolves_a_named_project_and_checks_its_phase(
+    verb: str, tmp_path: Path
+) -> None:
     app = InMemoryApp()
     pid = _id(_new(app, tmp_path))
 
-    assert "w" in _ok(app, "deploy", verb, pid)
+    result = invoke(app, ["deploy", verb, pid])
+
+    assert result.exit_code == 3, result.output
+    assert f"deploy {verb} applies in" in result.output
+    assert "the project is in design" in result.output
 
 
 def test_design_alone_prints_its_help() -> None:
