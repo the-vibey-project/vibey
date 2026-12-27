@@ -99,11 +99,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_json_engines_cost_ledger.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_llm.py": {
     "setattr": 7,
     "patch": 0,
@@ -124,20 +119,10 @@
     "patch": 0,
     "mock": 1
   },
-  "tests/cli/test_main.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_main_integration.py": {
     "setattr": 1,
     "patch": 0,
     "mock": 0
-  },
-  "tests/cli/test_operational_commands.py": {
-    "setattr": 7,
-    "patch": 43,
-    "mock": 43
   },
   "tests/cli/test_retry.py": {
     "setattr": 1,

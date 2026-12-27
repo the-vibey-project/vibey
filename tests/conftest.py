@@ -20,7 +20,6 @@ state the application itself never touches.
 import asyncio
 import contextlib
 import faulthandler
-import getpass
 import os
 import signal
 import sys
@@ -36,8 +35,10 @@ from tests.db_reaper import BackgroundReap, HoldMark, TestDatabaseHold, TestData
 from tests.db_roles import TestDatabaseRoles
 from tests.fakes.hub_lock import HubLockHolder
 from tests.fakes.local_stack import FakeLocalStackFactory
+from tests.support.base_dsn import BaseDsn
 from tests.support.git_environment import InheritedGitEnvironment
 from tests.support.isolation import OutsideServiceGuard
+from tests.support.server_dsn import ServerDsn
 from tests.support.shard_selection import ShardSelection
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
@@ -81,6 +82,8 @@ _MIGRATIONS_DIR = MigrationCatalog.packaged().directory
 # with VIBEY_TEST_TEMPLATE_DB; the default is the name it has always had.
 _TEMPLATE_DB = os.environ.get("VIBEY_TEST_TEMPLATE_DB", "vibey_test_template")
 _ROLES = TestDatabaseRoles.from_environ(os.environ)
+# The `pg-embedded` extra's data directory (#467), gitignored and kept between sessions.
+_EMBEDDED_DATA = Path(__file__).resolve().parents[1] / ".pytest_pg"
 
 
 class WorkerDatabase:
@@ -100,29 +103,30 @@ class WorkerDatabase:
         self._local_run_id = f"{os.getpid()}_{os.urandom(4).hex()}"
 
     @staticmethod
-    def resolve_base_dsn() -> str:
-        return os.environ.get(
-            "_VIBEY_TEST_BASE_DSN",
-            os.environ.get(
-                "VIBEY_TEST_DATABASE_URL",
-                f"postgresql://{getpass.getuser()}@localhost:5432/vibey_test",
-            ),
-        )
+    def base_dsn_resolver() -> BaseDsn:
+        return BaseDsn(os.environ, _EMBEDDED_DATA)
 
-    @staticmethod
-    def replace_dbname(dsn: str, dbname: str) -> str:
-        base, _ = dsn.rsplit("/", 1)
-        return f"{base}/{dbname}"
+    @classmethod
+    def admin_dsn_without_starting_a_server(cls) -> str:
+        """The maintenance database of the server already named. With only the embedded one
+        asked for, nothing is started for it here: the local default stands in."""
+        resolver = cls.base_dsn_resolver()
+        dsn = resolver.default() if resolver.starts_embedded else resolver.resolve().dsn
+        return ServerDsn.with_database(dsn, "postgres")
 
     def setup(self) -> None:
         """Clone this process's database and point the environment at it."""
-        base_dsn = self.resolve_base_dsn()
+        resolved = self.base_dsn_resolver().resolve()
+        base_dsn = resolved.dsn
         self._base_dsn = base_dsn
         # Once per session (a serial run, or the first xdist worker -- the controller collects
         # nothing, so it never gets here), clear what killed sessions left on this server. In
         # the background, so no run waits for it; VIBEY_TEST_REAP=0 turns it off and
         # VIBEY_TEST_REAP_LIMIT caps one session's drops.
         first = os.environ.get("PYTEST_XDIST_WORKER", "gw0") == "gw0"
+        if first:
+            # Which server was chosen (10.f); the DSN itself may hold a password.
+            print(f"test database server: {resolved.source}", file=sys.stderr)
         if first and os.environ.get("VIBEY_TEST_REAP", "1") != "0":
             self._reap = BackgroundReap(
                 TestDatabaseReaper(base_dsn),
@@ -162,7 +166,7 @@ class WorkerDatabase:
 
     async def _setup(self, base_dsn: str) -> str:
         """Create template (if needed) and per-worker clone; return worker DSN."""
-        admin_dsn = self.replace_dbname(base_dsn, "postgres")
+        admin_dsn = ServerDsn.with_database(base_dsn, "postgres")
         wdb = self._worker_db_name()
 
         conn = await asyncpg.connect(admin_dsn)
@@ -178,7 +182,7 @@ class WorkerDatabase:
                 if not exists:
                     await conn.execute(f'CREATE DATABASE "{_TEMPLATE_DB}"')
 
-                template_dsn = self.replace_dbname(base_dsn, _TEMPLATE_DB)
+                template_dsn = ServerDsn.with_database(base_dsn, _TEMPLATE_DB)
                 migrations = Migrator.discover_migrations(_MIGRATIONS_DIR)
                 await Migrator.apply_migrations(template_dsn, migrations)
                 tmpl_conn = await asyncpg.connect(template_dsn)
@@ -219,11 +223,11 @@ class WorkerDatabase:
         finally:
             await conn.close()
 
-        return self.replace_dbname(base_dsn, wdb)
+        return ServerDsn.with_database(base_dsn, wdb)
 
     async def _teardown(self, base_dsn: str) -> None:
         wdb = self._worker_db_name()
-        admin_dsn = self.replace_dbname(base_dsn, "postgres")
+        admin_dsn = ServerDsn.with_database(base_dsn, "postgres")
         conn = await asyncpg.connect(admin_dsn)
         try:
             await conn.execute(
@@ -332,7 +336,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
     can connect (`XdistWorkerBudget`, above). Replaces the flat `--maxprocesses=8` addopts cap."""
     from xdist.plugin import pytest_xdist_auto_num_workers as cores
 
-    admin = WorkerDatabase.replace_dbname(WorkerDatabase.resolve_base_dsn(), "postgres")
+    admin = WorkerDatabase.admin_dsn_without_starting_a_server()
     return XdistWorkerBudget(admin, cores(config)).limit()
 
 
@@ -363,7 +367,11 @@ def pytest_configure(config: pytest.Config) -> None:
     # Nothing is connected here (#400). The base DSN is recorded for the workers this process
     # starts, and no ambient application DSN survives: a run that builds no database must not
     # leave a test pointed at the developer's own.
-    os.environ["_VIBEY_TEST_BASE_DSN"] = WorkerDatabase.resolve_base_dsn()
+    # An embedded server is started only by the processes that selected an integration test,
+    # so nothing is recorded for it here: each worker attaches to the one data directory.
+    resolver = WorkerDatabase.base_dsn_resolver()
+    if not resolver.starts_embedded:
+        os.environ["_VIBEY_TEST_BASE_DSN"] = resolver.resolve().dsn
     os.environ.pop("VIBEY_PG_URL", None)
     os.environ.pop("VIBEY_PG_MIGRATE_URL", None)
 

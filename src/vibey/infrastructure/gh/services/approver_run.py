@@ -39,7 +39,7 @@ from typing import Any
 from vibey.infrastructure.gh.models._pull import _Pull
 from vibey.infrastructure.gh.models.gh_config import GhConfig
 from vibey.infrastructure.gh.services.approval_check import ApprovalCheck
-from vibey.infrastructure.gh.services.gh_transport import GhTransport
+from vibey.infrastructure.gh.services.git_hub_approvals import GitHubApprovals
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.approval_check_interface import (
     ApprovalCheckInterface,
@@ -133,7 +133,7 @@ class ApproverRun(ApproverRunInterface):
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._config = config
-        self._transport: ForgeTransportInterface = transport or GhTransport()
+        self._forge = GitHubApprovals(transport)
         self._check: ApprovalCheckInterface = check or ApprovalCheck()
         self._reviewer = reviewer
         self._ledger = ledger or Path(ApproverRun.DEFAULT_LEDGER).expanduser()
@@ -230,16 +230,13 @@ class ApproverRun(ApproverRunInterface):
     # ------------------------------------------------------------------------------ reads
 
     def _open_pulls(self, cfg: GhConfig) -> tuple[list[_Pull], str]:
-        answer, problem = self._transport.survey(
-            ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,headRefOid"],
-            cwd=cfg.root,
-        )
+        answer, problem = self._forge.open_heads(limit=100, cwd=cfg.root)
         if problem or not isinstance(answer, list):
             return [], problem or "the forge did not answer with a list"
         return [_Pull(int(p["number"]), str(p["headRefOid"])) for p in answer], ""
 
     def _login(self, cfg: GhConfig) -> str:
-        answer, problem = self._transport.survey(["api", "user"], cwd=cfg.root)
+        answer, problem = self._forge.viewer(cwd=cfg.root)
         return "" if problem or not isinstance(answer, dict) else str(answer.get("login") or "")
 
     @staticmethod
@@ -257,9 +254,7 @@ class ApproverRun(ApproverRunInterface):
         reviewed": the check will refuse a stale approval."""
         if not login:
             return False
-        answer, problem = self._transport.survey(
-            ["pr", "view", str(pull.number), "--json", "reviews"], cwd=cfg.root
-        )
+        answer, problem = self._forge.reviews(pull.number, cwd=cfg.root)
         if problem or not isinstance(answer, dict):
             return False
         reviews: Sequence[Any] = answer.get("reviews") or []

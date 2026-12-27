@@ -46,7 +46,7 @@ from vibey.infrastructure.engine.repositories.postgres_job_priority_store import
 )
 
 pytestmark = pytest.mark.integration
-# See tests/cli/test_operational_commands.py: CI's GITHUB_ACTIONS makes typer
+# See tests/cli/ops_support.py: CI's GITHUB_ACTIONS makes typer
 # embed ANSI codes in help and errors; plain substring checks need it off.
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
 _LEASE = timedelta(seconds=30)

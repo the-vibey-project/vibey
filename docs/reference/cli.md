@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
@@ -2170,6 +2170,25 @@ remove` found nothing to remove; `2` a name, plugin, source, ref, URL, command o
 refuses (and typer's own usage errors), or `marketplace update` of a name `[loops]` does not
 declare; `78` your `vibey.toml` cannot be read (or its `[loops]` is refused) or cannot be
 rewritten. `marketplace update` with no name returns the highest code of its marketplaces.
+
+## `vibey loop submit`
+
+```bash
+vibey loop submit PROMPT_FILE --engine ENGINE [--cwd DIR] [--model NAME] [--timeout-seconds 3600]
+```
+
+Sends one run, pinned to `ENGINE`, to that engine's loop over the message bus, and prints its
+progress lines as they arrive. It needs `VIBEY_BUS_AMQP_URL` (or `[bus] amqp_url`) and no
+database. It reads `vibey.toml` from the current directory when there is one. `--cwd` is the
+worktree the run edits (default: the current directory) and `--model` pins a model.
+
+| Exit | Meaning |
+|---|---|
+| the run's own | the run exited |
+| `75` | saturated: no seat accepted the run in time, so try again |
+| `69` | unroutable: the loop cannot run this pin |
+| `2` | unknown engine, or no AMQP URL |
+| `1` | any other ending, or the bus failed |
 
 ## `vibey models`
 
