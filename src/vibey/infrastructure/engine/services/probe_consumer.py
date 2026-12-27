@@ -71,7 +71,7 @@ class ProbeConsumer(ProbeConsumerInterface):
         self._codec = codec
         self._submit = submit
         self._resident_model = resident_model
-        self._cache = cache
+        self._probe_cache = cache
         self._clock = clock
         self._measurements = measurements
         self._log: LoggerInterface = (
@@ -106,7 +106,7 @@ class ProbeConsumer(ProbeConsumerInterface):
         sovereign = self._loop_id is Loop.SOVEREIGNLOOP
         model = message.model_pin if sovereign else None
         started = self._clock.now()
-        cached = self._cache.get(message.engine_id, model)
+        cached = self._probe_cache.get(message.engine_id, model)
         if cached is None or not sovereign or model == self._resident_model():
             result, outcome = await self._run(message, model)
         else:
@@ -149,7 +149,7 @@ class ProbeConsumer(ProbeConsumerInterface):
                 cached_at=None,
             )
             return refused, f"refused:{refused.status.value}"
-        self._cache.record(request.engine_id, model, result)
+        self._probe_cache.record(request.engine_id, model, result)
         return result, f"ran:{result.status.value}"
 
     async def _reply(self, delivery: AmqpDeliveryInterface, result: RunResult) -> None:
