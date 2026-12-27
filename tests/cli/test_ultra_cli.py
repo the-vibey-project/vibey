@@ -20,6 +20,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.ultra import Ultra
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 from vibey.infrastructure.engine.repositories.postgres_ultra_control_store import (
     PostgresUltraControlStore,
 )
@@ -198,14 +199,14 @@ def test_the_store_refuses_other_kinds_and_unknown_projects(tmp_path: Path) -> N
     from vibey.domain.engine.models.unknown_project import UnknownProject
 
     async def check() -> None:
-        pool = await asyncpg.create_pool(ROLES.app_dsn(_owner()))
+        orm = PostgresOrm.from_dsn(ROLES.app_dsn(_owner()), pool_size=1)
         try:
-            store = PostgresUltraControlStore(pool)
+            store = PostgresUltraControlStore(orm)
             with pytest.raises(ValueError, match="not an ULTRA control"):
                 await store.record(uuid4(), EventKind.TURN_COMPLETED, {}, at=datetime.now(UTC))
             with pytest.raises(UnknownProject):
                 await store.record(uuid4(), EventKind.ULTRA_STARTED, {}, at=datetime.now(UTC))
         finally:
-            await pool.close()
+            await orm.dispose()
 
     asyncio.run(check())

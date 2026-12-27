@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Mapping
-from typing import Final
 
 from vibey.infrastructure.engine.repositories.budget_cap_draft_builder import BudgetCapDraftBuilder
 from vibey.infrastructure.engine.repositories.interfaces.project_budget_store_support_interface import (
@@ -34,17 +33,6 @@ class ProjectBudgetStoreSupport(ProjectBudgetStoreSupportInterface):
     (`ledger_guard.APP_ROLE_GRANTS`), which is everything this needs; the ledger stays
     append-only, and a cap is never changed without its event.
     """
-
-    """Reads `(max_dollars, max_turns)` from a project's config: the brake's own parser."""
-
-    _LOCK_PROJECT: Final = "SELECT * FROM project WHERE id = $1 FOR NO KEY UPDATE"
-
-    _WRITE_CAPS: Final = """
-UPDATE project
-SET config = (config - $2::text[]) || $3::jsonb, updated_at = now()
-WHERE id = $1
-RETURNING *
-"""
 
     @classmethod
     @functools.cache
