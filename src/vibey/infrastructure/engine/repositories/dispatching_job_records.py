@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -16,6 +16,7 @@ from vibey.application.engine.services.interfaces.repository_telemetry_interface
 from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.services.job_dispatch import JobDispatch
+from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.repositories.dispatch_statements import DispatchStatements
 from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
     DispatchOutboxWriterInterface,
@@ -71,15 +72,20 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
     ) -> tuple[bool, tuple[JobDispatch, ...]]:
         """The fenced ack, and the first dispatch of every job it unblocked, or nothing."""
         async with self._orm.transaction() as conn:
-            project: UUID | None = await conn.scalar(self._statements.ack(job_id, owner=owner))
-            if project is None:
+            acked = await conn.execute(self._statements.ack(job_id, owner=owner))
+            settled = acked.mappings().first()
+            if settled is None:
                 return False, ()
+            record = self._record(settled)
             statement = self._dispatches.release_dependents(job_id)
             rows = (await conn.execute(statement)).mappings().all()
             released = tuple(self._dispatch_from(row) for row in rows)
+            # After every job statement: the append takes the project's `event_seq` row.
+            # The ack goes first, so the ledger reads cause before the dispatches it caused.
+            await self._events.append(conn, self._drafts.succeeded(record, owner=owner))
             for dispatch in released:
                 await self._writer.write(conn, dispatch)
-        self._moved(project, "acked")
+        self._moved(record.project_id, "acked")
         return True, released
 
     async def ack(self, job_id: UUID, *, owner: str) -> bool:
@@ -87,7 +93,11 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
 
     async def nack(self, job_id: UUID, *, owner: str, error: Mapping[str, object]) -> bool:
         statement = self._dispatches.nack_redispatch(job_id, owner=owner, error=error)
-        return await self._settle_and_redispatch(statement, "nacked")
+        return await self._settle_and_redispatch(
+            statement,
+            "nacked",
+            lambda done: self._drafts.attempt_failed(done, owner=owner, error=error),
+        )
 
     async def defer(
         self,
@@ -100,19 +110,27 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
         statement = self._dispatches.defer_redispatch(
             job_id, owner=owner, retry_at=retry_at, error=error
         )
-        return await self._settle_and_redispatch(statement, "deferred")
+        return await self._settle_and_redispatch(
+            statement,
+            "deferred",
+            lambda done: self._drafts.deferred(done, owner=owner, error=error),
+        )
 
     async def _settle_and_redispatch(
-        self, statement: ReturningUpdate[Any], transition: str
+        self,
+        statement: ReturningUpdate[Any],
+        transition: str,
+        draft: Callable[[JobRecord], LedgerEventDraft],
     ) -> bool:
-        """A settle and the next dispatch in one transaction. A row the settle failed
-        for good has no next dispatch."""
+        """A settle, the next dispatch and the ledger event in one transaction. A row the
+        settle failed for good has no next dispatch."""
         async with self._orm.transaction() as conn:
             row = (await conn.execute(statement)).mappings().first()
             if row is None:
                 return False
-            # `defer` returns no state: it always re-readies.
-            if str(row.get("state", JobState.READY.value)) == JobState.READY.value:
+            record = self._record(row)
+            await self._events.append(conn, draft(record))
+            if record.state is JobState.READY:
                 await self._writer.write(conn, self._dispatch_from(row))
         self._transition(row["project_id"], transition)
         return True
@@ -122,12 +140,14 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
     ) -> JobRecord | None:
         """The row a delivery points at, leased to `owner`, or None."""
         statement = self._dispatches.claim_dispatched(dispatch, owner=owner, lease=lease)
-        async with self._orm.transaction() as conn:
-            row = (await conn.execute(statement)).mappings().first()
-        if row is None:
+        record = await self._ledgered(
+            statement,
+            lambda held: self._drafts.claimed(held, dispatch_seq=dispatch.dispatch_seq),
+        )
+        if record is None:
             return None
         self._transition(dispatch.project_id, "claimed")
-        return self._record(row)
+        return record
 
     async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None:
         async with self._orm.connect() as conn:
@@ -174,6 +194,10 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
             row = (await conn.execute(dispatches.park_dead_letter(dispatch))).mappings().first()
             if row is None:
                 return False
+            record = self._record(row)
+            await self._events.append(
+                conn, self._drafts.parked(record, owner=None, reason="dead_lettered")
+            )
             prompt = dispatches.dead_letter_prompt(str(row["kind"]), delivery_limit)
             gate = dispatches.dead_letter_gate(row["project_id"], dispatch.job_id, prompt)
             gate_id = (await conn.execute(gate)).scalar_one()

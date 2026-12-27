@@ -33,6 +33,7 @@ class LocalDoctorProbesInterface(Protocol):
         web_search: Callable[[], tuple[list[str], bool]] | None = ...,
         run_inputs: Callable[[], tuple[list[str], bool]] | None = ...,
         isolation: Callable[[], tuple[list[str], bool]] | None = ...,
+        eternity: Callable[[], tuple[list[str], bool]] | None = ...,
         ollama_residency: OllamaResidencyInterface | None = ...,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         """The sections `vibey doctor` runs, from the printing helpers it names; the run-inputs

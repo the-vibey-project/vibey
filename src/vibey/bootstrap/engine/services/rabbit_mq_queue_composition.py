@@ -31,6 +31,9 @@ from vibey.infrastructure.engine.repositories.dispatching_job_records import (
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
 from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
     PostgresHumanGateRepository,
 )
@@ -74,7 +77,7 @@ class RabbitMqQueueComposition(RabbitMqQueueCompositionInterface):
         )
         names = QueueNames(settings.prefix)
         topology = RabbitMqJobTopology(client, names, settings.rabbitmq)
-        writer = DispatchOutboxWriter()
+        writer = LedgeredDispatchOutboxWriter(DispatchOutboxWriter())
         records = DispatchingJobRecords(
             store.orm,
             writer=writer,

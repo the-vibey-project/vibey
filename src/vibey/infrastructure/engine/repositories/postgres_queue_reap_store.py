@@ -40,13 +40,21 @@ from vibey.infrastructure.engine.repositories.dispatch_statements import Dispatc
 from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
     DispatchOutboxWriterInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.job_event_draft_builder_interface import (
+    JobEventDraftBuilderInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.job_event_draft_builder import JobEventDraftBuilder
+from vibey.infrastructure.engine.repositories.job_repository_support import JobRepositorySupport
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
 from vibey.infrastructure.engine.repositories.queue_reap_statements import QueueReapStatements
 from vibey.infrastructure.engine.repositories.queue_reap_store_support import QueueReapStoreSupport
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
@@ -68,6 +76,7 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         thresholds: ReapThresholds = QueueReapStoreSupport.DEFAULT_THRESHOLDS,
         policy: QueueReapPolicyInterface = QueueReap.queue_reap_policy(),
         drafts: ReapEventDraftBuilderInterface | None = None,
+        job_drafts: JobEventDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         exhausted_gate: DeliveryExhaustedGateInterface = QueueReaper.delivery_exhausted_gate(),
         dead_letter_gate: BusDeadLetterGateInterface = BusDeadLetterHandler.bus_dead_letter_gate(),
@@ -78,10 +87,13 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
         self._orm = orm
         self._statements = QueueReapStatements()
         self._dispatches = DispatchStatements()
-        self._writer = DispatchOutboxWriter() if writer is None else writer
+        self._writer = (
+            LedgeredDispatchOutboxWriter(DispatchOutboxWriter()) if writer is None else writer
+        )
         self._thresholds = thresholds
         self._policy = policy
         self._drafts = drafts
+        self._job_drafts = job_drafts if job_drafts is not None else JobEventDraftBuilder()
         self._appender = appender
         self._exhausted_gate = exhausted_gate
         self._dead_letter_gate = dead_letter_gate
@@ -125,9 +137,10 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
             if verdict is None:
                 return None
             if verdict.action is ReapAction.REQUEUE:
-                await self._requeue(conn, row["id"])
+                written = await self._requeue(conn, row["id"])
             else:
-                await conn.execute(self._statements.park_leased(row["id"]))
+                parked = await conn.execute(self._statements.park_leased(row["id"]))
+                written = parked.mappings().one()
                 request = self._exhausted_gate.request(kind=row["kind"], verdict=verdict)
                 await self._raise_gate(conn, row["project_id"], row["id"], request)
             await self._appender.append(
@@ -141,13 +154,29 @@ class PostgresQueueReapStore(PostgresQueueReapStoreInterface):
                     at=now,
                 ),
             )
+            # Who held the lease and when it ran out, read before the update cleared them.
+            await self._appender.append(
+                conn,
+                self._job_drafts.lease_expired(
+                    JobRepositorySupport.strict_job_rows().to_record(dict(written)),
+                    expired_owner=row["lease_owner"],
+                    expired_at=row["lease_expires_at"],
+                ),
+            )
+            if verdict.action is ReapAction.REQUEUE:
+                await self._redispatch(conn, written)
             return verdict
 
-    async def _requeue(self, conn: Any, job_id: UUID) -> None:
-        """Re-ready the row and, if it is a dispatched one, write its next dispatch to
-        the outbox on the same transaction."""
-        row = (await conn.execute(self._statements.requeue(job_id))).mappings().first()
+    async def _requeue(self, conn: Any, job_id: UUID) -> Mapping[Any, Any]:
+        """Re-ready the row. Returns the row as written."""
+        statement = self._statements.requeue(job_id)
+        row: Mapping[Any, Any] | None = (await conn.execute(statement)).mappings().first()
         assert row is not None  # nosec B101 -- locked by the caller's transaction
+        return row
+
+    async def _redispatch(self, conn: Any, row: Mapping[Any, Any]) -> None:
+        """The next dispatch of a re-readied row that was dispatched before, written after
+        the events that caused it, on the same transaction."""
         if row["dispatch_seq"] == 0:
             return
         await self._writer.write(

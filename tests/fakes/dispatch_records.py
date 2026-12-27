@@ -23,7 +23,8 @@ from vibey.infrastructure.engine.services.interfaces.dispatch_publisher_interfac
 class FakeDispatchOutboxWriter:
     """One row per job and generation, as the outbox's unique key allows."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, store: InMemoryQueueStore | None = None) -> None:
+        self._store = store
         self.written: list[JobDispatch] = []
         self.keys: list[str] = []
 
@@ -31,6 +32,15 @@ class FakeDispatchOutboxWriter:
         key = f"dispatch:{dispatch.job_id}:{dispatch.dispatch_seq}{key_suffix}"
         if key in self.keys:
             return False
+        if self._store is not None:
+            await self._store.ledger.append(
+                self._store.drafts.dispatched(
+                    self._store.jobs[dispatch.job_id],
+                    dispatch_seq=dispatch.dispatch_seq,
+                    not_before=dispatch.not_before,
+                    key=key,
+                )
+            )
         self.keys.append(key)
         self.written.append(dispatch)
         return True
@@ -40,11 +50,11 @@ class FakeDispatchingJobRecords(FakeJobRepository):
     def __init__(
         self,
         *,
-        writer: FakeDispatchOutboxWriter,
+        writer: FakeDispatchOutboxWriter | None = None,
         store: InMemoryQueueStore | None = None,
     ) -> None:
         super().__init__(store=store)
-        self.writer = writer
+        self.writer = FakeDispatchOutboxWriter(store=self.store) if writer is None else writer
         self.dispatch_seq: dict[UUID, int] = {}
         self.dispatched_at: dict[UUID, datetime | None] = {}
 
@@ -108,21 +118,12 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         await self._dispatch(self._jobs[job_id])
         return True
 
-    async def reap(self) -> int:
-        now = self.store.clock.now()
-        dispatched = [
-            job.id
-            for job in self._jobs.values()
-            if job.state is JobState.LEASED
-            and job.lease_expires_at is not None
-            and job.lease_expires_at < now
-            and self.dispatch_seq.get(job.id, 0) > 0
-        ]
-        reaped = await super().reap()
-        for job_id in dispatched:
-            if self._jobs[job_id].state is JobState.READY:
-                await self._dispatch(self._jobs[job_id])
-        return reaped
+    async def _settle_reaped(self, job: JobRecord) -> None:
+        """Each re-readied row that was dispatched before is dispatched again, right after
+        its own expiry, as the PostgreSQL store's one-transaction-per-row reap does."""
+        await super()._settle_reaped(job)
+        if job.state is JobState.READY and self.dispatch_seq.get(job.id, 0) > 0:
+            await self._dispatch(job)
 
     async def ack_and_release(
         self, job_id: UUID, *, owner: str
@@ -156,7 +157,12 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             or not self._deps_met(job.id)
         ):
             return None
-        return self.lease(job.id, owner=owner, lease=lease)
+        leased = self._leased_row(job, owner=owner, lease=lease)
+        await self.store.ledger.append(
+            self.store.drafts.claimed(leased, dispatch_seq=dispatch.dispatch_seq)
+        )
+        self._jobs[job.id] = leased
+        return leased
 
     async def snapshot(self, job_id: UUID) -> DispatchSnapshot | None:
         job = self._jobs.get(job_id)
@@ -218,7 +224,7 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             )
         ):
             return False
-        self.store.jobs[job.id] = replace(
+        parked = replace(
             job,
             state=JobState.AWAITING_HUMAN,
             lease_owner=None,
@@ -226,6 +232,10 @@ class FakeDispatchingJobRecords(FakeJobRepository):
             attempts=max(job.attempts - 1, 0),
             updated_at=now,
         )
+        await self.store.ledger.append(
+            self.store.drafts.parked(parked, owner=None, reason="dead_lettered")
+        )
+        self.store.jobs[job.id] = parked
         gate = HumanGateRecord(
             gate_id=uuid4(),
             project_id=job.project_id,

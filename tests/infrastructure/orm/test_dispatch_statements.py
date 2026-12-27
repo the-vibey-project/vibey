@@ -114,10 +114,8 @@ def test_nack_redispatch_bumps_below_the_bound_and_clears_the_stamp() -> None:
     assert "CASE WHEN (job.attempts >= job.max_attempts)" in sql
     assert "least(" in sql and "power(" in sql and "random()" in sql
     assert compiled.params["dispatched_at"] is None
-    assert (
-        "RETURNING job.project_id, job.id, job.state, job.dispatch_seq, job.kind, job.run_after"
-        in sql
-    )
+    # The queue's own `RETURNING` of the whole row: the dispatch and the ledger read it.
+    assert "RETURNING job.id, job.project_id, " in sql and "job.dispatch_seq" in sql
 
 
 def test_defer_redispatch_always_bumps() -> None:
@@ -131,4 +129,4 @@ def test_defer_redispatch_always_bumps() -> None:
     assert "dispatch_seq=(job.dispatch_seq +" in sql
     assert "job.lease_owner =" in sql and "job.state =" in sql
     assert retry_at in compiled.params.values()
-    assert "RETURNING job.project_id, job.id, job.dispatch_seq, job.kind, job.run_after" in sql
+    assert "RETURNING job.id, job.project_id, " in sql and "job.dispatch_seq" in sql

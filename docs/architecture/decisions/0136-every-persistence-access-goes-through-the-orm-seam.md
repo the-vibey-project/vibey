@@ -1,4 +1,4 @@
-# 0134 — Every persistence access goes through the ORM seam
+# 0136 — Every persistence access goes through the ORM seam
 
 **Status:** proposed — the seam is being built under epic #1030; the operator ratifies by merging · **Date:** 2026-12-27 ·
 **Cites:** sub-doctrines 9.b, 9.n, 10.e · **Related:** ADR-0002, ADR-0016, ADR-0017, ADR-0018, ADR-0020, ADR-0044, ADR-0055, ADR-0117 ·

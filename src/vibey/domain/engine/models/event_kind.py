@@ -103,6 +103,9 @@ class EventKind(StrEnum):
     # who named themselves, the account and the device. The BudgetCapChanged pattern;
     # only a trusted event counts, so no engine can declare it.
     ULTRA_NO_CAP_CHANGED = "UltraNoCapChanged"
+    # ETERNITY (#1178) held the host's lane back because a reading was over a limit: the
+    # worker and what was read. One per back-off decision, not per poll.
+    ETERNITY_BACKED_OFF = "EternityBackedOff"
     # A human gate was answered (`vibey answer`, the Kubernetes operator, any client): the
     # gate, its kind, the answer, the request that answered it, who named themselves and
     # which account ran it. Written in the same transaction as the compare-and-set that
@@ -193,3 +196,7 @@ class EventKind(StrEnum):
     # Evidence factors derived for rotation (8.g). Trusted only. It opens, closes and spends
     # nothing.
     WEIGHTS_DERIVED = "WeightsDerived"
+    # A corpus was brought to a newer dump (#1608): the corpus, the dump's day and digest,
+    # and what it replaced. In the fleet ledger. Trusted only; it opens, closes and spends
+    # nothing.
+    CORPUS_REFRESHED = "CorpusRefreshed"

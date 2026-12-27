@@ -1424,3 +1424,38 @@ def test_worker_sets_prefetch_to_its_parallelism_and_drains_on_exit(
     (count,) = wired.consumer.prefetch
     assert f"parallelism={count}" in res.output
     assert wired.consumer.drains == 1
+
+
+@pytest.mark.parametrize("argv", [["worker", "--once"], ["worker", "--all-projects", "--once"]])
+def test_worker_eternity_runs_one_lane(
+    app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    async def seed_empty() -> None:
+        async with app.open_app() as resources:
+            await resources.projects.create("eternity", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+    lane = tmp_path / "lane"
+    (tmp_path / "vibey.toml").write_text(f'[eternity]\nlock_file = "{lane}"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    wired = _ComposedWithFakeWakeup(app)
+    res = runner.invoke(Main.app, [*argv, "--eternity", "-j", "4"], obj=wired.composition)
+    assert res.exit_code == 0, res.output
+    assert "eternity: one lane at a time" in res.output
+
+
+def test_worker_refuses_a_bad_eternity_table(
+    app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def seed_empty() -> None:
+        async with app.open_app() as resources:
+            await resources.projects.create("bad-eternity", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+    (tmp_path / "vibey.toml").write_text("[eternity]\nspeed = 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    wired = _ComposedWithFakeWakeup(app)
+    res = runner.invoke(Main.app, ["worker", "--once"], obj=wired.composition)
+    assert res.exit_code == 2, res.output
+    assert "no key 'speed'" in res.output

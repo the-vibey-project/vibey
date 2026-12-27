@@ -15,7 +15,6 @@ import textwrap
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 
@@ -267,7 +266,7 @@ def test_the_typer_function_runs_the_module_command(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(
         "vibey.cli.engine.services.acp_command.AcpCommand.acp_command",
-        Mock(return_value=_Recorder()),
+        lambda *_, **__: _Recorder(),
     )
 
     AcpCommand.acp(no_bootstrap=True)

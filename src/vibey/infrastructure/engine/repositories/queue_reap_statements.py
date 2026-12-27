@@ -74,13 +74,8 @@ class QueueReapStatements(QueueReapStatementsInterface):
                 dispatch_seq=func.coalesce(func.nullif(generation, 0) + 1, 0),
                 dispatched_at=None,
             )
-            .returning(
-                job.c["id"],
-                job.c["project_id"],
-                job.c["dispatch_seq"],
-                job.c["kind"],
-                job.c["run_after"],
-            )
+            # The whole row: the ledger records the job as it now stands (#623).
+            .returning(*job.c)
         )
 
     def park_leased(self, job_id: UUID) -> Update:
@@ -95,6 +90,7 @@ class QueueReapStatements(QueueReapStatementsInterface):
                 attempts=func.greatest(job.c["attempts"] - 1, 0),
                 updated_at=func.now(),
             )
+            .returning(*job.c)
         )
 
     def raise_gate(self, values: Mapping[str, object]) -> ReturningInsert[Any]:
@@ -216,6 +212,7 @@ class QueueReapStatements(QueueReapStatementsInterface):
             "attempts",
             "max_attempts",
             "lease_expires_at",
+            "lease_owner",
         )
         return select(*(job.c[name] for name in names))
 

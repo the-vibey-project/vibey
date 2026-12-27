@@ -904,7 +904,7 @@ full = '''
 | Rotation & engines | `docs/plans/rotation-and-engines.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| System design and why each hard call was made | `docs/architecture/decisions/` (133 ADRs) |
+| System design and why each hard call was made | `docs/architecture/decisions/` (136 ADRs) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion workstreams (JIRA, clouds, k8s, clients, …) | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -932,7 +932,7 @@ brief = '''
 | Data model | `docs/plans/data-model.md` |
 | Phase protocols | `docs/plans/phase-protocols.md` |
 | Implementation plan | `docs/plans/implementation-plan.md` |
-| ADRs | `docs/architecture/decisions/` (133 ADRs: 0001–0133) |
+| ADRs | `docs/architecture/decisions/` (136 ADRs: 0001–0136) |
 | User-facing docs | `README.md` Quickstart, `docs/guides/` |
 | Expansion runbooks | `docs/runbooks/expansion/` (22 runbooks, `00-master-plan.md` first) |
 | Contribution workflow, hooks, branch flow, PR expectations | `CONTRIBUTING.md` |
@@ -944,9 +944,9 @@ trees in the same PR.'''
 [appendix]
 id = "sd-01"
 # SD-01 §8: carry the text verbatim in the system prompt or CLAUDE.md of every agent it governs.
-# It was in CLAUDE.md alone. Whether AGENTS.md and GEMINI.md must carry it too is a governance
-# question for the operator (#1688), so this keeps today's behaviour and says so.
-agents = ["claude"]
+# The operator ruled on 2026-12-26 that it binds AGENTS.md, GEMINI.md and the rule trees too
+# (#713, answering the question #1688 left open). tests/meta/test_sd01_carriage.py keeps it there.
+agents = ["claude", "agents", "gemini"]
 full = '''
 ## Standing subdoctrine SD-01 (carried verbatim per its §8)
 

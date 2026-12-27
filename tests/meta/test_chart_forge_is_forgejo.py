@@ -19,7 +19,7 @@ VALUES = REPO / "deploy" / "helm" / "vibey" / "values.yaml"
 SURFACES = REPO / "deploy" / "helm" / "vibey" / "templates" / "surfaces.yaml"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 FORGEJO = "vibey-vibey-forgejo"
-PINNED = re.compile(r"^codeberg\.org/forgejo/forgejo:[0-9][^@]*@sha256:[0-9a-f]{64}$")
+PINNED = re.compile(r"^data\.forgejo\.org/forgejo/forgejo:[0-9][^@]*@sha256:[0-9a-f]{64}$")
 
 
 def _docs(profile: str) -> list[dict[str, Any]]:
@@ -36,7 +36,7 @@ def _one(docs: list[dict[str, Any]], kind: str, name: str) -> dict[str, Any]:
 def test_values_name_the_forge_forgejo() -> None:
     surfaces = yaml.safe_load(VALUES.read_text(encoding="utf-8"))["surfaces"]
     assert "gitea" not in surfaces
-    assert surfaces["forgejo"]["image"]["repository"] == "codeberg.org/forgejo/forgejo"
+    assert surfaces["forgejo"]["image"]["repository"] == "data.forgejo.org/forgejo/forgejo"
 
 
 def test_the_forge_deployment_runs_a_pinned_forgejo_image() -> None:

@@ -8,7 +8,6 @@ forces, and a stale record never read as a running hub.
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 import typer
@@ -298,7 +297,7 @@ def test_the_three_commands_are_on_vibey_hub(monkeypatch: pytest.MonkeyPatch) ->
         def stop(self, timeout: float) -> None:
             calls.append(("stop", timeout))
 
-    monkeypatch.setattr(HubEngine, "hub_engine", Mock(return_value=Recorder()))
+    monkeypatch.setattr(HubEngine, "hub_engine", lambda *_, **__: Recorder())
     assert runner.invoke(Main.app, ["hub", "status"]).exit_code == 0
     assert runner.invoke(Main.app, ["hub", "start", "--timeout", "3"]).exit_code == 0
     assert runner.invoke(Main.app, ["hub", "stop"]).exit_code == 0

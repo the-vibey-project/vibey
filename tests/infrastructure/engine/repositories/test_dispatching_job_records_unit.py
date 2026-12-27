@@ -59,6 +59,34 @@ def _row(**overrides: Any) -> dict[str, Any]:
     return {**row, **overrides}
 
 
+def _appended() -> tuple[FakeResult, FakeResult]:
+    """What one ledger append asks for: the new `seq`, then the event row read back."""
+    event: dict[str, object] = dict.fromkeys(("engine_id", "job_id", "causation_id"))
+    event.update(
+        event_id=UUID(int=8),
+        project_id=PROJECT,
+        cycle=1,
+        phase="build",
+        seq=1,
+        kind="JobEnqueued",
+        correlation_id=PROJECT,
+        provenance="trusted",
+        produced_at=AT,
+        payload={},
+        digest="d",
+    )
+    return FakeResult(scalar=1), FakeResult([event])
+
+
+def _ledgered(orm: FakeOrm) -> list[str]:
+    """The kind of every event appended on the fake connection, in order."""
+    return [
+        statement.compile().params["param_4"]  # type: ignore[attr-defined]
+        for statement in orm.connection.statements
+        if str(statement).startswith("SELECT append_event(")
+    ]
+
+
 def _records(
     *results: FakeResult | BaseException,
 ) -> tuple[DispatchingJobRecords, FakeDispatchOutboxWriter, FakeOrm]:
@@ -67,44 +95,49 @@ def _records(
 
 
 async def test_acking_releases_each_unblocked_job_with_its_dispatch() -> None:
-    records, writer, _ = _records(FakeResult(scalar=PROJECT), FakeResult([_row()]))
+    records, writer, orm = _records(
+        FakeResult([_row(state="succeeded")]), FakeResult([_row()]), *_appended()
+    )
 
     ok, released = await records.ack_and_release(JOB, owner="w")
 
     assert ok and [d.job_id for d in released] == [JOB] == [d.job_id for d in writer.written]
+    assert _ledgered(orm) == ["JobSucceeded"]
 
 
 async def test_a_refused_ack_releases_nothing() -> None:
-    records, writer, _ = _records()
+    records, writer, orm = _records()
 
     assert await records.ack(JOB, owner="w") is False
-    assert writer.written == []
+    assert writer.written == [] == _ledgered(orm)
 
 
 @pytest.mark.parametrize(("state", "sent"), [("ready", 1), ("failed", 0)])
 async def test_a_settle_writes_the_next_dispatch_only_for_a_ready_row(
     state: str, sent: int
 ) -> None:
-    records, writer, _ = _records(FakeResult([_row(state=state)]))
+    records, writer, orm = _records(FakeResult([_row(state=state)]), *_appended())
 
     assert await records.nack(JOB, owner="w", error={})
     assert len(writer.written) == sent
+    assert _ledgered(orm) == ["JobAttemptFailed"]
 
 
 async def test_a_refused_defer_changes_nothing() -> None:
-    records, writer, _ = _records()
+    records, writer, orm = _records()
 
     assert await records.defer(JOB, owner="w", retry_at=AT, error={}) is False
-    assert writer.written == []
+    assert writer.written == [] == _ledgered(orm)
 
 
 async def test_a_delivery_leases_the_row_it_points_at_or_nothing() -> None:
-    records, _, _ = _records(FakeResult([_row(state="leased", lease_owner="w")]))
+    records, _, orm = _records(FakeResult([_row(state="leased", lease_owner="w")]), *_appended())
 
     claimed = await records.claim_dispatched(DISPATCH, owner="w", lease=LEASE)
 
     assert claimed is not None and claimed.id == JOB
     assert await records.claim_dispatched(DISPATCH, owner="w", lease=LEASE) is None
+    assert _ledgered(orm) == ["JobClaimed"]
 
 
 async def test_a_snapshot_reads_the_row_or_nothing() -> None:
@@ -136,13 +169,15 @@ async def test_sweeping_sends_first_and_lost_dispatches_again() -> None:
 
 
 async def test_a_dead_pointer_parks_its_row_behind_a_gate() -> None:
-    records, _, _ = _records(
-        FakeResult([{"project_id": PROJECT, "kind": "build.implement"}]),
+    records, _, orm = _records(
+        FakeResult([_row(state="awaiting_human")]),
+        *_appended(),
         FakeResult(scalar=UUID(int=3)),
     )
 
     assert await records.park_dead_letter(DISPATCH, delivery_limit=3)
     assert await records.park_dead_letter(DISPATCH, delivery_limit=3) is False
+    assert _ledgered(orm) == ["JobParked"]
 
 
 def _enqueue() -> EnqueueRequest:
@@ -223,18 +258,23 @@ async def test_a_flush_that_fails_is_only_said() -> None:
 
 
 async def test_enqueueing_writes_the_first_dispatch_with_the_row() -> None:
-    records, writer, _ = _records(
-        FakeResult([_row(dispatch_seq=0)]), FakeResult(), FakeResult([_row(dispatch_seq=1)])
+    records, writer, orm = _records(
+        FakeResult([_row(dispatch_seq=0)]),
+        *_appended(),
+        FakeResult(),
+        FakeResult([_row(dispatch_seq=1)]),
     )
 
     job = await records.enqueue(_enqueue())
 
     assert [(d.job_id, d.dispatch_seq) for d in writer.written] == [(job.id, 1)]
+    assert _ledgered(orm) == ["JobEnqueued"]
 
 
 async def test_a_job_that_still_waits_is_enqueued_without_a_dispatch() -> None:
-    records, writer, _ = _records(FakeResult([_row(dispatch_seq=0)]))
+    records, writer, orm = _records(FakeResult([_row(dispatch_seq=0)]), *_appended())
 
     await records.enqueue(_enqueue())
 
     assert writer.written == []
+    assert _ledgered(orm) == ["JobEnqueued"]

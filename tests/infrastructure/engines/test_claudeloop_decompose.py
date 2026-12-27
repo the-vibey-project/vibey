@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.fakes.engines import ScriptedBoundedLoop
 from vibey.domain.engine.models.acceptance_criterion import AcceptanceCriterion
 from vibey.domain.engine.models.effort import Effort
 from vibey.domain.engine.services.design_spec import DesignSpec
-from vibey.infrastructure.engine.models.claude_loop_result import ClaudeLoopResult
 from vibey.infrastructure.engine.services.claude_loop_work_plan_producer import (
     ClaudeLoopWorkPlanProducer,
 )
@@ -17,20 +17,6 @@ from vibey.infrastructure.engine.services.interfaces.work_plan_decoder_interface
     WorkPlanDecoderInterface,
 )
 from vibey.infrastructure.engine.services.work_plan_decoder import WorkPlanDecoder
-
-
-class FakeProcess:
-    def __init__(self, responses: list[str]) -> None:
-        self.responses = responses
-        self.calls = []  # type: ignore[var-annotated]
-
-    async def run(self, spec, *, web_search=False):  # type: ignore[no-untyped-def]
-        self.calls.append((spec, web_search))
-        return ClaudeLoopResult(
-            "run-1",
-            spec.worktree_path / ".claudeloop/runs/run-1",
-            self.responses.pop(0),
-        )
 
 
 def _spec() -> DesignSpec:
@@ -79,7 +65,7 @@ def _valid_items() -> str:
 
 async def test_decompose_decodes_a_valid_item_graph(tmp_path: Path) -> None:
     producer = ClaudeLoopWorkPlanProducer(
-        process=FakeProcess([_valid_items()]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([_valid_items()]), worktree_path=tmp_path
     )
 
     items = await producer.decompose(_spec())
@@ -94,7 +80,7 @@ async def test_decompose_decodes_a_valid_item_graph(tmp_path: Path) -> None:
 async def test_decompose_rejects_missing_or_empty_items(tmp_path: Path) -> None:
     for payload in ('{"items": []}', '{"nope": 1}'):
         producer = ClaudeLoopWorkPlanProducer(
-            process=FakeProcess([payload]), worktree_path=tmp_path
+            process=ScriptedBoundedLoop([payload]), worktree_path=tmp_path
         )
         with pytest.raises(ValueError, match="non-empty items list"):
             await producer.decompose(_spec())
@@ -102,14 +88,14 @@ async def test_decompose_rejects_missing_or_empty_items(tmp_path: Path) -> None:
 
 async def test_decompose_rejects_non_object_items_and_missing_keys(tmp_path: Path) -> None:
     producer = ClaudeLoopWorkPlanProducer(
-        process=FakeProcess(['{"items": ["not-an-object"]}']), worktree_path=tmp_path
+        process=ScriptedBoundedLoop(['{"items": ["not-an-object"]}']), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="must be an object"):
         await producer.decompose(_spec())
 
     missing_key = json.dumps({"items": [{"title": "no id"}]})
     producer = ClaudeLoopWorkPlanProducer(
-        process=FakeProcess([missing_key]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([missing_key]), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="missing item_id"):
         await producer.decompose(_spec())
@@ -120,13 +106,15 @@ async def test_decompose_rejects_bad_verification_and_list_shapes(tmp_path: Path
         {"items": [{"item_id": "ws", "title": "x", "verification": "nope"}]}
     )
     producer = ClaudeLoopWorkPlanProducer(
-        process=FakeProcess([bad_verification]), worktree_path=tmp_path
+        process=ScriptedBoundedLoop([bad_verification]), worktree_path=tmp_path
     )
     with pytest.raises(ValueError, match="verification must be an object"):
         await producer.decompose(_spec())
 
     bad_list = json.dumps({"items": [{"item_id": "ws", "title": "x", "acceptance_ids": "AC-1"}]})
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([bad_list]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([bad_list]), worktree_path=tmp_path
+    )
     with pytest.raises(ValueError, match="expected a list"):
         await producer.decompose(_spec())
 
@@ -156,7 +144,9 @@ async def test_decompose_fails_fast_on_a_structurally_invalid_graph(tmp_path: Pa
             ]
         }
     )
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([invalid]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([invalid]), worktree_path=tmp_path
+    )
 
     with pytest.raises(ValueError, match="invalid decomposition"):
         await producer.decompose(_spec())
@@ -187,7 +177,9 @@ async def test_decompose_normalizes_model_ids_to_the_worktree_shape(tmp_path: Pa
             ]
         }
     )
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([payload]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([payload]), worktree_path=tmp_path
+    )
 
     items = await producer.decompose(_spec())
 
@@ -220,7 +212,9 @@ async def test_decompose_rejects_ids_that_collide_or_vanish_after_normalization(
             ]
         }
     )
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([colliding]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([colliding]), worktree_path=tmp_path
+    )
     with pytest.raises(ValueError, match="duplicate item id"):
         await producer.decompose(_spec())
 
@@ -238,7 +232,9 @@ async def test_decompose_rejects_ids_that_collide_or_vanish_after_normalization(
             ]
         }
     )
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([vanishing]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([vanishing]), worktree_path=tmp_path
+    )
     with pytest.raises(ValueError, match="normalizes to nothing"):
         await producer.decompose(_spec())
 
@@ -246,7 +242,7 @@ async def test_decompose_rejects_ids_that_collide_or_vanish_after_normalization(
 async def test_decompose_prompt_carries_the_verification_house_rules(tmp_path: Path) -> None:
     """Engines invented per-item verification styles and root-level test
     stubs live; the prompt must pin the expectations."""
-    process = FakeProcess([_valid_items()])
+    process = ScriptedBoundedLoop([_valid_items()])
     producer = ClaudeLoopWorkPlanProducer(process=process, worktree_path=tmp_path)
 
     await producer.decompose(_spec())
@@ -277,7 +273,9 @@ async def test_decompose_names_an_unknown_effort_rather_than_a_missing_key(
             ]
         }
     )
-    producer = ClaudeLoopWorkPlanProducer(process=FakeProcess([payload]), worktree_path=tmp_path)
+    producer = ClaudeLoopWorkPlanProducer(
+        process=ScriptedBoundedLoop([payload]), worktree_path=tmp_path
+    )
     with pytest.raises(ValueError, match="unknown est_effort 'enormous'"):
         await producer.decompose(_spec())
 
@@ -297,14 +295,16 @@ async def test_decompose_goes_through_the_shared_decoder(tmp_path: Path) -> None
 
     decoder = CountingDecoder()
     producer = ClaudeLoopWorkPlanProducer(
-        process=FakeProcess([_valid_items()]), worktree_path=tmp_path, decoder=decoder
+        process=ScriptedBoundedLoop([_valid_items()]), worktree_path=tmp_path, decoder=decoder
     )
 
     await producer.decompose(_spec())
 
     assert decoder.validated == 1
     assert isinstance(
-        ClaudeLoopWorkPlanProducer(process=FakeProcess([]), worktree_path=tmp_path)._decoder,
+        ClaudeLoopWorkPlanProducer(
+            process=ScriptedBoundedLoop([]), worktree_path=tmp_path
+        )._decoder,
         WorkPlanDecoderInterface,
     )
 
@@ -321,7 +321,7 @@ async def test_the_decomposer_asks_its_process_for_the_isolation_it_was_given(
 ) -> None:
     from vibey.domain.engine.models.isolation_level import IsolationLevel
 
-    process = FakeProcess(["not json"])
+    process = ScriptedBoundedLoop(["not json"])
     producer = ClaudeLoopWorkPlanProducer(
         process=process, worktree_path=tmp_path, isolation=IsolationLevel.CONTAINER
     )
