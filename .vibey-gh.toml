@@ -334,6 +334,13 @@ pin_version = true
 # ruleset stood beside the declared one unremarked. See [skip_markers] and [branch_health].
 # changelog.yml: `vibey-gh changelog check` on every pull request into develop. See
 # [changelog].
+#
+# conversation.yml (the `@vibey` mention answerer) is left out on purpose (#1590), for the
+# reasons docs/architecture/decisions/0081-vibey-chat-on-github.md records or implies: the
+# handle `@vibey` belongs to an unrelated GitHub user; this repository already answers
+# `/vibey` through chat.yml on an open-weights model; and the template calls a paid model
+# that nothing here declares for it (8.b; `paid_review` declares the reviewer alone). Add it
+# once a `vibey` identity of this project's own exists and that paid use is declared.
 workflows = ["merge-train.yml", "promote-to-main.yml", "provenance.yml", "release-surfaces.yml", "repository-profile.yml", "pr-evaluate.yml", "pr-review.yml", "automation-bootstrap.yml", "github-release.yml", "conventional-commits.yml", "skip-markers.yml", "branch-health.yml", "ruleset-drift.yml", "changelog.yml"]
 # No path merges with the `union` driver. The changelog it existed for is written as
 # fragments now ([changelog]), and the driver never helped where it mattered: GitHub's
