@@ -48,7 +48,7 @@ The schema of the core tables is `VibeyConfig` and `parse_config` in
 [`src/vibey/domain/config.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/config.py);
 [`src/vibey/infrastructure/config_loader.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/config_loader.py)
 loads it. The newer tables (`[hub]`, `[web]`, `[loops]`, `[inputs]`, `[acp]`, `[supervisor]`,
-`[failover]`, `[sabbath]`, `[host_health]`) have loaders of their own, named in each row below.
+`[failover]`, `[sabbath]`, `[eternity]`, `[host_health]`) have loaders of their own, named in each row below.
 
 ## Where each table is read { #what-is-read-at-runtime-today }
 
@@ -94,6 +94,7 @@ project.
 | [`[supervisor]`](#supervisor) | `install`: the project's (or `--config`). `status`, `doctor`: this folder's. `vibey acp`: your own | Depends on the command | `infrastructure/supervisor.py` | Live. |
 | [`[failover]`](#failover) | The worktree's (or `--config`); a project worker reads its repository's | Anyone | `vibey driver` and the full worker (`infrastructure/driver/settings_loader.py`) | Live. |
 | [`[sabbath]`](#sabbath) | This folder's (this machine's own file, never committed) | Anyone | `vibey` commands (`infrastructure/sabbath.py`) | Live. |
+| [`[eternity]`](#eternity) | This folder's | Anyone | `vibey worker`, `vibey eternity` (`infrastructure/engine/services/host_eternity_gate.py`) | Live. |
 | [`[host_health]`](#host_health) | This folder's | Anyone | `vibey doctor` (`cli/host_health.py`) | Live. |
 | `[local_models]` | `.vibey-gh.toml`, not `vibey.toml` | The repository | `vibey-gh slots` | See [below](#local_models). |
 | `skills_context`, `review` | The project's record only | Not a `vibey.toml` table | The worker | See [Skills context](#skills_context) and [Automated review checks](#review). |
@@ -218,6 +219,7 @@ variable wins. Engine sessions never inherit them: each engine starts from the a
 | `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`) | Overrides [`[engines.claudeloop_local] profile`](#enginesclaudeloop_local) when set and not empty. For the worker it is the only way to name a profile other than `local`. |
 | `VIBEY_LOCAL_MAX_TURNS` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`), for every local runner session it starts | The turn limit each gptossloop or qwenloop session starts with, in place of its per-effort limit: a whole number of at least `1`, or `unlimited` (handed to the runner as `100000`, a count no session reaches). Anything else is refused with a `ConfigError` naming the variable. `vibey worker --local-max-turns` sets it for that worker. Paid engines keep their own limits. |
 | `VIBEY_OLLAMA_URL`, `VIBEY_OLLAMA_MODEL`, `VIBEY_SOVEREIGN_MODEL` | The sovereign DESIGN and DECOMPOSE client (`OllamaChatClient.from_environment`), and the endpoint and model the worker hands gptossloop | The local model server (default `http://127.0.0.1:11434`) and the model. The model is `VIBEY_OLLAMA_MODEL`, else the variant `VIBEY_SOVEREIGN_MODEL` names (`heretic` or `stock`), else `heretic`: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (`domain/sovereign_model.py`, ADR-0099). `stock` is `gpt-oss:20b`. The other `VIBEY_OLLAMA_*` tuning variables (`_TIMEOUT`, `_CONTEXT`, `_OUTPUT`, `_THINK`, `_RETRY_THINK`, `_RETRY_CONTEXT`, `_TEMPERATURE`, `_FIT`) and `VIBEY_REVISION` are in the [CLI reference](cli.md#environment-variables). |
+| `VIBEY_ETERNITY` | `vibey worker` and `vibey eternity` | `1`, `true`, `yes` or `on` turns ETERNITY on; `0`, `false`, `no` or `off` turns it off; overrides [`[eternity] enabled`](#eternity). |
 | `VIBEY_SABBATH_ENABLED` | Every check of the Sabbath window (`infrastructure/sabbath.py`) | `false`, `0`, `no` or `off` declares the Sabbath off for this process; `true`, `1`, `yes` or `on` declares it on. It overrides [`[sabbath] enabled`](#sabbath) either way; unset, the table decides. |
 | `VIBEY_INPUTS_ACCESS_KEY`, `VIBEY_INPUTS_SECRET_KEY` | The SeaweedFS run-input store, when a run or `vibey inputs` needs it | The two credentials of a [`[inputs] store = "seaweedfs"`](#inputs) store. These are the default names; `[inputs] access_key_env` and `secret_key_env` name others. Never written to a log, an error or `vibey doctor` output. |
 | `VIBEY_LLM_WIRE_LOG` | `vibey` with `-ddd` sets it when unset; the sovereign DESIGN and DECOMPOSE client reads it (`OllamaChatClient.from_environment`); `vibey llm tail` reads it to find the file | Path of the wire log: every request to the local model and its reply as it streams, one JSON object per line (`request`, `chunk`, `response`, `error`), redacted by the ledger's redactor and created readable by its owner alone. Set, the client asks Ollama for a streamed reply (`stream: true`) and writes each piece as it arrives; unset, it makes the one blocking request it always made. `-ddd` sets it to `~/.local/state/vibey/llm-wire.jsonl` unless it is already set, so a path you chose is never overridden. Covers the sovereign providers' traffic to Ollama; a BUILD engine's own conversation is in its run directory's `events.jsonl`. The file is never rotated: remove it when it is large. |
@@ -2207,9 +2209,10 @@ Settings every sovereign surface adapter shares.
 |---|---|---|---|
 | `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
 
-The keys below are validated and stored for the queued surface lanes. Nothing reads them
-yet, so changing one has no effect today. The number of lanes per surface and the write
-prefetch are deliberately not keys: both are 1.
+The keys below configure the queued surface lanes (`vibey surface serve`) and their
+callers. With `transport = "direct"`, the default, surfaces are reached directly and the
+lane keys have nothing to act on. The number of lanes per surface and the write prefetch are
+deliberately not keys: both are 1.
 
 | Field | Type | Default | Allowed |
 |---|---|---|---|
@@ -2474,6 +2477,46 @@ table's `enabled` in either direction; unset, the table decides.
 [sabbath]
 latitude  = 34.97
 longitude = -82.44
+```
+
+## `[eternity]` { #eternity }
+
+ETERNITY pacing ([#1178](https://github.com/the-vibey-project/vibey/issues/1178)): a worker
+runs one job at a time, rests after each so it is busy about `duty_cycle` of the time, and
+holds off while the host is strained. It claims nothing while it holds, so jobs wait in the
+queue and no lease is held through a rest. Off unless declared. Read from `./vibey.toml` by
+`vibey worker` and `vibey eternity`; an unknown key or an out-of-range value is refused.
+`VIBEY_ETERNITY=1` (or `0`) overrides `enabled`, and `vibey worker --eternity` turns it on
+for that worker.
+
+A strained look waits `backoff_seconds`, doubling up to `max_backoff_seconds`, and lowers
+the duty cycle by `duty_step` (never below `duty_floor`); each finished job raises it back.
+Leaving strain needs the limit cleared by `recovery_margin`. A signal the host cannot
+report is listed as unmeasured and never guessed. The one lane is a file lock, so two
+workers on one host do not run two jobs at once. A pending rest is not saved: a restarted
+worker starts without it. The Sabbath is checked first and is unaffected.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turn ETERNITY on. |
+| `duty_cycle` | `0.8` | Share of time a job may be running. |
+| `duty_floor` | `0.3` | The lowest the duty cycle is lowered to. |
+| `duty_step` | `0.1` | How far one strained look lowers it, and one finished job raises it. |
+| `free_memory_floor` | `0.2` | Least free memory, as a share. |
+| `thermal_floor` | `1.0` | Least speed the OS reports (1.0 is unthrottled). |
+| `load_ceiling` | `0.8` | Most one-minute load per logical CPU. |
+| `swapout_pages_per_minute` | `1000` | Most pages written to swap per minute. |
+| `require_ac` | `true` | Hold while the host is on a battery or UPS; an unreadable power source is reported unmeasured. |
+| `swap_window_seconds` | `10` | Shortest span a swap rate is taken over; a sooner look reports it unmeasured. |
+| `recovery_margin` | `0.05` | Extra clearance needed to leave a back-off. |
+| `backoff_seconds` | `60` | First back-off wait. |
+| `max_backoff_seconds` | `900` | Longest back-off wait. |
+| `lock_file` | `~/.local/state/vibey/eternity-lane` | The file whose lock is the host's one lane. |
+
+```toml
+[eternity]
+enabled = true
+duty_cycle = 0.7
 ```
 
 ## `[host_health]` { #host_health }

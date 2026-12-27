@@ -28,6 +28,9 @@ if TYPE_CHECKING:
     from vibey.application.engine.services.interfaces.engine_adapter_interface import (
         EngineAdapterInterface,
     )
+    from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+        EternityGateInterface,
+    )
     from vibey.application.engine.services.interfaces.host_connector_interface import (
         HostConnectorInterface,
     )
@@ -188,6 +191,7 @@ class BootstrapSupportInterface(Protocol):
         azure_client: Any | None = ...,
         sabbath: SabbathGateInterface | None = ...,
         deploy: DeployConfig | None = ...,
+        eternity: EternityGateInterface | None = ...,
     ) -> WorkerLoopInterface:
         """The full-phase dispatcher: every job kind vibey enqueues, routed."""
         ...
