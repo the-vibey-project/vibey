@@ -99,8 +99,8 @@ def _scripted(
         base_environ={
             "PATH": "/orch/.venv/bin:/usr/bin",
             "VIRTUAL_ENV": "/orch/.venv",
-            "KEEP": "1",
-            "SOVEREIGNLOOP_MODEL": "old",
+            "HOME": "/home/fake",
+            "GPTOSSLOOP_MODEL": "old",
         },
         python_env=OrchestratorPythonEnv({"VIRTUAL_ENV": "/orch/.venv"}),
     )
@@ -168,17 +168,80 @@ async def test_start_resolves_isolates_and_starts_a_session(tmp_path: Path) -> N
     executor, spawner = _scripted(tmp_path, paths={"fakeloop": "/opt/engines/fakeloop"})
     request = _request(tmp_path)
 
-    run = await executor.start(request, env_overlay={"SOVEREIGNLOOP_MODEL": "gpt-oss:20b"})
+    run = await executor.start(request, env_overlay={"GPTOSSLOOP_MODEL": "gpt-oss:20b"})
 
     [call] = spawner.spawns
     assert call.argv == ("/opt/engines/fakeloop", "run", "plan.md")
     assert "VIRTUAL_ENV" not in call.env
     assert call.env["PATH"] == "/usr/bin"
-    assert call.env["KEEP"] == "1"
-    assert call.env["SOVEREIGNLOOP_MODEL"] == "gpt-oss:20b"
+    assert call.env["HOME"] == "/home/fake"
+    assert call.env["GPTOSSLOOP_MODEL"] == "gpt-oss:20b"
     assert call.cwd == Path(request.cwd)
     assert call.start_new_session is True
     assert await run.wait(1) == 0
+
+
+# Fake values only: the names are what is under test.
+_SERVICE_SECRETS = {
+    "VIBEY_PG_URL": "postgresql://fake:fake@db.invalid/fake",
+    "PGPASSWORD": "fake-pg",
+    "PGHOST": "db.invalid",
+    "DATABASE_URL": "postgresql://fake@db.invalid/fake",
+    "VIBEY_AMQP_URL": "amqp://fake:fake@broker.invalid/",
+    "GH_TOKEN": "fake-gh",
+    "UNDECLARED_SECRET": "fake-undeclared",
+    "VIBEY_HUB_URL": "http://127.0.0.1:1",
+    "VIBEY_WEB_TOKEN_FILE": "/fake/token",
+    "VIBEY_WEB_STATE": "hub",
+    "BRAVE_SEARCH_API_KEY": "fake-brave",
+}
+
+
+async def _spawned_env(tmp_path: Path, engine: EngineId, base: dict[str, str]) -> dict[str, str]:
+    spawner = ScriptedProcessSpawner({("fakeloop",): ScriptedProcess})
+    executor = LocalRunExecutor(
+        binaries={engine: "fakeloop"},
+        root=tmp_path / "work",
+        policy=RunArgsPolicy(),
+        spawner=spawner,
+        locator=FakeExecutableLocator({}),
+        reaper=ProcessReaper(grace_seconds=1.0),
+        base_environ=base,
+        python_env=OrchestratorPythonEnv({}),
+    )
+    run = await executor.start(_request(tmp_path, engine_id=engine.value), env_overlay={})
+    assert await run.wait(1) == 0
+    return dict(spawner.spawns[0].env)
+
+
+@pytest.mark.parametrize("engine", list(EngineId))
+async def test_a_session_gets_none_of_the_services_secrets(
+    tmp_path: Path, engine: EngineId
+) -> None:
+    env = await _spawned_env(tmp_path, engine, {"PATH": "/usr/bin", **_SERVICE_SECRETS})
+
+    assert env == {
+        "PATH": "/usr/bin",
+        "VIBEY_WEB_STATE": "none:not-given",
+    }
+
+
+async def test_each_adapter_gets_only_its_own_declared_variables(tmp_path: Path) -> None:
+    base = {"ANTHROPIC_API_KEY": "fake-a", "OPENAI_API_KEY": "fake-o"}
+
+    claude = await _spawned_env(tmp_path, EngineId.CLAUDELOOP, base)
+    codex = await _spawned_env(tmp_path, EngineId.CODEXLOOP, base)
+
+    assert claude["ANTHROPIC_API_KEY"] == "fake-a" and "OPENAI_API_KEY" not in claude
+    assert codex["OPENAI_API_KEY"] == "fake-o" and "ANTHROPIC_API_KEY" not in codex
+
+
+async def test_the_test_harness_route_still_reaches_a_session(tmp_path: Path) -> None:
+    base = {"VIBEY_HARNESS_ROUTE": "auto", "VIBEY_HARNESS_WAIT_SECONDS": "5"}
+
+    env = await _spawned_env(tmp_path, ENGINE, base)
+
+    assert env == {**base, "VIBEY_WEB_STATE": "none:not-given"}
 
 
 async def test_an_unresolved_binary_is_spawned_by_name(tmp_path: Path) -> None:
