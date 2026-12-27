@@ -179,7 +179,7 @@ class PostgresResourcesFactory(PostgresResourcesFactoryInterface):
                     abandonments=PostgresProjectAbandonmentStore(orm, projects=projects),
                     ultra_controls=PostgresUltraControlStore(orm),
                     queue_reap_store=PostgresQueueReapStore(pool, thresholds=reap_thresholds),
-                    engine_dispatch_store=PostgresEngineDispatchStore(pool),
+                    engine_dispatch_store=PostgresEngineDispatchStore(orm),
                     failover_store=PostgresFailoverStore(orm),
                     pairing_ledger=PostgresPairingLedger(orm),
                     acp_session_repository=PostgresAcpSessionRepository(pool),
