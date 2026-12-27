@@ -7,7 +7,7 @@ description: Install vibey with one command on macOS or Linux, set up what it ne
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
-> machine ready to run a first project on your own hardware. About 15 minutes, plus the model
+> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
 > download of roughly 12 GB.
 >
 > ```bash
@@ -25,52 +25,32 @@ description: Install vibey with one command on macOS or Linux, set up what it ne
 > **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
 > `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
 > running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
-> Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is missing.
+> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
+> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
+> missing.
 <!-- standard-block:install:end -->
-
-<!-- remove-after-release:start -->
-**Until the next release:** `--full` works from the release that follows pull request #1978. Until then the script refuses it as an unknown option; use [the manual path](#without-full-the-manual-path).
-<!-- remove-after-release:end -->
 
 This page is for anyone putting vibey on a Mac or a Linux computer, and for anyone connecting
 it to an editor or chat assistant (`vibey connect`).
-vibey is at version 0.4.0 and held below 1.0, so commands can still change between releases.
-Windows is not supported.
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or
+Codex session. Windows is not supported.
 
-**Checked on** macOS against the vibey-engine 0.4.0 source on `develop` (2026-11-24). The
-engine-only install was run end to end in a throwaway home folder. The `--full` steps were read
-from the script on the branch for #1978 and its tests; they were not run on a fresh machine here.
+**Checked on** macOS (2026-11-24). The engine-only install was run end to end in a throwaway home
+folder. The `--full` steps were read from the script and its tests; they were not run on a fresh
+machine here.
 
-## The lesson
+## How it works
 
-Daniel had a new laptop open on the bench and a cup of tea going cold beside it.
+Without `--full`, the script installs vibey's programs and stops. With it, the script then runs
+vibey's own setup commands one at a time, naming each before it starts: PostgreSQL, the database,
+RabbitMQ, Ollama, the local model and the connection to your chat tools.
 
-**Daniel:** Professor, the page says one command. One command for a database, a model and an
-engine? That sounds too good.
+If a step fails, the run stops, says which one, and prints the command that does that step alone.
+Running the whole installer again leaves finished steps as they are.
 
-**Professor Feynman:** Think of moving into a new flat. The removal van brings your furniture.
-That is one trip. But the flat also needs the water switched on, the electricity connected and
-the post redirected. A good removal firm can arrange all of those for you, if you tick the boxes,
-and each one is still a separate job with its own people.
-
-**Daniel:** So the plain command is the van, and `--full` is ticking every box.
-
-**Professor Feynman:** Yes. Without `--full`, the script installs vibey's programs and stops. With
-it, the script then runs vibey's own setup commands, one at a time, and tells you each one before
-it starts: PostgreSQL, the database, Ollama, the model, and the connection to your chat tools.
-
-**Daniel:** And if one of them fails halfway?
-
-**Professor Feynman:** It stops at that job, says which one, and prints the command that does
-that job alone. Run the whole thing again and the jobs already done are left as they are.
-
-**Daniel:** Then why does the page say some things are still mine?
-
-**Professor Feynman:** Because they are about your house rules, not the furniture. Your shell
-profile is yours: vibey prints the line, and you decide to keep it. And `pg_hba.conf` is the
-lock on the database's front door. vibey will not change a lock it did not fit. That is where my
-picture stops working: a removal firm might change your locks if you asked, and vibey never does.
-`vibey doctor` keeps saying so until you have.
+Some things stay yours. vibey prints the lines for your shell profile and you keep them. It never
+edits `pg_hba.conf`, PostgreSQL's access rules; `vibey doctor` keeps reporting it until you have
+locked it down.
 
 ## Do it
 
@@ -113,20 +93,8 @@ picture stops working: a removal firm might change your locks if you asked, and 
    you want that engine.
 
 6. **Use it.** Drive vibey from Claude Code or another chat tool with
-   [Let another LLM drive vibey](drive-from-an-llm.md), or from a terminal or an app with
+   [Use vibey from another tool](drive-from-an-llm.md), or from a terminal or an app with
    [Drive a project from anywhere](drive-a-project.md).
-
-## Daniel's teach-back
-
-**Daniel:** The one command always installs vibey's programs, and `uv` and Python if they are
-missing. With `--full` it also runs vibey's own setup commands in order: PostgreSQL, the
-database, the broker, Ollama, the model, and `vibey connect`. Each step can be switched off with its
-`VIBEY_FULL_*=0` switch, a failure stops the run and names the command to repeat, and running it
-again is safe. These stay with me: keeping the `VIBEY_PG_URL` and `VIBEY_BUS_AMQP_URL` lines,
-running `vibey surface serve --all`, and the `scram-sha-256` lines in `pg_hba.conf`.
-
-**Professor Feynman:** All correct. One addition: `vibey doctor` runs at the end every time, so
-the last screen is always the honest list of what is still missing.
 
 ## The details
 
@@ -146,8 +114,7 @@ the command that repeats it alone. Every step is safe to run twice.
 | Clients | `vibey connect --yes` | `VIBEY_FULL_CONNECT=0` | Writes vibey into every chat and editor client it knows. `VIBEY_FULL_CONNECT_CLIENTS="claude_code zed"` limits it to those. Claude Code and VS Code entries go into the folder you ran the installer from. |
 
 When the step needs `sudo` and there is no terminal to ask on, it stops and tells you what to run
-instead. `vibey install --database`, `vibey install --model` and `vibey models --default-tag`
-ship in the same release as `--full`.
+instead.
 
 ### Every option and switch the installer reads
 
@@ -155,9 +122,9 @@ ship in the same release as `--full`.
 |---|---|---|
 | `--full` | off | Runs the setup steps above after installing. |
 | `--from-source DIR` | none | Clones the whole repository into `DIR` (or updates it with `git pull --ff-only`), builds it with `uv sync --extra dev`, and installs the commands from that copy. |
-| `--help` | | Prints the usage. Piped through `curl` it works from the release after #1978; before that, run it on a downloaded copy (`sh install.sh --help`). |
-| `VIBEY_ENGINE_EXTRAS` | `hub` | The engine's extras. `hub` carries what `vibey serve`, `vibey hub` and the hub `vibey mcp` starts need. Set it empty for the bare engine. From the release after #1978. |
-| `VIBEY_ENGINE_PACKAGE` | `vibey-engine` | The package to install. `VIBEY_ENGINE_PACKAGE='vibey-engine==0.4.0'` pins a version. |
+| `--help` | | Prints the usage, also when piped through `curl` (`... \| sh -s -- --help`). |
+| `VIBEY_ENGINE_EXTRAS` | `hub` | The engine's extras. `hub` carries what `vibey serve`, `vibey hub` and the hub `vibey mcp` starts need. Set it empty for the bare engine. |
+| `VIBEY_ENGINE_PACKAGE` | `vibey-engine` | The package to install. `VIBEY_ENGINE_PACKAGE='vibey-engine==1.0.1'` pins a version. |
 | `VIBEY_REPOSITORY` | `https://github.com/the-vibey-project/vibey.git` | What `--from-source` clones. |
 | `VIBEY_UV_INSTALLER` | `https://astral.sh/uv/install.sh` | Where `uv` comes from when it is missing. |
 | `VIBEY_OLLAMA_INSTALLER` | `https://ollama.com/install.sh` | Ollama's installer on Linux. |
@@ -187,15 +154,6 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    curl -fsSL https://raw.githubusercontent.com/the-vibey-project/vibey/main/scripts/install.sh | sh
    ```
 
-   <!-- remove-after-release:start -->
-   On the current release this installs the bare engine. The hub needs its `hub` extra, so add
-   it (the release after #1978 does this by default):
-
-   ```bash
-   uv tool install --reinstall 'vibey-engine[hub]'
-   ```
-   <!-- remove-after-release:end -->
-
 2. **PostgreSQL 14 or newer.** Use your own, or let vibey install it:
 
    ```bash
@@ -214,22 +172,6 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    `vibey migrate` for later upgrades. Options: `--db-name` (default `vibey`), `--owner-role`
    (`vibey`), `--app-role` (`vibey_app`), `--admin-user` (you with Homebrew, `postgres` through
    `sudo` with `pacman`, `apt-get` or `dnf`).
-
-   <!-- remove-after-release:start -->
-   On the current release `vibey install --database` does not exist yet. Create the database with
-   PostgreSQL's own `createdb` as an owner role, then let `vibey migrate` create the application
-   role and grant it exactly what it needs, giving the owner's address to that one command only
-   ([database roles](../reference/configuration.md#database-roles)):
-
-   ```bash
-   VIBEY_PG_MIGRATE_URL=postgresql://OWNER@localhost:5432/vibey \
-   VIBEY_PG_URL=postgresql://vibey_app:PASSWORD@localhost:5432/vibey \
-   vibey migrate
-   ```
-
-   Replace `OWNER` with the role that owns the database and `PASSWORD` with a new password of
-   your choosing. You should see `ledger guard in force`.
-   <!-- remove-after-release:end -->
 
 4. **Bring it up.** vibey reaches its surfaces through lanes, which need RabbitMQ:
    `vibey install --rabbitmq` on Arch Linux and macOS, then export
@@ -260,14 +202,6 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    vibey install --model
    ```
 
-   <!-- remove-after-release:start -->
-   On the current release, pull it with Ollama directly:
-
-   ```bash
-   ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE
-   ```
-   <!-- remove-after-release:end -->
-
    The stock `gpt-oss:20b` is the opt-in alternative (`VIBEY_SOVEREIGN_MODEL=stock`); see
    [Local models on Ollama](local-models-ollama.md).
 
@@ -277,7 +211,7 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    vibey connect --yes
    ```
 
-   [Let another LLM drive vibey](drive-from-an-llm.md) explains what this writes and where.
+   [Use vibey from another tool](drive-from-an-llm.md) explains what this writes and where.
 
 9. **Optional extras.** `vibey searxng install` runs a local search engine so the local model's
    research can search the web ([ADR-0102](../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md)).
@@ -305,7 +239,7 @@ exit code. `vibey doctor --json` prints the same as one JSON document.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `gptossloop ... auth FAIL ... model ... is not served ...; pull it first` | Ollama answers, but the default model is not in it. | `vibey install --model`, or the `ollama pull` line it names. |
+| `gptossloop ... auth FAIL ... model ... is not served ...; pull it first` | `gptossloop` is switched on and Ollama answers, but the default model is not in it. | `vibey install --model`, or the `ollama pull` line it names. |
 | `postgresql NOT INSTALLED` | No PostgreSQL client tools on your `PATH`. | `vibey install --postgres`. |
 | `UNKNOWN ledger-guard`, `db-passwordless`, `gate-notices` with `VIBEY_PG_URL is not set` | The database checks cannot run. | Export the `VIBEY_PG_URL` line, open a new terminal, run it again. |
 | `FAIL local-auth` | PostgreSQL still accepts connections without `scram-sha-256`. | Add the `pg_hba.conf` lines from SECURITY.md section 7 and restart PostgreSQL. |
@@ -326,7 +260,7 @@ but nothing new is built for them.
 
 - **To connect vibey to an assistant or editor:** run `vibey connect` (add `--dry-run` to see
   what it would write). The [ACP guide](acp.md) covers Zed and the other ACP editors, and
-  [Drive vibey from an LLM](drive-from-an-llm.md) covers MCP hosts.
+  [Use vibey from another tool](drive-from-an-llm.md) covers MCP hosts.
 - **To keep the hub running** without a launcher: `vibey hub start` starts it in the
   background, does nothing if one already runs, and `vibey hub stop` stops it. `vibey acp`
   installs user-level services that keep the hub and a worker running.
@@ -354,11 +288,11 @@ updates the same copy instead of making a second one. If the repository's home i
 Run the same install command again. It reinstalls the newest published vibey in place. With
 `--full`, every setup step is repeated, and each one leaves finished work as it is.
 
-vibey stays below 1.0 for now (`[version] max_major = 0` in `.vibey-gh.toml`), so a breaking
-change takes a minor version, not a major one. Before an upgrade:
+A breaking change takes a minor version, never an automatic 2.0.0 (`[version] max_major = 1` in
+`.vibey-gh.toml`), so read the changelog even for a minor upgrade. Before an upgrade:
 
 1. **The numbers restarted.** On 2026-11-13 the version was reset from the old 4.x line (4.6.0
-   was the last) to 0.3.0, and 0.4.0 followed. 0.3.0 and 0.4.0 are newer than 4.6.0, so a tool
+   was the last) to 0.3.0; 0.4.0 and 1.0.1 followed. They are all newer than 4.6.0, so a tool
    that compares version numbers may not offer them as an upgrade. Run the install command
    again instead: it reinstalls from the newest release.
 2. **`vibey -v` changed meaning.** It now prints the version (`vibey-engine <version>`). Verbose output moved to `-d`
@@ -418,14 +352,14 @@ It is your machine: you can still remove anything with your own tools, such as
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `install: unknown option --full (try --help)` | The script on `main` is older than #1978. | Use [the manual path](#without-full-the-manual-path) until the next release. |
+| `install: unknown option --full (try --help)` | You are running an old saved copy of the script. | Run the one command above, which fetches the current script. |
 | `vibey: command not found` after the installer | `uv`'s tool folder is not on your `PATH` (common when `uv` was already installed elsewhere, or the terminal predates it). | `uv tool update-shell`, then open a new terminal. Or add `export PATH="$(uv tool dir --bin):$PATH"` to your profile. |
 | `vibey doctor` reports an engine `NOT INSTALLED` | The `*loop` commands ship in `vibey-engine`, so this is a `PATH` problem, not a missing package: `vibey` runs from one environment while `PATH` points at another (a venv whose `bin/` is not exported, a shadowing `uv tool` shim, a system `python` install). | In the environment that runs `vibey`, `python -c 'import shutil; print(shutil.which("claudeloop"))'`. If it prints nothing, put that environment's `bin/` on `PATH`, or `uv tool install --reinstall 'vibey-engine[hub]'`, then run `vibey doctor` again. |
 | `vibey doctor` fails `ledger-guard` | One connection string for everything: the application role could rewrite the ledger. | Split the roles ([database roles](../reference/configuration.md#database-roles)). |
 | `install: the postgres step failed ...` (or any step) | That step's command failed; the message above it says why. | Fix that, then run the command it names, or the whole installer again. |
 | `install: the ... step needs sudo ..., and there is no terminal to ask on` | The script was run where it cannot ask for your password. | Run it from a terminal, or skip that step with its `VIBEY_FULL_*=0` switch and do it by hand. |
 | `install: the ollama step uses Homebrew on macOS, and brew is not here` | No Homebrew on this Mac. | Install the Ollama app from https://ollama.com/download, open it once, and run the installer again. |
-| `No module named 'fastapi'` from `vibey serve` or `vibey hub start` | The engine was installed without its `hub` extra (the current release's default). | `uv tool install --reinstall 'vibey-engine[hub]'` |
+| `No module named 'fastapi'` from `vibey serve` or `vibey hub start` | The engine was installed without its `hub` extra (`uv tool install vibey-engine`, or `VIBEY_ENGINE_EXTRAS=""`). | `uv tool install --reinstall 'vibey-engine[hub]'` |
 | `DatabaseNotConfigured` | `VIBEY_PG_URL` is not set in this terminal. | Export the line from your profile, or open a new terminal. |
 | `SurfaceTransportNotConfigured` | Surfaces are reached through their lanes by default, and no AMQP URL is set. | `vibey install --rabbitmq`, then export `VIBEY_BUS_AMQP_URL`; or export `VIBEY_SURFACES_TRANSPORT=direct` to keep surfaces in-process. |
 | `vibey new` exits 75 | The Sabbath: sundown Friday to sundown Saturday, vibey starts no new work. | Wait, or add `--ignore-sabbath` to that one command ([The Sabbath](sabbath.md)). |
@@ -433,7 +367,7 @@ It is your machine: you can still remove anything with your own tools, such as
 
 ## Where next
 
-- [Let another LLM drive vibey](drive-from-an-llm.md): connect Claude Code, Codex, Cursor or Zed
+- [Use vibey from another tool](drive-from-an-llm.md): connect Claude Code, Codex, Cursor or Zed
   and run projects from chat.
 - [Drive a project from anywhere](drive-a-project.md): start, answer, pause and unwind a project
   from a terminal, a chat assistant or Zed.

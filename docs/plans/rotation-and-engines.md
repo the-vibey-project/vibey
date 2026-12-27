@@ -55,32 +55,16 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 > This page lives under `docs/plans/`, which the published site leaves out on purpose; it is
 > kept current because the agent instruction files point here.
 
-## The idea, in one conversation
+## The idea
 
-> The taxi rank outside the station had three cars waiting, and Daniel had been watching
-> which one the dispatcher sent.
->
-> **Daniel:** Professor, why not just send whichever engine is next in line?
->
-> **Professor Feynman:** Because the cars are not the same. Suppose the rank has the
-> company's own cars, which cost nothing to run, and hired cars that charge by the mile.
-> Which do you send first?
->
-> **Daniel:** The company's own, as long as one is free and can do the job.
->
-> **Professor Feynman:** That is the tier rule: local first, paid only when no local car can
-> go. Now, among the company's own cars, you do not always send the newest. Each gets a fair
-> share in proportion to its size, and none is ever left at the rank all day. That is smooth
-> weighted round robin.
->
-> **Daniel:** And a car that is out of petrol?
->
-> **Professor Feynman:** Here is the part people get wrong. A car waiting at a red light
-> will move when the light changes; you know when. A car with an empty tank will not move
-> until somebody pays for fuel, and no clock tells you when that will be. So vibey checks the
-> first at the light change and the second only now and then, on a backoff, and never
-> pretends to know. The picture stops working in one place: a taxi carries one passenger,
-> and our engines can carry the same job from one to another, through the handoff gate.
+vibey's engines are in two tiers. It takes a local engine first and a paid one only when no local
+engine is eligible. Within a tier it uses smooth weighted round robin, so every eligible engine gets
+its share and none starves. Effort is one six-level ladder that each engine translates into its own
+flags; an engine that cannot reach the level asked for still runs, with less weight. A rate limit is
+retried when it resets. Exhausted credit is different, because nobody knows when it will be topped
+up, so it is probed on a backoff. A job can also move between engines, through the handoff gate.
+The round robin applies to BUILD's implement and verify jobs; DESIGN and DECOMPOSE go to one
+provider without rotation.
 
 ## See it on your machine
 
@@ -90,10 +74,10 @@ description: "How vibey chooses the engine for each job: five engines in two tie
    vibey loops
    ```
 
-   You should see `sovereignloop (tier local)` listing `gptossloop` and `qwenloop`,
-   then `paidloop (tier paid)` listing `claudeloop`, `codexloop` and `claudeloop-local`.
-   On a default install the `switched on` row reads `yes` for `gptossloop`, `claudeloop`
-   and `codexloop`, and `no` for the other two. The rows `TRIVIAL` to `ULTRA` show the flags
+   You should see `paidloop (tier paid)` listing `claudeloop`, `codexloop` and
+   `claudeloop-local`, then `sovereignloop (tier local)` listing `gptossloop` and `qwenloop`.
+   On a default install the `switched on` row reads `yes` for `claudeloop` and `codexloop`,
+   and `no` for the other three. The rows `TRIVIAL` to `ULTRA` show the flags
    each level becomes, for example `max-turns 96` for `gptossloop` at `MAX` and
    `(no flags) -> STANDARD` for `codexloop` at `HIGH`.
 
@@ -106,18 +90,6 @@ description: "How vibey chooses the engine for each job: five engines in two tie
    Replace `<project-id>` with an id from `vibey projects`. You should see each engine's
    health, its circuit (`closed`, `half_open` or `open`) and its selection counts; `--json`
    prints the same facts `vibey status --json` carries under `circuits`.
-
-## Daniel's teach-back
-
-> **Daniel:** vibey has five engines in two tiers. It tries the local tier first and uses a
-> paid engine only when no local engine is eligible. Within a tier it uses smooth weighted
-> round robin, so every eligible engine gets its share and none starves. Effort is one
-> six-level ladder that each engine translates into its own flags, and an engine that cannot
-> reach the level asked for still runs but gets less weight. A rate limit is retried when it
-> resets; empty credit is probed on a backoff, because nobody knows when it will be topped up.
->
-> **Professor Feynman:** Good. One fix: the round robin runs only for BUILD's implement and
-> verify jobs. DESIGN and DECOMPOSE go straight to the sovereign provider, with no rotation.
 
 ---
 
@@ -909,7 +881,7 @@ envelope needs, and is used as *input* to brief production, not as the brief.
 
 ### 8.2 The conformance suite
 
-The runners are pre-1.0, so each descriptor is a claim that has to be
+The runners keep changing, so each descriptor is a claim that has to be
 checked. `vibey doctor --conformance` (`application/conformance.py`) asserts,
 per engine:
 

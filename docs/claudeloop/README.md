@@ -12,34 +12,16 @@ description: "Reference for claudeloop, the autonomous Claude Code session runne
 > `claudeloop doctor`, then `claudeloop run plan.md`. In vibey it is the default paid engine; a
 > local backend profile runs the same binary as the `claudeloop-local` engine at no cost.
 
-> [!IMPORTANT]
-> **Work in progress — not a final product:** `claudeloop` and `vibey` are in active development and not a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
-
 > **Now part of the vibey monorepo.** `claudeloop` lives in [the-vibey-project/vibey](https://github.com/the-vibey-project/vibey) at [`src/vibey/domain/claudeloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/claudeloop) (vibey ADR-0021). It is not published on its own any more: it ships inside the [`vibey-engine`](https://pypi.org/project/vibey-engine/) package, so `pip install vibey-engine` installs it (vibey ADR-0037).
 
 [![Ships in vibey](https://img.shields.io/pypi/v/vibey-engine?label=ships%20in%20vibey)](https://pypi.org/project/vibey-engine/)
 [![Python versions](https://img.shields.io/pypi/pyversions/vibey-engine)](https://pypi.org/project/vibey-engine/)
 [![CI](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml/badge.svg)](https://github.com/the-vibey-project/vibey/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE)
 
 **Onion-architected, autonomous Claude Code session runner and full Anthropic
 SDK CLI** — never blocks on a human, distinguishes an exhausted rate-limit
 window from exhausted credits, and resumes safely across usage windows.
-
-## How to read this page
-
-Daniel had been told to "just use claudeloop" and wanted to know what he was signing up for.
-
-**Daniel:** Professor, why not simply run `claude -p` in a loop?
-
-**Professor Feynman:** Because a closed shop door can mean "back at two" or "gone out of
-business". Waiting helps with the first and never with the second. claudeloop reads the sign.
-The top of this page tells you how to start it; the tables further down are for looking things
-up: every command, every exit code, every file it writes.
-
-**Daniel:** So I read the quickstart and keep the rest for later.
-
-**Professor Feynman:** Exactly. The man page, `claudeloop --help`, carries the same tables.
 
 ## What problem this solves
 
@@ -71,7 +53,7 @@ pipx install vibey-engine      # or: uv tool install vibey-engine / pip install 
 claudeloop --version
 ```
 
-You should see `claudeloop 0.4.0` (or the version you installed).
+You should see `claudeloop 1.0.1` (or the version you installed).
 
 Authentication is yours to set up: sign in to Claude Code, or set `ANTHROPIC_API_KEY` or
 `ANTHROPIC_AUTH_TOKEN`. You do not need a separate Claude Code install: `claudeloop doctor` looks
@@ -129,7 +111,7 @@ full reasoning.
 
 ## Commands
 
-Every command below is in `claudeloop --help` (the man page) and `src/claudeloop/cli/app.py`.
+Every command below is in `claudeloop --help` (the man page) and `src/vibey/cli/claudeloop/controllers/app.py`.
 
 | Command | What it does |
 |---|---|
@@ -232,7 +214,7 @@ for the profile's keys.
   PAID). The `claudeloop-local` engine (tier PAID, declared-only) is the same binary run with
   `--profile local`, not declared by default: name it in `[engines].enabled` (ADR-0137), and name another profile with
   `[engines.claudeloop_local] profile` or `VIBEY_CLAUDELOOP_LOCAL_PROFILE` (ADR-0064;
-  `src/vibey/infrastructure/engines/descriptors.py`).
+  `src/vibey/infrastructure/engine/services/claudeloop_local_descriptors.py`).
 - **Effort.** vibey maps its effort ladder onto `--preset` and `--effort`; at `max` and `ultra`
   it passes `--preset high --effort max`, and at ULTRA it passes no `--max-turns` (ADR-0063).
 - **Capability snapshot.** BUILD writes the run's locked capability document and starts every
@@ -258,36 +240,36 @@ Full docs (MkDocs Material sources) live in the
 
 ## Project status
 
-Pre-1.0 (0.4.0, shipped inside `vibey-engine`). The commands on this page run today: `run` and
+`claudeloop` ships inside `vibey-engine` 1.0.1. The commands on this page run today: `run` and
 `resume` drive Claude Code through `claude-agent-sdk`, `sessions` and `doctor` run against your
 environment, and **`claudeloop api`** exposes a generated 1:1 Anthropic SDK REST surface with a CI
 drift gate. The milestone labels (M1 to M5) in the original plan record are history: that file is
 preserved verbatim and its status line predates the commands above.
 
-CI holds all four layers, `domain`, `application`, `infrastructure` and `cli`, to 100% line and
-branch coverage, each as its own gate, on Python 3.12, 3.13 and 3.14 (the `tools` job in
-`.github/workflows/ci.yml`). A live suite (`tests/live/`) exercises the installed console script.
+CI holds its code, with the rest of `vibey-engine`, to 100% line and branch coverage in each of the
+enforced layers (`.github/workflows/ci.yml`), on Python 3.12, 3.13 and 3.14. A live suite
+(`tests/live/`) exercises the installed console script.
 `run` / `resume` log to stderr twice — a human-readable stream and a JSON line stream —
 controlled by `--log-level`; see
 [logging and observability](https://github.com/the-vibey-project/vibey/blob/develop/docs/claudeloop/guides/logging-and-observability.md).
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/CONTRIBUTING.md) for the
+Contributions are welcome — see [CONTRIBUTING.md](https://github.com/the-vibey-project/vibey/blob/develop/CONTRIBUTING.md) for the
 gitflow branch model, Conventional Commits requirement, and how to run every
 quality gate locally.
 
 The GitHub default branch is **`develop`**. Open feature PRs into `develop`,
 not `main`. By contributing you agree that your work is licensed under the
 same MIT License as the rest of this repository, and that you will follow
-the [Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/CODE_OF_CONDUCT.md).
+the [Code of Conduct](https://github.com/the-vibey-project/vibey/blob/develop/CODE_OF_CONDUCT.md).
 
 Agent guidance is mirrored across:
 
-- [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/CLAUDE.md) + [`.claude/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.claude/skills/) (Claude Code)
+- [CLAUDE.md](https://github.com/the-vibey-project/vibey/blob/develop/CLAUDE.md) + [`.claude/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.claude/skills/) (Claude Code)
 - [`.cursor/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.cursor/rules/) (Cursor)
-- [AGENTS.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/AGENTS.md) + [`.agents/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.agents/skills/) (Codex)
-- [GEMINI.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/GEMINI.md) + [`.agent/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.agent/rules/) (Antigravity)
+- [AGENTS.md](https://github.com/the-vibey-project/vibey/blob/develop/AGENTS.md) + [`.agents/skills/`](https://github.com/the-vibey-project/vibey/tree/develop/.agents/skills/) (Codex)
+- [GEMINI.md](https://github.com/the-vibey-project/vibey/blob/develop/GEMINI.md) + [`.agent/rules/`](https://github.com/the-vibey-project/vibey/tree/develop/.agent/rules/) (Antigravity)
 
 ## Getting help
 
@@ -296,16 +278,16 @@ Agent guidance is mirrored across:
 | Read the docs | [`docs/`](https://github.com/the-vibey-project/vibey/tree/develop/docs/claudeloop) |
 | Ask a question | [Discussions](https://github.com/the-vibey-project/vibey/discussions) |
 | Report a bug or request a feature | [Issues](https://github.com/the-vibey-project/vibey/issues) (use the templates) |
-| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/SECURITY.md) (private) |
+| Report a vulnerability | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md) (private) |
 
-See [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/SUPPORT.md)
+See [SUPPORT.md](https://github.com/the-vibey-project/vibey/blob/develop/SUPPORT.md)
 for the same map.
 
 ## Security
 
 This tool bypasses Claude Code's interactive permission prompts by design
 (that's what makes autonomous operation possible) and handles API
-credentials. See [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/SECURITY.md) for the threat model and how
+credentials. See [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md) for the threat model and how
 to report a vulnerability.
 
 ## Related projects
@@ -326,20 +308,20 @@ Around them:
 
 - [vibey](https://github.com/the-vibey-project/vibey) — the queue-based conductor: INTAKE, DESIGN,
   an optional VISUAL_DESIGN stage, BUILD and REVIEW, then three opt-in deployment stages. It
-  drives five engines: `claudeloop` and `codexloop` (paid), and three local ones: `gptossloop`,
+  drives five engines: `claudeloop` and `codexloop` (paid), two local ones, `gptossloop`,
   the opt-in sovereign failover on GPT-OSS, and the opt-in `qwenloop` on Qwen (both from the local runner
   in [`src/vibey/domain/qwenloop`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/domain/qwenloop)),
-  and `claudeloop-local`, this binary on a local profile (vibey ADR-0064). Local engines are
-  preferred first. `cursorloop` and `agyloop` were retired by vibey ADR-0078. PostgreSQL-backed.
+  and `claudeloop-local`, claudeloop on a local profile, which is paid-side and runs only when
+  declared (vibey ADR-0137). Local engines that are switched on are preferred first. `cursorloop` and `agyloop` were retired by vibey ADR-0078. PostgreSQL-backed.
   Background reading: the [vibey research paper](https://the-vibey-project.github.io/vibey/main/paper/) ([PDF](https://the-vibey-project.github.io/vibey/main/paper.pdf)) and the vibey book ([PDF](https://the-vibey-project.github.io/vibey/main/book.pdf), [EPUB](https://the-vibey-project.github.io/vibey/main/book.epub), [print HTML](https://the-vibey-project.github.io/vibey/main/book-print.html)).
 - [vibey-bootstrap](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap) — Azure Functions cross-cutting layer: App Config + Key Vault + App Insights bootstrap, Service Bus plumbing, scaffold CLI.
-- [vibey-skills](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/skills) — versioned Agent Skills marketplace and deterministic context-packet engine.
+- [vibey-skills](https://github.com/the-vibey-project/vibey/tree/develop/plugins) — versioned Agent Skills marketplace and deterministic context-packet engine.
 
 No Homebrew formula is published for claudeloop; install it with `vibey-engine`.
 
 ## License
 
-MIT — see [LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/claudeloop/LICENSE).
+MIT — see [LICENSE](https://github.com/the-vibey-project/vibey/blob/develop/LICENSE).
 
 ## Where next
 

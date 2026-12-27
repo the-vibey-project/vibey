@@ -14,26 +14,16 @@ with you.
 > ledger exports, and bring the checklist below. vibey maps to no framework (SOC 2, ISO 27001,
 > FedRAMP, HIPAA or any other) and claims compliance with none.
 
-## The lesson: the inspector's walk
+## How to answer an assessor
 
-The assessor's questionnaire ran to forty pages, and Daniel had read all of them.
-
-**Daniel:** Can I just tell them vibey is secure?
-
-**Professor Feynman:** No one should believe that sentence. Think of a building inspector. You
-do not hand her a brochure; you open each door and show what is behind it.
-
-**Daniel:** So the checklist is the walk.
-
-**Professor Feynman:** Yes. Each row is a door: the mechanism, and the test or decision record
-that proves it. Some doors open onto an empty room, listed under "What vibey does not provide";
-show those before she finds them. The picture stops working at the certificate: an inspector may
-issue one, and nobody issues one for vibey.
+Do not say vibey is secure or compliant. Show each mechanism and the test or decision record that
+proves it, and show the gaps under "What vibey does not provide" before the assessor finds them.
+No body issues a certificate for vibey.
 
 ## Steps
 
-**1. Run the sovereign path with web access shut:** one local engine, no paid engine, no
-SearXNG, no Brave key, and `[web] allow_hosts = []`
+**1. Run the sovereign path with web access shut:** one local engine switched on, no paid
+engine, no SearXNG, no Brave key, and `[web] allow_hosts = []`
 ([run agents on your own hardware](run-agents-on-your-own-hardware.md)).
 
 **2. Split the database roles and require passwords.** The owner's string goes to
@@ -56,28 +46,22 @@ hub listens on loopback, or on a network `[hub] lan` declares
 |---|---|---|
 | Who did what? | Every ledger event names its engine and a provenance (`trusted`, `agent`, `untrusted`); a person's command also records the operating-system account. | [`ledger.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/ledger.py) |
 | Can the record be rewritten? | The database refuses updates and deletes; exports walk a SHA-256 chain. | [ADR-0055](../../architecture/decisions/0055-the-ledger-is-append-only-by-the-database.md); [`test_ledger_guard.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_ledger_guard.py) |
-| Where does the code go? | To PostgreSQL, Ollama and the hub on this machine; no telemetry. Web research reaches out unless shut (step 1). The hub's web tools record `WebSearched` and `WebFetched` without query or URL. | [ADR-0102](../../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md); [Host allowlist](../../reference/system-requirements.md#host-allowlist) |
+| Where does the code go? | On the sovereign path (step 1), to PostgreSQL, Ollama and the hub on this machine; the default engines send it to their vendors. Telemetry is exported only under `[telemetry.otlp]`. Web research reaches out unless shut. The hub's web tools record `WebSearched` and `WebFetched` without query or URL. | [ADR-0102](../../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md); [Host allowlist](../../reference/system-requirements.md#host-allowlist) |
 | What can an agent see? | Sessions start from an allow-listed environment; vibey's variables and database credentials never reach them, and credentials are redacted before storage. | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md), §5; [`credential_redactor.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/credential_redactor.py) |
-| Who may act remotely? | The hub denies by default. A paired device holds only the scopes you grant (`view`, `answer`, `spend`, `run`, `bump`); a driving LLM never holds `spend`, the only scope that answers a spending gate. Caps, migrations and the database string are never reachable. `vibey hub devices` and `vibey hub revoke` manage pairings. | [`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py); [ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md) |
+| Who may act remotely? | The hub denies by default. A paired device holds only the scopes you grant (such as `view`, `answer`, `spend` and `run`); a driving LLM never holds `spend`, the only scope that answers a spending gate. Caps, migrations and the database string are never reachable. `vibey hub devices` and `vibey hub revoke` manage pairings. | [`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py); [ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md) |
 | Who approves a change? | Design, review and deployment wait for a recorded answer; vibey-gh merges only on exact-head evidence, never a stranger's pull request unattended. | [ADR-0009](../../architecture/decisions/0009-human-gates-are-parked-jobs.md); [ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md) |
 | Is change control declared? | Checks, approvals, code-owner review and merge rules live in `.vibey-gh.toml`, held in step with `CODEOWNERS` by a test. | [`test_protected_paths_agree.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/meta/test_protected_paths_agree.py) |
-| What does the build pull in? | The lock file is checked. Every merge into `develop` runs the full CI tier in the merge queue, `bandit` and `pip-audit` included; a pull request's own run covers what its diff touches. | [`ci.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/ci.yml) |
+| What does the build pull in? | The lock file is checked. Every push to `develop` or `main` runs the full CI tier, `bandit` and `pip-audit` included; a pull request into `develop` runs what its diff can affect. | [`ci.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/ci.yml) |
 | How are releases proven? | Every release file gets a `SHA256SUMS` line and a build-provenance attestation; PyPI uploads use no stored token. | [`release-binaries.yml`](https://github.com/the-vibey-project/vibey/blob/develop/.github/workflows/release-binaries.yml) |
 | How are flaws reported? | A written disclosure policy. | [SECURITY.md](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md#reporting-a-vulnerability) |
-
-## Daniel's teach-back
-
-**Daniel:** I don't claim vibey is compliant. I shut the web door, keep doctor output and ledger
-exports, and walk the assessor through each mechanism and the test behind it, empty rooms too.
-
-**Professor Feynman:** That is the honest walk.
 
 ## What vibey does not provide
 
 - **Access control for local users.** Anyone who can run vibey against the database can answer
   any gate; the recorded name is a label beside the account. Restrict the host and database.
-- **Process isolation.** Engine sessions run as the worker's user in a git worktree; the
-  container level has no effect today ([`[isolation]`](../../reference/configuration.md#isolation)).
+- **Process isolation by default.** Engine sessions run as the worker's user in a git worktree.
+  `container` and `vm` levels are opt-in and have not been run against a real daemon or VM
+  (SECURITY.md, §1; [`[isolation]`](../../reference/configuration.md#isolation)).
 - **Some built controls are off.** Destructive-command prevention and scope-bound mutation are
   tested but not on an active path (SECURITY.md, §2 and §3).
 - **Strong prompt-injection defence.** Framing is active on the GitHub intake only and did not
@@ -101,7 +85,7 @@ control whether it is implemented, tested and active.
 
 ## Limits
 
-This page describes vibey 0.4.0 on 2026-11-24; SECURITY.md and the tests are the truth when they
+This page was last revised on 2026-12-27; SECURITY.md and the tests are the truth when they
 differ. Whether a mechanism satisfies a control is for you and your assessor.
 
 ## When it goes wrong

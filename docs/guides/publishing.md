@@ -11,39 +11,6 @@ description: Turn on publishing so a finished vibey project pushes its branch an
 > remote, and wait for your answer. It is off by default, silence publishes nothing, and it needs
 > `git` and a logged-in GitHub CLI (`gh`). Setting it up takes about five minutes.
 
-## The lesson
-
-Daniel had a finished project on his screen and a branch nobody but him could see.
-
-**Daniel:** Professor, vibey built it and the review passed. Why is it still only on my laptop?
-
-**Professor Feynman:** Think of a letter you have written and sealed. Posting it is a different
-act from writing it. Once it is in the post box you cannot reach in and take it back. So vibey
-writes the letter and then asks, "Shall I post this, to this address?"
-
-**Daniel:** And if I never answer?
-
-**Professor Feynman:** Then the letter stays on your desk. Silence posts nothing. That is the
-whole design: the safe choice is the default, and every choice that sends work off your machine
-is one you make on purpose.
-
-**Daniel:** What exactly would it post?
-
-**Professor Feynman:** If your checkout has a remote, it pushes the project's integration branch
-and opens a pull request into the remote's default branch, as a draft. If there is no remote, it
-creates a new private repository on GitHub and pushes the branch there as `main`. It never
-forces a push, and it never pushes to the base branch.
-
-**Daniel:** Could a work item trick it into posting somewhere else?
-
-**Professor Feynman:** That is the right worry. A work item can edit the repository's own git
-settings, and git runs whatever commands those settings name. So vibey refuses a repository whose
-settings name a custom SSH command, a proxy, a password helper or a credential helper, runs git
-with hooks switched off, and pushes only to an https or ssh address. Where the picture stops
-working is the address itself: vibey uses the checkout's own remote. In `interview` mode you read
-it in the prompt. In the unattended modes you are trusting it, so use those only on repositories
-you control.
-
 ## Do it
 
 You need vibey installed ([install guide](install.md)), a project that reaches REVIEW, `git`, and
@@ -97,18 +64,6 @@ the [GitHub CLI](https://cli.github.com).
    vibey pushes the branch and opens the draft pull request, and records `PublishCompleted` on
    the ledger. To finish locally instead, answer `--choice skip`.
 
-## Daniel's teach-back
-
-**Daniel:** Publishing is the step that posts the finished work: push the branch and open a draft
-pull request, or make a private repository when there is no remote. It is off until I set
-`[publish] mode`. In `interview` mode a gate shows me exactly what will be pushed and where, and
-if I never answer nothing is sent. vibey refuses repositories whose git settings could run
-someone else's command, and it uses my own `gh` login.
-
-**Professor Feynman:** Right. One correction to keep: "never answer" is safe, but an answer with
-no choice in it, `--raw '{}'`, counts as `accept_defaults` and publishes. Say `skip` when you mean
-skip.
-
 ## The modes
 
 | Mode | What happens after you decline deployment |
@@ -129,9 +84,9 @@ refused:
 | `remote` | `"origin"` | The remote to push to. |
 | `owner` | your `gh` account | The account or organisation a new repository is created under. |
 
-The code is [`domain/publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/publish.py)
+The code is [`publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/publish.py)
 (the proposal and the answers) and
-[`infrastructure/publish/github.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/publish/github.py)
+[`git_hub_publisher.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/git_hub_publisher.py)
 (the git and `gh` calls).
 
 ## What it proposes

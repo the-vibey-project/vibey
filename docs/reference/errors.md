@@ -11,23 +11,9 @@ description: "Every error code vibey prints, what it means and the command that 
 > `vibey explain` works with no database. The table is generated from the same catalog
 > `vibey explain` reads, so the two always agree.
 
-> Daniel had an error on his screen and a coffee going cold beside it.
->
-> **Daniel:** Professor, do I read this whole table to find my mistake?
->
-> **Professor Feynman:** No more than you read a whole dictionary to find one word. The error
-> ends with a code. Look that code up, here or with `vibey explain`, and read two cells: what it
-> means, and what to do.
->
-> **Daniel:** And if the advice is wrong?
->
-> **Professor Feynman:** Then the catalog is wrong, and we fix the catalog, not this page. Two
-> hints are known to be out of date; they are listed below the reading guide.
-
-> [!NOTE]
-> **Work in progress:** vibey is not a finished product, and its error codes and behaviour are
-> still changing. The project announces the finished product on its
-> [Discord server](https://discord.gg/Qvu8aYnVS).
+You do not need to read the whole table: the error ends with a code, so look up that code and read
+its cause and fix. If the advice in a row is wrong, the fix belongs in the catalog, not in this
+page. Two hints are known to be out of date; they are [listed below](#two-hints-that-are-out-of-date).
 
 ## Reading an error
 
@@ -40,7 +26,7 @@ Error: unknown project 123
 (E0040: run `vibey explain E0040`)
 ```
 
-That is the exact text `src/vibey/cli/errors.py` renders for an unknown project. Some errors
+That is the exact text `src/vibey/cli/engine/services/errors.py` renders for an unknown project. Some errors
 print a one-line next step between the two lines.
 
 Then run the command it names:
@@ -82,7 +68,7 @@ Neither command opens the database, so both work for the very first error you me
 
 ## Which commands print a code
 
-A command prints a code when it runs inside `guard()` (`src/vibey/cli/errors.py`); a guarded
+A command prints a code when it runs inside `guard()` (`src/vibey/cli/engine/services/errors.py`); a guarded
 command that stops on a known error exits `3`. The
 [CLI reference](cli.md#guarded-and-unguarded-commands) lists which commands are guarded. Three
 places do not carry codes yet:
@@ -226,7 +212,7 @@ catalog differ (`tests/meta/test_error_catalog.py` runs `scripts/error_catalog.p
 | <a id="e0109"></a>`E0109` | `SurfaceLaneUnavailable`: A surface lane is unavailable | A surface request got no answer from its lane: the lane is not running, or the bus is not reachable. | Start the surface's lane with `vibey surface serve <name>`, and check the bus URL (VIBEY_BUS_AMQP_URL). `vibey doctor` reports what it can see of the broker. |
 | <a id="e0110"></a>`E0110` | `SurfaceOperationParked`: A surface operation is parked | A surface operation's outcome is unknown, or it failed where nobody was waiting for the answer, so it was parked instead of being retried. | List the surface's parked dead letters (the surface dead-letters command, once it ships). A person decides each one; requeue it only once you know it did not already take effect. |
 | <a id="e0111"></a>`E0111` | `SurfacePayloadTooLarge`: A surface payload is too large for the bus | A surface operation's arguments or result encode to more bytes than the bus carries inline. | Raise `[surfaces] inline_max_bytes` (or VIBEY_SURFACES_INLINE_MAX_BYTES) if the broker allows it, or send less in one operation. |
-| <a id="e0112"></a>`E0112` | `SurfaceTransportNotConfigured`: The surface transport is queue but no AMQP URL is set | `[surfaces] transport` is `queue`, which needs a message bus, and no AMQP URL is configured. | Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held). |
+| <a id="e0112"></a>`E0112` | `SurfaceTransportNotConfigured`: The surface transport is queue but no AMQP URL is set | `[surfaces] transport` is `queue`, the default, which needs a message bus, and no AMQP URL is configured. | Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/ (`vibey install --rabbitmq` installs a broker on Arch Linux and macOS, and `vibey surface serve --all` runs the lanes), or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held). |
 | <a id="e0113"></a>`E0113` | `InvalidDeploymentPayload`: A deployment spec payload is invalid | A recorded deployment spec could not be read back: a required key is missing or a value has the wrong type. The error names the dotted path at fault. | The record was written by something that is not this vibey's deployment codec, or by a version whose shape differs. Find what wrote it and compare the named path with the deployment spec's fields. Do not edit the ledger: record a corrected spec as a new event instead. |
 | <a id="e0114"></a>`E0114` | `MalformedTestHarnessMessage`: A test harness message is malformed | A test-run request or answer could not be read: it is not valid UTF-8 JSON, names an unknown schema, lacks a key, carries a key the schema does not have, or holds a value of the wrong type. The error names the field at fault. | The message was written by something that is not this vibey's test harness, or by a version whose schema differs. Find what wrote it and compare the named field with the request and result schemas. Nothing was run for it. Send the request again from a matching version. |
 | <a id="e0115"></a>`E0115` | `InvalidStackName`: A resource group cannot name a Heat stack | The deployment scope's resource group is not a valid Heat stack name. No `openstack` command was run. | Use a resource group that starts with a letter and holds only letters, digits, '_', '.' and '-', at most 255 characters, then re-run DEPLOY_DESIGN. |

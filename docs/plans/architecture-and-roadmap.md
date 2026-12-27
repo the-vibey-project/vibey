@@ -81,37 +81,15 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 > [handoff protocol](handoff-protocol.md), [rotation & engines](rotation-and-engines.md),
 > [phase protocols](phase-protocols.md), [implementation plan](implementation-plan.md).
 
-## The idea, in one conversation
+## The idea
 
-> The workshop smelled of solder and coffee. Daniel had the architecture page open on his
-> phone and a frown he had been wearing since lunch.
->
-> **Daniel:** Professor, vibey runs Claude and Codex and a local model. Why not just run one
-> of them in a loop and be done?
->
-> **Professor Feynman:** Think of a post office. Letters come in, clerks take one each, and
-> every clerk stamps what he did in the day book. If a clerk goes home sick, his letter goes
-> back on the pile and someone else picks it up.
->
-> **Daniel:** So the pile is the queue, the clerks are the workers, and the day book is the
-> ledger.
->
-> **Professor Feynman:** Yes. Now, one runner in a loop is a single clerk with the day book in
-> his pocket. When he runs out of credit, the work and the book stop with him. vibey keeps the
-> book on the counter, in PostgreSQL, where any clerk can read it.
->
-> **Daniel:** And which clerk gets the next letter?
->
-> **Professor Feynman:** The local clerk first, because he costs nothing. A paid clerk only when
-> no local one is free or able. And nobody may tear a page out of the day book, not even the
-> postmaster: the database itself refuses.
->
-> **Daniel:** What about the phases?
->
-> **Professor Feynman:** A rule on the wall: a letter is not sent until it is addressed, stamped
-> and checked. The rule is a pure function, so you can test it without a post office. The
-> picture stops working in one place: real clerks remember things, and ours must not. Everything
-> they need is in the book, so any of them can pick up where another stopped.
+vibey is a conductor, not a runner. Work is jobs in one PostgreSQL queue; workers lease a job, do
+it and acknowledge it, so a dead worker loses nothing. Every fact goes into an append-only ledger
+that the database guards. A single runner in a loop keeps the work in its own session, so both stop
+when it runs out of credit; vibey keeps them in PostgreSQL, where any worker and any engine can
+read them and carry on. A pure phase machine decides when a project moves on, so it can be tested
+with no services. A job that picks an engine takes a local one first and a paid one only when no
+local engine is *eligible*: switched off, unhealthy or missing a needed capability does not count.
 
 ## See it on your machine
 
@@ -121,9 +99,9 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
    vibey loops
    ```
 
-   You should see two blocks. The first is `sovereignloop (tier local)` with the columns
-   `gptossloop`, `qwenloop` and `claudeloop-local`; only `gptossloop` says `switched on  yes`.
-   The second is `paidloop (tier paid)` with `claudeloop` and `codexloop`. Each block lists
+   You should see two blocks. The first is `paidloop (tier paid)`, the default loop, with
+   `claudeloop`, `codexloop` and `claudeloop-local`. The second is `sovereignloop (tier local)`
+   with `gptossloop` and `qwenloop`, both switched off until you turn them on. Each block lists
    the flags each effort level becomes, from `TRIVIAL` to `ULTRA`.
 
 2. List every command, grouped by what it is for.
@@ -134,18 +112,6 @@ description: "How vibey is built: one PostgreSQL queue, an append-only ledger, a
 
    You should see groups named "Start here", "Decisions that are yours", "Watch and steer",
    "Run the machinery", "Maintain" and "Tools for agents".
-
-## Daniel's teach-back
-
-> **Daniel:** vibey is a conductor, not a runner. Work is jobs in one PostgreSQL queue; workers
-> lease a job, do it, and acknowledge it, so a dead worker loses nothing. Every fact goes into an
-> append-only ledger that the database guards, which is what lets work move from one engine to
-> another without losing the thread. A pure phase machine decides when a project moves on, and
-> each job runs on a local engine first and a paid one only when no local engine can take it.
->
-> **Professor Feynman:** Right. One correction: "when no local engine can take it" means none is
-> *eligible*. A local engine that is switched off, unhealthy or missing a capability the job
-> needs does not count.
 
 ---
 
@@ -935,7 +901,7 @@ sequenceDiagram
     participant A as Engine A (outgoing)
     participant B as Engine B (incoming)
 
-    W->>A: work in progress
+    W->>A: partial work
     A-->>W: CapacityRejected(CreditsExhausted)
     W->>L: append CapacityRejected
     W->>R: next_engine(exclude=A)
@@ -1528,7 +1494,7 @@ own suites and floors in CI ([ADR-0022](../architecture/decisions/0022-absorbed-
 
 ### The engine conformance suite
 
-The runners are pre-1.0 and will drift. Vibey pins their behavior with an
+The runners change and will drift. Vibey pins their behavior with an
 executable contract:
 
 ```bash
@@ -1705,7 +1671,7 @@ Sabbath (ADR-0072), the retirement of cursorloop and agyloop (ADR-0078), hybrid 
 
 | Risk | Severity | Mitigation |
 |---|---|---|
-| **The runners drift** — they are pre-1.0 and actively changing | high | Conformance suite (§16) run in CI and at `doctor`; descriptors are versioned and pinned; a failing engine is marked ineligible, not fatal. Since ADR-0021 the runners change in the same repository and CI as their descriptors |
+| **The runners drift** — they are actively changing | high | Conformance suite (§16) run in CI and at `doctor`; descriptors are versioned and pinned; a failing engine is marked ineligible, not fatal. Since ADR-0021 the runners change in the same repository and CI as their descriptors |
 | **The no-loss gate is only as good as the ids** — if an agent records a decision without an id, the gate can't check it | high | Ids are assigned by *vibey* at append time, not by the agent; the agent's free text is the payload, the id is infrastructure |
 | **Interactive phases fight the runners' "never block" design** | medium | Vibey owns conversations and parks jobs; runners perform bounded research, visual generation, execution, and demo generation without holding a worker lease while awaiting a human |
 | **Round-robin across vendors produces inconsistent code style** | medium | Agent-surface provisioning (§10) gives every engine identical guidance; `build.verify` enforces the project's own lint/format gates regardless of author |

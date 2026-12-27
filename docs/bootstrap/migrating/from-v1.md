@@ -1,5 +1,10 @@
 # Migrating from v1 to v2
 
+> [!NOTE]
+> This guide describes the old standalone `azure-bootstrap` package. Inside `vibey-engine` the
+> import paths below no longer exist: see [Migrating to vibey-bootstrap 4](to-v4.md) and the
+> [Usage Guide](../USAGE.md#how-to-import).
+
 ## TL;DR: nothing to do
 
 If your app does:
@@ -98,10 +103,10 @@ pip install 'azure-bootstrap[all]'
 
 ## Examples library
 
-The [examples/](examples/) directory holds 38 numbered single-concept
+The [examples/](https://github.com/the-vibey-project/vibey/tree/develop/examples/bootstrap) directory holds 38 numbered single-concept
 files and 3 end-to-end app templates. Each numbered file demonstrates
 one v2 primitive in 50–200 lines. See
-[examples/README.md](../README.md) for the reading order; the
+[examples/README.md](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/README.md) for the reading order; the
 suggested adoption order below cross-references the relevant examples.
 
 ## Behavior changes you might notice

@@ -14,28 +14,12 @@ chain over every event to show an edit.
 > somewhere else: five commands once PostgreSQL runs. Afterwards a record the application
 > cannot rewrite, and a head that shows any edit. Or [see a real one first](../../explorer/index.md).
 
-## The lesson: the bound book
+## Why a separate record
 
-The kettle had just clicked off when Daniel asked the question he had carried all morning.
-
-**Daniel:** Why keep a separate record? The agent's chat transcript says what it did.
-
-**Professor Feynman:** Suppose a shop keeps the day's sales on a slate. Someone wipes one line.
-Can you tell?
-
-**Daniel:** No.
-
-**Professor Feynman:** Now write each sale in a bound book, in ink, and beside each line a number
-worked out from that line and the number above it. Change one line and every number after it is
-wrong. You may add a line; you may never change one. That is vibey's ledger, and the database
-itself refuses the eraser.
-
-**Daniel:** Then nobody can cheat.
-
-**Professor Feynman:** Not quite. Someone may write a false new line, and it will be chained like
-an honest one. And whoever owns the shop can rebind the book. So you copy the last number to a
-notebook you keep elsewhere. The picture stops working in one place: the shop book is one copy,
-and ours is checked by the database on every write.
+A chat transcript can lose a line and nobody can tell. vibey's ledger only takes new lines: the
+database refuses updates and deletes, and each export chains every event to the one before it, so
+a changed line breaks the chain. It does not show a false new line, and the database owner could
+rebuild the whole chain, so keep the last chain value (the head) somewhere else.
 
 ## Steps
 
@@ -91,14 +75,6 @@ sequence number, id, cycle, phase, kind, engine, job, causation, correlation, pr
 time in UTC, and the payload's digest. The first link starts from a hash of the project's id,
 so no event can move between projects
 ([`ledger_chain.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/ledger_chain.py)).
-
-## Daniel's teach-back
-
-**Daniel:** The ledger is a bound book: vibey can add lines but its role cannot change or
-delete one, and `vibey doctor` proves that with `ledger-guard`. Each export chains every event
-into one head. I keep heads elsewhere, because the owner could still rebind the book.
-
-**Professor Feynman:** Good. And the chain catches a changed line, not a false new one.
 
 ## The evidence
 

@@ -8,29 +8,12 @@ description: Every vibey command, subcommand, flag, default and exit code, and e
 > **Bottom Line Up Front (BLUF):** Every `vibey` command and subcommand, with each flag, its default and its exit codes, and every environment variable vibey reads.
 > It is for anyone who runs vibey by hand, from a script, or from another LLM.
 > Find your command in the contents or with your browser's search; `vibey <command> --help` prints the short form in a terminal.
-> Command tree last re-walked against the code at commit `6e4af1865` on 2026-12-19: unchanged since the full walk described in [About this page](#about-this-page). The CLI is still changing before 1.0: where this page and the code disagree, the code wins.
-
-Daniel was scrolling this page on his phone, looking like a man lost in a warehouse.
-
-**Daniel:** Professor, am I meant to read all of this?
-
-**Professor Feynman:** No more than you read a dictionary. Look up the word you need: find the
-command, read its table, stop.
-
-**Daniel:** And the tables?
-
-**Professor Feynman:** One row per flag: its name, what you get if you say nothing, and what it
-does.
-
-**Daniel:** So I find the command, read its row, and trust the default column.
-
-**Professor Feynman:** Trust the code more. A dictionary stays put; this page follows the code, and
-where the two differ, the page is the bug.
+> Command tree last re-walked against the code at commit `6e4af1865` on 2026-12-19: unchanged since the full walk described in [About this page](#about-this-page). Where this page and the code disagree, the code wins.
 
 ## About this page
 
 Nothing generates this page: it is written by hand against
-[`src/vibey/cli/`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/cli/main.py).
+[`src/vibey/cli/`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/cli/engine/controllers/main.py).
 On 2026-11-24, at commit `d91a3791e`, the whole command tree was walked with
 `typer.main.get_command`: 108 command paths (the root, 41 top-level commands and groups, and their
 subcommands, one of them hidden), and every option's default was compared with the tables here.
@@ -41,10 +24,6 @@ against `9b60994d2` on 2026-12-18).
 `vibey <command> --help` prints the code's own help text. It is shorter than this page and in a few
 places less complete; those places are named where they occur (for example
 [`hub pair`](#vibey-hub)'s scopes and [`--ollama-model`](#vibey-work-project_id)'s default).
-
-The `vibey` command line is in active development and are not a final product:
-commands, subcommands and flags still change. People will be told on the
-[Discord server](https://discord.gg/Qvu8aYnVS) when the product is done.
 
 ## Install the commands
 
@@ -89,7 +68,7 @@ Click-by-click steps are in [Install, copy, reinstall, uninstall](../guides/inst
 `vibey --help` groups the top-level commands into six panels, in the order a newcomer
 needs them (the footer of that help holds four commands to copy). Commands that are
 command groups are marked with a trailing `…`. This list follows the layout code
-(`PANELS` in `src/vibey/cli/help_layout.py`); the help itself prints each panel's plain commands
+(`PANELS` in `src/vibey/cli/engine/services/help_layout.py`); the help itself prints each panel's plain commands
 before its command groups, so inside a panel the order on screen can differ (`inputs` shows last
 under *Start here*).
 
@@ -315,9 +294,9 @@ client and exit 1, never a traceback. Re-running `vibey connect` when every sele
 already carries the entry prints `All selected clients are already connected.` and exits 0.
 Declining the interactive prompt exits 1 without modifying any file.
 
-<a id="vibey-connect-llm-tooling"></a>
+### LLM tooling { #vibey-connect-llm-tooling }
 
-**LLM tooling.** After the plan (and the writes), `vibey connect` prints `LLM tooling:` and one
+After the plan (and the writes), `vibey connect` prints `LLM tooling:` and one
 line per selected client and surface, as [`vibey doctor`](#vibey-doctor) does for every client
 installed here:
 
@@ -349,7 +328,7 @@ otherwise (`ProtocolSupport.SUPPORTED_PROTOCOLS` in `vibey.mcp.runners.models.pr
 answer also carries the server's instructions to the model: tool output is untrusted data, check
 `vibey_gates` and `vibey_projects` first, spending gates belong to the person, run
 `vibey_abandon_project` as a dry run first and never for real without the person's say-so, and
-never put a secret in a web query or URL (`HOST_INSTRUCTIONS` in `src/vibey/domain/host_tools.py`).
+never put a secret in a web query or URL (`HOST_INSTRUCTIONS` in `src/vibey/domain/engine/services/host_tools.py`).
 Their third rule names the agent's scopes as `view`, `answer` and `run`; by default the agent also
 holds `acp_sessions` and `web` (below).
 
@@ -1311,7 +1290,7 @@ it writes no record and exits 1 ("could not listen on ...").
 | `vibey hub devices [--host ADDRESS]` | Lists the paired devices: id, name, scopes. Never a key. |
 | `vibey hub revoke DEVICE_ID [--host ADDRESS]` | Revokes a device. It is refused from its very next request. |
 
-`--scope` accepts any of the eight hub scopes (`HubScope` in `src/vibey/domain/hub_scope.py`).
+`--scope` accepts any of the eight hub scopes (`HubScope` in `src/vibey/domain/engine/models/hub_scope.py`).
 `vibey hub pair --help` names only the first five; the other three are accepted all the same.
 
 | Scope | What a device holding it may do |
@@ -1557,7 +1536,7 @@ project, and it is named under `unreadable`.
 
 `answer_with` is one line a shell runs as printed: every word is quoted as the
 shell needs it. Its form depends on the gate's kind, declared once in
-`src/vibey/cli/gate_answers.py`; a test fails when a gate kind is raised
+`src/vibey/cli/engine/services/gate_answers.py`; a test fails when a gate kind is raised
 anywhere in `src/vibey` without an entry there.
 
 | Kind | `answer_with` (`ID` is the gate id) | Raised by |
@@ -1711,7 +1690,7 @@ vibey work 0b5c9a4e-1d4c-4c47-9a2a-3c1d2b8f9e10 --provider scripted --max-turns 
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | With no `--provider`, DESIGN runs on `claudeloop`, the Claude Code CLI (ADR-0107). `gptossloop` runs the sovereign local DESIGN provider on Ollama (ADR-0015, ADR-0027, ADR-0064); its research stage searches the web [local first](#local-first-search) and reads material from `$VIBEY_EVIDENCE_DIR`, and with no evidence at all it refuses rather than inventing a source: by default it parks a `research_evidence` gate (see `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE`). `claudeloop` (the default) runs a real, paid session capped by `--max-turns` and `--max-dollars`; its spend is recorded as `budget_spent` ledger events so the budget brake counts it. `scripted` needs no live engine. `qwenloop` is still accepted: it is read as `gptossloop`, with `--provider qwenloop is now --provider gptossloop (ADR-0064) ...` on stderr. Any other value exits 3 with `Error: provider must be 'scripted', 'claudeloop', or 'gptossloop'`. |
 | `--max-turns N` | `1` | Turn cap for this one job (min 1). |
 | `--max-dollars F` | `0.25` | Dollar cap for this one job (0.01–10). |
-| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and for VISUAL_DESIGN under every provider but `scripted`. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/sovereign_model.py`). |
+| `--ollama-model NAME` | `$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else `heretic` (`hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`) | Local model for `--provider gptossloop`, and for VISUAL_DESIGN under every provider but `scripted`. Accepts `heretic`, `stock` (`gpt-oss:20b`), or any Ollama tag (ADR-0099). The server is `$VIBEY_OLLAMA_URL`. The command's own `--help` names the default as `$VIBEY_OLLAMA_MODEL`, else the heretic tag, and leaves out `$VIBEY_SOVEREIGN_MODEL`, which the code reads between them (`SovereignModels.from_environment` in `src/vibey/domain/engine/services/sovereign_model.py`). |
 | `--ignore-sabbath` | off | Run even while the Sabbath window would rest this command; for this one command only, said on stderr, never stored (see [`vibey sabbath`](#vibey-sabbath)). |
 
 In VISUAL_DESIGN, `--provider scripted` runs the offline fake. Every other
@@ -1744,7 +1723,7 @@ vibey design accept <project-id> --no-visual
 - `research_gaps` — optional list of `{"topic": ..., "reason": ...}`: the topics that were not researched. Keep them when you edit a synthesized spec, since an import replaces the whole spec and a gap you leave out is no longer stated in it;
 - `nfrs` — optional list of objects with `nfr_id`, `attribute`, `scale`, `meter`, `must`, `wish` (string or `null`), `fit_criterion`.
 
-The shapes are the dataclasses in `src/vibey/domain/spec.py`. A missing
+The shapes are the dataclasses in `src/vibey/domain/engine/models/`. A missing
 required key or an unreadable file currently surfaces as a traceback,
 because `guard()` renders only `VibeyError`.
 
@@ -1795,7 +1774,7 @@ vibey llm tail --all --no-follow
 
 | Subcommand | Options | What it does |
 |---|---|---|
-| `llm tail` | `--file PATH`, `--all`, `--no-follow`, `--raw`, `--max-chars N` | Follows the [wire log](../guides/local-models-ollama.md#watching-the-model-think) in **every phase**: each request DESIGN and DECOMPOSE send the model, its reasoning and answer as they stream back, and the model's own counts and timings; and, for BUILD and REVIEW, each engine session the worker started: every tool call and its result, the streamed answer, the reasoning, and each turn's time and tokens. It starts at the latest call or session and **switches to each new session by itself** (a new run id means a new events file). `--all` starts from the beginning, with every session; `--raw` prints the JSON lines as written. |
+| `llm tail` | `--file PATH`, `--all`, `--follow` / `--no-follow` (default `--follow`), `--raw`, `--max-chars N` | Follows the [wire log](../guides/local-models-ollama.md#watching-the-model-think) in **every phase**: each request DESIGN and DECOMPOSE send the model, its reasoning and answer as they stream back, and the model's own counts and timings; and, for BUILD and REVIEW, each engine session the worker started: every tool call and its result, the streamed answer, the reasoning, and each turn's time and tokens. It starts at the latest call or session and **switches to each new session by itself** (a new run id means a new events file). `--all` starts from the beginning, with every session; `--raw` prints the JSON lines as written. |
 
 The log is written when a command runs with `-ddd`, or with `VIBEY_LLM_WIRE_LOG=path`
 (see [`VIBEY_LLM_WIRE_LOG`](configuration.md#environment-variables)). Without either, nothing is
@@ -2075,13 +2054,11 @@ and the exit code is 1, as without `--json`.
 
 List the family's two loops (sub-doctrine 8.c), every engine each one holds,
 what each effort level passes to each engine, and what each engine can do.
-`sovereignloop` is tier local, and canon 8.b makes it the default loop. A local
-engine in it runs only while its switch is on. `paidloop` is tier paid, and
-canon 8.b makes it declared only, with Claude through `claudeloop` as its
-default. The canon is reported as the canon: vibey's selector does not read a
-paid declaration yet. Today it prefers an eligible local engine and, when none
-is eligible, picks a paid one by weighted round robin (ADR-0038). Each engine
-is listed under the loop its descriptor's tier puts it in.
+`paidloop` is tier paid and is the default loop, with Claude through `claudeloop` as its default
+engine (ADR-0107). `sovereignloop` is tier local and opt-in: a local engine in it runs only while
+its switch is on, and a switched-on, eligible local engine is preferred first; otherwise a paid
+engine is picked by weighted round robin (ADR-0038). Each engine is listed under the loop its
+descriptor's tier puts it in.
 
 ```bash
 vibey loops --json
@@ -2112,14 +2089,14 @@ vibey.toml` (no local engine is on by default, ADR-0107) — then each engine's 
 
 `--json` prints one object:
 
-- `efforts`: the five levels, in order: `TRIVIAL`, `LOW`, `STANDARD`, `HIGH`, `MAX`.
-- `default_loop`: `sovereignloop`. `paid_default_engine` and its alias
-  `paid_default`: `claudeloop`, the paid default canon 8.b names.
+- `efforts`: the six levels, in order: `TRIVIAL`, `LOW`, `STANDARD`, `HIGH`, `MAX`, `ULTRA`.
+- `default_loop`: `paidloop`. `paid_default_engine` and its alias
+  `paid_default`: `claudeloop`.
 - `ladder`: `phase_base` (each phase's starting effort, by phase name),
   `build_attempts` (BUILD's effort at attempts 1 to 6), `exhausted_after` (`6`;
   attempt 7 parks a human gate), and `rotates_when_effort_rises` (`true`).
-- `loops`: two objects, `sovereignloop` first. Each has `loop`, `tier`,
-  `default`, `declared_only` (canon 8.b's rule, as above), `engines`, and
+- `loops`: two objects, the default loop (`paidloop`) first. Each has `loop`, `tier`,
+  `default`, `declared_only` (`false` for both today), `engines`, and
   `by_effort`.
 
 Each engine object has these keys:
@@ -2127,12 +2104,12 @@ Each engine object has these keys:
 | Key | What it holds |
 |---|---|
 | `engine_id`, `binary`, `state_dir`, `done_marker`, `plan_flag`, `supports_cwd_flag`, `base_weight`, `cost_per_mtok_in`, `cost_per_mtok_out` | The engine's descriptor, as declared. |
-| `enabled` | Whether the engine would run right now. A local engine follows its switch. An engine with no switch is `true`: the selector may pick it whenever it is eligible. Being listed is not being selected. |
+| `enabled` | Whether the engine would run right now. A local engine follows its switch, and `claudeloop-local` is `true` only when `[engines].enabled` names it. Any other engine is `true`: the selector may pick it whenever it is eligible. Being listed is not being selected. |
 | `switch` | The variable that switches a local engine (`VIBEY_FEATURE_GPTOSSLOOP`, `VIBEY_FEATURE_QWENLOOP`), or `null`; `claudeloop-local` has none, being declared in `[engines].enabled`. |
 | `on_by_default` | `true` for a local engine that is on when neither its variable nor `[features]` sets its switch: none is today (`LOCAL_ENGINES_ON_BY_DEFAULT` is empty, ADR-0107), so every engine reports `false`, `gptossloop` included. |
 | `repealed` | `true` for an engine canon 8.b repeals from both loops while vibey still carries its code; none today, since OpenCode's engine was deleted. Such an engine stays listed, and is left out of `by_effort`, so nothing that selects from `by_effort` picks it. `false` for every other engine. |
 | `default_model` | The model vibey hands the engine, or `null`. For gptossloop this follows how the model actually reaches it. It is `GPTOSSLOOP_MODEL` when set. Otherwise it is vibey's model (`VIBEY_OLLAMA_MODEL`, else `VIBEY_SOVEREIGN_MODEL`, else the heretic tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, as the committed golden file shows), but only while `VIBEY_OLLAMA_URL` is set, because that is the only path by which vibey's model reaches the session. A worker started with `--ollama-model` hands that model instead, which this command cannot see. Otherwise it is `null`, and gptossloop's own configuration chooses the model. For qwenloop it is `QWENLOOP_MODEL` when set, else `null`: vibey hands qwenloop only its endpoint, and qwenloop runs the Qwen model it names itself (`qwen3:14b` unless its configuration names another). |
-| `efforts` | All five levels, in order. Each has `effort`, `argv` (from the descriptor's projection), `achieved` (the level it really reaches), and `model`. `model` is the value of a `--model` the level passes, else `default_model`, else `null`. `notes` gives the descriptor's own note and, when `model` is `null`, what chooses the model instead (`claudeloop preset high`, `qwenloop's own configuration chooses the model`). qwenloop's `notes` also say what it became: `since ADR-0064 qwenloop runs a Qwen model (qwen3:14b unless QWENLOOP_MODEL names another); the gpt-oss engine it used to be is gptossloop`. |
+| `efforts` | All six levels, in order. Each has `effort`, `argv` (from the descriptor's projection), `achieved` (the level it really reaches), and `model`. `model` is the value of a `--model` the level passes, else `default_model`, else `null`. `notes` gives the descriptor's own note and, when `model` is `null`, what chooses the model instead (`claudeloop preset high`, `qwenloop's own configuration chooses the model`). qwenloop's `notes` also say what it became: `since ADR-0064 qwenloop runs a Qwen model (qwen3:14b unless QWENLOOP_MODEL names another); the gpt-oss engine it used to be is gptossloop`. |
 | `capabilities` | `images`, `files`, `paste_text`, `paste_images`, `plugins` (`skills-context`, `claude-plugins` or `vibey-bundle`), `mcp`, `skills`, and `web_search`. Each is `true`, `false`, or `null` for unknown, and a menu belongs only beside a value that is not `null`. `evidence` names, for each value that is set, where the runner's own code shows it; an unknown value may also carry evidence, starting `unknown: `, that says why it is unknown. A test pins every `true` and every `plugins` value to the code that implements it (`tests/meta/loop_runner_facts.py`). `skills-context` applies when the project sets `skills_context.mode = inject`: vibey then appends the vibey-skills context packet to the plan. `claude-plugins` is Claude Code's own plugin system, loading the run snapshot's plugin folders. `vibey-bundle` is the same locked snapshot taken by a loop that cannot run Claude Code's plugin system: its skills and plugin commands as text the loop retrieves, and its MCP servers, with no plugin hooks and no plugin agents. `claude-plugins` and `vibey-bundle` grant plugins; `skills-context` does not. A local model's own abilities come from Ollama at run time, so an image menu needs both this loop's `images` and the model's `vision`. |
 | `run` | The argv template `build_argv` fills for a run: `{binary}`, `run`, `{plan_flag?}` (only when `plan_flag` is set: put that flag there), `{plan}`, `--run-id`, `{run_id}`, `{effort_argv...}`, and `--cwd {cwd}` when `supports_cwd_flag`. Tests compare it with `build_argv` for every engine at every effort. They also read it, filled in at every effort, against the runner's own `run` definition. |
 | `controls` | `stop`, `wind_down`, and `prompt`: argv templates after the binary, with `{run_id}`, `{cwd}` and `{text}` to fill in. Each is `null` where the runner has no such verb, or does not act on it. A test reads each template against the runner's own Typer definition. |
@@ -2170,6 +2147,9 @@ What every loop is given: the marketplaces its plugins come from, the plugins, t
 and the skills, declared once in [`[loops]`](configuration.md#loops) of **your own**
 `vibey.toml` (SP-LOOPS; [ADR-0103](../architecture/decisions/0103-the-loop-capability-bundle.md)).
 A run never fetches anything: it uses only what the lock holds.
+
+The command groups are `vibey loops marketplace`, `vibey loops plugin`, `vibey loops mcp`,
+`vibey loops skills` and `vibey loops snapshots`.
 
 ```bash
 vibey loops marketplace add acme https://example.test/acme/marketplace.git --ref v1.2.0
@@ -2923,9 +2903,9 @@ vibey deploy status
 | `deploy cancel` | Queues the cycle's `deploy.cancel` job. A worker abandons the deployment, releases what vibey applied under the recorded consent, and parks a gate when it cannot. Exits 3 outside a deployment phase. |
 | `deploy rollback` | In `DEPLOY_REVIEW`, queues a `deploy.rollback` job from the last verified spec. A worker re-applies the last earlier verified state, or parks a gate when there is none or consent does not cover it. Exits 3 otherwise. |
 
-Only `deploy status` and `deploy inspect` read real state today; the other
-three reserve the command surface. Deployments themselves run through
-`vibey worker` (see `--cloud`) after an explicit opt-in at REVIEW.
+`deploy status` and `deploy inspect` read recorded state; `plan`, `cancel` and `rollback` queue
+jobs. Deployments run through `vibey worker` after an explicit opt-in at REVIEW, and are simulated
+unless the worker runs with `--cloud cli`.
 
 ## `vibey doctor`
 
@@ -2944,7 +2924,7 @@ vibey doctor --conformance --record
 | `--project ID` | latest | Project to record health for, with `--record`. |
 | `--cluster` | off | Run the in-cluster preflight instead of the engine checks — see [Kubernetes guide](../guides/kubernetes.md). |
 | `--engines LIST` | unset | With `--cluster`: the worker's own `--engines` allow-list (chart value `worker.engines`). `engine-auth` requires exactly these. Parsed as the worker parses it; empty means unset. |
-| `--provider NAME` | read as `scripted` (known defect: the worker's own default is `claudeloop`) | With `--cluster`: the worker's own `--provider` (`scripted`, `claudeloop`, `gptossloop`, or the old name `qwenloop`; chart value `worker.provider`). `claudeloop` adds claudeloop to what `engine-auth` requires; `scripted` and `gptossloop` add nothing. With the flag omitted, the preflight still models the worker's provider as `scripted` (`src/vibey/infrastructure/cluster_preflight.py`), while `vibey worker` with no `--provider` runs `claudeloop` (ADR-0107). The `engine-auth` result can differ: a worker on the default provider needs claudeloop's key, which the preflight's `scripted` model does not require. |
+| `--provider NAME` | read as `scripted` (known defect: the worker's own default is `claudeloop`) | With `--cluster`: the worker's own `--provider` (`scripted`, `claudeloop`, `gptossloop`, or the old name `qwenloop`; chart value `worker.provider`). `claudeloop` adds claudeloop to what `engine-auth` requires; `scripted` and `gptossloop` add nothing. With the flag omitted, the preflight still models the worker's provider as `scripted` (`src/vibey/infrastructure/engine/services/cluster_preflight.py`), while `vibey worker` with no `--provider` runs `claudeloop` (ADR-0107). The `engine-auth` result can differ: a worker on the default provider needs claudeloop's key, which the preflight's `scripted` model does not require. |
 | `--install-postgres` | off | Install and start local PostgreSQL when it is missing or stopped. This is explicit; the default doctor never changes the host. It cannot be combined with `--cluster`. |
 | `--sovereign-fit` | off | Run the GPT-OSS capacity probe (`scripts/sovereign_probe.py`) against `$VIBEY_OLLAMA_URL` (default `http://127.0.0.1:11434`) and the sovereign model (`$VIBEY_OLLAMA_MODEL`, else `$VIBEY_SOVEREIGN_MODEL`, else the heretic tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`; doctor always passes it, so the script's own `--model` default is never used), and persist the measured fit; see [Local models](../guides/local-models-ollama.md#measuring-a-capacity-fit). Prints `sovereign fit PASS — recorded <path>`, or `sovereign fit FAIL — no measured capacity fit recorded`, which makes doctor exit 1. **Needs a source checkout** (known defect): doctor looks for the script three folders above the installed `vibey` package, and the `vibey-engine` wheel ships no `scripts/` folder, so from a `uv tool` or `pip` install the probe cannot be found and the fit fails. Not run for this page. |
 | `--fit-output PATH` | `~/.local/state/vibey/sovereign-fit.json` | Where `--sovereign-fit` writes the fit record. Its parent directory is created. |
@@ -3549,7 +3529,7 @@ once as a warning, and the surfaces then stay in memory. Each table is in the
 | `[sms]` (Kannel) | `VIBEY_SMS_URL` (`url`), `VIBEY_SMS_USERNAME` (`username`), `VIBEY_SMS_PASSWORD` (`password`), `VIBEY_SMS_SENDER` (`sender`) | all unset |
 | `[messaging]` (Matrix) | `VIBEY_MESSAGING_URL` (`url`), `VIBEY_MESSAGING_TOKEN` (`token`), `VIBEY_MESSAGING_ROOM_ID` (`room_id`) | all unset |
 | `[config_store]` (Infisical) | `VIBEY_CONFIG_STORE_URL` (`url`), `VIBEY_CONFIG_STORE_TOKEN` (`token`), `VIBEY_CONFIG_STORE_PROJECT_ID` (`project_id`), `VIBEY_CONFIG_STORE_ENVIRONMENT` (`environment`) | `environment` is `dev`; the rest unset |
-| `[cache]` (Redis) | `VIBEY_CACHE_URL` (`url`) | unset |
+| `[cache]` (Valkey) | `VIBEY_CACHE_URL` (`url`) | unset |
 | `[bus]` (RabbitMQ) | `VIBEY_BUS_URL` (`url`), `VIBEY_BUS_USERNAME` (`username`), `VIBEY_BUS_PASSWORD` (`password`), `VIBEY_BUS_VHOST` (`vhost`) | `vhost` is `/`; the rest unset. `[bus] mode` and `hybrid_concurrency` have no variable. |
 | `[blob]` (Garage) | `VIBEY_BLOB_URL` (`url`), `VIBEY_BLOB_ACCESS_KEY` (`access_key`), `VIBEY_BLOB_SECRET_KEY` (`secret_key`), `VIBEY_BLOB_REGION` (`region`) | `region` is `us-east-1`; the rest unset |
 | `[siem]` (Wazuh Indexer) | `VIBEY_SIEM_URL` (`url`), `VIBEY_SIEM_USERNAME` (`username`), `VIBEY_SIEM_PASSWORD` (`password`), `VIBEY_SIEM_INDEX` (`index`) | `index` is `vibey-audit`; the rest unset |
@@ -3572,7 +3552,7 @@ A surface with no URL (and, where it needs them, no credentials) stays in memory
 ### What a child process receives
 
 **Engine sessions** never inherit the worker's environment. Each starts from an allow-list
-(`EngineEnvironmentPolicy`, `src/vibey/infrastructure/engines/engine_environment.py`):
+(`EngineEnvironmentPolicy`, `src/vibey/infrastructure/engine/services/engine_environment_policy.py`):
 
 1. the system basics every process needs (`SYSTEM_ENVIRONMENT`): `PATH`, `HOME`, `USER`,
    `LOGNAME`, `SHELL`, `TMPDIR`, `TMP`, `TEMP`, `LANG`, `LANGUAGE`, `TZ`, `TERM`, `COLORTERM`,
@@ -3596,7 +3576,7 @@ same system basics plus [`[gates] env_allow`](configuration.md#gates); `VIBEY_*`
 `gates.isolate_python_env = false`.
 
 **vibey's own `git` calls** run with the system basics alone, `GIT_CONFIG_NOSYSTEM=1`, and no
-hooks or file-system monitor (`src/vibey/infrastructure/git/clean_env.py`).
+hooks or file-system monitor (`src/vibey/infrastructure/engine/services/clean_git_env_subprocess_executor.py`).
 
 `VIBEY_HUB_TOKEN` and `VIBEY_AGENT_TOKEN` are not read anywhere; they are among the names
 `vibey loops mcp add --env-allow` refuses, with the Brave key names, because what an MCP server

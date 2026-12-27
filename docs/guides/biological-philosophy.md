@@ -22,42 +22,6 @@ as a scoreboard, in its Discussion, and points here for the rest. The decision b
 its conduct rule is sub-doctrine 9.d in
 [the governance canon](https://github.com/the-vibey-project/vibey/blob/develop/docs/governance/doctrines.md).
 
-## The lesson
-
-Daniel arrived with a printout covered in circles and arrows.
-
-**Daniel:** Professor, the docs call a project an atom and the Web a living thing. Is that
-science or poetry?
-
-**Professor Feynman:** Neither, quite. It is a way of looking, and a way of looking is only worth
-keeping if it helps you notice something. Let us test it. A project has a part that is proven to
-work, and a lot of open work around it. Draw the proven part in the middle and the open work as
-rings. That is the atom.
-
-**Daniel:** And when the rings are all pulled in?
-
-**Professor Feynman:** Then only the middle is left, and that happens in exactly two cases: the
-project is finished, or it is dead. Anything still maintained has rings.
-
-**Daniel:** Fine. And the molecule?
-
-**Professor Feynman:** Two projects that talk to each other. Here is the useful part. Like two
-chemicals, the pair has properties neither has alone. Each project can pass all its tests while
-the contract between them is broken. So you check the bond, not only the atoms.
-
-**Daniel:** And "alive"? That is the word I don't follow.
-
-**Professor Feynman:** Good, that is where to be careful. It does not mean feeling or thinking. It
-means a list of things you can go and look at: does the system know its own boundaries, take in
-resources, remember, keep itself in a safe range, repair damage, and spread to new places? If you
-can point at evidence for each, the lens calls it alive in the digital realm.
-
-**Daniel:** Then lots of ordinary services are alive.
-
-**Professor Feynman:** Many are, and that is fine. The lens is not for ranking what counts as
-alive. It is for asking, of one big system, "which of these functions is getting weaker?" Where
-the picture stops working: a real organism has no owner to ask, and every part of this one does.
-
 ## Do it: use the lens on a system you run
 
 1. **Draw the atom.** Name what is proven to work, with the evidence, and list the open work at
@@ -70,17 +34,6 @@ the picture stops working: a real organism has no owner to ask, and every part o
 4. **Report the direction.** Say whether the work is atom-only, bound to a molecule, or bound to an
    organism, and whether the interactions are converging, neutral or diverging. If you cannot say,
    write "unknown".
-
-## Daniel's teach-back
-
-**Daniel:** A project is an atom: a proven middle with rings of open work, and only a finished or
-dead project has no rings. Projects that interact are a molecule, and the bonds between them can
-break even when each one passes its tests. A large suite can be read as an organism if I can show
-evidence for six functions, from knowing its boundaries to repairing itself. It is a way of
-asking which functions are weakening, not a claim that software feels anything.
-
-**Professor Feynman:** That is the whole of it. Keep the last sentence closest: it is a lens, and
-nothing on this page is evidence for any measurement.
 
 ## The atom
 
@@ -160,7 +113,7 @@ to its last sound state.
 
 The local runner's storm mode asks for this directly: every item's verdict carries a
 `composition` field saying whether the item is an atom, part of a chemical structure or part of an
-organism (`src/vibey/application/qwenloop/storm.py`).
+organism (`src/vibey/application/qwenloop/services/storm.py`).
 
 ## Biodigitology
 
@@ -190,6 +143,8 @@ externally adjudicated worldwide priority claim, and no outside body has assesse
 - **Its criteria are broad.** Many maintained services with tests, deployments and an on-call
   rotation meet the organism criteria. The lens is useful for asking where a structure is losing
   its ability to sense, adapt or repair, not for ranking which systems count as alive.
+- **The picture has one limit.** A real organism has no owner to ask; every part of a software
+  one does.
 
 ## When it goes wrong
 

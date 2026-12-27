@@ -294,7 +294,7 @@ never run in the same trigger.
 
 The `sync` job (push or manual dispatch, never schedule; `contents: write`,
 `pull-requests: write`) checks out trusted default-branch automation and runs `vibey-gh
-reconcile-branches`, the CLI entry point over `vibey_gh/reconcile.py`. For every open pull
+reconcile-branches`, the CLI entry point over `src/vibey/infrastructure/gh/services/reconcile.py`. For every open pull
 request it classifies the branch by `git cherry` patch identity against `develop`: a branch
 with nothing unique has its PR closed and (when configured) its branch deleted; a branch
 automation owns and that is behind is rebased onto the new tip, dropping the

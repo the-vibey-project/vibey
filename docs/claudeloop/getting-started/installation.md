@@ -8,13 +8,13 @@
   Linux only, and optional TTS falls back to `say` / `espeak`. POSIX paths
   and permission-bypass operation are assumed throughout. Windows-only bug
   reports will be closed unless someone is volunteering to own a port.
-- The [Claude Code CLI](https://code.claude.com) installed and authenticated
-  (`claude auth login`, or an `ANTHROPIC_API_KEY` in the environment) — this
-  package drives it, it doesn't replace it.
+- A way to authenticate with Claude: sign in to Claude Code, or set `ANTHROPIC_API_KEY` or
+  `ANTHROPIC_AUTH_TOKEN`. The Claude CLI comes bundled with `claude-agent-sdk`, so a separate
+  install is not needed. A local backend profile needs no Anthropic account.
 
 ## From PyPI
 
-`claudeloop` is not a PyPI project of its own. It ships inside the `vibey`
+`claudeloop` is not a PyPI project of its own. It ships inside the `vibey-engine`
 distribution, which installs every `*loop` runner and every family tool in one
 step (vibey ADR-0037):
 
@@ -37,15 +37,12 @@ the distribution and every bundled library require **Python 3.12 or newer**.
 
 ```bash
 git clone https://github.com/the-vibey-project/vibey.git
-cd vibey/src/vibey/domain/claudeloop
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ../common && pip install -e ".[dev,docs]"
-pre-commit install
+cd vibey
+uv run --extra dev vibey-gh setup
 ```
 
 See [`../contributing/development.md`](../contributing/development.md) for
-the full contributor setup, including how to run every quality gate locally.
+how to run the quality gates locally.
 
 ## Verifying the install
 
@@ -56,10 +53,3 @@ claudeloop --help
 
 If `claudeloop` isn't on your `PATH` after a `pipx install vibey-engine`, run
 `pipx ensurepath` and open a new shell.
-
-## Project status
-
-`claudeloop` is pre-1.0. Milestones M1–M5 from the architecture plan are
-implemented, including `run`/`resume`, `claudeloop api`, and the CI drift
-gate that keeps the REST surface aligned with the installed `anthropic` SDK.
-See [`../plans/architecture-and-roadmap.md`](../plans/architecture-and-roadmap.md).

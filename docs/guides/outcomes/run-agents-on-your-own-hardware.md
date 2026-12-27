@@ -1,41 +1,26 @@
 ---
-description: Run vibey's default engine, gptossloop, on the Heretic v2 build of GPT-OSS 20B in Ollama and allow no other; the queue, ledger and model stay on your machine, and web search and page reads can be shut off too.
+description: Switch on vibey's local gptossloop engine, on GPT-OSS 20B Heretic v2 in Ollama, and allow no other; queue, ledger and model stay on your machine, and web search and page reads can be shut off too.
 ---
 
 # How do I run AI coding agents entirely on my own hardware?
 
-**Short answer:** run vibey's default engine, `gptossloop`, on the Heretic v2 build of GPT-OSS
-20B in Ollama and allow no other; the queue, ledger and model stay on your machine, and web
-search and page reads can be shut off too.
+**Short answer:** switch on vibey's local `gptossloop` engine, on GPT-OSS 20B Heretic v2 in
+Ollama, and allow no other; queue, ledger and model stay on your machine, and web search and
+page reads can be shut off too.
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** For anyone whose code must not reach a vendor's model.
-> Pull the default model (12.1 GB) into Ollama and start the worker with
-> `--provider gptossloop --engines gptossloop`. Most of the time is the download. Afterwards
-> no model but yours can be used, and with three settings nothing reaches another computer.
+> Pull the model (12.1 GB) into Ollama, set `VIBEY_FEATURE_GPTOSSLOOP=1` and start the worker
+> with `--provider gptossloop --engines gptossloop`. Most of the time is the download. Afterwards
+> no model but yours can be used, and with three settings web search and page reads stop.
 
-## The lesson: a workshop with one window
+## What stays local
 
-The lamp in the workshop was on, though it was barely four o'clock.
-
-**Daniel:** If the model runs on my machine, nothing leaves it. Right?
-
-**Professor Feynman:** Picture a workshop. The craftsman lives in it, the order book is on the
-bench, and the street door is locked. That is the default: the model in Ollama, the queue and
-ledger in your PostgreSQL, and no paid engine let in.
-
-**Daniel:** Then I'm done.
-
-**Professor Feynman:** Not quite. There is a window. While planning a design, vibey may look
-things up on the web, and a builder may read a public page, because a local model knows only
-what it was trained on.
-
-**Daniel:** So I board up the window?
-
-**Professor Feynman:** Three boards, and then you hand the craftsman the books he would have
-looked up: a folder of notes. The picture stops working in one place: a real window shows who
-looks through it. vibey's is quieter, so check it with `vibey searxng status` and the
-`web search:` line the worker prints when it starts.
+The model runs in Ollama, the queue and ledger live in your PostgreSQL, and the allow-list keeps
+paid engines out. Without these steps vibey uses the Claude Code CLI, which does send your code
+to its vendor. One way out remains on the local path: design research and builder page reads can
+reach the web, because a local model knows only what it was trained on. You can close it with
+three settings and supply a folder of notes instead.
 
 ## Check the machine first
 
@@ -62,6 +47,7 @@ createdb vibey                  # as the account that owns the database ("owner"
 VIBEY_PG_MIGRATE_URL=postgresql://owner@localhost:5432/vibey \
 VIBEY_PG_URL=postgresql://vibey_app:change-me@localhost:5432/vibey vibey migrate
 export VIBEY_PG_URL=postgresql://vibey_app:change-me@localhost:5432/vibey
+export VIBEY_SURFACES_TRANSPORT=direct    # or run RabbitMQ, which vibey otherwise expects
 ```
 
 **2. Install Ollama and pull the default model.**
@@ -69,6 +55,7 @@ export VIBEY_PG_URL=postgresql://vibey_app:change-me@localhost:5432/vibey
 ```bash
 ollama pull hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE
 export VIBEY_OLLAMA_URL=http://127.0.0.1:11434   # DESIGN and BUILD then use one model
+export VIBEY_FEATURE_GPTOSSLOOP=1                 # local engines are off until switched on
 vibey doctor --sovereign-fit                      # does the model fit this machine?
 ```
 
@@ -97,7 +84,7 @@ can build ([`vibey worker`](../../reference/cli.md#vibey-worker)). Answer what i
 ## What leaves the machine, and how to stop it
 
 Always local: PostgreSQL on 5432, Ollama on 11434, and the hub on 8765 for `vibey mcp` and `vibey acp`. No
-telemetry or update check is made. Since
+update check is made, and telemetry is exported only if you declare `[telemetry.otlp]`. Since
 [ADR-0102](../../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md),
 three things can reach out:
 
@@ -127,20 +114,11 @@ Then give DESIGN its reading: `prior-art.md`, `libraries.md` and `api-docs.md` i
 searched. Or start the worker with `--auto-record-research-gaps`, and the spec lists what went
 unresearched ([`[design.research]`](../../reference/configuration.md#designresearch)).
 
-## Daniel's teach-back
-
-**Daniel:** The model, queue and record live on my machine, and `--engines gptossloop` keeps
-paid engines out. The default model is Heretic v2, not stock `gpt-oss:20b`. Web research is the
-one window: no SearXNG, no Brave key and an empty `allow_hosts` board it, and notes replace it.
-
-**Professor Feynman:** Yes. One correction: a builder's page reads need no SearXNG, which is
-why `allow_hosts` is one of the boards.
-
 ## The evidence
 
 | Claim | Where it is proved |
 |---|---|
-| The default engine is local and on | [ADR-0064](../../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md) |
+| `gptossloop` is the sovereign engine, and opt-in | [ADR-0064](../../architecture/decisions/0064-gptossloop-is-the-sovereign-engine.md); [ADR-0107](../../architecture/decisions/0107-claude-code-cli-is-the-default-engine.md) |
 | The default model is Heretic v2 | [`sovereign_model.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/sovereign_model.py) |
 | Local first; `--engines` confines | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md); [`rotation.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/rotation.py) |
 | Research searches, then quotes pages | [`gptossloop_design_provider.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/gptossloop_design_provider.py); [`research.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/research.py) |
@@ -176,7 +154,7 @@ why `allow_hosts` is one of the boards.
 
 ## Say it in one line
 
-vibey runs agents on a local GPT-OSS 20B with no paid engine allowed, and web research, the one door out, closes with three settings.
+vibey can run agents on a local GPT-OSS 20B with no paid engine allowed, and web research, the one way out, closes with three settings.
 
 ## Improve this guide
 

@@ -17,30 +17,13 @@ description: "The expansion master plan: 21 workstreams that grow vibey beyond o
 > [status ledger](#status-ledger) first: it says what exists now, so nobody rebuilds it. Every
 > new workstream starts from the sovereign default (sub-doctrine 8.b), never a paid platform.
 
-## The idea in one conversation
+## Reading this plan
 
-Daniel had the folder of 22 runbooks open and a question about the first one.
-
-**Daniel:** Professor, this plan says the clients have not started. But I remember installing the
-krypton app once.
-
-**Professor Feynman:** Then the plan is older than the app. A plan like this is a map drawn
-before the journey, with notes pencilled in along the way. The map is still useful: it shows
-which roads lead to which. The pencil notes go stale the moment someone walks a road and
-forgets to mark it.
-
-**Daniel:** So how do I know which notes to trust?
-
-**Professor Feynman:** Every note carries a date and a piece of evidence, a file or a pull
-request you can open. Trust the evidence, not the note. If a row says "not started" and you
-find the code, the row is wrong and you fix it in the pull request that notices.
-
-**Daniel:** And the order of the phases?
-
-**Professor Feynman:** That part changes slowly, because it is about what depends on what.
-Where the picture stops working: a map does not tell you which roads you must never take.
-Here one rule does: a new surface starts from the self-hosted free default, and a paid
-platform is only ever a declared relay.
+The plan is older than some of the work it describes, so its status notes can go stale. Every note
+carries a date and a piece of evidence (a file or a pull request): trust the evidence, and if a row
+says "not started" but the code exists, fix the row in the pull request that notices. The order of
+the phases changes slowly, because it follows what depends on what. One rule holds throughout: a new
+surface starts from the self-hosted free default, and a paid platform is only a declared relay.
 
 ## What the plan is for
 
@@ -76,9 +59,9 @@ workstream was run.
 
 | # | Workstream | Status | Evidence |
 |---|---|---|---|
-| 01 | Jira integration | Not started (re-checked) | No Jira code under `src/vibey`. Ticketing's sovereign default is Plane (`src/vibey/infrastructure/tracker/plane.py`, the chart's `plane.yaml`); under sub-doctrine 8.b, Jira is a declared-only relay, never the default |
-| 02 | copilotloop | Superseded (re-checked) | No copilotloop exists. The engine set is claudeloop, codexloop, gptossloop, qwenloop and claudeloop-local (`src/vibey/domain/engine.py`); since ADR-0064 gptossloop is the sovereign engine (the failover, opt-in, ADR-0107) and qwenloop its opt-in Qwen twin |
-| 03 | AWS + GCP | Partial: a stub (re-checked) | `src/vibey/infrastructure/aws/adapter.py` holds `InMemoryAWSClientAdapter`, a declared-only stub; there is no `infrastructure/gcp`. The deploy target's default is `openstack` (`DeployConfig.target` in `src/vibey/domain/config.py`). `vibey worker --azure {memory,az}` remains |
+| 01 | Jira integration | Not started (re-checked) | No Jira code under `src/vibey`. Ticketing's sovereign default is Plane (`src/vibey/infrastructure/engine/services/plane_tracker_adapter.py`, the chart's `plane.yaml`); under sub-doctrine 8.b, Jira is a declared-only relay, never the default |
+| 02 | copilotloop | Superseded (re-checked) | No copilotloop exists. The engine set is claudeloop, codexloop, gptossloop, qwenloop and claudeloop-local (`src/vibey/domain/engine/services/engine.py`); since ADR-0064 gptossloop is the sovereign engine (the failover, opt-in, ADR-0107) and qwenloop its opt-in Qwen twin |
+| 03 | AWS + GCP | Partial: a stub (re-checked) | `src/vibey/infrastructure/engine/services/in_memory_aws_client_adapter.py` holds `InMemoryAWSClientAdapter`, a declared-only stub; there is no `infrastructure/gcp`. The deploy target's default is `openstack` (`DeployConfig.target` in `src/vibey/domain/engine/services/config.py`). `vibey worker --azure {memory,az}` remains |
 | 04 | Docs scraper | Not started (re-checked) | No `docwatch` module, job kind or migration |
 | 05 | Kubernetes | Landed on minikube (re-checked) | PRs #73, #74, #76 (2026-08-21); CI `cluster-smoke` job. The image carries every runner (ADR-0037). The chart also deploys the self-hosted surfaces (Plane, Synapse, Ollama, the edge, Wazuh, Kannel, monitoring, docs, backup). Open: a `vibey serve` Deployment (the chart has none), cloud presets, AKS/EKS/GKE runs |
 | 06 | Live engine confirmation | Open (not re-checked) | claudeloop live-proven (so was agyloop, before ADR-0078 retired it and cursorloop); codexloop, gptossloop, qwenloop and claudeloop-local not |
@@ -87,7 +70,7 @@ workstream was run.
 | 09 | Package managers | Partial (re-checked) | PyPI publishes `vibey-engine` (`vibey-engine.yml`); `release-binaries.yml` attaches only the `vibey-engine` wheel and sdist to each GitHub Release. The `krypton-app` package, the client builds, the rolling `krypton-nightly` prerelease, the Open VSX channel and the `.vsix` are retired (ADR-0108). ADR-0019 governs the remaining channels |
 | 10 | Keep-awake | Not started (re-checked) | No `power` port or adapter |
 | 11 | OpenClaw / Moltbook | Not started (re-checked 2026-12-18) | No `integrations/` directory, no `infrastructure/moltbook/`, no `vibey moltbook` command. Constrained by sub-doctrine 4.a |
-| 12 | Integration surfaces | Largely landed (re-checked) | The conductor now ships the hub (`vibey serve`, ADR-0068), pairing (ADR-0071), devices that start, pause and unwind projects (ADR-0091), the MCP server (`vibey mcp`, ADR-0100), the ACP agent (`vibey acp`, ADR-0101), `vibey connect`, and `vibey -w` on GitHub's runners (ADR-0085), besides the signed outbound webhooks (`src/vibey/infrastructure/notify/webhook.py`). `vibey-gh` projects api/mcp/sdk/webhook (`vibey_gh/surfaces.py`). What is left is in runbook 12's own status line |
+| 12 | Integration surfaces | Largely landed (re-checked) | The conductor now ships the hub (`vibey serve`, ADR-0068), pairing (ADR-0071), devices that start, pause and unwind projects (ADR-0091), the MCP server (`vibey mcp`, ADR-0100), the ACP agent (`vibey acp`, ADR-0101), `vibey connect`, and `vibey -w` on GitHub's runners (ADR-0085), besides the signed outbound webhooks (`src/vibey/infrastructure/engine/services/webhook_publisher.py`). `vibey-gh` projects api/mcp/sdk/webhook (`src/vibey/cli/gh/services/surfaces.py`). What is left is in runbook 12's own status line |
 | 13 | Cost & performance | Front 1 landed (not re-checked) | PR #70 (2026-08-21); Front 1 items 5–6 and Front 2 open |
 | 14 | Social engagement | Partial (not re-checked) | Community files, badges, ProperDocs site, social-signals surface |
 | 15 | Agent surface sync | Partial overlap (re-checked) | `vibey connect` registers vibey with Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI and Zed; the loop capability bundle (the `vibey loops` sub-groups `marketplace`, `plugin`, `mcp`, `skills` and `snapshots`, ADR-0103) declares and locks skills, plugins and MCP servers across both loops. What of runbook 15 is left has not been re-checked; it must build on in-tree `vibey-skills` (ADR-0017) |
@@ -103,15 +86,14 @@ under its title. Update it in the PR that changes the facts, and update the row 
 same PR.
 
 Version numbers in older notes (for example "since 3.3.0" in runbook 09) refer to the 3.x line
-that was retired when the version was reset to 0.x and held below 1.0 (#1898). The current
-line is 0.x.
+that was retired when the version was reset (#1898). The release being prepared is 1.0.1.
 
 ## The rule every workstream starts from
 
 Sovereign self-hosted free is the default on every surface except the engine surface, and
 paid is declared-only elsewhere (sub-doctrine 8.b, ADR-0042, ADR-0107). Each surface has one
 vibey-owned protocol and an always-on sovereign default: cloud OpenStack, forge Forgejo, tickets Plane, docs
-BookStack, secrets Bitwarden, files Nextcloud, email Forward Email, SMS Fossify Messages,
+BookStack, secrets OpenBao, files Nextcloud, email Forward Email, SMS Fossify Messages,
 messaging Matrix with Element. The engine surface is the declared exception: its default is the
 Claude Code CLI (`claudeloop`) and `gptossloop` is its sovereign failover. A paid platform (Jira, Azure, AWS, GCP, GitHub, and the rest)
 is a declared-only relay through the sovereign host. Local engines are preferred first
@@ -227,7 +209,7 @@ Everything else runs on what the MacBook already has.
 ## Cross-cutting acceptance bar
 
 - Every new adapter sits behind a Protocol in `application/interfaces/`;
-  `domain/` stays pure; `bootstrap.py` stays the sole composition root.
+  `domain/` stays pure; `bootstrap/engine/services/bootstrap_support.py` stays the sole composition root.
 - Every new surface ships its sovereign default adapter first; a paid platform is added only
   as a declared-only relay (sub-doctrine 8.b).
 - Every live integration ships with (a) fixture-level tests at the

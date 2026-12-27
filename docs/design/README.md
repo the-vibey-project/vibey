@@ -2,7 +2,8 @@
 # The design system
 
 > [!IMPORTANT]
-> **Work in progress — not a final product:** The `vibey` and `krypton` design system is in active development and not yet a final product. Folks will be notified on the [Discord server](https://discord.gg/Qvu8aYnVS) once the product is finally done.
+> **Bottom Line Up Front (BLUF):** For anyone changing how a vibey surface looks or sounds: the
+> values live in `design/tokens/`, and the docs sites and paper read forms generated from them.
 
 Every colour, face, size, space, radius, shadow, curve and sound cue that a vibey surface
 uses comes from one place: `design/tokens/`. The docs sites, the paper

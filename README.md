@@ -78,12 +78,10 @@ mission-driven teams, who can
 > Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
 > projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
 > lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
-> the web through the hub. The hub refuses it the gates that spend
-> money, and its instructions say to abandon a project only after you confirm. One known gap: over
-> MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
-> that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
-> Claude Desktop, Gemini CLI and any ACP client such as Zed work the same way through
-> `vibey connect --client <name>` or `vibey acp`.
+> the web through the hub. The hub refuses it the gates that spend money, including the deployment
+> opt-in that asks "deploy or stay local", and its instructions say to abandon a project only after
+> you confirm. Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and any ACP client such as Zed
+> work the same way through `vibey connect --client <name>` or `vibey acp`.
 <!-- standard-block:llm-driver:end -->
 
 Each step, with what to do when it fails:
@@ -130,6 +128,7 @@ krypton-84, four shells.
 - [Quickstart](#quickstart)
 - [Use it from your coding session](#use-it-from-your-coding-session)
 - [Limits](#limits)
+- [The shape of it](#the-shape-of-it)
 - [How it works](#how-it-works)
 - [Command reference](#command-reference)
 - [Configuration](#configuration)
@@ -170,6 +169,10 @@ krypton-84, four shells.
 - **Re-checked together.** The same checks run again after integration, and the evidence is recorded on the ledger.
 - **Nothing silently lost.** When an engine runs out of credits, a handoff brief moves the work to another engine, and a deterministic gate rejects any brief that drops an open question, decision, assumption or finding ([ADR-0004](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0004-no-loss-gate-on-handoff.md)).
 - **You have the last word.** Review is a gate that waits for your recorded answer.
+- **A crash loses no job.** Jobs are held under expiring leases. A
+  [chaos test](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/db/test_chaos.py)
+  runs 8 workers through 500 jobs, abandoning each claim with probability 0.2, and passes only if no
+  job is lost or committed twice ([the case study](https://github.com/the-vibey-project/vibey/blob/develop/docs/case-studies/how-vibey-survives-a-crashed-agent.md)).
 
 ## Install
 
@@ -221,8 +224,8 @@ no local one is eligible:
 the work; it is off by default
 ([skills context](https://github.com/the-vibey-project/vibey/blob/develop/docs/reference/configuration.md#skills_context)).
 
-The same repository is a Claude Code plugin marketplace with the 153 skills plugins and vibey-gh's
-four ([ADR-0034](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0034-one-marketplace-at-the-root.md)):
+The same repository is a Claude Code plugin marketplace with the 153
+skills plugins and vibey-gh's four ([ADR-0034](https://github.com/the-vibey-project/vibey/blob/develop/docs/architecture/decisions/0034-one-marketplace-at-the-root.md)):
 
 ```text
 /plugin marketplace add the-vibey-project/vibey
@@ -306,13 +309,10 @@ and what is refused.
 - From chat, vibey can only start a project in a new folder under `[hub] projects_root`. For a repository you already have, use `vibey new --repo`.
 - Accepting the specification is a terminal step (`vibey design accept`).
 - Spend is uncapped unless you set `--max-cycle-dollars` or `--max-cycle-turns`.
-- Over MCP, a connected model can answer the "deploy or stay local" gate ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)); it cannot answer spending gates.
+- From chat, vibey cannot answer spending gates, including the "deploy or stay local" opt-in ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)).
 - The full pipeline was validated live on an earlier engine pool ([greeter runbook](https://github.com/the-vibey-project/vibey/blob/develop/docs/guides/greeter-live-demo.md)); that run has not been repeated on today's engines.
 
-## How it works
-
-Underneath the copilot is an orchestrator: a queue-based, six-phase conductor with its state in
-PostgreSQL.
+## The shape of it
 
 ```
   DELIVERY STAGE SET
@@ -331,10 +331,30 @@ PostgreSQL.
   DEPLOYMENT STAGE SET
   ④ DEPLOY DESIGN → ⑤ DEPLOY EXECUTE → ⑥ DEPLOY REVIEW → DONE (deployed)
        interactive       autonomous          interactive
+             ▲                 ▲                    │
+             └─────────────────┴────────────────────┘
+                  ⑥ can also route a defect back to ①, ②, or ③
 ```
 
-Phases ①, ③, ④ and ⑥, and the optional visual design stage, talk to you. Phases ② and ⑤ run
-unattended.
+**The six phases** — ① Design · ② Build · ③ Review · ④ Deploy Design ·
+⑤ Deploy Execute · ⑥ Deploy Review. The circled numbers above are these;
+**bold** below means the phase talks to you.
+
+**① Design** → ② Build → **③ Review** → **④ Deploy Design** → ⑤ Deploy Execute → **⑥ Deploy Review**
+
+Phases 1, 3, 4, and 6 talk to you. The optional Visual Design stage also talks to
+you and cannot hand work to BUILD until every planned visual is accepted or you
+explicitly waive the stage. Phases 2 and 5 run unattended, survive rate-limit
+windows and credit exhaustion, and rotate eligible engines/providers when one
+runs dry. Phase 3 asks whether to deploy; "no" is a successful local completion.
+Phase 6 accepts a successful deployment, requests changed deployment details in
+Phase 4, retries an unambiguous deployment in Phase 5, or routes an application
+defect back to the appropriate delivery phase.
+
+## How it works
+
+Underneath the copilot is an orchestrator that keeps its state in PostgreSQL. It runs the
+six phases above, and each job goes to one engine.
 
 ```
   you ──► your session over MCP/ACP (through the hub) · vibey CLI

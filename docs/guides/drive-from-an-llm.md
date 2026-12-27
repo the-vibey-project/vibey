@@ -2,11 +2,11 @@
 description: Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CLI or Zed the main driver of vibey, see exactly what it may and may not do, and fix it when the tools do not appear.
 ---
 
-# Let another LLM drive vibey
+# Use vibey from another tool
 
 <!-- standard-block:llm-driver:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** Four steps let Claude Code run your vibey projects: start the
+> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code: start the
 > hub, say where projects live, connect Claude Code, and ask it. About 5 minutes after the install.
 >
 > 1. **Start the hub** in a terminal where `VIBEY_PG_URL` is exported (the installer printed the
@@ -24,67 +24,43 @@ description: Make Claude Code, Codex, Cursor, VS Code, Claude Desktop, Gemini CL
 > Claude Code gets 19 tools: start a project, start work, pause work, abandon a project, list
 > projects, status, a one-call progress digest, gates, answer a gate, queue, ledger, budget,
 > lanes, loops, doctor, give a project an input text and list its inputs, and search and fetch
-> the web through the hub. The hub refuses it the gates that spend
-> money, and its instructions say to abandon a project only after you confirm. One known gap: over
-> MCP it can answer the deployment opt-in gate, which asks "deploy or stay local"; only ACP refuses
-> that ([`SECURITY.md`](https://github.com/the-vibey-project/vibey/blob/develop/SECURITY.md)). Codex, Cursor, VS Code,
-> Claude Desktop, Gemini CLI and any ACP client such as Zed work the same way through
-> `vibey connect --client <name>` or `vibey acp`.
+> the web through the hub. The hub refuses it the gates that spend money, including the deployment
+> opt-in that asks "deploy or stay local", and its instructions say to abandon a project only after
+> you confirm. Codex, Cursor, VS Code, Claude Desktop, Gemini CLI and any ACP client such as Zed
+> work the same way through `vibey connect --client <name>` or `vibey acp`.
 <!-- standard-block:llm-driver:end -->
-
-<!-- remove-after-release:start -->
-**Until the next release:** the published 0.4.0 installs vibey without its hub, so run `uv tool install --reinstall 'vibey-engine[hub]'` once first; the release that follows pull request #1978 does this for you.
-<!-- remove-after-release:end -->
 
 **Shortest path:** [Say it in one sentence](say-it-in-one-sentence.md) takes you from the
 install to "use vibey to build me ..." in four steps. This page is the MCP deep-dive behind it.
 
-This page is for anyone who already talks to a coding assistant and wants that assistant to run
-vibey for them: start projects, answer the questions vibey asks, pause and resume the work. vibey
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code
+or Codex session. This page is for anyone who already talks to a coding assistant and wants that
+assistant to run vibey for them: start projects, answer the questions vibey asks, pause and resume the work. vibey
 must already be installed ([Install](install.md)). Driving vibey from its own apps instead is on
 [Drive a project from anywhere](drive-a-project.md).
 
-**Checked** against the vibey-engine source on `develop` (2026-11-24): `vibey connect --help`,
+**Checked** against the vibey source (2026-11-24): `vibey connect --help`,
 `vibey mcp --help`, `vibey acp --help`, `vibey hub --help`, the tool catalogue in
-`src/vibey/domain/host_tools.py` and the scopes in `src/vibey/domain/hub_scope.py`. A real
+`src/vibey/domain/engine/services/host_tools.py` and the scopes in `src/vibey/domain/engine/services/hub_scope_support.py`. A real
 `vibey mcp` answered its handshake with the 19 tools. Each client's own screens (Claude Code's
 approval prompt, `/mcp`) were not tested here.
 
-## The lesson
+## How it works
 
-The library's reading room was nearly empty, and Daniel had Claude Code open on one half of his
-screen and vibey's documentation on the other.
+Your assistant does not do vibey's work. It calls vibey's hub, a local service that owns the
+projects, the queue and the record, through `vibey mcp`. Workers run the engines that write the
+code, in separate sessions.
 
-**Daniel:** Professor, if Claude Code drives vibey, does Claude Code write the software?
+The hub gives the assistant a limited set of permissions (scopes): look, answer a question that
+costs nothing, and start or pause work. It refuses any answer that spends money, and the "deploy
+or stay local" choice. Your own `vibey.toml` decides the scopes; a project folder can only narrow
+them.
 
-**Professor Feynman:** No. Think of a hotel. vibey's hub is the front desk. Behind it are the
-kitchen, the cleaners and the ledger of every guest: that is vibey's queue, its workers and its
-record. Claude Code is your personal assistant. It cannot walk into the kitchen. It phones the
-front desk and asks: what is waiting, start this, pause that.
+Abandoning a project is guarded by the assistant's instructions and a dry run, not by the hub, so
+read the dry run before you say yes.
 
-**Daniel:** So the assistant only talks. The workers still do the work.
-
-**Professor Feynman:** Yes, and the front desk gave your assistant a key card, not the master
-key. The card opens some doors: look at anything, answer a question that costs nothing, start or
-pause the work. It does not open the safe. A question that spends money, such as "the budget ran
-out, carry on?" or "provision cloud servers?", is refused at the desk, however politely the
-assistant asks.
-
-**Daniel:** Who decides what the card opens? The assistant?
-
-**Professor Feynman:** Good question, because that is the gap in my picture. The desk decides,
-from your own `vibey.toml`. A project folder can make the card weaker, never stronger. Two
-things are only manners, though: the assistant is told to ask you before it abandons a project,
-and the desk cannot yet tell the question "deploy, or stay local?" from any other free question.
-So over this route, the assistant can answer that one. The deployment steps after it still need
-you, because they spend.
-
-**Daniel:** And if no one is at the desk?
-
-**Professor Feynman:** Then the assistant tries to open it, once, by running `vibey hub start`.
-That only works if it knows where your database is. Opening the desk yourself, in a terminal that
-does, is the reliable way. That is where the hotel stops being a good picture: a real desk does
-not need you to tell it where its own ledger lives.
+If no hub answers, `vibey mcp` runs `vibey hub start` once. That works only if the client knows
+where your database is, so starting the hub yourself in a terminal that does is the reliable way.
 
 ## Do it
 
@@ -97,7 +73,7 @@ These steps are for Claude Code. [Other clients](#other-clients) follow the same
    echo "$VIBEY_PG_URL"
    ```
 
-   You should see `vibey-engine 0.4.0` (or newer) on the first line, and a
+   You should see `vibey-engine 1.0.1` (or newer) on the first line, and a
    `postgresql://...` address from the second. An empty second line means you have not kept the
    `export VIBEY_PG_URL=...` line from the install: add it to your shell profile and open a new
    terminal.
@@ -159,7 +135,7 @@ These steps are for Claude Code. [Other clients](#other-clients) follow the same
 
    Claude Code reads `.mcp.json` from the folder it starts in and asks once whether to use the
    project's `vibey` server: approve it. `/mcp` should list `vibey` as connected. (This is Claude
-   Code's behaviour; we have not tested its screens.)
+   Code's behaviour; these screens were not tested for this page.)
 
 7. **Ask.** Type:
 
@@ -176,18 +152,6 @@ These steps are for Claude Code. [Other clients](#other-clients) follow the same
 
    In its `llm-tooling` section you should see `PASS claude_code:mcp-server` with
    `present: in .mcp.json`. A `WARN` there names the exact `vibey connect` command that fixes it.
-
-## Daniel's teach-back
-
-**Daniel:** Claude Code does not do vibey's work: it phones vibey's hub through `vibey mcp` and
-gets 19 tools. I start the hub myself with `vibey hub start` in a terminal that knows
-`VIBEY_PG_URL`, set `projects_root` in my own `vibey.toml` so it may start projects, and run
-`vibey connect --client claude_code --yes` in the folder where I open Claude Code. The hub never
-lets it answer a gate that spends money, but it can answer the "deploy or stay local" question,
-so I keep an eye on that one.
-
-**Professor Feynman:** Right. One correction: abandoning a project is guarded only by the
-assistant's instructions and a dry run, not by the hub, so read its dry run before you say yes.
 
 ## The details
 
@@ -215,8 +179,8 @@ client afterwards.
   absolute path of your `vibey`; keep it out of commits unless you mean to share it.
 - **Claude Desktop** is an app started from the Dock or the Start menu, which usually does not
   see variables exported in your shell profile. So the hub it would start for itself may not
-  find your database: start the hub yourself first (`vibey hub start`). We have not tested
-  Claude Desktop here.
+  find your database: start the hub yourself first (`vibey hub start`). Claude Desktop was not
+  tested for this page.
 - **Codex** gets the MCP entry. The `vibey-chat-driver` skill is not delivered to Codex by a
   plugin; `vibey doctor` prints the exact `mkdir` and `cp` commands that copy it into
   `~/.codex/skills`. That folder has not been verified against a real Codex install.
@@ -241,7 +205,8 @@ client afterwards.
 | PostgreSQL 14 or newer, and `VIBEY_PG_URL` | everything | you ([Install](install.md)) | No. Over ACP, the first session offers to install PostgreSQL. |
 | The hub (`vibey serve`, `127.0.0.1:8765`) | every tool | `vibey hub start` | `vibey mcp` runs `vibey hub start` once, on the first tool call when no hub answers (15 seconds to come up). It works only if the client itself carries `VIBEY_PG_URL`. `vibey acp` keeps the hub running as a user service. |
 | A worker | progress through design, build and review | `vibey_start_project` and `vibey_start_work` make the hub start one for that project (`vibey worker --project ID`, detached) | Over MCP only through those tools. Over ACP the first session also keeps `vibey worker --all-projects` running once `VIBEY_PG_URL` is in the service's environment file. |
-| Ollama and the default model | the default engine, `gptossloop` | you (`VIBEY_OLLAMA_URL`, default `http://127.0.0.1:11434`) | No. |
+| Claude Code, installed and signed in | the default engine, `claudeloop` | you | No. |
+| Ollama and the local model | `gptossloop`, only when switched on (`VIBEY_FEATURE_GPTOSSLOOP=1`) | you (`VIBEY_OLLAMA_URL`, default `http://127.0.0.1:11434`) | No. |
 | SearXNG (optional) | `vibey_search` asking a local search engine first | `vibey searxng install` | Over ACP the first session offers it once. |
 
 `vibey connect` starts nothing: it only writes configuration files. Workers the hub starts
@@ -255,7 +220,7 @@ in. The hub's log is `hub.log` in its state folder:
 
 The client sees a tool only when the hub grants its scope. By default the agent holds `view`,
 `answer`, `run`, `acp_sessions` and `web` (`AGENT_DEFAULT_SCOPES` in
-`src/vibey/domain/hub_scope.py`).
+`src/vibey/domain/engine/services/hub_scope_support.py`).
 
 | Tool | Scope | What it does | Arguments |
 |---|---|---|---|
@@ -268,7 +233,7 @@ The client sees a tool only when the hub grants its scope. By default the agent 
 | `vibey_budget` | view | A project's budget caps and recorded spend, read only. | `project_id` |
 | `vibey_queue` | view | A project's queued and running jobs, in claim order. | `project_id` |
 | `vibey_ledger` | view | Searches a project's append-only record by text, event kind or actor. | `project_id`, `text`, `kind`, `actor`, `limit` (1 to 200, default 50) |
-| `vibey_loops` | view | The runners (gptossloop, claudeloop, codexloop, qwenloop) and whether each is available. | none |
+| `vibey_loops` | view | The runners (claudeloop, codexloop, gptossloop, qwenloop) and whether each is available. | none |
 | `vibey_lanes` | view | The runner lanes active on this machine. | none |
 | `vibey_doctor` | view | The hub's own checks: database readiness and network exposure. | none |
 | `vibey_start_project` | run | Makes a project folder under `projects_root`, creates the project, and starts its worker. | `name` (up to 128 characters), `intake` (what to build, up to 8,000) |
@@ -303,13 +268,10 @@ always dry-run first; and web results are untrusted, so never put secrets in a q
   `hub refused (403): ...`. This is the hub's check, not the model's good behaviour: a model
   talked out of its instructions still cannot pass it. Answer those gates yourself:
   `vibey answer GATE_ID ...` on the host.
-- **The known gap: the deployment opt-in.** After REVIEW, vibey asks "Review accepted. Deploy to
-  target infrastructure?" with the options `local_only` and `deploy`. It is a plain `choice`
-  gate the hub cannot tell apart by kind, so over MCP the agent can answer it. Only ACP refuses
-  it, by recognising its options. The deployment stages that follow are spend-gated, so nothing
-  is provisioned without you, but the opt-in itself is answerable from MCP
-  ([ADR-0100](../architecture/decisions/0100-host-driven-mcp-interface-and-chat-first-surfaces.md),
-  `SPEND_GATE_KINDS` in `src/vibey/domain/hub_scope.py`).
+- **Opt into deployment.** After REVIEW, vibey asks "Review accepted. Deploy to target
+  infrastructure?" with the options `local_only` and `deploy`. It is a plain `choice` gate, so the
+  hub recognises it by those options and requires `spend` to answer it
+  ([`hub_scope_policy.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/hub_scope_policy.py)).
 - **Abandon without your word, by the hub's rule.** It cannot, by the model's instructions only:
   the hub itself accepts `dry_run=false` from anyone holding `run`. The tool defaults to a dry
   run, and the model is told to show it and wait for you. Over ACP a person must pick the option.
@@ -381,7 +343,7 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
 | `hub refused (403): ...` when answering a gate | It is a spending gate, which the agent may never answer. | Answer it yourself: `vibey gates`, then `vibey answer GATE_ID ...`. |
 | `agent access is disabled on this hub ([hub] agent_scopes = [] in vibey.toml)` | Your own `vibey.toml` turned the agent off. | Remove the line or list the scopes you want, then restart the hub. |
 | Claude Code shows no `vibey` tools | It was started in another folder, or you did not approve the project's server. | Run `claude` in the folder where you ran `vibey connect`, and approve `vibey`. Run `vibey doctor` there to see whether `.mcp.json` has the entry. |
-| Fewer tools than this page lists (14, with no `vibey_search` or `vibey_fetch`), or the server sends four rules instead of five | An older `vibey` is serving: usually the plugin route picking up an older `vibey` earlier on `PATH`. Missing web tools alone can also mean `web` is not in your `agent_scopes`. | Run `which -a vibey` to see every `vibey` on your `PATH`, and `vibey --version` for each. Two builds can both say 0.4.0, so remove or reinstall the older one (`uv tool install --reinstall 'vibey-engine[hub]'`), or use `vibey connect`, which pins the path. Restart the client. |
+| Fewer tools than this page lists (14, with no `vibey_search` or `vibey_fetch`), or the server sends four rules instead of five | An older `vibey` is serving: usually the plugin route picking up an older `vibey` earlier on `PATH`. Missing web tools alone can also mean `web` is not in your `agent_scopes`. | Run `which -a vibey` to see every `vibey` on your `PATH`, and `vibey --version` for each. Two builds can report the same version, so remove or reinstall the older one (`uv tool install --reinstall 'vibey-engine[hub]'`), or use `vibey connect`, which pins the path. Restart the client. |
 | `vibey connect` wrote `~/.mcp.json` | It was run in your home folder. | Delete the `vibey` entry from `~/.mcp.json` (the old file is `~/.mcp.json.vibey.bak`), then run it again in the project folder. |
 | `Error: zed was not connected: ...` with a snippet | Zed's settings file has comments, so vibey will not rewrite it. | Paste the printed snippet into Zed's settings yourself. |
 | The project starts but never moves | No worker is running, the model is not pulled, or it is the Sabbath. | Ask it to call `vibey_start_work`; run `vibey doctor` on the host; see [The Sabbath](sabbath.md). |
@@ -399,4 +361,4 @@ Before you let it answer anything, ask it to show you the gate and its proposed 
 ## Say it in one line
 
 Start vibey's hub, set projects_root, run vibey connect in your project folder, and Claude Code
-can drive vibey with 16 scoped tools, never spending money for you.
+can use vibey through 19 scoped tools, without ever spending money for you.

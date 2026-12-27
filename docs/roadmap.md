@@ -19,6 +19,3 @@ description: "Where vibey is going and what is already built: a short pointer to
 | Every command and flag that exists today | [CLI reference](reference/cli.md) |
 | The hub's HTTP API as it exists today | [Hub API reference](reference/hub-api.md) |
 | The estimate of work left | [Current estimate](estimate.md) |
-
-The product is a work in progress. The project announces the finished product on its
-[Discord server](https://discord.gg/Qvu8aYnVS).

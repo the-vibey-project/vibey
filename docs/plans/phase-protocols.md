@@ -32,31 +32,12 @@ description: "What each of vibey's six phases does, job by job: the conversation
 > under `docs/plans/`, which the published site leaves out on purpose; it is kept current
 > because the agent instruction files point here.
 
-## The idea, in one conversation
+## The idea
 
-> Daniel's sister had just had an extension built on her house, and he had brought the
-> builder's paperwork to the Professor's office.
->
-> **Daniel:** Professor, why does vibey need six phases? Why not just "build it"?
->
-> **Professor Feynman:** Look at your sister's paperwork. First an architect sat with her and
-> asked questions until the drawings were exact. Then the builders worked for weeks without
-> asking her anything. Then she walked round with the foreman and said "this window is wrong".
->
-> **Daniel:** Design, build, review.
->
-> **Professor Feynman:** And notice who talks to whom. The architect asks; the builders do
-> not. vibey keeps that rule strictly: DESIGN and REVIEW ask you questions, BUILD never does.
-> When BUILD is truly stuck it does not stand at your door waiting. It leaves a note, a
-> parked gate, and goes on with other work.
->
-> **Daniel:** And deployment?
->
-> **Professor Feynman:** That is moving in. Plenty of people want the extension and never
-> want it let out to tenants, so vibey asks, every time, and "no" is a perfectly good
-> ending. The picture stops in one place: a builder cannot loop back to the architect for a
-> small fix. vibey can: a clear finding in REVIEW goes straight back to BUILD; an unclear one
-> goes back to DESIGN.
+A project goes DESIGN, an optional VISUAL_DESIGN, BUILD and REVIEW, then either finishes locally
+or enters the deployment stage set. The phases that need your decisions talk to you; BUILD and
+DEPLOY_EXECUTE run on their own, and can still park a human gate when they cannot go on.
+Deployment is entered only if you opt in.
 
 ## See it on your machine
 
@@ -78,19 +59,6 @@ description: "What each of vibey's six phases does, job by job: the conversation
 
    You should see each open gate with its kind (for example `question` during DESIGN) and
    the exact `vibey answer` line to run.
-
-## Daniel's teach-back
-
-> **Daniel:** A project goes DESIGN, optional VISUAL_DESIGN, BUILD, REVIEW, then DONE or the
-> deployment phases. DESIGN and REVIEW talk to me through parked gates; BUILD and DEPLOY
-> EXECUTE run on their own. A pure guard decides each move, and REVIEW sends clear findings
-> back to BUILD and unclear ones back to DESIGN. Saying no to deployment is a successful
-> ending, and if the project declares `[publish]`, vibey pushes the work and opens a pull
-> request first.
->
-> **Professor Feynman:** Right. One correction: "BUILD runs on its own" still allows gates.
-> A bounded repair ladder that runs out, or a spent budget, parks a gate for you; it just
-> never waits on stdin.
 
 ---
 

@@ -45,7 +45,7 @@ If structured output isn't available (an older model, or a configuration
 that doesn't support it), `evaluate()` falls back to substring-matching a
 marker string — `CLAUDELOOP_TASK_FULLY_COMPLETE` by default, overridable
 with `--done-marker` — in the raw turn output, exactly as
-`legacy/claude_autoresume.py`'s `with_done_marker_instruction()` does today.
+`scripts/claudeloop/legacy/claude_autoresume.py`'s `with_done_marker_instruction()` does today.
 This is a fallback, not the primary path, because a bare substring match has
 two known failure modes the structured path doesn't:
 

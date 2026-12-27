@@ -11,23 +11,11 @@ description: "Every vibey.toml table and key: its type and default, which file i
 > whether the key does anything today. Several keys are accepted and then ignored; the table says
 > which. Environment variables are at [Environment variables](#environment-variables).
 
-> Daniel had two files open side by side, both called `vibey.toml`.
->
-> **Daniel:** Professor, one is in my project and one is in my configuration folder. Which wins?
->
-> **Professor Feynman:** Think of a house and a guest. Your own file is the house rules. A project's
-> file is a note a guest brought: for some tables it is copied once into the project's record,
-> for some it may only make the rules stricter, and for some it is never read at all.
->
-> **Daniel:** So I look up the table before I edit anything.
->
-> **Professor Feynman:** Yes, and you read its last column too: a few keys are read and then
-> ignored. The picture stops at the environment: where a `VIBEY_*` variable exists, it beats
-> both files.
-
-> [!NOTE]
-> **Work in progress:** the schema is still changing. The project announces the finished product
-> on its [Discord server](https://discord.gg/Qvu8aYnVS).
+**Which file wins?** Your own file holds the powers. A project's file is copied into the
+project's record for some tables, may only make your rules stricter for others, and is never read
+for the rest. Where a `VIBEY_*` variable exists for a key, it beats both files. Read the last
+column of the [table](#what-is-read-at-runtime-today) before editing: a few keys are accepted and
+then ignored.
 
 ## The files vibey reads
 
@@ -35,7 +23,7 @@ vibey reads `vibey.toml` from three places, and never merges them into one docum
 
 | File | Where it is | Who it belongs to |
 |---|---|---|
-| **Your own file** | Your configuration folder: `~/Library/Application Support/vibey/vibey.toml` on macOS, `$XDG_CONFIG_HOME/vibey/vibey.toml` (else `~/.config/vibey/vibey.toml`) elsewhere (`infrastructure/user_config_folder.py`). | You. It holds the powers: the hub's settings, web budgets, loop capabilities, run-input limits, ACP grants. |
+| **Your own file** | Your configuration folder: `~/Library/Application Support/vibey/vibey.toml` on macOS, `$XDG_CONFIG_HOME/vibey/vibey.toml` (else `~/.config/vibey/vibey.toml`) elsewhere (`infrastructure/engine/services/user_config_folder.py`). | You. It holds the powers: the hub's settings, web budgets, loop capabilities, run-input limits, ACP grants. |
 | **This folder's file** | `./vibey.toml`, in the folder a command runs in. | Whoever wrote that folder, which may be a cloned repository. |
 | **The project's file** | `<repo>/vibey.toml`, at the root of the checkout `vibey new --repo` names (default `.`). | The repository. `vibey new` copies some of its tables into the project's stored record, once. |
 
@@ -45,8 +33,8 @@ grants ([ADR-0101](../architecture/decisions/0101-the-acp-agent-and-self-install
 is never read from a project at all.
 
 The schema of the core tables is `VibeyConfig` and `parse_config` in
-[`src/vibey/domain/config.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/config.py);
-[`src/vibey/infrastructure/config_loader.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/config_loader.py)
+[`src/vibey/domain/engine/services/config.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/config.py);
+[`src/vibey/infrastructure/engine/services/config_loader.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/engine/services/config_loader.py)
 loads it. The newer tables (`[hub]`, `[web]`, `[loops]`, `[inputs]`, `[acp]`, `[supervisor]`,
 `[failover]`, `[sabbath]`, `[eternity]`, `[host_health]`) have loaders of their own, named in each row below.
 
@@ -61,17 +49,22 @@ project.
 | Table | File | Who may set it | Read by | Status |
 |---|---|---|---|---|
 | [`[project]`](#project) | This folder's | Anyone | `parse_config`, through `build_app` | Parsed only, but `name` is required: a `./vibey.toml` with no `[project] name` fails the whole-file parse, and `build_app` then skips the file ([below](#how-the-whole-file-is-parsed)). `vibey new` takes the name and repo from its arguments. |
-| [`[isolation]`](#isolation) | This folder's | Anyone | `parse_config` | Parsed only. |
+| [`[isolation]`](#isolation) | The project's | The repository | `vibey new` copies; the worker reads | Copied, and live: `container` and `vm` change where sessions run. `allow_push` is parsed only. |
 | [`[budget]`](#budget) `max_*` | This folder's | Anyone | `parse_config` | Parsed only. The live caps are the project's [per-cycle caps](#per-cycle-caps-max_cycle_dollars-max_cycle_turns). |
-| [`[budget] ultra_no_cap`](#budget) | `./vibey.toml`, or `--toml` | `vibey budget no-cap` and `cap` write it | `infrastructure/budget_declaration.py` (writes) | A record only: the worker reads the `UltraNoCapChanged` ledger event, never this key. |
+| [`[budget] ultra_no_cap`](#budget) | `./vibey.toml`, or `--toml` | `vibey budget no-cap` and `cap` write it | `infrastructure/engine/services/vibey_toml_budget_declaration.py` (writes) | A record only: the worker reads the `UltraNoCapChanged` ledger event, never this key. |
 | [`[engines]`](#engines) `enabled`, `weights` | This folder's | Anyone | `parse_config` | Parsed only: validated, then ignored. The pool comes from the local-engine switches and `--engines`; the weights from the engine descriptors. |
 | [`[engines]`](#engines) dispatch keys and [`[engines.slots]`](#enginesslots) | The project's | The repository | `vibey new` copies; the worker reads (`EngineDispatchConfigLoader`) | Copied. `VIBEY_ENGINES_*` overrides three of them. |
 | [`[engines]`](#engines) `max_run_minutes` | The project's record | — | The worker (`bootstrap._engine_run_deadline`) | Read from the record, which `vibey new` never writes it to: set `VIBEY_ENGINE_MAX_RUN_MINUTES`. |
+| [`[engines] invocation`](#engine-invocation) | This folder's, or the environment | Anyone | `build_app` | Live. |
+| [`[loop_services]`](#loop-services) | The loop service's folder, or the environment | Anyone | `vibey loop-service`; the worker in service mode | Live. |
+| [`[engines.evidence]`](#enginesevidence) | This folder's, or the environment | Anyone | `build_app` (engine selection) | Live. |
+| [`[measure]`](#measure) | This folder's, or the environment | Anyone | `build_app`; `vibey worker`, `vibey measure` | Live. |
+| [`[queue]` `backend`, `[queue.rabbitmq]`](#queue-backend) | This folder's, or the environment (`backend` only) | Anyone | `build_app` | Live. |
 | [`[engines.claudeloop_local]`](#enginesclaudeloop_local) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to. |
 | [`[test_harness]`](#test_harness) | The tested directory's (or `--config`) | Anyone | `vibey test`, `vibey test-harness`, the pytest plugin in `queue` mode, engine composition | Live. |
 | [`[phases.*]`](#phasesdesign-phasesbuild-phasesreview) | This folder's | Anyone | `parse_config` | Parsed only. |
 | [`[provision]`](#provision) | This folder's | Anyone | `parse_config` | Parsed only. |
-| [`[deploy]`](#deploy) | This folder's | Anyone | `parse_config` | Parsed only. The deployment opt-in is REVIEW's `choice` gate. |
+| [`[deploy]`](#deploy) | The project's | The repository | `vibey new` copies; the worker and deployment handlers read `target` and `iac` | Copied, and live, except `enabled`. The deployment opt-in is REVIEW's `choice` gate. |
 | [`[notifications]`](#notifications) | The project's; `sweep_interval_seconds` from this folder's | The repository | `vibey new` copies; `build_app` reads the sweep interval | Copied, and live. |
 | [`[telemetry]`](#telemetry) | `enabled`: the project's. `max_spans`, `max_samples`, `[telemetry.otlp]`: this folder's (the caps also the environment) | The repository; anyone for the caps | `vibey new` copies `enabled`; `build_app` reads the rest once per process | Live. `export_path` is parsed only. |
 | [`[media]`](#media) | The project's | The repository | `vibey new` copies; the `visual.media.*` handlers read | Copied, and live. |
@@ -79,7 +72,7 @@ project.
 | [`[features]`](#features) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to, so use `VIBEY_FEATURE_*`. |
 | [`[qwenloop]`](#qwenloop) | This folder's | Anyone | `parse_config` | Parsed only. The runner reads its own `config.toml`. |
 | [Surface tables](#operational-surfaces-sovereign-defaults-declared-only-paid-relays) and [`[surfaces]`](#surfaces) | This folder's, or the environment | Anyone | `build_app` (`StartupConfigResolver`) | Live. |
-| [`[queue.priority]`](#queuepriority) | The project's, at its repository root | The account that owns the file | `QueuePriorityService` (`infrastructure/queue_priority_grant.py`) | Live, read fresh on every request. |
+| [`[queue.priority]`](#queuepriority) | The project's, at its repository root | The account that owns the file | `QueuePriorityService` (`infrastructure/engine/models/queue_priority_grant.py`) | Live, read fresh on every request. |
 | [`[queue.reap]`](#queuereap), [`[queue.defect]`](#queuedefect) | This folder's, or the environment | Anyone | `build_app` | Live. A malformed `[queue]` fails the start even when the rest of the file is skipped. |
 | [`[design.interview]`](#designinterview) | The project's | The repository | `vibey new` copies; the `design.interview` handler reads | Copied. `vibey new --design-default-scope` overrides it. |
 | [`[design.research]`](#designresearch) | This folder's, or the environment | Anyone | `build_app` | Live. `vibey new` also copies it, but the copy is not read. |
@@ -89,16 +82,16 @@ project.
 | [`[verify]`](#verify) | The project's record | — | The worker (`bootstrap._independent_review_required`) | Parsed only from a file: `vibey new` never copies `[verify]`, so declaring it in `vibey.toml` does nothing. |
 | [`[gates]`](#gates), [`[engine_environment]`](#engine_environment), [`[human_gates]`](#human_gates) | The project's | The repository | `vibey new` copies and validates; the worker reads | Copied. |
 | [`[ledger]`](#ledger) | The project's | The repository | `vibey new` copies and validates; the worker reads | Copied. |
-| [`[hub]`](#hub) | `vibey serve`: this folder's. Every other command: your own | You; a folder may only narrow `agent_scopes` | `infrastructure/hub/settings.py` | Live. |
-| [`[web]`](#web) | Your own | You; a folder may only tighten | `infrastructure/web/web_settings_loader.py` | Live. |
-| [`[loops]`](#loops) | Your own | You; a project may only `disable` | `application/loops_bundle_settings.py` | Live. |
-| [`[inputs]`](#inputs) | Your own | You alone | `application/run_inputs_settings.py` | Live. A project's `[inputs]` is never applied. |
-| [`[acp]`](#acp) | Your own; the hub reads `sessions_max` and `session_events_max` from this folder's | You; a project may only narrow | `infrastructure/acp/acp_settings_loader.py` | Live. |
-| [`[supervisor]`](#supervisor) | `install`: the project's (or `--config`). `status`, `doctor`: this folder's. `vibey acp`: your own | Depends on the command | `infrastructure/supervisor.py` | Live. |
-| [`[failover]`](#failover) | The worktree's (or `--config`); a project worker reads its repository's | Anyone | `vibey driver` and the full worker (`infrastructure/driver/settings_loader.py`) | Live. |
-| [`[sabbath]`](#sabbath) | This folder's (this machine's own file, never committed) | Anyone | `vibey` commands (`infrastructure/sabbath.py`) | Live. |
+| [`[hub]`](#hub) | `vibey serve`: this folder's. Every other command: your own | You; a folder may only narrow `agent_scopes` | `infrastructure/engine/controllers/hub_settings_loader.py` | Live. |
+| [`[web]`](#web) | Your own | You; a folder may only tighten | `infrastructure/engine/services/web_tool_settings_loader.py` | Live. |
+| [`[loops]`](#loops) | Your own | You; a project may only `disable` | `application/engine/services/loops_bundle_settings.py` | Live. |
+| [`[inputs]`](#inputs) | Your own | You alone | `application/engine/services/run_inputs_settings_loader.py` | Live. A project's `[inputs]` is never applied. |
+| [`[acp]`](#acp) | Your own; the hub reads `sessions_max` and `session_events_max` from this folder's | You; a project may only narrow | `infrastructure/engine/services/acp_settings_loader.py` | Live. |
+| [`[supervisor]`](#supervisor) | `install`: the project's (or `--config`). `status`, `doctor`: this folder's. `vibey acp`: your own | Depends on the command | `infrastructure/engine/services/supervisor_settings_loader.py` | Live. |
+| [`[failover]`](#failover) | The worktree's (or `--config`); a project worker reads its repository's | Anyone | `vibey driver` and the full worker (`infrastructure/engine/services/failover_settings_loader.py`) | Live. |
+| [`[sabbath]`](#sabbath) | This folder's (this machine's own file, never committed) | Anyone | `vibey` commands (`infrastructure/engine/services/host_sabbath_gate.py`) | Live. |
 | [`[eternity]`](#eternity) | This folder's | Anyone | `vibey worker`, `vibey eternity` (`infrastructure/engine/services/host_eternity_gate.py`) | Live. |
-| [`[host_health]`](#host_health) | This folder's | Anyone | `vibey doctor` (`cli/host_health.py`) | Live. |
+| [`[host_health]`](#host_health) | This folder's | Anyone | `vibey doctor` (`cli/engine/services/host_health_doctor.py`) | Live. |
 | `[local_models]` | `.vibey-gh.toml`, not `vibey.toml` | The repository | `vibey-gh slots` | See [below](#local_models). |
 | `skills_context`, `review` | The project's record only | Not a `vibey.toml` table | The worker | See [Skills context](#skills_context) and [Automated review checks](#review). |
 
@@ -114,9 +107,9 @@ The project record is written once, at creation, by one of two paths:
   are stored in the `config` JSON as `max_cycle_dollars`, `max_cycle_turns`
   and `skills_context` (the last only when the mode is not `off`). When the checkout
   `--repo` names contains a `vibey.toml`, these tables are copied into that same JSON record
-  (`RUNTIME_CONFIG_KEYS` in `infrastructure/config_loader.py`): `[notifications]`,
+  (`RUNTIME_CONFIG_KEYS` in `infrastructure/engine/services/config_loader.py`): `[notifications]`,
   `[telemetry]`, `[gates]`, `[engine_environment]`, `[design]`, `[build]`, `[human_gates]`,
-  `[publish]`, `[media]`, `[visual]` and [`[ledger]`](#ledger), plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
+  `[publish]`, `[isolation]`, `[deploy]`, `[loop_profile]`, `[media]`, `[visual]` and [`[ledger]`](#ledger), plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
   `[engines]`. `--design-default-scope` then overrides `design.interview.default_scope`.
   `[verify]`, `[features]`, `[engines.claudeloop_local]` and `[engines] max_run_minutes` are
   **not** copied.
@@ -145,7 +138,7 @@ nothing; use `vibey budget`.
 ## How the whole file is parsed { #how-the-whole-file-is-parsed }
 
 Every command that opens the queue (`bootstrap.build_app`) reads `./vibey.toml` through
-`StartupConfigResolver` (`infrastructure/config_loader.py`):
+`StartupConfigResolver` (`infrastructure/engine/services/config_loader.py`):
 
 1. With a `./vibey.toml`, it overlays the [environment](#operational-surface-environment-variable-overlay)
    and the `VIBEY_FEATURE_*` switches, then runs `parse_config` over the whole document.
@@ -217,25 +210,31 @@ variable wins. Engine sessions never inherit them: each engine starts from the a
 | `VIBEY_PG_URL` | `bootstrap.database_url()` (every command that opens the queue) | The application role's PostgreSQL DSN ([database roles](#database-roles)). Required; there is no default — `vibey` exits with `DatabaseNotConfigured` if it is unset. |
 | `VIBEY_PG_MIGRATE_URL` | `vibey migrate` only | The owner's DSN: migrations run on it, and the application role's grants are reconciled from it ([database roles](#database-roles)). Give it to that one command (`VIBEY_PG_MIGRATE_URL=… vibey migrate`); never export it, and nothing else reads it. |
 | `VIBEY_MIGRATION_LOCK_TIMEOUT_SECONDS` | `bootstrap.build_app()` via `PostgresMigrator.from_environ` (every command that opens the queue) | How long a start waits for another process's migration before failing with `MigrationLockTimeout`, which names the backend pid holding the lock. Seconds, fractions allowed and rounded up to the next millisecond; default `300`; `0` waits indefinitely. Unset or blank means the default; anything that is not a number from `0` to `2147483.647` fails the start with `InvalidMigrationLockTimeout` before the pool opens, rather than falling back. See [the migration lock](../plans/data-model.md#71-the-migration-lock). |
-| `VIBEY_FEATURE_GPTOSSLOOP` | `vibey worker`, `vibey doctor` and `vibey loops`, through `LocalEngineSettings` (`infrastructure/engines/local_engines.py`); also `build_app`'s whole-file parse | Overrides `features.gptossloop`. `1`, `true`, `yes`, `on` (case-insensitive, surrounding whitespace ignored) enable; for `LocalEngineSettings` any other set value — `0` included — disables. `build_app` is stricter: a value outside `1`, `0`, `true`, `false`, `yes`, `no`, `on`, `off` makes it skip `./vibey.toml` and the environment's surface settings both, so every surface stays in memory with only a warning ([how the whole file is parsed](#how-the-whole-file-is-parsed)). When set it wins over both the stored project record and `./vibey.toml`; when neither sets the switch, gptossloop is off (ADR-0107). For the worker, gptossloop on means a gptossloop adapter in the LOCAL tier, preferred first for BUILD ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md)). |
+| `VIBEY_FEATURE_GPTOSSLOOP` | `vibey worker`, `vibey doctor` and `vibey loops`, through `LocalEngineSettings` (`infrastructure/engine/services/local_engines.py`); also `build_app`'s whole-file parse | Overrides `features.gptossloop`. `1`, `true`, `yes`, `on` (case-insensitive, surrounding whitespace ignored) enable; for `LocalEngineSettings` any other set value — `0` included — disables. `build_app` is stricter: a value outside `1`, `0`, `true`, `false`, `yes`, `no`, `on`, `off` makes it skip `./vibey.toml` and the environment's surface settings both, so every surface stays in memory with only a warning ([how the whole file is parsed](#how-the-whole-file-is-parsed)). When set it wins over both the stored project record and `./vibey.toml`; when neither sets the switch, gptossloop is off (ADR-0107). For the worker, gptossloop on means a gptossloop adapter in the LOCAL tier, preferred first for BUILD ([ADR-0038](../architecture/decisions/0038-local-engines-are-preferred-first.md)). |
 | `VIBEY_FEATURE_QWENLOOP` | as `VIBEY_FEATURE_GPTOSSLOOP` | Overrides `features.qwenloop`, with the same values. Off when nothing sets it. Enabling it adds a qwenloop adapter — the same runner on a Qwen model (`qwen3:14b` unless `QWENLOOP_MODEL` names another) — to the LOCAL tier beside gptossloop, and makes the worker and `vibey doctor` print a `note:` that qwenloop runs a Qwen model since ADR-0064. |
 | `VIBEY_FEATURE_CLAUDELOOP_LOCAL` | ignored | Repealed by ADR-0137 (sub-doctrine 8.b). Setting it, or `features.claudeloop_local`, switches nothing on and logs a warning once. Declare `claudeloop-local` in [`[engines].enabled`](#engines) instead. |
-| `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`) | Overrides [`[engines.claudeloop_local] profile`](#enginesclaudeloop_local) when set and not empty. For the worker it is the only way to name a profile other than `local`. |
-| `VIBEY_LOCAL_MAX_TURNS` | `LocalEngineSettings` (`infrastructure/engines/local_engines.py`), for every local runner session it starts | The turn limit each gptossloop or qwenloop session starts with, in place of its per-effort limit: a whole number of at least `1`, or `unlimited` (handed to the runner as `100000`, a count no session reaches). Anything else is refused with a `ConfigError` naming the variable. `vibey worker --local-max-turns` sets it for that worker. Paid engines keep their own limits. |
-| `VIBEY_OLLAMA_URL`, `VIBEY_OLLAMA_MODEL`, `VIBEY_SOVEREIGN_MODEL` | The sovereign DESIGN and DECOMPOSE client (`OllamaChatClient.from_environment`), and the endpoint and model the worker hands gptossloop | The local model server (default `http://127.0.0.1:11434`) and the model. The model is `VIBEY_OLLAMA_MODEL`, else the variant `VIBEY_SOVEREIGN_MODEL` names (`heretic` or `stock`), else `heretic`: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (`domain/sovereign_model.py`, ADR-0099). `stock` is `gpt-oss:20b`. The other `VIBEY_OLLAMA_*` tuning variables (`_TIMEOUT`, `_CONTEXT`, `_OUTPUT`, `_THINK`, `_RETRY_THINK`, `_RETRY_CONTEXT`, `_TEMPERATURE`, `_FIT`) and `VIBEY_REVISION` are in the [CLI reference](cli.md#environment-variables). |
+| `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `LocalEngineSettings` (`infrastructure/engine/services/local_engines.py`) | Overrides [`[engines.claudeloop_local] profile`](#enginesclaudeloop_local) when set and not empty. For the worker it is the only way to name a profile other than `local`. |
+| `VIBEY_LOCAL_MAX_TURNS` | `LocalEngineSettings` (`infrastructure/engine/services/local_engines.py`), for every local runner session it starts | The turn limit each gptossloop or qwenloop session starts with, in place of its per-effort limit: a whole number of at least `1`, or `unlimited` (handed to the runner as `100000`, a count no session reaches). Anything else is refused with a `ConfigError` naming the variable. `vibey worker --local-max-turns` sets it for that worker. Paid engines keep their own limits. |
+| `VIBEY_OLLAMA_URL`, `VIBEY_OLLAMA_MODEL`, `VIBEY_SOVEREIGN_MODEL` | The sovereign DESIGN and DECOMPOSE client (`OllamaChatClient.from_environment`), and the endpoint and model the worker hands gptossloop | The local model server (default `http://127.0.0.1:11434`) and the model. The model is `VIBEY_OLLAMA_MODEL`, else the variant `VIBEY_SOVEREIGN_MODEL` names (`heretic` or `stock`), else `heretic`: `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE` (`domain/engine/services/sovereign_model.py`, ADR-0099). `stock` is `gpt-oss:20b`. The other `VIBEY_OLLAMA_*` tuning variables (`_TIMEOUT`, `_CONTEXT`, `_OUTPUT`, `_THINK`, `_RETRY_THINK`, `_RETRY_CONTEXT`, `_TEMPERATURE`, `_FIT`) and `VIBEY_REVISION` are in the [CLI reference](cli.md#environment-variables). |
 | `VIBEY_ETERNITY` | `vibey worker` and `vibey eternity` | `1`, `true`, `yes` or `on` turns ETERNITY on; `0`, `false`, `no` or `off` turns it off; overrides [`[eternity] enabled`](#eternity). |
-| `VIBEY_SABBATH_ENABLED` | Every check of the Sabbath window (`infrastructure/sabbath.py`) | `false`, `0`, `no` or `off` declares the Sabbath off for this process; `true`, `1`, `yes` or `on` declares it on. It overrides [`[sabbath] enabled`](#sabbath) either way; unset, the table decides. |
+| `VIBEY_SABBATH_ENABLED` | Every check of the Sabbath window (`infrastructure/engine/services/host_sabbath_gate.py`) | `false`, `0`, `no` or `off` declares the Sabbath off for this process; `true`, `1`, `yes` or `on` declares it on. It overrides [`[sabbath] enabled`](#sabbath) either way; unset, the table decides. |
 | `VIBEY_INPUTS_ACCESS_KEY`, `VIBEY_INPUTS_SECRET_KEY` | The SeaweedFS run-input store, when a run or `vibey inputs` needs it | The two credentials of a [`[inputs] store = "seaweedfs"`](#inputs) store. These are the default names; `[inputs] access_key_env` and `secret_key_env` name others. Never written to a log, an error or `vibey doctor` output. |
 | `VIBEY_LLM_WIRE_LOG` | `vibey` with `-ddd` sets it when unset; the sovereign DESIGN and DECOMPOSE client reads it (`OllamaChatClient.from_environment`); `vibey llm tail` reads it to find the file | Path of the wire log: every request to the local model and its reply as it streams, one JSON object per line (`request`, `chunk`, `response`, `error`), redacted by the ledger's redactor and created readable by its owner alone. Set, the client asks Ollama for a streamed reply (`stream: true`) and writes each piece as it arrives; unset, it makes the one blocking request it always made. `-ddd` sets it to `~/.local/state/vibey/llm-wire.jsonl` unless it is already set, so a path you chose is never overridden. Covers the sovereign providers' traffic to Ollama; a BUILD engine's own conversation is in its run directory's `events.jsonl`. The file is never rotated: remove it when it is large. |
-| `VIBEY_CONFORMANCE_POLL_SECONDS` | `vibey doctor --conformance` (`infrastructure/engines/conformance_window.py`) | How long conformance waits for an engine's run directory (`meta.json`, `events.jsonl`, `snapshots/latest.json`) to appear before failing `run_dir_shape`, and with it `snapshot_schema`, `done_marker` and `structured_verdict`. Seconds, fractions allowed; unset or blank keeps the default of `30`. A local model on ordinary hardware needs far longer than a hosted engine: raise it for the host, not for the engine. A value that is not a finite number above zero is refused with exit 2, naming the variable, before any engine is started. |
+| `VIBEY_CONFORMANCE_POLL_SECONDS` | `vibey doctor --conformance` (`infrastructure/engine/services/conformance_window.py`) | How long conformance waits for an engine's run directory (`meta.json`, `events.jsonl`, `snapshots/latest.json`) to appear before failing `run_dir_shape`, and with it `snapshot_schema`, `done_marker` and `structured_verdict`. Seconds, fractions allowed; unset or blank keeps the default of `30`. A local model on ordinary hardware needs far longer than a hosted engine: raise it for the host, not for the engine. A value that is not a finite number above zero is refused with exit 2, naming the variable, before any engine is started. |
+| `VIBEY_BUS_AMQP_URL` | `build_app`, the RabbitMQ queue, surface lanes and callers, `vibey loop-service`, the test harness | The broker's AMQP URL, over [`[bus] amqp_url`](#bus-sovereign-default-rabbitmq). Needed by default, because the surface transport is `queue`. It can carry a password. |
+| `VIBEY_BUS_PREFIX`, `VIBEY_QUEUE_BACKEND` | `build_app` | Over `[bus] prefix` and [`[queue] backend`](#queue-backend) (`postgres` or `rabbitmq`). |
+| `VIBEY_ENGINE_INVOCATION` | `build_app`, `vibey doctor` | Over [`[engines] invocation`](#engine-invocation): `subprocess` or `service`. |
+| `VIBEY_LOOP_SERVICES_ROOT`, `VIBEY_LOOP_SERVICES_STATE_DIR` | `vibey loop-service` and the worker in service mode | Over [`[loop_services]`](#loop-services) `root` and `state_dir`. |
+| `VIBEY_MEASURE_<KEY>` | `build_app` | Over each [`[measure]`](#measure) key; lists are comma-separated. |
+| `VIBEY_ENGINES_EVIDENCE_<KEY>` | `build_app` | Over each [`[engines.evidence]`](#enginesevidence) key. |
 | `VIBEY_VISUAL_MAX_ATTEMPTS` | VISUAL_DESIGN under every provider but `scripted` (`vibey work`, `vibey worker`) | How many model answers the screen inventory judges before the job fails: 1 to 10, default 3. |
 | `VIBEY_EVIDENCE_DIR` | `vibey work --provider gptossloop`, `vibey worker --provider gptossloop` | Directory of reading that the sovereign DESIGN provider's research stage draws from ([ADR-0027](../architecture/decisions/0027-sovereign-design-provider.md)). Unset, research refuses rather than inventing a source; what the research job does then is [`[design.research] on_unavailable`](#designresearch) — by default it parks for a person. |
 | `VIBEY_ENGINE_MAX_RUN_MINUTES` | `vibey worker`, for every `build.implement` and `build.verify` session (`bootstrap._engine_run_deadline`) | Overrides [`[engines] max_run_minutes`](#engines): the wall-clock limit on one BUILD engine session, in whole minutes. Set, it beats the project's stored config. A value that is not a positive whole number is ignored, never read as "no limit"; the default is `240`. |
 | `VIBEY_ENGINES_MODE`, `VIBEY_ENGINES_OVERFLOW_AFTER_SECONDS`, `VIBEY_ENGINES_PAID_DAILY_CAP` | `vibey worker` (`bootstrap._engine_dispatch`, through `EngineDispatchConfigLoader`), and every whole-`vibey.toml` load | Override [`[engines] mode`, `overflow_after_seconds` and `paid_daily_cap`](#engine-dispatch). Set, they beat the project's stored config; empty counts as unset; a value that is not valid for its key fails building that project's worker. No value of `VIBEY_ENGINES_PAID_DAILY_CAP` means "uncapped". |
 | `VIBEY_DESIGN_RESEARCH_ON_UNAVAILABLE` | `bootstrap.build_app` (every worker), through the environment overlay | Overrides [`[design.research] on_unavailable`](#designresearch): `gate` or `record_gap`, exactly. Set, it beats `./vibey.toml`; empty counts as unset; any other value fails the start. `vibey worker --auto-record-research-gaps` and `vibey worker --autonomous` set it to `record_gap` for that worker; an unattended driver (`scripts/triaged_delivery.py --record-research-gaps`) uses it to opt a worker in without writing a file. |
-| `VIBEY_WORKFLOWS_REPOSITORY`, `VIBEY_WORKFLOWS_WORKFLOW`, `VIBEY_WORKFLOWS_REF`, `VIBEY_WORKFLOWS_POLL_SECONDS`, `VIBEY_WORKFLOWS_TIMEOUT_SECONDS` | `vibey -w` and the hub's `/api/v1/workflows/runs` routes (`RemoteWorkflowsSettingsLoader`, `infrastructure/workflows/gh_workflows.py`) | Where a command sent to the workflows runs and how long to wait for it (ADR-0085): the repository as `OWNER/NAME` (default: the working directory's git remote), the workflow file (default `vibey-remote.yml`), the branch (default: the repository's default branch), seconds between looks (default `10`) and seconds before giving up waiting (default `3600`). A wait that is not a positive number is refused with exit 2; on the hub it leaves the routes answering 503. |
-| `VIBEY_SEARXNG_URL`, `VIBEY_SEARXNG_INSTANCE`, `VIBEY_SEARCH_IDENTITY_TTL`, `VIBEY_SEARCH_TIMEOUT`, `VIBEY_SEARCH_RESULTS`, `VIBEY_SEARCH_PROVIDER`, and the Brave key, read in this order: `VIBEY_BRAVE_API_KEY`, `WEBSEARCH_BRAVE_API_KEY`, `BRAVE_SEARCH_API_KEY` (`infrastructure/web/search.py`) | `vibey search`, `vibey worker`, `vibey doctor`, the sovereign DESIGN research stage (`WebSearchSettings.from_environment`) | Web search, local first: the local SearXNG (default `http://127.0.0.1:28180`), which must prove on `/config` that it is one (and, with `VIBEY_SEARXNG_INSTANCE`, the expected one), and Brave only as a backup when it fails. Your own environment only: no `vibey.toml` key, project or user, sets any of them, so a project cannot point search elsewhere or supply a key. `VIBEY_SEARCH_PROVIDER=brave` is refused. Every value and default is in [local first search](cli.md#local-first-search). |
-| `VIBEY_STATE_REPOSITORY`, `VIBEY_STATE_BRANCH`, `VIBEY_STATE_PATH`, `VIBEY_STATE_PG_URL`, `VIBEY_STATE_KEY`, `VIBEY_STATE_KEY_FILE`, `VIBEY_STATE_CONFLICTS`, `VIBEY_STATE_ATTEMPTS` | `vibey state` (`StateSyncSettingsLoader`, `infrastructure/state/settings.py`) | Where the sealed state lives, which database it syncs, the key, the conflict rules and the retries ([State sync](#state-sync), ADR-0086). |
+| `VIBEY_WORKFLOWS_REPOSITORY`, `VIBEY_WORKFLOWS_WORKFLOW`, `VIBEY_WORKFLOWS_REF`, `VIBEY_WORKFLOWS_POLL_SECONDS`, `VIBEY_WORKFLOWS_TIMEOUT_SECONDS` | `vibey -w` and the hub's `/api/v1/workflows/runs` routes (`RemoteWorkflowsSettingsLoader`, `infrastructure/engine/services/remote_workflows_settings.py`) | Where a command sent to the workflows runs and how long to wait for it (ADR-0085): the repository as `OWNER/NAME` (default: the working directory's git remote), the workflow file (default `vibey-remote.yml`), the branch (default: the repository's default branch), seconds between looks (default `10`) and seconds before giving up waiting (default `3600`). A wait that is not a positive number is refused with exit 2; on the hub it leaves the routes answering 503. |
+| `VIBEY_SEARXNG_URL`, `VIBEY_SEARXNG_INSTANCE`, `VIBEY_SEARCH_IDENTITY_TTL`, `VIBEY_SEARCH_TIMEOUT`, `VIBEY_SEARCH_RESULTS`, `VIBEY_SEARCH_PROVIDER`, and the Brave key, read in this order: `VIBEY_BRAVE_API_KEY`, `WEBSEARCH_BRAVE_API_KEY`, `BRAVE_SEARCH_API_KEY` (`infrastructure/engine/services/search.py`) | `vibey search`, `vibey worker`, `vibey doctor`, the sovereign DESIGN research stage (`WebSearchSettings.from_environment`) | Web search, local first: the local SearXNG (default `http://127.0.0.1:28180`), which must prove on `/config` that it is one (and, with `VIBEY_SEARXNG_INSTANCE`, the expected one), and Brave only as a backup when it fails. Your own environment only: no `vibey.toml` key, project or user, sets any of them, so a project cannot point search elsewhere or supply a key. `VIBEY_SEARCH_PROVIDER=brave` is refused. Every value and default is in [local first search](cli.md#local-first-search). |
+| `VIBEY_STATE_REPOSITORY`, `VIBEY_STATE_BRANCH`, `VIBEY_STATE_PATH`, `VIBEY_STATE_PG_URL`, `VIBEY_STATE_KEY`, `VIBEY_STATE_KEY_FILE`, `VIBEY_STATE_CONFLICTS`, `VIBEY_STATE_ATTEMPTS` | `vibey state` (`StateSyncSettingsLoader`, `infrastructure/engine/services/state_sync_settings_loader.py`) | Where the sealed state lives, which database it syncs, the key, the conflict rules and the retries ([State sync](#state-sync), ADR-0086). |
 
 ### Database roles { #database-roles }
 
@@ -248,7 +247,7 @@ anyway. There are two roles and two DSNs:
 | Role | DSN | Holds |
 |---|---|---|
 | The owner | `VIBEY_PG_MIGRATE_URL` | Every table. Runs migrations and reconciles grants, nothing else: `vibey migrate`, run by hand or as the chart's `migrate` init container. No other command reads this variable, so no worker, engine session or gate command ever holds the owner's DSN. |
-| The application role | `VIBEY_PG_URL` | Exactly `APP_ROLE_GRANTS` (`infrastructure/db/ledger_guard.py`). On `event` that is `SELECT` and `INSERT`. It holds no `DELETE` or `TRUNCATE` anywhere, owns nothing, and is not a superuser. Every worker, CLI command, operator and KEDA scaler connects as it. |
+| The application role | `VIBEY_PG_URL` | Exactly `APP_ROLE_GRANTS` (`infrastructure/engine/repositories/ledger_guard.py`). On `event` that is `SELECT` and `INSERT`. It holds no `DELETE` or `TRUNCATE` anywhere, owns nothing, and is not a superuser. Every worker, CLI command, operator and KEDA scaler connects as it. |
 
 `build_app()` never reads the owner's DSN:
 
@@ -285,7 +284,7 @@ default, which is a single-DSN install.
 [`vibey state`](cli.md#vibey-state) keeps this database and a sealed copy of it on a branch
 of the repository the same, in both directions
 ([ADR-0086](../architecture/decisions/0086-state-sync.md)). Every setting is an environment
-variable, read by `StateSyncSettingsLoader` (`infrastructure/state/settings.py`). Surrounding
+variable, read by `StateSyncSettingsLoader` (`infrastructure/engine/services/state_sync_settings_loader.py`). Surrounding
 whitespace is ignored, and an empty value means the default. There is no `vibey.toml` table:
 under the supervisor, set them in [`state_sync_env_file`](#supervisor).
 
@@ -306,7 +305,7 @@ would be found first on this machine: the keychain on macOS, the key file elsewh
 refuses while a key exists anywhere, because replacing a key makes every state sealed under
 it unreadable.
 
-The declared rules (`TABLES` in `domain/state_sync.py`) are:
+The declared rules (`TABLES` in `domain/engine/services/state_sync_support.py`) are:
 
 | Rule | Tables |
 |---|---|
@@ -399,7 +398,7 @@ them may, by calling the action.
 ### Operational surface environment variable overlay
 
 Every operational surface key except two can be set or overridden by an environment variable
-(`_SURFACE_ENV_VARS` in `infrastructure/config_loader.py`). `[bus] mode` and
+(`_SURFACE_ENV_VARS` in `infrastructure/engine/services/config_loader.py`). `[bus] mode` and
 `[bus] hybrid_concurrency` have no variable: set them in `./vibey.toml`. An environment variable
 always takes precedence over the corresponding key in `vibey.toml`. An empty or whitespace-only
 value counts as unset. An integer variable (`VIBEY_DOCS_BOOK_ID`, `VIBEY_EMAIL_SMTP_PORT`,
@@ -437,11 +436,17 @@ variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 | `VIBEY_CONFIG_STORE_TOKEN` | `[config_store].token` | Infisical token |
 | `VIBEY_CONFIG_STORE_PROJECT_ID` | `[config_store].project_id` | Infisical project UUID |
 | `VIBEY_CONFIG_STORE_ENVIRONMENT` | `[config_store].environment` | Infisical environment slug |
-| `VIBEY_CACHE_URL` | `[cache].url` | Redis URL (`redis://...`) |
+| `VIBEY_CACHE_URL` | `[cache].url` | Valkey URL (`redis://...`) |
 | `VIBEY_BUS_URL` | `[bus].url` | RabbitMQ Management URL |
 | `VIBEY_BUS_USERNAME` | `[bus].username` | RabbitMQ username |
 | `VIBEY_BUS_PASSWORD` | `[bus].password` | RabbitMQ password |
 | `VIBEY_BUS_VHOST` | `[bus].vhost` | RabbitMQ vhost the bus and the reaper are scoped to |
+| `VIBEY_BUS_AMQP_URL` | `[bus].amqp_url` | RabbitMQ AMQP URL |
+| `VIBEY_BUS_PREFIX` | `[bus].prefix` | Prefix of every exchange and queue vibey declares |
+| `VIBEY_QUEUE_BACKEND` | `[queue].backend` | `postgres` or `rabbitmq` |
+| `VIBEY_ENGINE_INVOCATION` | `[engines].invocation` | `subprocess` or `service` |
+| `VIBEY_LOOP_SERVICES_ROOT` | `[loop_services].root` | Root a run's working directory must be under |
+| `VIBEY_LOOP_SERVICES_STATE_DIR` | `[loop_services].state_dir` | Where a loop service keeps its state |
 | `VIBEY_BLOB_URL` | `[blob].url` | Garage S3 URL |
 | `VIBEY_BLOB_ACCESS_KEY` | `[blob].access_key` | Garage S3 access key |
 | `VIBEY_BLOB_SECRET_KEY` | `[blob].secret_key` | Garage S3 secret key |
@@ -486,7 +491,7 @@ The queue reaper's keys have the same overlay, and the same precedence
 
 ## Schema semantics
 
-`domain/config.py` is a pure, stdlib-only module with no filesystem access
+`domain/engine/services/config.py` is a pure, stdlib-only module with no filesystem access
 of its own (reading the file is an infrastructure concern). Every table
 below is optional; omit any of them and the listed defaults apply.
 
@@ -545,12 +550,13 @@ repo = "~/src/my-app"
 
 ## `[isolation]` { #isolation }
 
-Parsed only.
+Where BUILD and REVIEW sessions run. `vibey new` copies the table into the project's record and
+the worker reads it there.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `level` | string | `"worktree"` | One of `worktree`, `container`, `vm`. |
-| `allow_push` | boolean | `false` | Whether a worktree may push to a remote. |
+| `allow_push` | boolean | `false` | Accepted and currently without effect. Meant to say whether a worktree may push to a remote. |
 | `image` | string | `""` | The image every engine session runs in at `container` level. Required then, with no default: which tools a job needs is the project's call. It must hold the engine's binary. |
 | `gate_image` | string | `""` | The image the egress gate runs in (needs `python3`). Required at `container` level. |
 | `vm_template` | string | `""` | The Lima template a `vm` job boots from: a built-in name (`ubuntu-lts`, `template:debian`) or a local `.yaml` path. Required at `vm` level, no default; a URL, an option-like value or `..` is refused when the file is read. It must provide the engine's binary. |
@@ -566,7 +572,7 @@ egress = ["github.com"]
 ```
 
 The allow-list is enforced by the runner's egress gate (ADR-0083,
-`vibey_gh/templates/runner/egress/egress_gate.py`), which reads the list as
+`src/vibey/infrastructure/gh/templates/runner/egress/egress_gate.py`), which reads the list as
 `EGRESS_ALLOW`: a `CONNECT`-only HTTPS proxy that resolves each name itself and refuses one that
 points at a non-public address. Start it with `EGRESS_MODEL_GATE=off` so a job is not also handed
 the host's model server. `OciContainerExecutor` fails closed: a `ContainerConfig` whose network
@@ -583,7 +589,7 @@ read-only root, all capabilities dropped, `no-new-privileges`, the worktree moun
 path, no network but the egress gate, and the engine's allow-listed environment passed by name
 (`-e NAME`) so a credential never appears in `ps`. The worker starts the gate on first use. This
 is read off the project record, which `vibey new` copies from `[isolation]`, so it takes effect
-for projects created after this change.
+for projects created with the table in their `vibey.toml`.
 
 ### `level = "vm"` { #isolation-vm }
 
@@ -712,22 +718,20 @@ runs with the default.
 require_independent_review = true
 ```
 
-## `[measure]`
+## `[measure]` { #measure }
 
-Where measurements go and how often samplers run (sub-doctrine 8.g). Each key can also be
-set by `VIBEY_MEASURE_<KEY>` in capitals, which wins over the file and works with no file at
-all; the two lists are comma-separated there.
+Where measurements go and how often samplers run (sub-doctrine 8.g). `build_app` reads it from
+`./vibey.toml`; each key can also be set by `VIBEY_MEASURE_<KEY>` in capitals, which wins over the
+file and works with no file at all. The two lists are comma-separated there.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `fleet_project_id` | the fleet ledger's UUID | The ledger that holds measurements no one project owns. |
-| `sample_seconds` | `60` | How often samplers run; a whole number, at least 1. |
-| `family_telemetry` | `true` | Whether the family telemetry sink is on. |
-| `family_spans` | `false` | Whether it records spans. |
-| `logs` | `[".vibey/measurements.jsonl"]` | Measurement logs to ingest, as written. |
-| `amqp_queues` | `[]` | RabbitMQ queues to sample. |
-
-No component reads these keys yet.
+| `sample_seconds` | `60` | How often the worker's samplers run; a whole number, at least 1. |
+| `family_telemetry` | `true` | Whether measurements also go to the family telemetry sink, after the ledger. |
+| `family_spans` | `false` | Whether that sink records spans (needs `vibey-engine[azure]`). |
+| `logs` | `[".vibey/measurements.jsonl"]` | Measurement logs `vibey measure ingest` reads, as written. |
+| `amqp_queues` | `[]` | Extra RabbitMQ queues to sample, with the RabbitMQ job queue backend. |
 
 ## `[publish]` { #publish }
 
@@ -764,7 +768,7 @@ it; `vibey worker --auto-publish` answers the `publish_interview` gate for you.
 
 `enabled` and `weights` are parsed and validated, then never read: the pool a worker runs comes
 from the local-engine switches and `vibey worker --engines`, and the round-robin weights from
-the engine descriptors (`bootstrap.py`). The dispatch keys are copied by `vibey new` and live.
+the engine descriptors (`bootstrap/engine/services/bootstrap_support.py`). The dispatch keys are copied by `vibey new` and live.
 `max_run_minutes` is read from the project's record, which `vibey new` never writes it to.
 
 | Field | Type | Default | Notes |
@@ -829,6 +833,42 @@ local engine is switched on or there is no paid seat. [`vibey up`](cli.md#vibey-
 three need `VIBEY_BUS_AMQP_URL`. A paid engine that `[loop_services.paidloop] models` does not
 declare has no seat, and `vibey up` says so.
 
+#### `[loop_services]` { #loop-services }
+
+What each loop service runs. The service reads it from the `vibey.toml` of the folder it starts
+in; there are exactly two loops, `sovereignloop` and `paidloop`, and an unknown key is refused.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `root` | `/` | An absolute path; a run whose working directory is outside it is refused. |
+| `state_dir` | the platform state folder + `loop_services/<loop>` | Where a loop keeps routes, cursors and measurements. Absolute, or empty. |
+| `profiles.<name>` | none | [Named isolation and environment profiles](#loop-profiles). |
+
+Under `[loop_services.sovereignloop]` and `[loop_services.paidloop]`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `models` | the loop's one default | Its seats: model names for `sovereignloop`, paid engine ids (`claudeloop`, `codexloop`) for `paidloop`. |
+| `default_model` | the sovereign default model | `sovereignloop` only. Must be one of `models` when those are named. |
+| `model_context` | `131072` for the two `gpt-oss` defaults, else `32768` | `sovereignloop` only: table of model to context window. |
+| `seats.<name>.prefetch` | the loop's `capacity` | 1 to 64. |
+| `capacity` | `1` | 1 to 64. Raise this for throughput; `replicas` is refused (sub-doctrine 8.c). |
+| `router_prefetch` | `16` | 1 to 1000. |
+| `delivery_limit` | `3` | 1 to 1000. |
+| `consumer_timeout_seconds` | `21600` | At least 60. |
+| `residency_max_wait_seconds` | `900` | At least 0. |
+| `residency_min_hold_runs` | `1` | At least 0. |
+| `unload_on_switch` | `true` | Boolean. |
+| `schedule_interval_seconds` | `5` | Above 0. |
+| `route_wait_seconds` | `30` | At least 1. |
+| `run_queue_wait_seconds` | `3600` | At least 1. |
+| `run_deadline_seconds` | `21600` | At least 1. |
+| `supersede_grace_seconds` | `30` | At least 1. |
+| `stale_lock_seconds` | `300` | At least 0. |
+| `probe_timeout_seconds` | `10` | At least 1. |
+| `doctor_probe_timeout_seconds` | `120` | At least 1. |
+| `publish_progress` | `true` | Boolean. |
+
 #### Loop service profiles { #loop-profiles }
 
 The loop service declares each profile in its own `vibey.toml`, with tables shaped like
@@ -870,9 +910,10 @@ Copied by `vibey new` with the other dispatch keys, and read by the worker under
 
 ### `[engines.evidence]` { #enginesevidence }
 
-The limits within which measured evidence may move rotation weights (sub-doctrine 8.g).
-It is validated now and nothing reads the measurements yet. Each key has an environment
-override, `VIBEY_ENGINES_EVIDENCE_<KEY>`, which beats the file.
+The limits within which measured evidence may move rotation weights (sub-doctrine 8.g). Engine
+selection reads each engine's recent measured runs, scales its weight by a factor inside these
+limits, and records each change on the ledger. It is read from `./vibey.toml` by `build_app`; each
+key has an environment override, `VIBEY_ENGINES_EVIDENCE_<KEY>`, which beats the file.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
@@ -1061,7 +1102,7 @@ Parsed only.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `plugins` | array of strings | `[]` | Accepted and currently without effect. Reserved for agent-surface provisioning plugins ([ADR-0011](../architecture/decisions/0011-agent-surface-provisioning.md)); `infrastructure/provision/agent_surface.py` does not read it today. |
+| `plugins` | array of strings | `[]` | Accepted and currently without effect. Reserved for agent-surface provisioning plugins ([ADR-0011](../architecture/decisions/0011-agent-surface-provisioning.md)); `infrastructure/engine/services/agent_surface_provisioner.py` does not read it today. |
 
 ```toml
 [provision]
@@ -1070,15 +1111,16 @@ plugins = []
 
 ## `[deploy]` { #deploy }
 
-Parsed only: nothing outside `domain/config.py` reads `VibeyConfig.deploy`. A project enters
+Which cloud a deployment targets. `vibey new` copies the table into the project's record, where
+the deployment handlers and the worker read `target` and `iac`. A project enters
 the deployment stage set (DEPLOY_DESIGN, DEPLOY_EXECUTE, DEPLOY_REVIEW) when someone answers
 REVIEW's deployment `choice` gate with `deploy`; declining it, or the gate's default
 `local_only`, finishes the project locally.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `enabled` | boolean | `false` | Accepted and currently without effect. Meant to opt the project into the deployment stage set. |
-| `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter, or `"paid"` for sub-doctrine 8.b's default paid cloud (Azure until the AWS adapter exists); any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). The synthesized deployment spec takes its provider and default region (`RegionOne`, `eastus`) from it. `vibey new` stores the table with the project; Azure is still the only implemented deployment adapter. |
+| `enabled` | boolean | `false` | Accepted and currently without effect: the opt-in is REVIEW's gate. |
+| `target` | string | `"openstack"` | `"openstack"` or `"azure"`, the targets with an adapter, or `"paid"` for sub-doctrine 8.b's default paid cloud (Azure until the AWS adapter exists); any other value is refused. The default is the sovereign cloud (sub-doctrine 8.b). The synthesized deployment spec takes its provider and default region (`RegionOne`, `eastus`) from it. Deployment is simulated unless the worker runs with `--cloud cli`, and it ships a stock image, not your project's. |
 | `iac` | string | the target's first format | `openstack` runs `"heat"`; `azure` runs `"bicep"` (default) or `"arm"`. A format the target does not run is refused. The synthesized spec uses it unless an interview answer names another. |
 
 ```toml
@@ -1140,7 +1182,7 @@ withheld from ledger publication.
 project's open gates at most every `sweep_interval_seconds`; `vibey gates
 --remind` runs the same sweep on demand, so a supervisor can schedule it where
 no worker idles ([CLI reference](cli.md#vibey-gates-project_id)). A gate with no raise
-notice on record -- raised before this release, or by the queue reaper -- gets
+notice on record -- one raised by the queue reaper, for instance -- gets
 one; a gate open `remind_after_seconds` after it was raised gets a reminder
 every `remind_every_seconds`, at most `max_reminders` times. A sweep that was
 down sends the one reminder now due, not every one it missed. `vibey doctor`
@@ -1316,7 +1358,7 @@ ADR-0064, ADR-0107).
 ### The local runner's own `config.toml` { #the-local-runners-own-configtoml }
 
 The runner reads its settings from its own file, not from `vibey.toml`
-(`src/vibey/infrastructure/qwenloop/settings.py`):
+(`src/vibey/infrastructure/qwenloop/services/settings_loader.py`):
 
 | Engine | File | Environment that overrides the file |
 |---|---|---|
@@ -1325,7 +1367,7 @@ The runner reads its settings from its own file, not from `vibey.toml`
 
 A `*_CONFIG` that names a missing file is an error; with no variable and no file, the defaults
 apply. An unknown top-level key is refused. The keys (`QwenConfig` in
-`src/vibey/domain/qwenloop/config.py`) sit at the top level of the file:
+`src/vibey/domain/qwenloop/models/qwen_config.py`) sit at the top level of the file:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -1839,6 +1881,35 @@ sessions_max = 1000
 session_events_max = 100000
 ```
 
+## `[queue]` `backend` and `[queue.rabbitmq]` { #queue-backend }
+
+Which transport dispatches jobs. PostgreSQL holds the jobs either way; `rabbitmq`
+([ADR-0044](../architecture/decisions/0044-job-queue-port-and-loop-services.md)) adds a
+broker that delivers them, and needs an AMQP URL (`VIBEY_BUS_AMQP_URL` or `[bus] amqp_url`;
+without one the start fails, [E0126](errors.md#e0126)). `VIBEY_QUEUE_BACKEND` beats the file.
+
+| Field | Type | Default | Allowed |
+|---|---|---|---|
+| `[queue] backend` | string | `"postgres"` | `postgres` or `rabbitmq` |
+| `[queue.rabbitmq] delivery_limit` | integer | `20` | 1 to 1000 |
+| `consumer_timeout_seconds` | integer | `21600` | at least 60 |
+| `wait_tiers_seconds` | list of integers | `[1, 5, 30, 120, 600, 3600]` | strictly ascending, each at least 1 |
+| `reconcile_interval_seconds` | integer | `30` | at least 0 (`0`: every call) |
+| `redispatch_after_seconds` | integer | `900` | at least 60 |
+| `first_claim_wait_seconds` | number | `2.0` | at least 0 |
+| `relay_reclaim_seconds` | integer | `60` | at least 1 |
+| `relay_batch` | integer | `100` | 1 to 10000 |
+| `relay_flush_batch` | integer | `20` | 1 to 10000 |
+| `sweep_batch` | integer | `500` | 1 to 100000 |
+| `dead_drain_batch` | integer | `100` | 1 to 10000 |
+
+An unknown `[queue.rabbitmq]` key is refused.
+
+```toml
+[queue]
+backend = "rabbitmq"
+```
+
 ## `[queue.priority]` { #queuepriority }
 
 Who besides the operator may move a job to the front of the queue
@@ -1914,7 +1985,7 @@ none.
 Every failed run of a handler is recorded as a `JobFailed` ledger event (withheld from
 publication) with its **signature**: the failure's class and its detail with ids,
 timestamps, durations, addresses, temporary paths and attempt counters normalized away,
-hashed (`domain/defect.py`). The defect gate names the signature and how many attempts
+hashed (`domain/engine/services/defect.py`). The defect gate names the signature and how many attempts
 shared it, and is answered `--choice requeue` -- run it again once a fix has landed; it
 parks on a new defect gate at once if it fails the same way, and goes on within its
 remaining attempts if the failure changed -- or `--choice abandon`, which cancels the job
@@ -2156,8 +2227,8 @@ context_window = 65536
 ## Operational surfaces (sovereign defaults, declared-only paid relays) { #operational-surfaces-sovereign-defaults-declared-only-paid-relays }
 
 Each table is optional: an omitted table (or an omitted key) leaves the
-surface on its in-memory default, so a project runs with no external service
-configured at all. A real endpoint declares a self-hosted sovereign service
+surface's adapter on its in-memory default. The default [transport](#surfaces) is still `queue`,
+so vibey needs a RabbitMQ AMQP URL unless `VIBEY_SURFACES_TRANSPORT=direct`. A real endpoint declares a self-hosted sovereign service
 (or a paid relay). `parse_config` validates all twelve surface tables (`[tracker]`, `[docs]`,
 `[secrets]`, `[files]`, `[email]`, `[sms]`, `[messaging]`, `[config_store]`, `[cache]`,
 `[bus]`, `[blob]`, `[siem]`) and `[surfaces]` into `VibeyConfig`. `bootstrap.build_app` reads
@@ -2266,7 +2337,7 @@ password = "REPLACE_ME"
 sender = "+15550100"
 ```
 
-## `[messaging]` (sovereign default: Matrix)
+## `[messaging]` (sovereign default: Matrix) { #messaging }
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
@@ -2298,11 +2369,11 @@ project_id = "REPLACE_ME"
 environment = "dev"
 ```
 
-## `[cache]` (sovereign default: Redis)
+## `[cache]` (sovereign default: Valkey)
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `url` | string | unset | Redis connection URL, e.g. `redis://localhost:6379/0`. |
+| `url` | string | unset | Connection URL of a Valkey (or Redis-protocol) server, e.g. `redis://localhost:6379/0`. |
 
 ```toml
 [cache]
@@ -2316,6 +2387,8 @@ url = "redis://localhost:6379/0"
 | `url` | string | unset | Base URL of the RabbitMQ Management API, e.g. `http://localhost:15672`. It must not carry credentials (`http://user:pw@host` is refused): they go in `username` and `password`, and are never quoted in an error. |
 | `username` | string | unset | RabbitMQ management username. |
 | `password` | string | unset | RabbitMQ management password. |
+| `amqp_url` | string | unset | The broker's AMQP URL, as distinct from `url` (the management HTTP API). `VIBEY_BUS_AMQP_URL` beats it. |
+| `prefix` | string | `"vibey"` | Prefixes every exchange and queue vibey declares, so they stay apart from another application's on a shared broker. `VIBEY_BUS_PREFIX` beats it. |
 | `vhost` | string | `/` | The vhost the bus declares its queues in and the queue reaper reads ([`[queue.reap]`](#queuereap)). |
 | `mode` | `auto`, `singleton`, `multiplexer`, or `hybrid` | `auto` | Dispatch policy. `auto` uses the durable per-machine benchmark winner and falls back to singleton when no valid result exists. No environment variable sets it. |
 | `hybrid_concurrency` | positive integer | `4` | Maximum concurrent bus operations in hybrid mode. `true` is refused. No environment variable sets it. |
@@ -2378,7 +2451,7 @@ Settings every sovereign surface adapter shares.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
+| `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. It also must not exceed `operation_timeout_seconds`. |
 
 The keys below configure the queued surface lanes (`vibey surface serve`) and their
 callers. `transport` is `queue` by default (sub-doctrine 8.f): each surface is reached through
@@ -2432,7 +2505,7 @@ project's stored config record and are written by
 `vibey new --skills-context-mode` / `--skills-context-budget` (only when the
 mode is not `off`; see the [CLI reference](cli.md#vibey-new-name)) or by the
 operator's `spec.skillsContext` object (copied verbatim).
-`compiler_from_config` (`infrastructure/skills_context.py`) reads them when
+`compiler_from_config` (`infrastructure/engine/services/vibey_skills_context_compiler.py`) reads them when
 `bootstrap.build_full_worker` builds the worker ([ADR-0031](../architecture/decisions/0031-skills-context-packets-over-a-process-boundary.md)).
 
 | Field | Type | Default | Notes |
@@ -2440,17 +2513,16 @@ operator's `spec.skillsContext` object (copied verbatim).
 | `mode` | string | `"off"` | `off`, `shadow` (measure only, never changes prompts), or `inject` (append successful packets to BUILD prompts). Any other value raises when the worker is built. |
 | `budget` | integer | `6000` | Token budget for retrieval, 1,000–32,000 (enforced by the `vibey new` flag, the operator CRD, and `VibeySkillsContextCompiler`). |
 | `timeout_seconds` | number | `120.0` | Skills compile timeout; must be positive. Settable only through `spec.skillsContext`. |
-| `kill_grace_seconds` | number | `5.0` | How long a timed-out compile's process reap may take before it is abandoned (`DEFAULT_KILL_GRACE_SECONDS` in `infrastructure/process/reaper.py`). Must be a number (the CRD also requires it above 0). Read by `compiler_from_config`; settable only through `spec.skillsContext`. |
+| `kill_grace_seconds` | number | `5.0` | How long a timed-out compile's process reap may take before it is abandoned (`DEFAULT_KILL_GRACE_SECONDS` in `infrastructure/engine/services/process_reaper.py`). Must be a number (the CRD also requires it above 0). Read by `compiler_from_config`; settable only through `spec.skillsContext`. |
 | `command` | array of non-empty strings | unset (`<python> -m vibey_skills.cli`) | Override for the `vibey-skills` command. Read by `compiler_from_config` but not declared in the `VibeyProject` CRD schema, so neither creation path sets it today. |
 | `index_path` | string | `.vibey/skills-context/index` under the repo | Path to the skills index; relative paths resolve under the repo. Read by `compiler_from_config` but not declared in the CRD schema, so neither creation path sets it today. |
 
 ## Automated review checks (project config record — not a `vibey.toml` table) { #review }
 
 `VibeyConfig` has no `review` field; a `[review]` table in `vibey.toml` is
-silently ignored by `parse_config`, and `vibey.toml` is never loaded by the
-worker anyway. The values live in the project's stored config record under a
+silently ignored by `parse_config` and never copied to the project. The values live in the project's stored config record under a
 `review` object, and `SubprocessAutomatedReviewRunner.from_config`
-(`infrastructure/build/automated_review_runner.py`) reads them when
+(`infrastructure/engine/services/subprocess_automated_review_runner.py`) reads them when
 `bootstrap.build_full_worker` builds the worker. They are the commands
 `review.demo` shells out to: a non-zero exit becomes a `Severity.HIGH`
 `security` finding or a `Severity.MEDIUM` `code_review` finding, which sends
@@ -2476,7 +2548,7 @@ silently running nothing.
 
 ## `[gates]` { #gates }
 
-`SubprocessGateRunner.from_config` (`infrastructure/build/gate_runner.py`) reads the
+`SubprocessGateRunner.from_config` (`infrastructure/engine/services/subprocess_gate_runner.py`) reads the
 record's `gates` object when `bootstrap.build_full_worker` builds the worker. One
 runner runs build.verify's gates, build.integrate's gates and REVIEW's automated
 checks. Declare it in `vibey.toml`'s `[gates]` table, which `vibey new` copies into the
@@ -2505,7 +2577,7 @@ An engine session runs model-chosen shell commands, unattended in BUILD and
 DEPLOY_EXECUTE. It never inherits the worker's environment. Every engine process (the
 run, its `--version`, `doctor` and `--help` probes, and the claudeloop
 DESIGN/DECOMPOSE sessions) starts from an allow-list built by
-`EngineEnvironmentPolicy` (`infrastructure/engines/engine_environment.py`). The
+`EngineEnvironmentPolicy` (`infrastructure/engine/services/engine_environment_policy.py`). The
 allow-list has three parts:
 
 1. **The system basics, for every engine and every gate command:** `PATH` (with vibey's
@@ -2598,7 +2670,7 @@ deploy_acceptance = 60 # an unanswered deployment acceptance resolves to "reject
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `timeout_defaults` | table of gate kind → minutes | `{}` | Each key is a gate kind; each value is a positive whole number of minutes. A gate of a declared kind that carries a default and has waited at least that long is answered with its default by the worker's idle sweep (`application/gate_timeouts.py`), through the same path as `vibey answer`: the ledger records it as `GateAnswered` by `gate-timeout`. Every other gate waits for a person, however long, and is still reminded about on the [`[notifications]`](#notifications) schedule. |
+| `timeout_defaults` | table of gate kind → minutes | `{}` | Each key is a gate kind; each value is a positive whole number of minutes. A gate of a declared kind that carries a default and has waited at least that long is answered with its default by the worker's idle sweep (`application/engine/services/gate_timeout_sweep.py`), through the same path as `vibey answer`: the ledger records it as `GateAnswered` by `gate-timeout`. Every other gate waits for a person, however long, and is still reminded about on the [`[notifications]`](#notifications) schedule. |
 
 Only these kinds can be declared, because only these carry a default this table can turn
 into the answer their handler reads: `choice` (default `local_only`), `deploy_interview`
@@ -2614,8 +2686,8 @@ honoured makes the sweep answer nothing for that project and log
 Sub-doctrine 8.i: from sundown Friday to sundown Saturday nothing writes, merges, tests or
 ships code ([ADR-0072](../architecture/decisions/0072-the-sabbath-kept-where-the-machine-stands.md)).
 Sundown is computed for the machine the process runs on, with the NOAA algorithm. The same
-table is read from `./vibey.toml`, in the folder a `vibey` command runs in (`cli/sabbath.py`,
-`infrastructure/sabbath.py`), and from `.vibey-gh.toml` (by the merge train, the promotion and
+table is read from `./vibey.toml`, in the folder a `vibey` command runs in (`cli/engine/services/sabbath.py`,
+`infrastructure/engine/services/host_sabbath_gate.py`), and from `.vibey-gh.toml` (by the merge train, the promotion and
 the heartbeat). An unknown key is refused by name. A command that would rest takes
 `--ignore-sabbath` for that one run. **Never commit coordinates**: put them only
 in this machine's own `vibey.toml`, in `local_config`, or in `VIBEY_SABBATH_LATITUDE` and
@@ -2698,7 +2770,7 @@ duty_cycle = 0.7
 ## `[host_health]` { #host_health }
 
 What `vibey doctor` says about this host's newest health record ([host health](host-health.md)).
-Read from `./vibey.toml` by `vibey doctor` (`cli/host_health.py`); nothing else reads it. Every
+Read from `./vibey.toml` by `vibey doctor` (`cli/engine/services/host_health_doctor.py`); nothing else reads it. Every
 key is optional, and an unknown key is ignored.
 
 | Key | Type | Default | Meaning |
@@ -2800,6 +2872,7 @@ default_mode = "observe"
 ```
 
 These keys are accepted by `parse_config` and currently do nothing, so the examples leave them
-out: `[project] repo`, `max_cycles` and `strict_loopback`; `[isolation]`; `[budget]` `max_*`;
-`[engines] enabled`, `weights` and `max_run_minutes`; `[phases.*]`; `[provision]`; `[deploy]`;
+out: `[project] repo`, `max_cycles` and `strict_loopback`; `[budget]` `max_*`;
+`[engines] enabled`, `weights` and `max_run_minutes`; `[phases.*]`; `[provision]`;
+`[isolation] allow_push`; `[deploy] enabled`;
 `[telemetry] export_path`; `[qwenloop]`; and `[verify]`.

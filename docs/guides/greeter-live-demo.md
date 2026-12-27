@@ -11,32 +11,6 @@ description: Drive one small project, a command-line greeter, through DESIGN, BU
 > PostgreSQL and both engines logged in. This exact engine pair has not yet been run live end to
 > end or timed; the last live run used claudeloop with the since-retired agyloop (ADR-0078).
 
-## The lesson
-
-The kettle had boiled twice before Daniel got to the question he had come with.
-
-**Daniel:** Professor, the whole design is supposed to rest on two behaviours: rotation and the
-no-loss handoff. What do they look like in practice?
-
-**Professor Feynman:** Picture a relay race. Each leg of the race is one job: implement this
-item, verify that one. Before each leg, vibey picks a runner from the pool, a little like a coach
-taking turns fairly, so no runner runs every leg. That is rotation.
-
-**Daniel:** And the handoff?
-
-**Professor Feynman:** Sometimes a runner tires in the middle of a leg: an engine's session ends
-before the work is done. In a relay you pass the baton. Here the baton is a written brief: every
-open question, decision and finding, word for word. vibey checks the brief against the ledger
-before it lets the next runner take it. If anything is missing, it tries again with the full
-transcript, and only if that fails does it stop and ask you.
-
-**Daniel:** So the second engine starts where the first one stopped, with nothing forgotten.
-
-**Professor Feynman:** That is the claim, and this demo is how you test it. You will make
-claudeloop tire on purpose with `claudeloop wind-down`, and watch codexloop pick up the brief.
-The picture stops working in one place: a relay baton is the same object in every hand. This
-brief is rebuilt from the ledger each time, which is why it can be checked.
-
 ## Do it
 
 The commands were checked against the code (`vibey <command> --help` and the sources named in
@@ -110,18 +84,6 @@ what the code prints. Use an installed
 
    You should see the project reach DONE(local), and `vibey status` show an empty queue with no
    failed jobs.
-
-## Daniel's teach-back
-
-**Daniel:** I make a project with a dollar cap, record which engines are healthy, and start a
-worker that may use only claudeloop and codexloop. I answer the DESIGN questions and accept the
-spec. In BUILD, vibey picks an engine per job and never lets an item's implementer verify its
-own work. When I wind claudeloop down, vibey writes the ledger to disk, builds a brief, checks
-it, and hands it to codexloop. Then I accept the review and finish locally.
-
-**Professor Feynman:** Right. One correction: the per-cycle cap is the brake on BUILD spend. The
-worker's own `--max-dollars` limits only the claudeloop process that runs the DESIGN interview
-and the decomposition.
 
 ## The details
 
@@ -276,7 +238,7 @@ Cycle turn cap:   none
 
 followed by `Per-engine (BUILD sessions, all cycles):` with one line per engine,
 `<engine>: $<spent> (<n> selections)`. The count is how often rotation selected the engine, not a
-turn count ([`vibey cost`](../reference/cli.md#vibey-cost-project_id)). The lines are the format `src/vibey/cli/cost.py`
+turn count ([`vibey cost`](../reference/cli.md#vibey-cost-project_id)). The lines are the format `src/vibey/cli/engine/services/cost_presenter.py`
 prints; the figures depend on your run.
 
 ## When it goes wrong

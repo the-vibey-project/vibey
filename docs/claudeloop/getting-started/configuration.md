@@ -1,7 +1,7 @@
 # Configuration reference
 
 Configuration precedence, highest wins: **CLI flags > environment variables
-> config file > built-in defaults** — see `infrastructure/config.py`'s
+> config file > built-in defaults** — see `infrastructure/claudeloop/services/runner_config.py`'s
 `load_config()`. Every field lives on `RunnerConfig`; not every field has a
 CLI flag yet (noted below).
 
@@ -42,11 +42,11 @@ are separate from `--log-file` / structlog. Console logging always emits
 **both** a human stderr stream and a JSON stderr stream (`transport=console_json`).
 
 Every numeric setting above corresponds directly to a field on
-`WaitPolicyConfig` or `Budget` in `src/claudeloop/domain/`, both of which
+`WaitPolicyConfig` or `Budget` in `src/vibey/domain/claudeloop/`, both of which
 validate their own values in `__post_init__` (e.g. a negative or zero
 interval raises `ValueError` immediately, rather than producing a wait
-policy that silently never probes). See `tests/domain/test_waiting.py` and
-`tests/domain/test_budget.py` for the exact validated boundaries, and
+policy that silently never probes). See `tests/domain/claudeloop/test_waiting.py` and
+`tests/domain/claudeloop/test_budget.py` for the exact validated boundaries, and
 `tests/infrastructure/test_config.py` for the precedence order itself.
 
 ## Config file
@@ -111,6 +111,6 @@ when the config is loaded, naming the file it came from, and `run` / `resume` /
 
 `run`/`resume` currently expose only the highest-traffic flags. Any
 `RunnerConfig` field can be exposed as a flag by adding a `typer.Option(...)`
-parameter to the relevant command in `src/claudeloop/cli/commands/` and
+parameter to the relevant command in `src/vibey/cli/claudeloop/` and
 threading it into that command's `cli_overrides` dict passed to
-`load_config()` — see `cli/commands/run.py` for the existing pattern.
+`load_config()` — see `cli/claudeloop/services/run.py` for the existing pattern.

@@ -12,38 +12,6 @@ description: The proposed microslice contract for anything loaded into a model's
 > (the generated tree is `docs/microslices/`), and `vibey-skills packet` compiles a bounded context
 > packet that lists what it left out. The generated tree has drifted; regenerate it as shown below.
 
-## The lesson
-
-Daniel had pasted a whole skill file into a prompt, and the model had answered about the wrong
-half of it.
-
-**Daniel:** Professor, I gave it everything. Why did it miss the part that mattered?
-
-**Professor Feynman:** Think of a library. You ask the librarian how to change a tyre, and she
-wheels in the whole shelf on cars. The answer is in there, somewhere. A good librarian hands you
-the one page on tyres, tells you which page you must read first, the safety page about the jack,
-and says where the next page is if you need it.
-
-**Daniel:** So a slice is one page.
-
-**Professor Feynman:** One page that does one job, with a name that never changes, a note of
-where it came from, a limit on its size, and two kinds of link: the pages you must read with it,
-and the pages you may read next. You start at the page that matches the task, add the ones it
-requires, count how much you are carrying, and follow the optional links only when you need to.
-
-**Daniel:** And if the pages it requires do not fit?
-
-**Professor Feynman:** That is the rule that matters most. You do not quietly tear out the safety
-page to make room. You split the work, or you stop and say it does not fit. Never a silent cut.
-
-**Daniel:** Does vibey actually do all that?
-
-**Professor Feynman:** Partly, and that is where my librarian is kinder than the tools. The
-converter splits a document at its headings and links each piece to the one before and after;
-it does not know which piece is the safety page, and it records no size. The skills context
-engine does the counting: it builds a packet up to a budget and writes down every piece it left
-out and why.
-
 ## Do it
 
 Checked on 2026-11-24 in this repository at develop `d91a3791e`, on macOS.
@@ -84,17 +52,6 @@ Checked on 2026-11-24 in this repository at develop `d91a3791e`, on macOS.
    day this page was checked, the manifest said `"status": "ok"`, a token estimate of 1,982 against
    the budget of 2,000, 8 chunks included and 52 omitted, each omitted chunk with
    `"reason": "budget"` and its own token estimate.
-
-## Daniel's teach-back
-
-**Daniel:** A slice is a small piece of a document with a fixed id, one purpose, its source, a
-size limit, the slices it requires and the ones it links to. You load the matching slice and what
-it requires, measure the total, and split or stop rather than cut. The converter makes slices at
-headings and chains them in order, and the context engine fills a packet to a budget and lists
-everything it left out.
-
-**Professor Feynman:** Right. And remember the honest limit: the converter's links are just
-"previous" and "next". Deciding which slice is truly required is still a person's review.
 
 ## The contract
 
@@ -167,7 +124,7 @@ python3 scripts/skills/slice_markdown.py \
 ## The context engine, `vibey-skills`
 
 The context engine is the preferred implementation for bounded retrieval
-(`src/vibey/infrastructure/skills/context_engine.py`). It does not read
+(`src/vibey/application/skills/services/context_engine_error.py`). It does not read
 `docs/microslices/`: it indexes the sections of every packaged `SKILL.md` directly, offline and
 deterministically, in a SQLite full-text index.
 

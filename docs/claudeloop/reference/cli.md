@@ -1,8 +1,8 @@
 # CLI reference
 
-`src/claudeloop/cli/app.py` is the real Typer root; every command below
+`src/vibey/cli/claudeloop/controllers/app.py` is the real Typer root; every command below
 works today. Top-level `claudeloop --help` / `--man` renders a Unix-style
-manual page from `cli/man_page.py`. Subcommands use Typer's usual
+manual page from `cli/claudeloop/services/man_page.py`. Subcommands use Typer's usual
 `--help` for flag details.
 
 ## Command tree

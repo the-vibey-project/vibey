@@ -60,7 +60,7 @@ pip install vibey-engine
 vibey-gh install
 ```
 
-The installed runtime stays dependency-free. The generated workflows remain pinned,
+`vibey-gh`'s own code needs only the standard library. The generated workflows remain pinned,
 auditable, and independently testable.
 
 [Production](#){ .primary-action data-release-target="main" }

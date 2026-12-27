@@ -13,25 +13,16 @@ description: Install vibey, connect it to the chat or editor agent you already u
 > agent. About 15 minutes the first time, plus the model
 > download of roughly 12 GB if you use the local engine.
 
-## The lesson
+## How it works
 
-Daniel had a chat window open and a sentence he did not know how to start.
-
-**Daniel:** Professor, I do not want to learn a tool. I want to say what I want to the assistant I
-already talk to.
-
-**Professor Feynman:** Then think of ordering at a restaurant. You tell the waiter what you
-want; you do not walk into the kitchen. The assistant is the waiter, vibey is the kitchen, and
-`vibey connect` is how the waiter learns where the kitchen door is.
-
-**Daniel:** And the bill?
-
-**Professor Feynman:** The waiter cannot sign it. When vibey has to ask about money, the
-question comes to you at the host computer, and only you answer it.
+vibey is a free and open-source AI principal software engineer: a copilot for your Claude Code or
+Codex session. `vibey connect` tells that session where vibey is. You keep talking to the same
+assistant; it passes your request to vibey's hub, and vibey's workers do the building in their own
+sessions. A question about money comes to you at your own computer.
 
 ## Do it
 
-Checked against vibey's source on `develop`; each client's own screens were not tested here.
+Checked against vibey's source; each client's own screens were not tested here.
 
 1. **Install vibey.** One command, from [the install guide](install.md):
 
@@ -93,12 +84,17 @@ Checked against vibey's source on `develop`; each client's own screens were not 
   is ready, run `vibey design accept PROJECT_ID --no-visual`. This is a host command with no chat
   tool behind it, because it starts the paid build; the agent can tell you when it is waiting
   (ask "how is it going?").
-- **Building runs unattended.** Workers run the engines in the background. Nothing waits for
-  you.
+- **Building runs unattended.** Workers run the engines in the background: by default the Claude
+  Code CLI and Codex, on your own accounts. Spend is uncapped unless you set a cap
+  (`vibey budget set`, below). A local engine is used only when you switch it on
+  ([local models](local-models-ollama.md)). The result stays on an integration branch; vibey does
+  not merge it into your main branch.
+- **If it gets stuck, it asks.** A work item whose checks still fail after repair comes to you.
 - **You review at the end.** Review is a gate that is yours: you read the result and answer.
 - **Whether to deploy is yours, on the host.** After review, vibey asks "deploy, or stay
   local?". Answer `vibey answer GATE_ID --choice local_only` to stay local, or
-  `--choice deploy`. Nothing is deployed unless you say so.
+  `--choice deploy`. Nothing is deployed unless you say so, and deployment is simulated unless it
+  runs with `--cloud cli`.
 - **A question that spends money waits for you at the host.** The agent holds no `spend`
   permission, so a budget or deployment-spend question never reaches it. Run `vibey gates` to
   see it and `vibey answer GATE_ID ...` to answer it.
@@ -119,22 +115,11 @@ Checked against vibey's source on `develop`; each client's own screens were not 
 
 Unwinding stops vibey's work and keeps the files already written.
 
-## Daniel's teach-back
-
-**Daniel:** I install vibey with one command, run `vibey connect` so my agent knows about it, make
-sure the hub is up, and say what I want. vibey asks me the design questions through my agent,
-waits for me to accept the design with `vibey design accept`, builds without me, and stops at
-review. Anything that spends money, and the choice to deploy, I answer myself on my own computer
-with `vibey answer`.
-
-**Professor Feynman:** Yes. One addition: the hub and the folder for projects are the part people
-forget. If the agent says it cannot start a project, check those first.
-
 ## The details
 
 - Every client, its file and its protocol: [Drive vibey from your editor or chat](acp.md).
 - The tools an MCP client gets, its scopes, and what the hub refuses it:
-  [Let another LLM drive vibey](drive-from-an-llm.md).
+  [Use vibey from another tool](drive-from-an-llm.md).
 - Every surface side by side, with pause, resume and unwind: [Drive a project](drive-a-project.md).
 - Giving a project material to work from: `vibey inputs add` in
   [Drive a project](drive-a-project.md#starting-and-talking-to-it).

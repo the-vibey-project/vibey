@@ -28,7 +28,7 @@ script this project replaces did — will do that forever.
 
 ## How classification works
 
-`domain/classify.py`'s `classify()` function reads three independent
+The domain's `classify()` function reads three independent
 signals from a turn — the SDK's typed `RateLimitEvent`, the result's
 `api_error_status`, and the assistant message's `error` field — specifically
 because `RateLimitEvent` is reportedly dropped on some code paths, and a

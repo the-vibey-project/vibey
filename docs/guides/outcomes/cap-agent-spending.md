@@ -14,27 +14,13 @@ each engine's spend from the ledger.
 > It takes a minute. Afterwards no new BUILD session starts past the cap until a person says
 > so, and every dollar spent is in your own ledger.
 
-## The lesson: the petty-cash tin
+## How the brake works
 
-Daniel had found last month's invoice in the printer tray, and it was not small.
-
-**Daniel:** How do I stop an agent spending money while I sleep?
-
-**Professor Feynman:** Think of a house-sitter with a petty-cash tin and a notebook. Before
-each errand she adds up the notebook. If it has reached the limit you wrote on the lid, she
-leaves you a note and waits.
-
-**Daniel:** So she can never go over?
-
-**Professor Feynman:** Ah, she can, a little. She checks before each errand, not during one,
-and only against what is already written down. An errand under way finishes. That is vibey's
-brake: it is read before every BUILD session, against spend the ledger has recorded.
-
-**Daniel:** So I leave some headroom.
-
-**Professor Feynman:** Yes. And the cheapest errand is the one that costs nothing: the default
-engine runs on your own machine at zero per token. The picture stops working at the note: a
-vibey gate also says how to raise the limit, and only some people may answer it.
+Before every BUILD session vibey adds up the spend the ledger has recorded for the cycle. At or
+past your cap it parks a gate and waits for an answer. The check happens before a session, not
+during one, so a session already under way finishes and can overshoot: leave headroom. A project
+has no cap until you set one. The gate says how to raise the limit, and only some people may
+answer it.
 
 ## Steps
 
@@ -75,16 +61,17 @@ Through the hub, only a device paired with the `spend` scope can
 vibey over MCP never holds `spend`, so the hub refuses it. Changing a cap is never offered
 through the hub at all ([`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py)).
 
-**5. Keep paid engines out unless you mean them.** Local engines are chosen first and cost
-nothing; a paid engine needs installing, signing in and a passing
-`vibey doctor --conformance --record` before it is ever selected. To rule them out:
+**5. Keep paid engines out unless you mean them.** With no configuration, design and planning
+run on the Claude Code CLI (`claudeloop`) and BUILD rotates `claudeloop` and `codexloop`. Local
+engines cost nothing per token, are off until you switch them on, and are then preferred first.
+To rule the paid ones out:
 
 ```bash
-vibey worker --engines gptossloop
+VIBEY_FEATURE_GPTOSSLOOP=1 vibey worker --provider gptossloop --engines gptossloop
 ```
 
-With `--provider claudeloop`, each design and planning call is also bounded by the worker's
-`--max-dollars` (default 2.00) and `--max-turns` (default 25).
+With the default `claudeloop` provider, each design and planning call is also bounded by the
+worker's `--max-dollars` (default 2.00) and `--max-turns` (default 25).
 
 **6. See where the money went.**
 
@@ -106,15 +93,6 @@ A credit-exhausted engine is probed again on a backoff. Work it winds down moves
 engine with a handoff brief that must pass the no-loss check first
 ([ADR-0004](../../architecture/decisions/0004-no-loss-gate-on-handoff.md)).
 
-## Daniel's teach-back
-
-**Daniel:** I set a dollar or turn cap per cycle, and change it any time with `vibey budget`.
-Before each BUILD session vibey adds up the recorded spend; past the cap it parks a gate, and I
-resume or raise it. Only the host, or a device I paired with `spend`, can say yes.
-
-**Professor Feynman:** Right. And remember the errand under way: the brake stops the next
-session, not the current one.
-
 ## The evidence
 
 | Claim | Where it is proved |
@@ -123,7 +101,7 @@ session, not the current one.
 | Spend is summed from the ledger | [`[budget]`](../../reference/configuration.md#budget) |
 | A tripped cap parks a gate that can grant more | [ADR-0024](../../architecture/decisions/0024-every-bounded-ladder-parks-with-a-grant.md) |
 | Spending answers need the `spend` scope | [`hub_scope.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/models/hub_scope.py); [ADR-0071](../../architecture/decisions/0071-hub-pairing-and-trust.md) |
-| Local engines first | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md) |
+| Switched-on local engines go first | [ADR-0038](../../architecture/decisions/0038-local-engines-are-preferred-first.md) |
 | Credits and rate limits differ | [Capacity verdicts](../../paper.md#capacity-verdicts), in the paper |
 
 ## Limits

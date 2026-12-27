@@ -18,7 +18,7 @@ defaults below. Paths are repository-relative unless stated otherwise.
 | `files` | string list / empty | Version-bearing files updated by `version --apply`. |
 | `content_paths` | string list / empty | Paths whose changes produce a minor bump. |
 | `code_paths` | string list / `["src/"]` | Paths whose changes produce a patch bump. |
-| `max_major` | non-negative int / unset | The highest major version the deriver may reach. A breaking-change marker that would carry the version past it derives a minor instead (`max_major = 0` keeps a project pre-1.0: `0.8.0` plus a break is `0.9.0`, never `1.0.0`), and the reason says so. While it is set, nothing is derived from or raised to a version above it: a version already above the cap is refused, not bumped (renumber it, or raise the cap), and a staged version at or under the cap beside a released one above it is kept as a renumber. `promote` refuses, and the merge train holds, a promotion whose version is above the cap. Delete the key to lift the cap. Unset, a break is a major bump. |
+| `max_major` | non-negative int / unset | The highest major version the deriver may reach. A breaking-change marker that would carry the version past it derives a minor instead (with `max_major = 1`, `1.4.0` plus a break is `1.5.0`, never `2.0.0`), and the reason says so. While it is set, nothing is derived from or raised to a version above it: a version already above the cap is refused, not bumped (renumber it, or raise the cap), and a staged version at or under the cap beside a released one above it is kept as a renumber. `promote` refuses, and the merge train holds, a promotion whose version is above the cap. Delete the key to lift the cap. Unset, a break is a major bump. |
 | `regenerate` | list of argv lists / `[]` | Commands run after every release bump to re-derive files that embed the version; what they rewrite joins the release commit, and a failure stops the release. Dev builds skip them. |
 
 ## `[promotion]`
@@ -1269,6 +1269,89 @@ API's own reason rather than being silently skipped — a skipped reconciliation
 identical to a satisfied one. Run `vibey-gh rulesets --dry-run` to inspect the diff before
 a workflow run applies it.
 
+### `[rulesets.forgejo]`
+
+Forgejo cannot express every GitHub ruleset rule. A rule named in neither key below stays
+refused.
+
+| Field | Type / default | Meaning |
+|---|---|---|
+| `map` | list / `[]` | Rules to translate to the nearest Forgejo setting: `require_last_push_approval`, `require_code_owner_review`. |
+| `waive` | table of rule = reason / empty | Rules to go without, each with a written reason of at least 10 characters: `required_linear_history`, `merge_queue`, `required_review_thread_resolution`, `require_code_owner_review`, `require_last_push_approval`, `bypass_actors`. A rule cannot be both mapped and waived, and every waiver is printed on stderr before the write. |
+
+```toml
+[rulesets.forgejo]
+map = ["require_last_push_approval"]
+
+[rulesets.forgejo.waive]
+merge_queue = "vibey-gh merge-train is this repository's merge queue"
+```
+
+## `[sabbath]`
+
+The Sabbath window (sub-doctrine 8.i), sundown Friday to sundown Saturday where the host
+stands. The merge train, the promotion and the heartbeat stand down during it, and
+[`vibey-gh sabbath`](cli.md) reads and manages it. No coordinates belong in a committed file.
+
+| Field | Type / default | Meaning |
+|---|---|---|
+| `enabled` | boolean / `true` | Turning the window off is a declared act, never a missing key. |
+| `timezone` | string / `""` | The IANA zone the civil day is read in; empty reads the host's own. |
+| `local_config` | path / `~/.config/vibey/sabbath.toml` | A host's own file holding `latitude` and `longitude`. `VIBEY_SABBATH_LATITUDE` and `VIBEY_SABBATH_LONGITUDE` work too. |
+| `latitude`, `longitude` | numbers / unset | An override for a local, never-committed file; set both or neither. |
+| `offset_minutes` | 0–240 / `0` | Widens every window at both edges. |
+| `coarse_margin_minutes` | 0–240 / `90` | Extra widening when the location is only a time zone's reference city. |
+| `fallback_opens`, `fallback_closes` | `HH:MM` / `14:00`, `23:00` | The window used, in the host's zone, when the host's location cannot be resolved. |
+| `location_service` | boolean / `true` | Ask CoreLocation (macOS) or GeoClue (Linux) when their helpers are installed. |
+| `resume_dispatch` | boolean / `true` | At the first beat after the window closes, re-fire the held merge train and promotion. |
+| `lanes_dir` | path / `~/.local/state/vibey/sabbath-lanes` | Where paused lanes register the command that resumes them. |
+
+## `[autonomy]`
+
+The operator's standing grant to agents. `vibey-gh` does not act on it: agents read it as the
+operator's instruction, and it is validated here.
+
+| Field | Type / default | Meaning |
+|---|---|---|
+| `standing_grant` | boolean / `false` | Whether the grant is in force. |
+| `operator_role` | string / `""` | The operator's role, in words. |
+| `scope` | list of unique strings / `[]` | What the grant covers. |
+| `never` | list of unique strings / `[]` | The grant's bounds. It must not be empty while `standing_grant` is true. |
+
+## `[gates]`
+
+The graduated gate ladder, read by the git hooks, CI and [`vibey-gh gates`](cli.md). Each level
+holds every check of the levels below it.
+
+| Field | Type / default | Meaning |
+|---|---|---|
+| `levels` | list / required | Level names, smallest to largest, none twice. |
+| `test_shards`, `compatibility_shards` | integer at least 1 / `1` | How many runners the suite, and each compatibility interpreter's run, is split across. |
+
+`[gates.adds]` maps each level to the checks it adds; every level adds at least one, and every
+declared check is added by exactly one level. `[gates.triggers]` maps each trigger to a level and
+must name `pre-commit`, `pre-push`, `pull-request-feature`, `pull-request-integration`,
+`pull-request-release`, `push`, `schedule`, `workflow_dispatch` and `merge_group`; a later
+trigger in the pipeline never runs less than an earlier one. An unknown event, or a pull request
+with an unknown base, earns the top level. `[gates.check.<id>]` describes one check:
+
+| Key | Meaning |
+|---|---|
+| `local` | The commands a hook runs, in order, each as a list of arguments. |
+| `ci` | Where CI runs it, as `<workflow>:<job>[:<step>]`. |
+| `precommit` | The pre-commit framework hook id that runs it. |
+| `hook` | A git hook file that runs it. |
+| `after` | A check, held at the same level or below, that must finish first. |
+| `stands_for` | Lower-level checks this one runs inside it. |
+| `when`, `unless` | Path globs over the changed files that decide whether the check has anything to judge. |
+| `stream` | Show the check's output live. |
+
+## `[measure]`
+
+| Field | Type / default | Meaning |
+|---|---|---|
+| `log` | path / `.vibey/measurements.jsonl` | The log `vibey-gh` appends one measurement per command to. `VIBEY_MEASURE_LOG` overrides it. |
+
 ## `[workflow_names]`
 
 Every workflow name the rendered templates depend on. Templates chain by `workflow_run`, which
@@ -1359,6 +1442,7 @@ with no exceptions.
 | `exceptions_file` | path / `".github/advisory-exceptions.toml"` | The repository-relative file of declared exceptions. Absent, nothing is excepted. Make it a protected path (`[merge_train] protected_paths` and CODEOWNERS), so accepting a risk takes a code owner and a human merge. |
 | `max_exception_days` | integer / `30` | The longest an exception may be declared for: `expires` at most this many days after `added`. |
 | `warn_days` | integer / `7` | How many days before an exception expires every run warns. At most `max_exception_days`. |
+| `on_unavailable` | `"fail"` or `"warn"` / `"fail"` | What happens when the advisory service itself is unreachable (a network timeout or a 5xx), so no audit ran. `fail` keeps the gate closed; `warn` prints a `::warning::` naming the workspace and reason and does not block. It never applies to an audit that did run: a malformed report, a missing lockfile or a real advisory still fails. |
 
 Each exception is one `[[exception]]` table in `exceptions_file`. Every key is required except
 `upstream` and `fix_unreachable`:
@@ -1595,7 +1679,7 @@ passes through untouched.
 ```toml
 [marketplace]
 name = "vibey"
-members = ["src/vibey/infrastructure/skills", "src/vibey/infrastructure/gh"]
+members = ["plugins"]
 packaged = "packaging/marketplace.packaged.json"
 ```
 

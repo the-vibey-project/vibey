@@ -74,8 +74,8 @@ vibey-skills marketplace   # the packaged marketplace folder, for /plugin market
 ## Programmatic use
 
 ```python
-from vibey_skills import iter_skills, plugins_root
+from vibey.bootstrap.skills.services.skill import Skill
 
-for skill in iter_skills():
+for skill in Skill.iter_skills():
     print(skill.plugin, skill.name, skill.path)
 ```

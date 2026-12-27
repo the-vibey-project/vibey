@@ -14,32 +14,22 @@ merge train merges only what passed on that commit.
 > vibey-gh and let its merge train merge. Afterwards no change moves past review without a
 > person, and no green tick from an older commit can carry a newer one in.
 
-## The lesson: the stamp on one page
+## The idea
 
-Daniel had a pull request open on his laptop, approved, with one more commit pushed since.
-
-**Daniel:** It was reviewed and it is green. Why can't I merge it?
-
-**Professor Feynman:** Picture a notary who stamps a contract page by page. After the stamp,
-someone slips in a new page. Is the new page approved?
-
-**Daniel:** No. The stamp was for the old one.
-
-**Professor Feynman:** That is the whole idea. vibey-gh treats every check and every review as a
-stamp on one exact commit, the pull request's head. Push again, and the stamps start over.
-
-**Daniel:** And inside vibey itself?
-
-**Professor Feynman:** There the notary is you. When a run finishes building, it stops and waits
-for your verdict, with no timeout, and nothing goes further until you give it. The picture stops
-working at the notary's honesty: a machine stamp proves the checks ran on that commit, not that
-the checks were the right ones. Choosing them is still your job.
+A review or a green check belongs to one exact commit, the pull request's head. Push again and it
+starts over, so an old tick cannot carry a new commit in. Inside a vibey run you are the
+reviewer: the run stops and waits for your recorded verdict, however long, unless the project
+declares a timeout default for that gate. A machine check proves the checks ran on that commit,
+not that they were the right ones. Choosing them is your job.
 
 ## Steps: inside a vibey run
 
-**1. Let the build check itself.** Each work item runs its verification commands, then a
-different engine reviews the diff when the pool has one
-([ADR-0035](../../architecture/decisions/0035-independence-is-the-default-not-an-absolute.md)).
+**1. Let the build check itself.** Each work item is built in its own worktree and runs its
+planned verification commands, which run again after integration. A different engine also reviews
+the diff when the pool has one
+([ADR-0035](../../architecture/decisions/0035-independence-is-the-default-not-an-absolute.md));
+treat that as advice and rely on the checks and your own review. The work lands on an integration
+branch, never `main`.
 
 **2. Answer the review gate.** REVIEW parks a gate and waits for a person
 ([ADR-0009](../../architecture/decisions/0009-human-gates-are-parked-jobs.md)).
@@ -99,15 +89,6 @@ current, free of conflicts and requested changes, and green on its exact head
 An author outside `[merge_train] trusted_authors`, Dependabot included, waits for a person
 ([ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md)).
 
-## Daniel's teach-back
-
-**Daniel:** Inside a run, REVIEW waits for my verdict, and vibey can open a draft pull request
-only if `[publish]` says so. On the repository, every check and review is a stamp on one commit,
-so a new push makes them start over, and the merge train merges only what is green on its head.
-
-**Professor Feynman:** Yes. Just remember the stamps prove the checks ran, not that you chose
-good ones.
-
 ## The evidence
 
 | Claim | Where it is proved |
@@ -117,7 +98,7 @@ good ones.
 | vibey opens a draft pull request only when `[publish]` says so | [`[publish]`](../../reference/configuration.md#publish); [`publish.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/publish.py) |
 | Strangers' pull requests are never merged unattended | [ADR-0053](../../architecture/decisions/0053-the-unattended-run-admits-no-stranger.md); [`verdict.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/infrastructure/gh/services/verdict.py) |
 | Branch rules are declared in the repository | [ADR-0036](../../architecture/decisions/0036-the-merge-queue-is-declared-not-clicked.md) |
-| vibey's own layers merge only at 100% branch coverage | [ADR-0023](../../architecture/decisions/0023-four-layers-four-floors.md) |
+| Eight of vibey's nine layers hold a 100% branch-coverage floor | [ADR-0023](../../architecture/decisions/0023-four-layers-four-floors.md) |
 
 ## Limits
 

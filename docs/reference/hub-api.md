@@ -11,22 +11,9 @@ description: "Every route of the vibey hub's HTTP API, the scope each one needs,
 > [Every route and its scope](#every-route-and-its-scope); the machine-readable contract is
 > [`hub-api.json`](hub-api.json), which a test keeps equal to the code.
 
-> Daniel was reading the route list on his phone, scrolling for a long time.
->
-> **Daniel:** Professor, which of these may my phone call?
->
-> **Professor Feynman:** Think of a hotel key card. The front desk codes each card for certain
-> doors. Your phone's card opens only the doors the host coded it for: `view`, perhaps
-> `answer`. A door it was not coded for stays shut, and it says only "not permitted".
->
-> **Daniel:** So I look up the route, then the scope it needs.
->
-> **Professor Feynman:** Yes. The picture stops in one place: a hotel card works until checkout,
-> but the host can revoke a device at once, and its very next request is refused.
-
-> [!NOTE]
-> **Work in progress:** the hub API is version 1 and still changing. The project announces the
-> finished product on its [Discord server](https://discord.gg/Qvu8aYnVS).
+Each route needs one scope, and a device opens only the routes its scopes cover (for a phone,
+typically `view` and perhaps `answer`); any other route refuses it as not permitted. The host can
+revoke a device at any time, and its next request is refused.
 
 ## Start the hub
 
@@ -70,7 +57,7 @@ curl -H "Authorization: Bearer $(cat "$STATE/token")" http://127.0.0.1:8765/api/
 
 The host token holds every scope, so the call is allowed. The answer is a JSON array, newest
 project first, the same document `vibey projects --json` prints
-(`ProjectsPresenter._record` in `src/vibey/cli/projects.py`); `[]` means no project exists yet:
+(`ProjectsPresenter._record` in `src/vibey/cli/engine/services/projects.py`); `[]` means no project exists yet:
 
 ```json
 [
@@ -100,8 +87,8 @@ when the committed file and the code differ, so the file is always the truth.
 Every success body has a declared schema, and `tests/infrastructure/hub/test_hub_contract.py`
 calls each operation and validates the answer against it. A schema names the keys a client may
 rely on as required; a later release may add keys. The JSON does not
-record scopes: this page does, from `src/vibey/domain/hub_scope.py` and
-`src/vibey/infrastructure/hub/app.py`.
+record scopes: this page does, from `src/vibey/domain/engine/models/hub_scope.py` and
+`src/vibey/infrastructure/engine/controllers/hub_app_factory.py`.
 
 ## Every route and its scope
 
@@ -201,7 +188,7 @@ Five routes have no single command behind them:
 - `GET /api/v1/doctor` runs the checks the hub can run itself (the database, `hub-exposure`)
   and says so; `vibey doctor` on the host is the full check.
 
-The chat commands (`src/vibey/domain/hub_chat.py`):
+The chat commands (`src/vibey/domain/engine/services/hub_chat.py`):
 
 | Command | Alias | Does |
 |---|---|---|
@@ -312,7 +299,7 @@ holds only the scopes the host granted it. `vibey mcp` and `vibey acp` use the a
 |---|---|
 | `view` | Every read above, including the principal's own ACP sessions ([ACP sessions](#acp-sessions)). |
 | `answer` | Answering a gate that does not spend. |
-| `spend` | Answering a gate that does (`budget_exhausted`, `deploy_interview`, `deploy_acceptance`, `deploy_demo_review`, `deploy_failure_triage`), with `answer`. |
+| `spend` | Answering a gate that does (`budget_exhausted`, `deploy_interview`, `deploy_acceptance`, `deploy_demo_review`, `deploy_failure_triage`, and the deployment opt-in `choice` gate), with `answer`. |
 | `run` | Starting, pausing, resuming and unwinding a project ([Projects](#projects), [ADR-0091](../architecture/decisions/0091-devices-may-start-pause-and-unwind-projects.md)). |
 | `bump` | Bumping a job -- and only when the project's `[queue.priority] sources` admits `vibey-hub`. |
 | `acp_sessions` | Keeping the principal's own ACP sessions: creating one and appending to its log ([ACP sessions](#acp-sessions)). |
@@ -329,12 +316,12 @@ Who holds what by default:
 
 Nothing is permitted without a scope. And no scope, ever, can declare paid use, lift or
 change a cap, change the database DSN, run migrations, sync state or touch the canon: no route
-offers them (`NEVER_FROM_THE_HUB` in `src/vibey/domain/hub_scope.py`).
+offers them (`NEVER_FROM_THE_HUB` in `src/vibey/domain/engine/models/hub_scope.py`).
 
-**One known gap.** REVIEW's opt-in to deployment is a generic `choice` gate, so its kind cannot
-tell it apart from other choices, and answering it needs only `answer`, not `spend`. The gap is
-recorded in ADR-0067 and in `SPEND_GATE_KINDS` (`src/vibey/domain/hub_scope.py`). The ACP agent
-recognises the opt-in by its options and never answers it.
+REVIEW's opt-in to deployment is a generic `choice` gate, so its kind alone cannot tell it
+apart from other choices. The hub recognises it by its options (`local_only`, `deploy`), and
+answering it needs `spend` as well as `answer`
+(`src/vibey/domain/engine/services/hub_scope_policy.py`).
 
 ## Web
 
@@ -526,7 +513,7 @@ Every refusal is a JSON body `{"detail": "..."}`, and a web tool's refusal also 
 
 The 411, 413 and 421 checks run before any route, on every request. The OpenAPI document lists
 401, 403, 411, 413, 421 and 429 on every route that needs a principal (`REFUSED` in
-`src/vibey/infrastructure/hub/app.py`), and each route's own statuses beside them.
+`src/vibey/infrastructure/engine/controllers/hub_app_factory.py`), and each route's own statuses beside them.
 
 ### Rate limits
 

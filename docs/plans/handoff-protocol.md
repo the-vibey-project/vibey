@@ -28,32 +28,14 @@ description: "How vibey hands work from one AI engine to another without losing 
 > under `docs/plans/`, which the published site leaves out on purpose; it is kept current
 > because the agent instruction files point here.
 
-## The idea, in one conversation
+## The idea
 
-> Daniel came in from the night shift at the hospital where he volunteered, still thinking
-> about the ward.
->
-> **Daniel:** Professor, at handover the nurses read each patient's chart aloud. Is that what
-> vibey does between engines?
->
-> **Professor Feynman:** Very nearly. The chart is the ledger: every dose, every question to
-> the doctor, written down and never rubbed out. The spoken handover is the brief: short, so
-> the next nurse can start quickly.
->
-> **Daniel:** But a tired nurse forgets to mention the allergy.
->
-> **Professor Feynman:** That is the whole problem. So vibey adds a checker who does not
-> trust the speaker. Before the next nurse takes over, the checker reads the chart, lists
-> every open item, and ticks each one off against what was said. One missing, and the
-> handover does not happen. It is tried again, then the whole chart is handed over, then a
-> person is called.
->
-> **Daniel:** And the chart stays at the bedside.
->
-> **Professor Feynman:** Always: `.vibey/handoff/ledger.jsonl` in the next engine's
-> worktree. The picture stops in one place: a nurse might skip reading the chart, and so
-> might a model. The gate can prove the brief is complete; it cannot make the next engine
-> read the file. That is why full-transcript mode is the second step, not the first.
+A handoff moves work from one engine to another without trusting a summary. The ledger records
+every question, decision and piece of work; a brief is built from it and checked against it by the
+no-loss gate, which does not rely on the engine that wrote the brief. A brief that fails is retried,
+escalated to full-transcript mode or parked at a human gate, never accepted in part. The full ledger
+is also written to `.vibey/handoff/ledger.jsonl` for the receiving engine. In full-transcript mode
+only rules R6, R8 and R10 are checked.
 
 ## See it on your machine
 
@@ -75,22 +57,6 @@ description: "How vibey hands work from one AI engine to another without losing 
    ```
 
    You should see `ledger.jsonl`: this cycle's BUILD events, one JSON object per line.
-
-## Daniel's teach-back
-
-> **Daniel:** vibey never trusts a summary on its own. The ledger records every question,
-> decision, assumption and finding; at a handoff the full range goes on disk in the next
-> worktree, and a short brief goes into the prompt. A pure gate checks the brief against the
-> ledger by id, and a brief that drops anything fails. A failed gate is retried, then
-> escalated, then parked for a person, and never passed through quietly.
->
-> **Professor Feynman:** Exactly. One detail: in full-transcript mode only R6, R8 and R10
-> still run, because the whole range is the brief's substitute; the closure rules are
-> waived, not checked.
-
-> This document specifies how vibey moves a conversation from one AI engine to
-> another without losing data. It is the load-bearing piece of the design: if this
-> is wrong, round-robin rotation is a liability rather than a feature.
 
 ---
 

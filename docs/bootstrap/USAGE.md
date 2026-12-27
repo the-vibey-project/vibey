@@ -1,16 +1,25 @@
+---
+description: "How to use vibey-bootstrap from Python and TypeScript: import paths inside vibey-engine, every subpackage, three recipes and the HTTP contract."
+---
+
 # Using `vibey-bootstrap` — Complete Usage Guide
 
-> A practitioner's guide to consuming **vibey-bootstrap** (formerly **azure-bootstrap**,
-> v4.0.0) from a real codebase — in **Python** and in **TypeScript / Next.js**.
+> [!IMPORTANT]
+> **Bottom Line Up Front (BLUF):** `pip install 'vibey-engine[azure]'`, then import from
+> `vibey.infrastructure.bootstrap`. There is no `vibey_bootstrap` package: each helper is a
+> static method on a class, one class per module ([how to import](#how-to-import)).
+
+> A practitioner's guide to consuming **vibey-bootstrap** (formerly **azure-bootstrap**)
+> from a real codebase — in **Python** and in **TypeScript / Next.js**.
 
 ### v3.0.0 additions (2026-06-29)
 
 3.0.0 adds **seven optional logging transports** (`panther`, `file`, `blob`, `sql`,
 `nosql`, `adx`, `event_hubs`), a **DB/outbox/email** stack, **hardened HTTP**,
 **AKS runtime helpers**, **governance**, and a **`vibey-bootstrap scaffold` CLI**.
-Everything is opt-in behind pip extras. See [MIGRATING-TO-V3.md](migrating/to-v3.md).
+Everything is opt-in; `vibey-engine[bootstrap-all]` installs the third-party packages. See [MIGRATING-TO-V3.md](migrating/to-v3.md).
 
-| Extra | Purpose |
+| Former extra | Purpose |
 |-------|---------|
 | `panther`, `bloblog`, `sqllog`, `nosqllog`, `adxlog`, `eventhubslog` | Individual transports |
 | `logging-all` | All transport dependencies |
@@ -31,8 +40,8 @@ logging, correlation, tracing, counters, tiered alerts, an error vocabulary, ing
 hardening, Service Bus plumbing, webhook auth, AI usage tracking, health probes, and
 a v2.1 logging-transport layer (console / App Insights / Sumo Logic).
 
-> [!IMPORTANT]
-> **`vibey-bootstrap` is a pure Python package.** It ships inside the `vibey`
+> [!NOTE]
+> **`vibey-bootstrap` is a pure Python library.** It ships inside the `vibey-engine`
 > distribution on PyPI (vibey ADR-0037) and has
 > **no JavaScript/TypeScript distribution** — you cannot `npm install` or `import` it
 > from a Next.js app. Accordingly, the TypeScript/Next.js half of this guide covers
@@ -48,7 +57,21 @@ a v2.1 logging-transport layer (console / App Insights / Sumo Logic).
 
 **Compatibility:** the source and distribution support Python **≥ 3.12**. Distribution:
 `pip install vibey-engine` (PyPI, MIT) — there is no separate
-`vibey-bootstrap` project (vibey ADR-0037). Every v1 public symbol is preserved byte-identical across v2.
+`vibey-bootstrap` project (vibey ADR-0037).
+
+### How to import
+
+The old `vibey_bootstrap` import package is gone. Code now lives under
+[`src/vibey/infrastructure/bootstrap/`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap),
+one class per module, and what used to be a module-level function is a static method on that
+class. For example `vibey_bootstrap.configure_logging()` is now
+`_StrictLogger.configure_logging()`:
+
+```python
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+
+_StrictLogger.configure_logging()
+```
 
 ### Table of contents
 
@@ -67,41 +90,40 @@ a v2.1 logging-transport layer (console / App Insights / Sumo Logic).
 ## 1. Installation & extras
 
 ```bash
-pip install vibey-engine                     # the whole family; vibey_bootstrap importable
+pip install vibey-engine                     # the whole family, this library included
 pip install 'vibey-engine[azure]'            # App Configuration + Key Vault + App Insights
 pip install 'vibey-engine[bootstrap-all]'    # every optional dependency any extra below needs
 ```
 
-**Extra names.** The matrix below lists the extras as this package's own
-`pyproject.toml` declares them, and they still select what each feature needs when you
-install this package from the tree. On the `vibey-engine` package there is no per-feature
-successor spelling — one distribution cannot carry forty names that only ever described
-one package — so the replacements are two aggregates: `vibey[azure]` for the App
-Configuration / Key Vault / App Insights core, and `vibey[bootstrap-all]` for every
-third-party package any extra below named (vibey ADR-0037).
+**Extra names.** `vibey-engine` declares two extras for this library: `azure` (the App
+Configuration, Key Vault, Azure Identity and Azure Monitor core) and `bootstrap-all` (every
+third-party package any feature below needs). The per-feature names in the matrix below
+belonged to the former standalone package and are not declared by `vibey-engine`; the table is
+kept to show what each feature needs (vibey ADR-0037).
 
-### Core dependencies (always installed)
+### What the `azure` extra installs
 
 ```text
 azure-appconfiguration-provider>=1.0.0
+azure-appconfiguration>=1.9.0
 azure-keyvault-secrets>=4.7.0
 azure-identity>=1.15.0
 azure-monitor-opentelemetry>=1.2.0
 opentelemetry-api>=1.22.0
 # Pinned minimums for CVE remediation:
-azure-core>=1.38.0     # CVE-2026-21226
-filelock>=3.20.3       # CVE-2025-68146, CVE-2026-22701
-urllib3>=2.7.0         # CVE-2026-21441 + CVE-2026-44431/44432
+azure-core>=1.38.0
+filelock>=3.20.3
+urllib3>=2.8.0
+cryptography>=50.0.0,<51
+pyjwt>=2.13.0
 ```
 
-### Optional extras matrix
+### Feature matrix
 
-Source of truth: [`pyproject.toml`](https://github.com/the-vibey-project/vibey/blob/develop/pyproject.toml). Many extras are empty
-markers (`[]`): the code is **stdlib-only** and already importable without the
-extra — the extra exists for discoverability / intent, and only pulls real
-dependencies where a third-party package is genuinely required.
+Source of truth for the two real extras: [`pyproject.toml`](https://github.com/the-vibey-project/vibey/blob/develop/pyproject.toml).
+Many features are **stdlib-only** and already importable with no extra.
 
-| Extra | Pulls | When you need |
+| Former extra | Pulls | When you need |
 | --- | --- | --- |
 | `[alerts]` | stdlib only | Tiered alert dispatcher + global excepthooks |
 | `[health]` | core deps | App Config + App Insights health probes |
@@ -140,8 +162,6 @@ dependencies where a third-party package is genuinely required.
 | `[documentdb]` | `pymongo` | DocumentDB client factory |
 | `[governance]` | stdlib only | Budget guard + usage tracking |
 | `[aks]` | stdlib only | AKS runtime helpers + leader election |
-| `[all]` | everything above | All extras at once |
-| `[dev]` / `[test]` / `[docs]` | tooling | Development, CI, and the documentation-site toolchain |
 
 ```bash
 # Common combinations
@@ -167,10 +187,11 @@ configuration to initialize. The library breaks the cycle in four phases:
 
 ```python
 import os
-from vibey_bootstrap import initialize_application, get_bootstrap_logger
+from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
 
-logger = get_bootstrap_logger(__name__)     # works before bootstrap completes
-config_repo = initialize_application()       # runs all four phases
+logger = BootstrapLogging.get_bootstrap_logger(__name__)     # works before bootstrap completes
+config_repo = ApplicationBootstrap.initialize_application()       # runs all four phases
 # Every App Config + Key Vault value is now in os.environ:
 db_host = os.getenv("DATABASE_HOST")
 ```
@@ -227,15 +248,14 @@ App Configuration is not configured, so the same code runs locally and in Azure:
 ### API reference — entry points
 
 ```python
-from vibey_bootstrap import (
-    initialize_application, get_bootstrap_logger,
-    ensure_bootstrap_logging, create_enhanced_config_repository,
-)
+from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import EnhancedConfigRepository
+from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
+from vibey.infrastructure.bootstrap.services.bootstrap_logging import BootstrapLogging
 ```
 
 | Symbol | Signature | Behavior |
 |---|---|---|
-| `initialize_application` | `(secrets_repository: SecretsRepositoryInterface \| None = None) -> EnhancedConfigRepositoryInterface` | Runs the 4-phase bootstrap; loads all config to `os.environ`; caches the repo for `refresh_setting()`. Raises `RuntimeError` on unrecoverable failure. |
+| `initialize_application` | `(secrets_repository: SecretsRepositoryInterface \| None = None) -> EnhancedConfigRepositoryInterface` | Runs the 4-phase bootstrap; loads all config to `os.environ`; caches the repo for `PackageFacade.refresh_setting()`. Raises `RuntimeError` on unrecoverable failure. |
 | `get_bootstrap_logger` | `(name: str) -> logging.Logger` | A logger usable immediately; auto-configures bootstrap logging on first call. |
 | `ensure_bootstrap_logging` | `() -> None` | Idempotent bootstrap-logging setup. |
 | `create_enhanced_config_repository` | `(app_config_connection_string=None, secrets_repository=None, auto_load_to_environ=False) -> EnhancedConfigRepositoryInterface` | Factory for the config repository. |
@@ -243,11 +263,12 @@ from vibey_bootstrap import (
 ### API reference — classes
 
 ```python
-from vibey_bootstrap import (
-    ApplicationBootstrap, BootstrapLogger, ExtraFieldsFormatter,
-    TelemetryManager, telemetry_manager,
-    EnhancedConfigRepository, SecretsRepository,
-)
+from vibey.infrastructure.bootstrap.repositories.enhanced_config_repository import EnhancedConfigRepository
+from vibey.infrastructure.bootstrap.repositories.secrets_repository import SecretsRepository
+from vibey.infrastructure.bootstrap.services.application_bootstrap import ApplicationBootstrap
+from vibey.infrastructure.bootstrap.services.bootstrap_logger import BootstrapLogger
+from vibey.infrastructure.bootstrap.services.extra_fields_formatter import ExtraFieldsFormatter
+from vibey.infrastructure.bootstrap.services.telemetry_manager import TelemetryManager
 ```
 
 - **`ApplicationBootstrap(secrets_repository=None)`** — orchestrator. `.initialize()`
@@ -257,8 +278,8 @@ from vibey_bootstrap import (
   level falls back to `LOG_LEVEL` env, then `INFO`).
 - **`ExtraFieldsFormatter`** — `logging.Formatter` that appends `extra={}` fields to
   each line. (v1 lives in `services.bootstrap_logging`; a v2 variant lives in
-  `vibey_bootstrap.logging` — see Part 3.)
-- **`TelemetryManager` / `telemetry_manager`** (singleton) —
+  `services.extra_fields_formatter` — see Part 3.)
+- **`TelemetryManager`** (`TelemetryManager.telemetry_manager_instance()` returns one) —
   `.configure(connection_string=None, allow_reconfigure=False) -> bool` and
   `.try_upgrade_from_config(config_repository) -> bool`. Best-effort: always falls
   back to console logging rather than raising.
@@ -270,7 +291,7 @@ from vibey_bootstrap import (
   | `get_secret_value(key, default=None) -> str \| None` | direct Key Vault lookup |
   | `get_all_values() -> dict[str, str]` | merged view (env wins) |
   | `load_to_environ() -> int` | populate `os.environ`; returns count of **new** keys |
-  | `refresh() -> None` | clear cache + reload (used by `refresh_setting`) |
+  | `refresh() -> None` | clear cache + reload (used by `PackageFacade.refresh_setting`) |
   | `get_repository_metrics() -> dict` | availability + counts |
   | `is_app_config_available()` / `is_key_vault_available()` | feature probes |
 
@@ -280,12 +301,14 @@ from vibey_bootstrap import (
 ### Interfaces (DI / type hints) and exceptions
 
 ```python
-from vibey_bootstrap import (
-    ApplicationBootstrapInterface, BootstrapLoggerInterface,
-    TelemetryManagerInterface, EnhancedConfigRepositoryInterface,
-    SecretsRepositoryInterface,
-    RepositoryError, ConfigurationError, KeyVaultError,   # ConfigurationError, KeyVaultError subclass RepositoryError
-)
+from vibey.infrastructure.bootstrap.models.configuration_error import ConfigurationError
+from vibey.infrastructure.bootstrap.models.key_vault_error import KeyVaultError
+from vibey.infrastructure.bootstrap.models.repository_error import RepositoryError
+from vibey.infrastructure.bootstrap.repositories.interfaces.enhanced_config_repository_interface import EnhancedConfigRepositoryInterface
+from vibey.infrastructure.bootstrap.repositories.interfaces.secrets_repository_interface import SecretsRepositoryInterface
+from vibey.infrastructure.bootstrap.services.interfaces.application_bootstrap_interface import ApplicationBootstrapInterface
+from vibey.infrastructure.bootstrap.services.interfaces.bootstrap_logger_interface import BootstrapLoggerInterface
+from vibey.infrastructure.bootstrap.services.interfaces.telemetry_manager_interface import TelemetryManagerInterface
 ```
 
 ### v1 environment variables
@@ -299,54 +322,51 @@ from vibey_bootstrap import (
 | `LOG_LEVEL` | bootstrap + telemetry logging | `DEBUG`/`INFO`/`WARNING`/`ERROR` (default `INFO`) |
 | `FUNCTIONS_WORKER_RUNTIME` | bootstrap logging | presence triggers Azure-Functions log setup |
 
-### v2 top-level re-exports (additive)
+### The most common v2 primitives
 
-The v1 surface (`initialize_application`, `get_bootstrap_logger`,
-`create_enhanced_config_repository`, `telemetry_manager`, and the rest of the
-original `__all__`) is preserved byte-identical. The most common v2 primitives
-are also re-exported from the top-level namespace:
+There is no top-level namespace that re-exports these; import each class from its module:
 
 ```python
-from vibey_bootstrap import (
-    # Logging
-    configure_logging, correlation_scope, get_correlation_id, set_correlation_id,
-    mask_api_key, mask_email_address, mask_secrets_in_dict, sanitize_for_log,
-    # Tracing + counters
-    traced, latency_snapshot, bump_counter, counter_snapshot,
-    # Bootstrap
-    ensure_bootstrap, bootstrap_initialized, load_local_settings, refresh_setting,
-    # Exception hierarchy
-    PipelineError, UnrecoverableError, TransientError,
-    InvalidMessageError, RateLimitError, NetworkError, is_unrecoverable,
-    # Soft-fail + phases + validation
-    soft_fail, soft_fail_with, SoftFailResult,
-    run_phase, run_phases, PhaseResult,
-    validate_message, MessageSchema, queue_message_schema,
-    # Path / security
-    sanitize_path_segment, confine_to_root, compare_secrets,
-)
+from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
+from vibey.infrastructure.bootstrap.contracts.message_schema import MessageSchema
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.models.pipeline_error import PipelineError
+from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+from vibey.infrastructure.bootstrap.models.transient_error import TransientError
+from vibey.infrastructure.bootstrap.models.unrecoverable_error import UnrecoverableError
+from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.exceptions import Exceptions
+from vibey.infrastructure.bootstrap.services.masking import Masking
+from vibey.infrastructure.bootstrap.services.path_safety import PathSafety
+from vibey.infrastructure.bootstrap.services.phase_result import PhaseResult
+from vibey.infrastructure.bootstrap.services.security import Security
+from vibey.infrastructure.bootstrap.services.soft_fail_result import SoftFailResult
+from vibey.infrastructure.bootstrap.services.validation import Validation
 ```
 
-Everything else is reachable via its subpackage (e.g.
-`from vibey_bootstrap.alerts import alert_dev_team`). The authoritative list is
-[`vibey_bootstrap/__init__.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/__init__.py).
+Everything else follows the same pattern: find the class under
+[`src/vibey/infrastructure/bootstrap/`](https://github.com/the-vibey-project/vibey/tree/develop/src/vibey/infrastructure/bootstrap).
 
 ---
 
 ## 3. Python: v2 Tier 1 primitives (always-on, stdlib-only)
 
-Everything here is importable from the top-level `vibey_bootstrap` namespace (or its
-subpackage) with **no extra installed**.
+Everything here works with **no extra installed**.
 
 ### Structured logging
 
 ```python
-from vibey_bootstrap import configure_logging, JsonLogFormatter
-from vibey_bootstrap.logging import (
-    ExtraFieldsFormatter, effective_log_level, env_flag, debug_logging_enabled,
-)
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.extra_fields_formatter import ExtraFieldsFormatter
+from vibey.infrastructure.bootstrap.services.json_log_formatter import JsonLogFormatter
 
-configure_logging(
+_StrictLogger.configure_logging(
     format_string="%(asctime)s %(levelname)s %(name)s %(message)s",  # default
     silence_defaults=True,        # silence noisy third-party loggers (urllib3, azure.*, …)
     extra_noisy_loggers=(),       # add your own to silence
@@ -370,10 +390,9 @@ collides with a reserved `LogRecord` attribute raises `LoggingExtraConflictError
 ### Correlation context
 
 ```python
-from vibey_bootstrap import correlation_scope, get_correlation_id, set_correlation_id
-from vibey_bootstrap.logging import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
 
-with correlation_scope("req-123", user_id="u-456", email_id="e-789") as cid:
+with CorrelationFilter.correlation_scope("req-123", user_id="u-456", email_id="e-789") as cid:
     logger.info("processing")   # log line auto-includes correlation_id, user_id, email_id
 ```
 
@@ -386,11 +405,7 @@ scope.
 ### Masking & sanitization
 
 ```python
-from vibey_bootstrap import (
-    mask_api_key, mask_bearer_token, mask_email_address,
-    mask_secrets_in_dict, safe_json_dumps, sanitize_for_log,
-)
-from vibey_bootstrap.logging import register_secret_keys, content_preview
+from vibey.infrastructure.bootstrap.services.masking import Masking
 ```
 
 | Function | Behavior |
@@ -407,9 +422,11 @@ from vibey_bootstrap.logging import register_secret_keys, content_preview
 ### Tracing & counters
 
 ```python
-from vibey_bootstrap import traced, latency_snapshot, bump_counter, counter_snapshot
+from vibey.infrastructure.bootstrap.services._latency_samples import _LatencySamples
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
 
-@traced(operation="reports.process", alert_on_error="error",
+@Decorators.traced(operation="reports.process", alert_on_error="error",
         sensitive_args=("api_key",), slow_threshold_seconds=2.0)
 def process(report_id: str, api_key: str) -> dict: ...
 ```
@@ -426,9 +443,8 @@ is thread-safe and never raises; `counter_snapshot()` returns a copy.
 ### Bootstrap helpers
 
 ```python
-from vibey_bootstrap import (
-    ensure_bootstrap, bootstrap_initialized, load_local_settings, refresh_setting,
-)
+from vibey.bootstrap.bootstrap.services.package_facade import PackageFacade
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
 ```
 
 | Function | Behavior |
@@ -441,10 +457,13 @@ from vibey_bootstrap import (
 ### Error vocabulary
 
 ```python
-from vibey_bootstrap import (
-    PipelineError, UnrecoverableError, TransientError,
-    InvalidMessageError, RateLimitError, NetworkError, is_unrecoverable,
-)
+from vibey.infrastructure.bootstrap.models.invalid_message_error import InvalidMessageError
+from vibey.infrastructure.bootstrap.models.network_error import NetworkError
+from vibey.infrastructure.bootstrap.models.pipeline_error import PipelineError
+from vibey.infrastructure.bootstrap.models.rate_limit_error import RateLimitError
+from vibey.infrastructure.bootstrap.models.transient_error import TransientError
+from vibey.infrastructure.bootstrap.models.unrecoverable_error import UnrecoverableError
+from vibey.infrastructure.bootstrap.services.exceptions import Exceptions
 ```
 
 `PipelineError` is the base. `UnrecoverableError` (→ `InvalidMessageError`,
@@ -456,24 +475,23 @@ is a single classifier the retry/soft-fail/consumer helpers all consult.
 ### Resilience — soft-fail & phases
 
 ```python
-from vibey_bootstrap import (
-    soft_fail, soft_fail_with, SoftFailResult, run_phase, run_phases, PhaseResult,
-)
+from vibey.infrastructure.bootstrap.services.phase_result import PhaseResult
+from vibey.infrastructure.bootstrap.services.soft_fail_result import SoftFailResult
 
 # Degrade gracefully with a fallback value:
-res = soft_fail_with(fetch_thumbnail, blob_id, fallback=None,
+res = SoftFailResult.soft_fail_with(fetch_thumbnail, blob_id, fallback=None,
                      operation="thumbnail.fetch", counter_name="thumbnail.failed")
 if res.degraded:
     logger.warning("thumbnail unavailable", extra={"reason": res.reason})
 
 # Context-manager form:
-with soft_fail(operation="enrich") as state:
+with SoftFailResult.soft_fail(operation="enrich") as state:
     record["extra"] = enrich(record)
 if state["degraded"]:
     ...
 
 # Sequential pipeline that never aborts mid-way:
-results = run_phases([("download", download), ("parse", parse), ("index", index)])
+results = PhaseResult.run_phases([("download", download), ("parse", parse), ("index", index)])
 ```
 
 `soft_fail_with(...)` re-raises `UnrecoverableError` by default
@@ -484,13 +502,14 @@ results = run_phases([("download", download), ("parse", parse), ("index", index)
 ### Validation
 
 ```python
-from vibey_bootstrap import validate_message, queue_message_schema, MessageSchema
+from vibey.infrastructure.bootstrap.contracts.message_schema import MessageSchema
+from vibey.infrastructure.bootstrap.services.validation import Validation
 
-schema = queue_message_schema(
+schema = Validation.queue_message_schema(
     required_fields=("correlation_id",),
     path_field="blob_path", path_required_prefix="reports/",
 )
-data = validate_message(payload, schema)   # raises InvalidMessageError on violation
+data = Validation.validate_message(payload, schema)   # raises InvalidMessageError on violation
 ```
 
 Building a schema with a `path_field` automatically adds path-traversal defense
@@ -500,10 +519,10 @@ and raises `InvalidMessageError` (an `UnrecoverableError` — so consumers dead-
 ### Path safety
 
 ```python
-from vibey_bootstrap import sanitize_path_segment, confine_to_root
+from vibey.infrastructure.bootstrap.services.path_safety import PathSafety
 
-safe = sanitize_path_segment(user_filename)            # strips bidi/zero-width, caps 64 chars
-path = confine_to_root(raw, allowed_root="/data/work") # raises ValueError on escape
+safe = PathSafety.sanitize_path_segment(user_filename)            # strips bidi/zero-width, caps 64 chars
+path = PathSafety.confine_to_root(raw, allowed_root="/data/work") # raises ValueError on escape
 ```
 
 `confine_to_root` canonicalizes both sides (`expanduser().resolve()`) before
@@ -512,8 +531,8 @@ comparison, defeating `..` traversal **and** symlink escape.
 ### Security & fail-close
 
 ```python
-from vibey_bootstrap import compare_secrets
-from vibey_bootstrap.failclose import require_env, optional_env, fail_open_env
+from vibey.infrastructure.bootstrap.services.failclose import Failclose
+from vibey.infrastructure.bootstrap.services.security import Security
 ```
 
 - `compare_secrets(a, b) -> bool` — constant-time (`hmac.compare_digest`); `False` on
@@ -526,11 +545,12 @@ from vibey_bootstrap.failclose import require_env, optional_env, fail_open_env
 ### Identity & audit
 
 ```python
-from vibey_bootstrap.identity import build_credential, credential_kind, CredentialKind
-from vibey_bootstrap.audit import build_audit_extra
+from vibey.infrastructure.bootstrap.models.credential_kind import CredentialKind
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.identity import Identity
 
-cred = build_credential()   # ClientSecret (if secret set) → WorkloadIdentity → DefaultAzureCredential
-logger.info("EMAIL_AUDIT", extra=build_audit_extra("send", sender=addr, subject=subj))
+cred = Identity.build_credential()   # ClientSecret (if secret set) → WorkloadIdentity → DefaultAzureCredential
+logger.info("EMAIL_AUDIT", extra=Audit.build_audit_extra("send", sender=addr, subject=subj))
 ```
 
 `build_credential(*, tenant_id=None, client_id=None, client_secret=None, prefer=None,
@@ -557,15 +577,12 @@ attaches its handler to the root logger; disabling detaches and closes it. This
 decouples *where logs go* from *how they're formatted*.
 
 ```python
-from vibey_bootstrap import (
-    configure_transports, register_transport,
-    enable_transport, disable_transport, list_transports,
-)
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
 # One call to wire the three built-ins (explicit bool wins; else env flag):
-configure_transports(console=True, app_insights=False, sumo_logic=True)
+Transports.configure_transports(console=True, app_insights=False, sumo_logic=True)
 
-list_transports()   # {'console': {'registered': True, 'enabled': True}, ...}
+Transports.list_transports()   # {'console': {'registered': True, 'enabled': True}, ...}
 ```
 
 `configure_transports()` also sets the root logger to `effective_log_level()` so
@@ -587,13 +604,15 @@ against the live root handlers on each run. Disabling `app_insights` only detach
 OTel handler (the exporter is not torn down). A custom sink is one call away:
 
 ```python
-register_transport("my_syslog", lambda: logging.handlers.SysLogHandler())
-enable_transport("my_syslog")
+from vibey.infrastructure.bootstrap.services.transports import Transports
+
+Transports.register_transport("my_syslog", lambda: logging.handlers.SysLogHandler())
+Transports.enable_transport("my_syslog")
 ```
 
 ### `SumoLogicHandler` deep-dive
 
-Requires the `[sumologic]` extra (`requests`). `make_sumo_logic_handler()` returns
+Requires `requests` (installed by `bootstrap-all`). `SumoLogicHandler.make_sumo_logic_handler()` returns
 `None` (a **soft no-op**) when `SUMO_LOGIC_COLLECTOR_URL` is unset *or* when `requests`
 isn't installed — so enabling the transport without the extra never errors.
 
@@ -606,10 +625,12 @@ retries `408/429/5xx` with backoff+jitter, **honors `Retry-After`**, and never r
 `sumologic.transport.{posts,ok,error,throttled,dropped,records}`.
 
 ```python
+from vibey.infrastructure.bootstrap.services.transports import Transports
+
 import os
 os.environ["SUMO_LOGIC_COLLECTOR_URL"] = "https://collectors.sumologic.com/receiver/v1/http/XXXX"
 os.environ["SUMO_LOGIC_LOGGING_ENABLED"] = "true"
-configure_transports(sumo_logic=True)   # or rely on the env flag alone
+Transports.configure_transports(sumo_logic=True)   # or rely on the env flag alone
 ```
 
 | Env var | Default | Purpose |
@@ -632,7 +653,7 @@ All v3 network/storage transports subclass `_BufferedShipper` — the same guara
 Sumo Logic: **never block the caller, never raise, bounded buffer with drop counting**,
 background flush thread, batch by count and bytes, flush at `atexit`.
 
-| Name | Extra | Env flag | Factory env (soft no-op if unset) |
+| Name | Former extra | Env flag | Factory env (soft no-op if unset) |
 |---|---|---|---|
 | `panther` | `[panther]` | `PANTHER_LOGGING_ENABLED` | `PANTHER_API_HOST`, `PANTHER_LOG_SOURCE_*` |
 | `file` | stdlib | `FILE_LOGGING_ENABLED` | `FILE_LOG_PATH`, rotation settings |
@@ -643,9 +664,9 @@ background flush thread, batch by count and bytes, flush at `atexit`.
 | `event_hubs` | `[eventhubslog]` | `EVENTHUBS_LOGGING_ENABLED` | `EVENTHUB_FQNS`, `EVENTHUB_NAME` |
 
 ```python
-from vibey_bootstrap import configure_transports
+from vibey.infrastructure.bootstrap.services.transports import Transports
 
-configure_transports(
+Transports.configure_transports(
     console=True,
     panther=True,
     blob=True,
@@ -661,16 +682,18 @@ with `pip install 'vibey-engine[bootstrap-all]'`.
 
 ### v3.0.0 runtime modules (non-transport)
 
-| Module | Extra | Key APIs |
+| Module | Former extra | Key APIs |
 |---|---|---|
-| `vibey_bootstrap.db` | `[db]` | `get_sessionmaker()`, `Outbox`, `drain_outbox()` |
-| `vibey_bootstrap.email` | `[email]` | `AcsEmailSender` |
-| `vibey_bootstrap.http` | `[http]` | `build_session()`, `request_with_retry()` |
-| `vibey_bootstrap.http.async_client` | `[http-async]` | `build_async_client()` |
-| `vibey_bootstrap.documentdb` | `[documentdb]` | `mongo_client_from_env()` |
-| `vibey_bootstrap.aks` | `[aks]` | `build_info()`, `install_sigterm_handler()` |
-| `vibey_bootstrap.governance` | `[governance]` | `budget_guard()`, `track_usage()` |
-| `vibey_bootstrap.contrib.scaffold` | core | `vibey-bootstrap list`, `vibey-bootstrap scaffold` |
+| `repositories.db`, `repositories.outbox` | `[db]` | `Db.get_sessionmaker()`, `Outbox`, `Outbox.drain_outbox()` |
+| `services.acs_email_sender` | `[email]` | `AcsEmailSender` |
+| `controllers.http` | `[http]` | `Http.build_session()`, `Http.request_with_retry()` |
+| `controllers.async_client` | `[http-async]` | `AsyncClient.build_async_client()` |
+| `services.documentdb` | `[documentdb]` | `Documentdb.mongo_client_from_env()` |
+| `services.aks` | `[aks]` | `Aks.build_info()`, `Aks.install_sigterm_handler()` |
+| `services.governance` | `[governance]` | `Governance.budget_guard()`, `Governance.track_usage()` |
+| `services.scaffold` | core | `vibey-bootstrap list`, `vibey-bootstrap scaffold` |
+
+(Module paths are relative to `vibey.infrastructure.bootstrap`.)
 
 Examples: [44](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/44_db_outbox_email.py), [45](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/45_http_client.py),
 [46](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/46_scaffold_cli.py).
@@ -684,12 +707,11 @@ demos (the numbers below reference numbered example files).
 
 ### `alerts` — tiered dispatcher
 ```python
-from vibey_bootstrap.alerts import (
-    register_dispatcher, alert_dev_team, AlertSeverity, install_global_exception_hooks,
-)
-register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
-install_global_exception_hooks()    # uncaught sync/async exceptions auto-alert
-alert_dev_team(AlertSeverity.ERROR, subject="x failed", context={...}, dedup_key="x")
+from vibey.infrastructure.bootstrap.models.alert_severity import AlertSeverity
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+Dispatcher.register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
+Dispatcher.install_global_exception_hooks()    # uncaught sync/async exceptions auto-alert
+Dispatcher.alert_dev_team(AlertSeverity.ERROR, subject="x failed", context={...}, dedup_key="x")
 ```
 `register_dispatcher(sender, recipients=None)` wires a sender
 (`(recipients, subject, html_body) -> None`); `alert_dev_team(severity, subject,
@@ -703,8 +725,8 @@ Tunables (env): `DEV_ALERTS_ENABLED` (kill switch, default on), `DEV_ALERT_RECIP
 
 ### `fastapi_middleware` — request timing + 5xx alerts
 ```python
-from vibey_bootstrap.fastapi_middleware import install_middleware
-install_middleware(app, probe_paths=("/health/live","/health/ready"),
+from vibey.infrastructure.bootstrap.services.fastapi_middleware import FastapiMiddleware
+FastapiMiddleware.install_middleware(app, probe_paths=("/health/live","/health/ready"),
                    alert_subject_prefix="[svc] ", fire_alerts=True)
 ```
 Probe paths are **silent**. Non-probes log INFO (`<400`) / WARNING (`>=400`). A `5xx`
@@ -714,9 +736,7 @@ context vars, not HTTP headers.
 
 ### `health` — readiness probes
 ```python
-from vibey_bootstrap.health import (
-    check_app_config_health, check_app_insights_health, check_app_insights_logging,
-)
+from vibey.infrastructure.bootstrap.services.health import Health
 ```
 Each returns `{"status": "ok" | "not_configured" | "error", ...}` (adds `"mock": True`
 under `USE_MOCK_BOOTSTRAP`). `check_app_config_health` does a live App Config load;
@@ -724,12 +744,11 @@ the App Insights checks are fast readiness checks.
 
 ### `auth` — webhook + API-key (needs `fastapi`)
 ```python
-from vibey_bootstrap.auth import (
-    install_graph_webhook_route, WebhookDedup, verify_api_key_header,
-    verify_webhook_client_state, validation_token_handshake,
-)
-install_graph_webhook_route(app, "/api/webhooks/email",
-    background_handler=on_message, rate_limit_bucket=webhook_bucket(),
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.security import Security
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
+WebhookDedup.install_graph_webhook_route(app, "/api/webhooks/email",
+    background_handler=on_message, rate_limit_bucket=Ratelimit.webhook_bucket(),
     dedup=WebhookDedup(ttl_seconds=600))
 ```
 HTTP contract is documented in [Part 7](#7-typescriptnextjs--a-http-client-integration).
@@ -738,11 +757,10 @@ an async FastAPI dependency raising `HTTPException(401)` on mismatch.
 
 ### `ratelimit` — token bucket
 ```python
-from vibey_bootstrap.ratelimit import (
-    TokenBucket, fastapi_rate_limit, webhook_bucket, admin_bucket,
-)
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.token_bucket import TokenBucket
 bucket = TokenBucket(budget=240, refill_per_second=4.0, name="webhook")
-@app.post("/x", dependencies=[Depends(fastapi_rate_limit(bucket))])
+@app.post("/x", dependencies=[Depends(Ratelimit.fastapi_rate_limit(bucket))])
 async def x(): ...
 ```
 `consume(n=1.0) -> bool`; `snapshot()` for monitoring. Presets:
@@ -751,18 +769,20 @@ async def x(): ...
 
 ### `retry` — tenacity wrappers (needs `tenacity`)
 ```python
-from vibey_bootstrap.retry import build_retry, retry_azure_transient, retry_ai_transient
+from vibey.infrastructure.bootstrap.services.retry import Retry
 
-@retry_azure_transient(operation="blob.download")   # 3 attempts, 2–10s, NetworkError|RateLimitError
+@Retry.retry_azure_transient(operation="blob.download")   # 3 attempts, 2–10s, NetworkError|RateLimitError
 def download(): ...
 
-@retry_ai_transient(operation="openai.chat")        # 7 attempts, 2–120s, RateLimitError
+@Retry.retry_ai_transient(operation="openai.chat")        # 7 attempts, 2–120s, RateLimitError
 def chat(): ...
 ```
 
 ### `ingress` — 4-gate attachment classifier
 ```python
-from vibey_bootstrap.ingress import AttachmentClassifier, ClassifiedKind, enforce_zip_safety_limits
+from vibey.infrastructure.bootstrap.services.attachment_classifier import AttachmentClassifier
+from vibey.infrastructure.bootstrap.services.magic_bytes import MagicBytes
+from vibey.infrastructure.bootstrap.services.zip_safety import ZipSafety
 
 result = AttachmentClassifier().classify(           # gates: extension → MIME → size → magic-byte
     filename=name, content_type=mime, size_bytes=len(data), content=data,
@@ -779,31 +799,28 @@ classifier's `allowed_kinds` defaults to `("pdf", "zip")`). Zip-bomb defense:
 
 ### `notify` — two-tier notifications
 ```python
-from vibey_bootstrap.notify import (
-    build_failure_alert_body, build_unprocessable_notification,
-    build_validation_notice_body, should_notify_sender, UnprocessableReason,
-)
+from vibey.infrastructure.bootstrap.models.unprocessable_reason import UnprocessableReason
+from vibey.infrastructure.bootstrap.services.templates import Templates
+from vibey.infrastructure.bootstrap.services.throttle import Throttle
 # Builders are keyword-only:
-ops_html = build_failure_alert_body(
+ops_html = Templates.build_failure_alert_body(
     attachment_name=name, correlation_id=cid, sender=addr,
     error_summary=str(exc)[:500], audience="ops",
 )
-if should_notify_sender(addr):    # per-sender throttle (max_per_hour=3, window_seconds=3600)
-    subject, html, text, reason = build_unprocessable_notification(
-        failure_reason=UnprocessableReason.VALIDATION_FAILURE,
+if Throttle.should_notify_sender(addr):    # per-sender throttle (max_per_hour=3, window_seconds=3600)
+    sender_subject, sender_body, dev_subject, dev_body = Templates.build_unprocessable_notification(
+        failure_reason=UnprocessableReason.TYPE_UNSUPPORTED,
         sender=addr, attachment_summary=[], correlation_id=cid,
     )
 ```
 Ops get full forensics (`build_failure_alert_body`); senders get a sanitized message
-(`build_unprocessable_notification`, which returns a `(subject, html, text, reason)`
-tuple). All builders take **keyword-only** args.
+(`build_unprocessable_notification`, which returns a
+`(sender_subject, sender_body, dev_subject, dev_body)` tuple). All builders take **keyword-only** args.
 
 ### `heartbeat` — pulse + consumer watchdog
 ```python
-from vibey_bootstrap.heartbeat import (
-    start_background_monitors, record_consumer_iteration, record_message_settled,
-)
-monitors = start_background_monitors(stop_event)   # heartbeat + watchdog daemons
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+monitors = Heartbeat.start_background_monitors(stop_event)   # heartbeat + watchdog daemons
 ```
 Call `record_consumer_iteration()` each loop; the watchdog fires an ERROR alert after
 silence (default 30 min). Env: `HEARTBEAT_INTERVAL_SECONDS`,
@@ -811,21 +828,23 @@ silence (default 30 min). Env: `HEARTBEAT_INTERVAL_SECONDS`,
 
 ### `config_refresh` — dynamic log flags (run on a schedule)
 ```python
-from vibey_bootstrap.config_refresh import refresh_log_flags
-refresh_log_flags(("DEBUG_LOGGING_ENABLED", "LOG_LEVEL"))   # re-reads App Config; reapplies logging
+from vibey.infrastructure.bootstrap.services.config_refresh import ConfigRefresh
+ConfigRefresh.refresh_log_flags(("DEBUG_LOGGING_ENABLED", "LOG_LEVEL"))   # re-reads App Config; reapplies logging
 ```
 
 ### `subscription` — resource renewal loop
 ```python
-from vibey_bootstrap.subscription import ensure_resource, renewal_loop, SubscriptionGone
+from vibey.infrastructure.bootstrap.models.subscription_gone import SubscriptionGone
+from vibey.infrastructure.bootstrap.services.subscription import Subscription
 ```
 Idempotent find-or-create + a SIGTERM-responsive renewal thread (sleeps in ≤5 s
 slices). Built for Graph webhook subscriptions but generic.
 
 ### `servicebus` — consumer + DLQ (needs `azure-servicebus`)
 ```python
-from vibey_bootstrap.servicebus import handle_message, run_dlq_digest, issue_resubmit_token
-handle_message(receiver, msg, processor, schema=schema,
+from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
+from vibey.infrastructure.bootstrap.services.dlq_digest import DlqDigest
+ConsumerWrapper.handle_message(receiver, msg, processor, schema=schema,
                correlation_field="correlation_id", source="consumer", counter_namespace="sb")
 ```
 `handle_message(receiver, msg, processor, *, schema=None, correlation_field="correlation_id",
@@ -840,15 +859,15 @@ validates → opens `correlation_scope` → calls your processor → classifies 
 
 ### `sb_lock` — message-lock renewal (needs `azure-servicebus`)
 ```python
-from vibey_bootstrap.sb_lock import lock_for_process, ManagedLock
-with lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
+from vibey.infrastructure.bootstrap.services.managed_lock import ManagedLock
+with ManagedLock.lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
     ...   # broker won't redeliver mid-process
 ```
 
 ### `openai` — AI usage tracker
 ```python
-from vibey_bootstrap.openai import record_usage, acquire, usage_snapshot, check_thresholds_and_alert
-record_usage("gpt-4o", prompt_tokens=1200, completion_tokens=300)
+from vibey.infrastructure.bootstrap.services.openai import Openai
+Openai.record_usage("gpt-4o", prompt_tokens=1200, completion_tokens=300)
 ```
 Sliding-window tokens + cost (built-in pricing for GPT-4o & Claude 3 families;
 override via `register_pricing`). Soft TPM cap via `acquire`. Env:
@@ -857,23 +876,23 @@ override via `register_pricing`). Soft TPM cap via `acquire`. Env:
 
 ### `tokens` — HMAC-SHA256 action tokens
 ```python
-from vibey_bootstrap.tokens import issue_action_token, verify_action_token, InvalidActionToken
-tok = issue_action_token(SECRET, action="dlq_resubmit", ttl_seconds=86400, payload={"id": "m1"})
-body = verify_action_token(SECRET, tok, expected_action="dlq_resubmit")   # raises InvalidActionToken
+from vibey.infrastructure.bootstrap.services.invalid_action_token import InvalidActionToken
+tok = InvalidActionToken.issue_action_token(SECRET, action="dlq_resubmit", ttl_seconds=86400, payload={"id": "m1"})
+body = InvalidActionToken.verify_action_token(SECRET, tok, expected_action="dlq_resubmit")   # raises InvalidActionToken
 ```
 Token = `base64url(json_payload).base64url(hmac_sha256)`; payload carries `exp` (unix
 seconds) + `act`. **This is the interop point for the TS port in Part 8.**
 
 ### `scheduler` — NCRONTAB parser (needs `apscheduler`)
 ```python
-from vibey_bootstrap.scheduler import parse_cron_trigger
-trigger = parse_cron_trigger("0 */5 * * * *")   # 5- or 6-field NCRONTAB → APScheduler CronTrigger
+from vibey.infrastructure.bootstrap.services.scheduler import Scheduler
+trigger = Scheduler.parse_cron_trigger("0 */5 * * * *")   # 5- or 6-field NCRONTAB → APScheduler CronTrigger
 ```
 
 ### `metrics` — aggregate snapshot
 ```python
-from vibey_bootstrap.metrics import build_metrics_snapshot
-snap = build_metrics_snapshot()
+from vibey.infrastructure.bootstrap.services.metrics import Metrics
+snap = Metrics.build_metrics_snapshot()
 # {"latency": {...}, "alert_counters": {...}, "ai_usage": {...},
 #  "bootstrap_initialized": bool, "last_sb_settle_age_seconds": float|None}
 ```
@@ -881,18 +900,19 @@ Soft-imports contributors — sections for absent modules are simply omitted.
 
 ### `pdf_safety` — strip active content (needs `pypdf`)
 ```python
-from vibey_bootstrap.pdf_safety import sanitize_pdf_for_passthrough
-reader = sanitize_pdf_for_passthrough(reader)   # removes OpenAction/AA/JavaScript/URI; best-effort
+from vibey.infrastructure.bootstrap.services.pdf_safety import PdfSafety
+reader = PdfSafety.sanitize_pdf_for_passthrough(reader)   # removes OpenAction/AA/JavaScript/URI; best-effort
 ```
 
 ---
 
 ## 6. Python: three end-to-end recipes
 
-These mirror the runnable skeletons in [`examples/`](../examples/) — the canonical,
-tested source. Each runs offline with `USE_MOCK_BOOTSTRAP=true ... --dry-run`. Start
-at [`examples/README.md`](README.md) for the full numbered reading order
-(`01_quickstart.py` … `38_logging_transports.py`).
+These mirror the runnable skeletons in
+[`examples/bootstrap/`](https://github.com/the-vibey-project/vibey/tree/develop/examples/bootstrap).
+Each runs offline with `USE_MOCK_BOOTSTRAP=true ... --dry-run`. Start at
+[`examples/bootstrap/README.md`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/README.md)
+for the numbered reading order.
 
 ### 6.1 Azure Function ([`examples/e2e_azure_function.py`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_azure_function.py))
 
@@ -900,12 +920,13 @@ Lazy idempotent startup, per-request correlation, a fully traced handler, audit 
 
 ```python
 import logging, uuid
-from vibey_bootstrap.alerts import install_global_exception_hooks, register_dispatcher
-from vibey_bootstrap.audit import build_audit_extra
-from vibey_bootstrap.bootstrap import ensure_bootstrap
-from vibey_bootstrap.counters import bump_counter
-from vibey_bootstrap.logging import configure_logging, correlation_scope
-from vibey_bootstrap.tracing import traced
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.audit import Audit
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.correlation_filter import CorrelationFilter
+from vibey.infrastructure.bootstrap.services.counters import Counters
+from vibey.infrastructure.bootstrap.services.decorators import Decorators
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
 
 logger = logging.getLogger(__name__)
 _started = False
@@ -914,22 +935,22 @@ def _startup() -> None:
     global _started
     if _started:
         return
-    configure_logging()
-    install_global_exception_hooks()
-    ensure_bootstrap()
-    register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
+    _StrictLogger.configure_logging()
+    Dispatcher.install_global_exception_hooks()
+    BootstrapBootstrap.ensure_bootstrap()
+    Dispatcher.register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
     _started = True
 
-@traced(operation="example.handle_request", alert_on_error="error")
+@Decorators.traced(operation="example.handle_request", alert_on_error="error")
 def handle_request(payload: dict) -> dict:
-    bump_counter("example.requests.processed")
+    Counters.bump_counter("example.requests.processed")
     return {"ok": True}
 
 def http_handler(request_id: str | None, body: dict) -> dict:
     _startup()
     cid = request_id or uuid.uuid4().hex[:12]
-    with correlation_scope(cid, request_id=cid):
-        logger.info("REPORT_AUDIT", extra=build_audit_extra("http_request", method="POST"))
+    with CorrelationFilter.correlation_scope(cid, request_id=cid):
+        logger.info("REPORT_AUDIT", extra=Audit.build_audit_extra("http_request", method="POST"))
         return handle_request(body)
 
 # In function_app.py:
@@ -945,41 +966,42 @@ Bootstrap + alerts + middleware + webhook + health + API-key admin + `/api/metri
 
 ```python
 from fastapi import Depends, FastAPI, Header
-from vibey_bootstrap.alerts import install_global_exception_hooks, register_dispatcher
-from vibey_bootstrap.auth import WebhookDedup, install_graph_webhook_route, verify_api_key_header
-from vibey_bootstrap.bootstrap import ensure_bootstrap
-from vibey_bootstrap.fastapi_middleware import install_middleware
-from vibey_bootstrap.health import check_app_config_health, check_app_insights_health
-from vibey_bootstrap.logging import configure_logging
-from vibey_bootstrap.metrics import build_metrics_snapshot
-from vibey_bootstrap.ratelimit import admin_bucket, fastapi_rate_limit, webhook_bucket
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.dispatcher import Dispatcher
+from vibey.infrastructure.bootstrap.services.fastapi_middleware import FastapiMiddleware
+from vibey.infrastructure.bootstrap.services.health import Health
+from vibey.infrastructure.bootstrap.services.metrics import Metrics
+from vibey.infrastructure.bootstrap.services.ratelimit import Ratelimit
+from vibey.infrastructure.bootstrap.services.security import Security
+from vibey.infrastructure.bootstrap.services.webhook_dedup import WebhookDedup
 
-configure_logging(); install_global_exception_hooks(); ensure_bootstrap()
-register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
+_StrictLogger.configure_logging(); Dispatcher.install_global_exception_hooks(); BootstrapBootstrap.ensure_bootstrap()
+Dispatcher.register_dispatcher(my_email_sender, recipients=["dev-alerts@example.com"])
 
 app = FastAPI()
-install_middleware(app, probe_paths=("/health/live", "/health/ready"))
+FastapiMiddleware.install_middleware(app, probe_paths=("/health/live", "/health/ready"))
 
-install_graph_webhook_route(app, "/api/webhooks/email",
+WebhookDedup.install_graph_webhook_route(app, "/api/webhooks/email",
     background_handler=on_message,
-    rate_limit_bucket=webhook_bucket(name="email_webhook"),
+    rate_limit_bucket=Ratelimit.webhook_bucket(name="email_webhook"),
     dedup=WebhookDedup(ttl_seconds=600))
 
 @app.get("/health/ready")
 def ready() -> dict:
     return {"status": "ok",
-            "app_config": check_app_config_health(),
-            "app_insights": check_app_insights_health()}
+            "app_config": Health.check_app_config_health(),
+            "app_insights": Health.check_app_insights_health()}
 
-admin_bkt = admin_bucket(name="admin_actions")
-@app.post("/api/admin/reload", dependencies=[Depends(fastapi_rate_limit(admin_bkt))])
+admin_bkt = Ratelimit.admin_bucket(name="admin_actions")
+@app.post("/api/admin/reload", dependencies=[Depends(Ratelimit.fastapi_rate_limit(admin_bkt))])
 async def admin_reload(x_api_key: str = Header(default=None)) -> dict:
-    await verify_api_key_header(x_api_key)
+    await Security.verify_api_key_header(x_api_key)
     return {"reloaded": True}
 
 @app.get("/api/metrics")
 def metrics() -> dict:
-    return build_metrics_snapshot()
+    return Metrics.build_metrics_snapshot()
 ```
 
 ### 6.3 AKS Service Bus worker ([`examples/e2e_aks_sb_worker.py`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/e2e_aks_sb_worker.py))
@@ -988,33 +1010,33 @@ Consumer loop, heartbeat + watchdog, lock-per-message, SIGTERM-clean shutdown:
 
 ```python
 import signal, threading
-from vibey_bootstrap.bootstrap import ensure_bootstrap
-from vibey_bootstrap.heartbeat import record_consumer_iteration, start_background_monitors
-from vibey_bootstrap.identity import build_credential
-from vibey_bootstrap.logging import configure_logging
-from vibey_bootstrap.sb_lock import lock_for_process
-from vibey_bootstrap.servicebus import handle_message
-from vibey_bootstrap.validation import queue_message_schema
+from vibey.infrastructure.bootstrap.services._strict_logger import _StrictLogger
+from vibey.infrastructure.bootstrap.services.bootstrap_bootstrap import BootstrapBootstrap
+from vibey.infrastructure.bootstrap.services.consumer_wrapper import ConsumerWrapper
+from vibey.infrastructure.bootstrap.services.heartbeat import Heartbeat
+from vibey.infrastructure.bootstrap.services.identity import Identity
+from vibey.infrastructure.bootstrap.services.managed_lock import ManagedLock
+from vibey.infrastructure.bootstrap.services.validation import Validation
 
 def main_loop(receiver, processor, stop_event):
-    schema = queue_message_schema(required_fields=("correlation_id",),
+    schema = Validation.queue_message_schema(required_fields=("correlation_id",),
                                   path_field="blob_path", path_required_prefix="reports/")
     while not stop_event.is_set():
-        record_consumer_iteration()
+        Heartbeat.record_consumer_iteration()
         msg = receiver.receive()
         if msg is None:
             if stop_event.wait(0.1): break
             continue
-        with lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
-            handle_message(receiver, msg, processor, schema=schema,
+        with ManagedLock.lock_for_process(receiver, msg, max_lock_renewal_seconds=3600):
+            ConsumerWrapper.handle_message(receiver, msg, processor, schema=schema,
                            correlation_field="correlation_id", source="consumer", counter_namespace="sb")
 
 def main_pod():
-    configure_logging(); ensure_bootstrap()
-    credential = build_credential()   # WorkloadIdentity in-cluster
+    _StrictLogger.configure_logging(); BootstrapBootstrap.ensure_bootstrap()
+    credential = Identity.build_credential()   # WorkloadIdentity in-cluster
     stop_event = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop_event.set())
-    monitors = start_background_monitors(stop_event)
+    monitors = Heartbeat.start_background_monitors(stop_event)
     try:
         main_loop(real_receiver, real_processor, stop_event)
     finally:
@@ -1027,7 +1049,7 @@ def main_pod():
 ## 7. TypeScript/Next.js — A: HTTP client integration
 
 This section documents the **exact HTTP contract** a Python backend exposes when it
-wires up `vibey_bootstrap.auth`, `health`, `metrics`, and `fastapi_middleware`, then
+wires up the webhook, API-key, health, metrics and FastAPI middleware helpers, then
 gives typed Next.js (App Router) client code to consume it.
 
 > Conventions assumed below: backend base URL in `process.env.BACKEND_URL`; the API
@@ -1270,7 +1292,7 @@ export const adminBucket   = () => new TokenBucket(30, 0.5);  // 30 burst, 0.5/s
 
 ### 8.6 HMAC-SHA256 action tokens — **interoperable with Python `tokens`**
 
-Same wire format as `vibey_bootstrap.tokens` / the Service-Bus resubmit token:
+Same wire format as `InvalidActionToken` / the Service-Bus resubmit token:
 `base64url(json).base64url(hmac_sha256)`, payload sorted-keys with `exp` (unix
 seconds) and `act`. A token minted here verifies in Python and vice-versa — so a
 Next.js admin UI can issue a `dlq_resubmit` token the Python consumer accepts.
@@ -1359,7 +1381,7 @@ export function compareSecrets(a?: string, b?: string): boolean {
 Subpackages with global state (counters, latency histograms, alert dispatcher,
 transports, webhook dedup, …) expose `reset_state()` / `_reset_*` helpers **gated by
 `AZURE_BOOTSTRAP_ALLOW_RESET=1`**. The test suite sets it once in
-[`test/conftest.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/conftest.py); **production code must never set it.** For
+[`tests/infrastructure/bootstrap/conftest.py`](https://github.com/the-vibey-project/vibey/blob/develop/tests/infrastructure/bootstrap/conftest.py); **production code must never set it.** For
 local/dev runs without Azure, set `USE_MOCK_BOOTSTRAP=true` to make `ensure_bootstrap()`
 a no-op and the health/identity probes return `{"status":"ok","mock":true}`.
 
@@ -1367,16 +1389,16 @@ a no-op and the health/identity probes return `{"status":"ok","mock":true}`.
 
 | Symptom | Cause / fix |
 |---|---|
-| Sumo transport silently does nothing | `SUMO_LOGIC_COLLECTOR_URL` unset, or `[sumologic]` extra (`requests`) not installed — `make_sumo_logic_handler()` returns `None` by design. |
+| Sumo transport silently does nothing | `SUMO_LOGIC_COLLECTOR_URL` unset, or `requests` not installed — `make_sumo_logic_handler()` returns `None` by design. |
 | App Insights never "upgrades" | The connection string wasn't present in env at phase 2 and isn't in App Config either; verify `APPLICATIONINSIGHTS_CONNECTION_STRING`. |
-| `ImportError` from `install_graph_webhook_route` / `fastapi_rate_limit` | Install the `fastapi` extra. |
+| `ImportError` from `install_graph_webhook_route` / `fastapi_rate_limit` | Install `vibey-engine[bootstrap-all]`. |
 | DEBUG logs missing despite `LOG_LEVEL=DEBUG` | Also set `DEBUG_LOGGING_ENABLED=true` (the second gate). |
 | `LoggingExtraConflictError` | An `extra={}` key collides with a reserved `LogRecord` attribute (e.g. `name`, `msg`, `args`) — rename it. |
 | `ConfigurationError` from webhook | `GRAPH_WEBHOOK_CLIENT_STATE` is unset; the endpoint refuses all entries (`401`). |
 
 ### 9.4 Further reading
 
-- [`README.md`](README.md) — overview + extras matrix
-- [`examples/README.md`](README.md) — numbered reading order (01 → 38 + e2e_*)
-- [`CHANGELOG.md`](https://github.com/the-vibey-project/vibey/blob/develop/CHANGELOG.md) — release-by-release surface
+- [`README.md`](README.md) — overview + extras
+- [`examples/bootstrap/README.md`](https://github.com/the-vibey-project/vibey/blob/develop/examples/bootstrap/README.md) — numbered reading order
+- [Changelog](https://github.com/the-vibey-project/vibey/blob/develop/docs/history/bootstrap-changelog.md) — release-by-release surface
 - [`MIGRATING-FROM-V1.md`](migrating/from-v1.md) — v1 → v2 adoption

@@ -2,7 +2,7 @@
 
 ## Install
 
-`codexloop` is not a PyPI project of its own. It ships inside the `vibey`
+`codexloop` is not a PyPI project of its own. It ships inside the `vibey-engine`
 distribution, which installs every `*loop` runner and every family tool in one
 step (vibey ADR-0037):
 
@@ -10,10 +10,10 @@ step (vibey ADR-0037):
 pipx install vibey-engine
 ```
 
-From a clone (contributors), in `src/vibey/domain/codexloop`:
+From a clone (contributors), at the repository root:
 
 ```bash
-pip install -e ../common && pip install -e ".[dev,docs]"
+uv run --extra dev vibey-gh setup
 ```
 
 ## Preflight

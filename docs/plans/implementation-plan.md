@@ -20,41 +20,11 @@ description: "The milestone-by-milestone plan vibey was built from (M0 to M10), 
 > subcommands (4.6), the review clear conditions (7.4) and the `vibey-gh` ruleset command.
 > This page lives under `docs/plans/`, which the published site leaves out on purpose.
 
-## The idea, in one conversation
+## The idea
 
-> The Professor had drawn eleven boxes on the whiteboard, joined by arrows, and was rubbing
-> out the date on the last one.
->
-> **Daniel:** Professor, why keep a plan once the thing is built? The code is the truth now.
->
-> **Professor Feynman:** Think of a builder's schedule pinned to the site hut. Foundations,
-> then walls, then roof. Each line says what test proved it was done: the slab was level, the
-> walls were plumb. When the house is finished you keep that sheet, because it tells the next
-> builder what was checked and what was only hoped.
->
-> **Daniel:** So each Status cell is the test that proved a box, not just a tick.
->
-> **Professor Feynman:** Yes, and a tick with no test behind it is the most dangerous mark on
-> the sheet. Look at M2: "zero lost jobs under random kills". Done, says the cell, and then,
-> honestly, "in-process abandonment, not OS-level `SIGKILL`". That second clause is worth more
-> than the tick.
->
-> **Daniel:** And the work after M10?
->
-> **Professor Feynman:** That has no box here. The picture stops working there: a building's
-> schedule ends at the roof, and vibey kept being built. Later work lives in the decision
-> records, and this page points you to them.
-
-## Daniel's teach-back
-
-> **Daniel:** This page is the original build plan, M0 to M10, kept as a record. Each task
-> says what test would prove it, and each Status cell says what the code actually shows,
-> including where a task was only partly done or done differently. The core promise, rotating
-> engines without losing work, was proved in M4. Anything built after the plan is not here;
-> the ADRs and the expansion runbooks track it.
->
-> **Professor Feynman:** Good. One fix: "proved in M4" means proved by the forced-rotation
-> test in task 4.11 with engine A dead, not by a demonstration on a real paid engine.
+This page is the original build plan, M0 to M10, kept as a record. Each task's Status cell names
+the test that proved it; "proved in M4" means proved by the forced-rotation test. Work done after
+M10 has no milestone here: see the changelog and the architecture decision records.
 
 ---
 
@@ -429,7 +399,7 @@ each line names the decision record that carries its rationale and status.
 | Loops and inputs | `vibey loops` and the loop capability bundle (`run --capabilities PATH`); run inputs (`vibey inputs add --paste/--file`) in the state folder or SeaweedFS | [0103](../architecture/decisions/0103-the-loop-capability-bundle.md), [0104](../architecture/decisions/0104-run-inputs-hash-addressed.md), [0105](../architecture/decisions/0105-run-input-store-backends.md) |
 | Research | Local-first web search through a SearXNG vibey installs (`vibey searxng`, `vibey search`, `vibey fetch`) | [0102](../architecture/decisions/0102-local-first-search-and-a-provisioned-searxng.md) |
 | Operations | `vibey supervisor`; the Sabbath; `vibey state`; `vibey -w` on GitHub runners; slicing large plans into CDD layers; `review.publish` and `[publish]` | [0072](../architecture/decisions/0072-the-sabbath-kept-where-the-machine-stands.md), [0086](../architecture/decisions/0086-state-sync.md), [0085](../architecture/decisions/0085-vibey-on-the-workflows.md), [0092](../architecture/decisions/0092-large-tasks-are-sliced-into-the-cdd-layers-before-they-run.md) |
-| Packaging | One `vibey-engine` package (the `krypton-app` package it once shipped beside is retired, ADR-0108); version 0.4.0, held below 1.0 | [0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md) |
+| Packaging | One `vibey-engine` package (the `krypton-app` package it once shipped beside is retired, ADR-0108); version 1.0.1 | [0069](../architecture/decisions/0069-two-packages-vibey-engine-and-krypton-app.md) |
 
 The workstream runbooks are in `docs/runbooks/expansion/` (`00-master-plan.md` first), and
 the self-contained prompts for picking the project up are in `docs/continuation/`.

@@ -20,39 +20,6 @@ anyone, no matter who, can search the ledger, the full ledger where a deployment
 shard a repository holds. The commands are in the [CLI reference](../reference/cli.md#vibey-ledger).
 What sealing a ledger costs and saves is measured in [ledger benchmarks](../reference/ledger-benchmarks.md).
 
-## The lesson
-
-Daniel had the export command typed and his finger over the Enter key when he stopped.
-
-**Daniel:** Professor, the ledger has every prompt I sent and every answer the model wrote. If I
-publish it, does all that go out?
-
-**Professor Feynman:** No. Think of a ship's log and the notice the captain pins on the harbour
-board. The log has everything: the weather, the crew's grumbles, the cook's accounts. The notice
-says where the ship went, what was decided and why. Nobody pins the log itself on the board.
-
-**Daniel:** So vibey writes a notice from the log.
-
-**Professor Feynman:** Yes, and it does it by a strict list. A kind of event goes on the notice
-only if the list names it, and then only the fields the list names. Anything the list does not
-mention stays in the log. That is called default-deny.
-
-**Daniel:** How would I know what it left out? A notice with gaps looks the same as a notice with
-nothing missing.
-
-**Professor Feynman:** Good, that is the gap in my picture. vibey counts. Every event it left out
-is counted by reason, every field it removed is counted, every path and email address it
-replaced is counted, and those counts travel with the shard. Nothing is dropped without a number
-saying so.
-
-**Daniel:** And if someone edits the notice after I pin it?
-
-**Professor Feynman:** Each published record carries a digest of exactly what was published, so
-any reader can check it. And the shard carries your ledger's chain head, worked out over every
-event, the withheld ones too. Anyone holding the full log can recompute it and confirm the notice
-came from that log. That is where the harbour picture stops: a pinned notice cannot prove which
-log it was copied from, and this one can.
-
 ## Do it
 
 Checked with vibey-engine 0.4.0 on macOS. The export needs the database; the site build does not.
@@ -99,18 +66,6 @@ Checked with vibey-engine 0.4.0 on macOS. The export needs the database; the sit
    followed by the two count lines above. `--json-only` is required until the human-first record
    pages are built; without it the command refuses and says so.
 
-## Daniel's teach-back
-
-**Daniel:** The export is a notice, not the log. An event kind is published only if the
-allowlist names it, and only the named fields; everything else is withheld, and so is anything an
-engine said, anything that came from outside, and where the project lives on my disk. Paths and
-email addresses inside what is kept are replaced with `[path]` and `[email]`. Every omission is
-counted, and the chain head lets someone with the full ledger prove the shard came from it.
-
-**Professor Feynman:** That is it. One thing to add: answers you typed in the design interview
-are published as you typed them, less paths and addresses. If an answer should stay private,
-do not export.
-
 ## The words on this page
 
 - **The ledger** is the append-only record of everything that happened to a project: every
@@ -127,7 +82,7 @@ do not export.
 
 An event is published only when its kind is on the allowlist, and then only the fields listed for
 that kind (`DEFAULT_ALLOWLIST` in
-[`domain/publication_policy.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/publication_policy.py)):
+[`domain/publication_policy.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/publication_policy.py)):
 
 | Kind | Fields kept |
 |---|---|
@@ -210,7 +165,7 @@ policy cannot yet be narrowed by configuration (see [Widening or narrowing](#wid
   counted as a replaced path, so you learn that something private sat at that depth and not what.
   A record with nothing redacted has no `_redactions` field, not an empty one.
 - **Credentials**, last: the same patterns that keep secrets out of the ledger
-  (`infrastructure/ledger/redact.py`) run again over what the policy kept.
+  (`infrastructure/engine/services/credential_redactor.py`) run again over what the policy kept.
 
 ## The billing projection
 
@@ -240,7 +195,7 @@ id, digest, actor, time, kind or payload text) and `vibey ledger show`.
 ## Widening or narrowing
 
 The policy is one value, `PublicationRules` in
-[`domain/publication_policy.py`](https://github.com/the-vibey-project/vibey/blob/main/src/vibey/domain/publication_policy.py):
+[`domain/publication_policy.py`](https://github.com/the-vibey-project/vibey/blob/develop/src/vibey/domain/engine/services/publication_policy.py):
 the allowlist, the chatter kinds, the withheld provenances, the tokens and whether `_redactions` is
 published (`publish_redactions`, on by default; withholding it is a decision a rule set states).
 Every shard names the exact rules that made it by their fingerprint (`policy.fingerprint`), so a
