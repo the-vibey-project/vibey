@@ -533,15 +533,22 @@ autoscaling contracts). Anything else is untested.
 
 ### Surface lanes
 
-`surfaceLanes.transport` is `direct` by default: the worker reaches each surface itself. Set it
-to `queue` and the chart renders one lane per enabled surface under `surfaceLanes.lanes`, each
+`surfaceLanes.transport` is `queue` by default (sub-doctrine 8.f): the chart renders one lane per enabled surface under `surfaceLanes.lanes`, each
 a one-replica Deployment named `<release>-surface-<name>` running `vibey surface serve <name>`.
 A lane listens on no port, so it has no Service. It waits for PostgreSQL and RabbitMQ before it
 starts. `surfaceLanes.resources` sets each lane pod's requests and limits.
 
+The lanes need the broker. Upgrading a release that runs with `surfaces.rabbitmq.enabled=false`
+and no `broker.existingSecret` now fails to render: enable one of them, or set
+`surfaceLanes.transport=direct`, which has the worker reach each surface itself and does not
+hold 8.f. `--reuse-values` keeps the old release's `direct`, so name the value:
+
 ```bash
 helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set surfaceLanes.transport=queue
 ```
+
+Outside Kubernetes, `vibey install --rabbitmq` installs a broker on Arch Linux and macOS, and
+`vibey surface serve --all` runs every lane.
 
 ### Values worth knowing
 

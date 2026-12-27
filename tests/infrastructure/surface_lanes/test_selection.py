@@ -81,7 +81,7 @@ def _with_a_tracker() -> DirectSurfaceFactory:
     return DirectSurfaceFactory(only_tracker)
 
 
-def test_direct_is_the_default_and_quiet() -> None:
+def test_direct_builds_no_lane_client_and_says_8f_is_not_held() -> None:
     lanes, logger = _Lanes(), RecordingLogger()
 
     selected = _selector(lanes=lanes, logger=logger, direct=_with_a_tracker()).select()
@@ -91,7 +91,7 @@ def test_direct_is_the_default_and_quiet() -> None:
     assert type(selected.docs).__name__ == "InMemoryDocs"
     assert selected.lane_client is None
     assert lanes.built == []
-    assert logger.lines == []
+    assert [line.event for line in logger.lines] == ["surface.transport.direct"]
 
 
 def test_direct_after_the_flip_warns_about_real_surfaces_only() -> None:

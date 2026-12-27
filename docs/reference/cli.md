@@ -2772,6 +2772,11 @@ thresholds are [`[queue.reap]`](configuration.md#queuereap).
 
 Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
 
+Lanes are the default way to reach a surface (`[surfaces] transport = "queue"`, sub-doctrine
+8.f): keep them running with `vibey surface serve --all`, on a broker `vibey install --rabbitmq`
+can set up. `VIBEY_SURFACES_TRANSPORT=direct` reaches surfaces in-process instead and says 8.f
+is not held.
+
 ### `vibey surface serve`
 
 Run one surface's lane, or with `--all` every lane in this process, until SIGTERM or SIGINT.

@@ -66,7 +66,8 @@ When in doubt, push logic inward. `lint-imports` names the broken contract when 
 - **Surface operations** (tracker, docs, secrets, files, email, SMS, messaging, configuration,
   cache, blob storage, security events) go through the surface's port
   (`*_port_interface.py`); each surface is driven by one lane on the bus (8.f, ADR-0133,
-  proposed; the `queue` transport is not yet the default).
+  proposed; `queue` is the default transport and needs `VIBEY_BUS_AMQP_URL`,
+  `VIBEY_SURFACES_TRANSPORT=direct` opts out).
 - **Every new loop, lane, queue, surface or test run records its measurements** through
   `MeasurementPortInterface` in the same change (8.g, ADR-0128). Unmeasured is incomplete.
 - **Every application port is entered in `tests/fakes/registry.py`**, with its in-memory fake;

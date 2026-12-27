@@ -15,14 +15,16 @@ description: Install vibey with one command on macOS or Linux, set up what it ne
 > ```
 >
 > It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
-> database, Ollama, the default model, and the connection to your editors, and ends by running
-> `vibey doctor`. Each step is announced first and can be skipped (`VIBEY_FULL_POSTGRES=0`,
-> `VIBEY_FULL_DATABASE=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
+> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
+> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
+> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
+> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
 > On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
 > an install.
 >
-> **Afterwards, two things are yours:** add the `export VIBEY_PG_URL=...` line it prints to your
-> shell profile, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
+> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
+> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
+> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
 > Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is missing.
 <!-- standard-block:install:end -->
 
@@ -62,7 +64,7 @@ it starts: PostgreSQL, the database, Ollama, the model, and the connection to yo
 **Professor Feynman:** It stops at that job, says which one, and prints the command that does
 that job alone. Run the whole thing again and the jobs already done are left as they are.
 
-**Daniel:** Then why does the page say two things are still mine?
+**Daniel:** Then why does the page say some things are still mine?
 
 **Professor Feynman:** Because they are about your house rules, not the furniture. Your shell
 profile is yours: vibey prints the line, and you decide to keep it. And `pg_hba.conf` is the
@@ -118,10 +120,10 @@ picture stops working: a removal firm might change your locks if you asked, and 
 
 **Daniel:** The one command always installs vibey's programs, and `uv` and Python if they are
 missing. With `--full` it also runs vibey's own setup commands in order: PostgreSQL, the
-database, Ollama, the model, and `vibey connect`. Each step can be switched off with its
+database, the broker, Ollama, the model, and `vibey connect`. Each step can be switched off with its
 `VIBEY_FULL_*=0` switch, a failure stops the run and names the command to repeat, and running it
-again is safe. Two things stay with me: keeping the `VIBEY_PG_URL` line, and the
-`scram-sha-256` lines in `pg_hba.conf`.
+again is safe. These stay with me: keeping the `VIBEY_PG_URL` and `VIBEY_BUS_AMQP_URL` lines,
+running `vibey surface serve --all`, and the `scram-sha-256` lines in `pg_hba.conf`.
 
 **Professor Feynman:** All correct. One addition: `vibey doctor` runs at the end every time, so
 the last screen is always the honest list of what is still missing.
@@ -138,6 +140,7 @@ the command that repeats it alone. Every step is safe to run twice.
 | PostgreSQL | `vibey install --postgres` | `VIBEY_FULL_POSTGRES=0` | Homebrew installs and starts `postgresql@17`. `pacman`, `apt-get` and `dnf` install the distribution's own PostgreSQL through `sudo`, so it asks for your password. |
 | Database | `vibey install --database` | `VIBEY_FULL_DATABASE=0` | Makes the database `vibey`, its owner role `vibey` and its application role `vibey_app`, keeps their random passwords in `~/.pgpass` (never printed), applies the migrations and prints the `export VIBEY_PG_URL=` line. A role `~/.pgpass` holds no password for, or a database another role owns, is refused rather than taken over. |
 | Migrations | `vibey migrate` | `VIBEY_FULL_MIGRATE=0` | Runs only when you skipped the database step and set `VIBEY_PG_MIGRATE_URL` for a database of your own. Otherwise the database step already migrated. |
+| RabbitMQ | `vibey install --rabbitmq` | `VIBEY_FULL_RABBITMQ=0` | The broker the surface lanes run on, on Arch Linux and macOS. Skipped when `VIBEY_BUS_AMQP_URL` is already set or `VIBEY_SURFACES_TRANSPORT=direct`. Elsewhere the script says what is still yours to do. Surfaces are reached through their lanes by default, so vibey needs the URL to start, and `vibey surface serve --all` kept running. |
 | Ollama | macOS: `brew install ollama` and `brew services start ollama`. Linux: Ollama's own installer, downloaded first and then run | `VIBEY_FULL_OLLAMA=0` | Skipped when `ollama` is already on your `PATH`. On a Mac without Homebrew it stops and points you at https://ollama.com/download. |
 | Model | `vibey install --model` | `VIBEY_FULL_MODEL=0` | Pulls the tag `vibey models --default-tag` prints: the heretic v2 build of GPT-OSS 20B, `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, 12.1 GB ([ADR-0099](../architecture/decisions/0099-heretic-v2-of-gpt-oss-20b-is-the-sovereign-default-model.md)). It pulls nothing when the model is there. |
 | Clients | `vibey connect --yes` | `VIBEY_FULL_CONNECT=0` | Writes vibey into every chat and editor client it knows. `VIBEY_FULL_CONNECT_CLIENTS="claude_code zed"` limits it to those. Claude Code and VS Code entries go into the folder you ran the installer from. |
@@ -158,7 +161,7 @@ ship in the same release as `--full`.
 | `VIBEY_REPOSITORY` | `https://github.com/the-vibey-project/vibey.git` | What `--from-source` clones. |
 | `VIBEY_UV_INSTALLER` | `https://astral.sh/uv/install.sh` | Where `uv` comes from when it is missing. |
 | `VIBEY_OLLAMA_INSTALLER` | `https://ollama.com/install.sh` | Ollama's installer on Linux. |
-| `VIBEY_FULL_POSTGRES`, `_DATABASE`, `_MIGRATE`, `_OLLAMA`, `_MODEL`, `_CONNECT` | `1` each | `0` skips that step. |
+| `VIBEY_FULL_POSTGRES`, `_DATABASE`, `_MIGRATE`, `_RABBITMQ`, `_OLLAMA`, `_MODEL`, `_CONNECT` | `1` each | `0` skips that step. |
 | `VIBEY_FULL_CONNECT_CLIENTS` | every client | Client ids for `vibey connect --client`, separated by spaces or commas. |
 | `VIBEY_TTY` | `/dev/tty` | Where a password prompt is read from, since a piped script's input is the script itself. |
 
@@ -228,7 +231,11 @@ The same command without `--full` installs only vibey. Then do the rest yourself
    your choosing. You should see `ledger guard in force`.
    <!-- remove-after-release:end -->
 
-4. **Bring it up.** Once the database is migrated and `VIBEY_PG_URL` is set,
+4. **Bring it up.** vibey reaches its surfaces through lanes, which need RabbitMQ:
+   `vibey install --rabbitmq` on Arch Linux and macOS, then export
+   `VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/` and keep `vibey surface serve --all`
+   running; or export `VIBEY_SURFACES_TRANSPORT=direct` to reach surfaces in-process. Once the
+   database is migrated and `VIBEY_PG_URL` is set,
    [`vibey up`](../reference/cli.md#vibey-up) checks the database and starts the hub and one
    worker for every project, skipping whatever already runs; `vibey doctor` then checks the whole
    install.
@@ -420,6 +427,7 @@ It is your machine: you can still remove anything with your own tools, such as
 | `install: the ollama step uses Homebrew on macOS, and brew is not here` | No Homebrew on this Mac. | Install the Ollama app from https://ollama.com/download, open it once, and run the installer again. |
 | `No module named 'fastapi'` from `vibey serve` or `vibey hub start` | The engine was installed without its `hub` extra (the current release's default). | `uv tool install --reinstall 'vibey-engine[hub]'` |
 | `DatabaseNotConfigured` | `VIBEY_PG_URL` is not set in this terminal. | Export the line from your profile, or open a new terminal. |
+| `SurfaceTransportNotConfigured` | Surfaces are reached through their lanes by default, and no AMQP URL is set. | `vibey install --rabbitmq`, then export `VIBEY_BUS_AMQP_URL`; or export `VIBEY_SURFACES_TRANSPORT=direct` to keep surfaces in-process. |
 | `vibey new` exits 75 | The Sabbath: sundown Friday to sundown Saturday, vibey starts no new work. | Wait, or add `--ignore-sabbath` to that one command ([The Sabbath](sabbath.md)). |
 | macOS says krypton "cannot be opened" | Gatekeeper's quarantine flag on an app that is not notarised. | `xattr -dr com.apple.quarantine /Applications/krypton.app` |
 

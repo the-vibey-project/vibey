@@ -247,7 +247,7 @@ flowchart TB
         LaneQueuedRecords["QueuedTracker · QueuedDocs · QueuedConfigStore<br/>the same ports, each method one lane call<br/>built, the composition root does not choose them"]
         LaneQueuedStores["QueuedSecrets · QueuedFiles · QueuedBlob · QueuedCache<br/>the same ports, each method one lane call · bytes travel as base64<br/>built, the composition root does not choose them"]
         LaneQueuedSends["QueuedEmail · QueuedSms · QueuedMessaging · QueuedSiem<br/>one-way sends: returns once the broker holds it, a later failure is a dead letter<br/>built, the composition root does not choose them"]
-        LaneSelector["SurfaceTransportSelector<br/>[surfaces] transport: direct or queue for every surface, the bus always direct<br/>queue without an AMQP URL fails, never falls back · built, build_app does not use it yet"]
+        LaneSelector["SurfaceTransportSelector<br/>[surfaces] transport: direct or queue for every surface, the bus always direct<br/>queue is the default · without an AMQP URL it fails, never falls back"]
         LaneRequeue["SurfaceRequeuer<br/>a person's grant of a parked operation: republished with grant, row answered once, ledgered<br/>built, no command calls it yet"]
         LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]

@@ -366,9 +366,10 @@ engines:
   invocation: subprocess
 
 surfaceLanes:
-  # direct: the worker reaches each surface itself. queue: one lane per surface, fed by
-  # RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047). Stays direct until the default flips.
-  transport: direct
+  # queue: one lane per surface, fed by RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047).
+  # It needs the broker (broker.enabled with surfaces.rabbitmq.enabled, or
+  # broker.existingSecret). direct: the worker reaches each surface itself, and 8.f is not held.
+  transport: queue
   # Requests and limits of each lane pod.
   resources:
     requests:

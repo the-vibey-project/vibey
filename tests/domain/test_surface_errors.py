@@ -50,8 +50,10 @@ def test_transport_not_configured_names_both_remedies() -> None:
     error = SurfaceTransportNotConfigured()
     assert isinstance(error, VibeyError)
     assert str(error) == (
-        '[surfaces] transport is "queue" but no AMQP URL is configured. Either\n'
+        '[surfaces] transport is "queue" (the default) but no AMQP URL is configured. Either\n'
         "  export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/\n"
+        "(`vibey install --rabbitmq` installs a broker; `vibey surface serve --all` runs the "
+        "lanes)\n"
         "or keep every surface in-process (sub-doctrine 8.f is then not held):\n"
         "  export VIBEY_SURFACES_TRANSPORT=direct"
     )

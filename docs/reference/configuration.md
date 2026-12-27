@@ -450,7 +450,7 @@ variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 | `VIBEY_SIEM_PASSWORD` | `[siem].password` | Wazuh indexer password |
 | `VIBEY_SIEM_INDEX` | `[siem].index` | Wazuh index name |
 | `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS` | `[surfaces].adapter_timeout_seconds` | Seconds each surface adapter waits on one network call |
-| `VIBEY_SURFACES_TRANSPORT` | `[surfaces].transport` | `direct` or `queue` |
+| `VIBEY_SURFACES_TRANSPORT` | `[surfaces].transport` | `queue` (the default) or `direct` |
 | `VIBEY_SURFACES_READ_TIMEOUT_SECONDS` | `[surfaces].read_timeout_seconds` | Read timeout of a queued surface call |
 | `VIBEY_SURFACES_WRITE_TIMEOUT_SECONDS` | `[surfaces].write_timeout_seconds` | Write timeout of a queued surface call |
 | `VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS` | `[surfaces].operation_timeout_seconds` | Bound on one lane operation |
@@ -2369,13 +2369,18 @@ Settings every sovereign surface adapter shares.
 | `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
 
 The keys below configure the queued surface lanes (`vibey surface serve`) and their
-callers. With `transport = "direct"`, the default, surfaces are reached directly and the
-lane keys have nothing to act on. The number of lanes per surface and the write prefetch are
+callers. `transport` is `queue` by default (sub-doctrine 8.f): each surface is reached through
+its lane, so vibey needs an AMQP URL (`VIBEY_BUS_AMQP_URL` or `[bus] amqp_url`) and running lanes
+(`vibey surface serve --all`, or the chart's). Without a URL, every command that opens the
+application fails at start with `SurfaceTransportNotConfigured`; a surface call with no lane
+running fails with `SurfaceLaneUnavailable`. `direct` is kept for unit tests and deployments
+without a bus, logs that 8.f is not held, and is set with `VIBEY_SURFACES_TRANSPORT=direct`;
+the lane keys then have nothing to act on. The number of lanes per surface and the write prefetch are
 deliberately not keys: both are 1.
 
 | Field | Type | Default | Allowed |
 |---|---|---|---|
-| `transport` | string | `"direct"` | `direct` or `queue` |
+| `transport` | string | `"queue"` | `queue` or `direct` |
 | `read_timeout_seconds` | integer | `5` | 1 to 300 |
 | `write_timeout_seconds` | integer | `30` | 1 to 3600 |
 | `operation_timeout_seconds` | integer | `60` | 1 to 3600; not below `adapter_timeout_seconds` |
