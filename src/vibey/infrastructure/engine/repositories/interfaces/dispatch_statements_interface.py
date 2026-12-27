@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -19,6 +20,19 @@ class DispatchStatementsInterface(Protocol):
     def release_enqueued(self, job_id: UUID) -> ReturningUpdate[Any]: ...
 
     def release_dependents(self, acked_job_id: UUID) -> ReturningUpdate[Any]: ...
+
+    def nack_redispatch(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object]
+    ) -> ReturningUpdate[Any]: ...
+
+    def defer_redispatch(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> ReturningUpdate[Any]: ...
 
     def claim_dispatched(
         self, dispatch: JobDispatch, *, owner: str, lease: timedelta

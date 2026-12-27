@@ -26,13 +26,18 @@ from vibey.application.engine.services.interfaces.job_handler_interface import (
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
 )
+from vibey.application.engine.services.queue_reaper import QueueReaper
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.held_work import HeldWork
+from vibey.domain.engine.models.holder_state import HolderState
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.reap_thresholds import ReapThresholds
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
+from vibey.domain.engine.services.queue_reap import QueueReap
 
 if TYPE_CHECKING:
     from tests.fakes.dispatch_records import FakeDispatchingJobRecords
@@ -425,8 +430,8 @@ class FakeJobRepository:
 
     async def reap(self) -> int:
         """Every lapsed lease: requeued while attempts remain, parked once they are spent (one
-        attempt refunded), as `PostgresQueueReapStore.reap_leases` does. The `delivery_exhausted`
-        gate it also raises belongs to the gate store, not to this fake.
+        attempt refunded) with a `delivery_exhausted` gate in the shared store, as
+        `PostgresQueueReapStore.reap_leases` does.
 
         In the store's order (`_EXPIRED`: `ORDER BY lease_expires_at, id`), and each at an
         instant of its own: the store reaps every lease in a transaction of its own, so each
@@ -454,6 +459,7 @@ class FakeJobRepository:
                     lease_expires_at=None,
                     attempts=max(job.attempts - 1, 0),
                 )
+                await self._raise_delivery_exhausted(job, now)
             else:
                 self._write(
                     job,
@@ -463,6 +469,25 @@ class FakeJobRepository:
                     run_after=max(job.run_after, now),
                 )
         return len(lapsed)
+
+    async def _raise_delivery_exhausted(self, job: JobRecord, now: datetime) -> None:
+        """The gate of a job parked by `reap`, judged and worded as the store does."""
+        assert job.lease_expires_at is not None
+        verdict = QueueReap.queue_reap_policy().judge_held(
+            HeldWork(
+                subject=str(job.id),
+                queue=f"job:{job.project_id}",
+                deadline_at=job.lease_expires_at,
+                attempts=job.attempts,
+                attempt_limit=job.max_attempts,
+                holder=HolderState.UNKNOWN,
+            ),
+            now=now,
+            thresholds=ReapThresholds(),
+        )
+        assert verdict is not None
+        request = QueueReaper.delivery_exhausted_gate().request(kind=job.kind, verdict=verdict)
+        await FakeHumanGateRepository(store=self.store).raise_gate(job.project_id, job.id, request)
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         self.calls.append("assign_engine")

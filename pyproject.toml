@@ -587,6 +587,9 @@ ignore_missing_imports = true
 source = ["vibey"]
 branch = true
 parallel = true
+# SQLAlchemy's asyncio layer runs its driver calls in greenlets; without this the tracer loses
+# lines that run after such a switch and reports executed code as missed.
+concurrency = ["greenlet", "thread"]
 # vibey-gh's `templates/` hold programs it RENDERS onto adopters' hosts (the runner's egress gate
 # and its interfaces); they run as standalone scripts in subprocesses and containers, and were
 # never part of what vibey_gh measured. Their behaviour is asserted by tests/infrastructure/gh.
