@@ -47,7 +47,7 @@ def test_defaults_without_a_config() -> None:
     assert settings.pass_ttl == timedelta(days=1)
     assert settings.fail_ttl == timedelta(minutes=15)
     assert settings.retention == timedelta(days=14)
-    assert settings.route_engines is _RouteMode.OFF
+    assert settings.route_engines is _RouteMode.QUEUE
     for name in (
         "run_bound_seconds",
         "queue_wait_seconds",

@@ -1100,7 +1100,7 @@ def test_test_harness_defaults() -> None:
     assert harness.command == ("uv", "run", "--no-sync", "pytest")
     assert harness.coverage_command == ("uv", "run", "--no-sync", "coverage")
     assert harness.pass_ttl_seconds == 86400 and harness.output_tail_bytes == 65536
-    assert harness.route_engines == "off" and harness.engine_wait_seconds == 110
+    assert harness.route_engines == "queue" and harness.engine_wait_seconds == 110
 
 
 _EVERY_HARNESS_KEY: dict[str, object] = {

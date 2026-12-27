@@ -2195,6 +2195,9 @@ jobs:
       - name: Run the suite on Python ${{ matrix.python }}
         env:
           VIBEY_SHARD: ${{ matrix.shard }}
+          # A direct, serialised run with this job's whole environment and log, not a queued
+          # harness request (#748).
+          VIBEY_HARNESS_ROUTE: locked
         run: uv run --python ${{ matrix.python }} pytest -q -p no:cacheprovider
 
   # Ubuntu 26.04 LTS by name (#1116). `ubuntu-latest` moves underneath every other job, so
@@ -2261,6 +2264,9 @@ jobs:
       - name: Run the suite on ${{ matrix.distro }}
         env:
           VIBEY_SHARD: ${{ matrix.shard }}
+          # A direct, serialised run with this job's whole environment and log, not a queued
+          # harness request (#748).
+          VIBEY_HARNESS_ROUTE: locked
         run: uv run --python 3.12 pytest -q -p no:cacheprovider
 
       # The sovereign runner image builds on this release and its .NET runner host starts:

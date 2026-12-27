@@ -60,6 +60,7 @@ spec:
         app.kubernetes.io/managed-by: Helm
         helm.sh/chart: vibey-0.4.0
         app.kubernetes.io/component: worker
+        vibey.dev/worktrees: vibey
     spec:
       serviceAccountName: vibey-vibey
       # Long enough for an engine session to finish its current turn.
@@ -332,5 +333,12 @@ spec:
         - name: worktrees
           persistentVolumeClaim:
             claimName: vibey-vibey-worktrees
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                vibey.dev/worktrees: vibey
+            topologyKey: kubernetes.io/hostname
 
 

@@ -118,6 +118,9 @@ def test_build_runs_the_suite_once_with_contexts_and_writes_the_map(
         "--cov", "--cov-branch", "--cov-context=test", "--cov-report=", "-x",
     ]  # fmt: skip
     assert env["COVERAGE_FILE"].endswith(".vibey/test-impact-build/coverage")
+    # A measurement needs its own run and data file: a queued run answers from the record and
+    # hands its child neither `COVERAGE_FILE` nor `COVERAGE_CORE` (#748).
+    assert env["VIBEY_HARNESS_ROUTE"] == "locked"
     # coverage's sys.monitoring core records a shared line under the first test only
     assert env["COVERAGE_CORE"] == "ctrace"
     loaded = ImpactMapStore().load(project / ".vibey" / "test-impact.json")
@@ -329,6 +332,7 @@ def test_cover_changed_reports_each_uncovered_line_and_branch(
     assert argv[-1] == "tests/test_a.py" and "--cov-report=" in argv
     assert "--cov-context=test" not in argv and "--collect-only" not in argv
     assert env["COVERAGE_FILE"].endswith(".vibey/cover-changed/coverage")
+    assert env["VIBEY_HARNESS_ROUTE"] == "locked"
     assert not (project / ".vibey" / "cover-changed").exists()
 
 

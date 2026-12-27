@@ -92,6 +92,18 @@ spec:
               value: "vibey"
             - name: VIBEY_LOOP_SERVICES_ROOT
               value: /work
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: "queue"
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: "110"
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: "cluster"
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
           volumeMounts:
             - name: worktrees
               mountPath: /work
@@ -219,6 +231,18 @@ spec:
               value: "vibey"
             - name: VIBEY_LOOP_SERVICES_ROOT
               value: /work
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: "queue"
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: "110"
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: "cluster"
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
           volumeMounts:
             - name: worktrees
               mountPath: /work

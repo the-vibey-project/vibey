@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from types import SimpleNamespace
@@ -414,3 +415,10 @@ def test_classes_satisfy_their_interfaces(tmp_path: Path) -> None:
         plugin_module.PytestHarnessRoutePlugin,
         pytest_harness_route_plugin_interface.PytestHarnessRoutePluginInterface,
     )
+
+
+def test_the_repository_ini_routes_to_the_queue() -> None:
+    pyproject = Path(__file__).resolve().parents[4] / "pyproject.toml"
+    options = tomllib.loads(pyproject.read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]
+
+    assert options["vibey_harness_route"] == "queue"
