@@ -1,11 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Service-mode engine adapter (ADR-0046 §3): the run is submitted to a loop, and its evidence
-is read from the shared worktrees volume, where a subprocess adapter would have written it."""
+is read from the shared worktrees volume, where a subprocess adapter would have written it.
+
+A run that needs more than a worktree names a profile the loop service declares (ADR-0139)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 from collections.abc import AsyncIterator, Mapping
 from datetime import timedelta
 from pathlib import Path
@@ -29,6 +32,7 @@ from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.run_accepted import RunAccepted
 from vibey.domain.engine.models.run_control import RunControl
 from vibey.domain.engine.models.run_control_command import RunControlCommand
+from vibey.domain.engine.models.run_profile_ref import RunProfileRef
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_status import RunStatus
@@ -36,16 +40,25 @@ from vibey.domain.engine.models.run_supersede import RunSupersede
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.domain.engine.services.interfaces.loop_config_interface import LoopConfigInterface
 from vibey.infrastructure.engine.models.process_error import ProcessError
+from vibey.infrastructure.engine.services.contained_files import ContainedFiles
 from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
     LoopClientInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.service_engine_adapter_interface import (
     ServiceEngineAdapterInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.session_log_interface import (
+    SessionLogInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.worktree_files_interface import (
+    WorktreeFilesInterface,
+)
 from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 from vibey.infrastructure.engine.services.plain_files import PlainFiles
+from vibey.infrastructure.engine.services.refusing_reads import RefusingReads
 from vibey.infrastructure.engine.services.run_argv_template import RunArgvTemplate
 from vibey.infrastructure.engine.services.run_dir_tailer import RunDirTailer
+from vibey.infrastructure.engine.services.session_log import SessionLog
 from vibey.infrastructure.engine.services.stop_summary_reader import StopSummaryReader
 
 
@@ -70,6 +83,10 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         probe_cwd: Path,
         events_wait_seconds: float = 10.0,
         stop_summary_wait_seconds: float = 30.0,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
+        profile: RunProfileRef | None = None,
+        vibey: str = "vibey",
+        session_log: SessionLogInterface | None = None,
     ) -> None:
         self.descriptor = descriptor
         self._engine_id = engine_id
@@ -83,23 +100,27 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         self._events_wait_seconds = events_wait_seconds
         self._probe_cwd = probe_cwd
         self._stop_summary_wait_seconds = stop_summary_wait_seconds
+        self._isolation = isolation
+        self._profile = profile
+        self._vibey = vibey
+        self._session_log = session_log or SessionLog.from_environment(os.environ)
         # What reads a run directory or a vendor error needs no process: the subprocess
         # adapter's own methods serve, so the two modes cannot disagree.
         self._local = LoopProcessAdapter(descriptor=descriptor)
         self._runs: dict[UUID, asyncio.Task[RunResult]] = {}
 
     async def start(self, spec: RunSpec) -> RunHandle:
-        if spec.isolation is not IsolationLevel.WORKTREE:
+        if spec.isolation is not self._isolation:
             raise ValueError(
-                f"the run asks for {spec.isolation.value!r} isolation but a loop service gives "
-                "'worktree': refusing to run it"
+                f"the run asks for {spec.isolation.value!r} isolation but this adapter's loop "
+                f"profile gives {self._isolation.value!r}: refusing to run it"
             )
         if spec.session_id is None:
-            # Web access is a session environment, which a run request cannot carry, so the
-            # plan says nothing about the web rather than describing access it has not got.
-            PlainFiles().write_text(
+            self._files(spec.worktree_path).write_text(
                 spec.worktree_path / ".vibey" / "plans" / f"{spec.run_id}.md",
-                LoopProcessAdapter._render_plan(self.descriptor, spec.prompt),
+                LoopProcessAdapter._render_plan(
+                    self.descriptor, spec.prompt, web=spec.web, vibey=self._vibey
+                ),
             )
         run_dir = f"{self.descriptor.state_dir}/runs/{spec.run_id}"
         now = self._clock.now()
@@ -124,8 +145,22 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
             capture_output=False,
             requested_at=now,
             caller=self._caller,
+            profile=None if self._profile is None else self._profile.name,
+            profile_digest=None if self._profile is None else self._profile.digest,
+            web_token_file=(
+                None
+                if spec.web is None or spec.web.token_file is None
+                else str(spec.web.token_file)
+            ),
+            web_reason=None if spec.web is None or spec.web.state == "hub" else spec.web.reason,
         )
         pid = await self._submit(request)
+        self._session_log.started(
+            engine=self.descriptor.engine_id.value,
+            run_id=str(spec.run_id),
+            events_path=spec.worktree_path / run_dir / "events.jsonl",
+            work_item=spec.worktree_path.name,
+        )
         return RunHandle(
             run_id=spec.run_id,
             engine_id=self.descriptor.engine_id,
@@ -172,7 +207,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
     async def tail(self, handle: RunHandle) -> AsyncIterator[EngineEvent]:
         tailer = RunDirTailer(
             self.descriptor,
-            files=PlainFiles(),
+            files=self._files_of(handle.run_dir),
             events_wait_seconds=self._events_wait_seconds,
         )
         async for event in tailer.tail(
@@ -237,6 +272,8 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
             capture_output=True,
             requested_at=now,
             caller=self._caller,
+            profile=None if self._profile is None else self._profile.name,
+            profile_digest=None if self._profile is None else self._profile.digest,
         )
         return await self._client.submit_and_wait(
             request,
@@ -250,7 +287,7 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
 
     async def stop(self, handle: RunHandle) -> StopSummary:
         await self._control(handle, RunControlCommand.STOP, None)
-        files = PlainFiles()
+        files = self._files_of(handle.run_dir)
         summary, complete = await StopSummaryReader(
             self.descriptor.done_marker,
             files=files,
@@ -278,7 +315,46 @@ class ServiceEngineAdapter(ServiceEngineAdapterInterface):
         )
 
     async def snapshot(self, handle: RunHandle) -> SnapshotRef | None:
-        return await self._local.snapshot(handle)
+        path = handle.run_dir / "snapshots" / "latest.json"
+        text = self._files_of(handle.run_dir).read_text(path)
+        if text is None:
+            return None
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return SnapshotRef(
+            path=path,
+            schema_version=data.get("schema_version", 1),
+            session_id=data.get("session_id"),
+        )
+
+    def diagnostic_tail(self, handle: RunHandle) -> str:
+        """What the run's output files hold, for failure attribution, as the subprocess
+        adapter keeps it."""
+        worktree = self._worktree_of(handle.run_dir)
+        files = self._files(worktree)
+        parts: list[str] = []
+        for label in ("stderr", "stdout"):
+            text = files.read_text(
+                worktree / ".vibey" / "diagnostics" / f"{handle.run_id}.{label}",
+                errors="replace",
+            )
+            if text and text.strip():
+                parts.append(f"[{label}] {text.strip()}")
+        return "\n".join(parts)[-8_000:]
+
+    def _files(self, worktree: Path) -> WorktreeFilesInterface:
+        """An isolated session can plant links in its worktree; no link is followed there."""
+        if self._isolation is IsolationLevel.WORKTREE:
+            return PlainFiles()
+        return RefusingReads(ContainedFiles(worktree))
+
+    def _worktree_of(self, run_dir: Path) -> Path:
+        return Path(run_dir).parents[len(Path(self.descriptor.state_dir).parts) + 1]
+
+    def _files_of(self, run_dir: Path) -> WorktreeFilesInterface:
+        return self._files(self._worktree_of(run_dir))
 
     def classify(self, raw: Mapping[str, object]) -> EngineCapacity.CapacityState:
         return self._local.classify(raw)

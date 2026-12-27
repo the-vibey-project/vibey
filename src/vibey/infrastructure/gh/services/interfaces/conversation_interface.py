@@ -40,6 +40,11 @@ class ConversationInterface(Protocol):
         ...
 
     @staticmethod
+    def legacy_trigger_notice(policy: ConversationConfig) -> str:
+        """`check`'s advisory for a trigger still set to a legacy handle, else ""."""
+        ...
+
+    @staticmethod
     def request_of(body: str, trigger: str) -> str:
         """The text after the mention, bounded and flattened, for logging and summaries."""
         ...

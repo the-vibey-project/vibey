@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Final
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.services.config import Config
 from vibey.domain.engine.services.gate_timeout_policy import GateTimeoutPolicy
+from vibey.domain.engine.services.loop_profile_declaration import LoopProfileDeclaration
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.interfaces.config_loader_interface import (
     ConfigLoaderInterface,
@@ -41,6 +42,9 @@ it to `record_gap` for that worker."""
         "telemetry",
         "gates",
         "engine_environment",
+        # `[loop_profile]`: the loop service profile that gives this project's isolation and
+        # engine_environment in service mode (ADR-0139).
+        "loop_profile",
         "design",
         # How a large BUILD plan is grouped into the CDD layers (ADR-0092); read from the stored
         # project config when the plan is made.
@@ -321,6 +325,7 @@ it to `record_gap` for that worker."""
             # name, libpq's PG*, a DSN) is refused here, before anything is stored.
             SubprocessGateRunner.from_config(runtime)
             EngineEnvironmentPolicy.from_config(runtime)
+            LoopProfileDeclaration().name_from(runtime)
             GateTimeoutPolicy.from_config(runtime)
         return runtime
 

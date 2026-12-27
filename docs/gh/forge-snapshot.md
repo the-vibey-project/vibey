@@ -383,25 +383,44 @@ The target is an empty Forgejo repository, reached through `[platform]` (its hos
 environment variable holding its token). Mirror the git history first (`git clone --mirror`,
 then push); this restores only what git does not carry.
 
-It writes labels, issues, the comments on them and each issue's open or closed state. It then
-captures the target into `--out`, compares titles, bodies, states, label names, colours and
-descriptions, and the issue each comment hangs on, and writes `round-trip.json`: the instance,
-both repositories, the date, both manifest digests, the id mapping, the exclusions and every
-difference.
+It writes what Forgejo's API lets a restore write, then captures the target into `--out`,
+compares what came back, and writes `round-trip.json`: the instance, both repositories, the
+date, both manifest digests, the id mapping, the exclusions and every difference.
 
-- Each restored issue and comment starts with a notice saying it was machine-restored, from
-  where and by whom, then a hidden marker naming the source object. The author is written
-  without an `@`, but mentions inside the original body are kept verbatim and the target will
-  notify them.
+| Class | What is written | When an object is left out |
+|---|---|---|
+| `label` | name, colour, description | never |
+| `milestone` | title, description, open or closed, due date | never |
+| `tag` | the name, at the commit it named | the commit is not on the target, or the tag already points elsewhere (it is never moved) |
+| `release` | tag, name, notes, draft and prerelease flags | its tag is not on the target: a release never invents one |
+| `issue` | title, body, labels, open or closed | never |
+| `change-request` | title, body, base, head, labels, open or closed | merged, from a fork, a branch missing on the target, or refused by the target (409 or 422) |
+| `comment` | body, on the restored issue or change request | what it hangs on is not restored |
+| `review` | body, as a **comment** review naming the source verdict | pending, or its change request is not restored |
+
+A restored review approves nothing: writing `APPROVED` under the token's account would
+manufacture an approval.
+
+Never written, each listed with its reason whenever the snapshot holds it: review comments
+(a diff position cannot be carried), commit comments and check runs (no write verb), commit
+statuses (writing one would assert a check that never ran), timeline events, traffic,
+workflow runs, repository metadata, rulesets and branch protection (declared in the
+repository and reconciled, never replayed). Also lost: ids, numbers, authors, timestamps,
+assignees, an issue's milestone, reactions, edit history, release assets and tag messages.
+
+- Each restored issue, change request, comment, review, release and milestone starts with a
+  notice saying it was machine-restored, from where and by whom, then a hidden marker naming
+  the source object. The author is written without an `@`, but mentions inside the original
+  body are kept verbatim and the target will notify them.
 - The marker makes a rerun safe: what an earlier run restored is reused. A target holding any
-  other issue or comment is refused before anything is written.
-- Not restored, and listed by every run: change requests, reviews, review comments, comments
-  on change requests, milestones, releases, tags and every other class; ids, numbers, authors,
-  timestamps, assignees, reactions and edit history.
+  other milestone, issue, change request, comment or release is refused before anything is
+  written.
 - `--per-page` must not exceed the server's `MAX_RESPONSE_ITEMS` (Forgejo's default is 50).
 
-It has been tested against an in-memory Forgejo only. The round trip on a real server is
-still owed ([vibey#1575](https://github.com/the-vibey-project/vibey/issues/1575)).
+Labels, issues and comments have been run against a real Forgejo 17.0.5
+([evidence](../evidence/forgejo-round-trip-2026-12-27/run.txt)). Milestones, tags, releases,
+change requests and reviews have been tested against an in-memory Forgejo only
+([vibey#136](https://github.com/the-vibey-project/vibey/issues/136)).
 
 ## Verifying a snapshot
 

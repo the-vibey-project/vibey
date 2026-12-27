@@ -28,6 +28,7 @@ from vibey.infrastructure.gh.models.pull_request_observation import PullRequestO
 from vibey.infrastructure.gh.services.delivery_sources import DeliverySources
 from vibey.infrastructure.gh.services.forgejo_branch_rules import ForgejoBranchRules
 from vibey.infrastructure.gh.services.forgejo_facts import ForgejoFacts
+from vibey.infrastructure.gh.services.forgejo_restore import ForgejoRestore
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
     ForgeAdapterInterface,
@@ -41,6 +42,9 @@ from vibey.infrastructure.gh.services.interfaces.forgejo_branch_rules_interface 
 )
 from vibey.infrastructure.gh.services.interfaces.forgejo_forge_interface import (
     ForgejoForgeInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.forgejo_restore_interface import (
+    ForgejoRestoreInterface,
 )
 from vibey.infrastructure.gh.services.not_supported import NotSupported
 
@@ -61,6 +65,9 @@ class ForgejoForge(ForgejoForgeInterface, ForgeAdapterInterface):
 
     def for_repository(self, repository: str) -> ForgejoForge:
         return replace(self, repository=repository)
+
+    def restore_target(self, *, per_page: int) -> ForgejoRestoreInterface:
+        return ForgejoRestore(self.root, self.repository, self.transport, per_page=per_page)
 
     def list_artifacts(
         self,

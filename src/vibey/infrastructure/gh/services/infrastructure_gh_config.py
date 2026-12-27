@@ -968,8 +968,17 @@ class InfrastructureGhConfig(InfrastructureGhConfigInterface):
             conversation=ConversationConfig(
                 enabled=talking.get("enabled", True),
                 trigger=talking.get("trigger", ConversationConfig().trigger),
+                # A repository that names a legacy handle as its trigger must still load:
+                # only the *default* legacy list gives way to it, a declared one may not repeat it.
                 legacy_triggers=tuple(
-                    talking.get("legacy_triggers", ConversationConfig().legacy_triggers)
+                    talking.get(
+                        "legacy_triggers",
+                        (
+                            handle
+                            for handle in ConversationConfig().legacy_triggers
+                            if handle != talking.get("trigger")
+                        ),
+                    )
                 ),
                 machine_label=talking.get("machine_label", ConversationConfig().machine_label),
                 model=talking.get("model", "claude-sonnet-5"),

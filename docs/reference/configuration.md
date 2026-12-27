@@ -812,13 +812,47 @@ is refused. `sovereignloop` is not accepted this way.
 which reaches the same engine pool through the two [loop services](cli.md#vibey-loop-service)
 over the message bus (`VIBEY_BUS_AMQP_URL`). Rotation, [failover](#failover), [hybrid
 dispatch](#engine-dispatch), login rechecks and the `EngineSelected` record work the same in
-both. Service mode is not yet the default, because a run request carries no environment:
+both.
 
-- a project that declares `isolation.level` other than `worktree`, or `engine_environment`, is
-  refused when the worker is composed;
-- a BUILD session gets no web access (`VIBEY_WEB_STATE=none:not-given`);
-- `[test_harness] route_engines` is read by the **loop service**, from its own `vibey.toml` and
-  environment. Set it there; the worker's value does not reach a run sent over the bus.
+A run request sets no environment ([ADR-0139](../architecture/decisions/0139-a-run-request-names-a-profile-the-loop-service-declares.md)).
+A project that declares `isolation.level` other than `worktree`, or `engine_environment`, must
+also name a [loop service profile](#loop-profiles) that declares the same, or the worker refuses
+to start. A BUILD session holding a web grant passes the path of its token file, and the loop
+service supplies the hub's address. `[test_harness] route_engines` is read by the **loop service**,
+from its own `vibey.toml` and environment. Set it there.
+
+Service mode is not the default: nothing on an ordinary install starts the loop services.
+
+#### Loop service profiles { #loop-profiles }
+
+The loop service declares each profile in its own `vibey.toml`, with tables shaped like
+[`[isolation]`](#isolation) and [`[engine_environment]`](#engine_environment):
+
+```toml
+[loop_services.profiles.boxed.isolation]
+level = "container"
+image = "registry.example/engine:1"
+gate_image = "registry.example/egress-gate:1"
+
+[loop_services.profiles.boxed.engine_environment]
+allow = ["MY_PROJECT_KEY"]
+```
+
+The project names it, and declares the same two tables as it would without a loop service:
+
+```toml
+[loop_profile]
+name = "boxed"
+```
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `[loop_profile] name` | string | unset | Copied by `vibey new`. Used only in service mode. |
+| `[loop_services.profiles.<name>] isolation` | table | `worktree` | As `[isolation]`. |
+| `[loop_services.profiles.<name>] engine_environment` | table | the defaults | As `[engine_environment]`. |
+
+The loop service refuses a run that names a profile it does not declare, or whose two tables differ
+from the project's. A `VibeyProject` resource cannot name a profile yet.
 
 ### `[engines.slots]` { #enginesslots }
 

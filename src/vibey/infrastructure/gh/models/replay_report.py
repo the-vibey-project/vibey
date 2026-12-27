@@ -16,3 +16,6 @@ class ReplayReport:
     objects: tuple[ReplayedObject, ...] = ()
     exclusions: tuple[ReplayExclusion, ...] = ()
     problem: str = ""
+    #: `(class, source id)` of each planned object the target could not take, named in
+    #: `exclusions`.
+    skipped: tuple[tuple[str, str], ...] = ()

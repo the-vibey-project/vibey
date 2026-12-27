@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_profile import RunProfile
 from vibey.domain.engine.models.seat_config import SeatConfig
 from vibey.domain.engine.services.engine import Engine
 from vibey.domain.engine.services.interfaces.loop_services_config_parser_interface import (
@@ -68,14 +69,38 @@ class LoopServicesConfigParser(LoopServicesConfigParserInterface):
         if not isinstance(raw, Mapping):
             raise ConfigError("loop_services", "must be a table")
         self._refuse_replicas(raw, "loop_services")
-        if set(raw) - {"root", "state_dir", *Loop}:
+        if set(raw) - {"root", "state_dir", "profiles", *Loop}:
             raise ConfigError("loop_services", self.TWO_LOOPS)
         return LoopServicesConfig(
             root=self._path(raw, "root", "/", allow_empty=False),
             state_dir=self._path(raw, "state_dir", "", allow_empty=True),
             sovereignloop=self._loop(raw.get("sovereignloop", {}), Loop.SOVEREIGNLOOP),
             paidloop=self._loop(raw.get("paidloop", {}), Loop.PAIDLOOP),
+            profiles=self._profiles(raw.get("profiles", {})),
         )
+
+    def _profiles(self, raw: object) -> dict[str, RunProfile]:
+        """`[loop_services.profiles.<name>]` (ADR-0139). What each table holds is validated by
+        the readers of a project's own records, when the service is composed."""
+        where = "loop_services.profiles"
+        if not isinstance(raw, Mapping):
+            raise ConfigError(where, "must be a table of profile tables")
+        profiles: dict[str, RunProfile] = {}
+        for name, table in raw.items():
+            path = f"{where}.{name}"
+            if not isinstance(table, Mapping):
+                raise ConfigError(path, "must be a table")
+            for key, value in table.items():
+                if key not in ("isolation", "engine_environment"):
+                    raise ConfigError(f"{path}.{key}", f"unknown key {key!r}")
+                if not isinstance(value, Mapping):
+                    raise ConfigError(f"{path}.{key}", "must be a table")
+            profiles[name] = RunProfile(
+                name=name,
+                isolation=dict(table.get("isolation", {})),
+                engine_environment=dict(table.get("engine_environment", {})),
+            )
+        return profiles
 
     def _refuse_replicas(self, table: Mapping[str, Any], path: str) -> None:
         if "replicas" in table:

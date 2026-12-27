@@ -519,6 +519,14 @@ threshold (12.l), and falls back to sovereign-only whenever that measurement is 
 stale or in doubt. The operator's declaration switches overflow off at once (12.c), and it
 binds paid engines a project already declares (8.b) — it never declares one.
 
+**8.l — names cross the bus, authority does not** *(ratified by the merge that carried
+this entry; ADR-0139)*: a message that asks a service to run something may name what the
+service has declared for itself, and may never set it. No message gives a session an
+environment variable, an image, an egress rule or an address: the service reads each from
+its own configuration. Where the sender expects a declared protection, it says what it
+expects, and the service refuses the work unless its own declaration matches. Work is
+never run with less protection than its sender declared (12.h).
+
 ## 9 — The vibe
 
 Never a drag. Full steam ahead: baffling momentum with green code.

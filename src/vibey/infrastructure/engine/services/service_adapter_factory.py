@@ -7,7 +7,9 @@ from pathlib import Path
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.isolation_level import IsolationLevel
 from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_profile_ref import RunProfileRef
 from vibey.domain.engine.services.engine_descriptor import EngineDescriptor
 from vibey.domain.engine.services.interfaces.loop_membership_interface import (
     LoopMembershipInterface,
@@ -41,6 +43,9 @@ class ServiceAdapterFactory(ServiceAdapterFactoryInterface):
         descriptors: Mapping[EngineId, EngineDescriptor],
         caller: str,
         probe_cwd: Path,
+        isolation: IsolationLevel = IsolationLevel.WORKTREE,
+        profile: RunProfileRef | None = None,
+        vibey: str = "vibey",
         membership: LoopMembershipInterface | None = None,
     ) -> None:
         self._client = client
@@ -49,6 +54,9 @@ class ServiceAdapterFactory(ServiceAdapterFactoryInterface):
         self._descriptors = descriptors
         self._caller = caller
         self._probe_cwd = probe_cwd
+        self._isolation = isolation
+        self._profile = profile
+        self._vibey = vibey
         self._membership = membership or LoopMembership()
 
     def build(self, pool: frozenset[EngineId]) -> Mapping[EngineId, ServiceEngineAdapter]:
@@ -70,5 +78,8 @@ class ServiceAdapterFactory(ServiceAdapterFactoryInterface):
                 clock=self._clock,
                 caller=self._caller,
                 probe_cwd=self._probe_cwd,
+                isolation=self._isolation,
+                profile=self._profile,
+                vibey=self._vibey,
             )
         return adapters

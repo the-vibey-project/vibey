@@ -69,6 +69,18 @@ decoding refuses each of them as an unknown key."""
         {schema: cls for cls, schema in SCHEMA_OF.items()}
     )
 
+    #: Keys a sender from before ADR-0139 does not write; absent means null.
+    ADDED_KEYS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+        {
+            RunProtocol.SCHEMA_REQUEST: (
+                "profile",
+                "profile_digest",
+                "web_token_file",
+                "web_reason",
+            )
+        }
+    )
+
     def __init__(self) -> None:
         self._decoders: Mapping[str, Callable[[_Raw], RunMessage]] = {
             RunProtocol.SCHEMA_ROUTE: self._route_request,
@@ -90,6 +102,7 @@ decoding refuses each of them as an unknown key."""
         expected = frozenset(
             {"schema", *(field.name for field in fields(RunProtocolCodec.CLASS_OF[schema]))}
         )
+        raw = {**{key: None for key in self.ADDED_KEYS.get(schema, ())}, **raw}
         self._keys(schema, raw, expected)
         try:
             return self._decoders[schema](raw)
@@ -176,6 +189,10 @@ decoding refuses each of them as an unknown key."""
             capture_output=self._flag(raw, "capture_output"),
             requested_at=self._instant(raw, "requested_at"),
             caller=self._text(raw, "caller"),
+            profile=self._optional(raw, "profile", self._text),
+            profile_digest=self._optional(raw, "profile_digest", self._text),
+            web_token_file=self._optional(raw, "web_token_file", self._text),
+            web_reason=self._optional(raw, "web_reason", self._text),
         )
 
     def _run_accepted(self, raw: _Raw) -> RunMessage:

@@ -4,6 +4,8 @@
 
 **Superseded in part** by the change `feat(engines)!: remove the repealed opencodeloop engine` (2026-09-25): the `opencode` engine and its runner `opencodeloop` are deleted, so no `opencode` loop service exists; `qwenloop` is the one loop service enabled by default.
 
+**Amended** by [ADR-0139](0139-a-run-request-names-a-profile-the-loop-service-declares.md) (2026-12-27): a run request may name a profile the loop service declares, with a digest of what the project expects it to hold, and the path of the run's web token file. It still sets no environment.
+
 **Owes:** nothing new as conduct — this record is mechanism (ADR-0020), and the conduct
 it implements is ratified: sub-doctrine 8.c (every loop runs once, fed by a queue) and
 8.b's bus default (RabbitMQ), both by the merge of #325 on 2026-09-22. It owes the docs

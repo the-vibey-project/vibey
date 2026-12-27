@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, TextIO
+from typing import TYPE_CHECKING, TextIO, cast
 
 from vibey.cli.gh.contracts.cli_services import CliServices
 from vibey.cli.gh.services.interfaces.cli_interface import CliInterface
@@ -85,6 +85,9 @@ if TYPE_CHECKING:
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
     from vibey.infrastructure.gh.services.interfaces.estimate_probes_interface import (
         EstimateProbesInterface,
+    )
+    from vibey.infrastructure.gh.services.interfaces.forgejo_forge_interface import (
+        ForgejoForgeInterface,
     )
     from vibey.infrastructure.gh.services.interfaces.heartbeat_timer_interface import (
         HeartbeatTimerInterface,
@@ -264,6 +267,10 @@ class Cli(CliInterface):
             print(f"  notice: {pin.notice}", file=sys.stderr)
         for notice in args.services.action.forge_notices(cfg):
             print(f"  notice: {notice}", file=sys.stderr)
+        from vibey.infrastructure.gh.services.conversation import Conversation
+
+        if trigger_notice := Conversation.legacy_trigger_notice(cfg.conversation):
+            print(f"  notice: {trigger_notice}", file=sys.stderr)
 
         if clean:
             scope = f"{report.checked_files} source file(s)"
@@ -1120,14 +1127,18 @@ class Cli(CliInterface):
             adapter = selector.select(
                 replace(cfg, platform=replace(platform, repository=args.repo))
             )
-            replay = ForgeReplay(adapter, per_page=args.per_page)
+            restore = cast("ForgejoForgeInterface", adapter).restore_target(per_page=args.per_page)
+            replay = ForgeReplay(adapter, restore)
             plan = replay.plan(source, forge, repository)
         except (SnapshotStoreError, OSError, ValueError, KeyError, TypeError) as exc:
             print(f"{prefix} {root} cannot be replayed: {exc}", file=sys.stderr)
             return 1
         print(
             f"{prefix} {forge} {repository}: {len(plan.labels)} label(s),"
-            f" {len(plan.issues)} issue(s), {len(plan.comments)} comment(s)"
+            f" {len(plan.milestones)} milestone(s), {len(plan.tags)} tag(s),"
+            f" {len(plan.releases)} release(s), {len(plan.issues)} issue(s),"
+            f" {len(plan.change_requests)} change request(s),"
+            f" {len(plan.comments)} comment(s), {len(plan.reviews)} review(s)"
         )
         for excluded in plan.exclusions:
             print(f"  not restored: {excluded.subject}: {excluded.reason}")
@@ -1135,16 +1146,15 @@ class Cli(CliInterface):
             print(f"{prefix} dry run, nothing written; --apply writes to the target")
             return 0
         report = replay.replay(plan)
+        for excluded in report.exclusions[len(plan.exclusions) :]:
+            print(f"  not restored: {excluded.subject}: {excluded.reason}")
         if report.problem:
             print(f"{prefix} stopped, rerun to finish: {report.problem}", file=sys.stderr)
             return 1
         out = Path(args.out)
         try:
-            reader = selector.snapshot_reader(
-                cfg, forge="forgejo", repository=args.repo, per_page=args.per_page
-            )
             captured = JsonlSnapshotStore(out, forge="forgejo", repository=args.repo)
-            again = ForgeSnapshot(reader, captured).capture(classes=list(ForgeReplay.REPLAYED))
+            again = ForgeSnapshot(restore, captured).capture(classes=list(ForgeReplay.REPLAYED))
             unread = [
                 name
                 for name in ForgeReplay.REPLAYED
