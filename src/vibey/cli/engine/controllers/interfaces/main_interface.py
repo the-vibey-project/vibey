@@ -21,7 +21,7 @@ class MainInterface(Protocol):
         log_file: Path | None = ...,
         workflows: bool = ...,
     ) -> None:
-        """vibey: a queue-based, six-phase conductor for autonomous software delivery."""
+        """vibey: your AI principal software engineer, from specification to reviewed code."""
         ...
 
     @staticmethod

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: vibey
-description: A queue-based, six-phase conductor for autonomous software delivery
+description: Free and open-source AI principal software engineer, a copilot for Claude Code and Codex
 type: application
 # Chart version tracks the chart's own shape; appVersion tracks the image.
 version: 0.4.0

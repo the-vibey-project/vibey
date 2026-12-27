@@ -1,38 +1,51 @@
 ---
-description: How vibey's documentation is written. Bottom line first, taught the Feynman way through a running conversation between Professor Feynman and his student Daniel, and checked against the code.
+description: How vibey's documentation is written. Bottom line first, plain technical explanation, commands that run as written, and nothing the code does not do.
 ---
 
 # How we write vibey's documentation
 
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** Every page answers "what is this and what do I do?" in its
-> first screen, teaches the idea through a short conversation between **Professor Feynman** and
-> his student **Daniel**, gives commands you can copy with the output you should see, and states
-> nothing the code does not do. If a page and the code disagree, the page is wrong.
+> first screen, explains the idea in plain words, gives commands you can copy with the output
+> you should see, and states nothing the code does not do. If a page and the code disagree,
+> the page is wrong.
 
 This page is the contract for anyone, person or model, who writes or edits a page here.
 
 ## The four promises
 
 1. **Bottom line first.** A reader who stops after the first screen still leaves with the answer.
-2. **Taught, not listed.** We explain an idea the way Feynman did: in plain words, with one
-   everyday picture, to someone new, and then we check the explanation by having the student
-   say it back.
+2. **Explained plainly.** Say what a thing does and why it matters, define a term the first time
+   it appears, and use a concrete example where one helps. No characters, no scenes, no dialogue.
 3. **Works when pasted.** Every command is complete, runs as written, and is followed by what
    you should see.
-4. **True today.** Every fact comes from the code, the tests or a decision record, and a page
-   says so when something is not built yet.
+4. **True today.** Every fact comes from the code, the tests or a decision record. Describe what
+   vibey does now. A plan or a goal is labelled as one, and lives in the roadmap, not in the
+   product description.
+
+## How vibey is described
+
+vibey is **a free and open-source AI principal software engineer: a copilot for your Claude Code
+or Codex session** that takes work from the first question to reviewed code, with engineering
+discipline instead of AI slop. Lead with that and with what it does for the person at the
+keyboard. Orchestration, queues and engines are how it works, so they come after.
+
+- "Principal software engineer" describes the standard of work asked of it: questions before
+  code, testable acceptance criteria, checks that are re-run, and a record of every decision.
+  Show each of those. Do not ask the reader to take the label on trust.
+- vibey works beside Claude Code and Codex and drives them. It does not replace them.
+- Say which stage is on by default, which is opt-in, and which vibey does not do.
 
 ## The kinds of page
 
-| Kind | Examples | BLUF | Feynman and Daniel | Notes |
-|---|---|---|---|---|
-| Front door | `README.md`, `docs/index.md` | Yes, with the install command and the "drive it with another LLM" steps | One short scene | The two standard blocks below appear here in full |
-| Guide | `docs/guides/*` | Yes | Yes, the lesson carries the page | Ends with Daniel's teach-back |
-| Concept | `docs/plans/*`, case studies | Yes | Yes, opening lesson, then the precise text | The precise text stays precise |
-| Reference | `docs/reference/*`, package READMEs | Yes | A short "how to read this page" exchange only | Lookup first: tables, every flag, every default |
-| Record | decision records, the canon, the changelog, the paper | No change | No | History and law are not rewritten for style |
-| Agent file | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` | No | No | Facts only; generated sections stay generated |
+| Kind | Examples | BLUF | Notes |
+|---|---|---|---|
+| Front door | `README.md`, `docs/index.md` | Yes, with the install command and the connect steps | The two standard blocks below appear here in full |
+| Guide | `docs/guides/*` | Yes | Task first; explanation where the reader needs it |
+| Concept | `docs/plans/*`, case studies | Yes | A short plain-words introduction, then the precise text |
+| Reference | `docs/reference/*`, package READMEs | Yes | Lookup first: tables, every flag, every default |
+| Record | decision records, the canon, the changelog, the paper | No change | History and law are not rewritten for style |
+| Agent file | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` | No | Facts only; generated sections stay generated |
 
 ## The shape of a page
 
@@ -43,72 +56,21 @@ In this order. Leave out a section only when it would be empty.
 3. **The BLUF block**, a `> [!IMPORTANT]` callout that opens `**Bottom Line Up Front (BLUF):**`.
    At most five lines: what this is, who it is for, the one thing to do, how long it takes,
    and what you will have afterwards.
-4. **The lesson.** Professor Feynman and Daniel (see below).
+4. **How it works**, when the reader needs it: a few short paragraphs, or a diagram.
 5. **Do it.** Numbered steps. One action per step. Each command in its own fenced block with
    the language set, followed by "You should see:" and the real output.
-6. **Daniel's teach-back.** Three to five sentences in Daniel's words that restate the idea,
-   and one line from the Professor that confirms it or fixes the one thing Daniel got wrong.
-7. **The details.** Tables, flags, defaults, limits, links to the decision record.
-8. **When it goes wrong.** The message you see, what it means, the command that fixes it.
-9. **Where next.** Two or three links, each saying why you would follow it.
-10. **Say it in one line.** A single sentence under 240 characters that a reader could post to
-    tell someone else what they learned. No hashtags, no hype.
+6. **The details.** Tables, flags, defaults, limits, links to the decision record.
+7. **When it goes wrong.** The message you see, what it means, the command that fixes it.
+8. **Where next.** Two or three links, each saying why you would follow it.
+9. **Say it in one line.** A single sentence under 240 characters that a reader could post to
+   tell someone else what they learned. No hashtags, no hype.
 
 ## The bottom line, properly
 
 - Lead with the answer, not the history.
 - Name the command. If there is one command, show it.
 - Give a number where you can: minutes, versions, counts.
-- Say what is not done. "Not built yet" is a complete and useful sentence.
-
-## Professor Feynman and Daniel
-
-The lesson is a short story with two people in it.
-
-- **Professor Feynman** teaches. He is curious, warm and exact. He distrusts jargon, reaches for
-  an everyday picture (a kitchen, a post office, a ledger in a shop), and says "I don't know"
-  when that is the truth. He never explains with a word he has not first explained.
-- **Daniel** is his student: bright, new to this, and unafraid to say "I don't follow." He asks
-  the question the reader is too polite to ask. At the end he explains the idea back.
-
-How the lesson is written:
-
-- **A narrator sets the scene in one or two sentences**, in the plain, companionable voice of an
-  old-fashioned storyteller: a place, a small detail, a reason for the conversation. Then the
-  two of them talk. The narrator may step in between exchanges to move the scene along.
-- **Speech is marked by name in bold**: `**Daniel:**` and `**Professor Feynman:**`.
-- **One idea per lesson.** If the page has three ideas it has three short scenes.
-- **The Feynman method, in order:** name the idea; explain it to a beginner with one picture;
-  find the gap (Daniel's question exposes it); go back to the source and close it; have Daniel
-  say it again more simply.
-- **The picture must be true.** An analogy that misleads is cut. Say where the picture stops
-  working.
-- **Length:** 150 to 400 words for a guide's lesson, under 120 for a reference page.
-- **Keep it kind.** Daniel is never the butt of a joke. A wrong answer is the most useful
-  moment in the lesson.
-- **No real quotations.** These conversations are written for this documentation. They are not
-  things the historical Richard Feynman said, and no page presents them as such. The site says
-  so once, on its front page.
-
-A small example:
-
-> The kettle had just clicked off when Daniel put the question he had been carrying all morning.
->
-> **Daniel:** Professor, why does vibey keep a ledger? The work is in the files.
->
-> **Professor Feynman:** Suppose you run a shop and keep the day's sales on a slate. Somebody
-> wipes one line. Can you tell?
->
-> **Daniel:** No.
->
-> **Professor Feynman:** Now write each sale in a bound book, in ink, and on each line also write
-> a number worked out from the line above. Change one line and every number after it is wrong.
-> That is the ledger: you may add a line, and you may never change one.
->
-> **Daniel:** So if an agent crashes, the book still says what it had finished.
->
-> **Professor Feynman:** That is the whole trick. The picture stops working in one place: the shop
-> book is one copy, and ours is checked by the database itself.
+- State a limit where the reader would hit it, as a fact: "Windows is not supported."
 
 ## Written to be read on a phone
 
@@ -120,7 +82,6 @@ People meet these pages in a feed, on a small screen, between other things.
 - Headings are things a person would search for.
 - Tables for comparison, lists for steps, prose for reasons.
 - A claim about what vibey can do links to what proves it: a test, a file, a decision record.
-- A goal is labelled as a goal. We do not describe what we hope to build as if it were built.
 
 ## Written for the person at the keyboard
 
@@ -141,7 +102,7 @@ the code changes, change them here first and then everywhere.
 <!-- standard-block:install:start -->
 > [!IMPORTANT]
 > **Bottom Line Up Front (BLUF):** One command installs vibey and gets a new macOS or Linux
-> machine ready to run a first project on your own hardware. About 15 minutes, plus the model
+> machine ready to run a first project, with a local model installed. About 15 minutes, plus the model
 > download of roughly 12 GB.
 >
 > ```bash
@@ -159,14 +120,16 @@ the code changes, change them here first and then everywhere.
 > **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
 > `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
 > running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
-> Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is missing.
+> The default engine is your Claude Code CLI; set `VIBEY_FEATURE_GPTOSSLOOP=1` to use the local
+> model. Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is
+> missing.
 <!-- standard-block:install:end -->
 
-### Let another LLM drive vibey
+### Use vibey from your coding session
 
 <!-- standard-block:llm-driver:start -->
 > [!IMPORTANT]
-> **Bottom Line Up Front (BLUF):** Four steps let Claude Code run your vibey projects: start the
+> **Bottom Line Up Front (BLUF):** Four steps make vibey your copilot inside Claude Code: start the
 > hub, say where projects live, connect Claude Code, and ask it. About 5 minutes after the install.
 >
 > 1. **Start the hub** in a terminal where `VIBEY_PG_URL` is exported (the installer printed the
@@ -203,4 +166,4 @@ the code changes, change them here first and then everywhere.
 
 ## Say it in one line
 
-vibey's docs put the answer first, teach it as a conversation, and never say more than the code does.
+vibey's docs put the answer first, explain it plainly, and never say more than the code does.

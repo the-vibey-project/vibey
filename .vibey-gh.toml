@@ -361,9 +361,9 @@ union_merge_paths = []
 # browse by: the words a stranger would search for, each true of the project (sub-doctrine
 # 7.d, ADR-0076). GitHub allows twenty topics. Reconciled by repository-profile.yml after a
 # release, never set by hand.
-description = "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
+description = "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
 topics = [
-  "ai-agents", "coding-agents", "agent-orchestration", "autonomous-agents",
+  "ai-software-engineer", "coding-agents", "agent-orchestration", "copilot",
   "autonomous-software-delivery", "llm", "local-llm", "ollama", "sovereign-ai",
   "human-in-the-loop", "event-sourcing", "audit-log", "postgresql", "job-queue",
   "workload-identity", "supply-chain-security", "devsecops", "claude-code",

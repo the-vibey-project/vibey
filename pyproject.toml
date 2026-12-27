@@ -8,13 +8,14 @@ version = "0.4.0"
 # The line PyPI shows in search results and on the package page, and the summary of the
 # root llms.txt the documentation site publishes: what vibey is, in a stranger's words
 # (sub-doctrine 7.d, ADR-0076).
-description = "Free, censorship-free open-source orchestrator and Claude Code / Codex killer: writes code like a principal software engineer with no slop, autonomous AGI with superintelligence coming soon."
+description = "Free and open-source AI principal software engineer: a copilot for your Claude Code or Codex session that takes work from the first question to reviewed code, with engineering discipline instead of AI slop."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 # Search terms a person looking for this would type, each true of the package.
 keywords = [
-    "ai-agents", "coding-agents", "agent-orchestration", "autonomous-software-delivery",
+    "ai-software-engineer", "copilot", "ai-agents", "coding-agents", "agent-orchestration",
+    "autonomous-software-delivery",
     "llm", "local-llm", "ollama", "claude-code", "codex", "human-in-the-loop",
     "event-sourcing", "append-only-ledger", "postgresql", "job-queue",
 ]
