@@ -65,6 +65,7 @@ class HelpLayout(HelpLayoutInterface):
                 Entry("budget", "See, set or remove a project's spending caps"),
                 Entry("ledger", "Search, export or publish the append-only ledger"),
                 Entry("measure", "Show what was measured, and ingest measurement logs"),
+                Entry("corpus", "Build, refresh and query the local, offline corpus"),
                 Entry("surface", "List the operations a surface lane gave up on"),
                 Entry("ultra", "Run BUILD passes at ULTRA effort"),
                 Entry("retry", "Get a stalled project moving again"),

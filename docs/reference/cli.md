@@ -95,7 +95,7 @@ under *Start here*).
 
 - **Start here:** `connect`, `doctor`, `install`, `new`, `inputs`…, `projects`, `status`
 - **Decisions that are yours:** `gates`, `answer`, `design`…, `visual`…, `deploy`…
-- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
+- **Watch and steer:** `watch`, `queue`…, `engines`, `loops`…, `loop`…, `loop-service`, `models`, `cost`, `budget`…, `ledger`…, `measure`…, `corpus`…, `surface`…, `ultra`…, `retry`, `recover`, `abandon`
 - **Run the machinery:** `work`, `up`, `worker`, `serve`, `hub`…, `supervisor`…, `driver`…, `operator`
 - **Maintain:** `migrate`, `state`…, `test`…, `sabbath`, `eternity`, `explain`
 - **Tools for agents:** `mcp`, `acp`, `search`, `searxng`…, `fetch`, `llm`…
