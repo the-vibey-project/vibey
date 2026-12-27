@@ -40,6 +40,9 @@ worker:
     limits:
       memory: 2Gi
   worktrees:
+    # ReadWriteOnce puts every pod that mounts the worktrees (the worker, the test harness and
+    # the loop services) on one node; ReadWriteMany lets them spread.
+    accessMode: ReadWriteOnce
     size: 5Gi
     storageClass: ""
   # The queue reaper (ADR-0056). The worker runs it when idle, at most once per
@@ -306,6 +309,34 @@ testHarness:
   testDatabase:
     existingSecret: ""
     key: ""
+
+# The two loops (sub-doctrine 8.c), each one router and one seat host per model, over the
+# broker. There is no replica key: a loop runs a single instance per model, and `capacity` is
+# how many runs that instance takes at once.
+#
+# Both are off until `vibey loop-service` exists (#609): turned on before then, the pods exit
+# at once.
+loopServices:
+  sovereignloop:
+    enabled: false
+    # One seat host per model; empty means ollama.model alone (8.d).
+    models: []
+    capacity: 1
+    terminationGracePeriodSeconds: 7200
+    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
+    extraEnv: []
+  paidloop:
+    enabled: false # declared-only (8.b)
+    # One seat per adapter; claudeloop is the default (8.b).
+    models: [claudeloop]
+    capacity: 1
+    # Give the loop the engineAuth.keys.
+    engineAuth: true
+    terminationGracePeriodSeconds: 7200
+    resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
+    extraEnv: []
+    # {<engine id>: [EnvVar, ...]}, for that seat's host only.
+    seatEnv: {}
 
 # The RabbitMQ broker is core infrastructure: it runs with every surface off. Its image,
 # credentials, storage and resources are at surfaces.rabbitmq.*.

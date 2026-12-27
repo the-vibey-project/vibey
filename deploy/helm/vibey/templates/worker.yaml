@@ -29,7 +29,7 @@ spec:
       labels:
         {{- include "vibey.labels" . | nindent 8 }}
         app.kubernetes.io/component: worker
-        {{- if .Values.testHarness.enabled }}
+        {{- if include "vibey.workerSharesWorktrees" . }}
         {{- include "vibey.worktreesLabel" . | nindent 8 }}
         {{- end }}
     spec:
@@ -192,6 +192,10 @@ spec:
             {{- else }}
             {{- include "vibey.surfaceEnv" (dict "root" . "only" "") }}
             {{- end }}
+            {{- if include "vibey.loopsEnabled" . }}
+            - name: VIBEY_LOOP_SERVICES_ROOT
+              value: /work
+            {{- end }}
             {{- with .Values.worker.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -211,7 +215,7 @@ spec:
       {{- with .Values.tolerations }}
       tolerations: {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if .Values.testHarness.enabled }}
+      {{- if include "vibey.workerSharesWorktrees" . }}
       affinity: {{- include "vibey.worktreesAffinity" . | nindent 8 }}
       {{- else }}
       {{- with .Values.affinity }}
@@ -225,7 +229,7 @@ metadata:
   name: {{ $fullName }}-worktrees
   labels: {{- include "vibey.labels" . | nindent 4 }}
 spec:
-  accessModes: ["ReadWriteOnce"]
+  accessModes: [{{ .Values.worker.worktrees.accessMode | quote }}]
   {{- if .Values.worker.worktrees.storageClass }}
   storageClassName: {{ .Values.worker.worktrees.storageClass }}
   {{- end }}
