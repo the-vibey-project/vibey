@@ -817,6 +817,17 @@ releasing the job (§8.5).
 
 ---
 
+### Surface lanes
+
+With `[surfaces] transport = "queue"`, each sovereign surface is reached through its own lane,
+fed by RabbitMQ, instead of by the calling process (sub-doctrine 8.f). `vibey surface serve
+NAME` runs one lane; a second process for the same surface waits as a standby, so a surface
+never has two consumers at once. In Kubernetes each lane is a one-replica Deployment with
+`Recreate`. An operation a lane gives up on is parked in PostgreSQL, where
+`vibey surface dead-letters` lists it and `vibey surface requeue` grants it once. The default
+is `direct`. The cost of routing the cache this way is recorded in
+[ADR-0094](../architecture/decisions/0094-the-cost-of-routing-the-cache-through-its-lane-is-accepted.md).
+
 ## 8. The conversation ledger and handoff
 
 This is the mechanism behind "rotate engines without losing data." It is
