@@ -31,6 +31,9 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
         LocalDatabaseDoctorInterface,
     )
+    from vibey.cli.engine.services.interfaces.loop_bus_doctor_interface import (
+        LoopBusDoctorInterface,
+    )
     from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
     from vibey.cli.engine.services.interfaces.sabbath_command_interface import (
         SabbathCommandInterface,
@@ -171,6 +174,11 @@ class CliCompositionInterface(Protocol):
     @property
     def sabbath(self) -> SabbathCommandInterface | None:
         """The gate the worker rests by. `None` for the CLI's own."""
+        ...
+
+    @property
+    def loop_bus(self) -> LoopBusDoctorInterface | None:
+        """The `loop-bus` section of doctor; None means this host's own."""
         ...
 
     @property

@@ -16,6 +16,7 @@ from vibey.cli.engine.services.interfaces.local_doctor_probes_interface import (
 )
 from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
+from vibey.cli.engine.services.loop_bus_doctor import LoopBusDoctor
 from vibey.cli.engine.services.run_inputs_doctor import RunInputsDoctor
 from vibey.cli.engine.services.sabbath import Sabbath
 from vibey.cli.engine.services.serve import Serve
@@ -52,11 +53,17 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
         run_inputs: Callable[[], tuple[list[str], bool]] | None = None,
         isolation: Callable[[], tuple[list[str], bool]] | None = None,
         ollama_residency: OllamaResidencyInterface | None = None,
+        loop_bus: Callable[[], Awaitable[tuple[list[str], bool]]] | None = None,
     ) -> tuple[LocalDoctorProbeInterface, ...]:
         from vibey.cli.engine.services.doctor_probes import DoctorProbes
         from vibey.cli.engine.services.section_probe import SectionProbe
 
         return (
+            *(
+                ()
+                if loop_bus is None
+                else (SectionProbe.listed_async(DoctorProbes.LOOP_BUS, loop_bus),)
+            ),
             SectionProbe.printed("database-security", database_security),
             SectionProbe.printed("db-passwordless", passwordless_reach),
             *self._rest(
@@ -95,6 +102,9 @@ class LocalDoctorProbes(LocalDoctorProbesInterface):
         from vibey.cli.engine.services.section_probe import SectionProbe
 
         return (
+            SectionProbe.listed_async(
+                DoctorProbes.LOOP_BUS, LoopBusDoctor.loop_bus_doctor().doctor_lines
+            ),
             SectionProbe.listed_async(
                 "database-security", DoctorProbes.local_database_doctor().security_lines
             ),
