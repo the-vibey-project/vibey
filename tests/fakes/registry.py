@@ -105,6 +105,7 @@ from tests.fakes.queue import (
     FakeJobRepository,
     InMemoryJobReadyNotifier,
     InMemoryJobWakeupOpener,
+    RecordingQueueConsumerControl,
     ScriptedJobHandler,
 )
 from tests.fakes.qwenloop import (
@@ -317,6 +318,9 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 )
 from vibey.application.engine.services.interfaces.project_transitioner_interface import (
     ProjectTransitionerInterface,
+)
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
 )
 from vibey.application.engine.services.interfaces.queue_reap_store_interface import (
     QueueReapStoreInterface,
@@ -795,6 +799,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
     FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
+    FakeRegistration(port=QueueConsumerControlInterface, build=RecordingQueueConsumerControl),
     FakeRegistration(port=GitWorktreeInterface, build=ScriptedGitWorktree),
     FakeRegistration(port=GuttedFileGuardInterface, build=ScriptedGuttedFileGuard),
     FakeRegistration(port=GithubInterface, build=ScriptedGithub),
