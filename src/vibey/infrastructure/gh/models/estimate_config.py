@@ -31,6 +31,8 @@ class EstimateConfig:
       hardware -- so it is first by default.
     - `merge_stages` ({develop = "integration", main = "release"}) and
       `required_token_scopes` (empty): what the agency probe asks the forge.
+    - `[estimate.phi]`: `min_graded_runs` (30), `min_varied` (8) and `ridge` (1.0): when a
+      fitted duration dilation is trusted (ADR gh/0005).
     - `hardware_window` (32) and `hardware_minimum` (3): the samples the hardware series
       judges, and the fewest it will judge.
     - `endpoints` (empty): per stage, the endpoints the network probe samples; empty leaves
@@ -74,6 +76,11 @@ class EstimateConfig:
     merge_stages: tuple[tuple[str, str], ...] = (("develop", "integration"), ("main", "release"))
     # Scopes the calling token must hold; empty requires none.
     required_token_scopes: tuple[str, ...] = ()
+    # [estimate.phi]: the graded runs before a fitted φ is trusted (the operator's N), the
+    # runs a material must vary in to earn an exponent, and the pull toward the pooled one.
+    phi_min_graded_runs: int = 30
+    phi_min_varied: int = 8
+    phi_ridge: float = 1.0
     # The hardware series: how many journal samples it keeps, and how many it needs to judge.
     hardware_window: int = 32
     hardware_minimum: int = 3
@@ -155,6 +162,13 @@ class EstimateConfig:
         InfrastructureGhConfig._unique_nonempty(
             "estimate.required_token_scopes", self.required_token_scopes
         )
+        for name in ("phi_min_graded_runs", "phi_min_varied"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"estimate.{name} must be a whole number of at least 1: {value!r}")
+        ridge = InfrastructureGhConfig._finite_forecast_number("estimate.phi.ridge", self.phi_ridge)
+        if ridge <= 0:
+            raise ValueError("estimate.phi.ridge must be a positive number")
         for name in ("hardware_window", "hardware_minimum"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -218,6 +232,9 @@ class EstimateConfig:
             raise TypeError(
                 'estimate.endpoints must be a table of stage = ["tcp://host:port", ...]'
             )
+        phi = section.get("phi", {})
+        if not isinstance(phi, dict):
+            raise TypeError("estimate.phi must be a table")
         pins = section.get("pins", {})
         if not isinstance(pins, dict):
             raise TypeError('estimate.pins must be a table of distribution = "version"')
@@ -258,6 +275,9 @@ class EstimateConfig:
             ),
             merge_stages=tuple((str(stage), role) for stage, role in merge_stages.items()),
             required_token_scopes=tuple(section.get("required_token_scopes", ())),
+            phi_min_graded_runs=phi.get("min_graded_runs", 30),
+            phi_min_varied=phi.get("min_varied", 8),
+            phi_ridge=phi.get("ridge", 1.0),
             hardware_window=section.get("hardware_window", 32),
             hardware_minimum=section.get("hardware_minimum", 3),
             endpoints=tuple((str(stage), tuple(declared)) for stage, declared in endpoints.items()),

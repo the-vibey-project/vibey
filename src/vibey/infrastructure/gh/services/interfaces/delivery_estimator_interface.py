@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.gh.models.phi_fit import PhiFit
     from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
         BillingUsageInterface,
     )
@@ -30,4 +31,5 @@ class DeliveryEstimatorInterface(Protocol):
         prior_records: Sequence[Mapping[str, object]] = ...,
         assumptions: Sequence[str] = ...,
         problems: Sequence[str] = ...,
+        phi_fit: PhiFit | None = ...,
     ) -> DeliveryForecastInterface: ...

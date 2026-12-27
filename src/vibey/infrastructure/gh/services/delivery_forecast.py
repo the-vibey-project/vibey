@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from vibey.infrastructure.gh.models.phi_fit import PhiFit
 from vibey.infrastructure.gh.services.interfaces.billing_usage_interface import (
     BillingUsageInterface,
 )
@@ -38,6 +39,7 @@ class DeliveryForecast(DeliveryForecastInterface):
     phi: tuple[tuple[str, float | None, float], ...] = ()
     assumptions: tuple[str, ...] = ()
     problems: tuple[str, ...] = ()
+    phi_fit: PhiFit | None = None
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -50,6 +52,7 @@ class DeliveryForecast(DeliveryForecastInterface):
                 "days_high": self.time_days_high,
                 "phi_product": self.phi_product,
                 "first_repair": list(self.first_repair),
+                "phi_fit": None if self.phi_fit is None else self.phi_fit.to_dict(),
             },
             "billing": self.billing.as_dict(),
             "materials": [
@@ -99,10 +102,13 @@ class DeliveryForecast(DeliveryForecastInterface):
             f"{headline} billing track records: {dimension_track or 'none yet'}",
             f"{headline} materials measured: {self.state.measured}/18",
         ]
-        if self.first_repair:
+        if self.phi_fit is None or not self.phi_fit.fitted:
+            why = "no graded runs read" if self.phi_fit is None else self.phi_fit.reason
+            out.append(f"{headline} first repair: no gradient yet: {why}")
+        elif self.first_repair:
             out.append(f"{headline} first repair candidates: {', '.join(self.first_repair)}")
         else:
-            out.append(f"{headline} first repair: unknown — no measured material shortfall")
+            out.append(f"{headline} first repair: nothing measured below peak")
         if self.billing.unknowns:
             out.append(f"{headline} billing unknowns: {', '.join(self.billing.unknowns)}")
         for problem in self.problems:

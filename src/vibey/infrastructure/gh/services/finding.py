@@ -148,6 +148,7 @@ class Finding(FindingInterface):
         "pr_automation.fallback": _fields(PrAutomationFallbackConfig),
         # The forecast's own table, read by `EstimateConfig` under these names (its dataclass
         # fields carry a `forecast_` prefix, so `_fields(EstimateConfig)` cannot name them).
+        "estimate.phi": {"min_graded_runs", "min_varied", "ridge"},
         "estimate.forecast": {
             "ledger",
             "report",

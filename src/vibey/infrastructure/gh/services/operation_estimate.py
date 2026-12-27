@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, ClassVar
 
+from vibey.infrastructure.gh.models.phi_fit import PhiFit
 from vibey.infrastructure.gh.models.pipeline_verdict import PipelineVerdict
 from vibey.infrastructure.gh.models.prediction import Prediction
 from vibey.infrastructure.gh.services.feasibility import Feasibility
@@ -23,6 +24,8 @@ from vibey.infrastructure.gh.services.interfaces.operation_estimate_interface im
     OperationEstimateInterface,
 )
 from vibey.infrastructure.gh.services.measured_cost import MeasuredCost
+from vibey.infrastructure.gh.services.phi_fitter import PhiFitter
+from vibey.infrastructure.gh.services.repair_ranker import RepairRanker
 from vibey.infrastructure.gh.services.stage import Stage
 from vibey.infrastructure.gh.services.state_vector import StateVector
 
@@ -40,8 +43,8 @@ class OperationEstimate(OperationEstimateInterface):
     }
 
     COST_REASON = (
-        "C(o) integrates the cost rate over the operation's duration T(o), and T(o) waits on"
-        " φ, which is not fitted yet — so this operation's cost is not computed; each lane's"
+        "C(o) integrates the cost rate over the operation's duration T(o), and T(o) is not"
+        " computed yet — so this operation's cost is not computed; each lane's"
         " measured history is shown beside it, never summed into one unit (doctrine 10)"
     )
 
@@ -50,11 +53,7 @@ class OperationEstimate(OperationEstimateInterface):
         " the forecast that reads them is a follow-up"
     )
 
-    REPAIR_REASON = (
-        "not computed — φ, the dilation each shortfall imposes on duration, is unspecified"
-        " until measured, so the gradient -∇T cannot be taken; shortfalls are listed in"
-        " priority order instead"
-    )
+    NO_GRADIENT = "no gradient yet: {reason}; phi is configured, not fitted"
 
     operation: str
     start: str
@@ -69,6 +68,7 @@ class OperationEstimate(OperationEstimateInterface):
     offline: bool
     journal: Path | None
     cost: MeasuredCost = MeasuredCost()
+    phi_fit: PhiFit | None = None  # None: no graded runs were read
 
     @property
     def exit_code(self) -> int:
@@ -122,7 +122,7 @@ class OperationEstimate(OperationEstimateInterface):
                 "reason": OperationEstimate.COST_REASON,
                 "measured": self.cost.as_dict(),
             },
-            "repair": {"ranking": None, "reason": OperationEstimate.REPAIR_REASON},
+            "repair": self._repair(),
             "runner": self.runner,
             "runner_read": self.runner_read,
             "offline": self.offline,
@@ -154,7 +154,7 @@ class OperationEstimate(OperationEstimateInterface):
             out.append(f"{say} shortfalls: none measured")
         for name, stages in self._unknown_by_coordinate():
             out.append(f"{say} unknown — {name}, needed at {', '.join(stages)}")
-        out.append(f"{say} repair ranking: {OperationEstimate.REPAIR_REASON}")
+        out += [f"{say} {line}" for line in self._repair_lines()]
         out.append(f"{say} state (d = 1 - x is the distance from peak):")
         for c in self.state.coordinates:
             reading = "unknown" if c.value is None else f"{c.value:g}  d={c.distance:g}"
@@ -165,6 +165,37 @@ class OperationEstimate(OperationEstimateInterface):
             gaps = ", ".join(g.name for g in stage.gaps) or "every requirement met"
             out.append(f"  {stage.stage:<20} {stage.verdict.upper():<8} {gaps}")
         return out
+
+    def _repair(self) -> dict[str, Any]:
+        """The ranking when φ is trusted, else why there is none. N is stated either way."""
+        fit = PhiFitter().fit(()) if self.phi_fit is None else self.phi_fit
+        ranker = RepairRanker()
+        ranking = ranker.rank(
+            self.state.coordinates,
+            fit,
+            shortfalls=tuple(gap.name for gap in self.verdict.shortfalls),
+        )
+        return {
+            "ranking": [c.to_dict() for c in ranking] if fit.fitted else None,
+            "reason": None
+            if fit.fitted
+            else OperationEstimate.NO_GRADIENT.format(reason=fit.reason),
+            "measure_first": list(ranker.measure_first(self.state.coordinates)),
+            "n": fit.n,
+            "required_n": fit.required_n,
+            "phi_version": fit.version,
+        }
+
+    def _repair_lines(self) -> list[str]:
+        repair = self._repair()
+        if repair["ranking"] is None:
+            return [f"repair ranking: {repair['reason']}"]
+        ranked = ", ".join(c["coordinate"] for c in repair["ranking"]) or "nothing below peak"
+        return [
+            f"repair ranking: {ranked} (phi fitted from {repair['n']} of"
+            f" {repair['required_n']} required graded runs)",
+            f"measure first: {', '.join(repair['measure_first']) or 'nothing'}",
+        ]
 
     def _headline(self) -> str:
         v = self.verdict

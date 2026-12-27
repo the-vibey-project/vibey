@@ -49,6 +49,7 @@ from urllib.parse import urlsplit
 from vibey.infrastructure.gh.models.coordinate import Coordinate
 from vibey.infrastructure.gh.models.machine import Machine
 from vibey.infrastructure.gh.models.model import Model
+from vibey.infrastructure.gh.models.phi_fit import PhiFit
 from vibey.infrastructure.gh.services.billing_ledger_reader import BillingLedgerReader
 from vibey.infrastructure.gh.services.feasibility_evaluator import FeasibilityEvaluator
 from vibey.infrastructure.gh.services.fit_support import FitSupport
@@ -94,6 +95,8 @@ class OperationEstimator(OperationEstimatorInterface):
     the order given; there are none by default. `billing_ledger` is the ledger whose
     measured cost is shown beside `C(o)` (`None` reads none), through `billing_reader`;
     `billing_cycle` scopes it to one project cycle (`None` takes the whole export).
+    `phi_fit` is the fitted duration dilation the repair ranking reads; `None` means no graded
+    runs were read, and there is no ranking.
     """
 
     def __init__(
@@ -115,6 +118,7 @@ class OperationEstimator(OperationEstimatorInterface):
         billing_ledger: Path | None = None,
         billing_reader: BillingLedgerReaderInterface | None = None,
         billing_cycle: int | None = None,
+        phi_fit: PhiFit | None = None,
     ) -> None:
         self.model_name = model_name
         self.base_url = OllamaModelSampler.resolve_base_url(base_url, environ=environ)
@@ -141,6 +145,7 @@ class OperationEstimator(OperationEstimatorInterface):
         self._probes: tuple[MaterialProbeInterface, ...] = tuple(probes)
         self.billing_ledger = billing_ledger
         self.billing_cycle = billing_cycle
+        self.phi_fit = phi_fit
         self._billing_reader: BillingLedgerReaderInterface = (
             BillingLedgerReader() if billing_reader is None else billing_reader
         )
@@ -198,6 +203,7 @@ class OperationEstimator(OperationEstimatorInterface):
             offline=self.offline,
             journal=self.journal,
             cost=self._measured_cost(),
+            phi_fit=self.phi_fit,
         )
 
     def _measured_cost(self) -> MeasuredCost:
