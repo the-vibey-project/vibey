@@ -9,7 +9,6 @@ import dataclasses
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -595,7 +594,7 @@ def test_the_commands_reach_the_command_object(
 
     monkeypatch.setattr(
         "vibey.cli.engine.services.searxng_command.SearxngCommand.searxng_command",
-        Mock(return_value=Recorder()),
+        lambda *_, **__: Recorder(),
     )
     result = runner.invoke(Main.app, argv)
     assert result.exit_code == 3 and calls == [called]
@@ -625,7 +624,7 @@ def test_doctors_section_asks_the_searxng_command_for_its_line(
 
     monkeypatch.setattr(
         "vibey.cli.engine.services.searxng_command.SearxngCommand.searxng_command",
-        Mock(return_value=Line()),
+        lambda *_, **__: Line(),
     )
     assert WebSearchDoctor._searxng_line() == "WARN searxng  stand-in"
     lines, ok = WebSearchDoctor.web_search_doctor().doctor_lines()

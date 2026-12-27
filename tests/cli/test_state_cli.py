@@ -12,7 +12,6 @@ import stat
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -515,7 +514,7 @@ class Recording:
 @pytest.fixture()
 def recorder(monkeypatch: pytest.MonkeyPatch) -> Recording:
     recording = Recording(code=3)
-    monkeypatch.setattr(StateCommand, "state", Mock(return_value=recording))
+    monkeypatch.setattr(StateCommand, "state", lambda *_, **__: recording)
     return recording
 
 
