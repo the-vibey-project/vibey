@@ -1,5 +1,5 @@
 ---
-description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign failover), qwenloop and claudeloop-local, all three opt-in — the engine adapter pattern, tiers, argv building, and the conformance suite.
+description: How vibey drives claudeloop, codexloop, and the local engines — gptossloop (the sovereign failover) and qwenloop, both opt-in, plus the declared-only paid adapter claudeloop-local — the engine adapter pattern, tiers, argv building, and the conformance suite.
 alwaysApply: false
 ---
 
@@ -10,15 +10,18 @@ alwaysApply: false
 Vibey drives three autonomous session runners through five engine ids:
 `claudeloop` and `codexloop` (tier PAID) make up the default pool,
 `DEFAULT_DESCRIPTORS` (cursorloop and agyloop were retired by ADR-0078);
-three local engines (tier LOCAL,
-`LOCAL_DESCRIPTORS`) join them, each behind its own switch (ADR-0064):
+two local engines (tier LOCAL,
+`local_descriptors()`) can join them, each behind its own switch (ADR-0064):
 `gptossloop` — the local runner on GPT-OSS 20B, the sovereign failover, opt-in by
 `VIBEY_FEATURE_GPTOSSLOOP=1` / `[features] gptossloop = true` (ADR-0064, ADR-0107); `qwenloop`
 — the same runner on a Qwen model (`qwen3:14b`), opt-in by
-`VIBEY_FEATURE_QWENLOOP=1` / `[features] qwenloop = true` (ADR-0015); and
-`claudeloop-local` — the claudeloop binary run with a local backend profile
-(`--profile NAME`), opt-in by
-`VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` (ADR-0038).
+`VIBEY_FEATURE_QWENLOOP=1` / `[features] qwenloop = true` (ADR-0015).
+The fifth id, `claudeloop-local` — the claudeloop binary run with a local backend profile
+(`--profile NAME`) — is a `paidloop` adapter, tier PAID even with a local model, and
+declared-only (ADR-0137, sub-doctrine 8.b): it has no switch and joins only when
+`[engines].enabled` or a VibeyProject's `engines` list names it. `--engines` alone declares
+nothing. `VIBEY_FEATURE_CLAUDELOOP_LOCAL` / `[features] claudeloop_local` are ignored, with one
+warning.
 The default engine is `claudeloop`, the Claude Code CLI (ADR-0107), and no local engine is on
 by default. Under sub-doctrine 8.a a local engine that is switched on is **preferred first**: selection runs
 SWRR within the LOCAL tier and falls back to PAID only when no local engine is
@@ -143,11 +146,12 @@ ADR-0031). The packet is recorded as a `vibey_skills_context_packet` artifact.
 `GPTOSSLOOP` is `QWENLOOP` with its own id, binary and `GPTOSSLOOP_*`
 passthrough: one runner, whose run layout (`.qwenloop/runs/`), done marker and
 events both engines share.
-`DEFAULT_DESCRIPTORS` is the default pool of two, `LOCAL_DESCRIPTORS` the three
-local ones, `ALL_DESCRIPTORS` all five, and `BY_ENGINE_ID` maps every
+`DEFAULT_DESCRIPTORS` is the default pool of two, `local_descriptors()` the two
+local ones, `all_descriptors()` all five, and `by_engine_id()` maps every
 `EngineId`. The worker
-adds adapters for the local engines that are switched on through
-`local_engines.py::LocalEngineSettings` — the one resolver bootstrap, `worker`,
+adds adapters for the local engines that are switched on, and for a declared
+`claudeloop-local`, through
+`local_engine_settings.py::LocalEngineSettings` — the one resolver bootstrap, `worker`,
 `work` and `doctor` share.
 
 Each descriptor (`domain/engine.py::EngineDescriptor`) declares:
@@ -167,7 +171,7 @@ Each descriptor (`domain/engine.py::EngineDescriptor`) declares:
   unless the project declares it
 - `session_verb`, `isolation_flags` (per `IsolationLevel`)
 - `cost_per_mtok_in`/`cost_per_mtok_out`, `context_window`, `base_weight` (rotation weight)
-- `tier` (`EngineTier.PAID` default, `LOCAL` for gptossloop, qwenloop and claudeloop-local) and
+- `tier` (`EngineTier.PAID` default, `LOCAL` for gptossloop and qwenloop; claudeloop-local is PAID) and
   `doctor_args` (extra `doctor` arguments; claudeloop-local: `--profile NAME`)
 - `supports_cwd_flag` (default `True`; codexloop: `False`) and `plan_flag`
   (default `None` = positional plan path; no current engine sets one)
