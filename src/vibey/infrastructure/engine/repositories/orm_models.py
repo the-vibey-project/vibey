@@ -111,6 +111,8 @@ class OrmModels(OrmModelsInterface):
     @classmethod
     @functools.cache
     def orm_table_models(cls) -> tuple[type[Any], ...]:
+        from vibey.infrastructure.engine.models.acp_session_event_orm import AcpSessionEventOrm
+        from vibey.infrastructure.engine.models.acp_session_orm import AcpSessionOrm
         from vibey.infrastructure.engine.models.artifact_orm import ArtifactOrm
         from vibey.infrastructure.engine.models.budget_ledger_orm import BudgetLedgerOrm
         from vibey.infrastructure.engine.models.engine_health_orm import EngineHealthOrm
@@ -152,6 +154,8 @@ class OrmModels(OrmModelsInterface):
             LedgerSegmentOrm,
             ForgeRecordOrm,
             ForgeCaptureOrm,
+            AcpSessionOrm,
+            AcpSessionEventOrm,
         )
 
     @classmethod

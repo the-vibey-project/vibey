@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import Select, select
 
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
@@ -45,7 +45,11 @@ from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
 from vibey.infrastructure.engine.repositories.fleet_ledger_project import FleetLedgerProject
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_repository import ProjectRepository
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -55,17 +59,6 @@ from vibey.infrastructure.engine.services.interfaces.event_appender_interface im
 class PostgresWebAudit(PostgresWebAuditInterface):
     """Declared by `interfaces/web_audit_interface.py::WebAuditInterface`."""
 
-    _LATEST: Final = (
-        "SELECT * FROM project WHERE repo_path NOT LIKE $1 "
-        "ORDER BY created_at DESC, id DESC LIMIT 1"
-    )
-
-    """The latest project, chosen exactly as `ProjectRepository.get_latest` chooses it."""
-
-    _ONE: Final = "SELECT * FROM project WHERE id = $1"
-
-    _LOCK: Final = " FOR KEY SHARE"
-
     NO_LEDGER: Final = (
         "the hub has no project ledger to record this use in, and it searches or fetches nothing "
         "it cannot record: start a project first"
@@ -73,19 +66,20 @@ class PostgresWebAudit(PostgresWebAuditInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
         rows: ProjectRowMapper = ProjectRepository.project_rows(),
         correlation: DeliveryCorrelationInterface = Correlation.delivery_correlation(),
     ) -> None:
-        self._pool = pool
+        self._orm = orm
+        self._projects = OrmTables().table("project")
         self._appender = appender
         self._rows = rows
         self._correlation = correlation
 
     async def ready(self, project_id: UUID | None) -> None:
-        async with self._pool.acquire() as conn:
+        async with self._orm.connect() as conn:
             await self._targets(conn, project_id, lock=False)
 
     async def record(
@@ -96,7 +90,7 @@ class PostgresWebAudit(PostgresWebAuditInterface):
         project_id: UUID | None,
     ) -> int:
         body = dict(payload)
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with self._orm.transaction() as conn:
             projects = await self._targets(conn, project_id, lock=True)
             for project in projects:
                 await self._appender.append(
@@ -121,15 +115,13 @@ class PostgresWebAudit(PostgresWebAuditInterface):
     async def _targets(self, conn: Any, project_id: UUID | None, *, lock: bool) -> list[Any]:
         """The latest project, and the named one when it is another, each in a phase this vibey
         knows; or the refusal that says which is missing."""
-        tail = PostgresWebAudit._LOCK if lock else ""
-        latest = await conn.fetchrow(
-            PostgresWebAudit._LATEST + tail, f"{FleetLedgerProject.REPO_PATH_PREFIX}%"
-        )
+        latest = (await conn.execute(self._latest(lock=lock))).mappings().first()
         if latest is None:
             raise WebToolUnavailable(PostgresWebAudit.NO_LEDGER)
         rows = [latest]
         if project_id is not None and project_id != latest["id"]:
-            named = await conn.fetchrow(PostgresWebAudit._ONE + tail, project_id)
+            statement = self._one(project_id, lock=lock)
+            named = (await conn.execute(statement)).mappings().first()
             if named is None:
                 raise UnknownProject(f"no project {project_id}")
             rows.append(named)
@@ -141,3 +133,24 @@ class PostgresWebAudit(PostgresWebAuditInterface):
                     "hub cannot record a web use there and makes none; upgrade vibey"
                 )
         return projects
+
+    def _latest(self, *, lock: bool) -> Select[Any]:
+        """The latest project, chosen exactly as `ProjectRepository.get_latest` chooses it."""
+        projects = self._projects
+        fleet = f"{FleetLedgerProject.REPO_PATH_PREFIX}%"
+        statement = (
+            select(projects)
+            .where(projects.c["repo_path"].not_like(fleet))
+            .order_by(projects.c["created_at"].desc(), projects.c["id"].desc())
+            .limit(1)
+        )
+        return self._locked(statement, lock=lock)
+
+    def _one(self, project_id: UUID, *, lock: bool) -> Select[Any]:
+        statement = select(self._projects).where(self._projects.c["id"] == project_id)
+        return self._locked(statement, lock=lock)
+
+    @staticmethod
+    def _locked(statement: Select[Any], *, lock: bool) -> Select[Any]:
+        """`FOR KEY SHARE` at the write: the project cannot be deleted under its record."""
+        return statement.with_for_update(read=True, key_share=True) if lock else statement
