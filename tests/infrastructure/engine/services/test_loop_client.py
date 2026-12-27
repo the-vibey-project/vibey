@@ -21,6 +21,8 @@ from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
+from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_purpose import RunPurpose
 from vibey.domain.engine.models.run_result import RunResult
@@ -337,3 +339,53 @@ async def test_the_in_memory_client_scripts_routes_and_results() -> None:
     assert len(client.requests) == 2
     assert isinstance(client, LoopClientInterface)
     assert isinstance(client, LoopRoutingPortInterface)
+
+
+async def test_the_in_memory_client_reports_a_scripted_acceptance() -> None:
+    request = run_request()
+    fake = InMemoryLoopClient(
+        clock=Clock(),
+        results={request.run_id: result(request)},
+        accepted={request.run_id: accepted(request)},
+    )
+    seen: list[RunAccepted] = []
+
+    await fake.submit_and_wait(request, accept_wait=SHORT, run_wait=SHORT, on_accepted=seen.append)
+
+    assert seen == [accepted(request)]
+
+
+async def test_an_acceptance_is_reported_before_the_result() -> None:
+    side = await Loopside().open()
+    request = run_request()
+    seen: list[RunAccepted] = []
+    call = asyncio.create_task(
+        side.client.submit_and_wait(
+            request, accept_wait=LONG, run_wait=LONG, on_accepted=seen.append
+        )
+    )
+    delivery = await side.received()
+
+    await side.answer(delivery, accepted(request), result(request))
+
+    assert await call == result(request)
+    assert seen == [accepted(request)]
+
+
+async def test_a_control_is_published_to_its_loop_with_no_reply() -> None:
+    side = await Loopside().open()
+    exchange = NAMES.control_exchange()
+    await side.amqp.declare_exchange(exchange, "topic")
+    await side.amqp.declare_queue("controls")
+    await side.amqp.bind("controls", exchange, NAMES.control_keys(Loop.SOVEREIGNLOOP)[0])
+    control = RunControl(uuid4(), RunControlCommand.STOP, None, None)
+
+    await side.client.publish_control(Loop.SOVEREIGNLOOP, control)
+    fake = InMemoryLoopClient(clock=Clock())
+    await fake.publish_control(Loop.SOVEREIGNLOOP, control)
+
+    delivery = await side.amqp.get("controls")
+    assert delivery is not None
+    assert CODEC.from_bytes(delivery.body) == control
+    assert delivery.properties.reply_to is None
+    assert fake.controls == [(Loop.SOVEREIGNLOOP, control)]
