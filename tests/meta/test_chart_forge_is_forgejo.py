@@ -82,3 +82,13 @@ def test_cluster_smoke_waits_for_forgejo_and_proves_it() -> None:
     assert "vibey-vibey-gitea" not in workflow
     assert "Contract - the forge surface is Forgejo, configured by FORGEJO__ variables" in workflow
     assert "Contract - an upgrade never silently deletes the old Gitea volume" in workflow
+
+
+def test_the_volume_guard_release_leaves_the_crd_to_the_installed_one() -> None:
+    """A server-side dry run of a second release is refused if it renders the owned CRD."""
+    steps = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["cluster-smoke"]["steps"]
+    (guard,) = [s for s in steps if "old Gitea volume" in s.get("name", "")]
+    script = guard["run"].replace("\\\n", " ")
+    renders = [line for line in script.splitlines() if "helm template guard " in line]
+    assert len(renders) == 2
+    assert all("--set operator.installCRD=false" in line for line in renders)
