@@ -190,7 +190,7 @@ def test_the_cli_reference_lists_the_same_panels_in_the_same_order() -> None:
         (panel.title, [entry.name for entry in panel.entries]) for panel in HelpLayout.PANELS
     ]
     documented = [
-        (title, [name.rstrip("…") for name in re.findall(r"`([a-z]+)`…?", names)])
+        (title, [name.rstrip("…") for name in re.findall(r"`([a-z-]+)`…?", names)])
         for title, names in listed
         if title in {panel.title for panel in HelpLayout.PANELS}
     ]

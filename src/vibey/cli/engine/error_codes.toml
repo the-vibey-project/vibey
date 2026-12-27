@@ -1003,3 +1003,19 @@ cause = "The queue backend is rabbitmq, and no URL for its broker is configured.
 fix = '''
 Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or use the database queue with VIBEY_QUEUE_BACKEND=postgres.
 '''
+
+[[error]]
+code = "E0127"
+class = "vibey.domain.engine.models.insufficient_disk_error.InsufficientDiskError"
+title = "A write does not fit on its filesystem"
+cause = "The size to be written, with headroom and reserve, is more than the free space, or the free space could not be read. Nothing was written."
+fix = "Free space on the filesystem the message names, or point the target at one with room, then run the command again."
+
+[[error]]
+code = "E0128"
+class = "vibey.infrastructure.engine.models.loop_service_not_configured.LoopServiceNotConfigured"
+title = "A loop service has no AMQP URL to serve from"
+cause = "A loop service consumes from the message bus, and no AMQP URL is configured."
+fix = '''
+export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/
+'''

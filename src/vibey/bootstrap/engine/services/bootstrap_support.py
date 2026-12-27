@@ -188,6 +188,7 @@ from vibey.application.engine.services.run_inputs_service import RunInputsServic
 from vibey.application.engine.services.run_inputs_settings_loader import RunInputsSettingsLoader
 from vibey.application.engine.services.run_web_grants import RunWebGrants
 from vibey.application.engine.services.selecting_engine_provider import SelectingEngineProvider
+from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
 from vibey.application.engine.services.session_registry_sweep import SessionRegistrySweep
 from vibey.application.engine.services.session_web_principals import SessionWebPrincipals
 from vibey.application.engine.services.spend_metering_ledger import SpendMeteringLedger
@@ -211,8 +212,10 @@ from vibey.bootstrap.engine.services.interfaces.bootstrap_support_interface impo
 from vibey.bootstrap.engine.services.interfaces.resources_factory_interface import (
     ResourcesFactoryInterface,
 )
+from vibey.bootstrap.engine.services.loop_client_composition import LoopClientComposition
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
+from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.bootstrap.engine.services.worker_gate_seams import WorkerGateSeams
@@ -263,6 +266,8 @@ from vibey.domain.engine.services.notifications_config import NotificationsConfi
 from vibey.domain.engine.services.queue_names import QueueNames
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
+from vibey.infrastructure.bootstrap.services.amqp_client import AmqpClient
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
     AmqpClientInterface,
 )
@@ -273,6 +278,10 @@ from vibey.infrastructure.engine.controllers.secrets_session_token_source import
 )
 from vibey.infrastructure.engine.controllers.session_registry import SessionRegistry
 from vibey.infrastructure.engine.controllers.settings_support import SettingsSupport
+from vibey.infrastructure.engine.models.engine_invocation_not_configured import (
+    EngineInvocationNotConfigured,
+)
+from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
 from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
@@ -347,6 +356,9 @@ from vibey.infrastructure.engine.services.in_memory_azure_client_adapter import 
 from vibey.infrastructure.engine.services.integration_branch import IntegrationBranch
 from vibey.infrastructure.engine.services.interfaces.hub_gateway_interface import (
     HubGatewayInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
+    LoopClientInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.marketplace_store_interface import (
     MarketplaceStoreInterface,
@@ -873,6 +885,8 @@ limit, not a policy limit -- about 1.4 million years."""
         resources: AppResources,
         project: ProjectRecord,
         engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None,
+        *,
+        service: ServiceModeComposition | None = None,
     ) -> tuple[LocalEngineSettings, dict[EngineId, EngineAdapterInterface], ContainerIsolation]:
         """The engines a full worker runs, each as its sessions will be started."""
         adapters = dict(
@@ -890,6 +904,10 @@ limit, not a policy limit -- about 1.4 million years."""
             LocalEndpointEnvironment(os.environ)
         ).items():
             adapters.setdefault(engine_id, local_adapter)
+        # `[engines] invocation = "service"`: the same pool, reached through the two loops.
+        if service is not None:
+            service.refuse_what_a_seat_host_would_drop(project.config)
+            adapters = dict(service.adapters(frozenset(adapters)))
         # What each engine session may see of this worker's environment: an allow-list,
         # widened only by the project's `engine_environment` object and never onto vibey's
         # own DSN. Built here, from the project record, so a malformed or forbidden
@@ -908,6 +926,38 @@ limit, not a policy limit -- about 1.4 million years."""
             for engine_id, adapter in adapters.items()
         }
         return local, adapters, container_isolation
+
+    @staticmethod
+    def service_mode(resources: AppResources, *, owner: str) -> ServiceModeComposition | None:
+        """The service-mode composition, or None when engines are local processes. Service
+        mode with no broker URL raises before any adapter is built."""
+        # Read as the other optional fields are: a stand-in for `resources` may carry none.
+        settings = getattr(resources, "engine_invocation", None)
+        if settings is None or settings.mode != "service":
+            return None
+        if resources.loop_client is None:
+            raise EngineInvocationNotConfigured()
+        probe_cwd = UserStateFolder().path() / "loop-probe"
+        probe_cwd.mkdir(parents=True, exist_ok=True)
+        return ServiceModeComposition(
+            client=resources.loop_client,
+            config=settings.loop_services,
+            clock=resources.clock,
+            caller=owner,
+            probe_cwd=probe_cwd,
+        )
+
+    @staticmethod
+    def worker_engine_adapters(
+        resources: AppResources,
+        adapters: dict[EngineId, EngineAdapterInterface],
+        *,
+        owner: str,
+    ) -> dict[EngineId, EngineAdapterInterface]:
+        """The adapters this worker's engines are reached through: the given local processes,
+        or in service mode one bus adapter per engine of the same pool."""
+        service = BootstrapSupport.service_mode(resources, owner=owner)
+        return adapters if service is None else dict(service.adapters(frozenset(adapters)))
 
     @staticmethod
     def build_full_worker(
@@ -936,8 +986,9 @@ limit, not a policy limit -- about 1.4 million years."""
         sweep). `azure_client` defaults to the in-memory adapter -- real `az`
         wiring is an explicit later decision, never an accidental default.
         """
+        service = BootstrapSupport.service_mode(resources, owner=owner)
         local, adapters, container_isolation = BootstrapSupport._worker_engine_adapters(
-            resources, project, engine_adapters
+            resources, project, engine_adapters, service=service
         )
         azure = azure_client if azure_client is not None else InMemoryAzureClientAdapter()
         deploy_config = deploy if deploy is not None else DeployConfig.from_mapping(project.config)
@@ -970,7 +1021,7 @@ limit, not a policy limit -- about 1.4 million years."""
             gate_notices=gate_notices,
             notification_config=project.config,
         )
-        engine_provider = SelectingEngineProvider(
+        engine_provider: SelectingEngineProvider | SelectingLoopProvider = SelectingEngineProvider(
             selector=resources.engine_selector,
             health=resources.engine_health_service,
             adapters=adapters,
@@ -989,6 +1040,14 @@ limit, not a policy limit -- about 1.4 million years."""
             failover=failover.guard,
             failover_prober=failover.prober,
         )
+        if service is not None:
+            engine_provider = service.provider(
+                resources,
+                adapters=adapters,
+                owner=owner,
+                allow_list=allow_list,
+                local_engines=local.enabled_engines,
+            )
         # The runaway brake: caps come from the project's own config
         # (max_cycle_dollars / max_cycle_turns, set at `vibey new` and changed by
         # `vibey budget`). Without either, spend stays uncapped -- opting in is
@@ -1382,6 +1441,7 @@ limit, not a policy limit -- about 1.4 million years."""
         url: str | None = None,
         config: VibeyConfig | None = None,
         resources_factory: ResourcesFactoryInterface | None = None,
+        loop_amqp_factory: Callable[[AmqpSettings], AmqpClientInterface] = AmqpClient,
         config_resolver: StartupConfigResolverInterface | None = None,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
@@ -1391,6 +1451,7 @@ limit, not a policy limit -- about 1.4 million years."""
         bus_recomputer_task: asyncio.Task[None] | None = None
         telemetry_exporter: TelemetryExporterInterface | None = None
         surface_composition: SurfaceComposition | None = None
+        loop_composition: LoopClientComposition | None = None
         queue_client: AmqpClientInterface | None = None
         try:
             resolved_config = config
@@ -1436,6 +1497,15 @@ limit, not a policy limit -- about 1.4 million years."""
                 else ConfigLoader.environment_config().load()
             )
             bus_settings = declared.bus
+            # The loop bus has its own connection, apart from the job queue's. With no URL
+            # nothing is opened here; `service_mode` refuses when a worker is composed.
+            invocation = EngineInvocationSettings.from_sources(declared, os.environ)
+            loop_client: LoopClientInterface | None = None
+            if invocation.mode == "service" and invocation.amqp_url:
+                loop_composition = LoopClientComposition(
+                    settings=invocation, clock=SystemClock(), amqp_factory=loop_amqp_factory
+                )
+                loop_client = await loop_composition.open()
             reap_settings: QueueReapConfigInterface = declared.queue.reap
             defect_settings: QueueDefectConfig = declared.queue.defect
             # A skipped vibey.toml leaves this at what the environment alone declares, and so at
@@ -1763,10 +1833,14 @@ limit, not a policy limit -- about 1.4 million years."""
                     engine_dispatch_store=store.engine_dispatch_store,
                     failover_store=store.failover_store,
                     telemetry_exporter=telemetry_exporter,
+                    loop_client=loop_client,
+                    engine_invocation=invocation,
                     surface_client=selected.lane_client,
                     surface_caller=surface_composition.caller,
                 )
         finally:
+            if loop_composition is not None:
+                await loop_composition.aclose()
             if queue_client is not None:
                 await queue_client.close()
             if surface_composition is not None:

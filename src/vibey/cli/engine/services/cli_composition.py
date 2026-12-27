@@ -68,6 +68,9 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
         LocalDatabaseDoctorInterface,
     )
+    from vibey.cli.engine.services.interfaces.loop_bus_doctor_interface import (
+        LoopBusDoctorInterface,
+    )
     from vibey.cli.engine.services.interfaces.sabbath_command_interface import (
         SabbathCommandInterface,
     )
@@ -135,6 +138,7 @@ class CliComposition(CliCompositionInterface):
         ollama_residency: OllamaResidencyInterface | None = None,
         claude_processes: ClaudeLoopProcessFactoryInterface | None = None,
         sabbath: SabbathCommandInterface | None = None,
+        loop_bus: LoopBusDoctorInterface | None = None,
         gate_auto_answer_sweep: Callable[..., GateAutoAnswerSweepInterface] | None = None,
         design_auto_accept: Callable[..., DesignAutoAcceptInterface] | None = None,
         worker_stopper: Callable[[], WorkerStopperInterface] | None = None,
@@ -168,6 +172,7 @@ class CliComposition(CliCompositionInterface):
         self._ollama_residency = ollama_residency
         self._claude_processes = claude_processes
         self._sabbath = sabbath
+        self._loop_bus = loop_bus
         self._gate_auto_answer_sweep = gate_auto_answer_sweep
         self._design_auto_accept = design_auto_accept
         self._worker_stopper = worker_stopper
@@ -286,6 +291,10 @@ class CliComposition(CliCompositionInterface):
     @property
     def sabbath(self) -> SabbathCommandInterface | None:
         return self._sabbath
+
+    @property
+    def loop_bus(self) -> LoopBusDoctorInterface | None:
+        return self._loop_bus
 
     @property
     def gate_auto_answer_sweep(self) -> Callable[..., GateAutoAnswerSweepInterface] | None:

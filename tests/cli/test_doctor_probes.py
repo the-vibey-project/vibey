@@ -71,6 +71,7 @@ async def test_printing_helpers_are_captured_not_leaked(
 
 def test_the_editor_probes_run_in_doctors_order() -> None:
     assert [p.name for p in DoctorProbes.local_doctor_probes()] == [
+        "loop-bus",
         "database-security",
         "db-passwordless",
         "hub-exposure",

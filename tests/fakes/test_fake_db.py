@@ -326,7 +326,7 @@ def _migration_checks(directory: Path) -> set[str]:
         found -= set(_DROPPED.findall(sql))
         for line in sql.splitlines():
             inline = _INLINE.match(line)
-            if inline and inline.group(1).upper() != "CONSTRAINT":
+            if inline and inline.group(1).upper() not in ("ADD", "CONSTRAINT"):
                 found.add(f"{path.name}:{inline.group(1)}")
     return found
 
@@ -337,3 +337,18 @@ def test_every_migration_check_is_modelled_or_declared() -> None:
     assert checks == set(CHECKS) | set(NOT_MODELLED)
     assert not set(CHECKS) & set(NOT_MODELLED)
     assert all(reason.strip() for reason in NOT_MODELLED.values())
+
+
+@pytest.mark.parametrize(("present", "passes"), [(0, True), (3, False), (6, True)])
+def test_a_segment_manifest_is_whole_or_absent(present: int, passes: bool) -> None:
+    columns = (
+        "plaintext_digest",
+        "plaintext_bytes",
+        "prev_link",
+        "end_link",
+        "chain_scheme",
+        "event_digests",
+    )
+    row = {column: "x" if at < present else None for at, column in enumerate(columns)}
+
+    assert CHECKS["ledger_segment_manifest"][1](row) is passes

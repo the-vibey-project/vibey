@@ -18,6 +18,8 @@ from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
 from vibey.domain.engine.models.seat_cursor import SeatCursor
+from vibey.infrastructure.bootstrap.models.amqp_not_connected import AmqpNotConnected
+from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.engine.models.fence_decision import FenceDecision
 from vibey.infrastructure.engine.models.fence_holder import FenceHolder
 from vibey.infrastructure.engine.models.fence_outcome import FenceOutcome
@@ -497,3 +499,74 @@ class FakeLoopRouter:
             seat_depth=None,
             seat_oldest_wait_seconds=None,
         )
+
+
+class FakeDeadLetterReplier:
+    """DeadLetterReplierInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+
+
+class FakeControlConsumer:
+    """ControlConsumerInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+
+
+class FakeProbeConsumer:
+    """ProbeConsumerInterface in memory: records whether it is running."""
+
+    def __init__(self) -> None:
+        self.started = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+
+
+class FakeLoopServiceProcess:
+    """LoopServiceProcessInterface in memory: records its lifecycle calls."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self._stopping = asyncio.Event()
+
+    async def start(self) -> None:
+        self.calls.append("start")
+
+    async def run_forever(self) -> None:
+        self.calls.append("run_forever")
+        await self._stopping.wait()
+
+    async def stop(self, grace_seconds: float) -> None:
+        self.calls.append(f"stop:{grace_seconds}")
+        self._stopping.set()
+
+
+class UnreachableAmqpClient(InMemoryAmqpClient):
+    """A broker that refuses every connection."""
+
+    def __init__(self, error: str = "connection refused") -> None:
+        super().__init__()
+        self.error = error
+        self.attempts = 0
+
+    async def connect(self) -> None:
+        self.attempts += 1
+        raise AmqpNotConnected(self.error)

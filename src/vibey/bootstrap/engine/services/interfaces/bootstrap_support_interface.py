@@ -87,6 +87,9 @@ if TYPE_CHECKING:
     from vibey.bootstrap.engine.services.interfaces.engine_failover_seams_interface import (
         EngineFailoverSeamsInterface,
     )
+    from vibey.bootstrap.engine.services.interfaces.service_mode_composition_interface import (
+        ServiceModeCompositionInterface,
+    )
     from vibey.bootstrap.engine.services.interfaces.worker_gate_seams_interface import (
         WorkerGateSeamsInterface,
     )
@@ -204,6 +207,23 @@ class BootstrapSupportInterface(Protocol):
     @staticmethod
     def migrations_dir() -> Path:
         """The directory the schema's migrations ship in: package data under `vibey/infrastructure/engine/db/migrations/`, so a source checkout, the image and an installed wheel read the same files. Derived in one place, `MigrationCatalog`, because two copies of this answer would drift silently -- and one did: while it was `parents[2] / "migrations"` from this file, the wheel shipped no migrations at all."""
+        ...
+
+    @staticmethod
+    def service_mode(
+        resources: AppResources, *, owner: str
+    ) -> ServiceModeCompositionInterface | None:
+        """The service-mode composition, or None when engines are local processes. Service mode with no broker URL raises before any adapter is built."""
+        ...
+
+    @staticmethod
+    def worker_engine_adapters(
+        resources: AppResources,
+        adapters: dict[EngineId, EngineAdapterInterface],
+        *,
+        owner: str,
+    ) -> dict[EngineId, EngineAdapterInterface]:
+        """The adapters this worker's engines are reached through: the given local processes, or in service mode one bus adapter per engine of the same pool."""
         ...
 
     @staticmethod

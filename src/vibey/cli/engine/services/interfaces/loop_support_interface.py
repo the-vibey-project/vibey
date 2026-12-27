@@ -6,6 +6,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.cli.engine.services.interfaces.loop_service_command_interface import (
+        LoopServiceCommandInterface,
+    )
     from vibey.cli.engine.services.interfaces.loop_submit_command_interface import (
         LoopSubmitCommandInterface,
     )
@@ -17,3 +20,6 @@ class LoopSupportInterface(Protocol):
 
     @classmethod
     def submit_instance(cls) -> LoopSubmitCommandInterface: ...
+
+    @classmethod
+    def service_instance(cls) -> LoopServiceCommandInterface: ...

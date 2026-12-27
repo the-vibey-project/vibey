@@ -7,11 +7,17 @@ Dependencies point inward. `import-linter` enforces this in CI through contracts
 render` rewrites `.importlinter`; `check` fails on drift). The tree is one package
 (ADR-0115): `src/vibey/<layer>/<context>/<folder>/<module>.py`.
 
+The contracts, by the names `.importlinter` gives them: `Onion architecture layering`; `domain
+imports stdlib and itself`; `application and tui import no ORM and no database driver`; `asyncpg is
+imported only where the layout says`; `nothing inward of cli and tui imports the composition root`;
+one `<context> imports another context only along a declared edge` per context; `Interfaces declare
+seams, never consume them`; and `models and contracts import no repositories or controllers`.
+
 ```
 src/vibey/
 ├── domain/            # PURE. stdlib and vibey.domain only. No I/O, no async, no clock.
 ├── application/       # Protocol ports + use cases. Imports domain + stdlib.
-├── infrastructure/    # Adapters. ONLY layer that may import asyncpg, httpx, SDKs, etc.
+├── infrastructure/    # Adapters: SQLAlchemy, database drivers, httpx, aio-pika, SDKs.
 ├── cli/               # Typer. Calls application via bootstrap.
 ├── tui/               # Textual. Calls application via bootstrap. (outside the coverage floor)
 ├── capabilities/ jsonrpc/ mcp/   # the runners' shared protocol layers (context `runners`)
@@ -27,8 +33,13 @@ are behaviour, and an `interfaces/` folder sits beside each.
 ## Where does new code go?
 
 1. **Touches FS, network, clock, database, or an SDK?** -> `infrastructure/<context>/`, behind a
-   `Protocol` in the `interfaces/` folder beside the port's services. Never `import asyncpg` or
-   vendor SDKs elsewhere.
+   `Protocol` in the `interfaces/` folder beside the port's services
+   (`application/<context>/services/interfaces/` for the application's ports). Persistence goes
+   through `PostgresOrmInterface` (`infrastructure/engine/repositories/`), SQLAlchemy 2 async over
+   asyncpg (ADR-0136, proposed). Never `import asyncpg` or vendor SDKs elsewhere: the modules
+   allowed the driver are listed in `[tool.vibey.layout.driver]`, a list that only shrinks, and
+   `tests/meta/test_raw_sql_budget.py` fails when the raw SQL in a file differs from
+   `tests/meta/raw_sql_budget.json`.
 2. **Pure decision, zero I/O?** -> `domain/<context>/`. Examples: `phase`, `rotation`, `noloss`,
    `circuit`, `effort`.
 3. **Orchestration (port -> domain -> port)?** -> `application/<context>/`.
@@ -36,6 +47,26 @@ are behaviour, and an `interfaces/` folder sits beside each.
 5. **Wiring concrete implementations to Protocols?** -> `bootstrap/` ONLY.
 
 When in doubt, push logic inward. `lint-imports` names the broken contract when you violate the onion.
+
+## Queues, lanes and measurements
+
+- **Jobs** go through the job repository port (`job_repository_interface.py`), never to a backend
+  directly (ADR-0044). PostgreSQL is always the record. `[queue] backend` (or
+  `VIBEY_QUEUE_BACKEND`) selects what dispatches: `postgres` is the default in code today,
+  `rabbitmq` is selectable, and ADR-0044 names RabbitMQ as the intended default. A handler never
+  assumes which one it runs on.
+- **Engine runs** go to a loop's queue: two loops, one instance per model (8.c). See the
+  `vibey-engine-adapters` skill.
+- **Test runs** go to the one test harness per machine (8.e): `vibey test run`. Never start a
+  second pytest beside a running one. See the `vibey-testing` skill.
+- **Surface operations** (tracker, docs, secrets, files, email, SMS, messaging, configuration,
+  cache, blob storage, security events) go through the surface's port
+  (`*_port_interface.py`); each surface is driven by one lane on the bus (8.f, ADR-0133,
+  proposed; the `queue` transport is not yet the default).
+- **Every new loop, lane, queue, surface or test run records its measurements** through
+  `MeasurementPortInterface` in the same change (8.g, ADR-0128). Unmeasured is incomplete.
+- **Every application port is entered in `tests/fakes/registry.py`**, with its in-memory fake;
+  `tests/fakes/test_port_parity.py` fails on a new port that is not.
 
 ## Shape: classes, behind interfaces
 

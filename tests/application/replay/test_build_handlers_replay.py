@@ -16,6 +16,7 @@ import pytest
 
 from tests.application.fakes import FakeHumanGateRepository, FakeJobRepository, make_job
 from tests.application.replay.harness import (
+    LEASE,
     CallBatches,
     ContentLedger,
     ReplayCase,
@@ -440,3 +441,15 @@ def test_every_case_defined_here_is_run() -> None:
     defined = [value for value in globals().values() if isinstance(value, ReplayCase)]
     assert defined == []  # no stray module-level case outside CASES
     assert len(CASES) == len({(case.kind, case.name) for case in CASES})
+
+
+async def test_a_redelivered_integrate_records_its_gate_results_once(tmp_path: Path) -> None:
+    rig = _integrate(tmp_path)
+    await rig.handler.handle(rig.jobs.lease(rig.job.id, owner="worker-1", lease=LEASE))
+    rig.jobs.expire_lease(rig.job.id)
+    await rig.jobs.reap()  # the worker died before acking
+    rig.jobs.make_all_due()
+    await rig.redeliver().handle(rig.jobs.lease(rig.job.id, owner="worker-2", lease=LEASE))
+
+    entries = rig.handler._ledger.entries  # both deliveries share this ledger
+    assert [e["payload"]["artifact_id"] for e in entries] == ["integrate-gates-item-1"]

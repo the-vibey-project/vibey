@@ -14,6 +14,7 @@ from vibey.application.engine.services.interfaces.ledger_segment_store_interface
     LedgerSegmentStoreInterface,
 )
 from vibey.domain.engine.models.ledger_segment_conflict import LedgerSegmentConflict
+from vibey.domain.engine.models.segment_manifest import SegmentManifest
 from vibey.domain.engine.services.interfaces.ledger_segment_interface import LedgerSegmentInterface
 from vibey.domain.engine.services.ledger_segment import LedgerSegment
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_segment_store_interface import (
@@ -54,6 +55,7 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
                     codec=segment.codec,
                     digest=segment.digest,
                     data=segment.data,
+                    **self._manifest_values(segment.manifest),
                 )
                 .on_conflict_do_nothing(
                     index_elements=[table.c["project_id"], table.c["first_seq"]]
@@ -121,4 +123,31 @@ class PostgresLedgerSegmentStore(PostgresLedgerSegmentStoreInterface, LedgerSegm
             codec=row["codec"],
             digest=row["digest"],
             data=bytes(row["data"]),
+            manifest=PostgresLedgerSegmentStore._manifest(row),
+        )
+
+    @staticmethod
+    def _manifest_values(manifest: SegmentManifest | None) -> dict[str, object]:
+        if manifest is None:
+            return {}
+        return {
+            "plaintext_digest": manifest.plaintext_digest,
+            "plaintext_bytes": manifest.plaintext_bytes,
+            "prev_link": manifest.prev_link,
+            "end_link": manifest.end_link,
+            "chain_scheme": manifest.chain_scheme,
+            "event_digests": [list(pair) for pair in manifest.event_digests],
+        }
+
+    @staticmethod
+    def _manifest(row: Mapping[str, Any]) -> SegmentManifest | None:
+        if row["prev_link"] is None:
+            return None
+        return SegmentManifest(
+            plaintext_digest=row["plaintext_digest"],
+            plaintext_bytes=row["plaintext_bytes"],
+            prev_link=row["prev_link"],
+            end_link=row["end_link"],
+            chain_scheme=row["chain_scheme"],
+            event_digests=tuple((seq, digest) for seq, digest in row["event_digests"]),
         )

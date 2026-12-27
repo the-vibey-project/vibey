@@ -24,8 +24,13 @@ class LedgerSegmentCodecInterface(Protocol):
         """The codec name it seals under and opens."""
         ...
 
-    def seal(self, project_id: UUID, events: Sequence[LedgerEvent]) -> LedgerSegmentInterface:
-        """The segment for `events`; `ValueError` unless they are one contiguous run."""
+    def seal(
+        self, project_id: UUID, events: Sequence[LedgerEvent], *, prev_link: str | None = None
+    ) -> LedgerSegmentInterface:
+        """The segment for `events`; `ValueError` unless they are one contiguous run.
+
+        It carries a manifest when the chain link before it is known: `prev_link`, or
+        genesis for a run starting at seq 1."""
         ...
 
     def open(self, project_id: UUID, segment: LedgerSegmentInterface) -> tuple[dict[str, Any], ...]:

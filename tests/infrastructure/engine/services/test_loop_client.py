@@ -389,3 +389,87 @@ async def test_a_control_is_published_to_its_loop_with_no_reply() -> None:
     assert CODEC.from_bytes(delivery.body) == control
     assert delivery.properties.reply_to is None
     assert fake.controls == [(Loop.SOVEREIGNLOOP, control)]
+
+
+async def _probed(amqp: InMemoryAmqpClient, client: LoopClient) -> list[AmqpDeliveryInterface]:
+    """The probe queue, as ADR-0046 §3 declares it, collecting what arrives."""
+    seen: list[AmqpDeliveryInterface] = []
+
+    async def take(delivery: AmqpDeliveryInterface) -> None:
+        seen.append(delivery)
+        await delivery.complete()
+
+    queue = NAMES.probe_queue(Loop.SOVEREIGNLOOP)
+    await amqp.declare_exchange(NAMES.runs_exchange(), "direct")
+    await amqp.declare_queue(queue)
+    await amqp.bind(queue, NAMES.runs_exchange(), NAMES.probe_key(Loop.SOVEREIGNLOOP))
+    await amqp.consume(queue, prefetch=1, handler=take)
+    await client.start()
+    return seen
+
+
+async def _probe_client() -> tuple[InMemoryAmqpClient, LoopClient]:
+    amqp = InMemoryAmqpClient()
+    await amqp.connect()
+    return amqp, LoopClient(amqp=amqp, names=NAMES, codec=CODEC, clock=Clock())
+
+
+async def test_a_probe_goes_to_the_probe_queue_and_returns_the_loops_answer() -> None:
+    amqp, client = await _probe_client()
+    seen = await _probed(amqp, client)
+
+    waiting = asyncio.create_task(
+        client.probe(Loop.SOVEREIGNLOOP, ("--version",), cwd="/work", timeout=LONG)
+    )
+    while not seen:
+        await asyncio.sleep(0)
+    request = CODEC.from_bytes(seen[0].body)
+    assert isinstance(request, RunRequest)
+    assert request.purpose is RunPurpose.PROBE
+    assert (request.engine_id, request.args, request.cwd) == (
+        "gptossloop",
+        ("--version",),
+        "/work",
+    )
+    assert request.start_by == NOW + LONG / 2
+    reply_to = seen[0].properties.reply_to
+    assert reply_to is not None
+    answer = replace(client._lost(request, LONG), detail="answered")
+    for message in (accepted(request), answer):
+        await amqp.publish(
+            "",
+            reply_to,
+            CODEC.to_bytes(message),
+            AmqpProperties(correlation_id=str(request.run_id)),
+        )
+
+    assert await waiting == answer
+
+
+async def test_a_probe_nothing_answers_is_none_and_names_the_pinned_engine() -> None:
+    amqp, client = await _probe_client()
+    seen = await _probed(amqp, client)
+
+    answer = await client.probe(
+        Loop.SOVEREIGNLOOP, ("--version",), cwd="/work", timeout=SHORT, engine_id="qwenloop"
+    )
+
+    assert answer is None
+    request = CODEC.from_bytes(seen[0].body)
+    assert isinstance(request, RunRequest)
+    assert request.engine_id == "qwenloop"
+    assert request.deadline_seconds == 1
+
+
+async def test_a_probe_is_released_when_the_client_stops() -> None:
+    amqp, client = await _probe_client()
+    seen = await _probed(amqp, client)
+    waiting = asyncio.create_task(
+        client.probe(Loop.SOVEREIGNLOOP, ("--version",), cwd="/work", timeout=LONG)
+    )
+    while not seen:
+        await asyncio.sleep(0)
+
+    await client.stop()
+
+    assert await waiting is None
