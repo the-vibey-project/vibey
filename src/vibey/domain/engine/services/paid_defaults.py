@@ -3,7 +3,7 @@
 
 8.b: "Where a human declares a paid counterparty without naming which, the default is fixed":
 Claude (paidloop's default model, through claudeloop), VS Code (the default IDE for paid
-loops), AWS (the default paid cloud) and GitHub (the default paid forge). The four values live
+loops), Azure (the default paid cloud until the AWS adapter exists) and GitHub (the default paid forge). The four values live
 here, once, as declared data (10.e, 12.c).
 
 The catalogue is consulted only after a human has written a paid declaration. A default among
@@ -38,7 +38,14 @@ class PaidDefaults(PaidDefaultsInterface):
             "paidloop's default model, through claudeloop",
         ),
         PaidDefault(PaidSurface.IDE, "VS Code", "vscode-paid", "the default IDE for paid loops"),
-        PaidDefault(PaidSurface.CLOUD, "AWS", "aws", "the default paid cloud"),
+        # Interim, ruled by the operator on 2026-12-26: AWS is 8.b's default, and has no
+        # deployment adapter yet. This entry returns to AWS when it has one.
+        PaidDefault(
+            PaidSurface.CLOUD,
+            "Azure",
+            "azure",
+            "the default paid cloud until the AWS adapter exists",
+        ),
         PaidDefault(PaidSurface.FORGE, "GitHub", "github", "the default paid forge"),
     )
 

@@ -169,9 +169,10 @@ class ForgeAdapterInterface(Protocol):
         ...
 
     def create_change_request(
-        self, *, base: str, head: str, title: str, body: str
+        self, *, base: str, head: str, title: str, body: str, draft: bool = ...
     ) -> tuple[int | None, str]:
-        """Open a change request from `head` into `base`; its number, and a problem."""
+        """Open a change request from `head` into `base`, as a draft when asked; its number,
+        and a problem."""
         ...
 
     def update_change_request(self, number: int, *, title: str, body: str) -> tuple[bool, str]:

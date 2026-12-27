@@ -59,7 +59,7 @@ class PlatformProbes(PlatformProbesInterface):
         cls, client: OllamaClientInterface, platform_name: str = ""
     ) -> RunnerParallelismInterface:
         if cls._linux(platform_name):
-            return SystemdParallelism()
+            return SystemdParallelism(client)
         return MacOSAppParallelism(client)
 
     @classmethod

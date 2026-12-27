@@ -1,11 +1,12 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-import json
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import ARRAY, Text, func, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 
 from vibey.application.engine.contracts.cap_change_outcome import CapChangeOutcome
 from vibey.application.engine.contracts.project_record import ProjectRecord
@@ -20,10 +21,14 @@ from vibey.domain.engine.services.interfaces.cap_change_planner_interface import
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_project_budget_store_interface import (
     PostgresProjectBudgetStoreInterface,
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.repositories.project_budget_store_support import (
     ProjectBudgetStoreSupport,
 )
@@ -44,7 +49,7 @@ class PostgresProjectBudgetStore(PostgresProjectBudgetStoreInterface):
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         planner: CapChangePlannerInterface = BudgetCaps.cap_change_planner(),
         caps: CapsParser = LedgerBudgetSource.caps_from_config,
@@ -54,7 +59,8 @@ class PostgresProjectBudgetStore(PostgresProjectBudgetStoreInterface):
     ) -> None:
         if drafts is None:
             drafts = ProjectBudgetStoreSupport.budget_cap_drafts()
-        self._pool = pool
+        self._orm = orm
+        self._projects = OrmTables().table("project")
         self._planner = planner
         self._caps = caps
         self._drafts = drafts
@@ -70,10 +76,15 @@ class PostgresProjectBudgetStore(PostgresProjectBudgetStoreInterface):
         account: str,
         at: datetime,
     ) -> CapChangeOutcome:
-        async with self._pool.acquire() as conn, conn.transaction():
-            project = self._project(
-                project_id, await conn.fetchrow(ProjectBudgetStoreSupport._LOCK_PROJECT, project_id)
+        projects = self._projects
+        async with self._orm.transaction() as conn:
+            # FOR NO KEY UPDATE: never blocks the KEY SHARE an event or a job takes.
+            locked = (
+                select(projects)
+                .where(projects.c["id"] == project_id)
+                .with_for_update(key_share=True)
             )
+            project = self._project(project_id, (await conn.execute(locked)).mappings().first())
             max_dollars, max_turns = self._caps(project.config)
             changes = self._planner.plan(CycleCaps(max_dollars, max_turns), request)
             if not changes:
@@ -82,19 +93,26 @@ class PostgresProjectBudgetStore(PostgresProjectBudgetStoreInterface):
             written = {
                 change.field.value: change.new for change in changes if change.new is not None
             }
-            settled = self._project(
-                project_id,
-                await conn.fetchrow(
-                    ProjectBudgetStoreSupport._WRITE_CAPS, project_id, cleared, json.dumps(written)
-                ),
+            # `(config - cleared) || written`: only the changed keys move.
+            config = (
+                projects.c["config"]
+                .op("-", return_type=JSONB)(literal(cleared, ARRAY(Text)))
+                .op("||", return_type=JSONB)(literal(written, JSONB))
             )
+            write = (
+                update(projects)
+                .where(projects.c["id"] == project_id)
+                .values(config=config, updated_at=func.now())
+                .returning(*projects.c)
+            )
+            settled = self._project(project_id, (await conn.execute(write)).mappings().first())
             for change in changes:
                 await self._appender.append(
                     conn, self._drafts.build(settled, change, by=by, account=account, at=at)
                 )
             return CapChangeOutcome(project=settled, changes=changes)
 
-    def _project(self, project_id: UUID, row: asyncpg.Record | None) -> ProjectRecord:
+    def _project(self, project_id: UUID, row: Mapping[Any, Any] | None) -> ProjectRecord:
         if row is None:
             raise UnknownProject(f"unknown project {project_id}")
-        return self._rows.to_record(row)
+        return self._rows.to_record(dict(row))

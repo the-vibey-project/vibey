@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -21,6 +22,7 @@ from uuid import UUID
 import pytest
 
 from vibey.application.engine.contracts.session_sweep_report import SessionSweepReport
+from vibey.application.engine.services.session_registry_sweep import SessionRegistrySweep
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
 from vibey.domain.engine.models.config_error import ConfigError
@@ -62,27 +64,21 @@ def _principal(n: int, expires_at: float) -> SessionPrincipal:
     return SessionPrincipal(name=f"session:{run}", run_id=run, expires_at=expires_at)
 
 
-def _registry_in(monkeypatch: pytest.MonkeyPatch, state: Path) -> SessionRegistry:
-    """The worker's sweep reads `state`, as it would read the person's `[hub] state_dir`."""
-    monkeypatch.setattr(
-        BootstrapSupport,
-        "session_registry_sweep",
-        lambda **_: real_session_registry_sweep(state_dir=state),
-    )
-    return SessionRegistry(state)
+def _sweeping(state: Path) -> Callable[[], SessionRegistrySweep]:
+    """The sweep's `compose` seam reading `state`, as it would the person's `[hub] state_dir`."""
+    return lambda: real_session_registry_sweep(state_dir=state)
 
 
-def test_expired_entries_go_live_ones_stay_and_a_replay_removes_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    registry = _registry_in(monkeypatch, tmp_path / "hub")
+def test_expired_entries_go_live_ones_stay_and_a_replay_removes_nothing(tmp_path: Path) -> None:
+    registry = SessionRegistry(tmp_path / "hub")
+    compose = _sweeping(tmp_path / "hub")
     now = time.time()
     registry.record(_digest(1), _principal(1, now - 60))  # a crashed run's, an hour past
     registry.record(_digest(2), _principal(2, now + 3_600))  # a live run's, another worker's
     logger = _Logger()
 
-    Main._sweep_session_registry(logger)  # noqa: SLF001
-    Main._sweep_session_registry(logger)  # noqa: SLF001  (idempotent under replay)
+    Main._sweep_session_registry(logger, compose=compose)  # noqa: SLF001
+    Main._sweep_session_registry(logger, compose=compose)  # noqa: SLF001  (idempotent under replay)
 
     assert logger.lines == [
         ("info", "session_registry_sweep", {"removed": 1, "kept": 1, "refused": 0}),
@@ -92,16 +88,14 @@ def test_expired_entries_go_live_ones_stay_and_a_replay_removes_nothing(
     assert registry.find(_digest(2)) == _principal(2, now + 3_600)
 
 
-def test_an_entry_that_cannot_be_read_is_named_and_kept(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    registry = _registry_in(monkeypatch, tmp_path / "hub")
+def test_an_entry_that_cannot_be_read_is_named_and_kept(tmp_path: Path) -> None:
+    registry = SessionRegistry(tmp_path / "hub")
     registry.record(_digest(1), _principal(1, time.time() - 60))
     planted = tmp_path / "hub" / SessionRegistry.SESSIONS_FOLDER / f"{_digest(1)}.json"
     os.chmod(planted, 0o644)
     logger = _Logger()
 
-    Main._sweep_session_registry(logger)  # noqa: SLF001
+    Main._sweep_session_registry(logger, compose=_sweeping(tmp_path / "hub"))  # noqa: SLF001
 
     assert logger.lines[0] == (
         "info",
@@ -114,13 +108,10 @@ def test_an_entry_that_cannot_be_read_is_named_and_kept(
     assert planted.exists()
 
 
-def test_no_hub_state_folder_at_all_is_an_empty_sweep(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _registry_in(monkeypatch, tmp_path / "never")
+def test_no_hub_state_folder_at_all_is_an_empty_sweep(tmp_path: Path) -> None:
     logger = _Logger()
 
-    Main._sweep_session_registry(logger)  # noqa: SLF001
+    Main._sweep_session_registry(logger, compose=_sweeping(tmp_path / "never"))  # noqa: SLF001
 
     assert logger.lines == [
         ("info", "session_registry_sweep", {"removed": 0, "kept": 0, "refused": 0})
@@ -144,13 +135,10 @@ class _Sweep:
     ],
     ids=["os", "config", "value"],
 )
-def test_a_sweep_that_cannot_run_is_logged_never_fatal(
-    monkeypatch: pytest.MonkeyPatch, error: Exception
-) -> None:
-    monkeypatch.setattr(BootstrapSupport, "session_registry_sweep", lambda **_: _Sweep(error))
+def test_a_sweep_that_cannot_run_is_logged_never_fatal(error: Exception) -> None:
     logger = _Logger()
 
-    Main._sweep_session_registry(logger)  # noqa: SLF001
+    Main._sweep_session_registry(logger, compose=lambda: _Sweep(error))  # noqa: SLF001
 
     assert logger.lines == [("warning", "session_registry_sweep_refused", {"error": str(error)})]
 

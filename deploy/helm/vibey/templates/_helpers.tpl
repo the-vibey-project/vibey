@@ -103,6 +103,15 @@ SQL is the bare 32 hex digits, which PostgreSQL's uuid input reads as-is.
 {{- end -}}
 
 {{/*
+The same project as a canonical dashed UUID, which is how vibey spells it in a
+queue name (QueueNames.project_queue).
+*/}}
+{{- define "vibey.workerProjectUuid" -}}
+{{- $hex := include "vibey.workerProjectHex" . -}}
+{{- printf "%s-%s-%s-%s-%s" (substr 0 8 $hex) (substr 8 12 $hex) (substr 12 16 $hex) (substr 16 20 $hex) (substr 20 32 $hex) -}}
+{{- end -}}
+
+{{/*
 The in-cluster Ollama endpoint, fully qualified for the same reason the DSN
 is: a bare Service name resolves only inside this namespace, and nothing
 guarantees every reader lives here. Root form, no path -- vibey's own

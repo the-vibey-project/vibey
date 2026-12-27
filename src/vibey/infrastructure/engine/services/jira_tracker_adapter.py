@@ -56,6 +56,8 @@ class JiraTrackerAdapter(JiraTrackerAdapterInterface, IssueTrackerPortInterface)
             self._authorization = f"Basic {encoded}"
         else:
             raise ValueError("auth_scheme must be 'basic' or 'bearer'")
+        if not base_url.startswith(("https://", "http://")):
+            raise ValueError(f"jira base_url must be an http(s) URL: {base_url!r}")
         self._api = f"{base_url.rstrip('/')}/rest/api/2"
         self._project_key = project_key
         self._issue_type = issue_type
@@ -84,7 +86,10 @@ class JiraTrackerAdapter(JiraTrackerAdapterInterface, IssueTrackerPortInterface)
                 return existing
             fields["labels"] = [label]
         data = self._call(f"{self._api}/issue", "POST", {"fields": fields})
-        return str(data["key"])
+        key = data.get("key")
+        if not key:
+            raise RuntimeError("Jira created an issue but returned no key")
+        return str(key)
 
     def _labelled(self, label: str) -> str | None:
         query = urllib.parse.urlencode(
@@ -106,7 +111,8 @@ class JiraTrackerAdapter(JiraTrackerAdapterInterface, IssueTrackerPortInterface)
             if isinstance(cause, urllib.error.HTTPError) and cause.code == 404:
                 raise KeyError(f"ticket {ticket_id!r} not found") from cause
             raise
-        return str(data["fields"]["status"]["name"])
+        status = (data.get("fields") or {}).get("status") or {}
+        return str(status.get("name") or "unknown")
 
     def _call(self, url: str, method: str, body: dict[str, Any] | None = None) -> Any:
         req = urllib.request.Request(  # nosec B310 - https-only endpoints are config
@@ -124,3 +130,5 @@ class JiraTrackerAdapter(JiraTrackerAdapterInterface, IssueTrackerPortInterface)
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"Jira API error {exc.code}: {exc.reason}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Jira unreachable: {exc.reason}") from exc

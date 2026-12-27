@@ -38,6 +38,17 @@ failed=0
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/vibey-golden.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 
+# expect_fail NAME VALUE-ARGS...: the render must be refused.
+expect_fail() {
+  local name="$1"; shift
+  if helm template vibey "$CHART" --namespace vibey "$@" >/dev/null 2>&1; then
+    echo "FAIL expected failure  $name" >&2
+    failed=1
+  else
+    echo "ok      $name (fails as expected)"
+  fi
+}
+
 # profile NAME [--show-only TEMPLATE ...] -- [VALUE ARGS ...]
 #
 # The value arguments are linted against the whole chart; --show-only narrows
@@ -89,9 +100,14 @@ profile ollama-gpu-gptossloop \
 # The KEDA claimable-work query, scoped to the project the worker serves:
 # unbound (the newest project, as the worker itself resolves it) and bound.
 profile keda-latest --show-only templates/keda-scaledobject.yaml -- \
-  --set keda.enabled=true
+  --set keda.enabled=true --set queue.backend=postgres
 profile keda-project --show-only templates/keda-scaledobject.yaml -- \
-  --set keda.enabled=true --set worker.project="$PROJECT"
+  --set keda.enabled=true --set worker.project="$PROJECT" --set queue.backend=postgres
+# The same worker scaled from its project's RabbitMQ queue. A broker cannot
+# follow "the newest project", so an unbound render is refused.
+profile keda-rabbitmq --show-only templates/keda-scaledobject.yaml -- \
+  --set keda.enabled=true --set queue.backend=rabbitmq --set worker.project="$PROJECT"
+expect_fail keda-rabbitmq-unbound --set keda.enabled=true --set queue.backend=rabbitmq
 # All sovereign surfaces disabled: proves the chart still installs without
 # them and matches the non-surfaces baseline.
 profile surfaces-off -- --set surfaces.enabled=false

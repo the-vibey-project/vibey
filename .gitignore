@@ -50,3 +50,5 @@ packages/*/dist/
 packages/*/coverage/
 clients/*/coverage/
 
+# The embedded test server of the pg-embedded extra (#467).
+.pytest_pg/

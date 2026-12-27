@@ -68,6 +68,9 @@ NIGHTLY_GUARDED_JOBS = {"lint", "nightly-report"}
 # The suite's two jobs read the plan for the gate level and the narrowing, not for areas; their
 # `if:`s are pinned in tests/meta/test_gate_ladder.py (ADR-0120).
 LADDER_JOBS = {"tests", "gates"}
+# The default-OS sweeps (8.h) read the plan for the level and the shard list only, never for
+# areas, so no diff skips them; pinned in tests/meta/test_ci_default_os.py.
+LADDER_JOBS |= {"tests-arch", "gates-arch", "tests-macos", "gates-macos"}
 PLAN_OUTPUTS = (
     "areas",
     "full",

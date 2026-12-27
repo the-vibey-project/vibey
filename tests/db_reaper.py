@@ -54,6 +54,8 @@ from urllib.parse import quote, unquote
 
 import asyncpg
 
+from tests.support.server_dsn import ServerDsn
+
 #: Every mark starts with this; a comment that does not is no mark.
 MARK_PREFIX = "vibey-test-hold:"
 #: The first mark, written by harnesses between #1132 and the v2 mark. It names no process.
@@ -86,8 +88,7 @@ def admin_dsn(dsn: str) -> str:
     Module-level (ADR-0016's written reason): a pure string transform that both classes
     below, and conftest.py, need.
     """
-    base, _ = dsn.rsplit("/", 1)
-    return f"{base}/postgres"
+    return ServerDsn.with_database(dsn, "postgres")
 
 
 class TestDatabaseHold:

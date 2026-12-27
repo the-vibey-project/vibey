@@ -10,6 +10,7 @@ package but not the `vibey-gh` script on its `PATH`.
 | `check` | `--apply`, `--commits RANGE`, `--quiet`, `--ci` | Verify assets, fingerprints, documentation, provenance, that every `scan_workflows` entry present in `.github/workflows/` can fire for a pull request, and optionally a commit range. `--apply` adds missing headers and collapses a header duplicated within a file; `--ci` skips the local hooks-path check and additionally surveys the clean-repo cloud clutter classes (sub-doctrine 9.a) — merged-and-undeleted remote branches, draft releases, orphan tags — reporting them as named problems and never deleting anything. Advisory unless `[tidy] fail_check = true`; `[tidy] enabled = false` turns the survey off. The survey is read-only in both directions: it never deletes, and it never fetches or prunes the clone, so it judges the remote-tracking refs the clone already has. A class it could not look at — no `gh` on PATH, an unauthenticated or rate-limited runner — is reported as `clutter: not surveyed — …` and left out of the verdict entirely, never counted as clean and never a failure. Under `--quiet` the survey runs only when `[tidy] fail_check = true`, the one setting under which it could still change the exit code. `--ci` also audits the live repository settings against `[repository_profile]` (read-only, GitHub only): each differing declared setting prints as `settings drift: …`, advisory unless `[repository_profile] fail_check = true`, and one it could not read prints as `settings drift: not surveyed — …`. |
 | `forge-snapshot` | `--out DIR`, `--verify DIR`, `--forge KIND`, `--repo`, `--classes`, `--since`, `--per-page`, `--clock-skew` | Read-only capture of a forge's issues, change requests, reviews, releases and more into hash-chained JSONL, or `--verify` a snapshot's seals without asking the forge. See [Forge snapshot](forge-snapshot.md). |
 | `forge-state` | `DIRECTORY`, `--as-of MOMENT`, and `--issue N` or `--class C --native-id ID` | Read one object's state back from a snapshot as of a moment: the latest record at or before it. Payload on stdout, record facts on stderr. Exit 0 found, 1 none to give or unreadable (never "it did not exist"), 2 bad moment or arguments. See [Point in time](forge-snapshot.md). |
+| `forge-replay` | `DIRECTORY`, and to write: `--apply`, `--repo OWNER/NAME`, `--out DIR`; `--per-page N` | Restore a snapshot into an empty Forgejo repository and compare a re-capture with it. A dry run unless `--apply`. Exit 0 plan or identical, 1 stopped or differs, 2 bad arguments. See [Restoring](forge-snapshot.md#restoring-into-forgejo). |
 | `release-surface-check` | `--site-dir DIR`, `--paper`, `--book`, `--paper-source FILE`, `--pdf-min-bytes N` | Fail unless the built channel site holds one non-empty paper (`paper.pdf`, `paper.docx`) and/or book (`book.pdf`, `book.epub`, `book.docx`, `book-print.html`) at its root, with no second copy elsewhere. With `--paper-source`, also fail unless `paper.pdf` is a PDF and `paper.docx` is a sound Word package carrying the source's title and abstract. Exit 0 complete, 1 not, 2 when neither is asked. `release-surfaces.yml` runs it before uploading the site. |
 | `install` | none | Render configured workflows, install/chains hooks, and install release-site assets. |
 | `version` | `--since REF` (default `origin/main`), `--dev BUILD`, `--apply`, `--explain`, `--config PATH` | Derive, explain, or write the semantic version. `--config` derives against an alternate configuration — a second distribution the same repository publishes — without moving the root: a monorepo holds several version lines, and one `.vibey-gh.toml` holds one. The paths inside an alternate config stay repository-root-relative, because the deriver reads them with `git show <rev>:<path>`, which resolves only from the top of the tree. |
@@ -49,10 +50,10 @@ package but not the `vibey-gh` script on its `PATH`.
 | `marketplace` | optional `--check` | Render `.claude-plugin/marketplace.json` at the repository root from the `[marketplace] members` — every plugin from every member, its `./` source re-rooted to the repository, under the root's own `[marketplace] name` — so `/plugin marketplace add owner/repo` finds one manifest for the whole monorepo. Deterministic bytes; `--check` fails loudly when the file on disk is not what the members render to, and `check` runs the same comparison whenever members are declared. A member manifest that is missing, unreadable, ownerless, empty, escapes its member with `..`, or declares a plugin name another member already declares is a named error, never a silent drop. |
 | `local-triage` | `--issue FILE` or stdin; optional `--model`, `--base-url`, `--max-chars`, `--timeout` | Triage an issue with the same local model when the primary paid solver produced nothing. Always forces `needs_human: true`; writes no code and opens no branch. |
 | `pr-automation self-heal` | `--pr N` optional | Refill a spent repair budget, itself bounded by `branch_sync.max_self_heals`. Omit `--pr` to sweep every exhausted pull request. |
-| `conversation evaluate` | required `--subject N`; optional `--comment-id ID` | Decide whether one comment gets a response, and how far it may reach. `--comment-id` is resolved exactly: a comment on the thread, or — on a pull request — an inline review comment, fetched from the pull request review API because the thread does not carry it. An ID that names neither exits nonzero; it never falls back to the newest comment. Whether the thread is a pull request is read from its URL. |
-| `conversation context` | required `--subject N`; optional `--comment-id ID`, `--output FILE`, `--max-bytes N` | Render the thread as a bounded, explicitly untrusted briefing. `--comment-id` resolves exactly as for `evaluate`; a review comment's briefing also carries the file, line and diff hunk it was written on. |
-| `conversation reply` | required `--subject N --body TEXT\|FILE\|-` | Post an answer. A trusted step calls this; the model never gets the tool. |
-| `conversation record-response` | required `--subject N --input JSON\|FILE\|-` | Persist one interaction against the thread's budget. |
+| `conversation evaluate` | required `--subject N`; optional `--comment-id ID`; `--discussion` | Decide whether one comment gets a response, and how far it may reach. `--comment-id` is resolved exactly: a comment on the thread, or — on a pull request — an inline review comment, fetched from the pull request review API because the thread does not carry it. An ID that names neither exits nonzero; it never falls back to the newest comment. Whether the thread is a pull request is read from its URL. |
+| `conversation context` | required `--subject N`; optional `--comment-id ID`, `--output FILE`, `--max-bytes N`; `--discussion` | Render the thread as a bounded, explicitly untrusted briefing. `--comment-id` resolves exactly as for `evaluate`; a review comment's briefing also carries the file, line and diff hunk it was written on. |
+| `conversation reply` | required `--subject N --body TEXT\|FILE\|-`; `--discussion` | Post an answer. A trusted step calls this; the model never gets the tool. |
+| `conversation record-response` | required `--subject N --input JSON\|FILE\|-`; `--discussion` | Persist one interaction against the thread's budget. |
 | `reconcile-branches` | `--dry-run` | Rebase, close, or leave each open pull-request branch stranded by a realign rewrite. `--dry-run` decides without mutating anything. Realign calls this itself; the command exists for recovery and inspection. |
 | `rulesets` | `--dry-run`, `--check` | Reconcile the integration and release branch rulesets declared by `[rulesets]`. `--dry-run` reports drift without creating or updating anything. `repository-profile.yml` calls this itself; the command exists for recovery and inspection. `--check` is the read-only audit `ruleset-drift.yml` runs: it compares EVERY repository-level ruleset (organisation rulesets excluded) with the declaration and exits 1 on any drift — a declared ruleset missing, or differing in target, enforcement, conditions, bypass actors or a declared rule parameter; a rule nobody declared inside one; and any undeclared ruleset, named with its bypass actors. Only declared parameters are compared, so the defaults the forge echoes back are not drift. Bypass actors the forge withholds from a token without repository-admin authority are reported as unverified, never as clean. It never writes. |
 | `pin-actions` | `[--apply \| --refresh \| --check-stale [--tracking-issue]] [PATH …]` | Pin every `uses:` in `.github/workflows/*.yml` and `.github/actions/*/action.yml` (or the given files) to the commit it names. A tag, branch or `latest` is a moving name; the pin is `owner/repo@<40-hex commit> # <ref>`, the ref kept as a comment before any comment already there. Without `--apply` it makes no network call, names every unpinned use as `path:line` and exits 1; with none, exit 0. `--apply` resolves each distinct `(action, ref)` once through `GET repos/{owner}/{repo}/commits/{ref}` (which dereferences an annotated tag to its commit; a reusable-workflow reference `owner/repo/.github/workflows/x.yml@ref` is asked of `owner/repo`), then rewrites the files line by line, never through a YAML round trip. A ref that does not resolve to a commit leaves every file unchanged, says which and exits 1. A `uses:` text in a `run:` block or a comment, a `./` local action and a `docker://` reference are left alone; running it twice changes nothing. `--refresh` re-resolves each pin's `# <ref>` comment through the same endpoint and rewrites a pin whose ref now names another commit, keeping the comment, and prints `path:line: action (ref) <old> -> <new>`; a pin it cannot refresh (no readable ref comment, a ref that does not resolve, a ref that is an expression, a use not yet pinned) is listed as `path:line` and the run exits 1 while the rest still move. A file with nothing to change is not written. `--check-stale` does the same read with no write and exits 1 on a stale or unchecked pin; `--tracking-issue` (only with `--check-stale`) keeps one issue open while any is, closes it when none is, and exits 0 once told. `[pin_actions] hold` leaves named actions on their commit. |
@@ -91,6 +92,27 @@ package but not the `vibey-gh` script on its `PATH`.
 for every accepted delivery ID in a mode-0700 directory, so rejection survives restarts
 and concurrent invocations. Put it on durable storage when the CLI receives webhooks.
 
+## `forge`
+
+`vibey-gh forge` runs one forge operation through the adapter `[platform]` names, so a workflow
+step does not have to call a forge client itself. `view --field NAME` prints a bare value,
+`find` prints nothing when no open change request matches, and `--once MARKER` skips a comment
+the thread already carries. It exits 1, with the reason on stderr, when the forge could not
+answer or refused. Every verb except `change-request changed-paths` takes `--repo owner/name`.
+
+| Command | Arguments and options |
+|---|---|
+| `forge change-request view NUMBER` | `[--field NAME]` |
+| `forge change-request find` | `--head BRANCH`, `[--base BRANCH]`, `[--limit N]` |
+| `forge change-request create` | `--base`, `--head`, `--title`, `--body` or `--body-file` |
+| `forge change-request changed-paths NUMBER` | |
+| `forge change-request comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge change-request label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge issue view NUMBER` | `[--field NAME]` |
+| `forge issue comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge issue label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge label create NAME` | `--colour HEX`, `[--description TEXT]`, `[--update]` |
+
 ## Library and server adapters
 
 SDK, API, MCP, and webhook implementations are dependency-free application callables, not
@@ -117,3 +139,32 @@ status, response = webhooks.dispatch(delivery_id, signature_header, raw_body)
 
 Never put the secret in arguments or logs. The convenience CLI computes its signature for
 integration and smoke testing; an HTTP adapter must forward and verify the sender's HMAC.
+
+### Checks, runs, refs, files and settings
+
+| Verb | Arguments | What it does |
+|---|---|---|
+| `workflow dispatch` | `WORKFLOW`; `--ref`, `--field name=value`... | Starts the workflow. Never retried. |
+| `check-run create` | `--name`, `--sha`, `--conclusion`, `--title`, `--summary` | Records a completed check run. Never retried. |
+| `check-run list` | `--sha` | Every check run on the commit, all pages, as JSON. |
+| `commit change-request` | `SHA`; `--open` | The first change request holding the commit. |
+| `ref sha` / `ref protected` / `ref delete` | `BRANCH` | The commit it points at, whether it is protected, or delete it. |
+| `compare status` / `compare diff` | `BASE HEAD` | `identical`, `ahead`, `behind` or `diverged`; or the diff. |
+| `change-request diff` / `change-request present-paths` | `N` | Its diff; or the paths its head still has. |
+| `change-request view` | `--field baseRefOid` or `headRepository` (`owner/name`) | Two more fields. |
+| `change-request create` | `--draft` | Opens a draft. |
+| `file show` | `PATH`, `--ref`, `--output FILE` | Writes the file's bytes. Exit 3 when there is no such file. |
+| `run view` / `run list` | `ID`, `--field`; or `--workflow`, `--branch`, `--commit`, `--status`, `--limit` | A run's facts; or the matching ids. |
+| `run log-failed` / `run download` | `ID`; `--name`, `--dir` | The failed steps' log; or one artifact. |
+| `release view` / `release upload` | `TAG`; `FILE`... | The tag if a release exists; or attach files, replacing same names. |
+| `repository view` / `update` / `topics` | `--field`; `--input FILE`; `--set FILE` | Read or change settings and topics. |
+| `repository has` | `releases` or `deployments` | Whether there is at least one. |
+| `repository security` | `vulnerability-alerts` or `automated-security-fixes`; `--enable`, `--disable` | Read or set it. |
+| `permission view` | `USER` | The collaborator's permission. |
+| `auth setup-git` | | Lets `git` use the forge client's token. |
+
+Each takes `--repo owner/name`. A read prints nothing when the forge says there is no such
+object, and exits 1 when it could not answer. `release view`, `ref delete` and
+`change-request create --draft` work on every forge. The rest answer only on GitHub; a
+repository that declares another forge is refused by name.
+

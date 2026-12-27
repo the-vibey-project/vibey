@@ -20,6 +20,7 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.ultra import Ultra
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 from vibey.infrastructure.engine.repositories.postgres_ultra_control_store import (
     PostgresUltraControlStore,
 )
@@ -110,6 +111,24 @@ def test_status_warns_when_a_running_ultra_has_no_cap_and_no_declaration(
     assert "unknown" in result.output
 
 
+def test_status_reports_a_declaration_the_ledger_does_not_back(tmp_path: Path) -> None:
+    """ADR-0063 step 6: a no-cap declaration made any other way is ignored and reported."""
+    _project(tmp_path)
+    toml = tmp_path / "vibey.toml"
+    toml.write_text("[budget]\nultra_no_cap = true\n", encoding="utf-8")
+
+    result = runner.invoke(Main.app, ["ultra", "status", "--toml", str(toml)])
+    assert result.exit_code == 0, result.output
+    assert "ignored" in result.output and "UNLIMITED SPEND" not in result.output
+    result = runner.invoke(Main.app, ["ultra", "status", "--json", "--toml", str(toml)])
+    assert json.loads(result.output)["ignored_declaration"] == str(toml)
+
+    result = runner.invoke(
+        Main.app, ["ultra", "status", "--json", "--toml", str(tmp_path / "absent.toml")]
+    )
+    assert json.loads(result.output)["ignored_declaration"] is None
+
+
 def test_commands_name_a_missing_project(tmp_path: Path) -> None:
     result = runner.invoke(Main.app, ["ultra", "status"])
     assert result.exit_code == 1 and "no projects found" in result.output
@@ -198,14 +217,14 @@ def test_the_store_refuses_other_kinds_and_unknown_projects(tmp_path: Path) -> N
     from vibey.domain.engine.models.unknown_project import UnknownProject
 
     async def check() -> None:
-        pool = await asyncpg.create_pool(ROLES.app_dsn(_owner()))
+        orm = PostgresOrm.from_dsn(ROLES.app_dsn(_owner()), pool_size=1)
         try:
-            store = PostgresUltraControlStore(pool)
+            store = PostgresUltraControlStore(orm)
             with pytest.raises(ValueError, match="not an ULTRA control"):
                 await store.record(uuid4(), EventKind.TURN_COMPLETED, {}, at=datetime.now(UTC))
             with pytest.raises(UnknownProject):
                 await store.record(uuid4(), EventKind.ULTRA_STARTED, {}, at=datetime.now(UTC))
         finally:
-            await pool.close()
+            await orm.dispose()
 
     asyncio.run(check())

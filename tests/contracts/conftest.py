@@ -38,7 +38,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if not item.path.resolve().is_relative_to(_HERE):
             continue
         spec = getattr(item, "callspec", None)
-        if spec is None or "memory" not in spec.params.values():
+        no_service = spec is not None and (
+            "memory" in spec.params.values()
+            # The job queue contract's two backends that need no service (#365).
+            or spec.params.get("queue") in ("fake", "rabbitmq-fake")
+        )
+        if not no_service:
             item.add_marker(pytest.mark.integration)
 
 

@@ -66,6 +66,10 @@ class QwenConfigParser(QwenConfigParserInterface):
             ),
             base_url=self._base_url(str(data.get("base_url", defaults.base_url))),
             model=str(data.get("model", defaults.model)).strip(),
+            model_configured="model" in data,
+            model_by_memory=self._bool(
+                "model_by_memory", data.get("model_by_memory", defaults.model_by_memory)
+            ),
             endpoint_timeout_seconds=int(
                 data.get("endpoint_timeout_seconds", defaults.endpoint_timeout_seconds)
             ),
@@ -113,6 +117,18 @@ class QwenConfigParser(QwenConfigParserInterface):
         if not config.turn_queue_name.strip():
             raise ValueError("turn_queue_name must not be empty")
         return config
+
+    @staticmethod
+    def _bool(key: str, value: object) -> bool:
+        """An on/off setting: a TOML bool, or the words an environment variable uses."""
+        if isinstance(value, bool):
+            return value
+        text = str(value).strip().lower()
+        if text in {"1", "true", "yes", "on"}:
+            return True
+        if text in {"0", "false", "no", "off"}:
+            return False
+        raise ValueError(f"{key} must be true or false (1/0, yes/no, on/off), got {value!r}")
 
     @staticmethod
     def _tool_limits(data: object) -> ToolLimits:

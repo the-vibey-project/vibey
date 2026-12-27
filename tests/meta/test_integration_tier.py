@@ -10,6 +10,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.support.base_dsn import BaseDsn
+from tests.support.server_dsn import ServerDsn
 
 _TESTS = Path(__file__).resolve().parents[1]
 _REPO = _TESTS.parent
@@ -25,7 +31,6 @@ _MARKED_OR_OPT_IN = ("infrastructure/db/", "contracts/", "live/", "meta/")
 # Modules that name one of the strings above but are not database modules as a whole.
 PER_TEST_MODULES: dict[str, str] = {
     "cli/engine/services/test_pytest_harness_route.py": "names it as data; opens nothing",
-    "cli/test_ledger_publication_cli.py": "marks its database tests one by one; the rest need none",
     "cli/test_serve_cli.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_live.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_pairing.py": "marks its database tests one by one; the rest need none",
@@ -75,7 +80,13 @@ class TestTheDefaultTier:
 
         assert run.returncode == 0, run.stdout + run.stderr
         assert "tests/domain/" in run.stdout
-        assert "tests/infrastructure/db/" not in run.stdout
+        # A database test is in the default tier only when it needs no database: on its
+        # in-memory (#437) or replayed (#438) parameter.
+        database = [
+            line for line in run.stdout.splitlines() if line.startswith("tests/infrastructure/db/")
+        ]
+        assert database
+        assert [line for line in database if "[memory" not in line and "[replay" not in line] == []
 
     def test_the_default_tier_starts_with_nothing_running(self) -> None:
         run = self._pytest(
@@ -120,3 +131,67 @@ class TestEveryDatabaseModuleIsMarked:
         ]
 
         assert early == []
+
+
+class _EmbeddedServer:
+    def psql(self, statement: str) -> str:
+        return " server_version_num \n--------------------\n 160002\n(1 row)\n"
+
+    def get_uri(self) -> str:
+        return "postgresql://postgres:@/postgres?host=/data/dir"
+
+
+class _PgServer:
+    def __init__(self) -> None:
+        self.started: list[tuple[Path, str]] = []
+
+    def get_server(self, data_dir: Path, *, cleanup_mode: str) -> _EmbeddedServer:
+        self.started.append((data_dir, cleanup_mode))
+        return _EmbeddedServer()
+
+
+class TestWhichServerTheTierUses:
+    """#467: the opt-in tier can start a throwaway PostgreSQL from the `pg-embedded` extra."""
+
+    def test_base_dsn_resolution_order(self, tmp_path: Path) -> None:
+        pgserver = _PgServer()
+        data = tmp_path / ".pytest_pg"
+
+        def resolve(**environ: str) -> tuple[str, str]:
+            resolved = BaseDsn(environ, data, lambda name: pgserver).resolve()
+            return resolved.dsn, resolved.source
+
+        inherited = {"_VIBEY_TEST_BASE_DSN": "postgresql://a/x", "VIBEY_TEST_EMBEDDED_PG": "1"}
+        declared = {"VIBEY_TEST_DATABASE_URL": "postgresql://b/y", "VIBEY_TEST_EMBEDDED_PG": "1"}
+        assert resolve(**inherited, VIBEY_TEST_DATABASE_URL="postgresql://b/y") == (
+            "postgresql://a/x",
+            "_VIBEY_TEST_BASE_DSN",
+        )
+        assert resolve(**declared) == ("postgresql://b/y", "VIBEY_TEST_DATABASE_URL")
+        assert pgserver.started == []
+        assert resolve(VIBEY_TEST_EMBEDDED_PG="1") == (
+            "postgresql://postgres:@/postgres?host=/data/dir",
+            "an embedded pgserver, PostgreSQL 16",
+        )
+        assert pgserver.started == [(data, "stop")]
+        assert data.is_dir()
+        dsn, source = resolve()
+        assert dsn.endswith("@localhost:5432/vibey_test")
+        assert source == "the local default"
+
+    def test_embedded_without_the_extra_names_the_extra(self) -> None:
+        def missing(name: str) -> Any:
+            raise ModuleNotFoundError(f"No module named {name!r}")
+
+        resolver = BaseDsn({"VIBEY_TEST_EMBEDDED_PG": "1"}, Path("/data"), missing)
+
+        with pytest.raises(RuntimeError, match="--extra pg-embedded"):
+            resolver.resolve()
+
+    def test_changing_the_database_keeps_the_socket_directory(self) -> None:
+        assert ServerDsn.with_database(_EmbeddedServer().get_uri(), "clone") == (
+            "postgresql://postgres:@/clone?host=/data/dir"
+        )
+        assert ServerDsn.with_database("postgresql://u:p@h:5432/old", "new") == (
+            "postgresql://u:p@h:5432/new"
+        )

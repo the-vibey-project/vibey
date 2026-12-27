@@ -29,7 +29,7 @@ class BenchScriptLoader(BenchScriptLoaderInterface):
         "src/vibey/bootstrap/engine/services/bootstrap_support.py",
         "src/vibey/cli/engine/controllers/main.py",
         "tests/test_bootstrap.py",
-        "tests/cli/test_operational_commands.py",
+        "tests/cli/test_ops_doctor_engines.py",
     )
 
     def load(self, repo: Path) -> BenchScript:

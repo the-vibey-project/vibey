@@ -3,9 +3,10 @@
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-import asyncpg
+from sqlalchemy import func, select
 
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.services.gate_notice import GateNotice
@@ -15,7 +16,11 @@ from vibey.infrastructure.engine.repositories.gate_notice_store_support import (
 from vibey.infrastructure.engine.repositories.interfaces.postgres_gate_notice_store_interface import (
     PostgresGateNoticeStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
@@ -23,39 +28,43 @@ from vibey.infrastructure.engine.services.interfaces.gate_notice_draft_builder_i
     GateNoticeDraftBuilderInterface,
 )
 
-type _Connection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
-
 
 class PostgresGateNoticeStore(PostgresGateNoticeStoreInterface):
     """Records gate notices, once each, and reads which are on record."""
 
     def __init__(
         self,
-        pool: asyncpg.Pool,
+        orm: PostgresOrmInterface,
         *,
         drafts: GateNoticeDraftBuilderInterface | None = None,
         appender: EventAppenderInterface = LedgerRepository.default_event_appender(),
     ) -> None:
         if drafts is None:
             drafts = GateNoticeStoreSupport.gate_notice_drafts()
-        self._pool = pool
+        self._orm = orm
+        tables = OrmTables()
+        self._events = tables.table("event")
+        self._projects = tables.table("project")
         self._drafts = drafts
         self._appender = appender
 
     async def record(self, notice: GateNotice) -> bool:
         gate_id = str(notice.gate_id)
         number = str(notice.notice)
-        async with self._project(notice.project_id) as (conn, cycle, phase, now):
-            await conn.execute(
-                GateNoticeStoreSupport._LOCK_KEY, f"vibey.gate_notice:{gate_id}:{number}"
+        events = self._events
+        on_record = (
+            select(events.c["seq"])
+            .where(
+                *self._notices(notice.project_id),
+                events.c["payload"]["gate_id"].astext == gate_id,
+                events.c["payload"]["notice"].astext == number,
             )
-            if await conn.fetchval(
-                GateNoticeStoreSupport._ON_RECORD,
-                notice.project_id,
-                list(GateNoticeStoreSupport.NOTICE_KINDS),
-                gate_id,
-                number,
-            ):
+            .limit(1)
+        )
+        async with self._project(notice.project_id) as (conn, cycle, phase, now):
+            key = func.hashtextextended(f"vibey.gate_notice:{gate_id}:{number}", 0)
+            await conn.execute(select(func.pg_advisory_xact_lock(key)))
+            if await conn.scalar(on_record) is not None:
                 return False
             await self._appender.append(
                 conn, self._drafts.draft(notice, cycle=cycle, phase=phase, at=now)
@@ -63,12 +72,12 @@ class PostgresGateNoticeStore(PostgresGateNoticeStoreInterface):
             return True
 
     async def recorded(self, project_id: UUID) -> Mapping[UUID, frozenset[int]]:
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                GateNoticeStoreSupport._RECORDED,
-                project_id,
-                list(GateNoticeStoreSupport.NOTICE_KINDS),
-            )
+        payload = self._events.c["payload"]
+        statement = select(
+            payload["gate_id"].astext.label("gate_id"), payload["notice"].astext.label("notice")
+        ).where(*self._notices(project_id))
+        async with self._orm.connect() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
         found: dict[UUID, set[int]] = {}
         for row in rows:
             try:
@@ -78,14 +87,24 @@ class PostgresGateNoticeStore(PostgresGateNoticeStoreInterface):
             found.setdefault(gate_id, set()).add(number)
         return {gate_id: frozenset(numbers) for gate_id, numbers in found.items()}
 
+    def _notices(self, project_id: UUID) -> tuple[Any, ...]:
+        """The project's gate-notice events, of either kind."""
+        events = self._events
+        return (
+            events.c["project_id"] == project_id,
+            events.c["kind"].in_(GateNoticeStoreSupport.NOTICE_KINDS),
+        )
+
     @asynccontextmanager
-    async def _project(
-        self, project_id: UUID
-    ) -> AsyncIterator[tuple[_Connection, int, Phase, datetime]]:
+    async def _project(self, project_id: UUID) -> AsyncIterator[tuple[Any, int, Phase, datetime]]:
         """One transaction, and the project's current cycle and phase to file under."""
-        async with self._pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow(GateNoticeStoreSupport._PROJECT, project_id)
+        projects = self._projects
+        current = select(projects.c["cycle"], projects.c["phase"]).where(
+            projects.c["id"] == project_id
+        )
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(current)).mappings().first()
             if row is None:
                 raise LookupError(f"no project {project_id} to record a gate notice under")
-            now = await conn.fetchval("SELECT now()")
+            now = await conn.scalar(select(func.now()))
             yield conn, row["cycle"], Phase(row["phase"]), now
