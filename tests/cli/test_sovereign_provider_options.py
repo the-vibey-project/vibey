@@ -339,7 +339,7 @@ def test_research_without_evidence_parks_a_research_evidence_gate(tmp_path: Path
     (recorded,) = asyncio.run(
         _rows(
             "SELECT engine_id, provenance::text AS provenance, payload FROM event "
-            "WHERE job_id = $1",
+            "WHERE job_id = $1 AND kind NOT LIKE 'Job%'",
             job["id"],
         )
     )

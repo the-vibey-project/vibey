@@ -16,6 +16,13 @@ from vibey.infrastructure.engine.services.interfaces.disk_fit_check_interface im
 )
 
 
+class _Nowhere(Path):
+    """A path on a filesystem where no part of it exists, not even the root."""
+
+    def exists(self, *, follow_symlinks: bool = True) -> bool:
+        return False
+
+
 def _free(count: int) -> Callable[[Path], int]:
     return lambda _path: count
 
@@ -95,10 +102,8 @@ def test_unreadable_free_space_refuses_as_unknown(tmp_path: Path) -> None:
     assert raised.value.fit.available_bytes is None
 
 
-def test_a_path_with_no_existing_part_is_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(Path, "exists", lambda _self: False)
-
-    assert not _check(free=10).check(1, Path("gone")).fits
+def test_a_path_with_no_existing_part_is_unknown() -> None:
+    assert not _check(free=10).check(1, _Nowhere("gone")).fits
 
 
 def test_the_default_reader_reads_the_real_filesystem(tmp_path: Path) -> None:

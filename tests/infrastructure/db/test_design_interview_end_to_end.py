@@ -41,7 +41,7 @@ class FixedClock:
 async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
     migrated_pool: asyncpg.Pool, tmp_path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("scripted-design", tmp_path, max_cycles=10, config={})
     project = await projects.transition(project.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
     project_id = project.project_id
@@ -103,7 +103,20 @@ async def test_real_queue_runs_and_resumes_all_seven_interview_stages(
     # the deterministic reference is the row rather than the FixedClock.
     # GateAnswered is the same: written in the answer's own transaction, stamped with the
     # `answered_at` the compare-and-set wrote. One per interview stage answered.
-    database_stamped = {EventKind.PHASE_TRANSITIONED, EventKind.GATE_ANSWERED}
+    # The job events are stamped by the statement that moved the job row, so they carry
+    # database time too.
+    database_stamped = {
+        EventKind.PHASE_TRANSITIONED,
+        EventKind.GATE_ANSWERED,
+        EventKind.JOB_ENQUEUED,
+        EventKind.JOB_CLAIMED,
+        EventKind.JOB_SUCCEEDED,
+        EventKind.JOB_PARKED,
+        EventKind.JOB_ATTEMPT_FAILED,
+        EventKind.JOB_DEFERRED,
+        EventKind.JOB_LEASE_RENEWED,
+        EventKind.JOB_RELEASED,
+    }
     assert all(
         event.produced_at == datetime(2026, 8, 14, tzinfo=UTC)
         for event in events

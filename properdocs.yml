@@ -260,4 +260,5 @@ nav:
           - "0133 — Every sovereign surface runs in one lane": architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane.md
           - "0134 — Lane storms become a family command": architecture/decisions/0134-lane-storms-are-a-family-command.md
           - "0135 — The archival node: what it stores, serves and costs": architecture/decisions/0135-the-archival-node-claims-only-what-it-holds.md
+          - "0136 — Every persistence access goes through the ORM seam": architecture/decisions/0136-every-persistence-access-goes-through-the-orm-seam.md
   - Research paper: paper.md

@@ -4,8 +4,6 @@ from __future__ import annotations
 import functools
 from typing import Final
 
-import asyncpg
-
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.infrastructure.engine.repositories.gate_notice_draft_builder import (
     GateNoticeDraftBuilder,
@@ -13,8 +11,6 @@ from vibey.infrastructure.engine.repositories.gate_notice_draft_builder import (
 from vibey.infrastructure.engine.repositories.interfaces.gate_notice_store_support_interface import (
     GateNoticeStoreSupportInterface,
 )
-
-type _Connection = asyncpg.pool.PoolConnectionProxy | asyncpg.Connection
 
 
 class GateNoticeStoreSupport(GateNoticeStoreSupportInterface):
@@ -32,22 +28,6 @@ class GateNoticeStoreSupport(GateNoticeStoreSupportInterface):
     """
 
     NOTICE_KINDS: Final = (EventKind.GATE_NOTIFIED.value, EventKind.GATE_NOTICE_UNDELIVERABLE.value)
-
-    _LOCK_KEY: Final = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))"
-
-    _PROJECT: Final = "SELECT cycle, phase FROM project WHERE id = $1"
-
-    _ON_RECORD: Final = """
-SELECT 1 FROM event
-WHERE project_id = $1 AND kind = ANY($2::text[])
-  AND payload->>'gate_id' = $3 AND payload->>'notice' = $4
-LIMIT 1
-"""
-
-    _RECORDED: Final = """
-SELECT payload->>'gate_id' AS gate_id, payload->>'notice' AS notice FROM event
-WHERE project_id = $1 AND kind = ANY($2::text[])
-"""
 
     @classmethod
     @functools.cache

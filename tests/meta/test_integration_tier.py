@@ -77,7 +77,13 @@ class TestTheDefaultTier:
 
         assert run.returncode == 0, run.stdout + run.stderr
         assert "tests/domain/" in run.stdout
-        assert "tests/infrastructure/db/" not in run.stdout
+        # A database test is in the default tier only when it needs no database: on its
+        # in-memory (#437) or replayed (#438) parameter.
+        database = [
+            line for line in run.stdout.splitlines() if line.startswith("tests/infrastructure/db/")
+        ]
+        assert database
+        assert [line for line in database if "[memory" not in line and "[replay" not in line] == []
 
     def test_the_default_tier_starts_with_nothing_running(self) -> None:
         run = self._pytest(

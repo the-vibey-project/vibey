@@ -66,6 +66,26 @@ forbidden_modules =
     sqlmodel
     alembic
 
+# Only the modules `[tool.vibey.layout.driver]` names import asyncpg: the notifier, and the
+# recorded debt that only shrinks, because an ignored import that is gone is an error.
+[importlinter:contract:driver-confined]
+name = asyncpg is imported only where the layout says
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    vibey
+forbidden_modules =
+    asyncpg
+ignore_imports =
+    vibey.infrastructure.engine.repositories.postgres_job_ready_notifier -> asyncpg
+    vibey.cli.engine.services.serve_command -> asyncpg
+    vibey.infrastructure.engine.models.passfile_connector -> asyncpg
+    vibey.infrastructure.engine.repositories.database_role_reconciler -> asyncpg
+    vibey.infrastructure.engine.repositories.ledger_guard_inspector -> asyncpg
+    vibey.infrastructure.engine.repositories.local_auth_probe -> asyncpg
+    vibey.infrastructure.engine.repositories.owner_migration -> asyncpg
+    vibey.infrastructure.engine.repositories.passwordless_reach_probe -> asyncpg
+
 # `vibey.bootstrap` sits outside the onion: `cli` and `tui` call it, and nothing inward of them may.
 # Recorded debt, each entry a lazy lookup of a context's package-root facade that the
 # class conversion dissolves (ADR-0117); `[tool.vibey.layout.composition_root_debt]`.

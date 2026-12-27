@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,10 @@ case "$*" in
     *"install --postgres"*) exit "${FAKE_POSTGRES:-0}" ;;
     *"install --database"*)
         [ -n "${FAKE_NO_URL:-}" ] || echo "  export VIBEY_PG_URL=$FAKE_URL" ;;
+    *makepkg*) exit "${FAKE_PACKAGE:-0}" ;;
+    *"/usr/bin/vibey doctor"*)
+        echo "postgresql      ${FAKE_PACKAGE_STATE:-READY}          v17      detail"
+        exit "${FAKE_PACKAGE_DOCTOR:-1}" ;;
     *"vibey doctor"*)
         echo "postgresql      ${FAKE_STATE:-READY}          v17      detail"
         exit "${FAKE_DOCTOR:-1}" ;;
@@ -76,7 +81,11 @@ def test_a_clean_install_passes_and_records_each_exit_code(tmp_path: Path) -> No
         "install_postgres": "0",
         "install_database": "0",
         "doctor": "1",
+        "package": "0",
+        "package_doctor": "1",
     }
+    assert "makepkg -f --noconfirm && sudo pacman -U" in calls
+    assert f"env VIBEY_PG_URL={URL} /usr/bin/vibey doctor" in calls
     assert f"env VIBEY_PG_URL={URL} uv run vibey doctor" in calls
     assert "-u vibey" in calls
     assert (tmp_path / "evidence" / "doctor.log").read_text().startswith("postgresql")
@@ -90,6 +99,9 @@ def test_a_clean_install_passes_and_records_each_exit_code(tmp_path: Path) -> No
         {"FAKE_NO_URL": "1"},
         {"FAKE_DOCTOR": "2"},
         {"FAKE_STATE": "NOT READY"},
+        {"FAKE_PACKAGE": "1"},
+        {"FAKE_PACKAGE_DOCTOR": "2"},
+        {"FAKE_PACKAGE_STATE": "NOT READY"},
     ],
 )
 def test_every_broken_step_fails_the_proof(tmp_path: Path, fake: dict[str, str]) -> None:
@@ -97,3 +109,18 @@ def test_every_broken_step_fails_the_proof(tmp_path: Path, fake: dict[str, str])
 
     assert code != 0
     assert "rm -f vibey-arch-proof" in calls
+
+
+def test_the_package_links_every_console_script_and_takes_its_version_from_the_tree() -> None:
+    pkgbuild = (REPO / "deploy" / "arch" / "PKGBUILD").read_text(encoding="utf-8")
+    done = subprocess.run(
+        ["sh", "-c", 'startdir="$1"; . "$1/PKGBUILD"; pkgver', "sh", str(REPO / "deploy/arch")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    declared = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert done.stdout.strip() == declared["version"]
+    assert '["project"]["scripts"]' in pkgbuild
+    assert "uv export --frozen" in pkgbuild

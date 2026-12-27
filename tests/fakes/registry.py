@@ -10,7 +10,7 @@ this to the source tree: a new port fails there until it is entered here.
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -26,6 +26,11 @@ from tests.fakes.build import (
     ScriptedSkillsContext,
 )
 from tests.fakes.cli import FakePostgresLocalService, FakeSigtermLatch, RecordingTuiApp
+from tests.fakes.corpus import (
+    InMemoryCorpus,
+    InMemoryCorpusRefreshRecord,
+    InMemoryDumpSource,
+)
 from tests.fakes.database_engines import InMemoryDatabaseEngines
 from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
@@ -129,6 +134,7 @@ from tests.fakes.queue import (
     FakeJobRepository,
     InMemoryJobReadyNotifier,
     InMemoryJobWakeupOpener,
+    RecordingQueueConsumerControl,
     ScriptedJobHandler,
 )
 from tests.fakes.qwenloop import (
@@ -159,6 +165,8 @@ from tests.fakes.visual import InMemoryVisualInventoryRepository
 from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.models.skills_context_result import SkillsContextResult
 from vibey.application.engine.models.success import Success
+from vibey.application.engine.services.corpus_meter import CorpusMeter
+from vibey.application.engine.services.corpus_refresher import CorpusRefresher
 from vibey.application.engine.services.interfaces.acp_session_repository_interface import (
     AcpSessionRepositoryInterface,
 )
@@ -198,6 +206,14 @@ from vibey.application.engine.services.interfaces.config_store_port_interface im
 from vibey.application.engine.services.interfaces.contextual_research_provider_interface import (
     ContextualResearchProviderInterface,
 )
+from vibey.application.engine.services.interfaces.corpus_interface import CorpusInterface
+from vibey.application.engine.services.interfaces.corpus_meter_interface import CorpusMeterInterface
+from vibey.application.engine.services.interfaces.corpus_refresh_record_interface import (
+    CorpusRefreshRecordInterface,
+)
+from vibey.application.engine.services.interfaces.corpus_refresher_interface import (
+    CorpusRefresherInterface,
+)
 from vibey.application.engine.services.interfaces.deployment_consent_store_interface import (
     DeploymentConsentStoreInterface,
 )
@@ -220,6 +236,7 @@ from vibey.application.engine.services.interfaces.design_spec_repository_interfa
     DesignSpecRepositoryInterface,
 )
 from vibey.application.engine.services.interfaces.docs_port_interface import DocsPortInterface
+from vibey.application.engine.services.interfaces.dump_source_interface import DumpSourceInterface
 from vibey.application.engine.services.interfaces.email_port_interface import EmailPortInterface
 from vibey.application.engine.services.interfaces.engine_adapter_interface import (
     EngineAdapterInterface,
@@ -351,6 +368,9 @@ from vibey.application.engine.services.interfaces.project_store_interface import
 from vibey.application.engine.services.interfaces.project_transitioner_interface import (
     ProjectTransitionerInterface,
 )
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
+)
 from vibey.application.engine.services.interfaces.queue_reap_store_interface import (
     QueueReapStoreInterface,
 )
@@ -455,6 +475,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 from vibey.cli.engine.services.interfaces.runnable_app_interface import RunnableAppInterface
 from vibey.cli.engine.services.interfaces.sigterm_latch_interface import SigtermLatchInterface
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.dump_release import DumpRelease
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gpu_vendor import GpuVendor
 from vibey.domain.engine.models.loop import Loop
@@ -847,7 +868,34 @@ def _scripted_engine() -> ScriptedEngine:
     )
 
 
+def _dump_source() -> InMemoryDumpSource:
+    return InMemoryDumpSource(DumpRelease("test-corpus", date(2026, 12, 1), "sha256:new"))
+
+
+def _corpus_meter() -> CorpusMeter:
+    return CorpusMeter(InMemoryMeasurements(), FakeClock())
+
+
+def _corpus_refresher() -> CorpusRefresher:
+    return CorpusRefresher(
+        _dump_source(), InMemoryCorpus(), InMemoryCorpusRefreshRecord(), _corpus_meter()
+    )
+
+
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=DumpSourceInterface, build=_dump_source),
+    FakeRegistration(port=CorpusInterface, build=InMemoryCorpus),
+    FakeRegistration(port=CorpusRefreshRecordInterface, build=InMemoryCorpusRefreshRecord),
+    FakeRegistration(
+        port=CorpusMeterInterface,
+        build=_corpus_meter,
+        note="the real meter over InMemoryMeasurements and FakeClock",
+    ),
+    FakeRegistration(
+        port=CorpusRefresherInterface,
+        build=_corpus_refresher,
+        note="the real refresher over the corpus fakes",
+    ),
     FakeRegistration(port=MeasuredResidencyBoundsInterface, build=FakeMeasuredResidencyBounds),
     FakeRegistration(
         port=SeatBacklogInterface,
@@ -961,6 +1009,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     ),
     FakeRegistration(port=AcpSessionRepositoryInterface, build=InMemoryAcpSessionRepository),
     FakeRegistration(port=InferenceServerInterface, build=ScriptedInferenceServer),
+    FakeRegistration(port=QueueConsumerControlInterface, build=RecordingQueueConsumerControl),
     FakeRegistration(port=GitWorktreeInterface, build=ScriptedGitWorktree),
     FakeRegistration(port=GuttedFileGuardInterface, build=ScriptedGuttedFileGuard),
     FakeRegistration(port=GithubInterface, build=ScriptedGithub),

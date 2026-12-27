@@ -92,6 +92,9 @@ from vibey.application.engine.services.interfaces.project_budget_service_interfa
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
+)
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
@@ -240,6 +243,7 @@ class AppResources:
     # The surface lanes' records (ADR-0047): what each operation came to, and what was parked.
     surface_operations: PostgresSurfaceOperationRepositoryInterface
     surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface
+    queue_consumer: QueueConsumerControlInterface
     integration_lock: IntegrationLockInterface | None = None
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.
