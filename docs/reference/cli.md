@@ -787,7 +787,10 @@ here delays the answer: the steps start after `session/new` (or the first `sessi
    `vibey serve` in your configuration folder (so it reads your own `vibey.toml`, the one
    `vibey acp` read `[hub]` from), `<label_prefix>.worker` runs `vibey worker --all-projects` in
    `[acp] service_workdir` or that folder, each through `vibey supervisor exec --env-file
-   <[supervisor] env_file>` -- into `~/Library/LaunchAgents` (launchd) or
+   <[supervisor] env_file>` (in [service mode](configuration.md#engine-invocation), also
+   `<label_prefix>.sovereignloop` and `<label_prefix>.paidloop`, as the install needs them,
+   ahead of the worker; each is loaded once `VIBEY_BUS_AMQP_URL` is in that file) -- into
+   `~/Library/LaunchAgents` (launchd) or
    `$XDG_CONFIG_HOME/systemd/user` (systemd), with [`[acp] restart`](configuration.md#acp)
    (`always`: launchd `KeepAlive`, systemd `Restart=always`) throttled by `[supervisor]
    restart_seconds` and, on systemd only, `start_limit_interval_seconds` /
@@ -1228,8 +1231,14 @@ step that cannot be done:
    `vibey install --postgres` does, then checks again. It creates no role and applies no
    migration: that is [`vibey migrate`](#vibey-migrate), which needs the owner's address, and
    `vibey doctor` says when it is owed.
-2. **The hub runs**, as `vibey hub start` runs it: one that already runs is left alone.
-3. **One worker serves every project**: `vibey worker --all-projects`, detached, its output
+2. **The loop services run**, only when [engines are invoked as a
+   service](configuration.md#engine-invocation); otherwise nothing is said. Each loop the
+   install needs is asked for over the broker. One already served is left alone; any other is
+   started detached as `vibey loop-service --loop NAME`, its output appended to
+   `loop-NAME.log` beside the worker's log, and waited for. No `VIBEY_BUS_AMQP_URL`, or a
+   broker that cannot be reached, is a refusal.
+3. **The hub runs**, as `vibey hub start` runs it: one that already runs is left alone.
+4. **One worker serves every project**: `vibey worker --all-projects`, detached, its output
    appended to `$XDG_STATE_HOME/vibey/worker.log` (else under `~/.local/state`). A worker that
    already serves every project is left alone; one started for a single project does not count.
 
@@ -1242,16 +1251,18 @@ vibey up -- --engines claudeloop --auto-answer
 | Option | Default | What it does |
 |---|---|---|
 | `--install-postgres` | off | If the database is not reachable, install and start a local PostgreSQL (Homebrew, `pacman`, `apt-get` or `dnf`), then check again. |
+| `--loops` / `--no-loops` | `--loops` | In service mode, start the loop services, or skip that step. |
 | `--hub` / `--no-hub` | `--hub` | Start the hub, or skip that step. |
 | `--worker` / `--no-worker` | `--worker` | Start the all-projects worker, or skip that step. |
-| `--timeout SECONDS` | `20` | How long to wait for the hub to say where it listens. |
+| `--timeout SECONDS` | `20` | How long to wait for each service to come up. |
 | `--log PATH` | `$XDG_STATE_HOME/vibey/worker.log` | Where the started worker's output is appended. |
 | `--dry-run` | off | Install and start nothing: say what each step would do. It still opens one connection to the database to read its state. |
 
 Everything after `--` is passed to the worker. Exit 1 when the database cannot be reached (or the
-install fails) or the hub does not come up; `VIBEY_PG_URL` unset exits with the usual blocked
+install fails), or a loop service or the hub does not come up; `VIBEY_PG_URL` unset exits with the usual blocked
 code and the export line to use. There is no `vibey down`: `vibey hub stop` and
-`vibey recover --stop-workers` stop what `up` started, as they stop what anything else did.
+`vibey recover --stop-workers` stop what `up` started, as they stop what anything else did. A
+loop service is stopped by sending its process SIGTERM, which drains it.
 
 ## `vibey hub`
 
@@ -2565,6 +2576,12 @@ failure (never after a clean exit, so a worker drained by SIGTERM stays down), a
 its output to `<log_dir>/<name>.log`. vibey never loads a unit for you: `install` prints
 the commands.
 
+In [service mode](configuration.md#engine-invocation) it also writes and reports one unit for
+each loop service the install needs, `<label_prefix>.sovereignloop` and
+`<label_prefix>.paidloop`, which run `vibey loop-service --loop NAME`. The mode and the broker
+address are read as a unit will see them, from `vibey.toml` and the environment file, not from
+your shell.
+
 ```bash
 vibey supervisor install --platform systemd
 ```
@@ -2584,7 +2601,8 @@ is missing; `FAIL` instead of `WARN` with `[supervisor] required = true`. An unr
 ## `vibey corpus`
 
 The local, offline corpus DESIGN research reads in shadow mode
-([`[design.corpus]`](configuration.md#designcorpus), ADR-0141). Neither command uses the network.
+([`[design.corpus]`](configuration.md#designcorpus), ADR-0141). No command here uses the
+network beyond `refresh` reaching your database.
 
 ### `vibey corpus build DUMP`
 
@@ -2595,10 +2613,25 @@ index atomically. vibey downloads nothing.
 |---|---|---|
 | `--dump-date` | required | The dump's date, `YYYY-MM-DD`. |
 | `--source` | `wikipedia` | `wikipedia`. `grokipedia` is refused: its terms have not been shown to allow copying. |
-| `--index` | state folder | The index file to write. |
+| `--index` | `[design.corpus] index`, else the state folder | The index file to write. |
 
-Exit 0 when built; 1 when the dump or source is refused, with the reason on stderr, and the
+Exit 0 when built; 1 when the dump or source is refused, or the index would not fit on disk
+(the message names the required and available space), with the reason on stderr and the
 previous index kept.
+
+### `vibey corpus refresh DUMP`
+
+Brings the index to a newer Wikipedia dump you have downloaded, records `CorpusRefreshed` in
+the fleet ledger and records its duration and the corpus size as `corpus` measurements. It
+needs the database (`VIBEY_PG_URL`). Run again with the same dump, it does nothing. A dump
+that is not newer than the one held or recorded is refused. Nothing runs it on a schedule.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--dump-date` | required | The dump's date, `YYYY-MM-DD`. |
+| `--index` | `[design.corpus] index`, else the state folder | The index file to refresh. |
+
+Exit 0 when refreshed or already current; 1 when refused, as for `build`.
 
 ### `vibey corpus query WORDS`
 
@@ -2794,6 +2827,11 @@ thresholds are [`[queue.reap]`](configuration.md#queuereap).
 ## `vibey surface`
 
 Look after the sovereign surfaces' lanes. Bare `vibey surface` prints its help.
+
+Lanes are the default way to reach a surface (`[surfaces] transport = "queue"`, sub-doctrine
+8.f): keep them running with `vibey surface serve --all`, on a broker `vibey install --rabbitmq`
+can set up. `VIBEY_SURFACES_TRANSPORT=direct` reaches surfaces in-process instead and says 8.f
+is not held.
 
 ### `vibey surface serve`
 

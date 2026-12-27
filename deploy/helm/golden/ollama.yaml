@@ -1133,6 +1133,20 @@ spec:
                         type: array
                         items:
                           type: string
+                loopProfile:
+                  type: object
+                  description: >-
+                    The loop service profile that gives this project's isolation and
+                    engineEnvironment when engines run in service mode, stored as the
+                    project record's `loop_profile` object (vibey.toml's [loop_profile]).
+                    The loop service declares it under [loop_services.profiles.<name>];
+                    the worker refuses a project whose declaration the profile does
+                    not match.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
                 answers:
                   type: object
                   description: >-
@@ -2611,6 +2625,17 @@ spec:
                 secretKeyRef:
                   name: vibey-vibey-dsn
                   key: dsn
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: "queue"
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -2922,6 +2947,1444 @@ spec:
             requests:
               cpu: 100m
               memory: 256Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-tracker
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-tracker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-tracker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-tracker
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - tracker
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_TRACKER_URL
+              value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
+            - name: VIBEY_TRACKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-plane-token
+                  key: token
+                  optional: true
+            - name: VIBEY_TRACKER_WORKSPACE_SLUG
+              value: "vibey"
+            - name: VIBEY_TRACKER_PROJECT_ID
+              value: "00000000-0000-0000-0000-000000000000"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-docs
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-docs
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-docs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-docs
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - docs
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_DOCS_URL
+              value: "http://vibey-vibey-bookstack.vibey.svc.cluster.local:80"
+            - name: VIBEY_DOCS_TOKEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-bookstack-token
+                  key: token-id
+                  optional: true
+            - name: VIBEY_DOCS_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-bookstack-token
+                  key: token-secret
+                  optional: true
+            - name: VIBEY_DOCS_BOOK_ID
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-secrets
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-secrets
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-secrets
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-secrets
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - secrets
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_SECRETS_URL
+              value: "http://vibey-vibey-openbao.vibey.svc.cluster.local:8200"
+            - name: VIBEY_SECRETS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-openbao
+                  key: root-token
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-files
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-files
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-files
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-files
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - files
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_FILES_URL
+              value: "http://vibey-vibey-nextcloud.vibey.svc.cluster.local:80"
+            - name: VIBEY_FILES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-nextcloud
+                  key: username
+            - name: VIBEY_FILES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-nextcloud
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-email
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-email
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-email
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-email
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - email
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_EMAIL_SMTP_HOST
+              value: "vibey-vibey-postfix.vibey.svc.cluster.local"
+            - name: VIBEY_EMAIL_SMTP_PORT
+              value: "587"
+            - name: VIBEY_EMAIL_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-postfix
+                  key: username
+            - name: VIBEY_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-postfix
+                  key: password
+            - name: VIBEY_EMAIL_FROM
+              value: "vibey@cluster.local"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-sms
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-sms
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-sms
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-sms
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - sms
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_SMS_URL
+              value: "http://vibey-vibey-kannel.vibey.svc.cluster.local:13013/cgi-bin/sendsms"
+            - name: VIBEY_SMS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-kannel
+                  key: username
+            - name: VIBEY_SMS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-kannel
+                  key: password
+            - name: VIBEY_SMS_SENDER
+              value: "vibey"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-messaging
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-messaging
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-messaging
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-messaging
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - messaging
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_MESSAGING_URL
+              value: "http://vibey-vibey-synapse.vibey.svc.cluster.local:8008"
+            - name: VIBEY_MESSAGING_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-synapse
+                  key: access-token
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: "!general:cluster.local"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-configuration
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-configuration
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-configuration
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-configuration
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - configuration
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_CONFIG_STORE_URL
+              value: "http://vibey-vibey-infisical.vibey.svc.cluster.local:8080"
+            - name: VIBEY_CONFIG_STORE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-infisical-token
+                  key: machine-token
+                  optional: true
+            - name: VIBEY_CONFIG_STORE_PROJECT_ID
+              value: "vibey"
+            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
+              value: "dev"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-cache
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-cache
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-cache
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-cache
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - cache
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_CACHE_URL
+              value: "redis://vibey-vibey-redis.vibey.svc.cluster.local:6379/0"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-blob
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-blob
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-blob
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-blob
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - blob
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_BLOB_URL
+              value: "http://vibey-vibey-garage.vibey.svc.cluster.local:3900"
+            - name: VIBEY_BLOB_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-garage
+                  key: access-key
+            - name: VIBEY_BLOB_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-garage
+                  key: secret-key
+            - name: VIBEY_BLOB_REGION
+              value: "us-east-1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+
+---
+# Source: vibey/templates/surface-lanes.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-surface-siem
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: surface-siem
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: surface-siem
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: surface-siem
+    spec:
+      serviceAccountName: vibey-vibey
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:17-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h vibey-vibey-postgres -U vibey -d vibey; do
+                echo "waiting for postgres..."
+                sleep 2
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: lane
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - surface
+            - serve
+            - siem
+          env:
+            - name: VIBEY_PG_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-dsn
+                  key: dsn
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_SURFACES_TRANSPORT
+              value: queue
+            - name: VIBEY_SIEM_URL
+              value: "http://vibey-vibey-wazuh-indexer.vibey.svc.cluster.local:9200"
+            - name: VIBEY_SIEM_INDEX
+              value: "vibey-audit"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4132,6 +5595,36 @@ spec:
               drop:
               - ALL
             readOnlyRootFilesystem: false
+        # The same reason as wait-for-postgres, for a worker that needs the broker to start.
+        # The address comes from the Secret, so an external broker is waited for too.
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
         - name: migrate
           image: "vibey:dev"
           imagePullPolicy: Never
@@ -4202,107 +5695,7 @@ spec:
                   name: vibey-vibey-rabbitmq
                   key: amqp-url
             - name: VIBEY_SURFACES_TRANSPORT
-              value: "direct"
-            - name: VIBEY_TRACKER_URL
-              value: "http://vibey-vibey-plane-api.vibey.svc.cluster.local:8000"
-            - name: VIBEY_TRACKER_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-plane-token
-                  key: token
-                  optional: true
-            - name: VIBEY_TRACKER_WORKSPACE_SLUG
-              value: "vibey"
-            - name: VIBEY_TRACKER_PROJECT_ID
-              value: "00000000-0000-0000-0000-000000000000"
-            - name: VIBEY_DOCS_URL
-              value: "http://vibey-vibey-bookstack.vibey.svc.cluster.local:80"
-            - name: VIBEY_DOCS_TOKEN_ID
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-bookstack-token
-                  key: token-id
-                  optional: true
-            - name: VIBEY_DOCS_TOKEN_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-bookstack-token
-                  key: token-secret
-                  optional: true
-            - name: VIBEY_DOCS_BOOK_ID
-              value: "1"
-            - name: VIBEY_SECRETS_URL
-              value: "http://vibey-vibey-openbao.vibey.svc.cluster.local:8200"
-            - name: VIBEY_SECRETS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-openbao
-                  key: root-token
-            - name: VIBEY_FILES_URL
-              value: "http://vibey-vibey-nextcloud.vibey.svc.cluster.local:80"
-            - name: VIBEY_FILES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-nextcloud
-                  key: username
-            - name: VIBEY_FILES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-nextcloud
-                  key: password
-            - name: VIBEY_EMAIL_SMTP_HOST
-              value: "vibey-vibey-postfix.vibey.svc.cluster.local"
-            - name: VIBEY_EMAIL_SMTP_PORT
-              value: "587"
-            - name: VIBEY_EMAIL_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-postfix
-                  key: username
-            - name: VIBEY_EMAIL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-postfix
-                  key: password
-            - name: VIBEY_EMAIL_FROM
-              value: "vibey@cluster.local"
-            - name: VIBEY_SMS_URL
-              value: "http://vibey-vibey-kannel.vibey.svc.cluster.local:13013/cgi-bin/sendsms"
-            - name: VIBEY_SMS_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-kannel
-                  key: username
-            - name: VIBEY_SMS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-kannel
-                  key: password
-            - name: VIBEY_SMS_SENDER
-              value: "vibey"
-            - name: VIBEY_MESSAGING_URL
-              value: "http://vibey-vibey-synapse.vibey.svc.cluster.local:8008"
-            - name: VIBEY_MESSAGING_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-synapse
-                  key: access-token
-            - name: VIBEY_MESSAGING_ROOM_ID
-              value: "!general:cluster.local"
-            - name: VIBEY_CONFIG_STORE_URL
-              value: "http://vibey-vibey-infisical.vibey.svc.cluster.local:8080"
-            - name: VIBEY_CONFIG_STORE_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-infisical-token
-                  key: machine-token
-                  optional: true
-            - name: VIBEY_CONFIG_STORE_PROJECT_ID
-              value: "vibey"
-            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
-              value: "dev"
-            - name: VIBEY_CACHE_URL
-              value: "redis://vibey-vibey-redis.vibey.svc.cluster.local:6379/0"
+              value: "queue"
             - name: VIBEY_BUS_URL
               value: "http://vibey-vibey-rabbitmq.vibey.svc.cluster.local:15672"
             - name: VIBEY_BUS_USERNAME
@@ -4339,24 +5732,9 @@ spec:
               value: "21600"
             - name: VIBEY_QUEUE_REAP_DELIVERY_LIMIT
               value: "20"
-            - name: VIBEY_BLOB_URL
-              value: "http://vibey-vibey-garage.vibey.svc.cluster.local:3900"
-            - name: VIBEY_BLOB_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-garage
-                  key: access-key
-            - name: VIBEY_BLOB_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-garage
-                  key: secret-key
-            - name: VIBEY_BLOB_REGION
-              value: "us-east-1"
-            - name: VIBEY_SIEM_URL
-              value: "http://vibey-vibey-wazuh-indexer.vibey.svc.cluster.local:9200"
-            - name: VIBEY_SIEM_INDEX
-              value: "vibey-audit"
+            # A room address, not a credential: the worker's notifications name it.
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: "!general:cluster.local"
           volumeMounts:
             - name: worktrees
               mountPath: /work
@@ -4653,6 +6031,7 @@ spec:
   components:
     - deployment: vibey-vibey-bookstack
     - deployment: vibey-vibey-bookstack-mariadb
+    - deployment: vibey-vibey-surface-docs
 
 ---
 # Source: vibey/templates/kannel.yaml
@@ -4671,6 +6050,7 @@ spec:
   surface: sms
   components:
     - deployment: vibey-vibey-kannel
+    - deployment: vibey-vibey-surface-sms
 
 ---
 # Source: vibey/templates/monitoring.yaml
@@ -4711,6 +6091,7 @@ spec:
     - deployment: vibey-vibey-plane-worker
     - deployment: vibey-vibey-plane-beat
     - deployment: vibey-vibey-plane-web
+    - deployment: vibey-vibey-surface-tracker
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4729,6 +6110,7 @@ spec:
   surface: cache
   components:
     - deployment: vibey-vibey-redis
+    - deployment: vibey-vibey-surface-cache
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4765,6 +6147,7 @@ spec:
   surface: secrets
   components:
     - deployment: vibey-vibey-openbao
+    - deployment: vibey-vibey-surface-secrets
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4783,6 +6166,7 @@ spec:
   surface: files
   components:
     - deployment: vibey-vibey-nextcloud
+    - deployment: vibey-vibey-surface-files
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4801,6 +6185,7 @@ spec:
   surface: email
   components:
     - deployment: vibey-vibey-postfix
+    - deployment: vibey-vibey-surface-email
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4819,6 +6204,7 @@ spec:
   surface: configstore
   components:
     - deployment: vibey-vibey-infisical
+    - deployment: vibey-vibey-surface-configuration
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4837,6 +6223,7 @@ spec:
   surface: blob
   components:
     - deployment: vibey-vibey-garage
+    - deployment: vibey-vibey-surface-blob
 
 ---
 # Source: vibey/templates/surfaces.yaml
@@ -4945,6 +6332,7 @@ spec:
   surface: messaging
   components:
     - deployment: vibey-vibey-synapse
+    - deployment: vibey-vibey-surface-messaging
 
 ---
 # Source: vibey/templates/wazuh.yaml
@@ -4965,3 +6353,4 @@ spec:
     - deployment: vibey-vibey-wazuh-manager
     - deployment: vibey-vibey-wazuh-indexer
     - deployment: vibey-vibey-wazuh-dashboard
+    - deployment: vibey-vibey-surface-siem

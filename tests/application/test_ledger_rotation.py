@@ -10,6 +10,7 @@ from tests.fakes.ledger_rotation import OneSegmentSealer, RotationWorld
 from vibey.application.engine.models.failure import Failure
 from vibey.application.engine.models.success import Success
 from vibey.application.engine.services.ledger_rotate_handler import LedgerRotateHandler
+from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
@@ -130,3 +131,7 @@ async def test_a_segment_without_a_manifest_is_not_recorded_as_measured() -> Non
 
     assert isinstance(outcome, Failure)
     assert world.record.events == []
+
+
+def test_a_rotation_job_holds_a_fifteen_minute_lease() -> None:
+    assert BootstrapSupport.lease_for_kind("ledger.rotate") == timedelta(minutes=15)

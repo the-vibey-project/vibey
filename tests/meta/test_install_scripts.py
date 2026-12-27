@@ -60,7 +60,14 @@ def test_every_full_step_is_a_command_and_option_vibey_ships() -> None:
 
     cli = typer.main.get_command(Main.app)
     steps = FULL_STEP.findall(INSTALL)
-    assert [name for name, _, _ in steps] == ["postgres", "database", "migrate", "model", "connect"]
+    assert [name for name, _, _ in steps] == [
+        "postgres",
+        "database",
+        "migrate",
+        "rabbitmq",
+        "model",
+        "connect",
+    ]
     for _, command, options in steps:
         shipped = cli.commands[command]  # type: ignore[attr-defined]
         known = {opt for param in shipped.params for opt in param.opts}

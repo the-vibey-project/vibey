@@ -561,3 +561,31 @@ async def test_step_three_ending_any_way_hands_the_hub_over() -> None:
     failing.error = OSError("disk gone")
     await run(bootstrap(FakeChannel(), keep_alive=broken, units=failing))
     assert broken.handovers == 1
+
+
+async def test_the_loop_services_of_service_mode_are_loaded_ahead_of_the_worker() -> None:
+    label = "dev.vibey.paidloop"
+    LABELS["paidloop"] = label
+    PATHS[label] = f"/home/op/Library/LaunchAgents/{label}.plist"
+    units, loader = Units(), Loader()
+    await run(
+        bootstrap(FakeChannel(), units=units, loader=loader, loop_services=lambda: ("paidloop",))
+    )
+    assert units.writes == [(("hub", "paidloop", "worker"), "always")]
+    assert [name for _, name in loader.calls] == [HUB, label, WORKER]
+
+
+async def test_no_worker_named_asks_for_no_loop_service() -> None:
+    def never() -> tuple[str, ...]:
+        raise AssertionError("asked")
+
+    units = Units()
+    await run(
+        bootstrap(
+            FakeChannel(),
+            units=units,
+            settings=AcpSettings(services=("hub",)),
+            loop_services=never,
+        )
+    )
+    assert units.writes == [(("hub",), "always")]

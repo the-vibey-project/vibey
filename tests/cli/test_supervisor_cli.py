@@ -556,3 +556,49 @@ def test_the_service_manager_never_reads_the_callers_stdin(monkeypatch: pytest.M
     monkeypatch.setattr(subprocess, "run", run)
     assert SupervisorCommand.service_manager(("launchctl", "print")) == (0, "ok\n")
     assert seen["stdin"] is subprocess.DEVNULL
+
+
+# --- service mode: the loop services are supervised too (vibey#1029) -------------------
+
+
+def test_install_in_service_mode_renders_the_loop_services_and_says_what_they_lack(
+    tmp_path: Path, repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env_file = tmp_path / "declared.env"
+    env_file.write_text("VIBEY_ENGINE_INVOCATION=service\n")
+    (repo / "vibey.toml").write_text(f'[supervisor]\nenv_file = "{env_file}"\n')
+    out_dir = tmp_path / "units"
+
+    code = _command(tmp_path).install(platform="systemd", repo=repo, out=out_dir, config=None)
+
+    said = capsys.readouterr().out
+    assert code == 0, said
+    assert "dev.vibey.paidloop.service" in [path.name for path in out_dir.iterdir()]
+    assert "need VIBEY_BUS_AMQP_URL" in said
+
+
+def test_status_lists_the_loop_services_in_service_mode_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env_file = tmp_path / "declared.env"
+    (tmp_path / "vibey.toml").write_text(f'[supervisor]\nenv_file = "{env_file}"\n')
+
+    _command(tmp_path).status(platform="systemd", config=None)
+    assert "paidloop" not in capsys.readouterr().out
+
+    env_file.write_text("VIBEY_ENGINE_INVOCATION=service\nVIBEY_BUS_AMQP_URL=amqp://u:p@broker/\n")
+    _command(tmp_path).status(platform="systemd", config=None)
+    assert "paidloop" in capsys.readouterr().out
+
+
+def test_status_refuses_an_invocation_mode_nobody_knows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env_file = tmp_path / "declared.env"
+    env_file.write_text("VIBEY_ENGINE_INVOCATION=sideways\n")
+    (tmp_path / "vibey.toml").write_text(f'[supervisor]\nenv_file = "{env_file}"\n')
+
+    assert _command(tmp_path).status(platform="systemd", config=None) == 78
+    assert "VIBEY_ENGINE_INVOCATION" in capsys.readouterr().err
+    lines, ok = _command(tmp_path).doctor_lines()
+    assert not ok and "VIBEY_ENGINE_INVOCATION" in lines[0]

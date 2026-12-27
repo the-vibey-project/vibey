@@ -182,95 +182,7 @@ spec:
                   name: vibey-amqp
                   key: amqp-url
             - name: VIBEY_SURFACES_TRANSPORT
-              value: "direct"
-            - name: VIBEY_DOCS_URL
-              value: "http://vibey-vibey-bookstack.vibey.svc.cluster.local:80"
-            - name: VIBEY_DOCS_TOKEN_ID
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-bookstack-token
-                  key: token-id
-                  optional: true
-            - name: VIBEY_DOCS_TOKEN_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-bookstack-token
-                  key: token-secret
-                  optional: true
-            - name: VIBEY_DOCS_BOOK_ID
-              value: "1"
-            - name: VIBEY_SECRETS_URL
-              value: "http://vibey-vibey-openbao.vibey.svc.cluster.local:8200"
-            - name: VIBEY_SECRETS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-openbao
-                  key: root-token
-            - name: VIBEY_FILES_URL
-              value: "http://vibey-vibey-nextcloud.vibey.svc.cluster.local:80"
-            - name: VIBEY_FILES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-nextcloud
-                  key: username
-            - name: VIBEY_FILES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-nextcloud
-                  key: password
-            - name: VIBEY_EMAIL_SMTP_HOST
-              value: "vibey-vibey-postfix.vibey.svc.cluster.local"
-            - name: VIBEY_EMAIL_SMTP_PORT
-              value: "587"
-            - name: VIBEY_EMAIL_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-postfix
-                  key: username
-            - name: VIBEY_EMAIL_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-postfix
-                  key: password
-            - name: VIBEY_EMAIL_FROM
-              value: "vibey@cluster.local"
-            - name: VIBEY_SMS_URL
-              value: "http://vibey-vibey-kannel.vibey.svc.cluster.local:13013/cgi-bin/sendsms"
-            - name: VIBEY_SMS_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-kannel
-                  key: username
-            - name: VIBEY_SMS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-kannel
-                  key: password
-            - name: VIBEY_SMS_SENDER
-              value: "vibey"
-            - name: VIBEY_MESSAGING_URL
-              value: "http://vibey-vibey-synapse.vibey.svc.cluster.local:8008"
-            - name: VIBEY_MESSAGING_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-synapse
-                  key: access-token
-            - name: VIBEY_MESSAGING_ROOM_ID
-              value: "!general:cluster.local"
-            - name: VIBEY_CONFIG_STORE_URL
-              value: "http://vibey-vibey-infisical.vibey.svc.cluster.local:8080"
-            - name: VIBEY_CONFIG_STORE_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-infisical-token
-                  key: machine-token
-                  optional: true
-            - name: VIBEY_CONFIG_STORE_PROJECT_ID
-              value: "vibey"
-            - name: VIBEY_CONFIG_STORE_ENVIRONMENT
-              value: "dev"
-            - name: VIBEY_CACHE_URL
-              value: "redis://vibey-vibey-redis.vibey.svc.cluster.local:6379/0"
+              value: "queue"
             - name: VIBEY_QUEUE_REAP_ENABLED
               value: "true"
             - name: VIBEY_QUEUE_REAP_INTERVAL_SECONDS
@@ -295,24 +207,9 @@ spec:
               value: "21600"
             - name: VIBEY_QUEUE_REAP_DELIVERY_LIMIT
               value: "20"
-            - name: VIBEY_BLOB_URL
-              value: "http://vibey-vibey-garage.vibey.svc.cluster.local:3900"
-            - name: VIBEY_BLOB_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-garage
-                  key: access-key
-            - name: VIBEY_BLOB_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: vibey-vibey-garage
-                  key: secret-key
-            - name: VIBEY_BLOB_REGION
-              value: "us-east-1"
-            - name: VIBEY_SIEM_URL
-              value: "http://vibey-vibey-wazuh-indexer.vibey.svc.cluster.local:9200"
-            - name: VIBEY_SIEM_INDEX
-              value: "vibey-audit"
+            # A room address, not a credential: the worker's notifications name it.
+            - name: VIBEY_MESSAGING_ROOM_ID
+              value: "!general:cluster.local"
           volumeMounts:
             - name: worktrees
               mountPath: /work

@@ -37,6 +37,7 @@ from vibey.application.engine.services.build_integrate_handler import BuildInteg
 from vibey.application.engine.services.build_verify_handler import BuildVerifyHandler
 from vibey.application.engine.services.bus_dead_letter_handler import BusDeadLetterHandler
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
+from vibey.application.engine.services.corpus_meter import CorpusMeter
 from vibey.application.engine.services.corpus_shadow_recorder import CorpusShadowRecorder
 from vibey.application.engine.services.deferring_handler import DeferringHandler
 from vibey.application.engine.services.dependency_wait import DependencyWait
@@ -220,6 +221,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
 from vibey.bootstrap.engine.services.loop_client_composition import LoopClientComposition
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
 from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
+from vibey.bootstrap.engine.services.served_loops import ServedLoops
 from vibey.bootstrap.engine.services.service_mode_composition import ServiceModeComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
@@ -479,11 +481,13 @@ class BootstrapSupport(BootstrapSupportInterface):
         config: CorpusConfig = getattr(resources, "design_corpus", CorpusConfig())
         if config.mode is CorpusMode.OFF:
             return None
+        measurements: MeasurementPortInterface | None = getattr(resources, "measurements", None)
         return CorpusShadowRecorder(
             ledger=cast("AppResources", resources).design_ledger,
             source=CorpusLocation().index(config.index),
             clock=clock,
             config=config,
+            meter=None if measurements is None else CorpusMeter(measurements, clock),
         )
 
     @staticmethod
@@ -2327,6 +2331,30 @@ limit, not a policy limit -- about 1.4 million years."""
         )
 
     @staticmethod
+    def acp_loop_services(user_config: Path) -> tuple[str, ...]:
+        """The loop services `vibey acp` keeps running: what the user's own configuration and
+        the units' environment file resolve to in service mode, never the editor's folder or
+        environment (ADR-0101, vibey#1029). None when either cannot be read."""
+        try:
+            settings = SupervisorSettingsLoader().load(user_config)
+            home = user_config.absolute().parent
+            env_file = settings.env_file or str(
+                SupervisorHost(
+                    SupervisorSupport.LAUNCHD
+                    if sys.platform == "darwin"
+                    else SupervisorSupport.SYSTEMD,
+                    home=Path.home(),
+                    environ=os.environ,
+                    uid=os.getuid(),
+                    run=ServiceManagerRunner(timeout_seconds=1, uid=os.getuid()),
+                ).default_env_file()
+            )
+            plan = ServedLoops().declared_plan(home / "vibey.toml", Path(env_file).expanduser())
+        except (ValueError, ConfigError):
+            return ()
+        return tuple(check.loop_id.value for check in plan.loops)
+
+    @staticmethod
     def searxng_stopped(
         units: ServiceUnitsInterface | None, searxng: SearxngProvisionerInterface | None, label: str
     ) -> bool:
@@ -2493,6 +2521,9 @@ limit, not a policy limit -- about 1.4 million years."""
                 hub=hub if services else None,
                 keep_alive=keep_alive,
                 searxng=searxng_step,
+                loop_services=functools.partial(
+                    BootstrapSupport.acp_loop_services, BootstrapSupport.acp_user_config()
+                ),
             )
 
         def new_turn() -> AcpPromptTurnInterface:

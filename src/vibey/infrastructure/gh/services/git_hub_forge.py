@@ -529,8 +529,12 @@ query($owner:String!,$name:String!,$branch:String!,$after:String){
         detail = (run.stderr or (run.stdout if with_stdout else "") or "").strip()
         return detail or f"`{label}` exited {run.returncode}"
 
-    def change_request_facts(self, number: int) -> tuple[dict[str, Any] | None, str]:
-        return self._change_request(number, GitHubForge.CHANGE_REQUEST_FACT_FIELDS)
+    def change_request_facts(
+        self, number: int, *, fields: Sequence[str] = ()
+    ) -> tuple[dict[str, Any] | None, str]:
+        return self._change_request(
+            number, ",".join(fields) or GitHubForge.CHANGE_REQUEST_FACT_FIELDS
+        )
 
     def change_request_with_thread(self, number: int) -> tuple[dict[str, Any] | None, str]:
         return self._change_request(number, GitHubForge.THREADED_CHANGE_REQUEST_FIELDS)

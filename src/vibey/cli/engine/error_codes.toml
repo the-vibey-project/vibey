@@ -885,9 +885,9 @@ Raise `[surfaces] inline_max_bytes` (or VIBEY_SURFACES_INLINE_MAX_BYTES) if the 
 code = "E0112"
 class = "vibey.domain.engine.models.surface_transport_not_configured.SurfaceTransportNotConfigured"
 title = "The surface transport is queue but no AMQP URL is set"
-cause = "`[surfaces] transport` is `queue`, which needs a message bus, and no AMQP URL is configured."
+cause = "`[surfaces] transport` is `queue`, the default, which needs a message bus, and no AMQP URL is configured."
 fix = '''
-Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held).
+Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/ (`vibey install --rabbitmq` installs a broker on Arch Linux and macOS, and `vibey surface serve --all` runs the lanes), or keep every surface in-process with VIBEY_SURFACES_TRANSPORT=direct (sub-doctrine 8.f is then not held).
 '''
 
 [[error]]

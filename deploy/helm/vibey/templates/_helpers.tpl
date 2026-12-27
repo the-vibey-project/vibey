@@ -514,8 +514,26 @@ vibey.dev/worktrees: {{ .Release.Name }}
 {{- toYaml $affinity }}
 {{- end -}}
 
+{{/*
+Non-empty when this loop's pods render. `enabled` is true or false; the sovereign loop also
+takes `auto`, on exactly when engines run in service mode against the release's own Ollama
+(8.a). The paid loop is declared-only (8.b), so it has no `auto`.
+*/}}
+{{- define "vibey.loopEnabled" -}}
+{{- $enabled := toString (index .root.Values.loopServices .name "enabled") }}
+{{- if eq $enabled "auto" }}
+{{- if ne .name "sovereignloop" }}
+{{- fail (printf "loopServices.%s.enabled is declared-only (8.b): true or false" .name) }}
+{{- end }}
+{{- if and (eq .root.Values.engines.invocation "service") .root.Values.ollama.enabled }}true{{ end }}
+{{- else if eq $enabled "true" }}true
+{{- else if ne $enabled "false" }}
+{{- fail (printf "loopServices.%s.enabled must be true, false or (sovereignloop only) auto, not %q" .name $enabled) }}
+{{- end }}
+{{- end -}}
+
 {{- define "vibey.loopsEnabled" -}}
-{{- if or .Values.loopServices.sovereignloop.enabled .Values.loopServices.paidloop.enabled }}true{{ end }}
+{{- if or (include "vibey.loopEnabled" (dict "root" . "name" "sovereignloop")) (include "vibey.loopEnabled" (dict "root" . "name" "paidloop")) }}true{{ end }}
 {{- end -}}
 
 {{/* Non-empty when the worker must share a node with other pods mounting its worktrees. */}}

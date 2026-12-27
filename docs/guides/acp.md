@@ -335,7 +335,7 @@ the project a reply names. Live ledger events stream into the session between tu
 | vibey is not in Zed's agent list | The entry was never written, often because the settings file has comments | `vibey connect --client zed --dry-run` prints the snippet to paste. `vibey doctor` shows `zed:acp-agent` as present or missing. |
 | `zed was not connected: ... not strict JSON` | Zed's file has `//` comments or trailing commas | Paste the printed snippet by hand, exactly as printed. |
 | The hub is away | The `dev.vibey.hub` unit is stopped | `launchctl print gui/$UID/dev.vibey.hub` (macOS) or `systemctl --user status dev.vibey.hub` (Linux). |
-| The worker never starts | It waits for `VIBEY_PG_URL` in the environment file (`[supervisor] env_file`); the services step says so | Set it, then open a new session. |
+| The worker never starts | It waits for `VIBEY_PG_URL` in the environment file (`[supervisor] env_file`), then for `VIBEY_BUS_AMQP_URL` unless `[bus] amqp_url` is set or the surface transport is `direct`; the services step says which | Set it, then open a new session. |
 | Search goes to Brave, or fails | No local SearXNG answers | `vibey searxng status` says what is here: the runtime, the image, the unit and whether the SearXNG answers as vibey's own. The `searxng` line of `vibey doctor` says the same in one line. |
 | A spending gate never appears in Zed | By design: the agent holds no `spend` scope | Answer it on the host with `vibey answer`. |
 | After I raised a budget gate, the next step parked another | A gate answer covers one job; the project cap did not change | `vibey budget set PROJECT_ID --max-cycle-dollars N`, then answer the gate with `--raw '{}'`. |

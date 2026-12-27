@@ -669,6 +669,8 @@ _STUB_GH = """#!{python}
 import json, os, sys
 with open(os.environ["SIM_GH_LOG"], "a", encoding="utf-8") as handle:
     handle.write(json.dumps(sys.argv[1:]) + "\\n")
+if any("contents/" in arg for arg in sys.argv[1:]):
+    print(json.dumps({{"encoding": "base64", "content": ""}}))
 """
 
 

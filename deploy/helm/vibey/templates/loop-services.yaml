@@ -11,7 +11,7 @@
 {{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
 {{- range $name := $known }}
 {{- $loop := index $.Values.loopServices $name }}
-{{- if $loop.enabled }}
+{{- if include "vibey.loopEnabled" (dict "root" $ "name" $name) }}
 # {{ $name }} (sub-doctrine 8.c): one router, and one seat host per model.
 {{- if not $amqpRef }}
 {{- fail "loopServices needs a broker: set broker.enabled=true or broker.existingSecret" }}

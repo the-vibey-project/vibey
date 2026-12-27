@@ -52,14 +52,16 @@ still is from running without a person ([Status](#status)).
 > ```
 >
 > It installs `uv` and Python if you lack them, then vibey with its hub, PostgreSQL, a local
-> database, Ollama, the default model, and the connection to your editors, and ends by running
-> `vibey doctor`. Each step is announced first and can be skipped (`VIBEY_FULL_POSTGRES=0`,
-> `VIBEY_FULL_DATABASE=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
+> database, the RabbitMQ broker (Arch Linux and macOS), Ollama, the default model, and the
+> connection to your editors, and ends by running `vibey doctor`. Each step is announced first
+> and can be skipped (`VIBEY_FULL_POSTGRES=0`, `VIBEY_FULL_DATABASE=0`,
+> `VIBEY_FULL_RABBITMQ=0`, `VIBEY_FULL_OLLAMA=0`, `VIBEY_FULL_MODEL=0`, `VIBEY_FULL_CONNECT=0`).
 > On Linux it asks for your sudo password, and on macOS it needs Homebrew. Run it again to repair
 > an install.
 >
-> **Afterwards, two things are yours:** add the `export VIBEY_PG_URL=...` line it prints to your
-> shell profile, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
+> **Afterwards, these are yours:** add the `export VIBEY_PG_URL=...` and
+> `VIBEY_BUS_AMQP_URL=...` lines it prints to your shell profile, keep `vibey surface serve --all`
+> running, and require `scram-sha-256` in `pg_hba.conf` (`vibey doctor` says so until you do).
 > Without `--full`, the same command installs only vibey, and `vibey doctor` lists what is missing.
 <!-- standard-block:install:end -->
 

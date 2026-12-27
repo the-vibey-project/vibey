@@ -315,11 +315,12 @@ testHarness:
 # broker. There is no replica key: a loop runs a single instance per model, and `capacity` is
 # how many runs that instance takes at once.
 #
-# Both are off until `vibey loop-service` exists (#609): turned on before then, the pods exit
-# at once.
+# The loops serve engines.invocation=service; in subprocess mode, the default, neither is
+# needed.
 loopServices:
   sovereignloop:
-    enabled: false
+    # auto: on when engines.invocation=service and ollama.enabled, off otherwise (8.a).
+    enabled: auto
     # One seat host per model; empty means ollama.model alone (8.d).
     models: []
     capacity: 1
@@ -365,9 +366,10 @@ engines:
   invocation: subprocess
 
 surfaceLanes:
-  # direct: the worker reaches each surface itself. queue: one lane per surface, fed by
-  # RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047). Stays direct until the default flips.
-  transport: direct
+  # queue: one lane per surface, fed by RabbitMQ, reaches it (sub-doctrine 8.f; ADR-0047).
+  # It needs the broker (broker.enabled with surfaces.rabbitmq.enabled, or
+  # broker.existingSecret). direct: the worker reaches each surface itself, and 8.f is not held.
+  transport: queue
   # Requests and limits of each lane pod.
   resources:
     requests:

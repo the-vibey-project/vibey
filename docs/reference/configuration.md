@@ -123,8 +123,9 @@ The project record is written once, at creation, by one of two paths:
 - **The Kubernetes operator** ([ADR-0025](../architecture/decisions/0025-kubernetes-operator-crd-keda.md)):
   a `VibeyProject` spec's `maxCycles` sets the column (default `10`);
   `repo`, `maxCycleDollars`, `maxCycleTurns` and `skillsContext` are stored in
-  the `config` JSON, and `gates` and `engineEnvironment` as its `gates` and
-  `engine_environment` objects (validated the same way). `spec.engines` is stored as
+  the `config` JSON, and `gates`, `engineEnvironment` and `loopProfile` as its `gates`,
+  `engine_environment` and [`loop_profile`](#loop-profiles) objects (validated the same way).
+  `spec.engines` is stored as
   a flat `engines` list that nothing reads back yet.
 
 `vibey new` validates what it copies before the project exists: `parse_config` checks the
@@ -450,7 +451,7 @@ variable ([how the whole file is parsed](#how-the-whole-file-is-parsed)).
 | `VIBEY_SIEM_PASSWORD` | `[siem].password` | Wazuh indexer password |
 | `VIBEY_SIEM_INDEX` | `[siem].index` | Wazuh index name |
 | `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS` | `[surfaces].adapter_timeout_seconds` | Seconds each surface adapter waits on one network call |
-| `VIBEY_SURFACES_TRANSPORT` | `[surfaces].transport` | `direct` or `queue` |
+| `VIBEY_SURFACES_TRANSPORT` | `[surfaces].transport` | `queue` (the default) or `direct` |
 | `VIBEY_SURFACES_READ_TIMEOUT_SECONDS` | `[surfaces].read_timeout_seconds` | Read timeout of a queued surface call |
 | `VIBEY_SURFACES_WRITE_TIMEOUT_SECONDS` | `[surfaces].write_timeout_seconds` | Write timeout of a queued surface call |
 | `VIBEY_SURFACES_OPERATION_TIMEOUT_SECONDS` | `[surfaces].operation_timeout_seconds` | Bound on one lane operation |
@@ -821,7 +822,12 @@ to start. A BUILD session holding a web grant passes the path of its token file,
 service supplies the hub's address. `[test_harness] route_engines` is read by the **loop service**,
 from its own `vibey.toml` and environment. Set it there.
 
-Service mode is not the default: nothing on an ordinary install starts the loop services.
+Service mode is not the default. In it, the loop services an install needs are `paidloop`, with one
+seat for each paid engine in `[engines] enabled`, when there is one, and `sovereignloop` when a
+local engine is switched on or there is no paid seat. [`vibey up`](cli.md#vibey-up) starts them,
+[`vibey supervisor install`](cli.md#vibey-supervisor) and `vibey acp` keep them running, and all
+three need `VIBEY_BUS_AMQP_URL`. A paid engine that `[loop_services.paidloop] models` does not
+declare has no seat, and `vibey up` says so.
 
 #### Loop service profiles { #loop-profiles }
 
@@ -2106,6 +2112,8 @@ the worker's `./vibey.toml`.
 | `index` | string | `""` | The file `vibey corpus build` wrote. Empty means `corpus/wikipedia.sqlite3` in vibey's state folder. |
 | `max_passages` | integer, 1 to 20 | `5` | At most one passage per article. |
 | `budget_chars` | integer, 500 to 64000 | `8000` | Characters of article text in one packet. |
+| `disk_headroom` | number, at least 1 | `4.0` | `corpus build` and `corpus refresh` require this many times the dump file's size to be free before writing. An estimate for a `.bz2` dump, not a measurement. |
+| `disk_reserve_bytes` | integer, 0 or more | `1073741824` | Space that must still be free after that. |
 
 ```toml
 [design.corpus]
@@ -2120,6 +2128,10 @@ curl -fLO https://dumps.wikimedia.org/simplewiki/latest/simplewiki-latest-pages-
 vibey corpus build simplewiki-latest-pages-articles.xml.bz2 --dump-date YYYY-MM-DD
 vibey corpus query "device authorization"
 ```
+
+A later dump is brought in with `vibey corpus refresh`, which records the change in the
+ledger ([CLI](cli.md#vibey-corpus)). Nothing schedules it. Recorded refreshes and packet
+latencies show in `vibey measure show --kind corpus`.
 
 Wikipedia text is under CC BY-SA 4.0: whoever quotes it must credit the page and share changes
 under the same licence, and every passage in a packet says so. Grokipedia is not supported: its
@@ -2376,13 +2388,18 @@ Settings every sovereign surface adapter shares.
 | `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
 
 The keys below configure the queued surface lanes (`vibey surface serve`) and their
-callers. With `transport = "direct"`, the default, surfaces are reached directly and the
-lane keys have nothing to act on. The number of lanes per surface and the write prefetch are
+callers. `transport` is `queue` by default (sub-doctrine 8.f): each surface is reached through
+its lane, so vibey needs an AMQP URL (`VIBEY_BUS_AMQP_URL` or `[bus] amqp_url`) and running lanes
+(`vibey surface serve --all`, or the chart's). Without a URL, every command that opens the
+application fails at start with `SurfaceTransportNotConfigured`; a surface call with no lane
+running fails with `SurfaceLaneUnavailable`. `direct` is kept for unit tests and deployments
+without a bus, logs that 8.f is not held, and is set with `VIBEY_SURFACES_TRANSPORT=direct`;
+the lane keys then have nothing to act on. The number of lanes per surface and the write prefetch are
 deliberately not keys: both are 1.
 
 | Field | Type | Default | Allowed |
 |---|---|---|---|
-| `transport` | string | `"direct"` | `direct` or `queue` |
+| `transport` | string | `"queue"` | `queue` or `direct` |
 | `read_timeout_seconds` | integer | `5` | 1 to 300 |
 | `write_timeout_seconds` | integer | `30` | 1 to 3600 |
 | `operation_timeout_seconds` | integer | `60` | 1 to 3600; not below `adapter_timeout_seconds` |

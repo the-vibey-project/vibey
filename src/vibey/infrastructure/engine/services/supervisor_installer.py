@@ -75,9 +75,11 @@ list anyone else may write)."""
 # matching quotes around a value is removed, and nothing is expanded ($HOME stays $HOME).
 # A value here wins over the service manager's own environment (PATH included). Keep this
 # file private: `vibey supervisor install` or `vibey acp` created it readable by you alone.
-# `vibey acp` loads the worker only once VIBEY_PG_URL is set here.
+# `vibey acp` loads the worker only once VIBEY_PG_URL is set here, and, unless
+# VIBEY_SURFACES_TRANSPORT=direct, VIBEY_BUS_AMQP_URL too (the surface lanes need a broker).
 #
 # VIBEY_PG_URL=postgresql://vibey_app@localhost:5432/vibey
+# VIBEY_BUS_AMQP_URL=amqp://guest:guest@localhost:5672/
 # VIBEY_OLLAMA_URL=http://127.0.0.1:11434
 # GH_TOKEN=            # the bridge's gh, if it cannot reach your login keychain here
 """

@@ -20,8 +20,10 @@ that matches no record is the operator's edit and is kept as it is (`kept-differ
 deletes only a unit that still matches its record, for `vibey acp unload`.
 
 **A worker that would only crash.** `waiting("worker")` says what the environment file still
-lacks (a database to reach, `VIBEY_PG_URL`); the bootstrap neither writes nor loads the worker
-until it has it, so a fresh machine never gets a worker that crash-loops at every login.
+lacks (a database to reach, `VIBEY_PG_URL`; then, unless the surface transport is `direct`, a
+broker, `VIBEY_BUS_AMQP_URL` or `[bus] amqp_url`); the bootstrap neither writes nor loads the
+worker until it has them, so a fresh machine never gets a worker that crash-loops at every login.
+A loop service waits the same way for the broker URL.
 
 **A hub someone started.** `detached_hub_pid` asks the hub's own lock, `<state_dir>/serve.lock`
 (liveness is the flock, never a pid that may be reused): held means a hub runs, and its holder's
@@ -38,11 +40,14 @@ import json
 import os
 import secrets
 import stat
+import tomllib
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
 from vibey.application.engine.contracts.unit_outcome import UnitOutcome
+from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.supervisor import RestartPolicy, Supervisor
 from vibey.domain.engine.services.env_file_parser import EnvFileParser
 from vibey.domain.engine.services.interfaces.env_file_parser_interface import EnvFileParserInterface
@@ -50,6 +55,8 @@ from vibey.domain.engine.services.interfaces.supervisor_planner_interface import
     SupervisorPlannerInterface,
 )
 from vibey.infrastructure.engine.controllers.serve_lock import ServeLock
+from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway, HubStarter
 from vibey.infrastructure.engine.services.interfaces.acp_service_units_interface import (
     AcpServiceUnitsInterface,
@@ -79,6 +86,10 @@ upgrades. A tool elsewhere is found by setting PATH in the environment file."""
     RECORD_FILE: Final = "acp-units.json"
 
     DATABASE_KEY: Final = "VIBEY_PG_URL"
+
+    BROKER_KEY: Final = "VIBEY_BUS_AMQP_URL"
+
+    TRANSPORT_KEY: Final = "VIBEY_SURFACES_TRANSPORT"
 
     def __init__(
         self,
@@ -173,7 +184,7 @@ upgrades. A tool elsewhere is found by setting PATH in the environment file."""
         return outcomes
 
     def waiting(self, name: str) -> str:
-        if name != Supervisor.WORKER:
+        if name != Supervisor.WORKER and name not in Supervisor.LOOPS:
             return ""
         settings = self._settings.load(self._config)
         env_file = Path(settings.env_file or str(self._host.default_env_file())).expanduser()
@@ -181,11 +192,55 @@ upgrades. A tool elsewhere is found by setting PATH in the environment file."""
             declared = self._parser.parse(env_file.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, ValueError):
             declared = {}
-        if declared.get(AcpServiceUnits.DATABASE_KEY, "").strip():
+        if name in Supervisor.LOOPS:
+            return self._waiting_for_the_bus(declared, env_file)
+        if not declared.get(AcpServiceUnits.DATABASE_KEY, "").strip():
+            return (
+                f"set {AcpServiceUnits.DATABASE_KEY} in {env_file} (the worker needs a database to "
+                "reach); vibey loads the worker once it is set"
+            )
+        if declared.get(AcpServiceUnits.BROKER_KEY, "").strip() or self._needs_no_broker(declared):
             return ""
         return (
-            f"set {AcpServiceUnits.DATABASE_KEY} in {env_file} (the worker needs a database to reach); vibey "
+            f"set {AcpServiceUnits.BROKER_KEY} in {env_file} (surfaces are reached through their "
+            f"lanes, which need a broker; {AcpServiceUnits.TRANSPORT_KEY}=direct opts out); vibey "
             "loads the worker once it is set"
+        )
+
+    def _needs_no_broker(self, declared: Mapping[str, str]) -> bool:
+        """Whether the file the worker reads names the broker, or the transport is `direct`."""
+        folder = (
+            Path(self._workdir).expanduser().absolute()
+            if self._workdir
+            else self._config.absolute().parent
+        )
+        try:
+            data = tomllib.loads((folder / "vibey.toml").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        bus, surfaces = data.get("bus"), data.get("surfaces")
+        if isinstance(bus, dict) and str(bus.get("amqp_url", "")).strip():
+            return True
+        transport = declared.get(AcpServiceUnits.TRANSPORT_KEY, "").strip() or (
+            surfaces.get("transport") if isinstance(surfaces, dict) else None
+        )
+        return transport == "direct"
+
+    def _waiting_for_the_bus(self, declared: Mapping[str, str], env_file: Path) -> str:
+        try:
+            config = (
+                ConfigLoader.load_config_from_path(self._config, declared)
+                if self._config.is_file()
+                else None
+            )
+            url = EngineInvocationSettings.from_sources(config, declared).amqp_url
+        except (OSError, ValueError, ConfigError) as exc:
+            return f"fix {self._config}: {exc}"
+        if url:
+            return ""
+        return (
+            f"set VIBEY_BUS_AMQP_URL in {env_file} (a loop service needs the broker); vibey loads "
+            "it once it is set"
         )
 
     def _contain(self, key: str, value: str) -> None:

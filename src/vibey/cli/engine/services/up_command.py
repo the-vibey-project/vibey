@@ -9,16 +9,19 @@ In order, stopping at the first step that cannot be done:
    `vibey install --postgres` does (Homebrew, apt or dnf; it starts the service) and checks
    again. Nothing here creates roles or applies migrations: that is `vibey migrate`, which
    needs the owner's DSN, and `vibey doctor` says when it is owed.
-2. **The hub runs.** `vibey hub start`'s own logic, so a hub that already runs is left alone
+2. **The loop services run**, only when engines are invoked as a service (`loop_up_step.py`,
+   vibey#1029); silent otherwise, and skipped with `--no-loops`.
+3. **The hub runs.** `vibey hub start`'s own logic, so a hub that already runs is left alone
    and a second is never launched.
-3. **One worker serves every project.** `vibey worker --all-projects`, detached, its output
+4. **One worker serves every project.** `vibey worker --all-projects`, detached, its output
    appended to `$XDG_STATE_HOME/vibey/worker.log`. A worker that already serves every project
    is left alone; a worker scoped to one project does not count, since it would leave the
    others unserved. Everything after `--` is passed to the worker.
 
 `--dry-run` only reads (it still opens one database connection) and says what each step would
-do. `--no-hub` and `--no-worker` skip a step. There is no `vibey down`: `vibey hub stop` and
-`vibey recover --stop-workers` stop what this started, as they stop what anything else did.
+do. `--no-hub`, `--no-loops` and `--no-worker` skip a step. There is no `vibey down`: `vibey hub
+stop` and `vibey recover --stop-workers` stop what they started, as they stop what anything
+else did; a loop service is stopped by signalling its pid (SIGTERM drains it).
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ import typer
 from vibey.cli.engine.services.interfaces.hub_engine_command_interface import (
     HubEngineCommandInterface,
 )
+from vibey.cli.engine.services.interfaces.loop_up_step_interface import LoopUpStepInterface
 from vibey.cli.engine.services.interfaces.up_command_interface import UpCommandInterface
 from vibey.infrastructure.engine.services.interfaces.database_reachability_interface import (
     DatabaseReachabilityInterface,
@@ -67,6 +71,7 @@ class UpCommand(UpCommandInterface):
         stopper: WorkerStopperInterface,
         launcher: WorkerLauncherInterface,
         default_log: Callable[[], Path],
+        loop_step: LoopUpStepInterface,
     ) -> None:
         self._database_url = database_url
         self._probe = probe
@@ -75,6 +80,7 @@ class UpCommand(UpCommandInterface):
         self._stopper = stopper
         self._launcher = launcher
         self._default_log = default_log
+        self._loop_step = loop_step
 
     def run(
         self,
@@ -83,11 +89,13 @@ class UpCommand(UpCommandInterface):
         install_postgres: bool,
         hub: bool,
         worker: bool,
+        loops: bool,
         worker_args: Sequence[str],
         log: Path | None,
         dry_run: bool,
     ) -> None:
         self._database(install_postgres=install_postgres, dry_run=dry_run)
+        self._loop_step.run(timeout=timeout, enabled=loops, dry_run=dry_run)
         self._hub_step(timeout=timeout, enabled=hub, dry_run=dry_run)
         self._worker_step(
             enabled=worker, worker_args=worker_args, log=log or self._default_log(), dry_run=dry_run

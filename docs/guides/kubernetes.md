@@ -491,7 +491,10 @@ is `off`, `shadow`, or `inject`; `budget` is 1,000-32,000, default 6,000). `gate
 see of the worker's environment, the same objects as `vibey.toml`'s
 [`[gates]`](../reference/configuration.md#gates) and
 [`[engine_environment]`](../reference/configuration.md#engine_environment); a forbidden entry
-(`VIBEY_*`, `PG*`, a DSN) is refused before the project is created. `spec.engines` is restricted
+(`VIBEY_*`, `PG*`, a DSN) is refused before the project is created. `loopProfile: {name}` is
+`vibey.toml`'s [`[loop_profile]`](../reference/configuration.md#loop-profiles): the loop service
+profile a project needs in service mode when it declares isolation or `engineEnvironment`. The
+chart does not yet give its loop service pods a `vibey.toml` to declare profiles in. `spec.engines` is restricted
 by the CRD schema to the known engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`,
 `claudeloop-local`).
 
@@ -533,15 +536,22 @@ autoscaling contracts). Anything else is untested.
 
 ### Surface lanes
 
-`surfaceLanes.transport` is `direct` by default: the worker reaches each surface itself. Set it
-to `queue` and the chart renders one lane per enabled surface under `surfaceLanes.lanes`, each
+`surfaceLanes.transport` is `queue` by default (sub-doctrine 8.f): the chart renders one lane per enabled surface under `surfaceLanes.lanes`, each
 a one-replica Deployment named `<release>-surface-<name>` running `vibey surface serve <name>`.
 A lane listens on no port, so it has no Service. It waits for PostgreSQL and RabbitMQ before it
 starts. `surfaceLanes.resources` sets each lane pod's requests and limits.
 
+The lanes need the broker. Upgrading a release that runs with `surfaces.rabbitmq.enabled=false`
+and no `broker.existingSecret` now fails to render: enable one of them, or set
+`surfaceLanes.transport=direct`, which has the worker reach each surface itself and does not
+hold 8.f. `--reuse-values` keeps the old release's `direct`, so name the value:
+
 ```bash
 helm upgrade vibey deploy/helm/vibey -n vibey --reuse-values --set surfaceLanes.transport=queue
 ```
+
+Outside Kubernetes, `vibey install --rabbitmq` installs a broker on Arch Linux and macOS, and
+`vibey surface serve --all` runs every lane.
 
 ### Values worth knowing
 

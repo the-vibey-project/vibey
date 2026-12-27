@@ -154,6 +154,7 @@ class MainInterface(Protocol):
         install_postgres: bool = ...,
         hub: bool = ...,
         worker: bool = ...,
+        loops: bool = ...,
         log: Path | None = ...,
         dry_run: bool = ...,
     ) -> None:
