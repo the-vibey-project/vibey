@@ -1,9 +1,4 @@
 {
-  "tests/application/test_bounded_preflight.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 6
-  },
   "tests/application/test_build_implement_inputs.py": {
     "setattr": 1,
     "patch": 0,
@@ -249,11 +244,6 @@
     "patch": 3,
     "mock": 0
   },
-  "tests/infrastructure/bus/test_rabbitmq_inspector.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 7
-  },
   "tests/infrastructure/codexloop/api/test_gateway.py": {
     "setattr": 9,
     "patch": 0,
@@ -273,11 +263,6 @@
     "setattr": 1,
     "patch": 0,
     "mock": 0
-  },
-  "tests/infrastructure/codexloop/test_gateway.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 1
   },
   "tests/infrastructure/codexloop/test_git_savepoints_units.py": {
     "setattr": 2,
@@ -323,11 +308,6 @@
     "setattr": 3,
     "patch": 0,
     "mock": 0
-  },
-  "tests/infrastructure/engines/test_loop_process_adapter_contained.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 2
   },
   "tests/infrastructure/engines/test_session_token_sweep.py": {
     "setattr": 2,
