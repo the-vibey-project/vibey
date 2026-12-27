@@ -321,4 +321,6 @@ def test_the_other_release_channel_is_restored(tmp_path: Path, forge: bool) -> N
 def test_a_stale_head_is_rejected(tmp_path: Path, forge: bool, head: str, status: int) -> None:
     script = _script("conventional-commits.yml", "enforce", "Reject a stale head")
     answers = [("headRefOid", 0, head)]
-    _asked(_run(tmp_path, script, answers, forge=forge, status=status), forge=forge)
+    calls = _run(tmp_path, script, answers, forge=forge, status=status)
+    _asked(calls, forge=forge)
+    assert len(calls) == 1 and "headRefOid" in " ".join(calls[0])
