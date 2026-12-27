@@ -243,3 +243,24 @@ async def test_the_dead_drain_stops_at_its_batch(
     await repo.reap()
 
     assert await broker.queue_depth(NAMES.dead_queue()) == 1
+
+
+async def test_a_defer_redelays_through_a_tier(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    repo, broker, _ = _queue(migrated_pool)
+    job = await repo.enqueue(_request(project_id))
+    assert await repo.claim(project_id, owner="w1", lease=LEASE) is not None
+    retry_at = datetime.now(UTC) + timedelta(seconds=90)
+
+    assert await repo.defer(job.id, owner="w1", retry_at=retry_at, error={})
+
+    tier = WaitTierPlan(SETTINGS.wait_tiers_seconds).choose(timedelta(seconds=90))
+    assert tier is not None
+    assert await broker.queue_depth(NAMES.project_queue(project_id)) == 0
+    assert await broker.queue_depth(NAMES.wait_queue(tier)) == 1
+    # The tier's time passes: the row falls due and the broker returns the message.
+    await migrated_pool.execute("UPDATE job SET run_after = now() WHERE id = $1", job.id)
+    await broker.expire(NAMES.wait_queue(tier))
+    again = await repo.claim(project_id, owner="w2", lease=LEASE)
+    assert again is not None and again.id == job.id
