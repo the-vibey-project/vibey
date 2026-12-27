@@ -196,3 +196,7 @@ class EventKind(StrEnum):
     # Evidence factors derived for rotation (8.g). Trusted only. It opens, closes and spends
     # nothing.
     WEIGHTS_DERIVED = "WeightsDerived"
+    # A corpus was brought to a newer dump (#1608): the corpus, the dump's day and digest,
+    # and what it replaced. In the fleet ledger. Trusted only; it opens, closes and spends
+    # nothing.
+    CORPUS_REFRESHED = "CorpusRefreshed"

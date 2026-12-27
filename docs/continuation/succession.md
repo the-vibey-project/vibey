@@ -19,7 +19,7 @@ name below still exists where it says, and changes nothing.
 
 - **Mode when GitHub runs it weekly:** drill — verifies and reports; changes nothing.
 - **What it is for:** Hand the project to a new steward: what they must hold, where it is declared, and how to verify it.
-- **Decision records:** 133, the newest 0133 — Every sovereign surface runs in one lane fed by the bus, and its cache cost is measured.
+- **Decision records:** 135, the newest 0135 — The archival node: what it stores, serves and costs.
 <!-- END GENERATED continuation:state -->
 
 ## The prompt

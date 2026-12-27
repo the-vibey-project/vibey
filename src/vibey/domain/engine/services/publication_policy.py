@@ -239,6 +239,8 @@ summary with its assumptions beside it."""
             EventKind.ENGINE_HANDED_BACK,
             # Names the operator's engines and their measured outcomes.
             EventKind.WEIGHTS_DERIVED,
+            # Which corpora the operator keeps, until a ruling says it may be shown.
+            EventKind.CORPUS_REFRESHED,
             # Hybrid dispatch names the operator's engines, their slots and the paid cap.
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,

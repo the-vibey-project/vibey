@@ -49,6 +49,11 @@ class ActionInterface(Protocol):
         ...
 
     @staticmethod
+    def forge_notices(cfg: GhConfig) -> list[str]:
+        """What the forge's dialect leaves out, and files left in another forge's directory."""
+        ...
+
+    @staticmethod
     def installation_notices(*, forge: ForgeAdapterInterface | None = ...) -> tuple[str, ...]:
         """Best-effort secret inventory plus settings the GitHub API cannot infer safely."""
         ...

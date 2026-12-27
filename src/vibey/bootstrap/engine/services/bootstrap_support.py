@@ -342,6 +342,9 @@ from vibey.infrastructure.engine.services.interfaces.searxng_serve_interface imp
 from vibey.infrastructure.engine.services.interfaces.span_factory_interface import (
     SpanFactoryInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.startup_config_resolver_interface import (
+    StartupConfigResolverInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.telemetry_exporter_interface import (
     TelemetryExporterInterface,
 )
@@ -1342,6 +1345,7 @@ limit, not a policy limit -- about 1.4 million years."""
         url: str | None = None,
         config: VibeyConfig | None = None,
         resources_factory: ResourcesFactoryInterface | None = None,
+        config_resolver: StartupConfigResolverInterface | None = None,
     ) -> AsyncIterator[AppResources]:
         factory = resources_factory or PostgresResourcesFactory(
             database_url=BootstrapSupport.database_url
@@ -1363,7 +1367,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 # file). A file that cannot be used is logged by the resolver; its [queue] table is
                 # still read on its own below, so a skipped file cannot start the reaper on defaults
                 # (#1108 review).
-                resolver = StartupConfigResolver()
+                resolver = config_resolver or StartupConfigResolver()
                 resolved_config = resolver.resolve(Path.cwd())
                 skipped_toml = resolver.skipped_file
 

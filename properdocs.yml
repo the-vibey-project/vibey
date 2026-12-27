@@ -116,6 +116,7 @@ nav:
       - System requirements: reference/system-requirements.md
       - Distance from full autonomy: reference/autonomy.md
       - Host health: reference/host-health.md
+      - Ledger benchmarks: reference/ledger-benchmarks.md
       - Context microslices: context-microslices.md
   - Design:
       - The design system: design/README.md
@@ -256,4 +257,6 @@ nav:
           - "0131 — The ledger is searchable by anyone": architecture/decisions/0131-the-ledger-is-searchable-by-anyone.md
           - "0132 — Stored vocabularies are read forward-compatibly": architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly.md
           - "0133 — Every sovereign surface runs in one lane": architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane.md
+          - "0134 — Lane storms become a family command": architecture/decisions/0134-lane-storms-are-a-family-command.md
+          - "0135 — The archival node: what it stores, serves and costs": architecture/decisions/0135-the-archival-node-claims-only-what-it-holds.md
   - Research paper: paper.md

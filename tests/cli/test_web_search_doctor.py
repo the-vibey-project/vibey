@@ -13,14 +13,14 @@ import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from typer.testing import CliRunner
 
+from tests.fakes.cli import ScriptedPreflights
 from tests.infrastructure.web.searxng_fakes import SEARXNG_CONFIG, FakeResponse
-from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.doctor_line_parser import DoctorLineParser
 from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
     WebSearchDoctorInterface,
@@ -28,7 +28,6 @@ from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
 from vibey.cli.engine.services.web_search_doctor import WebSearchDoctor
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight"
 FAKE = "fake-doctor-key-5e6f"
 
 
@@ -122,14 +121,8 @@ def test_each_line_is_a_finding_in_doctors_grammar() -> None:
 
 def _run_doctor(args: list[str], monkeypatch: pytest.MonkeyPatch, doctor: WebSearchDoctor) -> Any:
     monkeypatch.delenv("VIBEY_PG_URL", raising=False)
-    with (
-        patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch(
-            "vibey.cli.engine.services.web_search_doctor.WebSearchDoctor.web_search_doctor",
-            Mock(return_value=doctor),
-        ),
-    ):
-        return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args])
+    composition = CliComposition(web_search=doctor, engine_adapter=ScriptedPreflights().wrap)
+    return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args], obj=composition)
 
 
 def test_doctor_prints_the_web_search_lines_before_llm_tooling_and_a_down_searxng_passes(

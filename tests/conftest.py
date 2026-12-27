@@ -40,6 +40,7 @@ from tests.support.git_environment import InheritedGitEnvironment
 from tests.support.isolation import OutsideServiceGuard
 from tests.support.server_dsn import ServerDsn
 from tests.support.shard_selection import ShardSelection
+from tests.support.structlog_isolation import restored_structlog
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
 from vibey.infrastructure.engine.repositories.migrator import Migrator
 
@@ -641,6 +642,13 @@ def _hermetic_loop_capabilities(
         return real_sweep(state_dir=state_dir if state_dir is not None else hub_state)
 
     monkeypatch.setattr(BootstrapSupport, "session_registry_sweep", hermetic_sweep)
+
+
+@pytest.fixture(autouse=True)
+def _structlog_is_restored() -> Iterator[None]:
+    """No test's logging configuration outlives it (`tests/support/structlog_isolation.py`)."""
+    with restored_structlog():
+        yield
 
 
 _RUNTIMES = frozenset({"docker", "podman"})
