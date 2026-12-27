@@ -314,11 +314,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/infrastructure/db/test_build_ledger.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 2
-  },
   "tests/infrastructure/db/test_reachability.py": {
     "setattr": 5,
     "patch": 0,
@@ -543,11 +538,6 @@
     "setattr": 2,
     "patch": 0,
     "mock": 0
-  },
-  "tests/infrastructure/test_skills_context.py": {
-    "setattr": 0,
-    "patch": 0,
-    "mock": 3
   },
   "tests/infrastructure/test_sovereign_surfaces.py": {
     "setattr": 0,
