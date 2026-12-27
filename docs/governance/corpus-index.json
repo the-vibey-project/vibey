@@ -73,22 +73,22 @@
   {
    "anchor": "10 — No guarantees",
    "document": "doctrines.md",
-   "sha256": "038d4bb2141fcd05a6372a061ba43de9504b2945e8d8c9a5b84cb4f6f899704b",
+   "sha256": "1a22300279c419db076a67f7da25089c14c65ab36f100ff786fd844bd30b9ef9",
    "start_line": 544,
-   "text_lines": 81
+   "text_lines": 83
   },
   {
    "anchor": "11 — The living roadmap",
    "document": "doctrines.md",
    "sha256": "2b7af17bfc318721c526df138ff45715828a18d9f4892ca8a80d194c4328548d",
-   "start_line": 625,
+   "start_line": 627,
    "text_lines": 7
   },
   {
    "anchor": "12 — Humans first",
    "document": "doctrines.md",
    "sha256": "e718f38f06bf3a0067709f9a11c57aea0c10d6f581e0f5b747bea55ea7cea40d",
-   "start_line": 632,
+   "start_line": 634,
    "text_lines": 271
   },
   {
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "920527126e3c20e989f3399c9c810f4ee93c64a5b07c3ddb0c33f89d6eccef8a",
+ "corpus_sha256": "791d4574c6dbb0368360aa242911da9defb167173068773108a67e01ba39af0b",
  "documents": [
   "doctrines.md",
   "constitution.md",

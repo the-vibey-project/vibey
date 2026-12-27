@@ -622,6 +622,8 @@ Durable storage is necessary and not sufficient, because one disk is one failure
 
 **10.o — no citation without a fetch** *(ratified by the merge that carried this entry; ADR-0027)*: no citation, link or quoted source is emitted that the system did not itself retrieve and read for the work that cites it. A model's recollection of a source is a claim, not evidence (10.f): a design, a review or a document names only the sources it fetched, and where nothing could be fetched it says so and parks the question for a human instead of inventing a reference.
 
+**10.p — an archive claims only what it holds** *(proposed; ratification requires the operator's merge; ADR-0135)*: whatever this project calls an archive, or offers as the whole record, keeps every record of the span it claims, never makes room by dropping one, and states that span as far as it has verified it (10.f). A record it cannot produce or verify is reported missing, with the reason, and never answered as a shorter history. It serves what it withholds from the public to no one who has not proved who they are (7.c, 10.c).
+
 ## 11 — The living roadmap
 
 Every project keeps an active, living roadmap until its goal is achieved and its
