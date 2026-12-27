@@ -80,11 +80,17 @@ from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
     FakeLocalRun,
     FakeLocalRunExecutor,
+    FakeLoopRouter,
+    FakeMeasuredResidencyBounds,
+    FakeModelRuntime,
+    FakeOllamaJsonTransport,
+    FakeResidentScheduler,
     FakeSeatHost,
     InMemoryLoopCursorStore,
     InMemoryLoopMeasurementLog,
     InMemoryRouteStore,
     InMemoryRunResultStore,
+    InMemoryWorktreeFence,
 )
 from tests.fakes.measurement import (
     InMemoryFleetLedgerProject,
@@ -481,6 +487,9 @@ from vibey.infrastructure.engine.repositories.interfaces.route_store_interface i
 from vibey.infrastructure.engine.repositories.interfaces.run_result_store_interface import (
     RunResultStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.worktree_fence_interface import (
+    WorktreeFenceInterface,
+)
 from vibey.infrastructure.engine.services.cache_lane_handler import CacheLaneHandler
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
     ClaudeloopLocalDescriptors,
@@ -554,14 +563,26 @@ from vibey.infrastructure.engine.services.interfaces.local_run_executor_interfac
     LocalRunExecutorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.local_run_interface import LocalRunInterface
+from vibey.infrastructure.engine.services.interfaces.loop_router_interface import (
+    LoopRouterInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.machine_load_reader_interface import (
     MachineLoadReaderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.machine_lock_interface import (
     MachineLockInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.measured_residency_bounds_interface import (
+    MeasuredResidencyBoundsInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.model_runtime_interface import (
+    ModelRuntimeInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.model_turn_recorder_interface import (
     ModelTurnRecorderInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.ollama_json_transport_interface import (
+    OllamaJsonTransportInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.ollama_transport_interface import (
     OllamaTransportInterface,
@@ -611,8 +632,14 @@ from vibey.infrastructure.engine.services.interfaces.queued_sms_interface import
 from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface import (
     QueuedTrackerInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.resident_seat_scheduler_interface import (
+    ResidentSeatSchedulerInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
     ReuseFastPathInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.seat_backlog_interface import (
+    SeatBacklogInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.seat_host_interface import SeatHostInterface
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
@@ -712,6 +739,7 @@ from vibey.infrastructure.engine.services.scripted_visual_provider import Script
 from vibey.infrastructure.engine.services.scripted_work_plan_producer import (
     ScriptedWorkPlanProducer,
 )
+from vibey.infrastructure.engine.services.seat_backlog import SeatBacklog
 from vibey.infrastructure.engine.services.surface_caller_scope import SurfaceCallerScope
 from vibey.infrastructure.engine.services.surface_dead_letter_reconciler import (
     SurfaceDeadLetterReconciler,
@@ -785,7 +813,18 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=MeasuredResidencyBoundsInterface, build=FakeMeasuredResidencyBounds),
+    FakeRegistration(
+        port=SeatBacklogInterface,
+        build=SeatBacklog,
+        note="production in-memory: the backlog lives in memory by design (ADR-0046)",
+    ),
+    FakeRegistration(port=ResidentSeatSchedulerInterface, build=FakeResidentScheduler),
+    FakeRegistration(port=ModelRuntimeInterface, build=FakeModelRuntime),
+    FakeRegistration(port=OllamaJsonTransportInterface, build=FakeOllamaJsonTransport),
+    FakeRegistration(port=WorktreeFenceInterface, build=InMemoryWorktreeFence),
     FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
+    FakeRegistration(port=LoopRouterInterface, build=FakeLoopRouter),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
     FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
     FakeRegistration(port=RouteStoreInterface, build=InMemoryRouteStore),
@@ -1396,6 +1435,13 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    LoopRouterInterface,
+    MeasuredResidencyBoundsInterface,
+    SeatBacklogInterface,
+    ResidentSeatSchedulerInterface,
+    ModelRuntimeInterface,
+    OllamaJsonTransportInterface,
+    WorktreeFenceInterface,
     SeatHostInterface,
     LocalRunInterface,
     LocalRunExecutorInterface,
