@@ -5,6 +5,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import sys
 from collections.abc import Callable
@@ -79,6 +80,7 @@ from vibey.infrastructure.gh.services.verdict import Verdict
 from vibey.infrastructure.gh.services.versioning import Versioning
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.gh.models.phi_fit import PhiFit
     from vibey.infrastructure.gh.models.provenance import Provenance
     from vibey.infrastructure.gh.services.heartbeat_timer import HeartbeatTimer
     from vibey.infrastructure.gh.services.interfaces.estimate_probes_interface import (
@@ -1655,13 +1657,14 @@ class Cli(CliInterface):
             probes=measured_by,
             billing_ledger=billing_ledger,
             billing_cycle=args.cycle,
+            phi_fit=Cli._phi_fit(cfg),
         )
         try:
             result = estimator.estimate(
                 args.operation, start=args.start, payload_bytes=args.payload_bytes
             )
             if args.record_run:
-                Cli._predict(args.record_run, result, cfg)
+                Cli._predict(args.record_run, result, cfg, base_seconds=args.base_seconds)
         except (OSError, TypeError, ValueError) as exc:
             print(f"vibey-gh estimate: {exc}", file=sys.stderr)
             return 2
@@ -1672,7 +1675,40 @@ class Cli(CliInterface):
         return int(result.exit_code)
 
     @staticmethod
-    def _predict(run: str, estimate: OperationEstimate, cfg: GhConfig) -> None:
+    def _positive_seconds(text: str) -> float:
+        value = float(text)
+        if not (value > 0 and math.isfinite(value)):
+            raise argparse.ArgumentTypeError(f"must be a positive number of seconds: {text}")
+        return value
+
+    @staticmethod
+    def _phi_fit(cfg: GhConfig) -> PhiFit:
+        """φ fitted from the prediction ledger; one that cannot be read grades nothing."""
+        from dataclasses import replace
+
+        from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
+        from vibey.infrastructure.gh.services.phi_fitter import PhiFitter
+
+        fitter = PhiFitter(
+            min_graded_runs=cfg.estimate.phi_min_graded_runs,
+            min_varied=cfg.estimate.phi_min_varied,
+            ridge=cfg.estimate.phi_ridge,
+            floor=cfg.estimate.forecast_phi_floor,
+            epsilon=cfg.estimate.forecast_phi_epsilon,
+        )
+        try:
+            pairs = PredictionLedger().pairs(cfg.root / cfg.estimate.prediction_ledger)
+        except (OSError, TypeError, ValueError, KeyError) as exc:
+            empty = fitter.fit(())
+            return replace(
+                empty, reason=f"{empty.reason}: the prediction ledger is unreadable ({exc})"
+            )
+        return fitter.fit(pairs)
+
+    @staticmethod
+    def _predict(
+        run: str, estimate: OperationEstimate, cfg: GhConfig, *, base_seconds: float | None = None
+    ) -> None:
         """Keep what was predicted for `run`, for `grade-run` to judge."""
         from vibey.infrastructure.gh.models.feasibility_prediction import FeasibilityPrediction
         from vibey.infrastructure.gh.repositories.prediction_ledger import PredictionLedger
@@ -1687,6 +1723,10 @@ class Cli(CliInterface):
                 blocked_at=estimate.verdict.blocked_at,
                 confidence=estimate.verdict.confidence,
                 recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                coordinates=tuple(
+                    (c.name, c.value) for c in estimate.state.coordinates if c.value is not None
+                ),
+                base_seconds=base_seconds,
             ),
             cfg.root / cfg.estimate.prediction_ledger,
         )
@@ -1708,6 +1748,7 @@ class Cli(CliInterface):
                     failed_at=args.failed_at,
                     source=args.source,
                     recorded_at=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                    elapsed_seconds=args.seconds,
                 ),
                 path,
             )
@@ -1787,6 +1828,7 @@ class Cli(CliInterface):
                     f"billing_ledger={billing_reference}",
                 ),
                 problems=(*source.problems, *billing_problems),
+                phi_fit=Cli._phi_fit(cfg),
             )
             forecast = replace(
                 forecast,
@@ -3299,6 +3341,12 @@ class Cli(CliInterface):
             metavar="RUN",
             help="keep this prediction under RUN, for `grade-run` to judge (default: not kept)",
         )
+        es.add_argument(
+            "--base-seconds",
+            type=Cli._positive_seconds,
+            help="with --record-run, how long this run is expected to take with nothing"
+            " dilating it; a run without it never counts toward the fit of phi",
+        )
         es.set_defaults(func=Cli._estimate)
 
         gr = sub.add_parser(
@@ -3311,6 +3359,11 @@ class Cli(CliInterface):
         did.add_argument("--failed-at", metavar="STAGE", help="the stage the run failed at")
         gr.add_argument(
             "--source", required=True, help="the run, log or page that shows what happened"
+        )
+        gr.add_argument(
+            "--seconds",
+            type=Cli._positive_seconds,
+            help="how long the run took; a run without it never counts toward the fit of phi",
         )
         gr.set_defaults(func=Cli._grade_run)
 

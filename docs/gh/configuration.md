@@ -794,6 +794,16 @@ series appends one `hardware_sample` line to it on each run, and `--no-journal` 
 | `network_timeout_s` | number / `5.0` | Seconds one attempt may take. |
 | `pins` | table of `distribution = "version"` / empty | Exact versions the software probe compares with what is installed. Empty leaves `software.stability` unknown. |
 
+`[estimate.phi]` says when a fitted duration dilation is trusted (ADR gh/0005). Below it the
+repair ranking and the forecast's first repair read "no gradient yet", with the graded runs
+there are and the number required.
+
+| Key | Type / default | Meaning |
+|---|---|---|
+| `min_graded_runs` | integer / `30` | Graded runs required before φ is fitted. A run is graded when it was kept with `estimate --record-run RUN --base-seconds S` and closed with `grade-run --completed --seconds S`. |
+| `min_varied` | integer / `8` | Graded runs a material must differ from its commonest value in to earn an exponent. |
+| `ridge` | number / `1.0` | How strongly each material's exponent is pulled toward the pooled one. |
+
 ```toml
 [estimate]
 offline = true

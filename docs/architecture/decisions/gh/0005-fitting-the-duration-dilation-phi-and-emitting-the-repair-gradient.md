@@ -1,6 +1,6 @@
 # Fitting the duration dilation phi and emitting the repair gradient
 
-**Status:** proposed — needs operator ratification · **Date:** 2026-12-25 ·
+**Status:** accepted: the operator ruled N = 30 (#1561) and ratifies by merging · **Date:** 2026-12-25 ·
 **Cites:** sub-doctrines 8.g (`docs/governance/doctrines.md:402`), 10.f (`:594`), 10 (`:541`), 10.d (`:570`), 7.c (`:84`), 10.e (`:592`), 12.c (`:656`), 9.c (`:508`); ADR-0017 (one estimator) ·
 **Issue:** [#794](https://github.com/the-vibey-project/vibey/issues/794), from #134
 
@@ -50,6 +50,13 @@ All of these, each a `[estimate.phi]` key: at least `min_graded_runs` graded run
 ### No gradient yet
 
 `repair.ranking` stays `null` with: `no gradient yet: <n> of <N> graded runs; phi is configured, not fitted`. This replaces `REPAIR_REASON`. The delivery forecast keeps its configured band, labelled as configured.
+
+### What is built (#1561)
+
+`PhiFitter`, `RepairRanker`, the `[estimate.phi]` keys, and the "no gradient yet" line with `n`
+and N in both estimates. A graded run is one `estimate --record-run RUN --base-seconds S` kept,
+and `grade-run --completed --seconds S` closed. `[estimate.phi] ridge` is the λ above (1.0, a
+starting value). `T(o)` is not emitted: `T0` is not yet predicted by vibey-gh.
 
 ## Data this needs
 
