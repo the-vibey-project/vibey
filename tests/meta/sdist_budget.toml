@@ -1,10 +1,12 @@
-# The source distribution's budget (tests/meta/test_sdist_contents.py).
+# The distributions' budgets (tests/meta/test_sdist_contents.py).
 #
-# Every develop push uploads the wheel and the sdist to TestPyPI, which refuses uploads once
-# the project reaches its 10 GB limit. The sdist was 31 MB because it carried the whole
-# repository; a source build needs only what the wheel is made from.
-# Measured on the compressed tarball, the file that is uploaded and counted.
-max_total_mib = 12
+# TestPyPI refuses uploads once the project reaches its 10 GB limit (#2707), and PyPI has the
+# same default. The sdist was 31 MB because it carried the whole repository; a source build
+# needs only what the wheel is made from. Measured on the compressed files, which are what is
+# uploaded and counted: on 2026-12-27 the sdist was 7.8 MiB and the wheel 12.4 MiB. A budget
+# is raised only by a change that says what the growth buys.
+max_total_mib = 10
+max_wheel_mib = 15
 
 # Trees the sdist must not ship. Each is checked to exist in the repository, so an entry
 # goes when its tree does.
