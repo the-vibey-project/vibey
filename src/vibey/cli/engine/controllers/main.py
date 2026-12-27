@@ -1929,7 +1929,9 @@ kept under this name for the same reason as `_database_security_section`."""
                 # 10.f: with no stored [deploy] table, say the target is a default rather
                 # than print it as if a person had declared it.
                 if "deploy" in project.config:
-                    target = DeployConfig.from_mapping(project.config).target
+                    deploy = DeployConfig.from_mapping(project.config)
+                    # A paid declaration is named beside the cloud it reached (ADR-0042).
+                    target = deploy.declaration_note or deploy.target
                 else:
                     target = (
                         f"{DeployConfig().target} (default; this project stored no [deploy] table)"
