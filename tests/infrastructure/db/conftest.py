@@ -208,6 +208,19 @@ async def orm_project_id(orm: PostgresOrmInterface) -> UUID:
 
 
 @pytest_asyncio.fixture
+async def sql_project_id(sql_orm: PostgresOrmInterface) -> UUID:
+    """`orm_project_id` over `sql_orm`: the database's id, replayed with its answers."""
+    projects = OrmTables().table("project")
+    statement = (
+        insert(projects)
+        .values(name="demo", repo_path="/tmp/demo", config={})
+        .returning(projects.c["id"])
+    )
+    async with sql_orm.transaction() as conn:
+        return UUID(str((await conn.execute(statement)).scalar_one()))
+
+
+@pytest_asyncio.fixture
 async def project_id(migrated_pool: MigratedDatabase) -> UUID:
     async with migrated_pool.acquire() as conn:
         pid = await conn.fetchval(
