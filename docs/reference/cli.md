@@ -1360,6 +1360,19 @@ Exit codes: `0` passed; the run's own code (or `1`) failed; `2` a bad gate or a 
 not configured; `3` the run was set aside (dead-lettered); `75` busy or still running, so try
 again.
 
+Three commands look after the runs:
+
+```
+vibey test status       [--json] [--config FILE]
+vibey test dead-letters [--json] [--all] [--config FILE]
+vibey test requeue RUN_ID [--wait-seconds N] [--full-output] [--config FILE]
+```
+
+`status` names the holder of the machine's lock and how to stop it, what is running, and the ten
+latest answers. `dead-letters` lists the runs set aside without an answer (`--all` includes the
+answered ones) and counts messages it could not read. `requeue` is the grant that answers one: a
+person gives it, once, and it exits with the run's code; an unknown or answered `RUN_ID` exits `2`.
+
 With the `local` backend, `test run` spawns a detached instance for the request, the hidden
 command `vibey test-harness execute --request-file PATH [--config FILE]`. It is not for typing.
 Sending the machine lock's holder SIGTERM abandons its run.

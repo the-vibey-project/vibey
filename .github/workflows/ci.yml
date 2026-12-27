@@ -464,6 +464,11 @@ jobs:
       - name: Install the TypeScript compiler
         run: npm ci
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
       # A push to develop or the nightly records which test executed each line (`--cov-context=test`),
       # so the run that proves the floors also feeds the affected-tests map.
       - name: Run test suite with coverage
@@ -471,7 +476,12 @@ jobs:
           VIBEY_SHARD: ${{ matrix.shard }}
           COVERAGE_FILE: .coverage.shard-${{ strategy.job-index }}
           COVERAGE_CONTEXT: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && '--cov-context=test' || '' }}
-        run: uv run pytest -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+        # 10.e: CI runs the family's test harness; on self-hosted runners its machine lock keeps
+        # 8.e. --fresh: a verifier produces its own evidence, never a cached answer (ADR-0045 §10).
+        run: |
+          uv run vibey test run --backend local --fresh --full-output -- \
+            -q -p no:cacheprovider --cov=vibey --cov-branch --cov-report= $COVERAGE_CONTEXT
+          mv .coverage "$COVERAGE_FILE"
 
       - name: Hand the shard's coverage to `gates`
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -491,6 +501,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           include-hidden-files: true
+
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
 
   # The required check of the suite. It runs the narrowed selection itself, or combines the
   # shards' coverage and holds the floors over it.
@@ -759,8 +773,16 @@ jobs:
       - name: Install dependencies
         run: uv sync --extra dev
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
       - name: No-loss property suite at 10,000 examples per property
-        run: uv run pytest -m noloss --hypothesis-profile=noloss --hypothesis-show-statistics -p no:cacheprovider
+        # --full-output: the Hypothesis statistics are never cut to the output tail.
+        run: >-
+          uv run vibey test run --backend local --fresh --full-output --
+          -m noloss --hypothesis-profile=noloss --hypothesis-show-statistics -p no:cacheprovider
 
       - name: Keep the Hypothesis examples of a failed run
         if: failure()
@@ -771,6 +793,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
           include-hidden-files: true
+
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
 
   postgres-compatibility:
     name: PostgreSQL ${{ matrix.postgres }} compatibility
@@ -830,12 +856,22 @@ jobs:
             "SELECT current_setting('server_version_num')::integer >= 140000")
           test "$supported" = t
 
+      # The harness keeps its records here, private to this job (#736). A step, because a
+      # job-level `env` cannot read `runner.temp`.
+      - name: A private state directory for the test harness
+        run: echo "VIBEY_HARNESS_STATE_DIR=$RUNNER_TEMP/vibey-test-harness" >> "$GITHUB_ENV"
+
       - name: Run PostgreSQL compatibility suite
         run: >-
-          uv run pytest -q -p no:cacheprovider
+          uv run vibey test run --backend local --fresh --full-output --
+          -q -p no:cacheprovider
           tests/infrastructure/db
           tests/infrastructure/test_cluster_preflight.py
           tests/cli/test_main_integration.py
+
+      - name: Test-harness dead letters (evidence)
+        if: failure()
+        run: uv run vibey test dead-letters
 
   docs:
     name: Documentation - strict build
