@@ -36,6 +36,7 @@ from vibey.infrastructure.gh.services.interfaces.review_contract_interface impor
     ReviewContractInterface,
 )
 from vibey.infrastructure.gh.services.review_contract import ReviewContract
+from vibey.infrastructure.gh.services.workflow_dialects import WorkflowDialects
 
 
 @dataclass
@@ -47,8 +48,6 @@ class Action(ActionInterface):
     PACKAGED_RELEASE_ASSETS = Path(__file__).parent.parent / "templates" / "release"
 
     SOURCE_RELEASE_ASSETS = Path(__file__).resolve().parents[5] / "docs"
-
-    WORKFLOWS_DIR = ".github/workflows"
 
     RELEASE_ASSETS_DIR = ".github/vibey-gh/release"
 
@@ -107,6 +106,35 @@ class Action(ActionInterface):
 
     @staticmethod
     def _managed_workflows(cfg: GhConfig) -> list[Path]:
+        """The declared workflow templates that can be installed on this repository's forge."""
+        dialects = WorkflowDialects()
+        dialect = dialects.select(cfg)
+        return [p for p in Action._declared_workflows(cfg) if dialects.installs(dialect, p.name)]
+
+    @staticmethod
+    def forge_notices(cfg: GhConfig) -> list[str]:
+        """What the forge's dialect leaves out, and managed files left in another forge's
+        directory. Advisory: neither is something a re-install could put right."""
+        dialects = WorkflowDialects()
+        dialect = dialects.select(cfg)
+        declared = Action._declared_workflows(cfg)
+        notices = [
+            f"{source.name} is not installed on {dialect.forge}: it "
+            f"{dialects.waiver(dialect, source.name)}"
+            for source in declared
+            if not dialects.installs(dialect, source.name)
+        ]
+        notices.extend(
+            f"{other.directory}/{source.name} is left over: this repository's workflows are in "
+            f"{dialect.directory}"
+            for other in dialects.others(dialect)
+            for source in declared
+            if (cfg.root / other.directory / source.name).is_file()
+        )
+        return notices
+
+    @staticmethod
+    def _declared_workflows(cfg: GhConfig) -> list[Path]:
         """The workflow templates this repository has asked to be responsible for.
 
         A repository that already has its own richer workflows sets `install.workflows = []`
@@ -249,7 +277,7 @@ class Action(ActionInterface):
         if not pin.from_repository:
             return []
         rewritten: list[str] = []
-        wf_target = cfg.root / Action.WORKFLOWS_DIR
+        wf_target = cfg.root / WorkflowDialects().select(cfg).directory
         for source in Action._managed_workflows(cfg):
             dest = wf_target / source.name
             if not dest.is_file():
@@ -708,6 +736,9 @@ class Action(ActionInterface):
         # secret identifier, so this can neither close the expression nor extend the command.
         wanted = wanted.replace("__VIBEY_GH_ANNOUNCE_WEBHOOK_SECRET__", cfg.announce.webhook_secret)
         wanted = wanted.replace("__VIBEY_GH_SELF_SOURCE__", cfg.self_source)
+        wanted = wanted.replace(
+            "__VIBEY_GH_SERVER_URL__", WorkflowDialects().select(cfg).server_url
+        )
         wanted = Action._promotion_schedules(wanted, cfg.promotion_schedules)
         # The workflow templates spell the DEFAULT distribution literally rather than
         # carrying a placeholder, so the shipped YAML stays readable and greppable and the
@@ -857,17 +888,18 @@ class Action(ActionInterface):
 
         # Workflows are copied, not chained: a workflow file is standalone and a stale copy
         # is worse than none, so an out-of-date one is replaced outright.
-        wf_target = cfg.root / Action.WORKFLOWS_DIR
+        dialect = WorkflowDialects().select(cfg)
+        wf_target = cfg.root / dialect.directory
         wf_target.mkdir(parents=True, exist_ok=True)
         for source in Action._managed_workflows(cfg):
             dest = wf_target / source.name
             wanted = Action.render_workflow(source, cfg, fallback_pin=pin)
             if dest.exists() and dest.read_text(encoding="utf-8") == wanted:
-                actions.append(Action(f"{Action.WORKFLOWS_DIR}/{source.name}", "unchanged"))
+                actions.append(Action(f"{dialect.directory}/{source.name}", "unchanged"))
                 continue
             outcome = "updated" if dest.exists() else "installed"
             dest.write_text(wanted, encoding="utf-8")
-            actions.append(Action(f"{Action.WORKFLOWS_DIR}/{source.name}", outcome))
+            actions.append(Action(f"{dialect.directory}/{source.name}", outcome))
 
         asset_target = cfg.root / Action.RELEASE_ASSETS_DIR
         for source, name in Action._release_assets(cfg):
@@ -886,7 +918,11 @@ class Action(ActionInterface):
         # risks turning a lint into an outage. `installed()` reports that case instead, with
         # the exact lines to add.
         config = cfg.root / Dependabot.DEPENDABOT_PATH
-        pins = Dependabot.template_actions(Action._managed_workflows(cfg))
+        pins = (
+            Dependabot.template_actions(Action._managed_workflows(cfg))
+            if dialect.dependabot
+            else ()
+        )
         if pins:  # a repository that took no workflows has no managed pins to protect
             if config.exists():
                 actions.append(Action(Dependabot.DEPENDABOT_PATH, "unchanged"))
@@ -946,15 +982,16 @@ class Action(ActionInterface):
             ):
                 problems.append(f"{Action.HOOKS_DIR}/{hook} is out of date")
 
+        dialect = WorkflowDialects().select(cfg)
         for source in Action._managed_workflows(cfg):
-            dest = cfg.root / Action.WORKFLOWS_DIR / source.name
+            dest = cfg.root / dialect.directory / source.name
             if not dest.exists():
-                problems.append(f"{Action.WORKFLOWS_DIR}/{source.name} is missing")
+                problems.append(f"{dialect.directory}/{source.name} is missing")
             else:
                 existing = dest.read_text(encoding="utf-8")
                 wanted = Action.render_workflow(source, cfg, fallback_pin=pin)
                 if existing != wanted:
-                    problem = f"{Action.WORKFLOWS_DIR}/{source.name} is out of date"
+                    problem = f"{dialect.directory}/{source.name} is out of date"
                     # Name the likeliest cause when the drift has its signature (#273). "Out
                     # of date" alone sent one diagnosis through three wrong hypotheses before
                     # a dependabot merge timestamp gave it away.
@@ -978,8 +1015,12 @@ class Action(ActionInterface):
         # A present-but-unprotected dependabot config is the state that breaks managed
         # workflows on the next action release. Reported rather than rewritten: the file is
         # the adopter's, and the fix is three lines they can read.
-        exposed = Dependabot.unprotected_actions(
-            cfg.root, Dependabot.template_actions(Action._managed_workflows(cfg))
+        exposed = (
+            Dependabot.unprotected_actions(
+                cfg.root, Dependabot.template_actions(Action._managed_workflows(cfg))
+            )
+            if dialect.dependabot
+            else []
         )
         if exposed:
             problems.append(

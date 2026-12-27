@@ -1,6 +1,10 @@
 ## Title
 ci(rulesets): the Arch Linux and macOS gates are required checks on develop and main
 
+**Decided 2026-12-26 (operator, in chat).** Built with #500 and #502. Each list gains the two
+names after `gates` and keeps every check it already held, in place of the shorter list written
+below, which predates them. The ruleset is applied only once both jobs are on develop.
+
 ## Why
 8.h (`docs/governance/doctrines.md:326-333`) says a change that works on one default OS
 but not the other "is not done". A check that is not required can be red on a merged PR. The

@@ -34,6 +34,7 @@ class AutonomousRunnerInterface(Protocol):
         economy: Any = ...,
         capabilities: str = ...,
         opening_events: Sequence[Mapping[str, object]] = ...,
+        model_selection: Mapping[str, str] | None = ...,
     ) -> RunState:
         """One run to a verdict. `capabilities` is the run's capability block, carried after the
         system prompt's verdict rule; `opening_events` are recorded first in the run's events,

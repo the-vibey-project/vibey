@@ -10,7 +10,7 @@ import signal
 import subprocess  # nosec B404 - fixed argv, never shell=True
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, cast
 from uuid import UUID
@@ -41,11 +41,17 @@ from vibey.application.engine.services.interfaces.gate_auto_answer_sweep_interfa
     GateAutoAnswerSweepInterface,
 )
 from vibey.application.engine.services.interfaces.logger_interface import LoggerInterface
+from vibey.application.engine.services.interfaces.loop_capabilities_service_interface import (
+    LoopCapabilitiesServiceInterface,
+)
 from vibey.application.engine.services.interfaces.project_reader_interface import (
     ProjectReaderInterface,
 )
 from vibey.application.engine.services.interfaces.project_store_interface import (
     ProjectStoreInterface,
+)
+from vibey.application.engine.services.interfaces.session_registry_sweep_interface import (
+    SessionRegistrySweepInterface,
 )
 from vibey.application.engine.services.interfaces.visual_inventory_producer_interface import (
     VisualInventoryProducerInterface,
@@ -71,6 +77,7 @@ from vibey.cli.engine.services.driver import Driver
 from vibey.cli.engine.services.engines import Engines
 from vibey.cli.engine.services.error_explainer import ErrorExplainer
 from vibey.cli.engine.services.errors import Errors
+from vibey.cli.engine.services.eternity_command import EternityCommand
 from vibey.cli.engine.services.gate_auto_answer import GateAutoAnswer
 from vibey.cli.engine.services.gate_notices_support import GateNoticesSupport
 from vibey.cli.engine.services.gates import Gates
@@ -89,6 +96,7 @@ from vibey.cli.engine.services.interfaces.sabbath_command_interface import (
 from vibey.cli.engine.services.interfaces.up_command_interface import UpCommandInterface
 from vibey.cli.engine.services.isolation_doctor import IsolationDoctor
 from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
+from vibey.cli.engine.services.ledger_forge_capture_support import LedgerForgeCaptureSupport
 from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
 from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
 from vibey.cli.engine.services.llm import Llm
@@ -262,6 +270,8 @@ class Main(MainInterface):
     app.add_typer(ledger_app, name="ledger")
 
     ledger_app.command("search")(LedgerSearchSupport.ledger_search)
+
+    ledger_app.command("forge-capture")(LedgerForgeCaptureSupport.ledger_forge_capture)
 
     ledger_app.command("export")(LedgerPublicationSupport.ledger_export)
 
@@ -800,6 +810,19 @@ class Main(MainInterface):
         """The Sabbath window on this host (sub-doctrine 8.i): zone, location source, and when
         the current or next rest ends. Reads only; never held."""
         for line in Sabbath.sabbath().status():
+            typer.echo(line)
+
+    @staticmethod
+    @app.command("eternity")
+    def eternity_status() -> None:
+        """ETERNITY on this host: one lane at a time, a duty cycle, and what the host reads
+        now (#1178). Reads only; never held."""
+        try:
+            lines = EternityCommand().status()
+        except ValueError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise typer.Exit(Errors.EXIT_USAGE) from exc
+        for line in lines:
             typer.echo(line)
 
     @staticmethod
@@ -1963,7 +1986,9 @@ kept under this name for the same reason as `_database_security_section`."""
                 # 10.f: with no stored [deploy] table, say the target is a default rather
                 # than print it as if a person had declared it.
                 if "deploy" in project.config:
-                    target = DeployConfig.from_mapping(project.config).target
+                    deploy = DeployConfig.from_mapping(project.config)
+                    # A paid declaration is named beside the cloud it reached (ADR-0042).
+                    target = deploy.declaration_note or deploy.target
                 else:
                     target = (
                         f"{DeployConfig().target} (default; this project stored no [deploy] table)"
@@ -2620,10 +2645,15 @@ kept under this name for the same reason as `_database_security_section`."""
                     ).doctor_lines,
                     ollama_residency=composed.ollama_residency,
                     ollama_enabled=lambda: local.any_enabled,
-                    llm_tooling=LlmToolingSection.llm_tooling_section().doctor_lines,
-                    web_search=WebSearchDoctor.web_search_doctor().doctor_lines,
+                    llm_tooling=(
+                        composed.llm_tooling or LlmToolingSection.llm_tooling_section()
+                    ).doctor_lines,
+                    web_search=(
+                        composed.web_search or WebSearchDoctor.web_search_doctor()
+                    ).doctor_lines,
                     isolation=IsolationDoctor.isolation_doctor().doctor_lines,
                     run_inputs=RunInputsDoctor.run_inputs_doctor().doctor_lines,
+                    eternity=EternityCommand().doctor_section(),
                 )
             )
             found: list[DoctorResult] = []
@@ -2654,7 +2684,8 @@ kept under this name for the same reason as `_database_security_section`."""
             except ValueError as exc:
                 out.error(f"Invalid worker flag: {exc}")
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
-            preflight: ClusterPreflightInterface = ClusterPreflight(
+            sweep = CliComposition.current().cluster_preflight or ClusterPreflight
+            preflight: ClusterPreflightInterface = sweep(
                 engine_auth=engine_auth,
                 database_security=CliComposition.current().database_security,
             )
@@ -2787,7 +2818,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
 
     @staticmethod
     async def _sweep_loop_snapshots(
-        logger: LoggerInterface, projects: ProjectReaderInterface
+        logger: LoggerInterface,
+        projects: ProjectReaderInterface,
+        *,
+        compose: Callable[..., LoopCapabilitiesServiceInterface] | None = None,
+        deadline_of: Callable[..., timedelta] | None = None,
     ) -> None:
         """Removes the run snapshots a crashed worker left, once, before this worker claims a job
         (SP-LOOPS Phase 4, R10): those older than the person's `[loops] snapshot_max_age_days` or
@@ -2811,10 +2846,10 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         try:
             # Inside the guard: a deadline arithmetic cannot carry is a refused sweep, never a
             # worker that cannot start.
-            deadline = BootstrapSupport.longest_engine_run_deadline(
-                record.config for record in known
-            )
-            report = BootstrapSupport.loop_capabilities_service(deadline).sweep()
+            longest = deadline_of or BootstrapSupport.longest_engine_run_deadline
+            deadline = longest(record.config for record in known)
+            service = compose or BootstrapSupport.loop_capabilities_service
+            report = service(deadline).sweep()
         except (ArithmeticError, ConfigError, OSError, ValueError) as exc:
             logger.warning("loop_snapshot_sweep_refused", error=str(exc))
             return
@@ -2823,7 +2858,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             logger.warning("loop_snapshot_left", path=str(path), reason=reason)
 
     @staticmethod
-    def _sweep_session_registry(logger: LoggerInterface) -> None:
+    def _sweep_session_registry(
+        logger: LoggerInterface,
+        *,
+        compose: Callable[..., SessionRegistrySweepInterface] | None = None,
+    ) -> None:
         """Removes the session principals a crashed or killed worker never revoked, once, before
         this worker claims a job (SP-LOOPS Phase 6, Task 7; R4): the registry entries in the hub's
         state folder whose expiry -- the run deadline and an hour after the mint -- has passed. The
@@ -2836,7 +2875,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 
         try:
-            report = BootstrapSupport.session_registry_sweep().sweep()
+            report = (compose or BootstrapSupport.session_registry_sweep)().sweep()
         except (ConfigError, OSError, ValueError) as exc:
             logger.warning("session_registry_sweep_refused", error=str(exc))
             return
@@ -2917,6 +2956,17 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
             ),
         ] = False,
         ignore_sabbath: Main.IgnoreSabbath = False,
+        eternity_mode: Annotated[
+            bool,
+            typer.Option(
+                "--eternity",
+                help=(
+                    "Run for ever without wearing this host out: one lane at a time, rest "
+                    "after each job (an 80% duty cycle by default), and back off when the "
+                    "host is strained. Limits come from `[eternity]` in ./vibey.toml."
+                ),
+            ),
+        ] = False,
         auto_answer: Annotated[
             bool,
             typer.Option(
@@ -3053,7 +3103,6 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
         ] = None,
     ) -> None:
         """Long-running worker: LISTEN vibey_job_ready, dispatch across all phases."""
-        from datetime import timedelta
 
         from vibey.application.engine.services.multi_project_worker import MultiProjectWorker
         from vibey.application.engine.services.worker_loop import WorkerLoop
@@ -3231,6 +3280,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 if ignore_sabbath:
                     Main._sabbath().decline_if_resting("worker", ignore=True)
                 sabbath = Main._sabbath().gate(ignore=ignore_sabbath)
+                # #1178: one gate for every loop, so the host has one lane and one rest.
+                try:
+                    eternity = EternityCommand().gate(force=eternity_mode)
+                except ValueError as exc:
+                    typer.echo(f"error: {exc}", err=True)
+                    raise typer.Exit(Errors.EXIT_USAGE) from exc
+                if eternity is not None:
+                    typer.echo("eternity: one lane at a time; see `vibey eternity`", err=True)
                 try:
                     web_settings = WebSearchSettings.from_environment(os.environ)
                 except ConfigError as exc:
@@ -3475,9 +3532,18 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     )
 
                     count = (
-                        slots
+                        1
+                        if eternity is not None
+                        else slots
                         if slots is not None
-                        else max(1, min(parallelism, len(adapters) * 2, os.cpu_count() or 1))
+                        else max(
+                            1,
+                            min(
+                                parallelism,
+                                len(adapters) * 2,
+                                CliComposition.current().cpu_count() or 1,
+                            ),
+                        )
                     )
                     return [
                         BootstrapSupport.build_full_worker(
@@ -3502,6 +3568,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             azure_client=cloud_client,
                             deploy=deploy,
                             sabbath=sabbath,
+                            eternity=eternity,
                         )
                         for i in range(count)
                     ]
@@ -3509,7 +3576,11 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 runs: list[Callable[[], Awaitable[bool]]]
                 wake: UUID | None
                 if all_projects:
-                    count = max(1, min(parallelism, os.cpu_count() or 1))
+                    count = (
+                        1
+                        if eternity is not None
+                        else max(1, min(parallelism, CliComposition.current().cpu_count() or 1))
+                    )
 
                     async def serve(project_id: UUID) -> list[WorkerLoop] | None:
                         served = await resources.projects.get(project_id)

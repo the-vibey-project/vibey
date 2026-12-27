@@ -13,7 +13,6 @@ import ssl
 import sys
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -209,7 +208,7 @@ def test_the_typer_commands_reach_the_command(monkeypatch: pytest.MonkeyPatch) -
         def revoke(self, device_id: str, host: str | None = None) -> None:
             calls.append(("revoke", device_id, host))
 
-    monkeypatch.setattr(HubPair, "hub_pair", Mock(return_value=Recorder()))
+    monkeypatch.setattr(HubPair, "hub_pair", lambda *_, **__: Recorder())
     for args in (
         ["hub", "pair", "--scope", "view"],
         ["hub", "devices"],

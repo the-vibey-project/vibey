@@ -24,5 +24,6 @@ class Metric(StrEnum):
     LOAD_SECONDS = "load_seconds"
     MEMORY_BYTES = "memory_bytes"
     VRAM_BYTES = "vram_bytes"
+    SIZE_BYTES = "size_bytes"
     CPU_LOAD_1M = "cpu_load_1m"
     COST_USD = "cost_usd"

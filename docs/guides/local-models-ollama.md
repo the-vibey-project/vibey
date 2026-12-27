@@ -234,6 +234,15 @@ tool-calling or `--sovereign-fit` measurement there. Every measured latency, mem
 Without that, a reader who follows this page and also uses the chart downloads and runs two
 different models.
 
+### The model on a small machine { #model-by-memory }
+
+When nothing names a model (no config `model`, no `GPTOSSLOOP_MODEL`, no `--model`), `gptossloop`
+asks this machine how much memory it has. At 16 GiB or more it uses the sovereign default above.
+Below that it uses the default of the machine's RAM tier (at 8 GiB, `gemma4:e2b`; pull it first),
+and says which and why on stderr; a run's `meta.json` records the same under `model_selection`.
+Turn this off with `GPTOSSLOOP_MODEL_BY_MEMORY=0` or `model_by_memory = false`. `qwenloop` keeps
+its own default on every machine.
+
 ### How the model reaches each engine
 
 - The DESIGN and DECOMPOSE providers talk to `<VIBEY_OLLAMA_URL>/api/chat`, in JSON mode with the

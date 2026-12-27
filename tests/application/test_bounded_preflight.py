@@ -2,9 +2,11 @@
 """A health check that never answers must not keep a worker from starting."""
 
 import asyncio
-from unittest.mock import AsyncMock, Mock
+from typing import cast
 from uuid import uuid4
 
+from tests.fakes.engines import RecordingPreflightHealthService, ScriptedFeasibilityEvaluator
+from vibey.application.engine.contracts.feasibility_assessment import FeasibilityAssessment
 from vibey.application.engine.contracts.preflight_result import PreflightResult
 from vibey.application.engine.services.bounded_preflight import BoundedPreflight
 from vibey.application.engine.services.conductor_preflight import ConductorPreflight
@@ -35,11 +37,8 @@ async def test_a_check_that_hangs_is_reported_as_not_checked_and_says_how_to_go_
 
 
 async def test_one_hung_engine_does_not_stop_the_others_being_recorded() -> None:
-    health = Mock()
-    health.record_preflight = AsyncMock()
-    health.list_for_project = AsyncMock(return_value=[])
-    feasibility = Mock()
-    feasibility.evaluate = Mock(return_value=Mock())
+    health = RecordingPreflightHealthService()
+    feasibility = ScriptedFeasibilityEvaluator(cast(FeasibilityAssessment, object()))
     preflight = ConductorPreflight(health=health, feasibility=feasibility, timeout=0.05)
     project = uuid4()
 
@@ -48,6 +47,6 @@ async def test_one_hung_engine_does_not_stop_the_others_being_recorded() -> None
         adapters={EngineId.CLAUDELOOP: _Hangs(), EngineId.GPTOSSLOOP: _Answers()},  # type: ignore[dict-item]
     )
 
-    recorded = {call.args[1]: call.args[2] for call in health.record_preflight.await_args_list}
+    recorded = {engine: result for _, engine, result in health.recorded}
     assert recorded[EngineId.GPTOSSLOOP].auth_ok is True
     assert recorded[EngineId.CLAUDELOOP].auth_ok is False

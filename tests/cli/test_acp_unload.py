@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from typer.testing import CliRunner
@@ -194,7 +193,7 @@ def test_vibey_acp_unload_reaches_the_command(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(
         "vibey.cli.engine.services.acp_unload_command.AcpUnloadCommand.acp_unload",
-        Mock(return_value=_Recorder()),
+        lambda *_, **__: _Recorder(),
     )
     result = runner.invoke(Main.app, ["acp", "unload"])
     assert result.exit_code == 0 and calls == ["unload"]

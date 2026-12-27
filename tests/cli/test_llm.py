@@ -10,6 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.llm import Llm
 from vibey.infrastructure.engine.services.wire_log import WireLog
 
@@ -77,11 +78,11 @@ def test_tail_following_a_log_that_does_not_exist_yet_waits_for_it(
         raise KeyboardInterrupt
         yield "wire", {}, None
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live",
-        interrupted,
+    result = runner.invoke(
+        Main.app,
+        obj=CliComposition(wire_follow=interrupted),
+        args=["llm", "tail", "--file", str(tmp_path / "later.jsonl")],
     )
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(tmp_path / "later.jsonl")])
     assert result.exit_code == 0
     assert "waiting for" in result.output
 
@@ -103,10 +104,9 @@ def test_tail_follows_new_records_after_the_snapshot_until_interrupted(
         )
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", later
+    result = runner.invoke(
+        Main.app, obj=CliComposition(wire_follow=later), args=["llm", "tail", "--file", str(path)]
     )
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
     assert offsets == [path.stat().st_size]
     assert "the answer" in result.output and "and more" in result.output
@@ -155,11 +155,11 @@ def test_tail_ends_cleanly_if_the_follower_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = _two_calls(tmp_path / "wire.jsonl")
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live",
-        lambda file, offset, **_: iter(()),
+    result = runner.invoke(
+        Main.app,
+        obj=CliComposition(wire_follow=lambda file, offset, **_: iter(())),
+        args=["llm", "tail", "--file", str(path)],
     )
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
     assert result.exit_code == 0
 
 
@@ -260,11 +260,9 @@ def test_a_session_whose_runner_has_not_written_yet_shows_its_banner_and_is_foll
         raise KeyboardInterrupt
         yield
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    result = runner.invoke(
+        Main.app, obj=CliComposition(wire_follow=follow), args=["llm", "tail", "--file", str(path)]
     )
-
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert "work item docs - run soon1234" in result.output
     assert got["session"] is not None and got["session_offset"] == 0
@@ -283,11 +281,9 @@ def test_following_carries_on_from_the_end_of_what_the_session_has_already_shown
         yield "run", {"type": "tool.call", "turn": 2, "name": "shell", "arguments": {}}, session
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    result = runner.invoke(
+        Main.app, obj=CliComposition(wire_follow=follow), args=["llm", "tail", "--file", str(path)]
     )
-
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert got["session_offset"] == events.stat().st_size
     assert "turn 2 -> shell" in result.output
@@ -309,11 +305,9 @@ def test_output_that_moves_between_streams_ends_the_open_answer_first(
         yield "wire", {"kind": "request", "call": "next3", "attempt": 1, "payload": {}}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    result = runner.invoke(
+        Main.app, obj=CliComposition(wire_follow=follow), args=["llm", "tail", "--file", str(path)]
     )
-
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path)])
 
     assert "streaming \n  turn 1 -> find {}" in result.output
     assert "answer: engine says\n[" in result.output and "request next3" in result.output
@@ -328,10 +322,10 @@ def test_raw_prints_an_engine_event_as_it_was_written(
         yield "run", {"type": "tool.call", "name": "find"}, None
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(
-        "vibey.infrastructure.engine.services.wire_log_reader.WireLogReader.follow_live", follow
+    result = runner.invoke(
+        Main.app,
+        obj=CliComposition(wire_follow=follow),
+        args=["llm", "tail", "--file", str(path), "--raw"],
     )
-
-    result = runner.invoke(Main.app, ["llm", "tail", "--file", str(path), "--raw"])
 
     assert '{"type": "tool.call", "name": "find"}' in result.output

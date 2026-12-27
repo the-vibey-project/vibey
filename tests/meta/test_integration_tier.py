@@ -33,7 +33,6 @@ PER_TEST_MODULES: dict[str, str] = {
     "infrastructure/bootstrap/composition_roots/engine/test_service_mode_composition.py": (
         "builds the app over the in-memory resources factory; opens nothing"
     ),
-    "cli/test_ledger_publication_cli.py": "marks its database tests one by one; the rest need none",
     "cli/test_serve_cli.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_live.py": "marks its database tests one by one; the rest need none",
     "infrastructure/hub/test_hub_pairing.py": "marks its database tests one by one; the rest need none",

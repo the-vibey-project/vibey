@@ -6,11 +6,10 @@ key, not a constant each adapter keeps for itself. Redis is the case that moves:
 was 5 seconds, and it now follows the declared 10."""
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from tests.infrastructure.test_sovereign_surfaces import _InForcePreparer, _mock_pool
+from tests.fakes.app import InMemoryResourcesFactory
 from vibey.bootstrap.engine.models.app_resources import AppResources
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.blob_config import BlobConfig
@@ -71,44 +70,24 @@ def _timeouts(resources: AppResources) -> dict[str, float]:
     }
 
 
-def _database() -> tuple[object, ...]:
-    migrator = MagicMock()
-    migrator.apply = AsyncMock()
-    return (
-        patch("asyncpg.create_pool", new=AsyncMock(return_value=_mock_pool())),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.PostgresMigrator",
-            **{"from_environ.return_value": migrator},
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.postgres_resources_factory.SchemaPreparer",
-            new=_InForcePreparer,
-        ),
-        patch(
-            "vibey.bootstrap.engine.services.bootstrap_support.BootstrapSupport.database_url",
-            return_value="postgresql://x",
-        ),
-    )
-
-
 @pytest.mark.asyncio
 async def test_build_app_hands_the_declared_timeout_to_every_real_adapter() -> None:
     cfg = _all_surfaces(surfaces=SurfacesConfig(adapter_timeout_seconds=7))
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
-            assert _timeouts(resources) == dict.fromkeys(_timeouts(resources), 7)
-            assert len(_timeouts(resources)) == 12
+    async with BootstrapSupport.build_app(
+        config=cfg, resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert _timeouts(resources) == dict.fromkeys(_timeouts(resources), 7)
+        assert len(_timeouts(resources)) == 12
 
 
 @pytest.mark.asyncio
 async def test_build_app_defaults_every_real_adapter_to_the_surface_timeout() -> None:
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=_all_surfaces()) as resources:
-            assert set(_timeouts(resources).values()) == {
-                Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
-            }
+    async with BootstrapSupport.build_app(
+        config=_all_surfaces(), resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert set(_timeouts(resources).values()) == {
+            Config.DEFAULT_SURFACE_ADAPTER_TIMEOUT_SECONDS
+        }
 
 
 @pytest.mark.asyncio
@@ -121,7 +100,7 @@ async def test_the_environment_declares_the_adapter_timeout(
     monkeypatch.setenv("VIBEY_TRACKER_TOKEN", "t")
     monkeypatch.setenv("VIBEY_TRACKER_WORKSPACE_SLUG", "my-team")
     monkeypatch.setenv("VIBEY_TRACKER_PROJECT_ID", "pid")
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app() as resources:
-            assert resources.tracker.inner._timeout == 9  # type: ignore[attr-defined]
+    async with BootstrapSupport.build_app(
+        resources_factory=InMemoryResourcesFactory()
+    ) as resources:
+        assert resources.tracker.inner._timeout == 9  # type: ignore[attr-defined]
