@@ -994,3 +994,12 @@ cause = "The loop services are reached over a message bus, and no AMQP URL is co
 fix = '''
 Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep engines as local processes with VIBEY_ENGINE_INVOCATION=subprocess.
 '''
+
+[[error]]
+code = "E0126"
+class = "vibey.bootstrap.engine.models.queue_backend_not_configured.QueueBackendNotConfigured"
+title = "The RabbitMQ queue is selected but no AMQP URL is set"
+cause = "The queue backend is rabbitmq, and no URL for its broker is configured."
+fix = '''
+Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or use the database queue with VIBEY_QUEUE_BACKEND=postgres.
+'''

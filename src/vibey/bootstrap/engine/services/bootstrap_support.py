@@ -269,7 +269,6 @@ from vibey.infrastructure.engine.controllers.settings_support import SettingsSup
 from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
-from vibey.infrastructure.engine.models.queue_backend_settings import QueueBackendSettings
 from vibey.infrastructure.engine.models.supervisor_support import SupervisorSupport
 from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
     FileDeploymentStateRepository,
@@ -367,6 +366,7 @@ from vibey.infrastructure.engine.services.project_checkout_locator import Projec
 from vibey.infrastructure.engine.services.project_priority_grant_reader import (
     ProjectPriorityGrantReader,
 )
+from vibey.infrastructure.engine.services.queue_backend_resolver import QueueBackendResolver
 from vibey.infrastructure.engine.services.s3_request_signer import S3RequestSigner
 from vibey.infrastructure.engine.services.searxng_files import SearxngFiles
 from vibey.infrastructure.engine.services.searxng_provisioner import SearxngProvisioner
@@ -1491,7 +1491,7 @@ limit, not a policy limit -- about 1.4 million years."""
                 sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
                 caller=surface_composition.caller,
             )
-            queue_backend = QueueBackendSettings.from_sources(declared, os.environ)
+            queue_backend = QueueBackendResolver().resolve(declared, os.environ)
             queue_composition = (
                 RabbitMqQueueComposition(queue_backend, clock=SystemClock())
                 if queue_backend.backend == "rabbitmq"

@@ -91,7 +91,9 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves(
 @pytest.mark.asyncio
 async def test_build_app_gives_selection_the_evidence_deriver() -> None:
     cfg = VibeyConfig(project=ProjectConfig(name="demo"))
-    a, b, c, d = _database()
-    with a, b, c, d:  # type: ignore[attr-defined]
-        async with BootstrapSupport.build_app(config=cfg) as resources:
+    a, b = _database()
+    with a, b:  # type: ignore[attr-defined]
+        async with BootstrapSupport.build_app(
+            resources_factory=FakeSeamResources.factory(), config=cfg
+        ) as resources:
             assert isinstance(resources.engine_selector._evidence, EvidenceWeightsDeriver)
