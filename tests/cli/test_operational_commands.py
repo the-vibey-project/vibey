@@ -25,7 +25,11 @@ from tests.fakes.cli import (
 )
 from tests.fakes.cloud_cli import ScriptedCloudCli
 from tests.fakes.process import FakeExecutableLocator, ScriptedSyncCommandRunner
-from tests.fakes.queue import InMemoryJobReadyNotifier, InMemoryJobWakeupOpener
+from tests.fakes.queue import (
+    InMemoryJobReadyNotifier,
+    InMemoryJobWakeupOpener,
+    RecordingQueueConsumerControl,
+)
 from tests.support.scratch_schema import ScratchSchema
 from vibey.application.engine.contracts.engine_health_record import EngineHealthRecord
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -3287,3 +3291,33 @@ def test_worker_reads_paidloop_in_the_allow_list_as_its_default_adapter() -> Non
     assert res.exit_code == 2, res.output
     assert "Invalid engine" not in res.output
     assert "--azure must be 'memory' or 'az'" in res.output
+
+
+class _ComposedWithRecordingConsumer(_ComposedWithFakeWakeup):
+    """The real composition, recording what the worker tells its queue consumer."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.consumer = RecordingQueueConsumerControl()
+
+    @asynccontextmanager
+    async def open_app(self) -> AsyncIterator[AppResources]:
+        async with super().open_app() as resources:
+            yield dataclasses.replace(resources, queue_consumer=self.consumer)
+
+
+@pytest.mark.usefixtures("_fast_engine_preflight")
+def test_worker_sets_prefetch_to_its_parallelism_and_drains_on_exit(tmp_path: Path) -> None:
+    async def seed_empty() -> None:
+        async with BootstrapSupport.build_app() as resources:
+            await resources.projects.create("prefetch-worker", tmp_path, max_cycles=1, config={})
+
+    asyncio.run(seed_empty())
+
+    wired = _ComposedWithRecordingConsumer()
+    res = runner.invoke(Main.app, ["worker", "-j", "3", "--once"], obj=wired.composition)
+
+    assert res.exit_code == 0, res.output
+    (count,) = wired.consumer.prefetch
+    assert f"parallelism={count}" in res.output
+    assert wired.consumer.drains == 1

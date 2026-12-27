@@ -102,3 +102,33 @@ def test_mark_dispatched_names_the_generation() -> None:
 
     assert "job.dispatch_seq = " in str(compiled)
     assert 3 in compiled.params.values()
+
+
+def test_nack_redispatch_bumps_below_the_bound_and_clears_the_stamp() -> None:
+    statement = DispatchStatements().nack_redispatch(uuid4(), owner="w", error={"r": "x"})
+    compiled = statement.compile(dialect=asyncpg_dialect.dialect())
+    sql = str(compiled)
+
+    assert "THEN job.dispatch_seq ELSE job.dispatch_seq +" in sql
+    assert "job.lease_owner =" in sql
+    assert "CASE WHEN (job.attempts >= job.max_attempts)" in sql
+    assert "least(" in sql and "power(" in sql and "random()" in sql
+    assert compiled.params["dispatched_at"] is None
+    assert (
+        "RETURNING job.project_id, job.id, job.state, job.dispatch_seq, job.kind, job.run_after"
+        in sql
+    )
+
+
+def test_defer_redispatch_always_bumps() -> None:
+    retry_at = datetime.now(UTC)
+    statement = DispatchStatements().defer_redispatch(
+        uuid4(), owner="w", retry_at=retry_at, error={"r": "x"}
+    )
+    compiled = statement.compile(dialect=asyncpg_dialect.dialect())
+    sql = str(compiled)
+
+    assert "dispatch_seq=(job.dispatch_seq +" in sql
+    assert "job.lease_owner =" in sql and "job.state =" in sql
+    assert retry_at in compiled.params.values()
+    assert "RETURNING job.project_id, job.id, job.dispatch_seq, job.kind, job.run_after" in sql

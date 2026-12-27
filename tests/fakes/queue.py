@@ -10,6 +10,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
@@ -25,13 +26,21 @@ from vibey.application.engine.services.interfaces.job_handler_interface import (
 from vibey.application.engine.services.interfaces.job_ready_notifier_interface import (
     JobReadyNotifierInterface,
 )
+from vibey.application.engine.services.queue_reaper import QueueReaper
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.gate_already_answered import GateAlreadyAnswered
+from vibey.domain.engine.models.held_work import HeldWork
+from vibey.domain.engine.models.holder_state import HolderState
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.reap_thresholds import ReapThresholds
 from vibey.domain.engine.models.unknown_gate import UnknownGate
 from vibey.domain.engine.services.defect import Defect
 from vibey.domain.engine.services.job import Job, StoredJobState
+from vibey.domain.engine.services.queue_reap import QueueReap
+
+if TYPE_CHECKING:
+    from tests.fakes.dispatch_records import FakeDispatchingJobRecords
 
 
 class InMemoryJobReadyNotifier:
@@ -421,8 +430,8 @@ class FakeJobRepository:
 
     async def reap(self) -> int:
         """Every lapsed lease: requeued while attempts remain, parked once they are spent (one
-        attempt refunded), as `PostgresQueueReapStore.reap_leases` does. The `delivery_exhausted`
-        gate it also raises belongs to the gate store, not to this fake.
+        attempt refunded) with a `delivery_exhausted` gate in the shared store, as
+        `PostgresQueueReapStore.reap_leases` does.
 
         In the store's order (`_EXPIRED`: `ORDER BY lease_expires_at, id`), and each at an
         instant of its own: the store reaps every lease in a transaction of its own, so each
@@ -450,6 +459,7 @@ class FakeJobRepository:
                     lease_expires_at=None,
                     attempts=max(job.attempts - 1, 0),
                 )
+                await self._raise_delivery_exhausted(job, now)
             else:
                 self._write(
                     job,
@@ -459,6 +469,25 @@ class FakeJobRepository:
                     run_after=max(job.run_after, now),
                 )
         return len(lapsed)
+
+    async def _raise_delivery_exhausted(self, job: JobRecord, now: datetime) -> None:
+        """The gate of a job parked by `reap`, judged and worded as the store does."""
+        assert job.lease_expires_at is not None
+        verdict = QueueReap.queue_reap_policy().judge_held(
+            HeldWork(
+                subject=str(job.id),
+                queue=f"job:{job.project_id}",
+                deadline_at=job.lease_expires_at,
+                attempts=job.attempts,
+                attempt_limit=job.max_attempts,
+                holder=HolderState.UNKNOWN,
+            ),
+            now=now,
+            thresholds=ReapThresholds(),
+        )
+        assert verdict is not None
+        request = QueueReaper.delivery_exhausted_gate().request(kind=job.kind, verdict=verdict)
+        await FakeHumanGateRepository(store=self.store).raise_gate(job.project_id, job.id, request)
 
     async def assign_engine(self, job_id: UUID, *, owner: str, engine_id: EngineId) -> bool:
         self.calls.append("assign_engine")
@@ -521,10 +550,17 @@ class FakeJobRepository:
 
 
 class FakeHumanGateRepository:
-    def __init__(self, *, store: InMemoryQueueStore | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        store: InMemoryQueueStore | None = None,
+        dispatch_records: "FakeDispatchingJobRecords | None" = None,
+    ) -> None:
         self.store = store if store is not None else InMemoryQueueStore()
         self.calls: list[str] = []
         self.accounts: dict[UUID, str | None] = {}
+        # The RabbitMQ backend's: an answer that re-readies a job also dispatches it.
+        self._dispatch_records = dispatch_records
 
     @property
     def raised(self) -> list[HumanGateRecord]:
@@ -622,14 +658,17 @@ class FakeHumanGateRepository:
         )
         self.accounts[gate_id] = account
         self.store.gates[gate_id] = answered
-        self._release_job(answered)
+        readied = self._release_job(answered)
+        if readied is not None and self._dispatch_records is not None:
+            await self._dispatch_records.redispatch(readied)
         return GateAnswerOutcome(record=answered)
 
-    def _release_job(self, gate: HumanGateRecord) -> None:
+    def _release_job(self, gate: HumanGateRecord) -> JobRecord | None:
         """Answering moves the parked job in the same transaction: cancelled when a defect
-        is abandoned, otherwise ready and announced. A job not parked is left as it is."""
+        is abandoned, otherwise ready and announced. A job not parked is left as it is.
+        Returns the job it made ready."""
         if gate.job_id is None:
-            return
+            return None
         abandoned = Defect.defect_answers().abandons(gate.kind, gate.answer)
         job = self.store.jobs.get(gate.job_id)
         if job is not None and job.state is JobState.AWAITING_HUMAN:
@@ -642,6 +681,9 @@ class FakeHumanGateRepository:
             )
         if not abandoned:
             self.store.announce(gate.project_id)
+        if abandoned or job is None or job.state is not JobState.AWAITING_HUMAN:
+            return None
+        return self.store.jobs[job.id]
 
     async def latest_for_job(
         self, job_id: UUID, *, include_queue_gates: bool = False
@@ -713,3 +755,19 @@ def make_job(
         created_at=now,
         updated_at=now,
     )
+
+
+class RecordingQueueConsumerControl:
+    """`QueueConsumerControlInterface` that records what a worker told it."""
+
+    def __init__(self, returned: int = 0) -> None:
+        self.prefetch: list[int] = []
+        self.drains = 0
+        self._returned = returned
+
+    def set_prefetch(self, n: int) -> None:
+        self.prefetch.append(n)
+
+    async def drain(self) -> int:
+        self.drains += 1
+        return self._returned

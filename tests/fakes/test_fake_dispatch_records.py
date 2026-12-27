@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The in-memory dispatch records behave as the PostgreSQL ones do."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -212,3 +213,143 @@ async def test_mark_dispatched_ignores_a_stale_generation() -> None:
 
     assert await records.mark_dispatched(job.id, 2) is False
     assert await records.mark_dispatched(job.id, 1) is True
+
+
+async def test_sweep_dispatches_the_seq_zero_race_and_takes_at_most_limit() -> None:
+    records, written = _records()
+    first = await records.enqueue(_request(PROJECT, "a"))
+    later = await records.enqueue(_request(PROJECT, "b", depends_on=(first.id,)))
+    also = await records.enqueue(_request(PROJECT, "c", depends_on=(first.id,)))
+    records.store.jobs[first.id] = replace(records.store.jobs[first.id], state=JobState.SUCCEEDED)
+
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=1) == 1
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 1
+    assert {job for job, _ in await written()} == {first.id, later.id, also.id}
+
+
+async def test_sweep_duplicates_an_old_dispatch_once() -> None:
+    records, written = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 0
+    await records.mark_dispatched(job.id, 1)
+    assert await records.sweep_lost(redispatch_after=-LEASE, limit=10) == 1
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 0
+
+    assert await written() == [(job.id, 1), (job.id, 1)]
+    assert records.writer.keys[-1].startswith(f"dispatch:{job.id}:1:sweep:")
+
+
+async def test_park_dead_letter_parks_only_a_claimable_row() -> None:
+    records, _ = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 2), delivery_limit=20) is False
+    await records.claim_dispatched(_named(job, 1), owner="w1", lease=LEASE)
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is False
+    records.store.jobs[job.id] = replace(
+        records.store.jobs[job.id], lease_expires_at=datetime.now(UTC) - LEASE
+    )
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is True
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is False
+
+    parked = records.store.jobs[job.id]
+    assert (parked.state, parked.attempts) == (JobState.AWAITING_HUMAN, 0)
+    assert [g.kind for g in records.store.gates.values()] == ["delivery_exhausted"]
+
+
+async def _claimed(records, project_id: UUID, subject: str = "a", **overrides: object) -> JobRecord:  # type: ignore[no-untyped-def]
+    job = await records.enqueue(_request(project_id, subject, **overrides))
+    claimed = await records.claim_dispatched(
+        JobDispatch(job.id, project_id, 1, job.kind, job.run_after), owner="w1", lease=LEASE
+    )
+    assert claimed is not None
+    return claimed
+
+
+def _expire(records: FakeDispatchingJobRecords, job_id: UUID) -> None:
+    records.expire_lease(job_id)
+
+
+async def test_nack_with_attempts_left_redispatches_at_run_after() -> None:
+    records, written = _records()
+    job = await _claimed(records, PROJECT, max_attempts=3)
+    await records.mark_dispatched(job.id, 1)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "boom"}) is True
+
+    row = records.store.jobs[job.id]
+    assert (row.state, records.dispatched_at[job.id]) == (JobState.READY, None)
+    assert records.writer.written[-1].dispatch_seq == 2
+    assert records.writer.written[-1].not_before == row.run_after
+
+
+async def test_nack_at_the_last_attempt_fails_without_dispatch() -> None:
+    records, written = _records()
+    job = await _claimed(records, PROJECT, max_attempts=1)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "boom"}) is True
+
+    assert records.store.jobs[job.id].state is JobState.FAILED
+    assert await written() == [(job.id, 1)]
+
+
+async def test_defer_redispatches_at_retry_at() -> None:
+    records, written = _records()
+    job = await _claimed(records, PROJECT)
+    retry_at = datetime.now(UTC) + timedelta(hours=1)
+
+    assert await records.defer(job.id, owner="w1", retry_at=retry_at, error={"r": "c"}) is True
+
+    assert await written() == [(job.id, 1), (job.id, 2)]
+    assert records.writer.written[-1].not_before == retry_at
+
+
+async def test_reap_redispatches_and_still_parks_exhausted() -> None:
+    records, written = _records()
+    assert await records.reap() == 0
+    a = await _claimed(records, PROJECT, "a", max_attempts=3)
+    b = await _claimed(records, PROJECT, "b", max_attempts=1)
+    _expire(records, a.id)
+    _expire(records, b.id)
+
+    assert await records.reap() == 2
+
+    assert await written() == [(a.id, 1), (b.id, 1), (a.id, 2)]
+    assert records.store.jobs[b.id].state is JobState.AWAITING_HUMAN
+
+
+async def test_a_reaped_undispatched_row_gets_no_dispatch() -> None:
+    records, written = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+    records.dispatch_seq.clear()
+    records.lease(job.id, owner="w1", lease=LEASE)
+    _expire(records, job.id)
+
+    assert await records.reap() == 1
+
+    assert await written() == [(job.id, 1)]
+
+
+async def test_a_refused_settle_writes_no_dispatch() -> None:
+    records, written = _records()
+    job = await _claimed(records, PROJECT)
+    error = {"r": "x"}
+
+    assert await records.nack(job.id, owner="w2", error=error) is False
+    assert await records.defer(job.id, owner="w2", retry_at=job.run_after, error=error) is False
+
+    assert records.store.jobs[job.id].state is JobState.LEASED
+    assert await written() == [(job.id, 1)]
+
+
+async def test_stale_owner_ack_after_reap_is_refused() -> None:
+    records, written = _records()
+    job = await _claimed(records, PROJECT)
+    _expire(records, job.id)
+    await records.reap()
+    sent = records.writer.written[-1]
+    assert await records.claim_dispatched(sent, owner="w2", lease=LEASE) is not None
+
+    assert await records.ack(job.id, owner="w1") is False
+    assert await records.ack(job.id, owner="w2") is True
