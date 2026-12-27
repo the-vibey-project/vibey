@@ -4,12 +4,12 @@
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
+        RepositoryTelemetryInterface,
+    )
     from vibey.bootstrap.engine.models.rabbit_mq_queue import RabbitMqQueue
     from vibey.bootstrap.engine.services.interfaces.persistence_interface import (
         PersistenceInterface,
-    )
-    from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
-        RepositoryTelemetryInterface,
     )
 
 

@@ -11,6 +11,7 @@ from vibey.bootstrap.engine.services.rabbit_mq_job_wakeup_opener import RabbitMq
 from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
 from vibey.domain.engine.models.bus_config import BusConfig
 from vibey.domain.engine.models.config_error import ConfigError
+from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.queue_config import QueueConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
@@ -30,13 +31,18 @@ class _Clock:
 
 def test_the_environment_wins_then_the_file_then_the_default() -> None:
     config = VibeyConfig(
+        project=ProjectConfig(name="demo"),
         queue=QueueConfig(backend="rabbitmq"),
         bus=BusConfig(amqp_url="amqp://file/", prefix="p", vhost="v"),
     )
 
     assert QueueBackendSettings.from_sources(None, {}) == QueueBackendSettings()
     declared = QueueBackendSettings.from_sources(config, {"VIBEY_QUEUE_BACKEND": ""})
-    assert (declared.backend, declared.amqp_url, declared.prefix) == ("rabbitmq", "amqp://file/", "p")
+    assert (declared.backend, declared.amqp_url, declared.prefix) == (
+        "rabbitmq",
+        "amqp://file/",
+        "p",
+    )
     overridden = QueueBackendSettings.from_sources(
         config,
         {

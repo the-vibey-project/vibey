@@ -5,6 +5,9 @@ from collections.abc import Callable
 from typing import cast
 
 from vibey.application.engine.services.interfaces.clock_interface import ClockInterface
+from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
+    RepositoryTelemetryInterface,
+)
 from vibey.bootstrap.engine.models.queue_backend_not_configured import QueueBackendNotConfigured
 from vibey.bootstrap.engine.models.rabbit_mq_queue import RabbitMqQueue
 from vibey.bootstrap.engine.services.interfaces.persistence_interface import PersistenceInterface
@@ -27,9 +30,6 @@ from vibey.infrastructure.engine.repositories.dispatching_job_records import (
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_queue_reap_store_interface import (
     PostgresQueueReapStoreInterface,
-)
-from vibey.application.engine.services.interfaces.repository_telemetry_interface import (
-    RepositoryTelemetryInterface,
 )
 from vibey.infrastructure.engine.repositories.postgres_human_gate_repository import (
     PostgresHumanGateRepository,
