@@ -1572,6 +1572,13 @@ jobs:
         run: |
           kubectl get all -n vibey || true
           kubectl describe pods -n vibey || true
+          kubectl get events -n vibey --sort-by=.lastTimestamp || true
+          # A pod that cannot pull names no reason above once its events have aged out:
+          # pull each such image again on the node and keep what the runtime says.
+          for image in $(kubectl get pods -n vibey -o jsonpath='{range .items[*].status.containerStatuses[?(@.state.waiting.reason=="ImagePullBackOff")]}{.image}{"\n"}{end}'); do
+            echo "--- crictl pull $image ---"
+            minikube ssh -- sudo crictl pull "$image" || true
+          done
           if [ -n "${SIGTERM_TEST_POD:-}" ]; then
             echo "--- logs: the specific pod the SIGTERM test deleted ($SIGTERM_TEST_POD) ---"
             # --timestamps, because the question this log has to answer is *when* the
