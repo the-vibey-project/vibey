@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from tests.fakes.app import InMemoryApp
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.domain.engine.models.invalid_answer import InvalidAnswer
 from vibey.domain.engine.models.vibey_version import VibeyVersion
 from vibey.domain.engine.services.engine_verbosity import EngineVerbosity
@@ -68,10 +69,9 @@ def test_dash_d_counts_like_the_old_verbose(
         seen.append(verbose)
         return real(verbose=verbose, quiet=quiet, log_level=log_level)
 
-    monkeypatch.setattr(EngineVerbosity, "resolve_log_plan", spy)
     monkeypatch.setenv("VIBEY_LLM_WIRE_LOG", "x")
 
-    result = runner.invoke(Main.app, [*argv, "sabbath"])
+    result = runner.invoke(Main.app, [*argv, "sabbath"], obj=CliComposition(log_plan=spy))
 
     assert seen == [level_args], result.output
 

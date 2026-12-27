@@ -12,6 +12,9 @@ from vibey.cli.engine.services.interfaces.local_database_doctor_interface import
 )
 
 if TYPE_CHECKING:
+    from vibey.infrastructure.engine.repositories.interfaces.passwordless_reach_probe_interface import (
+        PasswordlessReachProbeInterface,
+    )
     from vibey.infrastructure.engine.services.interfaces.database_check_interface import (
         DatabaseCheckInterface,
     )
@@ -35,9 +38,11 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
         *,
         database: DatabaseCheckInterface | None = None,
         checks: Callable[[], DatabaseSecurityChecksInterface] | None = None,
+        probe: Callable[[], PasswordlessReachProbeInterface] | None = None,
     ) -> None:
         self._database = database
         self._checks = checks
+        self._probe = probe
 
     async def security_lines(self) -> tuple[list[str], bool]:
         from vibey.infrastructure.engine.services.database_check import DatabaseCheck
@@ -74,7 +79,7 @@ class LocalDatabaseDoctor(LocalDatabaseDoctorInterface):
         dsn = os.environ.get("VIBEY_PG_URL", "").strip()
         if not dsn:
             return [f"UNKNOWN {name:<20} VIBEY_PG_URL is not set; nothing to check"], True
-        finding = await PasswordlessReachProbe().probe(dsn)
+        finding = await (self._probe or PasswordlessReachProbe)().probe(dsn)
         return [f"{finding.verdict.mark} {name:<20} {finding.detail}"], (
             finding.verdict is not ReachVerdict.FAIL
         )
