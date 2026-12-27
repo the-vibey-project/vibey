@@ -63,6 +63,10 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         await self.writer.write(None, dispatch)
         return dispatch
 
+    async def redispatch(self, job: JobRecord) -> None:
+        """What a settle that re-readies `job` does in the same transaction."""
+        await self._dispatch(job)
+
     async def _release(self, job: JobRecord) -> JobDispatch | None:
         if (
             job.state is JobState.READY
