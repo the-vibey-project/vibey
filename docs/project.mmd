@@ -241,64 +241,65 @@ flowchart TB
     IRedact --> Redaction
     IAzure -.->|"opt-in, mutates real resources<br/>only with --azure az"| PDeployExecute
 
-    subgraph SurfaceLanes["Surface lanes — one queue and one consumer per sovereign surface (sub-doctrine 8.f).<br/>The pieces below are built but not wired: the composition root still calls the adapters directly"]
+    subgraph SurfaceLanes["Surface lanes — one queue and one consumer per sovereign surface (sub-doctrine 8.f).<br/>Wired by SurfaceComposition: build_app selects the transport, vibey surface serve runs the lanes"]
         LaneVocab["domain/engine — SurfaceCatalogue (operations and idempotency classes) ·<br/>SurfaceArgsCodec · SurfaceProtocolCodec · SurfaceQueueNames · SurfacesConfig"]
         LaneClient["SurfaceLaneClient — caller side<br/>one operation, one message · bounded wait · never calls the backend<br/>carries SurfaceCallerScope (project and job)"]
-        LaneQueuedRecords["QueuedTracker · QueuedDocs · QueuedConfigStore<br/>the same ports, each method one lane call<br/>built, the composition root does not choose them"]
-        LaneQueuedStores["QueuedSecrets · QueuedFiles · QueuedBlob · QueuedCache<br/>the same ports, each method one lane call · bytes travel as base64<br/>built, the composition root does not choose them"]
-        LaneQueuedSends["QueuedEmail · QueuedSms · QueuedMessaging · QueuedSiem<br/>one-way sends: returns once the broker holds it, a later failure is a dead letter<br/>built, the composition root does not choose them"]
+        LaneQueuedRecords["QueuedTracker · QueuedDocs · QueuedConfigStore<br/>the same ports, each method one lane call<br/>chosen under transport = queue, the default"]
+        LaneQueuedStores["QueuedSecrets · QueuedFiles · QueuedBlob · QueuedCache<br/>the same ports, each method one lane call · bytes travel as base64<br/>chosen under transport = queue, the default"]
+        LaneQueuedSends["QueuedEmail · QueuedSms · QueuedMessaging · QueuedSiem<br/>one-way sends: returns once the broker holds it, a later failure is a dead letter<br/>chosen under transport = queue, the default"]
         LaneSelector["SurfaceTransportSelector<br/>[surfaces] transport: direct or queue for every surface, the bus always direct<br/>queue is the default · without an AMQP URL it fails, never falls back"]
-        LaneRequeue["SurfaceRequeuer<br/>a person's grant of a parked operation: republished with grant, row answered once, ledgered<br/>built, no command calls it yet"]
+        LaneRequeue["SurfaceRequeuer<br/>a person's grant of a parked operation: republished with grant, row answered once, ledgered<br/>run by vibey surface requeue"]
         LaneRouter["SurfaceReplyRouter<br/>one exclusive reply queue, matched by correlation id"]
         LaneTopology["SurfaceLaneTopology<br/>request and dead-letter exchanges · per surface: write, read and dead queues"]
         LaneQueues[("RabbitMQ<br/>vibey.surface.&lt;name&gt; · .read · dead queue (no delivery limit)")]
-        LaneProcess["lane process (the queue consumer) — not built yet"]
+        LaneProcess["lane process (the queue consumer) — vibey surface serve NAME or --all<br/>chart: one Deployment per surface when surfaceLanes.transport = queue"]
         LaneGuard["SurfaceGuardedExecutor<br/>intent before the effect · replay from the record · park, never repeat"]
         LaneRecorder["SurfaceLedgerRecorder<br/>one redacted event per project operation · park · requeue"]
         LaneHandler["SurfaceOperationHandler<br/>start_by · bound · retries · exact outcome"]
-        LaneCache["CacheLaneHandler (engine)<br/>reads of one loop turn share one GET + PTTL pipeline · memo never outlives PTTL<br/>writes invalidate before and after · built, no lane process runs it"]
-        LaneMeter["SurfaceLaneMeter<br/>each operation logged without values · per interval: throughput, percentiles,<br/>queue depth and consumers · built, no lane process feeds it"]
+        LaneCache["CacheLaneHandler (engine)<br/>reads of one loop turn share one GET + PTTL pipeline · memo never outlives PTTL<br/>writes invalidate before and after · the cache lane runs it when [cache] url is set"]
+        LaneMeter["SurfaceLaneMeter<br/>each operation logged without values · per interval: throughput, percentiles,<br/>queue depth and consumers"]
         LaneDispatch["SurfaceRequestDispatcher · one delivery<br/>execute → reply → dead-letter what nobody would see → ledger and measure → ack<br/>the lane host consumes with it"]
-        LaneHost["SurfaceLaneHost · one instance per surface<br/>broker lease or standby · writes one at a time, reads concurrently<br/>ticks the reconciler and meter · exits on lease loss · drains on stop, keeping the lease if work is unfinished<br/>built, no command or composition starts it"]
+        LaneHost["SurfaceLaneHost · one instance per surface<br/>broker lease or standby · writes one at a time, reads concurrently<br/>ticks the reconciler and meter · exits on lease loss · drains on stop, keeping the lease if work is unfinished"]
         LanePark["SurfaceDeadLetterReconciler<br/>drains the dead queue into one row each · guarded operations parked · parks ledgered<br/>the lane host ticks it"]
         LanePolicy["SurfaceFailurePolicy<br/>retry · park (outcome unknown) · dead-letter"]
         LaneAdapters["surface adapters behind their ports<br/>tracker · docs · messaging · SIEM take an idempotency key"]
-        LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>PostgresSurfaceOperationRepository records intents and results, PostgresSurfaceDeadLetterRepository<br/>writes and answers dead letters; only the guard calls the first, and it is not wired")]
+        LaneTables[("PostgreSQL, migration 0024 — surface_operation (intent of a guarded operation) ·<br/>surface_dead_letter (parked, until a person answers)<br/>app role: SELECT · INSERT · UPDATE, never DELETE · not in the state sync (ADR-0086)<br/>PostgresSurfaceOperationRepository records intents and results, PostgresSurfaceDeadLetterRepository<br/>writes and answers dead letters")]
     end
     DirectFactory -->|builds| LaneAdapters
-    LaneCache -.->|writes go through| LaneHandler
-    LaneHost -.->|consumes, then hands each delivery to| LaneDispatch
-    LaneHost -.->|ticks| LanePark
-    LaneHost -.->|ticks| LaneMeter
-    LaneHost -.->|declares| LaneTopology
-    LaneMeter -.->|reads queue state, not wired| LaneQueues
-    LaneDispatch -.->|would execute on| LaneHandler
-    LaneDispatch -.->|feeds| LaneMeter
-    LanePark -.->|would drain the dead queue of| LaneQueues
-    LaneQueuedRecords -.->|calls| LaneClient
-    LaneQueuedStores -.->|calls| LaneClient
-    LaneQueuedSends -.->|calls| LaneClient
-    LaneRequeue -.->|"publishes a grant: not wired"| LaneQueues
-    LaneRequeue -.->|"answers the dead letter: not wired"| LaneTables
-    LaneRequeue -.->|"ledgers the grant: not wired"| LaneRecorder
-    LaneSelector -.->|"queue: not wired"| LaneQueuedRecords
-    LaneSelector -.->|"queue: not wired"| LaneQueuedStores
-    LaneSelector -.->|"queue: not wired"| LaneQueuedSends
-    LaneSelector -.->|"direct: not wired"| DirectFactory
-    LaneClient -.->|not wired| LaneTopology
-    LaneClient -.->|not wired| LaneRouter
-    LaneClient -.->|"publishes a request"| LaneQueues
-    LaneTopology -.->|declares| LaneQueues
-    LaneQueues -.->|replies| LaneRouter
-    LaneQueues -.->|not built| LaneProcess
-    LaneProcess -.->|not built| LaneGuard
-    LaneProcess -.->|not built| LaneHandler
-    LaneGuard -.->|not wired| LaneHandler
-    LaneGuard -.->|not wired| LaneTables
-    LaneProcess -.->|not built| LaneRecorder
-    LaneHandler -.->|not wired| LanePolicy
-    LaneHandler -.->|not wired| LaneAdapters
-    LaneProcess -.->|not built| LaneTables
+    LaneCache -->|writes go through| LaneHandler
+    LaneProcess -->|runs| LaneHost
+    LaneHost -->|consumes, then hands each delivery to| LaneDispatch
+    LaneHost -->|ticks| LanePark
+    LaneHost -->|ticks| LaneMeter
+    LaneHost -->|declares| LaneTopology
+    LaneMeter -->|reads queue state| LaneQueues
+    LaneDispatch -->|executes on| LaneHandler
+    LaneDispatch -->|guarded operations| LaneGuard
+    LaneDispatch -->|records| LaneRecorder
+    LaneDispatch -->|feeds| LaneMeter
+    LanePark -->|drains the dead queue of| LaneQueues
+    LanePark -->|parks in| LaneTables
+    LanePark -->|records| LaneRecorder
+    LaneQueuedRecords -->|calls| LaneClient
+    LaneQueuedStores -->|calls| LaneClient
+    LaneQueuedSends -->|calls| LaneClient
+    LaneRequeue -->|"publishes a grant (vibey surface requeue)"| LaneQueues
+    LaneRequeue -->|answers the dead letter| LaneTables
+    LaneRequeue -->|ledgers the grant| LaneRecorder
+    LaneSelector -->|queue| LaneQueuedRecords
+    LaneSelector -->|queue| LaneQueuedStores
+    LaneSelector -->|queue| LaneQueuedSends
+    LaneSelector -->|direct| DirectFactory
+    LaneClient -->|declares through| LaneTopology
+    LaneClient -->|awaits replies through| LaneRouter
+    LaneClient -->|publishes a request| LaneQueues
+    LaneTopology -->|declares| LaneQueues
+    LaneQueues -->|replies| LaneRouter
+    LaneQueues -->|consumed by| LaneProcess
+    LaneGuard -->|runs| LaneHandler
+    LaneGuard -->|writes intent and result| LaneTables
+    LaneHandler -->|consults| LanePolicy
+    LaneHandler -->|calls| LaneAdapters
     LaneClient --> LaneVocab
     LaneHandler --> LaneVocab
 
@@ -306,7 +307,7 @@ flowchart TB
         Runners["contexts claudeloop · codexloop · qwenloop (gptossloop + qwenloop, ADR-0064) · runners<br/>the *loop session runners, each spread over the layers<br/>TurnDispatcherInterface: direct default or correlated RabbitMQ shared turns<br/>(their console scripts ship inside vibey-engine — ADR-0037)"]
         ToolGh["context gh — vibey-gh<br/>provenance · PR automation · merge train · promote ·<br/>release · realign · github-release · release surfaces ·<br/>book · paper · corpus-index · forge-snapshot (ADR-0028)"]
         ToolSkills["context skills — vibey-skills<br/>Agent Skills marketplace + context compiler CLI"]
-        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (no lane process takes it yet)<br/>BoundedTtlMemo: least-recently-used entries with expiry (no cache lane uses it yet)<br/>PipelinedRedisCache: one kept Valkey connection, pipelined GET + PTTL (engine context;<br/>no cache lane uses it yet, direct transport keeps RedisCacheAdapter)<br/>AsyncEngineFactory: async SQLAlchemy engines (PostgresOrm builds its engine through it; no repository uses PostgresOrm yet)"]
+        ToolBootstrap["context bootstrap — vibey-bootstrap<br/>Azure App Configuration · Key Vault · App Insights bootstrap library<br/>AMQP client (ADR-0044 §14): AmqpClient (aio-pika) · InMemoryAmqpClient<br/>behind AmqpClientInterface — declare · bind · publish · consume · get ·<br/>consumer_count · queue_depth<br/>exclusive consume through a lock queue (each surface lane's lease)<br/>BoundedTtlMemo: least-recently-used entries with expiry (the cache lane's memo)<br/>PipelinedRedisCache: one kept Valkey connection, pipelined GET + PTTL (engine context;<br/>used by the cache lane, direct transport keeps RedisCacheAdapter)<br/>AsyncEngineFactory: async SQLAlchemy engines (PostgresOrm builds its engine through it; the surface-operation and dead-letter repositories use PostgresOrm)"]
         LiveHarness["tests/live — two-mode live harness (ADR-0030)<br/>faked: ScriptedEngine, no subprocess ·<br/>paid: real engine binaries against real models"]
     end
     IEngines -->|spawns| Runners

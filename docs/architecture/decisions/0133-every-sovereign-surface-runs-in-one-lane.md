@@ -5,7 +5,9 @@
 
 **Owes:** the two benchmark runs named under *Measured cache cost*, the operator's decision on them, and a
 green cluster smoke in `queue` mode. The change that makes `queue` the default was written at the
-operator's direction on the estimates below, to be confirmed; it is not to merge before these are in.
+operator's direction on the estimates below, to be confirmed. It was to merge only after these were in;
+it merged without the runs on 2026-12-27
+([#2743](https://github.com/the-vibey-project/vibey/pull/2743)), so they are still owed.
 
 ## Context
 
@@ -38,9 +40,10 @@ The surfaces that have a lane are `tracker`, `docs`, `secrets`, `files`, `email`
 
 The work was cut into the `surfaces-*` slugs listed, with their order, in
 [`specs/surfaces-queue.txt`](https://github.com/the-vibey-project/vibey/blob/develop/docs/plans/qwenstorm-3.0.0/specs/surfaces-queue.txt).
-The last two, `surfaces-default-flip` and `surfaces-docs-flip`, are written together
+The last two, `surfaces-default-flip` and `surfaces-docs-flip`, landed together
 ([#1022](https://github.com/the-vibey-project/vibey/issues/1022),
-[#1023](https://github.com/the-vibey-project/vibey/issues/1023)) and await what *Owes* names.
+[#1023](https://github.com/the-vibey-project/vibey/issues/1023),
+[#2743](https://github.com/the-vibey-project/vibey/pull/2743)).
 
 ## Implementation decisions
 
@@ -128,7 +131,7 @@ measured cost is owed.
   only where `[cache]` is configured. `VIBEY_SURFACES_TRANSPORT=direct` restores in-process surfaces.
 - Turning the lanes on moves each surface's credentials from the worker to its own lane.
 - A lane that is down makes reads fail fast and writes wait.
-- The change that makes `queue` the default does not merge until the measurement above is recorded and
-  accepted.
+- `queue` became the default before the measurement above was recorded and accepted. A measured cost the
+  operator does not accept means taking that default again.
 - **Rule status.** This records mechanism under 8.f, not a new rule, so it owes no sub-doctrine
   (ADR-0020).
