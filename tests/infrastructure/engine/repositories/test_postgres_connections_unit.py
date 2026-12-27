@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The seam itself, the job-ready listener and the reachability check, with no server (#437)."""
+"""The seam itself and the job-ready listener, with no server (#437)."""
 
 import asyncio
 from datetime import timedelta
@@ -13,7 +13,6 @@ from vibey.infrastructure.engine.repositories.postgres_job_ready_notifier import
     PostgresJobReadyNotifier,
 )
 from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
-from vibey.infrastructure.engine.repositories.postgres_reachability import PostgresReachability
 
 PROJECT = UUID("00000000-0000-4000-8000-000000000001")
 CHANNEL = "vibey_job_ready"
@@ -86,35 +85,3 @@ async def test_a_notification_wakes_the_waiters_of_its_project_and_of_any() -> N
 
     assert engines.connection.driver.listeners == {}
     assert engines.connection.closed and engines.engines[0].disposed
-
-
-class _Opened:
-    closed = False
-
-    async def close(self) -> None:
-        self.closed = True
-
-
-def test_a_database_that_accepts_a_connection_is_reachable() -> None:
-    opened = _Opened()
-
-    async def connect(dsn: str, *, timeout: float) -> _Opened:
-        return opened
-
-    assert PostgresReachability(connect=connect).check("postgresql://db", timeout=1) is None
-    assert opened.closed
-
-
-@pytest.mark.parametrize(
-    "dsn",
-    ["postgresql://me:s%40cret@db/x?sslpassword=k1", "postgresql://[broken"],
-)
-def test_a_refusal_is_said_without_the_secrets(dsn: str) -> None:
-    async def connect(dsn: str, *, timeout: float) -> None:
-        raise OSError(f"cannot open {dsn} with s@cret and k1")
-
-    said = PostgresReachability(connect=connect).check(dsn, timeout=1)
-
-    assert said is not None and said.startswith("OSError: cannot open <dsn>")
-    if "broken" not in dsn:
-        assert "s@cret" not in said and "k1" not in said

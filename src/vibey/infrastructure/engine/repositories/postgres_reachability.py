@@ -1,7 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Whether the database `VIBEY_PG_URL` names accepts a connection (`vibey up`).
 
-One connection opened and closed: no query, no schema read, no write. The reason a connection
+One connection opened and closed, through the family's engine factory as every other connection
+vibey makes: no statement of its own, no schema read, no write. The reason a connection
 failed is the exception's type and message, and the DSN is not part of it -- a driver message
 that carried one would leak a password into a terminal or a log (the DSN is replaced by
 `<dsn>` wherever it appears).
@@ -10,22 +11,24 @@ Declared by `interfaces/reachability_interface.py` (ADR-0016).
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-import asyncpg
+from sqlalchemy.pool import NullPool
 
+from vibey.infrastructure.bootstrap.services.async_engine_factory import AsyncEngineFactory
+from vibey.infrastructure.bootstrap.services.interfaces.async_engine_factory_interface import (
+    AsyncEngineFactoryInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_reachability_interface import (
     PostgresReachabilityInterface,
 )
 
 
 class PostgresReachability(PostgresReachabilityInterface):
-    """Opens and closes one connection, through `connect` (the driver's, by default)."""
+    """Opens and closes one connection."""
 
-    def __init__(self, *, connect: Callable[..., Awaitable[Any]] = asyncpg.connect) -> None:
-        self._open = connect
+    def __init__(self, engines: AsyncEngineFactoryInterface | None = None) -> None:
+        self._engines = AsyncEngineFactory() if engines is None else engines
 
     def check(self, dsn: str, *, timeout: float) -> str | None:
         try:
@@ -62,5 +65,10 @@ class PostgresReachability(PostgresReachabilityInterface):
         return redacted
 
     async def _connect(self, dsn: str, timeout: float) -> None:
-        connection = await self._open(dsn, timeout=timeout)
-        await connection.close()
+        # NullPool: one connection, really closed, and nothing left behind for the next call.
+        engine = self._engines.create(dsn, poolclass=NullPool, connect_args={"timeout": timeout})
+        try:
+            connection = await engine.connect()
+            await connection.close()
+        finally:
+            await engine.dispose()

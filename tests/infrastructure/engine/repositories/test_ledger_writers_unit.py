@@ -103,30 +103,32 @@ async def test_an_append_that_cannot_be_read_back_is_an_error() -> None:
         await ConnectionEventAppender().append(conn, _draft())  # type: ignore[arg-type]
 
 
-class _Legacy:
+class _Connection:
+    """An ORM connection that appends at seq 4 and reads back `row`."""
+
     def __init__(self, row: dict[str, object] | None) -> None:
         self._row = row
 
-    async def fetchval(self, sql: str, *args: object) -> int:
+    async def scalar(self, statement: object) -> int:
         return 4
 
-    async def fetchrow(self, sql: str, *args: object) -> dict[str, object] | None:
-        return self._row
+    async def execute(self, statement: object) -> SimpleNamespace:
+        return SimpleNamespace(mappings=lambda: SimpleNamespace(first=lambda: self._row))
 
 
-async def test_an_asyncpg_writer_appends_through_the_same_function() -> None:
+async def test_an_append_returns_the_stored_event_or_refuses() -> None:
     draft = _draft()
 
-    event = await ConnectionEventAppender().append(_Legacy(_event_row(draft)), draft)  # type: ignore[arg-type]
+    event = await ConnectionEventAppender().append(_Connection(_event_row(draft)), draft)  # type: ignore[arg-type]
 
     assert event.kind is EventKind.WEB_FETCHED
     with pytest.raises(LookupError, match="seq 4"):
-        await ConnectionEventAppender().append(_Legacy(None), draft)  # type: ignore[arg-type]
+        await ConnectionEventAppender().append(_Connection(None), draft)  # type: ignore[arg-type]
 
 
 async def test_only_what_this_vibey_knows_is_appended_again() -> None:
     draft = _draft()
-    event = await ConnectionEventAppender().append(_Legacy(_event_row(draft)), draft)  # type: ignore[arg-type]
+    event = await ConnectionEventAppender().append(_Connection(_event_row(draft)), draft)  # type: ignore[arg-type]
 
     assert LedgerRepository.to_drafts([event])[0].kind is EventKind.WEB_FETCHED
     with pytest.raises(ValueError, match="never writes one"):
