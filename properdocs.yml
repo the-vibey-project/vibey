@@ -77,6 +77,7 @@ nav:
       - Publishing a finished project: guides/publishing.md
       - Continuous delivery estimate: guides/delivery-estimate.md
       - Self-hosted sovereign surfaces: guides/self-hosted-surfaces.md
+      - The fully local reference deployment: guides/local-reference-deployment.md
       - The Sabbath: guides/sabbath.md
       - Sovereign review runner: runbooks/sovereign-review-runner.md
       - Host optimization: runbooks/host-optimization.md
