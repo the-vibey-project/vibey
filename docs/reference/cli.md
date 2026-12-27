@@ -1350,7 +1350,7 @@ vibey test run [--gate INCLUDE=MIN]... [--fresh] [--backend auto|local|rabbitmq]
 |---|---|---|
 | `--gate INCLUDE=MIN` | none | A coverage floor for the files matching `INCLUDE`. Repeatable. |
 | `--fresh` | off | Run again even if a result is on record. `VIBEY_HARNESS_FRESH=1` does the same. |
-| `--backend` | configured | Sets `VIBEY_HARNESS_BACKEND`. Only `local` is available in this build. |
+| `--backend` | configured | Sets `VIBEY_HARNESS_BACKEND`. `auto` uses the queue only when a service consumes it, and says so when it does not. |
 | `--wait-seconds N` | configured | How long to wait for the run (`VIBEY_HARNESS_WAIT_SECONDS`). |
 | `--cwd DIR` | current directory | The directory to test. |
 | `--config FILE` | `./vibey.toml` if present | The configuration to read. |
@@ -1363,6 +1363,11 @@ again.
 With the `local` backend, `test run` spawns a detached instance for the request, the hidden
 command `vibey test-harness execute --request-file PATH [--config FILE]`. It is not for typing.
 Sending the machine lock's holder SIGTERM abandons its run.
+
+With the `rabbitmq` backend the instance is `vibey test-harness serve [--config FILE]`. It consumes
+the machine's queue, one run at a time, and on SIGTERM or SIGINT drains: a run that outlives
+`run_bound_seconds` is abandoned and requeued. It needs a broker URL (`VIBEY_BUS_AMQP_URL` or
+`[bus] amqp_url`) and exits `2` without one.
 
 ## `vibey sabbath`
 
