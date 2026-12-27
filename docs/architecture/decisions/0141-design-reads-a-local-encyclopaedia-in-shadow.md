@@ -1,4 +1,4 @@
-# 0139 — DESIGN reads a local encyclopaedia, in shadow first
+# 0141 — DESIGN reads a local encyclopaedia, in shadow first
 
 **Status:** proposed — needs operator ratification · **Date:** 2026-12-27 ·
 **Cites:** proposed sub-doctrine 10.q; sub-doctrines 10.c, 10.e, 10.f, 10.o, 12.c · **Related:** ADR-0027, ADR-0031, ADR-0136 ·

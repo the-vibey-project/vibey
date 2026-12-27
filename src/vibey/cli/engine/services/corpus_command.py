@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""`vibey corpus`: the local, offline corpus DESIGN research can read (ADR-0139).
+"""`vibey corpus`: the local, offline corpus DESIGN research can read (ADR-0141).
 
 - `vibey corpus build DUMP --dump-date YYYY-MM-DD` indexes a dump already on this machine.
   vibey downloads nothing: the person fetches the dump.

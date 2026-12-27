@@ -4,7 +4,7 @@ from enum import StrEnum
 
 class CorpusMode(StrEnum):
     """Whether DESIGN research reads the local corpus. `shadow` records the packet and feeds
-    nothing to any model (ADR-0139)."""
+    nothing to any model (ADR-0141)."""
 
     OFF = "off"
     SHADOW = "shadow"

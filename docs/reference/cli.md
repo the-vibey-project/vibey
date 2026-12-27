@@ -2584,7 +2584,7 @@ is missing; `FAIL` instead of `WARN` with `[supervisor] required = true`. An unr
 ## `vibey corpus`
 
 The local, offline corpus DESIGN research reads in shadow mode
-([`[design.corpus]`](configuration.md#designcorpus), ADR-0139). Neither command uses the network.
+([`[design.corpus]`](configuration.md#designcorpus), ADR-0141). Neither command uses the network.
 
 ### `vibey corpus build DUMP`
 

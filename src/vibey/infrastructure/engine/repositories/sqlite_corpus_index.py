@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The local corpus as one SQLite FTS5 file, built from a dump and read offline (ADR-0139).
+"""The local corpus as one SQLite FTS5 file, built from a dump and read offline (ADR-0141).
 
 Sub-doctrine 10.e: vibey-skills has an FTS5 index too, but it is built from `SKILL.md` trees
 only and its packet selects skills and plugins; it has no article, revision or licence. That

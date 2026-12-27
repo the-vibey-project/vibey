@@ -76,7 +76,7 @@ class PostgresDesignLedger(PostgresDesignLedgerInterface):
         leaves that out. The row itself stays in the ledger and in every full
         ledger handed on.
 
-        Shadow-mode evidence is left out too (ADR-0139): a DESIGN prompt built from it
+        Shadow-mode evidence is left out too (ADR-0141): a DESIGN prompt built from it
         would not be shadow mode.
         """
         events = await self._ledger.all_for_project(project_id)

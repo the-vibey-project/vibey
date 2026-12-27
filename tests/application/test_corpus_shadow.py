@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""DESIGN research's shadow read of the local corpus, with the network refused (ADR-0139)."""
+"""DESIGN research's shadow read of the local corpus, with the network refused (ADR-0141)."""
 
 import socket
 import sys

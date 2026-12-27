@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The sources a corpus may name, and what each one's published terms allow (ADR-0139)."""
+"""The sources a corpus may name, and what each one's published terms allow (ADR-0141)."""
 
 from typing import Final
 
@@ -30,7 +30,7 @@ class CorpusCatalogue(CorpusCatalogueInterface):
             terms_url="https://x.ai/legal/terms-of-service",
             refusal=(
                 "Grokipedia's terms have not been shown to allow local copying, so vibey has "
-                "no downloader or importer for it (ADR-0139); the operator decides"
+                "no downloader or importer for it (ADR-0141); the operator decides"
             ),
         ),
     }

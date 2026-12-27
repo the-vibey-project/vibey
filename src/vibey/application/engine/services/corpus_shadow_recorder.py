@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""DESIGN research's shadow read of the local corpus (ADR-0139).
+"""DESIGN research's shadow read of the local corpus (ADR-0141).
 
 The packet is recorded on the ledger as evidence and given to nothing. A corpus that cannot
 be read is recorded as `error` and never fails the research it shadows.

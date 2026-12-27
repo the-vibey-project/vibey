@@ -2000,7 +2000,7 @@ on_unavailable = "record_gap"
 ## `[design.corpus]` { #designcorpus }
 
 A local, offline copy of Wikipedia that a DESIGN research job reads
-([ADR-0139](../architecture/decisions/0139-design-reads-a-local-encyclopaedia-in-shadow.md)).
+([ADR-0141](../architecture/decisions/0141-design-reads-a-local-encyclopaedia-in-shadow.md)).
 In `shadow` mode the job records a cited packet on the ledger and changes nothing else: no
 prompt is built from it, and the research outcome is what it would have been. There is no mode
 that feeds the packet to a model yet. Read like [`[design.research]`](#designresearch), from

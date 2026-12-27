@@ -73,7 +73,7 @@
   {
    "anchor": "10 — No guarantees",
    "document": "doctrines.md",
-   "sha256": "46fa901a9d6a8cd2e1fe95a52165cc9f53d2fc8db60bcd15ab9cc90e30debcf5",
+   "sha256": "fa4613ca7316703d1e7cbb340c9c4f3955de38a04d8368b1dfd5cdb05ad3f63e",
    "start_line": 573,
    "text_lines": 85
   },
@@ -232,7 +232,7 @@
    "text_lines": 4
   }
  ],
- "corpus_sha256": "c9c96f8335b511578536ccdffd339d70c0caee52b6e4872ff97824370a1ef1f0",
+ "corpus_sha256": "540a7a8c37bd825b74a694796fd37d02c76043b65f7c38ae40c9872557ca8c58",
  "documents": [
   "doctrines.md",
   "constitution.md",

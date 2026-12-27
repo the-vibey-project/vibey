@@ -273,7 +273,7 @@ class AppResources:
     # its provider can obtain no evidence -- park for a person (the default) or record the
     # topic as not researched.
     design_research: DesignResearchConfig = field(default_factory=DesignResearchConfig)
-    # `[design.corpus]` (ADR-0139): whether DESIGN research records a shadow packet from the
+    # `[design.corpus]` (ADR-0141): whether DESIGN research records a shadow packet from the
     # local corpus. Off unless declared.
     design_corpus: CorpusConfig = field(default_factory=CorpusConfig)
     # What routes every engine's pytest to the test harness (ADR-0045 section 10), read once

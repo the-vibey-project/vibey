@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""`vibey corpus build` and `vibey corpus query` (ADR-0139)."""
+"""`vibey corpus build` and `vibey corpus query` (ADR-0141)."""
 
 import json
 from pathlib import Path
