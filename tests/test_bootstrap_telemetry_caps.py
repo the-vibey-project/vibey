@@ -14,6 +14,7 @@ from vibey.application.engine.services.evidence_weights_deriver import EvidenceW
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.telemetry_config import TelemetryConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 
@@ -28,6 +29,7 @@ class _NothingResolves:
 @pytest.mark.asyncio
 async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> None:
     cfg = VibeyConfig(
+        surfaces=SurfacesConfig(transport="direct"),
         project=ProjectConfig(name="demo"),
         telemetry=TelemetryConfig(max_spans=2, max_samples=3),
     )
@@ -51,7 +53,9 @@ async def test_build_app_gives_the_tracer_and_metrics_the_declared_caps() -> Non
 
 @pytest.mark.asyncio
 async def test_build_app_uses_the_default_caps_when_config_omits_them() -> None:
-    cfg = VibeyConfig(project=ProjectConfig(name="demo"))
+    cfg = VibeyConfig(
+        surfaces=SurfacesConfig(transport="direct"), project=ProjectConfig(name="demo")
+    )
     async with BootstrapSupport.build_app(
         config=cfg, resources_factory=InMemoryResourcesFactory()
     ) as resources:
@@ -86,7 +90,9 @@ async def test_build_app_uses_the_default_caps_when_no_configuration_resolves() 
 
 @pytest.mark.asyncio
 async def test_build_app_gives_selection_the_evidence_deriver() -> None:
-    cfg = VibeyConfig(project=ProjectConfig(name="demo"))
+    cfg = VibeyConfig(
+        surfaces=SurfacesConfig(transport="direct"), project=ProjectConfig(name="demo")
+    )
     async with BootstrapSupport.build_app(
         config=cfg, resources_factory=InMemoryResourcesFactory()
     ) as resources:
