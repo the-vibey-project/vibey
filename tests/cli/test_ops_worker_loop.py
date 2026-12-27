@@ -573,6 +573,8 @@ def test_worker_refuses_an_allow_list_that_matches_no_engine(
     assert "matches none of this worker's engines" in res.output
     assert "claudeloop" in res.output
     assert "VIBEY_FEATURE_QWENLOOP=1" in res.output
+    assert "declares it in [engines].enabled" in res.output
+    assert "VIBEY_FEATURE_CLAUDELOOP_LOCAL" not in res.output
     assert "worker started" not in res.output
 
 
@@ -610,18 +612,22 @@ def test_worker_sweeps_qwenloop_when_the_feature_is_on(
     assert asyncio.run(check()) == ("qwenloop",)
 
 
-def test_worker_sweeps_claudeloop_local_when_its_feature_is_on(
+def test_worker_sweeps_claudeloop_local_when_the_project_declares_it(
     app: InMemoryApp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same resolver adds the second local engine to the pool the startup sweep
-    preflights -- and, with no --provider, runs DESIGN/DECOMPOSE on the sovereign
-    providers (8.a, #115 B5)."""
+    """The same resolver adds a declared claudeloop-local to the pool the startup sweep
+    preflights (ADR-0137) -- and, with no --provider, DESIGN/DECOMPOSE stay on claudeloop."""
     monkeypatch.delenv("VIBEY_FEATURE_QWENLOOP", raising=False)
-    monkeypatch.setenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", "1")
+    monkeypatch.delenv("VIBEY_FEATURE_CLAUDELOOP_LOCAL", raising=False)
 
     async def seed() -> None:
         async with app.open_app() as resources:
-            await resources.projects.create("local-proj", tmp_path, max_cycles=1, config={})
+            await resources.projects.create(
+                "local-proj",
+                tmp_path,
+                max_cycles=1,
+                config={"engines": {"enabled": ["claudeloop-local"]}},
+            )
 
     asyncio.run(seed())
 

@@ -241,6 +241,7 @@ from vibey.domain.engine.models.design_research_config import (
     DesignResearchConfig,
 )
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.engine_tier import EngineTier
 from vibey.domain.engine.models.evidence_config import EvidenceConfig
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
@@ -726,7 +727,8 @@ limit, not a policy limit -- about 1.4 million years."""
         None when the resources carry no dispatch store -- a resources object the faked harness
         built without a database. The local engines are the ones this worker can dispatch to:
         switched on, configured, and inside the `--engines` allow-list, exactly the pool the
-        provider computes. Module-level, as `_engine_run_deadline` is, for the reason given
+        provider computes. claudeloop-local is paid-side (ADR-0137), so it holds no local slot
+        and is not measured as one. Module-level, as `_engine_run_deadline` is, for the reason given
         there (ADR-0016's last resort, stated).
         """
         store = getattr(resources, "engine_dispatch_store", None)
@@ -736,7 +738,12 @@ limit, not a policy limit -- about 1.4 million years."""
         return EngineDispatchService(
             store=store,
             config=ConfigLoader.engine_dispatch_config().load(project.config, environ),
-            local_engines=tuple(engine for engine in local_engines if engine in pool),
+            local_engines=tuple(
+                engine
+                for engine in local_engines
+                if engine in pool
+                and ClaudeloopLocalDescriptors.by_engine_id()[engine].tier is EngineTier.LOCAL
+            ),
             clock=resources.clock,
             implementation=f"vibey-engine {VibeyVersion.CURRENT}",
             logger=StructlogAppLogger(owner="engine-dispatch"),

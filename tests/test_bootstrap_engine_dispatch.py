@@ -72,3 +72,13 @@ def test_with_no_allow_list_every_configured_local_engine_is_in_the_pool() -> No
         environ={},
     )
     assert service is not None and service._local_engines == (EngineId.GPTOSSLOOP,)
+
+
+def test_a_declared_claudeloop_local_is_not_measured_as_a_local_slot() -> None:
+    """It is paid-side (ADR-0137): in the worker's preflight list, never in dispatch's."""
+    resources: Any = SimpleNamespace(clock=object(), engine_dispatch_store=object())
+    engines = (EngineId.GPTOSSLOOP, EngineId.CLAUDELOOP_LOCAL)
+    service = BootstrapSupport._engine_dispatch(
+        resources, _project({}), engines, _adapters(*engines), None, environ={}
+    )
+    assert service is not None and service._local_engines == (EngineId.GPTOSSLOOP,)

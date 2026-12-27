@@ -28,11 +28,11 @@ description: "How vibey chooses the engine for each job: five engines in two tie
 > plan:
 >
 > - There are **five** engine ids over three runner packages (`src/vibey/domain/claudeloop`,
->   `codex`, `qwen`, plus the shared `common`). Two are paid: `claudeloop` and `codexloop`.
->   Three are local, **preferred first** (ADR-0015, ADR-0038, ADR-0064): `gptossloop` (the
+>   `codex`, `qwen`, plus the shared `common`). Three are paid-side: `claudeloop`, `codexloop` and
+>   the declared-only `claudeloop-local` (the claudeloop binary on a local backend profile, ADR-0137).
+>   Two are local, **preferred first** (ADR-0015, ADR-0038, ADR-0064): `gptossloop` (the
 >   local runner on GPT-OSS 20B, the sovereign failover, opt-in behind its switch),
->   `qwenloop` (the same runner on a Qwen model, opt-in) and `claudeloop-local` (the
->   claudeloop binary on a local backend profile, opt-in). gptossloop's model is also the
+>   `qwenloop` (the same runner on a Qwen model, opt-in). gptossloop's model is also the
 >   sovereign DESIGN/DECOMPOSE provider (ADR-0027). `cursorloop` and `agyloop` were retired
 >   and deleted by [ADR-0078](../architecture/decisions/0078-retire-cursorloop-and-agyloop.md),
 >   and `opencode` with its runner after canon 8.b repealed it. Where this page still
@@ -90,8 +90,8 @@ description: "How vibey chooses the engine for each job: five engines in two tie
    vibey loops
    ```
 
-   You should see `sovereignloop (tier local)` listing `gptossloop`, `qwenloop` and
-   `claudeloop-local`, then `paidloop (tier paid)` listing `claudeloop` and `codexloop`.
+   You should see `sovereignloop (tier local)` listing `gptossloop` and `qwenloop`,
+   then `paidloop (tier paid)` listing `claudeloop`, `codexloop` and `claudeloop-local`.
    On a default install the `switched on` row reads `yes` for `gptossloop`, `claudeloop`
    and `codexloop`, and `no` for the other two. The rows `TRIVIAL` to `ULTRA` show the flags
    each level becomes, for example `max-turns 96` for `gptossloop` at `MAX` and
@@ -252,7 +252,7 @@ live in `domain/engine.py`.
 
 All descriptors live in one module, `infrastructure/engines/descriptors.py`.
 `DEFAULT_DESCRIPTORS = (CLAUDELOOP, CODEXLOOP)` holds the two paid engines,
-`LOCAL_DESCRIPTORS = (GPTOSSLOOP, QWENLOOP, CLAUDELOOP_LOCAL)` the three local ones,
+`LOCAL_DESCRIPTORS = (GPTOSSLOOP, QWENLOOP)` the two local ones (`claudeloop_local()` is paid-side),
 `ALL_DESCRIPTORS` all five, and `BY_ENGINE_ID` indexes them. Descriptors are **data, not
 code paths**. A new engine needs a new `EngineId`, a descriptor, a capacity
 classifier, an event-type map entry (§8.3), and an adapter configuration.
@@ -564,20 +564,20 @@ circuit half-opens; half-open is evaluated lazily at the next selection.
 *Was "the qwenloop standby tier"; amended 2026-09-18 by ADR-0038.*
 
 The local engines each sit behind their own switch: `gptossloop`
-(`[features] gptossloop` / `VIBEY_FEATURE_GPTOSSLOOP`, ADR-0064), `qwenloop` (`[features] qwenloop` / `VIBEY_FEATURE_QWENLOOP`,
-ADR-0015, ADR-0064) and `claudeloop-local` (`[features] claudeloop_local` /
-`VIBEY_FEATURE_CLAUDELOOP_LOCAL`, ADR-0038), all off when nothing sets them
+(`[features] gptossloop` / `VIBEY_FEATURE_GPTOSSLOOP`, ADR-0064), and `qwenloop` (`[features] qwenloop` / `VIBEY_FEATURE_QWENLOOP`,
+ADR-0015, ADR-0064), both off when nothing sets them
 (`LOCAL_ENGINES_ON_BY_DEFAULT` is empty, ADR-0107). The
 environment variable, when set, overrides the flag. One resolver,
 `infrastructure/engines/local_engines.py::LocalEngineSettings`, answers for
 bootstrap, `vibey worker`, `vibey work` and `vibey doctor`. Configuration
 parsing rejects a local engine in `[engines] enabled` or a per-phase engine list
-while its feature is off.
+while its feature is off. `claudeloop-local` has no switch: it is paid-side and joins when
+`[engines].enabled` names it (ADR-0137).
 
 When a switch is on, `bootstrap.py` adds that engine's `LoopProcessAdapter`
 (gptossloop with the `VIBEY_OLLAMA_URL` overlay of `GPTOSSLOOP_BASE_URL` and
-`GPTOSSLOOP_MODEL`, qwenloop with `QWENLOOP_BASE_URL` only, claudeloop-local built from
-`[engines.claudeloop_local]`) and passes the enabled ids as `local_engines` to
+`GPTOSSLOOP_MODEL`, qwenloop with `QWENLOOP_BASE_URL` only, a declared claudeloop-local built from
+`[engines.claudeloop_local]`) and passes the enabled LOCAL-tier ids as `local_engines` to
 `SelectingEngineProvider`. Before each selection the provider preflights every
 enabled local engine in its pool and refreshes its health row with
 `conformance_ok = installed and auth_ok`, so a local engine needs no recorded

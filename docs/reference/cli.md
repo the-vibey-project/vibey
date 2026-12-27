@@ -2117,7 +2117,7 @@ Each engine object has these keys:
 |---|---|
 | `engine_id`, `binary`, `state_dir`, `done_marker`, `plan_flag`, `supports_cwd_flag`, `base_weight`, `cost_per_mtok_in`, `cost_per_mtok_out` | The engine's descriptor, as declared. |
 | `enabled` | Whether the engine would run right now. A local engine follows its switch. An engine with no switch is `true`: the selector may pick it whenever it is eligible. Being listed is not being selected. |
-| `switch` | The variable that switches a local engine (`VIBEY_FEATURE_GPTOSSLOOP`, `VIBEY_FEATURE_QWENLOOP`, `VIBEY_FEATURE_CLAUDELOOP_LOCAL`), or `null`. |
+| `switch` | The variable that switches a local engine (`VIBEY_FEATURE_GPTOSSLOOP`, `VIBEY_FEATURE_QWENLOOP`), or `null`; `claudeloop-local` has none, being declared in `[engines].enabled`. |
 | `on_by_default` | `true` for a local engine that is on when neither its variable nor `[features]` sets its switch: none is today (`LOCAL_ENGINES_ON_BY_DEFAULT` is empty, ADR-0107), so every engine reports `false`, `gptossloop` included. |
 | `repealed` | `true` for an engine canon 8.b repeals from both loops while vibey still carries its code; none today, since OpenCode's engine was deleted. Such an engine stays listed, and is left out of `by_effort`, so nothing that selects from `by_effort` picks it. `false` for every other engine. |
 | `default_model` | The model vibey hands the engine, or `null`. For gptossloop this follows how the model actually reaches it. It is `GPTOSSLOOP_MODEL` when set. Otherwise it is vibey's model (`VIBEY_OLLAMA_MODEL`, else `VIBEY_SOVEREIGN_MODEL`, else the heretic tag `hf.co/mradermacher/gpt-oss-20b-heretic-v2-GGUF:MXFP4_MOE`, as the committed golden file shows), but only while `VIBEY_OLLAMA_URL` is set, because that is the only path by which vibey's model reaches the session. A worker started with `--ollama-model` hands that model instead, which this command cannot see. Otherwise it is `null`, and gptossloop's own configuration chooses the model. For qwenloop it is `QWENLOOP_MODEL` when set, else `null`: vibey hands qwenloop only its endpoint, and qwenloop runs the Qwen model it names itself (`qwen3:14b` unless its configuration names another). |
@@ -2891,9 +2891,9 @@ vibey doctor --conformance --record
 With `--engine` unset, doctor checks the two paid engines (`claudeloop`,
 `codexloop`) whether or not they are installed —
 missing ones print `NOT INSTALLED` — and adds each local engine that is switched
-on: `gptossloop`, `qwenloop` and `claudeloop-local` when their
+on: `gptossloop` and `qwenloop` when their
 variable is truthy or, if it is unset, `./vibey.toml` sets `[features] gptossloop`
-/ `qwenloop` / `claudeloop_local = true` (none is on by default, ADR-0107). `--engine gptossloop` and `--engine qwenloop` work
+/ `qwenloop = true` (none is on by default, ADR-0107); it adds `claudeloop-local` when `./vibey.toml` declares it in `[engines].enabled` (ADR-0137). `--engine gptossloop` and `--engine qwenloop` work
 regardless of the switch. When qwenloop is switched on, doctor first prints
 `note: qwenloop is switched on, and since ADR-0064 it runs a Qwen model ...`.
 
@@ -3170,7 +3170,7 @@ vibey worker --provider claudeloop --engines claudeloop,codexloop -j 2
 
 | Option | Default | What it does |
 |---|---|---|
-| `--engines LIST` | the two paid engines plus every local engine switched on (none by default, ADR-0107) | Comma-separated allowlist of engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`, `claudeloop-local`) for engine-driven jobs. An unknown id prints `Invalid engine: ...` and exits 2; a retired one (cursorloop, agyloop) is refused the same way, the message naming ADR-0078. A local engine joins the pool only while its switch is on (see below): `gptossloop`, `qwenloop` and `claudeloop-local` only when switched on. A list that matches none of the worker's engines — `--engines qwenloop` with its switch off, say — is refused at startup with `--engines <list> matches none of this worker's engines (...)` and exits 2, rather than starting a worker with no engine that would defer every engine-driven job forever. |
+| `--engines LIST` | the two paid engines plus every local engine switched on (none by default, ADR-0107) and a declared `claudeloop-local` | Comma-separated allowlist of engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`, `claudeloop-local`) for engine-driven jobs. An unknown id prints `Invalid engine: ...` and exits 2; a retired one (cursorloop, agyloop) is refused the same way, the message naming ADR-0078. A local engine joins the pool only while its switch is on (see below): `gptossloop` and `qwenloop` only when switched on; `claudeloop-local` only when the project declares it. A list that matches none of the worker's engines — `--engines qwenloop` with its switch off, say — is refused at startup with `--engines <list> matches none of this worker's engines (...)` and exits 2, rather than starting a worker with no engine that would defer every engine-driven job forever. |
 | `--parallelism N` / `-j N` | `1` | Concurrent job loops, 1–16. The effective count is clamped to twice the number of allowed engines and to the CPU count, and is never below 1. |
 | `--once` | off | Process one job and exit (`processed one job` or `no ready job`), instead of running forever. |
 | `--provider {scripted,claudeloop,gptossloop}` | `claudeloop` | DESIGN and decomposition providers. `claudeloop` is the default (ADR-0107). `gptossloop` uses the sovereign local DESIGN and decomposition providers on Ollama (`GptossloopDesignProvider`, `GptossloopWorkPlanProducer`; reads `$VIBEY_EVIDENCE_DIR`), recorded in the ledger as `gptossloop`. `claudeloop` uses a live session for both DESIGN and decomposition, capped by `--max-turns` / `--max-dollars`. `scripted` is fully offline. `qwenloop` is still accepted and read as `gptossloop`, with a notice on stderr (ADR-0064). Any other value exits 2. |
@@ -3223,8 +3223,9 @@ you run by hand with a shorter age can still remove a running session's snapshot
 project when it is first served and prints `serving project=<name> (<id>)` then).
 
 Local engines (ADR-0015, ADR-0038, ADR-0064, ADR-0107): the worker runs
-`gptossloop`, `qwenloop` or `claudeloop-local` only when `VIBEY_FEATURE_GPTOSSLOOP`,
-`VIBEY_FEATURE_QWENLOOP` or `VIBEY_FEATURE_CLAUDELOOP_LOCAL` is truthy. Unlike `doctor`, the worker does not
+`gptossloop` or `qwenloop` only when `VIBEY_FEATURE_GPTOSSLOOP`
+or `VIBEY_FEATURE_QWENLOOP` is truthy, and `claudeloop-local` only when the project declares it in
+`[engines].enabled` or its VibeyProject engines list (ADR-0137). Unlike `doctor`, the worker does not
 read `[features]` from `vibey.toml`; it falls back to a `features` table in the
 project's stored config, which no creation path writes today, and then to each
 engine's default. In practice the environment variables are the only switches
@@ -3375,7 +3376,7 @@ Read by [`vibey -w`](#running-a-command-on-the-workflows) and by the hub's
 |---|---|---|
 | `VIBEY_FEATURE_GPTOSSLOOP` | `doctor`, `worker`, `loops`, and every command that loads `./vibey.toml` whole | Off when unset (ADR-0107). `1`, `true`, `yes`, or `on` (case-insensitive) enables gptossloop; any other set value, `0` included, disables it for `doctor`, `worker` and `loops`. When set it overrides config. When unset, `doctor` and `loops` fall back to `[features] gptossloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, gptossloop is off (ADR-0107). Where `./vibey.toml` is loaded whole (the start of every command that opens the queue), a value other than `1`, `0`, `true`, `false`, `yes`, `no`, `on` or `off` is refused: the file and the environment's surface settings are then skipped, each with a warning, so the operational surfaces stay in memory (the bus and the queue reaper still read their own settings, `bootstrap.build_app`). |
 | `VIBEY_FEATURE_QWENLOOP` | as `VIBEY_FEATURE_GPTOSSLOOP` | Off when unset. The same values switch on qwenloop, the runner on a Qwen model. When unset, `doctor` and `loops` fall back to `[features] qwenloop` in `./vibey.toml` and `worker` to the project's stored config; with neither, qwenloop is off. When on, `doctor` and `worker` print `note: qwenloop is switched on, and since ADR-0064 it runs a Qwen model ...`. |
-| `VIBEY_FEATURE_CLAUDELOOP_LOCAL` | as `VIBEY_FEATURE_GPTOSSLOOP` | Off when unset. The same values switch on `claudeloop-local`, the claudeloop binary on a local backend profile; the fallback is `[features] claudeloop_local`. |
+| `VIBEY_FEATURE_CLAUDELOOP_LOCAL` | ignored | Repealed by ADR-0137: switches nothing on and logs a warning once. Declare `claudeloop-local` in `[engines].enabled`. |
 | `VIBEY_CLAUDELOOP_LOCAL_PROFILE` | `worker`, `doctor`, `loops` (`LocalEngineSettings`) | Unset: `[engines.claudeloop_local] profile`, whose default is `local`. The backend profile claudeloop-local runs with ([`[engines.claudeloop_local]`](configuration.md#enginesclaudeloop_local)). |
 | `VIBEY_LOCAL_MAX_TURNS` | `worker` (`LocalEngineSettings`); `worker --local-max-turns` sets it for that worker | Unset: each local runner keeps its per-effort turn limit (8, 16, 40, 64 or 96). A whole number of at least 1, or `unlimited` (handed over as 100000), replaces the `--max-turns` every gptossloop and qwenloop session is started with, at every effort but ULTRA. Anything else is refused. |
 | `VIBEY_OLLAMA_URL` | `work` and `worker` with `--provider gptossloop`; `doctor` (`--sovereign-fit` and the `ollama` line); `loops`; `models`; the worker's local engines | `http://127.0.0.1:11434`. The Ollama server. Only an `http(s)` URL with a host is accepted. Set, the worker hands it to gptossloop and qwenloop ([`vibey worker`](#vibey-worker)); unset, it hands them nothing. |
