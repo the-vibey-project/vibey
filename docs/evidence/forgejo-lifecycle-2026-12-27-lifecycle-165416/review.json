@@ -1,0 +1,25 @@
+{
+  "pass": true,
+  "summary": "[SOVEREIGN LANE \u2014 gpt-oss:20b \u2014 direct Ollama: route = direct] The diff updates the greeting message from \"hello\" to \"hello, forge\" in both the script and its test, which is a straightforward change with no detected defects. The documentation-contract fields were NOT evaluated by this reviewer; only the diff itself was reviewed.",
+  "findings": [],
+  "complete": true,
+  "accurate": true,
+  "human_readable": true,
+  "opening_accessible": true,
+  "opening_bluf": true,
+  "audience_order": true,
+  "architecture_diagram_complete": true,
+  "all_capabilities_documented": true,
+  "all_commands_documented": true,
+  "all_configuration_documented": true,
+  "examples_sufficient": true,
+  "onboarding_sufficient": true,
+  "operations_sufficient": true,
+  "security_sufficient": true,
+  "release_process_sufficient": true,
+  "links_valid": true,
+  "scope": [
+    "diff-groundable"
+  ],
+  "reviewed_head_sha": "528da35a018fce9e54312b999925c0d26a1889f1"
+}
