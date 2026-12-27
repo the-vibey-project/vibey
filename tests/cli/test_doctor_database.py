@@ -10,19 +10,20 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
 
 import pytest
 from typer.testing import CliRunner
 
 from tests.db_roles import ClusterParameterAclLock, TestDatabaseRoles
-from vibey.application.engine.contracts.preflight_result import PreflightResult
+from tests.fakes.cli import ScriptedPreflights
+from tests.fakes.process import FakeExecutableLocator
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
+from vibey.cli.engine.services.local_database_doctor import LocalDatabaseDoctor
 from vibey.infrastructure.engine.models.auth_verdict import AuthVerdict
 from vibey.infrastructure.engine.models.cluster_check import ClusterCheck
 from vibey.infrastructure.engine.models.local_auth_finding import LocalAuthFinding
-from vibey.infrastructure.engine.repositories.local_auth_probe import LocalAuthProbe
 from vibey.infrastructure.engine.services.database_security_checks import DatabaseSecurityChecks
 
 pytestmark = pytest.mark.integration
@@ -43,10 +44,32 @@ async def _migrated() -> AsyncIterator[None]:
         yield
 
 
-def _probe_says(verdict: AuthVerdict, detail: str = "stub") -> object:
-    return patch.object(
-        LocalAuthProbe, "probe", new=AsyncMock(return_value=LocalAuthFinding(verdict, detail))
-    )
+class _ProbeSays:
+    """A local-auth probe that answers `verdict` and tries no connection."""
+
+    def __init__(self, verdict: AuthVerdict, detail: str = "stub") -> None:
+        self._finding = LocalAuthFinding(verdict, detail)
+
+    def endpoints(self, app_url: str) -> tuple[tuple[str, int], ...]:
+        return ()
+
+    async def probe(self, app: object, app_url: str) -> LocalAuthFinding:
+        return self._finding
+
+
+def _checks_saying(verdict: AuthVerdict, detail: str = "stub") -> DatabaseSecurityChecks:
+    """The real ledger-guard check, with a scripted local-auth probe."""
+    return DatabaseSecurityChecks(probe=_ProbeSays(verdict, detail))
+
+
+def _section(verdict: AuthVerdict, detail: str = "stub") -> bool:
+    doctor = LocalDatabaseDoctor(checks=lambda: _checks_saying(verdict, detail))
+    return asyncio.run(doctor.security())
+
+
+class _FailingSecuritySection(LocalDatabaseDoctor):
+    async def security(self) -> bool:
+        return False
 
 
 # ── vibey migrate ───────────────────────────────────────────────────────────────
@@ -105,8 +128,7 @@ def test_migrate_fails_while_the_application_still_connects_as_the_owner(
 
 @split_only
 def test_the_section_passes_for_the_application_role(capsys: pytest.CaptureFixture[str]) -> None:
-    with _probe_says(AuthVerdict.PASS, "refused"):
-        assert asyncio.run(Main._database_security_section()) is True
+    assert _section(AuthVerdict.PASS, "refused") is True
 
     out = capsys.readouterr().out
     assert "PASS ledger-guard" in out
@@ -117,24 +139,21 @@ def test_the_section_fails_for_the_owner(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("VIBEY_PG_URL", os.environ["VIBEY_TEST_DATABASE_URL"])
-    with _probe_says(AuthVerdict.PASS):
-        assert asyncio.run(Main._database_security_section()) is False
+    assert _section(AuthVerdict.PASS) is False
 
     assert "FAIL ledger-guard" in capsys.readouterr().out
 
 
 @split_only
 def test_a_password_less_owner_fails_the_section(capsys: pytest.CaptureFixture[str]) -> None:
-    with _probe_says(AuthVerdict.FAIL, "accepted a password-less connection as postgres"):
-        assert asyncio.run(Main._database_security_section()) is False
+    assert _section(AuthVerdict.FAIL, "accepted a password-less connection as postgres") is False
 
     assert "FAIL local-auth" in capsys.readouterr().out
 
 
 @split_only
 def test_an_undeterminable_server_is_unknown_never_pass(capsys: pytest.CaptureFixture[str]) -> None:
-    with _probe_says(AuthVerdict.UNKNOWN, "could not confirm"):
-        assert asyncio.run(Main._database_security_section()) is True
+    assert _section(AuthVerdict.UNKNOWN, "could not confirm") is True
 
     out = capsys.readouterr().out
     assert "UNKNOWN local-auth" in out
@@ -160,18 +179,11 @@ def test_an_unreachable_database_fails(
 
 
 def test_doctor_exits_1_when_the_database_section_fails() -> None:
-    ok = PreflightResult(installed=True, auth_ok=True, version="1.0.0", detail="")
-    with (
-        patch(
-            "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight",
-            new=AsyncMock(return_value=ok),
-        ),
-        patch(
-            "vibey.cli.engine.controllers.main.Main._database_security_section",
-            new=AsyncMock(return_value=False),
-        ),
-    ):
-        res = runner.invoke(Main.app, ["doctor", "--engine", "claudeloop"])
+    composed = CliComposition(
+        database_doctor=_FailingSecuritySection(), engine_adapter=ScriptedPreflights().wrap
+    )
+
+    res = runner.invoke(Main.app, ["doctor", "--engine", "claudeloop"], obj=composed)
 
     assert res.exit_code == 1, res.output
 
@@ -180,11 +192,14 @@ def test_the_cluster_sweep_carries_both_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    with (
-        _probe_says(AuthVerdict.UNKNOWN, "could not confirm"),
-        patch("shutil.which", side_effect=lambda binary: f"/app/.venv/bin/{binary}"),
-    ):
-        res = runner.invoke(Main.app, ["doctor", "--cluster"])
+    composed = CliComposition(
+        locator=FakeExecutableLocator(
+            {name: f"/app/.venv/bin/{name}" for name in ("claudeloop", "codexloop", "claude")}
+        ),
+        database_security=_checks_saying(AuthVerdict.UNKNOWN, "could not confirm"),
+    )
+
+    res = runner.invoke(Main.app, ["doctor", "--cluster"], obj=composed)
 
     assert "ledger-guard" in res.output
     assert "UNKNOWN local-auth" in res.output

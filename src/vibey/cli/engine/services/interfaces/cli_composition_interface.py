@@ -28,6 +28,9 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.host_health_doctor_interface import (
         HostHealthDoctorInterface,
     )
+    from vibey.cli.engine.services.interfaces.llm_tooling_section_interface import (
+        LlmToolingSectionInterface,
+    )
     from vibey.cli.engine.services.interfaces.local_database_doctor_interface import (
         LocalDatabaseDoctorInterface,
     )
@@ -41,12 +44,18 @@ if TYPE_CHECKING:
     from vibey.cli.engine.services.interfaces.supervisor_command_interface import (
         SupervisorCommandInterface,
     )
+    from vibey.cli.engine.services.interfaces.web_search_doctor_interface import (
+        WebSearchDoctorInterface,
+    )
     from vibey.domain.engine.models.log_plan import LogPlan
     from vibey.infrastructure.engine.services.interfaces.claude_loop_process_factory_interface import (
         ClaudeLoopProcessFactoryInterface,
     )
     from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_interface import (
         CloudClientSelectorInterface,
+    )
+    from vibey.infrastructure.engine.services.interfaces.cluster_preflight_interface import (
+        ClusterPreflightInterface,
     )
     from vibey.infrastructure.engine.services.interfaces.database_security_checks_interface import (
         DatabaseSecurityChecksInterface,
@@ -125,6 +134,26 @@ class CliCompositionInterface(Protocol):
     def on_a_terminal(self) -> Callable[[], bool] | None:
         """Whether a person is at the terminal, when the caller answers that; else `watch`
         asks the real streams."""
+        ...
+
+    @property
+    def llm_tooling(self) -> LlmToolingSectionInterface | None:
+        """Doctor's LLM-tooling section. `None` for the CLI's own."""
+        ...
+
+    @property
+    def web_search(self) -> WebSearchDoctorInterface | None:
+        """Doctor's web-search lines. `None` for the CLI's own."""
+        ...
+
+    @property
+    def cluster_preflight(self) -> Callable[..., ClusterPreflightInterface] | None:
+        """What builds `vibey doctor --cluster`'s sweep. `None` for the CLI's own."""
+        ...
+
+    @property
+    def cpu_count(self) -> Callable[[], int | None]:
+        """How many processors `vibey worker` sizes its drive loops by."""
         ...
 
     @property

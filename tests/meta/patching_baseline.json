@@ -46,13 +46,13 @@
   },
   "tests/cli/test_doctor_database.py": {
     "setattr": 3,
-    "patch": 4,
-    "mock": 3
+    "patch": 0,
+    "mock": 0
   },
   "tests/cli/test_doctor_json.py": {
     "setattr": 0,
-    "patch": 10,
-    "mock": 4
+    "patch": 1,
+    "mock": 0
   },
   "tests/cli/test_doctor_probes.py": {
     "setattr": 3,
@@ -98,11 +98,6 @@
     "setattr": 7,
     "patch": 0,
     "mock": 0
-  },
-  "tests/cli/test_llm_tooling_section.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 2
   },
   "tests/cli/test_local_install_cli.py": {
     "setattr": 1,
@@ -169,11 +164,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_web_search_doctor.py": {
-    "setattr": 0,
-    "patch": 2,
-    "mock": 2
-  },
   "tests/cli/test_web_session_client.py": {
     "setattr": 2,
     "patch": 0,
@@ -181,8 +171,8 @@
   },
   "tests/cli/test_worker_all_projects.py": {
     "setattr": 0,
-    "patch": 17,
-    "mock": 23
+    "patch": 2,
+    "mock": 0
   },
   "tests/cli/test_worker_session_sweep.py": {
     "setattr": 3,
@@ -572,7 +562,7 @@
   "tests/meta/test_db_reaper.py": {
     "setattr": 0,
     "patch": 1,
-    "mock": 1
+    "mock": 0
   },
   "tests/meta/test_session_environment.py": {
     "setattr": 9,

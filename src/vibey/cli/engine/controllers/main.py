@@ -2586,8 +2586,12 @@ kept under this name for the same reason as `_database_security_section`."""
                     ).doctor_lines,
                     ollama_residency=composed.ollama_residency,
                     ollama_enabled=lambda: local.any_enabled,
-                    llm_tooling=LlmToolingSection.llm_tooling_section().doctor_lines,
-                    web_search=WebSearchDoctor.web_search_doctor().doctor_lines,
+                    llm_tooling=(
+                        composed.llm_tooling or LlmToolingSection.llm_tooling_section()
+                    ).doctor_lines,
+                    web_search=(
+                        composed.web_search or WebSearchDoctor.web_search_doctor()
+                    ).doctor_lines,
                     isolation=IsolationDoctor.isolation_doctor().doctor_lines,
                     run_inputs=RunInputsDoctor.run_inputs_doctor().doctor_lines,
                 )
@@ -2620,7 +2624,8 @@ kept under this name for the same reason as `_database_security_section`."""
             except ValueError as exc:
                 out.error(f"Invalid worker flag: {exc}")
                 raise typer.Exit(Errors.EXIT_USAGE) from exc
-            preflight: ClusterPreflightInterface = ClusterPreflight(
+            sweep = CliComposition.current().cluster_preflight or ClusterPreflight
+            preflight: ClusterPreflightInterface = sweep(
                 engine_auth=engine_auth,
                 database_security=CliComposition.current().database_security,
             )
@@ -3436,7 +3441,14 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                     count = (
                         slots
                         if slots is not None
-                        else max(1, min(parallelism, len(adapters) * 2, os.cpu_count() or 1))
+                        else max(
+                            1,
+                            min(
+                                parallelism,
+                                len(adapters) * 2,
+                                CliComposition.current().cpu_count() or 1,
+                            ),
+                        )
                     )
                     return [
                         BootstrapSupport.build_full_worker(
@@ -3468,7 +3480,7 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                 runs: list[Callable[[], Awaitable[bool]]]
                 wake: UUID | None
                 if all_projects:
-                    count = max(1, min(parallelism, os.cpu_count() or 1))
+                    count = max(1, min(parallelism, CliComposition.current().cpu_count() or 1))
 
                     async def serve(project_id: UUID) -> list[WorkerLoop] | None:
                         served = await resources.projects.get(project_id)
