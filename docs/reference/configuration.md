@@ -2207,9 +2207,10 @@ Settings every sovereign surface adapter shares.
 |---|---|---|---|
 | `adapter_timeout_seconds` | integer, 1 to 600 | `10` | The bound on each blocking network call a surface adapter makes, so a server that accepts the connection and never answers cannot hang its caller for ever (doctrine 10). `build_app` passes it to every surface adapter as its `timeout`, from `./vibey.toml` or `VIBEY_SURFACES_ADAPTER_TIMEOUT_SECONDS`, which overrides the file. A value outside 1 to 600, or one that is not an integer, is refused. | It also must not exceed `operation_timeout_seconds`.
 
-The keys below are validated and stored for the queued surface lanes. Nothing reads them
-yet, so changing one has no effect today. The number of lanes per surface and the write
-prefetch are deliberately not keys: both are 1.
+The keys below configure the queued surface lanes (`vibey surface serve`) and their
+callers. With `transport = "direct"`, the default, surfaces are reached directly and the
+lane keys have nothing to act on. The number of lanes per surface and the write prefetch are
+deliberately not keys: both are 1.
 
 | Field | Type | Default | Allowed |
 |---|---|---|---|
