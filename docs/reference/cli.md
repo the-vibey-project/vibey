@@ -2381,7 +2381,7 @@ vibey ultra status --json
 |---|---|---|
 | `ultra start [PROJECT_ID]` | `--by NAME` | Starts the run: records a trusted `UltraStarted` event. |
 | `ultra stop [PROJECT_ID]` | `--by NAME` | Stops it: records `UltraStopped`. No further pass starts; a queued pass ends without running. |
-| `ultra status [PROJECT_ID]` | `--json` | Running or stopped, passes completed, the dollar cap, this cycle's spend and the measured cost per hour (`null`, shown as "unknown", when nothing has been measured). |
+| `ultra status [PROJECT_ID]` | `--json`, `--toml PATH` | Running or stopped, passes completed, the dollar cap, this cycle's spend and the measured cost per hour (`null`, shown as "unknown", when nothing has been measured). A `--toml` file (default `./vibey.toml`) that declares `ultra_no_cap = true` with no ledger event behind it is reported as ignored (`ignored_declaration` in JSON). |
 
 Each event records `by`, `account` and `device` (the host's name). These
 commands run only on the host. `start` after a `stop` does not resume a stopped
