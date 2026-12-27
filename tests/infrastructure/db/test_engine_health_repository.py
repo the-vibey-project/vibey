@@ -16,6 +16,9 @@ from vibey.domain.engine.models.deadline_probe import DeadlineProbe
 from vibey.domain.engine.models.engine_id import EngineId
 from vibey.domain.engine.models.window_exhausted import WindowExhausted
 from vibey.domain.engine.services.circuit import Circuit
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_engine_health_repository import (
     PostgresEngineHealthRepository,
 )
@@ -51,16 +54,16 @@ def _record(
     return EngineHealthRecord(**defaults)  # type: ignore[arg-type]
 
 
-async def test_upsert_then_get_round_trips(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    repo = PostgresEngineHealthRepository(migrated_pool)
+async def test_upsert_then_get_round_trips(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    repo = PostgresEngineHealthRepository(orm)
 
-    written = await repo.upsert(_record(project_id))
-    fetched = await repo.get(project_id, "claudeloop")
+    written = await repo.upsert(_record(orm_project_id))
+    fetched = await repo.get(orm_project_id, "claudeloop")
 
     assert fetched is not None
     assert fetched.engine_id == "claudeloop"
     assert fetched.circuit == "closed"
-    assert written.project_id == project_id
+    assert written.project_id == orm_project_id
 
 
 async def test_upsert_is_idempotent_on_project_and_engine(
@@ -84,33 +87,33 @@ async def test_upsert_is_idempotent_on_project_and_engine(
 
 
 async def test_list_for_project_returns_all_engines_ordered(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresEngineHealthRepository(migrated_pool)
-    await repo.upsert(_record(project_id, engine_id="codexloop"))
-    await repo.upsert(_record(project_id, engine_id="claudeloop"))
+    repo = PostgresEngineHealthRepository(orm)
+    await repo.upsert(_record(orm_project_id, engine_id="codexloop"))
+    await repo.upsert(_record(orm_project_id, engine_id="claudeloop"))
 
-    records = await repo.list_for_project(project_id)
+    records = await repo.list_for_project(orm_project_id)
 
     assert [r.engine_id for r in records] == ["claudeloop", "codexloop"]
 
 
 async def test_get_returns_none_for_unknown_engine(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresEngineHealthRepository(migrated_pool)
-    assert await repo.get(project_id, "nonexistent") is None
+    repo = PostgresEngineHealthRepository(orm)
+    assert await repo.get(orm_project_id, "nonexistent") is None
 
 
 async def test_window_exhausted_with_resets_at_is_allowed(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresEngineHealthRepository(migrated_pool)
+    repo = PostgresEngineHealthRepository(orm)
     resets_at = NOW + timedelta(minutes=5)
 
     written = await repo.upsert(
         _record(
-            project_id,
+            orm_project_id,
             circuit="open",
             capacity_state="WindowExhausted",
             resets_at=resets_at,
@@ -121,17 +124,17 @@ async def test_window_exhausted_with_resets_at_is_allowed(
 
 
 async def test_credits_exhausted_with_a_resets_at_violates_the_db_check_constraint(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """The schema-level expression of the *loop family's hardest-won rule
     (data-model.md §3.8): a credits balance has no clock, and the database
     itself refuses to represent one."""
-    repo = PostgresEngineHealthRepository(migrated_pool)
+    repo = PostgresEngineHealthRepository(orm)
 
     with pytest.raises(IntegrityError) as caught:
         await repo.upsert(
             _record(
-                project_id,
+                orm_project_id,
                 circuit="open",
                 capacity_state="CreditsExhausted",
                 resets_at=NOW + timedelta(minutes=5),
@@ -140,16 +143,16 @@ async def test_credits_exhausted_with_a_resets_at_violates_the_db_check_constrai
 
     assert getattr(caught.value.orig, "sqlstate", None) == "23514"
     assert "credits_never_have_a_deadline" in str(caught.value)
-    assert await repo.list_for_project(project_id) == ()
+    assert await repo.list_for_project(orm_project_id) == ()
 
 
 async def test_credits_exhausted_without_a_resets_at_is_allowed(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresEngineHealthRepository(migrated_pool)
+    repo = PostgresEngineHealthRepository(orm)
 
     written = await repo.upsert(
-        _record(project_id, circuit="open", capacity_state="CreditsExhausted", resets_at=None)
+        _record(orm_project_id, circuit="open", capacity_state="CreditsExhausted", resets_at=None)
     )
 
     assert written.capacity_state == "CreditsExhausted"
@@ -157,12 +160,12 @@ async def test_credits_exhausted_without_a_resets_at_is_allowed(
 
 
 async def test_probe_scheduling_round_trip_for_window_exhausted(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """Integration of domain/circuit.py::schedule_probe with real
     persistence: a WindowExhausted probe is a DeadlineProbe, and it
     persists with its resets_at intact."""
-    repo = PostgresEngineHealthRepository(migrated_pool)
+    repo = PostgresEngineHealthRepository(orm)
     resets_at = NOW + timedelta(minutes=10)
     capacity = WindowExhausted(resets_at=resets_at, rate_limit_type="rpm")
 
@@ -171,7 +174,7 @@ async def test_probe_scheduling_round_trip_for_window_exhausted(
 
     written = await repo.upsert(
         _record(
-            project_id,
+            orm_project_id,
             circuit="open",
             capacity_state="WindowExhausted",
             resets_at=resets_at,
@@ -192,12 +195,12 @@ async def test_upsert_raises_lookup_error_when_no_row_comes_back() -> None:
 
 
 async def test_probe_scheduling_round_trip_for_credits_exhausted_never_persists_a_deadline(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """The other half of the same property: a CreditsExhausted probe is a
     BackoffProbe with no deadline, and persisting it faithfully (resets_at
     left NULL) is exactly what the CHECK constraint requires."""
-    repo = PostgresEngineHealthRepository(migrated_pool)
+    repo = PostgresEngineHealthRepository(orm)
     capacity = CreditsExhausted(can_purchase=True)
 
     probe = Circuit.schedule_probe(capacity, now=NOW, attempt=2)
@@ -205,7 +208,7 @@ async def test_probe_scheduling_round_trip_for_credits_exhausted_never_persists_
 
     written = await repo.upsert(
         _record(
-            project_id,
+            orm_project_id,
             circuit="open",
             capacity_state="CreditsExhausted",
             resets_at=None,
@@ -220,38 +223,42 @@ async def test_probe_scheduling_round_trip_for_credits_exhausted_never_persists_
 
 
 async def test_row_engine_id_is_a_real_engine_id_enum(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """Regression: the engine_id column is text; leaving the raw str on the
     record propagated into RotationCursor and crashed update_many's `.value`
     access the first time EngineSelector ran against real Postgres."""
-    repo = PostgresEngineHealthRepository(migrated_pool)
-    await repo.upsert(_record(project_id))
+    repo = PostgresEngineHealthRepository(orm)
+    await repo.upsert(_record(orm_project_id))
 
-    fetched = await repo.get(project_id, "claudeloop")
+    fetched = await repo.get(orm_project_id, "claudeloop")
     assert fetched is not None
     assert isinstance(fetched.engine_id, EngineId)
-    listed = await repo.list_for_project(project_id)
+    listed = await repo.list_for_project(orm_project_id)
     assert all(isinstance(r.engine_id, EngineId) for r in listed)
 
 
 async def test_health_engine_id_survives_rotation_cursor_round_trip(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """The exact production crash path: EngineSelector builds RotationCursors
     from health-record engine ids and calls update_many, which needs
     `.value`. A raw str here raised AttributeError before the fix."""
-    health = PostgresEngineHealthRepository(migrated_pool)
-    await health.upsert(_record(project_id))
-    record = (await health.list_for_project(project_id))[0]
+    health = PostgresEngineHealthRepository(orm)
+    await health.upsert(_record(orm_project_id))
+    record = (await health.list_for_project(orm_project_id))[0]
 
-    cursors = PostgresRotationCursorRepository(migrated_pool)
+    cursors = PostgresRotationCursorRepository(orm)
     await cursors.update_many(
-        project_id,
-        (RotationCursor(project_id=project_id, engine_id=record.engine_id, current=7, order=0),),
+        orm_project_id,
+        (
+            RotationCursor(
+                project_id=orm_project_id, engine_id=record.engine_id, current=7, order=0
+            ),
+        ),
     )
 
-    fetched = await cursors.get(project_id, EngineId.CLAUDELOOP)
+    fetched = await cursors.get(orm_project_id, EngineId.CLAUDELOOP)
     assert fetched is not None
     assert fetched.current == 7
 
