@@ -7,9 +7,13 @@ import json
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from tests.application.test_deploy_execute_handler import _sample_spec
 from tests.cli import ops_support as ops
 from tests.fakes.app import InMemoryApp
 from tests.fakes.cli import RecordingTuiApp
+from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
+    FileDeploymentStateRepository,
+)
 
 memory_app = ops.memory_app
 
@@ -315,7 +319,8 @@ def test_deploy_inspect_unknown_project(memory_app: InMemoryApp) -> None:
 
 
 def test_deploy_plan_uses_latest_project(memory_app: InMemoryApp, tmp_path: Path) -> None:
-    asyncio.run(ops.seed_deploy_project(memory_app, tmp_path))
+    project_id = asyncio.run(ops.seed_deploy_project(memory_app, tmp_path))
+    asyncio.run(FileDeploymentStateRepository(tmp_path).save_spec(project_id, _sample_spec()))
     res = ops.invoke(memory_app, ["deploy", "plan"])
     assert res.exit_code == 0, res.output
     assert "Plan Evaluation" in res.output
@@ -337,7 +342,7 @@ def test_deploy_cancel_uses_latest_project(memory_app: InMemoryApp, tmp_path: Pa
     asyncio.run(ops.seed_deploy_project(memory_app, tmp_path))
     res = ops.invoke(memory_app, ["deploy", "cancel"])
     assert res.exit_code == 0, res.output
-    assert "cancelled" in res.output.lower()
+    assert "cancel requested" in res.output
 
 
 def test_deploy_cancel_no_projects_exits_with_error(memory_app: InMemoryApp) -> None:
@@ -355,8 +360,8 @@ def test_deploy_cancel_unknown_project(memory_app: InMemoryApp) -> None:
 def test_deploy_rollback_uses_latest_project(memory_app: InMemoryApp, tmp_path: Path) -> None:
     asyncio.run(ops.seed_deploy_project(memory_app, tmp_path))
     res = ops.invoke(memory_app, ["deploy", "rollback"])
-    assert res.exit_code == 0, res.output
-    assert "rollback" in res.output.lower()
+    assert res.exit_code == 3, res.output
+    assert "deploy_review" in res.output
 
 
 def test_deploy_rollback_no_projects_exits_with_error(memory_app: InMemoryApp) -> None:

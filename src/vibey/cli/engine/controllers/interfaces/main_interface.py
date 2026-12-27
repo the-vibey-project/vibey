@@ -227,17 +227,17 @@ class MainInterface(Protocol):
 
     @staticmethod
     def deploy_plan(project_id: UUID | None = ...) -> None:
-        """Print a placeholder plan evaluation (NOT YET IMPLEMENTED: does not call domain.deployment.evaluate_iac_plan or infrastructure.azure.iac.IacValidator against the real IaC changeset, budget, or destructive-operation checks)."""
+        """Queue a plan evaluation for the deployment spec, and show the newest one a worker has recorded."""
         ...
 
     @staticmethod
     def deploy_cancel(project_id: UUID | None = ...) -> None:
-        """Print a placeholder cancellation notice (NOT YET IMPLEMENTED: does not call AzureClientPort.delete_resource or otherwise touch any real cloud resource, ledger event, or job/phase state)."""
+        """Queue the cancellation of this project's deployment (ADR-0013: any deployment phase may be abandoned)."""
         ...
 
     @staticmethod
     def deploy_rollback(project_id: UUID | None = ...) -> None:
-        """Print a placeholder rollback notice (NOT YET IMPLEMENTED: does not call AzureClientPort.delete_resource or any other real rollback operation, and does not transition any job/phase state)."""
+        """Queue a rollback to the last earlier verified deployment state (DEPLOY_REVIEW only)."""
         ...
 
     @staticmethod

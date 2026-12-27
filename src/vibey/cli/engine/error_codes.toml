@@ -978,3 +978,10 @@ class = "vibey.infrastructure.engine.models.append_only_violation.AppendOnlyViol
 title = "Something tried to rewrite the ledger"
 cause = "A statement sent through the ORM seam would update or delete a row of an append-only table. Nothing was sent to the database."
 fix = "Record the correction as a new event. If vibey itself raised this, it is a defect: report it with the message."
+
+[[error]]
+code = "E0124"
+class = "vibey.application.engine.models.deployment_control_refused.DeploymentControlRefused"
+title = "A deploy request has nothing to act on"
+cause = "No deployment spec was synthesized, or no verified deployment with a recorded spec exists."
+fix = "Finish DEPLOY_DESIGN before `vibey deploy plan`; roll back only after a verified deployment."
