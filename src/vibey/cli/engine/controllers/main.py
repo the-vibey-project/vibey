@@ -21,6 +21,9 @@ from vibey.application.engine.contracts.doctor_result import DoctorResult
 from vibey.application.engine.contracts.gate_answer_outcome import GateAnswerOutcome
 from vibey.application.engine.contracts.project_record import ProjectRecord
 from vibey.application.engine.models.design_event import DesignEvent
+from vibey.application.engine.services.deployment_control_requests import (
+    DeploymentControlRequests,
+)
 from vibey.application.engine.services.design_acceptance_service import DesignAcceptanceService
 from vibey.application.engine.services.design_auto_accept import DesignAutoAccept
 from vibey.application.engine.services.doctor_checks import DoctorChecks
@@ -61,6 +64,7 @@ from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.command_examples import CommandExamples
 from vibey.cli.engine.services.connect_command import ConnectCommand
 from vibey.cli.engine.services.cost import Cost
+from vibey.cli.engine.services.deploy_plan_presenter import DeployPlanPresenter
 from vibey.cli.engine.services.design_auto_accept_support import DesignAutoAcceptSupport
 from vibey.cli.engine.services.doctor_format import DoctorFormat
 from vibey.cli.engine.services.doctor_probes import DoctorProbes
@@ -149,6 +153,9 @@ from vibey.infrastructure.engine.models.command_result import CommandResult
 from vibey.infrastructure.engine.models.ollama_pull import OllamaPull
 from vibey.infrastructure.engine.models.postgres_status import PostgresStatus
 from vibey.infrastructure.engine.models.web_search_settings import WebSearchSettings
+from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
+    FileDeploymentStateRepository,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
@@ -1968,9 +1975,7 @@ kept under this name for the same reason as `_database_security_section`."""
     def deploy_plan(
         project_id: Annotated[UUID | None, typer.Argument(help="Optional project ID")] = None,
     ) -> None:
-        """Print a placeholder plan evaluation (NOT YET IMPLEMENTED: does not call
-        domain.deployment.evaluate_iac_plan or infrastructure.azure.iac.IacValidator
-        against the real IaC changeset, budget, or destructive-operation checks)."""
+        """Queue a plan evaluation for the deployment spec, and show the newest one a worker has recorded."""
 
         async def run_plan() -> None:
             async with CliComposition.current().open_app() as resources:
@@ -1988,23 +1993,26 @@ kept under this name for the same reason as `_database_security_section`."""
                         raise typer.Exit(1)
                     project = proj
 
-                typer.echo(f"Plan Evaluation for {project.name}:")
-                typer.echo("  • Status: NOT EVALUATED — this command is a placeholder")
-                typer.echo("  • Destructive Deletions: not checked (no real IaC plan was read)")
-                typer.echo(
-                    "  • Budget Adherence: not checked (no real cost boundary was evaluated)"
+                requests = DeploymentControlRequests(
+                    projects=resources.projects,
+                    jobs=resources.jobs,
+                    ledger=resources.ledger,
+                    spec_provider=FileDeploymentStateRepository(Path(project.repo_path)).load_spec,
                 )
+                request = await requests.request_plan(project.project_id)
+                plan = await requests.latest_plan(project.project_id, request.job_id)
+                for line in DeployPlanPresenter().lines(project.name, request.job_id, plan):
+                    typer.echo(line)
 
-        asyncio.run(run_plan())
+        with Errors.guard():
+            asyncio.run(run_plan())
 
     @staticmethod
     @deploy_app.command("cancel")
     def deploy_cancel(
         project_id: Annotated[UUID | None, typer.Argument(help="Optional project ID")] = None,
     ) -> None:
-        """Print a placeholder cancellation notice (NOT YET IMPLEMENTED: does not
-        call AzureClientPort.delete_resource or otherwise touch any real cloud
-        resource, ledger event, or job/phase state)."""
+        """Queue the cancellation of this project's deployment (ADR-0013: any deployment phase may be abandoned)."""
 
         async def run_cancel() -> None:
             async with CliComposition.current().open_app() as resources:
@@ -2022,21 +2030,31 @@ kept under this name for the same reason as `_database_security_section`."""
                         raise typer.Exit(1)
                     project = proj
 
+                requests = DeploymentControlRequests(
+                    projects=resources.projects,
+                    jobs=resources.jobs,
+                    ledger=resources.ledger,
+                    spec_provider=FileDeploymentStateRepository(Path(project.repo_path)).load_spec,
+                )
+                request = await requests.request_cancel(project.project_id)
                 typer.echo(
-                    f"deploy cancel is not yet implemented — no cloud resources for "
-                    f"{project.name} were cancelled or cleaned up."
+                    f"cancel requested for {project.name}: job {request.job_id} "
+                    f"(deploy.cancel, phase {request.phase.value})"
+                )
+                typer.echo(
+                    "A worker abandons the deployment and releases its resources under the "
+                    "recorded consent; if it cannot, it parks a gate that 'vibey status' lists."
                 )
 
-        asyncio.run(run_cancel())
+        with Errors.guard():
+            asyncio.run(run_cancel())
 
     @staticmethod
     @deploy_app.command("rollback")
     def deploy_rollback(
         project_id: Annotated[UUID | None, typer.Argument(help="Optional project ID")] = None,
     ) -> None:
-        """Print a placeholder rollback notice (NOT YET IMPLEMENTED: does not call
-        AzureClientPort.delete_resource or any other real rollback operation, and
-        does not transition any job/phase state)."""
+        """Queue a rollback to the last earlier verified deployment state (DEPLOY_REVIEW only)."""
 
         async def run_rollback() -> None:
             async with CliComposition.current().open_app() as resources:
@@ -2054,12 +2072,26 @@ kept under this name for the same reason as `_database_security_section`."""
                         raise typer.Exit(1)
                     project = proj
 
+                requests = DeploymentControlRequests(
+                    projects=resources.projects,
+                    jobs=resources.jobs,
+                    ledger=resources.ledger,
+                    spec_provider=FileDeploymentStateRepository(Path(project.repo_path)).load_spec,
+                )
+                request = await requests.request_rollback(project.project_id)
+                digest = request.subject.removeprefix("rollback:")[:12]
                 typer.echo(
-                    f"deploy rollback is not yet implemented — no rollback was "
-                    f"performed for {project.name}."
+                    f"rollback requested for {project.name}: job {request.job_id} "
+                    f"(deploy.rollback, from spec digest {digest})"
+                )
+                typer.echo(
+                    "A worker re-applies the last earlier verified state; if there is none, or "
+                    "the recorded consent does not cover it, it parks a gate that 'vibey status' "
+                    "lists."
                 )
 
-        asyncio.run(run_rollback())
+        with Errors.guard():
+            asyncio.run(run_rollback())
 
     @staticmethod
     @app.command("install")
