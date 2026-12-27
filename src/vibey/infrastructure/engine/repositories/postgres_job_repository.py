@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Update
@@ -56,13 +56,9 @@ class PostgresJobRepository(PostgresJobRepositoryInterface):
         # Reports each committed transition (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
         # `reap` is the queue reaper's lease reap (ADR-0056): bounded by each job's
-        # attempts, and recorded on the ledger in the same transaction as each move. The
-        # reap store still takes a raw pool, so the composition root hands it in; the
-        # default is for the test harness, whose seam is also a pool.
+        # attempts, and recorded on the ledger in the same transaction as each move.
         self._reaper = (
-            PostgresQueueReapStore(cast(Any, orm), thresholds=reap_thresholds)
-            if reaper is None
-            else reaper
+            PostgresQueueReapStore(orm, thresholds=reap_thresholds) if reaper is None else reaper
         )
 
     def _transition(self, project_id: UUID, transition: str) -> None:

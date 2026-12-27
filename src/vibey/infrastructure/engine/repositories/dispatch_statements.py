@@ -4,7 +4,8 @@
 Nothing here executes anything, and every value is a bound parameter.
 """
 
-from datetime import timedelta
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Select,
     Update,
     and_,
+    case,
     exists,
     func,
     insert,
@@ -57,6 +59,47 @@ class DispatchStatements(DispatchStatementsInterface):
                 dependencies.c["depends_on_job_id"] == acked_job_id,
             )
         )
+
+    def nack_redispatch(
+        self, job_id: UUID, *, owner: str, error: Mapping[str, object]
+    ) -> ReturningUpdate[Any]:
+        """The queue's own nack, with a new generation only when the row goes back to
+        `ready`: the `CASE` reads the old attempts, the test the nack's state `CASE` makes."""
+        job = self._job
+        statement: ReturningUpdate[Any] = (
+            self._statements.nack(job_id, owner=owner, error=error)
+            .values(
+                dispatch_seq=case(
+                    (job.c["attempts"] >= job.c["max_attempts"], job.c["dispatch_seq"]),
+                    else_=job.c["dispatch_seq"] + 1,
+                ),
+                dispatched_at=None,
+            )
+            .returning(
+                job.c["id"],
+                job.c["state"],
+                job.c["dispatch_seq"],
+                job.c["kind"],
+                job.c["run_after"],
+            )
+        )
+        return statement
+
+    def defer_redispatch(
+        self,
+        job_id: UUID,
+        *,
+        owner: str,
+        retry_at: datetime,
+        error: Mapping[str, object],
+    ) -> ReturningUpdate[Any]:
+        job = self._job
+        statement: ReturningUpdate[Any] = (
+            self._statements.defer(job_id, owner=owner, retry_at=retry_at, error=error)
+            .values(dispatch_seq=job.c["dispatch_seq"] + 1, dispatched_at=None)
+            .returning(job.c["id"], job.c["dispatch_seq"], job.c["kind"], job.c["run_after"])
+        )
+        return statement
 
     def claim_dispatched(
         self, dispatch: JobDispatch, *, owner: str, lease: timedelta

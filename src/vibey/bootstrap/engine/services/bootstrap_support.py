@@ -119,6 +119,9 @@ from vibey.application.engine.services.interfaces.messaging_port_interface impor
 from vibey.application.engine.services.interfaces.postgres_installer_interface import (
     PostgresInstallerInterface,
 )
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
+)
 from vibey.application.engine.services.interfaces.run_inputs_service_interface import (
     RunInputsServiceInterface,
 )
@@ -199,6 +202,7 @@ from vibey.bootstrap.engine.services.interfaces.resources_factory_interface impo
     ResourcesFactoryInterface,
 )
 from vibey.bootstrap.engine.services.postgres_resources_factory import PostgresResourcesFactory
+from vibey.bootstrap.engine.services.rabbit_mq_queue_composition import RabbitMqQueueComposition
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
 from vibey.bootstrap.engine.services.system_clock import SystemClock
 from vibey.bootstrap.engine.services.worker_gate_seams import WorkerGateSeams
@@ -247,6 +251,9 @@ from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
+from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
+    AmqpClientInterface,
+)
 from vibey.infrastructure.engine.controllers.hub_start_router import HubStartRouter
 from vibey.infrastructure.engine.controllers.running_hub import RunningHub
 from vibey.infrastructure.engine.controllers.secrets_session_token_source import (
@@ -257,6 +264,7 @@ from vibey.infrastructure.engine.controllers.settings_support import SettingsSup
 from vibey.infrastructure.engine.models.guarded_ledger_writer import GuardedLedgerWriter
 from vibey.infrastructure.engine.models.hub_settings import HubSettings
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
+from vibey.infrastructure.engine.models.queue_backend_settings import QueueBackendSettings
 from vibey.infrastructure.engine.models.supervisor_support import SupervisorSupport
 from vibey.infrastructure.engine.repositories.file_deployment_state_repository import (
     FileDeploymentStateRepository,
@@ -346,6 +354,9 @@ from vibey.infrastructure.engine.services.measure_config_loader import MeasureCo
 from vibey.infrastructure.engine.services.no_follow_files import NoFollowFiles
 from vibey.infrastructure.engine.services.notification_service import NotificationService
 from vibey.infrastructure.engine.services.otlp_exporter_factory import OtlpExporterFactory
+from vibey.infrastructure.engine.services.postgres_queue_consumer_control import (
+    PostgresQueueConsumerControl,
+)
 from vibey.infrastructure.engine.services.process_caller import ProcessCaller
 from vibey.infrastructure.engine.services.project_checkout_locator import ProjectCheckoutLocator
 from vibey.infrastructure.engine.services.project_priority_grant_reader import (
@@ -1330,6 +1341,7 @@ limit, not a policy limit -- about 1.4 million years."""
         bus_recomputer_task: asyncio.Task[None] | None = None
         telemetry_exporter: TelemetryExporterInterface | None = None
         surface_composition: SurfaceComposition | None = None
+        queue_client: AmqpClientInterface | None = None
         try:
             resolved_config = config
             vibey_toml = Path("vibey.toml")
@@ -1473,6 +1485,12 @@ limit, not a policy limit -- about 1.4 million years."""
                 sms=surfaces.wrap("sms", selected.sms, SmsPortInterface),
                 caller=surface_composition.caller,
             )
+            queue_backend = QueueBackendSettings.from_sources(declared, os.environ)
+            queue_composition = (
+                RabbitMqQueueComposition(queue_backend, clock=SystemClock())
+                if queue_backend.backend == "rabbitmq"
+                else None
+            )
             async with factory.open(
                 url,
                 notifications=notifications,
@@ -1487,6 +1505,12 @@ limit, not a policy limit -- about 1.4 million years."""
                     store.jobs,
                     store.gates,
                 )
+                wakeup = store.wakeup
+                queue_consumer: QueueConsumerControlInterface = PostgresQueueConsumerControl()
+                if queue_composition is not None:
+                    queue = queue_composition.compose(store, telemetry_metrics)
+                    jobs, gates, wakeup = queue.jobs, queue.gates, queue.wakeup
+                    queue_consumer, queue_client = queue.consumer, queue.client
                 engine_health_repo = store.engine_health_repo
                 rotation_cursors = store.rotation_cursors
                 gate_notice_store = store.gate_notice_store
@@ -1615,7 +1639,8 @@ limit, not a policy limit -- about 1.4 million years."""
                         device=platform.node() or "unknown host",
                     ),
                     gate_answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
-                    wakeup=store.wakeup,
+                    wakeup=wakeup,
+                    queue_consumer=queue_consumer,
                     integration_lock=store.integration_lock,
                     ledger_guard=store.ledger_guard,
                     measurements=BootstrapSupport.compose_measurements(
@@ -1658,6 +1683,8 @@ limit, not a policy limit -- about 1.4 million years."""
                     surface_caller=surface_composition.caller,
                 )
         finally:
+            if queue_client is not None:
+                await queue_client.close()
             if surface_composition is not None:
                 await surface_composition.aclose()
             if telemetry_exporter is not None:
