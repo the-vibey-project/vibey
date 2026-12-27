@@ -9,7 +9,15 @@ from typing import Any, Protocol, runtime_checkable
 
 @runtime_checkable
 class RestoredBodyInterface(Protocol):
-    def compose(self, forge: str, repository: str, record: Mapping[str, Any]) -> str:
+    def compose(
+        self,
+        forge: str,
+        repository: str,
+        record: Mapping[str, Any],
+        *,
+        field: str = "body",
+        note: str = "",
+    ) -> str:
         """The record's body under a header saying it was restored, from where, and by whom."""
         ...
 

@@ -8,8 +8,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ReplayedObject:
-    """`target_key` is a label's name, an issue's number or a comment's id on the target;
-    `parent_key` is the target number of the issue a comment hangs on."""
+    """`target_key` is a label's or tag's name, a milestone's title, a release's tag, an issue's
+    or change request's number, or a comment's or review's id on the target; `parent_key` is
+    the target number of what a comment or review hangs on."""
 
     forge_class: str
     source_id: str
