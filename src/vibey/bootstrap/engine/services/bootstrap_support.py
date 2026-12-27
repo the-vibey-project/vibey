@@ -346,6 +346,9 @@ from vibey.infrastructure.engine.services.git_checkpoint import GitCheckpoint
 from vibey.infrastructure.engine.services.git_hub_publisher import GitHubPublisher
 from vibey.infrastructure.engine.services.git_marketplace_fetcher import GitMarketplaceFetcher
 from vibey.infrastructure.engine.services.git_worktree_manager import GitWorktreeManager
+from vibey.infrastructure.engine.services.harness_routing_environment import (
+    HarnessRoutingEnvironment,
+)
 from vibey.infrastructure.engine.services.host_connector import HostConnector
 from vibey.infrastructure.engine.services.host_installer import HostInstaller
 from vibey.infrastructure.engine.services.hub_gateway import HubGateway
@@ -413,6 +416,7 @@ from vibey.infrastructure.engine.services.supervisor_settings_loader import Supe
 from vibey.infrastructure.engine.services.surface_meter import SurfaceMeter
 from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
 from vibey.infrastructure.engine.services.telemetry_tracer import TelemetryTracer
+from vibey.infrastructure.engine.services.test_harness_settings import TestHarnessSettings
 from vibey.infrastructure.engine.services.timer_unit_renderer import TimerUnitRenderer
 from vibey.infrastructure.engine.services.toml_trusted_table_reader import TomlTrustedTableReader
 from vibey.infrastructure.engine.services.toml_trusted_table_writer import TomlTrustedTableWriter
@@ -877,6 +881,54 @@ limit, not a policy limit -- about 1.4 million years."""
         raw = config.get("telemetry")
         return not isinstance(raw, Mapping) or raw.get("enabled", True) is True
 
+    @classmethod
+    def _worker_engine_adapters(
+        cls,
+        resources: AppResources,
+        project: ProjectRecord,
+        engine_adapters: Mapping[EngineId, EngineAdapterInterface] | None,
+        *,
+        service: ServiceModeComposition | None = None,
+    ) -> tuple[LocalEngineSettings, dict[EngineId, EngineAdapterInterface], ContainerIsolation]:
+        """The engines a full worker runs, each as its sessions will be started."""
+        adapters = dict(
+            engine_adapters if engine_adapters is not None else resources.engine_adapters
+        )
+        # The one resolver for "which local engines are on" (ADR-0038): the `worker`
+        # command asks the same one, so the pool it preflights is the pool this runs.
+        # An injected adapter wins (the faked harness passes ScriptedEngines here).
+        local = LocalEngineSettings(
+            environ=os.environ,
+            config=project.config,
+            routing_overlay=getattr(resources, "harness_routing", {}),
+        )
+        for engine_id, local_adapter in local.adapters(
+            LocalEndpointEnvironment(os.environ)
+        ).items():
+            adapters.setdefault(engine_id, local_adapter)
+        # `[engines] invocation = "service"`: the same pool, reached through the two loops.
+        if service is not None:
+            service.refuse_what_a_seat_host_would_drop(project.config)
+            adapters = dict(service.adapters(frozenset(adapters)))
+        # What each engine session may see of this worker's environment: an allow-list,
+        # widened only by the project's `engine_environment` object and never onto vibey's
+        # own DSN. Built here, from the project record, so a malformed or forbidden
+        # declaration stops the worker before any session starts (12.h).
+        engine_environment = EngineEnvironmentPolicy.from_config(project.config)
+        adapters = {
+            engine_id: engine_environment.applied_to(adapter)
+            for engine_id, adapter in adapters.items()
+        }
+        # `container` isolation runs each loop session in a container behind the egress gate
+        # (SECURITY.md 1, ADR-0008); `worktree`, the default, changes nothing. Read from the same
+        # record, so a project that asks for isolation it cannot get stops the worker here.
+        container_isolation = ContainerIsolation.from_config(project.config)
+        adapters = {
+            engine_id: container_isolation.applied_to(adapter)
+            for engine_id, adapter in adapters.items()
+        }
+        return local, adapters, container_isolation
+
     @staticmethod
     def service_mode(resources: AppResources, *, owner: str) -> ServiceModeComposition | None:
         """The service-mode composition, or None when engines are local processes. Service
@@ -936,39 +988,10 @@ limit, not a policy limit -- about 1.4 million years."""
         sweep). `azure_client` defaults to the in-memory adapter -- real `az`
         wiring is an explicit later decision, never an accidental default.
         """
-        adapters = dict(
-            engine_adapters if engine_adapters is not None else resources.engine_adapters
-        )
-        # The one resolver for "which local engines are on" (ADR-0038): the `worker`
-        # command asks the same one, so the pool it preflights is the pool this runs.
-        # An injected adapter wins (the faked harness passes ScriptedEngines here).
-        local = LocalEngineSettings(environ=os.environ, config=project.config)
-        for engine_id, local_adapter in local.adapters(
-            LocalEndpointEnvironment(os.environ)
-        ).items():
-            adapters.setdefault(engine_id, local_adapter)
-        # `[engines] invocation = "service"`: the same pool, reached through the two loops.
         service = BootstrapSupport.service_mode(resources, owner=owner)
-        if service is not None:
-            service.refuse_what_a_seat_host_would_drop(project.config)
-            adapters = dict(service.adapters(frozenset(adapters)))
-        # What each engine session may see of this worker's environment: an allow-list,
-        # widened only by the project's `engine_environment` object and never onto vibey's
-        # own DSN. Built here, from the project record, so a malformed or forbidden
-        # declaration stops the worker before any session starts (12.h).
-        engine_environment = EngineEnvironmentPolicy.from_config(project.config)
-        adapters = {
-            engine_id: engine_environment.applied_to(adapter)
-            for engine_id, adapter in adapters.items()
-        }
-        # `container` isolation runs each loop session in a container behind the egress gate
-        # (SECURITY.md 1, ADR-0008); `worktree`, the default, changes nothing. Read from the same
-        # record, so a project that asks for isolation it cannot get stops the worker here.
-        container_isolation = ContainerIsolation.from_config(project.config)
-        adapters = {
-            engine_id: container_isolation.applied_to(adapter)
-            for engine_id, adapter in adapters.items()
-        }
+        local, adapters, container_isolation = BootstrapSupport._worker_engine_adapters(
+            resources, project, engine_adapters, service=service
+        )
         azure = azure_client if azure_client is not None else InMemoryAzureClientAdapter()
         deploy_config = deploy if deploy is not None else DeployConfig.from_mapping(project.config)
         clock = resources.clock
@@ -1670,9 +1693,15 @@ limit, not a policy limit -- about 1.4 million years."""
                 )
                 rotation_handoff = RotationHandoffService(engine_selector)
 
-                # Build engine adapters
+                # Build engine adapters. Each one's pytest is routed to the test harness when
+                # `[test_harness] route_engines` says so (sub-doctrine 8.e).
+                harness_routing = HarnessRoutingEnvironment(
+                    TestHarnessSettings.from_sources(resolved_config, os.environ)
+                ).overlay()
                 engine_adapters = {
-                    desc.engine_id: LoopProcessAdapter(descriptor=desc)
+                    desc.engine_id: LoopProcessAdapter(
+                        descriptor=desc, routing_overlay=harness_routing
+                    )
                     for desc in ClaudeloopLocalDescriptors.DEFAULT_DESCRIPTORS
                 }
 
@@ -1736,6 +1765,7 @@ limit, not a policy limit -- about 1.4 million years."""
                     engine_selector=engine_selector,
                     rotation_handoff=rotation_handoff,
                     engine_adapters=engine_adapters,
+                    harness_routing=harness_routing,
                     handoffs=store.handoffs,
                     clock=clock,
                     notifications=notifications,

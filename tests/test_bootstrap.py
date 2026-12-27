@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from uuid import uuid4
 
 import asyncpg
@@ -25,6 +26,7 @@ from tests.application.fakes import (
     make_job,
 )
 from tests.db_roles import TestDatabaseRoles
+from tests.fakes.app import InMemoryApp
 from tests.fakes.harness_composition import InMemoryHarnessComposition
 from tests.fakes.measurement import InMemoryMeasurements
 from tests.fakes.orm import FakeOrm, FakeResult
@@ -85,6 +87,7 @@ from vibey.infrastructure.engine.services.amqp_harness_client import AmqpHarness
 from vibey.infrastructure.engine.services.claude_loop_design_provider import (
     ClaudeLoopDesignProvider,
 )
+from vibey.infrastructure.engine.services.config_loader import ConfigLoader
 from vibey.infrastructure.engine.services.engine_logging import EngineLogging
 from vibey.infrastructure.engine.services.family_telemetry_measurement_sink import (
     FamilyTelemetryMeasurementSink,
@@ -93,6 +96,7 @@ from vibey.infrastructure.engine.services.gptossloop_design_provider import Gpto
 from vibey.infrastructure.engine.services.harness_instance import HarnessInstance
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
 from vibey.infrastructure.engine.services.local_harness_client import LocalHarnessClient
+from vibey.infrastructure.engine.services.loop_process_adapter import LoopProcessAdapter
 from vibey.infrastructure.engine.services.measuring_harness_instance import (
     MeasuringHarnessInstance,
 )
@@ -1458,3 +1462,62 @@ def test_the_harness_instance_is_measured_into_its_state_dir(tmp_path: Path) -> 
     assert instance._measurements.path == tmp_path / "state" / "measurements.jsonl"  # type: ignore[attr-defined]
     assert instance._store is harness.store()
     assert instance._clock is harness.clock
+
+
+ROUTE_VARIABLES = ("VIBEY_HARNESS_ROUTE", "VIBEY_HARNESS_WAIT_SECONDS")
+
+
+async def _engine_environments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, toml: str
+) -> dict[EngineId, dict[str, str]]:
+    """What a paid and a local engine session of a composed worker would be given."""
+    config_file = tmp_path / "vibey.toml"
+    config_file.write_text(toml)
+    monkeypatch.setenv("VIBEY_FEATURE_QWENLOOP", "true")
+    config = ConfigLoader.load_config_from_path(config_file, os.environ)
+    async with InMemoryApp(config=config).open_app() as resources:
+        project = await resources.projects.create("routed", tmp_path, max_cycles=3, config={})
+        _, adapters, _ = BootstrapSupport._worker_engine_adapters(resources, project, None)
+    built = {
+        engine: cast(LoopProcessAdapter, adapters[engine])
+        for engine in (EngineId.CLAUDELOOP, EngineId.QWENLOOP)
+    }
+    return {
+        engine: built[engine]
+        .environment.environment(
+            built[engine].descriptor,
+            overlay={**built[engine].routing_overlay, **built[engine].env_overlay},
+            python_env=built[engine].python_env,
+        )
+        .build()
+        for engine in built
+    }
+
+
+async def test_engines_carry_the_route_when_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ROUTE_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+    environments = await _engine_environments(
+        tmp_path,
+        monkeypatch,
+        '[project]\nname = "routed"\n[test_harness]\nroute_engines = "queue"\n'
+        "engine_wait_seconds = 90\n",
+    )
+
+    for environment in environments.values():
+        assert [environment[name] for name in ROUTE_VARIABLES] == ["queue", "90"]
+
+
+async def test_the_default_route_changes_no_engine_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VIBEY_HARNESS_ROUTE", "queue")
+    monkeypatch.setenv("VIBEY_HARNESS_WAIT_SECONDS", "110")
+
+    environments = await _engine_environments(tmp_path, monkeypatch, '[project]\nname = "plain"\n')
+
+    for environment in environments.values():
+        assert not set(ROUTE_VARIABLES) & set(environment)
