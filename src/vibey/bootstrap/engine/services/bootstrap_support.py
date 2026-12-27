@@ -117,6 +117,9 @@ from vibey.application.engine.services.interfaces.job_handler_interface import J
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
+from vibey.application.engine.services.interfaces.measurement_source_interface import (
+    MeasurementSourceInterface,
+)
 from vibey.application.engine.services.interfaces.messaging_port_interface import (
     MessagingPortInterface,
 )
@@ -254,6 +257,7 @@ from vibey.domain.engine.services.interfaces.queue_reap_config_interface import 
 )
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.notifications_config import NotificationsConfig
+from vibey.domain.engine.services.queue_names import QueueNames
 from vibey.domain.engine.services.supervisor_planner import SupervisorPlanner
 from vibey.domain.engine.services.worktree_naming import WorktreeNaming
 from vibey.infrastructure.bootstrap.services.interfaces.amqp_client_interface import (
@@ -295,6 +299,7 @@ from vibey.infrastructure.engine.repositories.postgres_review_ledger import Post
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
 )
+from vibey.infrastructure.engine.repositories.rabbit_mq_queue_sampler import RabbitMqQueueSampler
 from vibey.infrastructure.engine.repositories.seaweed_fs_input_store import SeaweedFsInputStore
 from vibey.infrastructure.engine.repositories.session_token_store import SessionTokenStore
 from vibey.infrastructure.engine.services.acp_command_runner import AcpCommandRunner
@@ -1586,6 +1591,22 @@ limit, not a policy limit -- about 1.4 million years."""
                     logger=StructlogAppLogger(owner="gate-reminder"),
                     interval_seconds=notice_settings.sweep_interval_seconds,
                 )
+                measurement_sources: tuple[MeasurementSourceInterface, ...] = (
+                    JobQueueSampler(store.orm, clock=clock),
+                    surfaces,
+                )
+                if queue_client is not None:
+                    # The job rows are measured above; this is what the broker itself holds.
+                    measurement_sources += (
+                        RabbitMqQueueSampler(
+                            queue_client,
+                            (
+                                QueueNames(queue_backend.prefix).dead_queue(),
+                                *measure_settings.amqp_queues,
+                            ),
+                            clock=clock,
+                        ),
+                    )
                 yield AppResources(
                     projects=projects,
                     jobs=jobs,
@@ -1670,7 +1691,7 @@ limit, not a policy limit -- about 1.4 million years."""
                         measure_settings,
                     ),
                     measure=measure_settings,
-                    measurement_sources=(JobQueueSampler(store.orm, clock=clock), surfaces),
+                    measurement_sources=measurement_sources,
                     ledger_search=store.ledger_search,
                     orm=store.orm,
                     pairing_ledger=store.pairing_ledger,
