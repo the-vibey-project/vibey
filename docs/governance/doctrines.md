@@ -133,6 +133,19 @@ nobody did (7.d); work nobody can join ends with the people who began it.
 
 **7.f — no silent partial handoff** *(ratified by the merge that carried this entry; ADR-0004)*: when work passes from one engine to another, nothing the first one knew is lost on the way. A handoff is accepted only when a deterministic check, with no model in it, finds nothing missing between what the ledger holds and the brief that carries it. A brief that fails the check is never passed on as it stands: it is retried with the violations named, replaced by the full transcript, or put to a human, and work never proceeds on a failed check. A partial handoff that looks complete is the loss this forbids, because the engine that receives it cannot know what it was not told.
 
+**7.g — the retired row** *(ratified by the merge that carried this entry;
+ADR-0138)*: the ledger's raw row may be removed only once the record it holds has
+been proven to live on. Before any row goes, the hash walk over the project's sealed
+segments reports nothing wrong; the segment is read back from where it is stored,
+decompressed and verified; its records equal the rows field for field, with nothing
+missing; and every reader of the ledger already answers the same without those rows.
+Each removal writes its own audit record — which records, under which segment, when
+and by whom — in the same transaction, and that record is never removed. A check that
+fails, or cannot be made, removes nothing (10.f). This moves a record and never
+rewrites one: it is the single exception to the append-only ledger of 7.c, and it
+allows no update, no truncation, no removal of a segment and no removal of a record
+without a proven copy.
+
 ## 8 — Local authority
 
 When paid credits run out, local is the source of truth: green local work reaches
