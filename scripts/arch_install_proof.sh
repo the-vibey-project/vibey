@@ -53,6 +53,10 @@ esac
 # Retried: one unreachable mirror must not fail the proof.
 docker exec "$name" sh -c \
     'for a in 1 2 3; do pacman -Syu --noconfirm --needed git uv sudo && exit 0; sleep 30; done; exit 1'
+# postgresql.service waits for network-online.target. networkd manages no link in a container,
+# so its wait-online unit can only time out, after the same two minutes the installer gives a
+# command, and the start is killed. A real host has a link to find.
+docker exec "$name" systemctl mask --now systemd-networkd-wait-online.service
 docker exec "$name" sh -c \
     'useradd -m vibey && echo "vibey ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/vibey'
 docker cp "$root/." "$name:/home/vibey/src"
@@ -60,6 +64,19 @@ docker exec "$name" chown -R vibey:vibey /home/vibey/src
 
 as_user() {
     docker exec -u vibey -e HOME=/home/vibey -e USER=vibey -w /home/vibey/src "$name" "$@"
+}
+
+# Keeps what systemd saw when a step failed: without it the report says only that the
+# service could not start.
+diagnose() {
+    docker exec "$name" sh -c '
+        systemctl --version
+        systemctl --no-pager --full status postgresql.service
+        journalctl --no-pager -u postgresql.service
+        systemctl cat postgresql.service
+        journalctl --no-pager -p warning
+        ls -ld /var/lib/postgres /var/lib/postgres/data /run/postgresql
+    ' 2>&1 | tee "$out/$1.log" || :
 }
 
 # Runs one command, keeps its output as <log>.log, and leaves its exit code in `code`.
@@ -75,7 +92,11 @@ as_user uv sync --python 3.12
 
 record install-postgres uv run vibey install --postgres
 install_postgres="$code"
-[ "$code" -eq 0 ] || { echo "vibey install --postgres exited $code" >&2; exit 1; }
+[ "$code" -eq 0 ] || {
+    diagnose postgres-diagnostics
+    echo "vibey install --postgres exited $code" >&2
+    exit 1
+}
 
 record install-database uv run vibey install --database
 install_database="$code"

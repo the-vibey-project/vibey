@@ -978,3 +978,28 @@ class = "vibey.infrastructure.engine.models.append_only_violation.AppendOnlyViol
 title = "Something tried to rewrite the ledger"
 cause = "A statement sent through the ORM seam would update or delete a row of an append-only table. Nothing was sent to the database."
 fix = "Record the correction as a new event. If vibey itself raised this, it is a defect: report it with the message."
+
+[[error]]
+code = "E0124"
+class = "vibey.domain.engine.models.loop_instance_refused.LoopInstanceRefused"
+title = "Another instance of this loop is already running"
+cause = "The broker refused this loop's exclusive consumer because another process already consumes the queue. One instance runs per model. The message names the queue."
+fix = "Use the instance that is already running, or stop it before you start this one."
+
+[[error]]
+code = "E0125"
+class = "vibey.infrastructure.engine.models.engine_invocation_not_configured.EngineInvocationNotConfigured"
+title = "Engines go through a loop service but no AMQP URL is set"
+cause = "The loop services are reached over a message bus, and no AMQP URL is configured."
+fix = '''
+Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or keep engines as local processes with VIBEY_ENGINE_INVOCATION=subprocess.
+'''
+
+[[error]]
+code = "E0126"
+class = "vibey.bootstrap.engine.models.queue_backend_not_configured.QueueBackendNotConfigured"
+title = "The RabbitMQ queue is selected but no AMQP URL is set"
+cause = "The queue backend is rabbitmq, and no URL for its broker is configured."
+fix = '''
+Either export VIBEY_BUS_AMQP_URL=amqp://USER:PASS@HOST:5672/, or use the database queue with VIBEY_QUEUE_BACKEND=postgres.
+'''

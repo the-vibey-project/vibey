@@ -22,6 +22,7 @@ from vibey.domain.engine.services.interfaces.defect_answer_policy_interface impo
     DefectAnswerPolicyInterface,
 )
 from vibey.domain.engine.services.job import Job
+from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.engine.models.project_row_mapper import (
     ProjectRowMapper,
 )
@@ -29,6 +30,9 @@ from vibey.infrastructure.engine.repositories.human_gate_repository_support impo
     HumanGateRepositorySupport,
 )
 from vibey.infrastructure.engine.repositories.human_gate_row_mapper import HumanGateRowMapper
+from vibey.infrastructure.engine.repositories.interfaces.dispatch_outbox_writer_interface import (
+    DispatchOutboxWriterInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.human_gate_row_mapper_interface import (
     HumanGateRowMapperInterface,
 )
@@ -60,10 +64,13 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
         defect_answers: DefectAnswerPolicyInterface = Defect.defect_answers(),
         telemetry: RepositoryTelemetryInterface | None = None,
         gate_rows: HumanGateRowMapperInterface | None = None,
+        dispatch_writer: DispatchOutboxWriterInterface | None = None,
     ) -> None:
         if drafts is None:
             drafts = HumanGateRepositorySupport.gate_answered_drafts()
         self._orm = orm
+        # The RabbitMQ backend's: an answer that re-readies a job also dispatches it.
+        self._dispatch_writer = dispatch_writer
         tables = OrmTables()
         self._gates = tables.table("human_gate")
         self._jobs = tables.table("job")
@@ -176,16 +183,43 @@ class PostgresHumanGateRepository(PostgresHumanGateRepositoryInterface):
                 if self._defect_answers.abandons(gate.kind, gate.answer):
                     await conn.execute(self._leave_waiting(gate.job_id, state="cancelled"))
                 else:
-                    jobs = self._jobs
-                    await conn.execute(
-                        self._leave_waiting(gate.job_id, state="ready").values(
-                            run_after=func.greatest(jobs.c["run_after"], func.now())
-                        )
-                    )
+                    await self._make_ready(conn, gate.job_id)
                     await conn.execute(
                         select(func.pg_notify("vibey_job_ready", str(gate.project_id)))
                     )
             return GateAnswerOutcome(record=gate)
+
+    async def _make_ready(self, conn: AsyncConnection, job_id: UUID) -> None:
+        """Re-ready the parked job; with a dispatch writer, start a new dispatch episode
+        in the same transaction. A job that moved on matches nothing and dispatches nothing."""
+        jobs = self._jobs
+        ready = self._leave_waiting(job_id, state="ready").values(
+            run_after=func.greatest(jobs.c["run_after"], func.now())
+        )
+        if self._dispatch_writer is None:
+            await conn.execute(ready)
+            return
+        redispatch = ready.values(
+            dispatch_seq=jobs.c["dispatch_seq"] + 1, dispatched_at=None
+        ).returning(
+            jobs.c["id"],
+            jobs.c["project_id"],
+            jobs.c["dispatch_seq"],
+            jobs.c["kind"],
+            jobs.c["run_after"],
+        )
+        row = (await conn.execute(redispatch)).mappings().first()
+        if row is not None:
+            await self._dispatch_writer.write(
+                conn,
+                JobDispatch(
+                    row["id"],
+                    row["project_id"],
+                    int(row["dispatch_seq"]),
+                    str(row["kind"]),
+                    row["run_after"],
+                ),
+            )
 
     def _leave_waiting(self, job_id: UUID, *, state: str) -> Update:
         """The gate's job moves only while it is still parked on the gate."""

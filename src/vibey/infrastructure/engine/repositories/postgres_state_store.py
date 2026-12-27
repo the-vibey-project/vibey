@@ -14,17 +14,42 @@ first and deleted children first; a column that references its own table is writ
 every row of that table is in. The ledger's next `seq` per project and every declared
 sequence are then advanced past what was written, never back.
 
-The sync writes tables the application role may not (ADR-0055), so it connects with its
-own DSN (`VIBEY_STATE_PG_URL`). Table and column names come from the declared tables and
-the catalog, never from a snapshot's text; every value travels as a bound parameter.
+The sync writes tables the application role may not (ADR-0055), so it opens the ORM seam on
+its own DSN (`VIBEY_STATE_PG_URL`), once per call. Table and column names come from the
+declared tables and the catalog, never from a snapshot's text, and SQLAlchemy quotes them;
+every value travels as a bound parameter. `LOCK TABLE` has no SQLAlchemy construct, so it is
+the one statement written out.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
-from typing import Final, cast
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
+from typing import Any, Final, cast
 
-import asyncpg
+from sqlalchemy import (
+    ARRAY,
+    ColumnElement,
+    Text,
+    bindparam,
+    delete,
+    exists,
+    func,
+    literal,
+    literal_column,
+    null,
+    select,
+    true,
+    tuple_,
+    update,
+)
+from sqlalchemy import cast as sql_cast
+from sqlalchemy.dialects.postgresql import JSONB, REGCLASS, insert
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.schema import DDL
+from sqlalchemy.sql import column, quoted_name, table
+from sqlalchemy.sql.expression import FromClause, TableClause
 
 from vibey.application.engine.services.interfaces.state_store_interface import StateStoreInterface
 from vibey.domain.engine.models.row_change import RowChange
@@ -34,35 +59,25 @@ from vibey.domain.engine.services.snapshot_codec import SnapshotCodec
 from vibey.domain.engine.services.snapshot_diff import SnapshotDiff
 from vibey.domain.engine.services.state_sync_support import Row, StateSyncSupport
 from vibey.domain.engine.services.table_spec import TableSpec
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_state_store_interface import (
     PostgresStateStoreInterface,
 )
+from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 
 
 class PostgresStateStore(PostgresStateStoreInterface, StateStoreInterface):
     """Implements `application/interfaces/state_sync.py::StateStore`."""
 
-    Connect = Callable[[str], Awaitable[asyncpg.Connection]]
-
-    _SESSION: Final[tuple[str, ...]] = (
-        "SET LOCAL TIME ZONE 'UTC'",
-        "SET LOCAL extra_float_digits = 1",
-    )
-
-    _COLUMNS: Final = """
-SELECT a.attname AS name, a.attgenerated <> '' AS generated
-FROM pg_catalog.pg_attribute a
-WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped
-ORDER BY a.attnum
-"""
+    Open = Callable[[str], PostgresOrmInterface]
 
     LOCK_TIMEOUT_MS: Final = 10_000
 
-    _EVENT_SEQ: Final = """
-INSERT INTO event_seq (project_id, next_seq)
-SELECT project_id, max(seq) + 1 FROM event GROUP BY project_id
-ON CONFLICT (project_id) DO UPDATE SET next_seq = GREATEST(event_seq.next_seq, EXCLUDED.next_seq)
-"""
+    # `deadlock_detected` and `lock_not_available`: a worker holds what the apply needs.
+    BUSY: Final[frozenset[str]] = frozenset({"40P01", "55P03"})
 
     @staticmethod
     def quote(name: str) -> str:
@@ -75,7 +90,7 @@ ON CONFLICT (project_id) DO UPDATE SET next_seq = GREATEST(event_seq.next_seq, E
         dsn: str,
         *,
         specs: Sequence[TableSpec] = StateSyncSupport.TABLES,
-        connect: PostgresStateStore.Connect = asyncpg.connect,
+        open_orm: PostgresStateStore.Open = PostgresOrm.from_dsn,
         lock_timeout_ms: int = LOCK_TIMEOUT_MS,
     ) -> None:
         if lock_timeout_ms < 1:
@@ -87,44 +102,87 @@ ON CONFLICT (project_id) DO UPDATE SET next_seq = GREATEST(event_seq.next_seq, E
         self._dsn = dsn
         self._specs = tuple(specs)
         self._codec = SnapshotCodec(self._specs)
-        self._connect = connect
-        self._lock_timeout = f"SET LOCAL lock_timeout = '{int(lock_timeout_ms)}ms'"
+        self._open = open_orm
+        self._lock_timeout = f"{int(lock_timeout_ms)}ms"
+
+    @asynccontextmanager
+    async def _seam(self) -> AsyncIterator[PostgresOrmInterface]:
+        orm = self._open(self._dsn)
+        try:
+            yield orm
+        finally:
+            await orm.dispose()
 
     @staticmethod
-    async def _session(conn: asyncpg.Connection) -> None:
-        for statement in PostgresStateStore._SESSION:
-            await conn.execute(statement)
+    async def _setting(conn: AsyncConnection, name: str, value: str) -> None:
+        """`SET LOCAL`, with the value bound."""
+        await conn.execute(select(func.set_config(name, value, true())))
 
     @staticmethod
-    async def _columns(conn: asyncpg.Connection, table: str) -> tuple[list[str], list[str]]:
+    async def _session(conn: AsyncConnection) -> None:
+        await PostgresStateStore._setting(conn, "TimeZone", "UTC")
+        await PostgresStateStore._setting(conn, "extra_float_digits", "1")
+
+    @staticmethod
+    def _table(name: str, columns: Sequence[str] = ()) -> TableClause:
+        """A declared table as SQLAlchemy sees it, every identifier quoted."""
+        return table(quoted_name(name, True), *(column(quoted_name(c, True)) for c in columns))
+
+    @staticmethod
+    async def _columns(conn: AsyncConnection, name: str) -> tuple[list[str], list[str]]:
         """The table's writable columns and its generated ones, in table order."""
-        rows = await conn.fetch(PostgresStateStore._COLUMNS, PostgresStateStore.quote(table))
+        attribute = table(
+            "pg_attribute",
+            column("attname"),
+            column("attgenerated"),
+            column("attrelid"),
+            column("attnum"),
+            column("attisdropped"),
+            schema="pg_catalog",
+        )
+        relation = sql_cast(literal(PostgresStateStore.quote(name), Text), REGCLASS)
+        statement = (
+            select(
+                attribute.c.attname.label("name"),
+                (attribute.c.attgenerated != literal_column("''")).label("generated"),
+            )
+            .where(
+                attribute.c.attrelid == relation,
+                attribute.c.attnum > 0,
+                ~attribute.c.attisdropped,
+            )
+            .order_by(attribute.c.attnum)
+        )
+        rows = (await conn.execute(statement)).mappings().all()
         writable = [str(r["name"]) for r in rows if not r["generated"]]
         generated = [str(r["name"]) for r in rows if r["generated"]]
         return writable, generated
 
+    @staticmethod
+    def _as_json(source: TableClause, generated: Sequence[str]) -> ColumnElement[Any]:
+        """The whole row as `to_jsonb` renders it, less its generated columns, as text."""
+        whole = func.to_jsonb(source.table_valued(), type_=JSONB)
+        return sql_cast(
+            whole.op("-", return_type=JSONB)(literal(list(generated), ARRAY(Text))), Text
+        ).label("row")
+
     async def snapshot(self) -> Snapshot:
-        conn = await self._connect(self._dsn)
-        try:
-            async with conn.transaction(isolation="repeatable_read", readonly=True):
+        versions = self._table("schema_migration", ("version",))
+        async with self._seam() as orm, orm.connect() as raw:
+            conn = await raw.execution_options(
+                isolation_level="REPEATABLE READ", postgresql_readonly=True
+            )
+            async with conn.begin():
                 await self._session(conn)
-                schema = [
-                    str(r["version"])
-                    for r in await conn.fetch(
-                        "SELECT version FROM schema_migration ORDER BY version"
-                    )
-                ]
+                ordered = select(versions.c["version"]).order_by(versions.c["version"])
+                schema = [str(v) for v in (await conn.scalars(ordered)).all()]
                 tables: dict[str, list[Row]] = {}
                 for spec in self._specs:
-                    _, generated = await self._columns(conn, spec.name)
-                    found = await conn.fetch(
-                        f"SELECT (to_jsonb(t) - $1::text[])::text AS row FROM {PostgresStateStore.quote(spec.name)} t",  # nosec B608 -- a declared table name, quoted
-                        generated,
-                    )
-                    tables[spec.name] = [self._row(r["row"]) for r in found]
+                    writable, generated = await self._columns(conn, spec.name)
+                    source = self._table(spec.name, writable)
+                    found = await conn.scalars(select(self._as_json(source, generated)))
+                    tables[spec.name] = [self._row(text) for text in found.all()]
                 return self._codec.build(schema, tables)
-        finally:
-            await conn.close()
 
     @staticmethod
     def _row(text: str) -> Row:
@@ -137,60 +195,67 @@ ON CONFLICT (project_id) DO UPDATE SET next_seq = GREATEST(event_seq.next_seq, E
             (spec, [c for c in diff.changes if c.table == spec.name]) for spec in self._specs
         ]
         touched = [(spec, changes) for spec, changes in touched if changes]
-        conn = await self._connect(self._dsn)
         try:
-            async with conn.transaction():
+            async with self._seam() as orm, orm.transaction() as conn:
                 await self._session(conn)
-                await conn.execute(self._lock_timeout)
+                await self._setting(conn, "lock_timeout", self._lock_timeout)
                 # Writers wait, briefly, while the apply runs: nothing it checked can
                 # change before it writes (readers never wait).
                 for spec, _ in touched:
-                    await conn.execute(
-                        f"LOCK TABLE {PostgresStateStore.quote(spec.name)} IN SHARE ROW EXCLUSIVE MODE"  # nosec B608 -- a declared table name, quoted
-                    )
+                    await conn.execute(self._lock(spec.name))
                 columns = {spec.name: await self._columns(conn, spec.name) for spec, _ in touched}
                 for spec, changes in touched:
-                    await self._guard(conn, spec, changes, columns[spec.name][1])
+                    await self._guard(conn, spec, changes, columns[spec.name])
                 for spec, changes in touched:
                     await self._upsert(conn, spec, changes, columns[spec.name][0])
                 for spec, changes in reversed(touched):
-                    await self._delete(conn, spec, changes)
+                    await self._delete(conn, spec, changes, columns[spec.name][0])
                 await self._advance(conn, {spec.name for spec, _ in touched})
-        except (asyncpg.DeadlockDetectedError, asyncpg.LockNotAvailableError) as busy:
+        except DBAPIError as busy:
+            if getattr(busy.orig, "sqlstate", None) not in self.BUSY:
+                raise
             raise StateMoved(f"the database was busy while the sync applied ({busy})") from busy
-        finally:
-            await conn.close()
+
+    def _lock(self, name: str) -> DDL:
+        # `DDL` reads `%` as a substitution marker.
+        quoted = self.quote(name).replace("%", "%%")
+        return DDL(f"LOCK TABLE {quoted} IN SHARE ROW EXCLUSIVE MODE")  # type: ignore[no-untyped-call]
 
     @staticmethod
-    def _keyed(spec: TableSpec, source: str) -> str:
-        """`(k1, k2) IN (SELECT k1, k2 FROM <source>)`, `source` a populate over `$1`."""
-        keys = ", ".join(PostgresStateStore.quote(k) for k in spec.key)
-        return f"({keys}) IN (SELECT {keys} FROM {source})"  # nosec B608 -- quoted names
+    def _records(
+        function: str, spec: TableSpec, document: ColumnElement[Any], writable: Sequence[str]
+    ) -> FromClause:
+        """`document` read as rows of `spec`'s table, by `jsonb_populate_record(set)`."""
+        row_type: ColumnElement[Any] = literal_column(
+            f"NULL::{PostgresStateStore.quote(spec.name)}"
+        )
+        populate = getattr(func, function)(row_type, sql_cast(document, JSONB))
+        return cast(FromClause, populate.table_valued(*writable))
 
     @staticmethod
-    def _recordset(spec: TableSpec) -> str:
-        return f"jsonb_populate_recordset(NULL::{PostgresStateStore.quote(spec.name)}, $1::jsonb)"
-
-    @staticmethod
-    def _record(spec: TableSpec) -> str:
-        return f"jsonb_populate_record(NULL::{PostgresStateStore.quote(spec.name)}, $1::jsonb)"
+    def _keyed(spec: TableSpec, target: TableClause, source: FromClause) -> ColumnElement[bool]:
+        """`(k1, k2) IN (SELECT k1, k2 FROM <source>)`."""
+        keys = tuple_(*(target.c[k] for k in spec.key))
+        return keys.in_(select(*(source.c[k] for k in spec.key)))
 
     async def _guard(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         spec: TableSpec,
         changes: list[RowChange],
-        generated: list[str],
+        columns: tuple[list[str], list[str]],
     ) -> None:
         """Every changed row is still what the sync read, or nothing is written."""
+        writable, generated = columns
         rows = [c.before if c.before is not None else c.after for c in changes]
-        found = await conn.fetch(
-            f"SELECT (to_jsonb(t) - $2::text[])::text AS row FROM {PostgresStateStore.quote(spec.name)} t "  # nosec B608 -- declared names, quoted
-            f"WHERE {self._keyed(spec, self._recordset(spec))}",
-            StateSyncSupport.canonical().dumps([dict(row) for row in rows if row is not None]),
-            generated,
+        document = StateSyncSupport.canonical().dumps([dict(r) for r in rows if r is not None])
+        target = self._table(spec.name, writable)
+        source = self._records("jsonb_populate_recordset", spec, literal(document, Text), writable)
+        statement = select(self._as_json(target, generated)).where(
+            self._keyed(spec, target, source)
         )
-        current = {self._codec.key(spec, row): row for row in (self._row(r["row"]) for r in found)}
+        found = (await conn.scalars(statement)).all()
+        current = {self._codec.key(spec, row): row for row in (self._row(t) for t in found)}
         for change in changes:
             if current.get(change.key) != change.before:
                 raise StateMoved(
@@ -198,109 +263,133 @@ ON CONFLICT (project_id) DO UPDATE SET next_seq = GREATEST(event_seq.next_seq, E
                     "will merge again"
                 )
 
+    @staticmethod
+    def _documents(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+        return [{"document": StateSyncSupport.canonical().dumps(dict(row))} for row in rows]
+
     async def _upsert(
         self,
-        conn: asyncpg.Connection,
+        conn: AsyncConnection,
         spec: TableSpec,
         changes: list[RowChange],
         writable: list[str],
     ) -> None:
-        rows = [
-            StateSyncSupport.canonical().dumps(dict(c.after))
-            for c in changes
-            if c.after is not None
-        ]
+        rows = self._documents([c.after for c in changes if c.after is not None])
         if not rows:
             return
-        columns = ", ".join(PostgresStateStore.quote(c) for c in writable)
-        picked = ", ".join(
-            "NULL" if c in spec.deferred else PostgresStateStore.quote(c) for c in writable
+        target = self._table(spec.name, writable)
+        source = self._records(
+            "jsonb_populate_record", spec, bindparam("document", type_=Text), writable
         )
-        sets = ", ".join(
-            f"{PostgresStateStore.quote(c)} = "
-            + ("NULL" if c in spec.deferred else f"EXCLUDED.{PostgresStateStore.quote(c)}")
+        statement = insert(target).from_select(
+            [target.c[c] for c in writable],
+            select(*(null() if c in spec.deferred else source.c[c] for c in writable)),
+        )
+        keys = [target.c[k] for k in spec.key]
+        sets = {
+            c: null() if c in spec.deferred else statement.excluded[c]
             for c in writable
             if c not in spec.key
-        )
-        conflict = f"DO UPDATE SET {sets}" if sets else "DO NOTHING"  # nosec B608 -- quoted
-        await conn.executemany(
-            f"INSERT INTO {PostgresStateStore.quote(spec.name)} ({columns}) "  # nosec B608 -- declared names, quoted
-            f"SELECT {picked} FROM {self._record(spec)} "
-            f"ON CONFLICT ({', '.join(PostgresStateStore.quote(k) for k in spec.key)}) {conflict}",
-            [(row,) for row in rows],
-        )
-        for column in spec.deferred:
-            await conn.executemany(
-                f"UPDATE {PostgresStateStore.quote(spec.name)} SET {PostgresStateStore.quote(column)} = "  # nosec B608 -- declared names, quoted
-                f"(SELECT {PostgresStateStore.quote(column)} FROM {self._record(spec)}) "
-                f"WHERE {self._keyed(spec, self._record(spec))}",
-                [(row,) for row in rows],
+        }
+        if sets:
+            statement = statement.on_conflict_do_update(index_elements=keys, set_=sets)
+        else:
+            statement = statement.on_conflict_do_nothing(index_elements=keys)
+        await conn.execute(statement, rows)
+        for name in spec.deferred:
+            written = (
+                update(target)
+                .values({name: select(source.c[name]).scalar_subquery()})
+                .where(self._keyed(spec, target, source))
             )
+            await conn.execute(written, rows)
 
     async def _delete(
-        self, conn: asyncpg.Connection, spec: TableSpec, changes: list[RowChange]
+        self,
+        conn: AsyncConnection,
+        spec: TableSpec,
+        changes: list[RowChange],
+        writable: list[str],
     ) -> None:
-        rows = [
-            StateSyncSupport.canonical().dumps(dict(c.before))
-            for c in changes
-            if c.after is None and c.before is not None
-        ]
+        rows = self._documents(
+            [c.before for c in changes if c.after is None and c.before is not None]
+        )
         if rows:
-            await conn.executemany(
-                f"DELETE FROM {PostgresStateStore.quote(spec.name)} "  # nosec B608 -- declared names, quoted
-                f"WHERE {self._keyed(spec, self._record(spec))}",
-                [(row,) for row in rows],
+            target = self._table(spec.name, writable)
+            source = self._records(
+                "jsonb_populate_record", spec, bindparam("document", type_=Text), writable
             )
+            await conn.execute(delete(target).where(self._keyed(spec, target, source)), rows)
 
-    async def _advance(self, conn: asyncpg.Connection, tables: set[str]) -> None:
+    async def _advance(self, conn: AsyncConnection, tables: set[str]) -> None:
         """The ledger's next seq, and every declared sequence, past what was written."""
         if "event" in tables:
-            await conn.execute(PostgresStateStore._EVENT_SEQ)
+            mapped = OrmTables()
+            events = mapped.table("event")
+            counters = mapped.table("event_seq")
+            past = insert(counters).from_select(
+                ["project_id", "next_seq"],
+                select(events.c["project_id"], func.max(events.c["seq"]) + 1).group_by(
+                    events.c["project_id"]
+                ),
+            )
+            await conn.execute(
+                past.on_conflict_do_update(
+                    index_elements=[counters.c["project_id"]],
+                    set_={
+                        "next_seq": func.greatest(counters.c["next_seq"], past.excluded["next_seq"])
+                    },
+                )
+            )
         for spec in self._specs:
             if spec.name not in tables:
                 continue
-            for column, sequence in spec.sequences:
+            for name, sequence in spec.sequences:
+                current = self._table(sequence, ("last_value",))
+                written = self._table(spec.name, (name,))
+                highest = select(func.max(written.c[name]).label("v")).subquery("m")
+                relation = sql_cast(literal(self.quote(sequence), Text), REGCLASS)
                 await conn.execute(
-                    f"SELECT setval($1::regclass, GREATEST(s.last_value, m.v)) "  # nosec B608 -- declared names, quoted
-                    f"FROM {PostgresStateStore.quote(sequence)} s, (SELECT max({PostgresStateStore.quote(column)}) AS v "
-                    f"FROM {PostgresStateStore.quote(spec.name)}) m WHERE m.v IS NOT NULL",
-                    PostgresStateStore.quote(sequence),
+                    select(
+                        func.setval(
+                            relation, func.greatest(current.c["last_value"], highest.c["v"])
+                        )
+                    )
+                    .select_from(current.join(highest, true()))
+                    .where(highest.c["v"].is_not(None))
                 )
 
     async def base(self, remote: str) -> str | None:
-        conn = await self._connect(self._dsn)
-        try:
-            found = await conn.fetchval(
-                "SELECT base_commit FROM state_sync WHERE remote = $1", remote
+        synced = self._table("state_sync", ("remote", "base_commit"))
+        async with self._seam() as orm, orm.connect() as conn:
+            found = await conn.scalar(
+                select(synced.c["base_commit"]).where(synced.c["remote"] == remote)
             )
-            return None if found is None else str(found)
-        finally:
-            await conn.close()
+        return None if found is None else str(found)
 
     async def set_base(self, remote: str, commit: str | None) -> None:
-        conn = await self._connect(self._dsn)
-        try:
+        synced = self._table("state_sync", ("remote", "base_commit", "synced_at"))
+        async with self._seam() as orm, orm.transaction() as conn:
             if commit is None:
-                await conn.execute("DELETE FROM state_sync WHERE remote = $1", remote)
+                await conn.execute(delete(synced).where(synced.c["remote"] == remote))
                 return
+            statement = insert(synced).values(remote=remote, base_commit=commit)
             await conn.execute(
-                "INSERT INTO state_sync (remote, base_commit) VALUES ($1, $2) "
-                "ON CONFLICT (remote) DO UPDATE SET base_commit = EXCLUDED.base_commit, "
-                "synced_at = now() WHERE state_sync.base_commit <> EXCLUDED.base_commit",
-                remote,
-                commit,
+                statement.on_conflict_do_update(
+                    index_elements=[synced.c["remote"]],
+                    set_={
+                        "base_commit": statement.excluded["base_commit"],
+                        "synced_at": func.now(),
+                    },
+                    where=synced.c["base_commit"] != statement.excluded["base_commit"],
+                )
             )
-        finally:
-            await conn.close()
 
     async def is_empty(self) -> bool:
-        conn = await self._connect(self._dsn)
-        try:
+        async with self._seam() as orm, orm.connect() as conn:
             for spec in self._specs:
-                if await conn.fetchval(
-                    f"SELECT EXISTS (SELECT 1 FROM {PostgresStateStore.quote(spec.name)})"  # nosec B608 -- a declared table name, quoted
+                if await conn.scalar(
+                    select(exists(select(literal(1)).select_from(self._table(spec.name))))
                 ):
                     return False
-            return True
-        finally:
-            await conn.close()
+        return True
