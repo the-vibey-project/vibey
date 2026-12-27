@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import urllib.error
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -156,3 +157,35 @@ def test_plane_stays_the_default_and_nothing_selects_jira() -> None:
         and (node.module or "").endswith(".jira_tracker_adapter")
     ]
     assert importers == []
+
+
+async def test_an_unreachable_jira_is_a_runtime_error() -> None:
+    def refuse(request: object, *, timeout: float) -> object:
+        raise urllib.error.URLError("connection refused")
+
+    adapter = _adapter(InMemoryHttpServer(), opener=refuse)
+
+    with pytest.raises(RuntimeError, match="Jira unreachable: connection refused"):
+        await adapter.get_ticket_status("VIB-1")
+
+
+async def test_a_create_answer_without_a_key_is_a_runtime_error() -> None:
+    server = InMemoryHttpServer()
+    server.route("POST", ISSUE, status=201, body={"id": "10000"})
+
+    with pytest.raises(RuntimeError, match="returned no key"):
+        await _adapter(server).create_ticket("t", "d")
+
+
+@pytest.mark.parametrize("body", [{}, {"fields": {}}, {"fields": {"status": {}}}])
+async def test_a_status_the_answer_does_not_state_is_unknown(body: dict[str, object]) -> None:
+    server = InMemoryHttpServer()
+    server.route("GET", f"{ISSUE}/VIB-1?fields=status", body=body)
+
+    assert await _adapter(server).get_ticket_status("VIB-1") == "unknown"
+
+
+@pytest.mark.parametrize("url", ["", "jira.test", "file:///etc"])
+def test_a_base_url_that_is_not_http_is_refused(url: str) -> None:
+    with pytest.raises(ValueError, match="http"):
+        _adapter(InMemoryHttpServer(), base_url=url)

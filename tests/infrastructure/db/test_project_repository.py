@@ -14,9 +14,13 @@ from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.unrecognized_phase import UnrecognizedPhase
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
+from vibey.infrastructure.engine.repositories.postgres_orm import PostgresOrm
 from vibey.infrastructure.engine.repositories.postgres_project_repository import (
     PostgresProjectRepository,
 )
@@ -35,10 +39,8 @@ async def _created_at(owner: asyncpg.Pool, project_id: UUID, at: datetime) -> No
         await conn.execute("UPDATE project SET created_at = $2 WHERE id = $1", project_id, at)
 
 
-async def test_create_get_and_transition_project(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
-) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+async def test_create_get_and_transition_project(orm: PostgresOrmInterface, tmp_path: Path) -> None:
+    repo = PostgresProjectRepository(orm)
     created = await repo.create(
         "demo", tmp_path, max_cycles=7, config={"project": {"name": "demo"}}
     )
@@ -63,11 +65,11 @@ async def test_create_get_and_transition_project(
 
 
 async def test_transition_rejects_stale_expected_phase(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     try:
-        await repo.transition(project_id, expected=Phase.DESIGN, to=Phase.BUILD)
+        await repo.transition(orm_project_id, expected=Phase.DESIGN, to=Phase.BUILD)
     except ValueError as exc:
         assert "expected phase" in str(exc)
     else:
@@ -75,12 +77,12 @@ async def test_transition_rejects_stale_expected_phase(
 
 
 async def test_every_transition_lands_a_phase_transitioned_event(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
     """The ledger is the only evidence a project's path through the six
     phases ever happened, so the move and its event are written together."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
-    ledger = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresProjectRepository(orm)
+    ledger = PostgresLedgerRepository(orm)
     created = await repo.create("ledgered", tmp_path, max_cycles=7, config={})
 
     settled = await repo.transition(
@@ -107,10 +109,10 @@ async def test_every_transition_lands_a_phase_transitioned_event(
 
 
 async def test_a_cycle_bumping_transition_records_the_new_cycle_and_no_guard(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
-    ledger = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresProjectRepository(orm)
+    ledger = PostgresLedgerRepository(orm)
     created = await repo.create("looped", tmp_path, max_cycles=7, config={})
     await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
@@ -125,7 +127,7 @@ async def test_a_cycle_bumping_transition_records_the_new_cycle_and_no_guard(
 
 
 async def test_phase_transitions_notify_the_configured_project_sink(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
     calls: list[dict[str, object]] = []
 
@@ -140,9 +142,7 @@ async def test_phase_transitions_notify_the_configured_project_sink(
             "webhooks": [{"url": "https://example.test/hook"}],
         }
     }
-    repo = PostgresProjectRepository(
-        migrated_pool, orm=migrated_pool, notifications=_Notifications()
-    )
+    repo = PostgresProjectRepository(orm, notifications=_Notifications())
     created = await repo.create("notified", tmp_path, max_cycles=1, config=config)
 
     await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
@@ -154,16 +154,14 @@ async def test_phase_transitions_notify_the_configured_project_sink(
 
 
 async def test_failed_phase_notification_is_logged_without_rolling_back(
-    migrated_pool: asyncpg.Pool, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    orm: PostgresOrmInterface, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     class _Notifications:
         async def notify(self, **kwargs: object) -> dict[str, object]:
             return {"enabled": True, "webhooks": [False]}
 
     config = {"notifications": {"enabled": True}}
-    repo = PostgresProjectRepository(
-        migrated_pool, orm=migrated_pool, notifications=_Notifications()
-    )
+    repo = PostgresProjectRepository(orm, notifications=_Notifications())
     created = await repo.create("logged", tmp_path, max_cycles=1, config=config)
 
     with caplog.at_level(
@@ -182,15 +180,13 @@ def test_notification_failure_recognizes_reported_errors() -> None:
 
 
 async def test_notification_exception_is_logged_without_rolling_back(
-    migrated_pool: asyncpg.Pool, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    orm: PostgresOrmInterface, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     class _Notifications:
         async def notify(self, **kwargs: object) -> dict[str, object]:
             raise RuntimeError("notification service is down")
 
-    repo = PostgresProjectRepository(
-        migrated_pool, orm=migrated_pool, notifications=_Notifications()
-    )
+    repo = PostgresProjectRepository(orm, notifications=_Notifications())
     created = await repo.create("raised", tmp_path, max_cycles=1, config={})
 
     with caplog.at_level(
@@ -203,19 +199,19 @@ async def test_notification_exception_is_logged_without_rolling_back(
 
 
 async def test_a_rejected_transition_writes_no_event(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
-    ledger = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresProjectRepository(orm)
+    ledger = PostgresLedgerRepository(orm)
 
     with pytest.raises(ValueError, match="expected phase"):
-        await repo.transition(project_id, expected=Phase.DESIGN, to=Phase.BUILD)
+        await repo.transition(orm_project_id, expected=Phase.DESIGN, to=Phase.BUILD)
 
-    assert await ledger.all_for_project(project_id) == ()
+    assert await ledger.all_for_project(orm_project_id) == ()
 
 
 async def test_a_failed_append_rolls_the_phase_change_back(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """The proof that both writes share one transaction: if the event cannot
     be written, the phase must not have moved either."""
@@ -227,34 +223,32 @@ async def test_a_failed_append_rolls_the_phase_change_back(
     # Substituted AT THE SEAM the repository declares, not by assigning over a
     # private attribute: the test depends on the EventAppender contract, so
     # renaming the field cannot quietly turn this into a test of nothing.
-    repo = PostgresProjectRepository(
-        migrated_pool, orm=migrated_pool, appender=_ExplodingAppender()
-    )
+    repo = PostgresProjectRepository(orm, appender=_ExplodingAppender())
 
     with pytest.raises(RuntimeError, match="ledger is down"):
-        await repo.transition(project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+        await repo.transition(orm_project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
 
-    unchanged = await repo.get(project_id)
+    unchanged = await repo.get(orm_project_id)
     assert unchanged is not None
     assert unchanged.phase is Phase.INTAKE
 
 
-async def test_get_missing_project_returns_none(migrated_pool: asyncpg.Pool) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+async def test_get_missing_project_returns_none(orm: PostgresOrmInterface) -> None:
+    repo = PostgresProjectRepository(orm)
     assert await repo.get(UUID(int=0)) is None
 
 
 async def test_get_latest_returns_none_when_no_projects_exist(
-    migrated_pool: asyncpg.Pool,
+    orm: PostgresOrmInterface,
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     assert await repo.get_latest() is None
 
 
 async def test_get_latest_returns_most_recent_project(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     _first = await repo.create("first", tmp_path / "a", max_cycles=1, config={})
     second = await repo.create("second", tmp_path / "b", max_cycles=1, config={})
 
@@ -264,16 +258,17 @@ async def test_get_latest_returns_most_recent_project(
 
 
 async def test_create_raises_lookup_error_when_the_insert_returns_no_row() -> None:
-    repo = PostgresProjectRepository(object(), orm=FakeOrm())  # type: ignore[arg-type]
+    repo = PostgresProjectRepository(FakeOrm())  # type: ignore[arg-type]
     with pytest.raises(LookupError, match="project insert returned no row"):
         await repo.create("test", Path("/tmp/test"), max_cycles=1, config={})
 
 
-async def test_reads_and_create_need_no_asyncpg_pool(
+async def test_every_path_needs_only_the_orm_seam(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    """They reach PostgreSQL through the ORM seam: only the phase move takes the pool."""
-    repo = PostgresProjectRepository(object(), orm=migrated_pool)  # type: ignore[arg-type]
+    """A seam with no asyncpg pool behind it serves reads, the insert and the phase move."""
+    seam = PostgresOrm(migrated_pool.engine)  # type: ignore[attr-defined]
+    repo = PostgresProjectRepository(seam)  # type: ignore[arg-type]
 
     created = await repo.create("p", tmp_path, max_cycles=3, config={"a": [1]})
     with pytest.raises(CheckoutHeld) as refused:
@@ -284,22 +279,28 @@ async def test_reads_and_create_need_no_asyncpg_pool(
     assert await repo.get_latest() == created
     assert await repo.list_all() == (created,)
 
+    moved = await repo.transition(created.project_id, expected=Phase.INTAKE, to=Phase.DESIGN)
+    assert await repo.get(created.project_id) == moved
+    events = await PostgresLedgerRepository(seam).all_for_project(created.project_id)
+    assert [event.kind for event in events] == [EventKind.PHASE_TRANSITIONED]
+    assert events[0].produced_at == moved.updated_at
 
-async def test_the_repository_satisfies_its_interface(migrated_pool: asyncpg.Pool) -> None:
+
+async def test_the_repository_satisfies_its_interface(orm: PostgresOrmInterface) -> None:
     assert isinstance(
-        PostgresProjectRepository(migrated_pool, orm=migrated_pool),
+        PostgresProjectRepository(orm),
         PostgresProjectRepositoryInterface,
     )
 
 
-async def test_list_all_is_empty_when_no_project_exists(migrated_pool: asyncpg.Pool) -> None:
-    assert await PostgresProjectRepository(migrated_pool, orm=migrated_pool).list_all() == ()
+async def test_list_all_is_empty_when_no_project_exists(orm: PostgresOrmInterface) -> None:
+    assert await PostgresProjectRepository(orm).list_all() == ()
 
 
 async def test_list_all_lists_every_project_newest_first(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     first = await repo.create("first", tmp_path / "a", max_cycles=1, config={})
     second = await repo.create("second", tmp_path / "b", max_cycles=2, config={})
     third = await repo.create("third", tmp_path / "c", max_cycles=3, config={})
@@ -317,7 +318,7 @@ async def test_list_all_lists_every_project_newest_first(
 async def test_list_all_breaks_a_created_at_tie_by_id(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     one = await repo.create("one", tmp_path / "a", max_cycles=1, config={})
     two = await repo.create("two", tmp_path / "b", max_cycles=1, config={})
     for project in (one, two):
@@ -334,7 +335,7 @@ async def test_list_all_reads_a_phase_a_newer_vibey_wrote_as_its_stored_text(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     """vibey#287: a phase this vibey has no member for is listed, never a crash."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     created = await repo.create("from-the-future", tmp_path, max_cycles=1, config={})
     # ALTER TYPE is the owner's (ADR-0055); the application role may not.
     async with owner_pool.acquire() as conn:
@@ -357,12 +358,12 @@ async def _abandoned(repo: PostgresProjectRepository, project_id: UUID) -> None:
 
 
 async def test_an_abandoned_project_lets_its_checkout_go(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
     """Live on #963: a project abandoned in a checkout used to hold it for ever, and the
     retry's `vibey new` died on the raw unique violation. Abandoned is terminal, so the
     checkout is free; the abandoned row stays, readable by id, beside the new one."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     first = await repo.create("first", tmp_path, max_cycles=3, config={})
     await _abandoned(repo, first.project_id)
 
@@ -380,12 +381,12 @@ async def test_an_abandoned_project_lets_its_checkout_go(
 
 
 async def test_a_live_projects_checkout_is_refused_naming_the_holder(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
     """Two live projects never share a checkout. The refusal is a `CheckoutHeld` naming the
     live holder and its phase -- not the abandoned project beside it -- and nothing is
     created."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     gone = await repo.create("gone", tmp_path, max_cycles=3, config={})
     await _abandoned(repo, gone.project_id)
     live = await repo.create("live", tmp_path, max_cycles=3, config={})
@@ -405,7 +406,7 @@ async def test_a_done_project_still_holds_its_checkout(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     """Only abandoned lets a checkout go: done is a different ending, and still holds it."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     finished = await repo.create("finished", tmp_path, max_cycles=3, config={})
     async with owner_pool.acquire() as conn:
         await conn.execute("UPDATE project SET phase = 'done' WHERE id = $1", finished.project_id)
@@ -423,7 +424,7 @@ async def test_a_unique_violation_that_is_not_the_checkout_rule_is_raised_unchan
     driver's own error, so it is never misreported as a held checkout."""
     async with owner_pool.acquire() as conn:
         await conn.execute("CREATE UNIQUE INDEX project_name_test_uniq ON project (name)")
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     await repo.create("same", tmp_path / "a", max_cycles=1, config={})
 
     with pytest.raises(asyncpg.exceptions.UniqueViolationError) as refused:
@@ -434,11 +435,11 @@ async def test_a_unique_violation_that_is_not_the_checkout_rule_is_raised_unchan
 
 
 async def test_get_latest_is_the_live_project_where_it_shares_a_checkout(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
     """A command given no PROJECT_ID acts on the newest project, and where an abandoned
     and a live project share a checkout the live one was created after it."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
     gone = await repo.create("gone", tmp_path, max_cycles=3, config={})
     await _abandoned(repo, gone.project_id)
     live = await repo.create("live", tmp_path, max_cycles=3, config={})
@@ -453,7 +454,7 @@ async def test_get_latest_breaks_a_created_at_tie_by_id(
     owner_pool: asyncpg.Pool, migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     """The same order `list_all` lists in, so a tie has one answer on every read."""
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(migrated_pool)
     one = await repo.create("one", tmp_path / "a", max_cycles=1, config={})
     two = await repo.create("two", tmp_path / "b", max_cycles=1, config={})
     for project in (one, two):
@@ -483,9 +484,9 @@ async def test_the_live_checkout_index_is_the_one_the_schema_declares(
 
 
 async def test_any_other_refused_insert_is_the_drivers_own_error(
-    migrated_pool: asyncpg.Pool, tmp_path: Path
+    orm: PostgresOrmInterface, tmp_path: Path
 ) -> None:
-    repo = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    repo = PostgresProjectRepository(orm)
 
     with pytest.raises(asyncpg.exceptions.CheckViolationError):
         await repo.create("p", tmp_path, max_cycles=-1, config={})
@@ -498,7 +499,7 @@ async def test_a_failure_the_database_did_not_raise_is_raised_as_itself() -> Non
 
     orm = FakeOrm()
     orm.connection = _Unreachable(())
-    repo = PostgresProjectRepository(object(), orm=orm)  # type: ignore[arg-type]
+    repo = PostgresProjectRepository(orm)  # type: ignore[arg-type]
 
     with pytest.raises(OSError, match="no route"):
         await repo.create("p", Path("/tmp/p"), max_cycles=1, config={})

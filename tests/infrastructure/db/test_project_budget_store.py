@@ -83,7 +83,7 @@ async def _set_config(pool: asyncpg.Pool, project_id: UUID, config: dict[str, ob
 
 def test_the_store_and_its_draft_builder_satisfy_their_seams() -> None:
     assert isinstance(ProjectBudgetStoreSupport.budget_cap_drafts(), BudgetCapDraftBuilderInterface)
-    assert isinstance(PostgresProjectBudgetStore(pool=None), PostgresProjectBudgetStoreInterface)  # type: ignore[arg-type]
+    assert isinstance(PostgresProjectBudgetStore(orm=None), PostgresProjectBudgetStoreInterface)  # type: ignore[arg-type]
 
 
 def test_no_engine_event_is_ever_translated_into_a_cap_change() -> None:
@@ -292,9 +292,9 @@ async def test_the_row_lock_never_holds_up_the_ledger_or_the_queue(
     its row is not blocked by the lock -- a worker keeps writing its ledger."""
     ledger = PostgresLedgerRepository(migrated_pool)
     async with migrated_pool.acquire() as conn, conn.transaction():
-        await conn.fetchrow(ProjectBudgetStoreSupport._LOCK_PROJECT, project_id)
+        await conn.fetchrow("SELECT * FROM project WHERE id = $1 FOR NO KEY UPDATE", project_id)
         draft = ProjectBudgetStoreSupport.budget_cap_drafts().build(
-            (await PostgresProjectRepository(migrated_pool, orm=migrated_pool).get(project_id)),  # type: ignore[arg-type]
+            (await PostgresProjectRepository(migrated_pool).get(project_id)),  # type: ignore[arg-type]
             CapChange(TURNS, None, 5),
             by="elsewhere",
             account="adam",
@@ -326,7 +326,7 @@ async def test_every_project_is_listed_newest_first_then_by_id(
             )
         ]
 
-    listed = await PostgresProjectRepository(migrated_pool, orm=migrated_pool).list_all()
+    listed = await PostgresProjectRepository(migrated_pool).list_all()
 
     twins = sorted(ids[1:3], reverse=True)
     assert [p.project_id for p in listed] == [ids[3], *twins, ids[0]]

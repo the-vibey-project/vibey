@@ -56,6 +56,13 @@ questions ([ADR 0001](../architecture/decisions/gh/0001-forge-neutral-nouns.md),
 | `host` | string / `""` | The forge's host, as a bare host name with an optional port (`forgejo.local`, `ghe.example.com`, `git.internal:8443`); a scheme, path or whitespace is refused. Empty, the selected adapter's own default applies: `forgejo.local` for Forgejo, `github.com` for GitHub (which `gh` assumes on its own, so a `GH_HOST` already in the environment still applies), `gitlab.com` for GitLab, `api.bitbucket.org` for Bitbucket Cloud (which takes an access token, or `username:app-password`, from `token_env`). Any non-empty host is handed to the selected adapter's transport. |
 | `hosted_origin_hosts` | string list / `["github.com", "gitlab.com", "bitbucket.org"]` | Which `origin` hosts count as a hosted forge: `vibey-gh doctor` warns when the clone's origin is on one and no `kind` is declared. Bare host names; the list replaces the default. |
 
+A declared `kind = "forgejo"` also moves the managed workflows
+([ADR 0006](../architecture/decisions/gh/0006-rendering-the-managed-workflow-set-per-forge.md)):
+`install` and `check` use `.forgejo/workflows`, render only the templates ported to Forgejo
+(`provenance.yml` and `skip-markers.yml` so far), name every other declared one with the reason it is
+not installed, and report a copy left in `.github/workflows` without removing it. No Forgejo
+rendering has been run on a live runner. Every other repository keeps `.github/workflows`.
+
 Apart from that refusal, which every command makes, only the reads that have moved onto the
 adapter use this table today: the open pull request heads and the releases that the
 clean-repo survey (`vibey-gh tidy`, `check --ci`) reads.
@@ -293,6 +300,8 @@ the lane while `trusted_only` is on.
 | `runs_on` | string / `""` | Where the sovereign lane runs. Empty: a self-hosted runner carrying `runner_label`, ready only while its heartbeat is fresh. A GitHub-hosted runner label (for example `"ubuntu-24.04-arm"`): the review job runs there, starts Ollama and pulls `model` itself, and `vibey-gh sovereign` reports it ready without a heartbeat, because a hosted runner cannot be offline. A hosted CPU is far slower than a local accelerator, so set `prompt_tokens_per_second` and `output_tokens_per_second` to what that runner measures, or large requests reach their deadline with no verdict. Anything but one plain runner label is refused. |
 | `model` | string / `"gpt-oss:20b"` | Model tag served by the Ollama-compatible endpoint. |
 | `base_url` | string / `"http://127.0.0.1:11434"` | Where the local model listens. |
+| `route` | string / `"auto"` (`auto`, `loop` or `direct`) | How a review or triage reaches the model (8.c). `auto`: through sovereignloop (`loop_command`) when `VIBEY_BUS_AMQP_URL` is set and the loop says it can answer, else directly to `base_url`. `loop`: through sovereignloop or not at all; with nothing to answer it, no request is sent and there is no verdict. `direct`: always `base_url`. The verdict's summary names the route taken and, when `auto` went direct, why. A request that fails on the loop is never re-sent directly. |
+| `loop_command` | list of strings / `["vibey", "loop", "ask"]` | The program that asks the loop (`docs/reference/cli.md`). It must be on the runner's `PATH`. |
 | `trusted_only` | boolean / `true` | Never run the sovereign lane for a fork pull request. |
 | `heartbeat_ref` | string / `"refs/vibey-gh/sovereign-heartbeat"` | The git ref `vibey-gh sovereign --beat` publishes to and the workflow reads back, so "is the local lane alive?" is answered by something the lane itself had to write. A beat is published only while a runner carrying `runner_label` is registered and online (read with the runner's own login) and `base_url` answers with `model`; otherwise nothing is pushed and the ref goes stale. It replaces the previous heartbeat by compare-and-swap and goes through the pre-push gate, which lets it through by its own rule: every ref outside `refs/heads/` and `refs/tags/`, every commit the empty tree with no parents. |
 | `heartbeat_max_age_minutes` | integer / `15` | How stale that heartbeat may be before the local lane is treated as down. A ref that stopped moving is indistinguishable from a runner that stopped, which is the point — both mean do not route work there. |

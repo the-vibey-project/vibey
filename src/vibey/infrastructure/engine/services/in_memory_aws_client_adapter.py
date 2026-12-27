@@ -1,10 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""AWS infrastructure adapters implementing CloudClientPort.
+"""The declared-only AWS stand-in for the cloud port (#85).
 
-At minimum we provide a stub that satisfies the CloudClientPort protocol.
-This suffices for contract testing – no real AWS calls are made.
-The adapter is declared-only: the sovereign default remains the OpenStack
-adapter in infrastructure.
+It makes no AWS call and `CloudClientSelector` cannot select it: OpenStack stays the default
+(sub-doctrine 8.b). It refuses a mutation without scope-bound consent, as every adapter must.
 """
 
 from __future__ import annotations
@@ -21,6 +19,7 @@ from vibey.application.engine.services.interfaces.cloud_client_port_interface im
 from vibey.domain.engine.services.azure_target_scope import AzureTargetScope
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
 from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.infrastructure.engine.services.consent_guard import ConsentGuard
 from vibey.infrastructure.engine.services.interfaces.in_memory_aws_client_adapter_interface import (
     InMemoryAwsClientAdapterInterface,
 )
@@ -51,7 +50,8 @@ class InMemoryAWSClientAdapter(InMemoryAwsClientAdapterInterface):
     async def execute_plan(
         self, spec: DeploymentSpec, consent: DeploymentConsent
     ) -> AzureExecutionResult:
-        # In declared-only mode simply record without mutation.
+        ConsentGuard().require(consent, spec.scope_digest())
+        # Declared-only: record in memory, mutate nothing.
         now = datetime.now(UTC)
         result = AzureExecutionResult(
             deployment_id=f"aws-dep-{spec.spec_id}",
@@ -79,7 +79,7 @@ class InMemoryAWSClientAdapter(InMemoryAwsClientAdapterInterface):
     async def delete_resource(
         self, scope: AzureTargetScope, resource_id: str, consent: DeploymentConsent
     ) -> None:
-        # Declared-only: no real deletion, just keep state.
+        ConsentGuard().require(consent, scope.digest())
         self.resources.pop(resource_id, None)
 
     AWSClientPort = CloudClientPortInterface

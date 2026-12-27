@@ -11,6 +11,8 @@ from vibey.infrastructure.engine.services.interfaces.messaging_responder_interfa
 )
 from vibey.infrastructure.engine.services.messaging_responder import MessagingResponder
 
+_LABEL = "> Machine reply from vibey (automated, not a person)."
+
 
 def _inbound(author: str) -> InboundMessage:
     return InboundMessage(channel_id="!room:host", author=author, body="hello")
@@ -44,7 +46,9 @@ async def test_a_spent_budget_gets_no_answer() -> None:
 async def test_an_allowed_author_gets_one_reply_passed_through_as_data() -> None:
     policy = InMemoryInteractionPolicy(trusted=frozenset({"me"}))
 
-    assert await _respond(policy, "me") == [{"channel_id": "!room:host", "message": "data:done"}]
+    assert await _respond(policy, "me") == [
+        {"channel_id": "!room:host", "message": f"{_LABEL}\n\ndata:done"}
+    ]
     assert [question for question, _ in policy.asked] == [
         "is_own",
         "may_respond",
@@ -60,7 +64,7 @@ async def test_the_reply_length_is_a_setting() -> None:
     )
 
     assert await responder.respond(_inbound("me"), interactions=0, reply="done")
-    assert messaging.sent[0]["message"] == "data:d"
+    assert messaging.sent[0]["message"] == f"{_LABEL}\n\ndata:d"
 
 
 def test_the_responder_satisfies_its_interface() -> None:

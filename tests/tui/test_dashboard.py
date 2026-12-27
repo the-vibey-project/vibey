@@ -1,4 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -230,7 +231,10 @@ async def test_fetch_dashboard_state_from_db(tmp_path: Path) -> None:
         assert state.visual_decision == "OPTED_IN"
         assert state.queue_depth[JobState.READY] == 1
         assert len(state.circuits) == 1
-        assert len(state.ledger_tail) == 1
+        assert [e.kind for e in state.ledger_tail] == [
+            EventKind.JOB_ENQUEUED,
+            EventKind.VISUAL_DESIGN_OPTED_IN,
+        ]
 
 
 @pytest.mark.asyncio
@@ -332,6 +336,12 @@ async def test_build_replay_states_and_replay_app() -> None:
         payload={"phase": "design"},
         digest="d2",
     )
+    # A late queue record names its job's phase, which is not the project's.
+    late = replace(
+        ev1, seq=3, event_id=uuid4(), cycle=0, phase=Phase.INTAKE, kind=EventKind.JOB_SUCCEEDED
+    )
+    replayed = Dashboard.build_replay_states(project, [ev1, ev2, late])
+    assert (replayed[3].phase, replayed[3].cycle) == (Phase.DESIGN, 1)
 
     states = Dashboard.build_replay_states(project, [ev1, ev2])
     assert len(states) == 3

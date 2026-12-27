@@ -516,3 +516,55 @@ async def test_a_correction_supersedes_without_mutating_the_original(ledger: Led
     assert events == (original, correction)
     assert LedgerHost.open_items(events, EventKind.DECISION_RECORDED) == ("d2",)
     assert LedgerChain().verify(project, events).ok
+
+
+async def test_a_job_restating_its_own_latest_entry_appends_nothing(ledger: Ledger) -> None:
+    # ``PostgresLedgerRepository._restated`` / ``LedgerRestatement`` (vibey#1887): a redelivered
+    # job is handed the stored event back.
+    project_id = await ledger.new_project()
+    one = draft(
+        project_id,
+        {"artifact_id": "a-1", "passed": True},
+        kind=EventKind.ARTIFACT_PRODUCED,
+        job_id=UUID(int=1),
+    )
+
+    first = await ledger.repo.append(one)
+    again = await ledger.repo.append(one)
+
+    assert again == first
+    assert await ledger.repo.latest_seq(project_id) == 1
+
+
+async def test_only_an_unchanged_claim_by_the_same_job_is_left_out(ledger: Ledger) -> None:
+    # The same identity with a new payload, by another job, from an engine run, after the
+    # finding's state moved on, or in another cycle is new information: it is appended. So is
+    # anything with no job and any entry that names nothing.
+    project_id = await ledger.new_project()
+    finding: dict[str, object] = {"finding_id": "f-1"}
+    job = UUID(int=1)
+    drafts = [
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RESOLVED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, {**finding, "n": 2}, kind=EventKind.FINDING_RAISED, job_id=job),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=UUID(int=2)),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED, job_id=UUID(int=2), cycle=2),
+        draft(
+            project_id,
+            finding,
+            kind=EventKind.FINDING_RAISED,
+            job_id=UUID(int=2),
+            cycle=2,
+            causation_id=UUID(int=3),
+        ),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED),
+        draft(project_id, finding, kind=EventKind.FINDING_RAISED),
+        draft(project_id, {"n": 1}, job_id=job),
+        draft(project_id, {"n": 1}, job_id=job),
+    ]
+
+    for one in drafts:
+        await ledger.repo.append(one)
+
+    assert await ledger.repo.latest_seq(project_id) == len(drafts)

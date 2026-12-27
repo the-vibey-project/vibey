@@ -29,6 +29,9 @@ from vibey.infrastructure.engine.models.event_row_mapper import (
     EventRowMapper,
 )
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.ledger_search_compiler import LedgerSearchCompiler
 from vibey.infrastructure.engine.repositories.ledger_search_repository import LedgerSearchRepository
@@ -225,28 +228,28 @@ def test_the_seams_are_satisfied() -> None:
 # -- against Postgres -------------------------------------------------------
 
 
-async def test_the_repository_is_the_application_port(migrated_pool: asyncpg.Pool) -> None:
-    assert isinstance(PostgresLedgerSearchRepository(migrated_pool), LedgerSearchInterface)
+async def test_the_repository_is_the_application_port(orm: PostgresOrmInterface) -> None:
+    assert isinstance(PostgresLedgerSearchRepository(orm), LedgerSearchInterface)
 
 
 async def test_no_criteria_returns_the_latest_events_oldest_first(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    events = await _seed(migrated_pool, project_id)
-    result = await PostgresLedgerSearchRepository(migrated_pool).search(project_id, LedgerQuery())
+    events = await _seed(orm, orm_project_id)
+    result = await PostgresLedgerSearchRepository(orm).search(orm_project_id, LedgerQuery())
 
     assert result.events == tuple(events)
     assert result.truncated is False
 
 
 async def test_the_limit_keeps_the_latest_and_says_older_ones_were_cut(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    await _seed(migrated_pool, project_id)
-    repo = PostgresLedgerSearchRepository(migrated_pool)
+    await _seed(orm, orm_project_id)
+    repo = PostgresLedgerSearchRepository(orm)
 
-    cut = await repo.search(project_id, LedgerQuery(limit=2))
-    exact = await repo.search(project_id, LedgerQuery(limit=6))
+    cut = await repo.search(orm_project_id, LedgerQuery(limit=2))
+    exact = await repo.search(orm_project_id, LedgerQuery(limit=6))
 
     assert [e.seq for e in cut.events] == [5, 6]
     assert cut.truncated is True
@@ -254,18 +257,18 @@ async def test_the_limit_keeps_the_latest_and_says_older_ones_were_cut(
     assert exact.truncated is False
 
 
-async def test_by_record_id(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    events = await _seed(migrated_pool, project_id)
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(event_id=events[3].event_id)) == [4]
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(event_id=uuid4())) == []
+async def test_by_record_id(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    events = await _seed(orm, orm_project_id)
+    assert await _seqs(orm, orm_project_id, LedgerQuery(event_id=events[3].event_id)) == [4]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(event_id=uuid4())) == []
 
 
 async def test_a_digest_matches_every_record_with_that_payload(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    await _seed(migrated_pool, project_id)
+    await _seed(orm, orm_project_id)
     empty = LedgerQuery(digest=Ledger.digest_event({}))
-    assert await _seqs(migrated_pool, project_id, empty) == [2, 5]
+    assert await _seqs(orm, orm_project_id, empty) == [2, 5]
 
 
 @pytest.mark.parametrize(
@@ -279,28 +282,26 @@ async def test_a_digest_matches_every_record_with_that_payload(
     ],
 )
 async def test_by_actor(
-    migrated_pool: asyncpg.Pool, project_id: UUID, actor: Actor, seqs: list[int]
+    orm: PostgresOrmInterface, orm_project_id: UUID, actor: Actor, seqs: list[int]
 ) -> None:
-    await _seed(migrated_pool, project_id)
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(actor=actor)) == seqs
+    await _seed(orm, orm_project_id)
+    assert await _seqs(orm, orm_project_id, LedgerQuery(actor=actor)) == seqs
 
 
-async def test_the_time_window_is_half_open(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    await _seed(migrated_pool, project_id)
+async def test_the_time_window_is_half_open(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    await _seed(orm, orm_project_id)
     window = LedgerQuery(since=T0 + timedelta(minutes=1), until=T0 + timedelta(minutes=3))
-    assert await _seqs(migrated_pool, project_id, window) == [2, 3]
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(since=T0 + timedelta(minutes=5))) == [
-        6
-    ]
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(until=T0 + timedelta(minutes=1))) == [
-        1
-    ]
+    assert await _seqs(orm, orm_project_id, window) == [2, 3]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(since=T0 + timedelta(minutes=5))) == [6]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(until=T0 + timedelta(minutes=1))) == [1]
 
 
-async def test_any_of_several_kinds(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    await _seed(migrated_pool, project_id)
+async def test_any_of_several_kinds(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    await _seed(orm, orm_project_id)
     findings = LedgerQuery(kinds=frozenset({EventKind.FINDING_RAISED, EventKind.FINDING_RESOLVED}))
-    assert await _seqs(migrated_pool, project_id, findings) == [5, 6]
+    assert await _seqs(orm, orm_project_id, findings) == [5, 6]
 
 
 def test_an_unrecognized_kind_is_bound_as_its_exact_text() -> None:
@@ -342,32 +343,34 @@ async def test_a_kind_a_newer_vibey_wrote_is_found_and_read_back(
     assert await _seqs(migrated_pool, project_id, other_case) == []
 
 
-async def test_text_is_case_insensitive(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    await _seed(migrated_pool, project_id)
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(text="goal")) == [1]
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(text="nowhere")) == []
+async def test_text_is_case_insensitive(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    await _seed(orm, orm_project_id)
+    assert await _seqs(orm, orm_project_id, LedgerQuery(text="goal")) == [1]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(text="nowhere")) == []
 
 
 async def test_wildcards_in_the_text_are_literal(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    await _seed(migrated_pool, project_id)
+    await _seed(orm, orm_project_id)
     # Unescaped, "100%" would also match "1000 done", and "a_b" any "a?b".
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(text="100%")) == [3]
-    assert await _seqs(migrated_pool, project_id, LedgerQuery(text="a_b")) == [6]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(text="100%")) == [3]
+    assert await _seqs(orm, orm_project_id, LedgerQuery(text="a_b")) == [6]
 
 
-async def test_a_hostile_needle_is_just_text(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    await _seed(migrated_pool, project_id)
+async def test_a_hostile_needle_is_just_text(
+    orm: PostgresOrmInterface, orm_project_id: UUID
+) -> None:
+    await _seed(orm, orm_project_id)
     hostile = LedgerQuery(text="'); DELETE FROM project; --")
-    assert await _seqs(migrated_pool, project_id, hostile) == []
-    assert len(await _seqs(migrated_pool, project_id, LedgerQuery())) == 6
+    assert await _seqs(orm, orm_project_id, hostile) == []
+    assert len(await _seqs(orm, orm_project_id, LedgerQuery())) == 6
 
 
-async def test_criteria_combine_with_and(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    await _seed(migrated_pool, project_id)
+async def test_criteria_combine_with_and(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    await _seed(orm, orm_project_id)
     query = LedgerQuery(actor=Actor(ActorScope.ENGINE, "claudeloop"), text="done")
-    assert await _seqs(migrated_pool, project_id, query) == [4]
+    assert await _seqs(orm, orm_project_id, query) == [4]
 
 
 async def test_a_search_never_crosses_into_another_project(
@@ -400,9 +403,9 @@ async def test_the_search_indexes_exist(migrated_pool: asyncpg.Pool) -> None:
 
 
 async def test_a_substituted_compiler_and_row_mapper_are_used(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    events = await _seed(migrated_pool, project_id)
+    events = await _seed(orm, orm_project_id)
     seen: list[str] = []
 
     class _Rows:
@@ -411,13 +414,13 @@ async def test_a_substituted_compiler_and_row_mapper_are_used(
             return LedgerRepository.event_rows().to_event(row)
 
     class _OnlyTheFirst:
-        def compile(self, project_id: UUID, query: LedgerQuery, *, fetch: int) -> Select[Any]:
+        def compile(self, orm_project_id: UUID, query: LedgerQuery, *, fetch: int) -> Select[Any]:
             return LedgerSearchCompiler().compile(
-                project_id, LedgerQuery(event_id=events[0].event_id), fetch=fetch
+                orm_project_id, LedgerQuery(event_id=events[0].event_id), fetch=fetch
             )
 
-    repo = PostgresLedgerSearchRepository(migrated_pool, compiler=_OnlyTheFirst(), rows=_Rows())
-    result = await repo.search(project_id, LedgerQuery())
+    repo = PostgresLedgerSearchRepository(orm, compiler=_OnlyTheFirst(), rows=_Rows())
+    result = await repo.search(orm_project_id, LedgerQuery())
 
     assert [e.seq for e in result.events] == [1]
     assert seen == [str(events[0].event_id)]

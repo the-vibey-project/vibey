@@ -35,7 +35,7 @@ def complete_inventory() -> VisualInventory:
 async def test_save_load_and_publish_visual_artifacts(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     inventories = FileVisualInventoryRepository(projects)
 
@@ -49,7 +49,7 @@ async def test_save_load_and_publish_visual_artifacts(
 async def test_load_missing_inventory_returns_none_and_unknown_project_fails(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
-    projects = PostgresProjectRepository(migrated_pool, orm=migrated_pool)
+    projects = PostgresProjectRepository(migrated_pool)
     project = await projects.create("demo", tmp_path, max_cycles=10, config={})
     inventories = FileVisualInventoryRepository(projects)
     assert await inventories.load(project.project_id, 1) is None

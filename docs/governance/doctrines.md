@@ -168,13 +168,17 @@ carried 8.c; its paid defaults set, and OpenCode repealed in favour of VS Code, 
 the merge that carried them; its cap, and the one path to no cap, set by the merge
 that carried that paragraph; two paid adapters retired by the merge that carries
 ADR-0078 — under Article II.3 a ratification-ready draft until the operator's merge
-carries it)*: every operational surface of vibey defaults to
+carries it; its sovereign VS Code named as Code - OSS, `claudeloop-local` placed in
+`paidloop` and its cache named as Valkey, by the merge that carries those words —
+under Article II.3 a ratification-ready draft until the operator's merge carries it)*:
+every operational surface of vibey defaults to
 the freest, most sovereign, self-hosted, free option — and never, ever, to a paid
 platform. This is specific and enumerated, because a preference without a
 concrete default is a platitude:
 
-- **Engines** default to **`paidloop`**, whose default adapter is **`claudeloop`**, the Claude Code CLI (ADR-0107), the one declared exception to sub-doctrine 8.a's sovereign-first rule. **`sovereignloop`** (8.c), which drives the models and tools that run on the operator's own hardware and need no subscription — this era's default model (8.d), and **VS Code** when its provider is local — is **opt-in** by its switch, and **`gptossloop`** is the sovereign **failover** when the paid engine cannot carry the work (`[failover] target_engine`). **`codexloop`**, and VS Code on a paid provider, are
-  declared-only. OpenCode is repealed as an engine of either loop; VS Code takes
+- **Engines** default to **`paidloop`**, whose default adapter is **`claudeloop`**, the Claude Code CLI (ADR-0107), the one declared exception to sub-doctrine 8.a's sovereign-first rule. **`sovereignloop`** (8.c), which drives the models and tools that run on the operator's own hardware and need no subscription — this era's default model (8.d), and **VS Code's open-source build, Code - OSS as VSCodium ships it,** when its provider is local — is **opt-in** by its switch, and **`gptossloop`** is the sovereign **failover** when the paid engine cannot carry the work (`[failover] target_engine`). **`codexloop`**, Microsoft's VS Code on a paid provider, and
+  **`claudeloop-local`**, which is Claude Code driving a local model and is paid-side
+  because its tool is not free, are declared-only. OpenCode is repealed as an engine of either loop; VS Code takes
   its place in both, and the runner that drove OpenCode is retired once the VS Code
   adapter carries its work.
 - **Cloud** defaults to **self-hosted OpenStack**, never to a hosted provider.
@@ -205,7 +209,7 @@ concrete default is a platitude:
   Zoom, WhatsApp, Telegram, Facebook Messenger, Instagram and TikTok are
   declared-only.
 - **Configuration** defaults to **self-hosted Infisical**, the **cache** to
-  **Redis**, the **bus** to **RabbitMQ**, **blob storage** to **Garage** (the S3
+  **Valkey** (it speaks the Redis protocol), the **bus** to **RabbitMQ**, **blob storage** to **Garage** (the S3
   protocol) and **security events** to **Wazuh**, each running in the operator's
   own cluster. Their hosted equivalents are declared-only.
 
@@ -237,7 +241,10 @@ model, through `claudeloop`, and paidloop turns to its other adapters only when
 Claude cannot carry the work; **VS Code** is the default IDE for paid loops; **AWS**
 is the default paid cloud; **GitHub** is the default paid forge. A default among paid
 options never makes paid a default over sovereign (8.a): it only settles which paid
-option a declaration reaches.
+option a declaration reaches. **Interim, for the cloud** *(ruled by the operator
+2026-12-26; ratified by the merge that carries this sentence)*: until an AWS deployment
+adapter exists, a declaration that names no cloud reaches **Azure**; the merge that
+delivers that adapter returns the default to AWS.
 
 **The cap, and the one path to no cap.** A declaration of paid use carries a budget
 cap, and the brake stops paid work when the ledger's own tally of spend reaches it:
@@ -274,10 +281,11 @@ the number measured on each device by the merge that carried that sentence; its
 sovereign runners named by the merge that carries ADR-0064, and its paid adapters
 narrowed by the merge that carries ADR-0078; its heading retitled, at the operator's
 ruling of 2026-10-24 (#668), to say what its body has said since the two-loop
-amendment — under Article II.3 each a
-ratification-ready draft until the operator's merge carries it)*: the family runs **exactly two loops**. **`sovereignloop`** — what `gptossloop`
+amendment; its paid adapters completed by the merge that carries those words — under
+Article II.3 each a ratification-ready draft until the operator's merge carries it)*: the family runs **exactly two loops**. **`sovereignloop`** — what `gptossloop`
 and `qwenloop` become — drives the models and tools that run on the operator's own hardware;
-**`paidloop`** drives every paid engine, with `claudeloop` and `codexloop`
+**`paidloop`** drives every paid engine, with `claudeloop` (its default),
+`codexloop`, Microsoft's VS Code on a paid provider and `claudeloop-local`
 as its adapters. Each loop runs as
 **a single instance per model**, and that
 instance takes its work from **a queue** on the bus surface (8.b). Nothing starts
@@ -320,7 +328,9 @@ unfinished work returns to the queue for the instance that replaces it: a
 restart, never a second copy, is how a loop survives a death.
 
 **8.d — the living model standard** *(ratified by the merge that carried this
-entry; its designated default recorded by the merge that carried that paragraph)*:
+entry; its designated default recorded by the merge that carried that paragraph;
+its tiers set by the merge that carries them — under Article II.3 a ratification-ready
+draft until the operator's merge carries it)*:
 vibey supports **every gold-standard free model that runs on a Linux or
 macOS laptop, at every point in time** — not the best model of the day this was
 written, but whichever models are the best free models for each class of laptop,
@@ -341,6 +351,13 @@ promptly, in the catalogue and in the default selection, and the model it displa
 stays supported until nothing depends on it. Which models are the gold standard is
 a judgment, and it is recorded rather than asserted (10.f): the catalogue names, for
 each choice, the evidence behind it and the date it was made.
+
+**Tiers.** The catalogue sorts the laptops it supports into memory tiers. In every
+tier the designated default below fits, it is that tier's default, and every other
+model the catalogue supports there is an opt-in alternative a human names. A tier the
+designated default does not fit has a default of its own, chosen on recorded evidence
+as above; within any tier, where two models are otherwise comparable, the license
+rule above decides, and an OSI-approved license wins the tie.
 
 **The designated default, for this era** *(recorded 2026-09-22)*: the default free
 model is **GPT-OSS 20B**, served by **Ollama**. It was chosen by measurement on the
@@ -538,6 +555,8 @@ subject to the human merge required by Article II.3.
 
 **9.m — the gates are a ladder** *(ratified by the merge that carries ADR-0120)*: the checks a change must pass are declared once, as levels from smallest to largest, one for each step it takes from a commit to a release, and every level holds everything the level below it holds. The hooks, the pipelines and the tooling read that one declaration; none keeps a list of its own, and a test fails when a level stops holding the one below or a trigger stops earning its level. The earliest level is the smallest, so that running it is never a reason to skip it; the level a release passes through holds every check there is. Where the level a change has earned is in doubt, it runs the larger one, because a skipped check reports as a passed one. Within a level, checks that do not depend on one another run side by side, and splitting a check over several workers changes where it runs and nothing about what it proves: a lost worker is a failure, never a smaller result. A level is made faster by parallelism and caching, never by taking a check out of the level that holds it (9.h).
 
+**9.n — one way into the database** *(proposed; ratification requires the operator's merge; ADR-0136)*: every read and write of the project's own database goes through one declared seam, and nothing else holds a connection pool or opens a connection. The schema has one mapping in code and its history stays in forward-only, checksummed files. Where the database offers something the seam cannot express, the exception is written down, named to the module that needs it, and ratified by the operator; until then it is recorded debt. What is left of the old way is counted by a check that lets it shrink and never grow.
+
 ## 10 — No guarantees
 
 Internet, power, the developer's laptop, and every third-party dependency: never
@@ -618,6 +637,8 @@ Durable storage is necessary and not sufficient, because one disk is one failure
 **10.n — drive the runners, never the provider** *(ratified by the merge that carried this entry; ADR-0001)*: vibey orchestrates the family's runners and does not reimplement them. Build work reaches a model only through a runner the family ships, started as a subprocess from its descriptor, and never through a provider's interface called from the conductor itself. The runner is where a model's limits, credentials, capacity signals and failures are handled once and tested once (10.e); a conductor that also spoke to providers would hold a second, untested copy of all of it.
 
 **10.o — no citation without a fetch** *(ratified by the merge that carried this entry; ADR-0027)*: no citation, link or quoted source is emitted that the system did not itself retrieve and read for the work that cites it. A model's recollection of a source is a claim, not evidence (10.f): a design, a review or a document names only the sources it fetched, and where nothing could be fetched it says so and parks the question for a human instead of inventing a reference.
+
+**10.p — an archive claims only what it holds** *(proposed; ratification requires the operator's merge; ADR-0135)*: whatever this project calls an archive, or offers as the whole record, keeps every record of the span it claims, never makes room by dropping one, and states that span as far as it has verified it (10.f). A record it cannot produce or verify is reported missing, with the reason, and never answered as a shorter history. It serves what it withholds from the public to no one who has not proved who they are (7.c, 10.c).
 
 ## 11 — The living roadmap
 

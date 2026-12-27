@@ -286,7 +286,9 @@ def test_research_without_evidence_parks_a_research_evidence_gate(
     (done,) = _jobs(app, project_id)
     assert done.state.value == "succeeded"
     (recorded,) = [
-        event for event in app.factory.persistence.ledger.events if event.job_id == job.id
+        event
+        for event in app.factory.persistence.ledger.events
+        if event.job_id == job.id and not event.kind.value.startswith("Job")
     ]
     assert recorded.engine_id is not None and recorded.engine_id.value == "gptossloop"
     assert recorded.provenance.value == "untrusted"

@@ -231,12 +231,16 @@ summary with its assumptions beside it."""
             EventKind.ULTRA_STOPPED,
             EventKind.ULTRA_PASS_COMPLETED,
             EventKind.ULTRA_NO_CAP_CHANGED,
+            # Names the operator's host and what it was doing.
+            EventKind.ETERNITY_BACKED_OFF,
             # Failover and handback name the operator's engines, accounts and probes.
             EventKind.ENGINE_FAILED_OVER,
             EventKind.ENGINE_PROBED,
             EventKind.ENGINE_HANDED_BACK,
             # Names the operator's engines and their measured outcomes.
             EventKind.WEIGHTS_DERIVED,
+            # Which corpora the operator keeps, until a ruling says it may be shown.
+            EventKind.CORPUS_REFRESHED,
             # Hybrid dispatch names the operator's engines, their slots and the paid cap.
             EventKind.ENGINE_SLOT_WAIT_STARTED,
             EventKind.ENGINE_OVERFLOW_SELECTED,

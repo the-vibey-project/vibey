@@ -14,7 +14,6 @@ import stat
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 import typer
@@ -163,7 +162,7 @@ def _commands(
 def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Paths]:
     """`vibey loops ...` through the real app, its commands pointed at `tmp_path`, run from a
     project folder of its own."""
-    monkeypatch.setattr(LoopsBundle, "loops_bundle", Mock(return_value=_commands(tmp_path)))
+    monkeypatch.setattr(LoopsBundle, "loops_bundle", lambda *_, **__: _commands(tmp_path))
     project = tmp_path / "project"
     project.mkdir()
     monkeypatch.chdir(project)

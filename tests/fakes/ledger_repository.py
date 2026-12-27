@@ -39,6 +39,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.ledger_event import LedgerEvent
 from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_restatement import LedgerRestatement
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
@@ -113,6 +114,23 @@ class InMemoryLedgerRepository:
         # `json.dumps(redacted_payload)` is an argument to the append_event call, so a
         # payload JSON cannot carry raises before any seq is claimed.
         stored = json.dumps(payload)
+        # PostgresLedgerRepository._restated: a job restating its own latest entry appends
+        # nothing and is handed the stored event back (vibey#1887).
+        restatements = LedgerRestatement()
+        identity = restatements.identity(
+            draft.kind, draft.payload, job_id=draft.job_id, causation_id=draft.causation_id
+        )
+        if identity is not None:
+            latest = restatements.latest(self._events.get(draft.project_id, ()), identity)
+            if latest is not None and restatements.restates(
+                latest,
+                job_id=draft.job_id,
+                cycle=draft.cycle,
+                phase=draft.phase,
+                kind=draft.kind,
+                digest=digest,
+            ):
+                return self._copy(latest)
         # PostgreSQL then casts the argument (`$11::jsonb`) before append_event's body
         # runs, so jsonb's refusals come before the foreign key's; none claims a seq.
         self._as_jsonb(stored)

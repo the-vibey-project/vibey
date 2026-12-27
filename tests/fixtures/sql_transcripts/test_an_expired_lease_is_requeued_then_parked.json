@@ -1,0 +1,1895 @@
+{
+  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
+  "exchanges": [
+    {
+      "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",
+      "params": {
+        "name": "demo",
+        "repo_path": "/tmp/demo",
+        "config": {}
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO job (project_id, cycle, phase, kind, work_item_id, payload, requirement, idempotency_key, max_attempts, run_after) VALUES (%(project_id)s::UUID, %(cycle)s, %(phase)s, %(kind)s, %(work_item_id)s, %(payload)s::JSONB, %(requirement)s::JSONB, %(idempotency_key)s, %(max_attempts)s, coalesce(%(param_1)s, now())) ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "project_id": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "cycle": 1,
+        "phase": "build",
+        "kind": "build.implement",
+        "work_item_id": null,
+        "payload": {
+          "subject": "retried"
+        },
+        "requirement": {},
+        "idempotency_key": "key-retried",
+        "max_attempts": 7,
+        "param_1": null
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "ready",
+          0,
+          null,
+          {
+            "subject": "retried"
+          },
+          {},
+          "key-retried",
+          0,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobEnqueued",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.864275+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "ready",
+          "attempts": 0,
+          "max_attempts": 7,
+          "idempotency_key": "key-retried",
+          "priority": 0,
+          "run_after": "2026-12-27T14:14:34.864275+00:00",
+          "work_item_id": null,
+          "depends_on": [],
+          "job_payload": {
+            "subject": "retried"
+          },
+          "requirement": {}
+        },
+        "param_12": "7e0c9f490882a3d2b350e81e4c93ed7aa78271bb8f52956438db3f81f9d45d96"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 1
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "c3a9a175-f369-4b24-afc2-d7037d0b938b"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          1,
+          "build",
+          "JobEnqueued",
+          null,
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          {
+            "state": "ready",
+            "attempts": 0,
+            "job_kind": "build.implement",
+            "priority": 0,
+            "run_after": "2026-12-27T14:14:34.864275+00:00",
+            "depends_on": [],
+            "job_payload": {
+              "subject": "retried"
+            },
+            "requirement": {},
+            "max_attempts": 7,
+            "work_item_id": null,
+            "idempotency_key": "key-retried"
+          },
+          "7e0c9f490882a3d2b350e81e4c93ed7aa78271bb8f52956438db3f81f9d45d96"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_job_ready",
+        "pg_notify_3": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, attempts=(job.attempts + %(attempts_1)s), lease_owner=%(lease_owner)s, lease_expires_at=(now() + %(param_1)s), updated_at=now() WHERE job.id = (SELECT j.id FROM job AS j WHERE j.project_id = %(project_id_1)s::UUID AND j.state = %(state_1)s AND j.run_after <= now() AND CAST(j.phase AS TEXT) IN (__[POSTCOMPILE_param_2]) AND NOT (EXISTS (SELECT * FROM project WHERE project.id = j.project_id AND CAST(project.phase AS TEXT) = %(param_3)s)) AND NOT (EXISTS (SELECT * FROM job_dependency, job AS p WHERE job_dependency.job_id = j.id AND job_dependency.depends_on_job_id = p.id AND p.state != %(state_2)s)) ORDER BY j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC LIMIT %(param_4)s FOR UPDATE SKIP LOCKED) RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "state": "leased",
+        "attempts_1": 1,
+        "lease_owner": "w1",
+        "param_1": {
+          "$timedelta": "-1.0"
+        },
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "state_1": "ready",
+        "param_2": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ],
+        "param_3": "abandoned",
+        "state_2": "succeeded",
+        "param_4": 1
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "leased",
+          0,
+          null,
+          {
+            "subject": "retried"
+          },
+          {},
+          "key-retried",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          "w1",
+          {
+            "$datetime": "2026-12-27T14:14:33.876515+00:00"
+          },
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.876515+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobClaimed",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.876515+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "leased",
+          "attempts": 1,
+          "max_attempts": 7,
+          "owner": "w1",
+          "lease_expires_at": "2026-12-27T14:14:33.876515+00:00",
+          "assigned_engine": null
+        },
+        "param_12": "945ee2be448146cb27f0630f268704b88c6dd986925609f5ce7cb96295df441b"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          2
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 2
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "0b0d4116-6186-4032-b8fb-5709eff5c417"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          2,
+          1,
+          "build",
+          "JobClaimed",
+          null,
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.876515+00:00"
+          },
+          {
+            "owner": "w1",
+            "state": "leased",
+            "attempts": 1,
+            "job_kind": "build.implement",
+            "max_attempts": 7,
+            "assigned_engine": null,
+            "lease_expires_at": "2026-12-27T14:14:33.876515+00:00"
+          },
+          "945ee2be448146cb27f0630f268704b88c6dd986925609f5ce7cb96295df441b"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO job (project_id, cycle, phase, kind, work_item_id, payload, requirement, idempotency_key, max_attempts, run_after) VALUES (%(project_id)s::UUID, %(cycle)s, %(phase)s, %(kind)s, %(work_item_id)s, %(payload)s::JSONB, %(requirement)s::JSONB, %(idempotency_key)s, %(max_attempts)s, coalesce(%(param_1)s, now())) ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "project_id": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "cycle": 1,
+        "phase": "build",
+        "kind": "build.implement",
+        "work_item_id": null,
+        "payload": {
+          "subject": "spent"
+        },
+        "requirement": {},
+        "idempotency_key": "key-spent",
+        "max_attempts": 1,
+        "param_1": null
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "ready",
+          0,
+          null,
+          {
+            "subject": "spent"
+          },
+          {},
+          "key-spent",
+          0,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobEnqueued",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.879937+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "ready",
+          "attempts": 0,
+          "max_attempts": 1,
+          "idempotency_key": "key-spent",
+          "priority": 0,
+          "run_after": "2026-12-27T14:14:34.879937+00:00",
+          "work_item_id": null,
+          "depends_on": [],
+          "job_payload": {
+            "subject": "spent"
+          },
+          "requirement": {}
+        },
+        "param_12": "65531530e0fd54213230eb0adcd864a91a8424eac4d0cf86b9491b94fbca9ae5"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          3
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 3
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "ca9f6b41-03a1-46fd-9d58-fdd921282828"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          3,
+          1,
+          "build",
+          "JobEnqueued",
+          null,
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          {
+            "state": "ready",
+            "attempts": 0,
+            "job_kind": "build.implement",
+            "priority": 0,
+            "run_after": "2026-12-27T14:14:34.879937+00:00",
+            "depends_on": [],
+            "job_payload": {
+              "subject": "spent"
+            },
+            "requirement": {},
+            "max_attempts": 1,
+            "work_item_id": null,
+            "idempotency_key": "key-spent"
+          },
+          "65531530e0fd54213230eb0adcd864a91a8424eac4d0cf86b9491b94fbca9ae5"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_job_ready",
+        "pg_notify_3": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, attempts=(job.attempts + %(attempts_1)s), lease_owner=%(lease_owner)s, lease_expires_at=(now() + %(param_1)s), updated_at=now() WHERE job.id = (SELECT j.id FROM job AS j WHERE j.project_id = %(project_id_1)s::UUID AND j.state = %(state_1)s AND j.run_after <= now() AND CAST(j.phase AS TEXT) IN (__[POSTCOMPILE_param_2]) AND NOT (EXISTS (SELECT * FROM project WHERE project.id = j.project_id AND CAST(project.phase AS TEXT) = %(param_3)s)) AND NOT (EXISTS (SELECT * FROM job_dependency, job AS p WHERE job_dependency.job_id = j.id AND job_dependency.depends_on_job_id = p.id AND p.state != %(state_2)s)) ORDER BY j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC LIMIT %(param_4)s FOR UPDATE SKIP LOCKED) RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "state": "leased",
+        "attempts_1": 1,
+        "lease_owner": "w2",
+        "param_1": {
+          "$timedelta": "-1.0"
+        },
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "state_1": "ready",
+        "param_2": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ],
+        "param_3": "abandoned",
+        "state_2": "succeeded",
+        "param_4": 1
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "leased",
+          0,
+          null,
+          {
+            "subject": "spent"
+          },
+          {},
+          "key-spent",
+          1,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          "w2",
+          {
+            "$datetime": "2026-12-27T14:14:33.883288+00:00"
+          },
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.883288+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobClaimed",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.883288+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "leased",
+          "attempts": 1,
+          "max_attempts": 1,
+          "owner": "w2",
+          "lease_expires_at": "2026-12-27T14:14:33.883288+00:00",
+          "assigned_engine": null
+        },
+        "param_12": "241c5a9c8e8e4df138cdbb1da2c8d8c23c1f3bcdacf32ad9aa34ef261ef760c6"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          4
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 4
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "afef0e5c-9785-424c-8a68-26ebea926860"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          4,
+          1,
+          "build",
+          "JobClaimed",
+          null,
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.883288+00:00"
+          },
+          {
+            "owner": "w2",
+            "state": "leased",
+            "attempts": 1,
+            "job_kind": "build.implement",
+            "max_attempts": 1,
+            "assigned_engine": null,
+            "lease_expires_at": "2026-12-27T14:14:33.883288+00:00"
+          },
+          "241c5a9c8e8e4df138cdbb1da2c8d8c23c1f3bcdacf32ad9aa34ef261ef760c6"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:34.885294+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id, job.project_id, job.cycle, job.phase, job.kind, job.attempts, job.max_attempts, job.lease_expires_at, job.lease_owner FROM job WHERE job.state = %(state_1)s AND job.lease_expires_at < now() AND CAST(job.phase AS TEXT) IN (__[POSTCOMPILE_param_1]) ORDER BY job.lease_expires_at, job.id",
+      "params": {
+        "state_1": "leased",
+        "param_1": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ]
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "attempts",
+        "max_attempts",
+        "lease_expires_at",
+        "lease_owner"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:33.876515+00:00"
+          },
+          "w1"
+        ],
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:33.883288+00:00"
+          },
+          "w2"
+        ]
+      ],
+      "rowcount": 2,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id, job.project_id, job.cycle, job.phase, job.kind, job.attempts, job.max_attempts, job.lease_expires_at, job.lease_owner FROM job WHERE job.state = %(state_1)s AND job.lease_expires_at < now() AND CAST(job.phase AS TEXT) IN (__[POSTCOMPILE_param_1]) ORDER BY job.lease_expires_at, job.id",
+      "params": {
+        "state_1": "leased",
+        "param_1": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ]
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "attempts",
+        "max_attempts",
+        "lease_expires_at",
+        "lease_owner"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:33.876515+00:00"
+          },
+          "w1"
+        ],
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:33.883288+00:00"
+          },
+          "w2"
+        ]
+      ],
+      "rowcount": 2,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id, job.project_id, job.cycle, job.phase, job.kind, job.attempts, job.max_attempts, job.lease_expires_at, job.lease_owner FROM job WHERE job.id = %(id_1)s::UUID AND job.state = %(state_1)s AND job.lease_expires_at < now() FOR UPDATE SKIP LOCKED",
+      "params": {
+        "id_1": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        },
+        "state_1": "leased"
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "attempts",
+        "max_attempts",
+        "lease_expires_at",
+        "lease_owner"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:33.876515+00:00"
+          },
+          "w1"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, run_after=greatest(job.run_after, now()), lease_owner=%(lease_owner)s, lease_expires_at=%(lease_expires_at)s, updated_at=now(), dispatch_seq=coalesce(nullif(job.dispatch_seq, %(nullif_1)s) + %(nullif_2)s, %(coalesce_1)s), dispatched_at=%(dispatched_at)s WHERE job.id = %(id_1)s::UUID RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "state": "ready",
+        "lease_owner": null,
+        "lease_expires_at": null,
+        "nullif_1": 0,
+        "nullif_2": 1,
+        "coalesce_1": 0,
+        "dispatched_at": null,
+        "id_1": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        }
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "ready",
+          0,
+          null,
+          {
+            "subject": "retried"
+          },
+          {},
+          "key-retried",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.864275+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "QueueReaped",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.887986+00:00"
+        },
+        "param_11": {
+          "object": "822c4b55-a460-42fb-b5b5-f6b8d3504718",
+          "queue": "job:0f0319e4-2db1-4646-8a38-948e716c6bbe",
+          "condition": "lease_expired",
+          "measured": 1.011471,
+          "threshold": 0.0,
+          "unit": "seconds past deadline",
+          "action": "requeue",
+          "source": "job_queue",
+          "episode": "",
+          "detail": {
+            "attempts": 1,
+            "attempt_limit": 7
+          }
+        },
+        "param_12": "69eae8d2b3b1179d2b146bf2d179144d0f160ad2b71eeb098b7e58009cf47fe7"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          5
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 5
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3f3d9100-6f46-401d-b418-465394b3fee5"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          5,
+          1,
+          "build",
+          "QueueReaped",
+          null,
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          },
+          {
+            "unit": "seconds past deadline",
+            "queue": "job:0f0319e4-2db1-4646-8a38-948e716c6bbe",
+            "action": "requeue",
+            "detail": {
+              "attempts": 1,
+              "attempt_limit": 7
+            },
+            "object": "822c4b55-a460-42fb-b5b5-f6b8d3504718",
+            "source": "job_queue",
+            "episode": "",
+            "measured": 1.011471,
+            "condition": "lease_expired",
+            "threshold": 0.0
+          },
+          "69eae8d2b3b1179d2b146bf2d179144d0f160ad2b71eeb098b7e58009cf47fe7"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobLeaseExpired",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.887986+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "ready",
+          "attempts": 1,
+          "max_attempts": 7,
+          "expired_owner": "w1",
+          "expired_at": "2026-12-27T14:14:33.876515+00:00"
+        },
+        "param_12": "56a16b3802ace1d6ac838443db3e901c91c4c7b6960fa55a51ac7f65da9f3528"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          6
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 6
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3174338f-f055-4203-a0f7-97cd13a003e5"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          6,
+          1,
+          "build",
+          "JobLeaseExpired",
+          null,
+          {
+            "$uuid": "822c4b55-a460-42fb-b5b5-f6b8d3504718"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          },
+          {
+            "state": "ready",
+            "attempts": 1,
+            "job_kind": "build.implement",
+            "expired_at": "2026-12-27T14:14:33.876515+00:00",
+            "max_attempts": 7,
+            "expired_owner": "w1"
+          },
+          "56a16b3802ace1d6ac838443db3e901c91c4c7b6960fa55a51ac7f65da9f3528"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id, job.project_id, job.cycle, job.phase, job.kind, job.attempts, job.max_attempts, job.lease_expires_at, job.lease_owner FROM job WHERE job.id = %(id_1)s::UUID AND job.state = %(state_1)s AND job.lease_expires_at < now() FOR UPDATE SKIP LOCKED",
+      "params": {
+        "id_1": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "state_1": "leased"
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "attempts",
+        "max_attempts",
+        "lease_expires_at",
+        "lease_owner"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          1,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:33.883288+00:00"
+          },
+          "w2"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:34.892380+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, attempts=greatest(job.attempts - %(attempts_1)s, %(greatest_1)s), lease_owner=%(lease_owner)s, lease_expires_at=%(lease_expires_at)s, updated_at=now() WHERE job.id = %(id_1)s::UUID RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "state": "awaiting_human",
+        "attempts_1": 1,
+        "greatest_1": 0,
+        "lease_owner": null,
+        "lease_expires_at": null,
+        "id_1": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        }
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          "build",
+          "build.implement",
+          "awaiting_human",
+          0,
+          null,
+          {
+            "subject": "spent"
+          },
+          {},
+          "key-spent",
+          0,
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T14:14:34.879937+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.892380+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO human_gate (project_id, job_id, kind, prompt, options, default_answer, timeout_at) VALUES (%(project_id)s::UUID, %(job_id)s::UUID, %(kind)s, %(prompt)s, %(options)s::JSONB, %(default_answer)s, %(timeout_at)s) RETURNING human_gate.gate_id",
+      "params": {
+        "project_id": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "job_id": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "kind": "delivery_exhausted",
+        "prompt": "job 'build.implement' (bd73675a-d9cd-4874-8c8f-3d6fe8a23a21) was handed out 1 time(s), its limit of 1, and each time its worker stopped without settling it: no ack, no nack, and no heartbeat before the lease ran out. Nothing retries it on its own. Answer anything to deliver it once more -- one attempt is refunded -- or fix what kills its worker first.",
+        "options": [],
+        "default_answer": null,
+        "timeout_at": null
+      },
+      "keys": [
+        "gate_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "2cec564e-76d6-416d-b9a5-f9e7f626b751"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_gate_raised",
+        "pg_notify_3": "2cec564e-76d6-416d-b9a5-f9e7f626b751"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "QueueReaped",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.892380+00:00"
+        },
+        "param_11": {
+          "object": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21",
+          "queue": "job:0f0319e4-2db1-4646-8a38-948e716c6bbe",
+          "condition": "poison",
+          "measured": 1.0,
+          "threshold": 1.0,
+          "unit": "attempts",
+          "action": "park",
+          "source": "job_queue",
+          "episode": "",
+          "detail": {
+            "overdue_seconds": 1.009092,
+            "holder": "unknown"
+          }
+        },
+        "param_12": "b5a511a2c4d73d26430732cb62bb525fa0ae0cbd720145534dd3f557578799f7"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          7
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 7
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "206b8df7-9472-4e55-a95b-55d6588f95a1"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          7,
+          1,
+          "build",
+          "QueueReaped",
+          null,
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.892380+00:00"
+          },
+          {
+            "unit": "attempts",
+            "queue": "job:0f0319e4-2db1-4646-8a38-948e716c6bbe",
+            "action": "park",
+            "detail": {
+              "holder": "unknown",
+              "overdue_seconds": 1.009092
+            },
+            "object": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21",
+            "source": "job_queue",
+            "episode": "",
+            "measured": 1.0,
+            "condition": "poison",
+            "threshold": 1.0
+          },
+          "b5a511a2c4d73d26430732cb62bb525fa0ae0cbd720145534dd3f557578799f7"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "JobLeaseExpired",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:34.892380+00:00"
+        },
+        "param_11": {
+          "job_kind": "build.implement",
+          "state": "awaiting_human",
+          "attempts": 0,
+          "max_attempts": 1,
+          "expired_owner": "w2",
+          "expired_at": "2026-12-27T14:14:33.883288+00:00"
+        },
+        "param_12": "73cb02b2a3ce09066bd2c31a0d8a0eabcca93501ce1787de4ed34b0a0bb2f8cd"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          8
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+        },
+        "seq_1": 8
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "0d6a9c04-f6b5-449f-a130-f687c41f38b9"
+          },
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          8,
+          1,
+          "build",
+          "JobLeaseExpired",
+          null,
+          {
+            "$uuid": "bd73675a-d9cd-4874-8c8f-3d6fe8a23a21"
+          },
+          null,
+          {
+            "$uuid": "97030d99-edef-5fab-86dc-662a8effd5b5"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T14:14:34.892380+00:00"
+          },
+          {
+            "state": "awaiting_human",
+            "attempts": 0,
+            "job_kind": "build.implement",
+            "expired_at": "2026-12-27T14:14:33.883288+00:00",
+            "max_attempts": 1,
+            "expired_owner": "w2"
+          },
+          "73cb02b2a3ce09066bd2c31a0d8a0eabcca93501ce1787de4ed34b0a0bb2f8cd"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id, job.project_id, job.cycle, job.phase, job.kind, job.attempts, job.max_attempts, job.lease_expires_at, job.lease_owner FROM job WHERE job.state = %(state_1)s AND job.lease_expires_at < now() AND CAST(job.phase AS TEXT) IN (__[POSTCOMPILE_param_1]) ORDER BY job.lease_expires_at, job.id",
+      "params": {
+        "state_1": "leased",
+        "param_1": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ]
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "attempts",
+        "max_attempts",
+        "lease_expires_at",
+        "lease_owner"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.project_id, count(*) AS ready, min(greatest(job.run_after, coalesce((SELECT max(parent.updated_at) AS max_1 FROM job_dependency JOIN job AS parent ON parent.id = job_dependency.depends_on_job_id WHERE job_dependency.job_id = job.id), job.run_after))) AS since, now() AS observed_at FROM job WHERE job.state = %(state_1)s AND job.run_after <= now() AND CAST(job.phase AS TEXT) IN (__[POSTCOMPILE_param_1]) AND NOT (EXISTS (SELECT * FROM job_dependency, job AS p WHERE job_dependency.job_id = job.id AND job_dependency.depends_on_job_id = p.id AND p.state != %(state_2)s)) GROUP BY job.project_id ORDER BY job.project_id",
+      "params": {
+        "state_1": "ready",
+        "param_1": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ],
+        "state_2": "succeeded"
+      },
+      "keys": [
+        "project_id",
+        "ready",
+        "since",
+        "observed_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "0f0319e4-2db1-4646-8a38-948e716c6bbe"
+          },
+          1,
+          {
+            "$datetime": "2026-12-27T14:14:34.887986+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T14:14:34.899487+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT count(*) AS count_1 FROM job WHERE job.kind = %(kind_1)s AND (job.payload ->> %(payload_1)s) = %(param_1)s",
+      "params": {
+        "kind_1": "bus.dead_letter",
+        "payload_1": "queue",
+        "param_1": "job:0f0319e4-2db1-4646-8a38-948e716c6bbe"
+      },
+      "keys": [
+        "count_1"
+      ],
+      "rows": [
+        [
+          0
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    }
+  ]
+}

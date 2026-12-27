@@ -29,7 +29,7 @@ from vibey.infrastructure.gh.services.forgejo_forge import ForgejoForge
 from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 
-FORGEJO_LISTS = ("issue", "change-request", "release", "label")
+FORGEJO_LISTS = ("issue", "comment", "change-request", "release", "label")
 
 
 class ScriptedForgejo:
@@ -53,6 +53,9 @@ def forgejo_world() -> dict[str, list[dict[str, Any]]]:
     return {
         f"{base}/issues": [
             {"id": 11, "number": 1, "title": "Broken", "updated_at": "2026-09-01T09:00:00Z"}
+        ],
+        f"{base}/issues/comments": [
+            {"id": 12, "body": "seen", "updated_at": "2026-09-01T10:00:00Z"}
         ],
         f"{base}/pulls": [
             {"id": 21, "number": 2, "title": "Fix", "updated_at": "2026-09-02T09:00:00Z"}
@@ -127,7 +130,7 @@ def test_a_class_the_forgejo_adapter_cannot_list_is_not_looked_at_never_empty(bo
     _, forgejo = both
     manifest = json.loads((forgejo / ForgeSnapshot.MANIFEST_NAME).read_text(encoding="utf-8"))
     assert manifest["complete"] is False
-    for name in ("comment", "review-comment", "milestone", "tag"):
+    for name in ("review-comment", "milestone", "tag"):
         entry = manifest["classes"][name]
         assert entry["status"] == "could-not-look"
         assert "does not support" in entry["problem"]

@@ -26,19 +26,18 @@ over the session -- even past the forbidden rule, as a widened grant would let i
 from __future__ import annotations
 
 import asyncio
-import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final, cast
-from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 
 import vibey.bootstrap.engine.services.bootstrap_support as bootstrap
+from tests.fakes.process import ScriptedProcess, ScriptedProcessSpawner
 from vibey.application.engine.contracts.run_spec import RunSpec
 from vibey.application.engine.contracts.run_web_access import RunWebAccess
 from vibey.application.engine.services.web_connector import WebConnector
@@ -136,6 +135,13 @@ def _check(env: Mapping[str, str], access: RunWebAccess, engine: str) -> None:
         assert env[SessionWebState.STATE_VARIABLE].startswith("none:")
 
 
+class _FakeBin:
+    """Every program is on this machine, under /fake/bin."""
+
+    def which(self, name: str) -> str | None:
+        return f"/fake/bin/{name}"
+
+
 async def _session(
     descriptor: EngineDescriptor,
     tmp_path: Path,
@@ -160,18 +166,7 @@ async def _session(
             env_overlay=LocalEndpointEnvironment(WORKER).overlay_for(descriptor.engine_id),
         )
     )
-    captured: dict[str, str] = {}
-
-    async def spawn(*argv: str, **kwargs: object) -> AsyncMock:
-        env = kwargs["env"]
-        assert isinstance(env, dict)
-        captured.update(env)
-        process = AsyncMock()
-        process.pid, process.returncode = 4242, None
-        return process
-
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    monkeypatch.setattr(shutil, "which", lambda name: f"/fake/bin/{name}")
+    spawner = ScriptedProcessSpawner({(): lambda: ScriptedProcess(hang=True, pid=4242)})
     worktree = tmp_path / "worktrees" / engine
     worktree.mkdir(parents=True)
     spec = RunSpec(
@@ -183,10 +178,12 @@ async def _session(
         web=access,
     )
     assert isinstance(adapter, LoopProcessAdapter)
+    adapter = replace(adapter, spawner=spawner, locator=_FakeBin())
     handle = await adapter.start(spec)
     LoopProcessAdapter._active_processes.pop(handle.run_id, None)  # noqa: SLF001
     for file in LoopProcessAdapter._diagnostic_files.pop(handle.run_id, ()):  # noqa: SLF001
         file.close()
+    captured = dict(spawner.spawns[-1].env) if spawner.spawns else {}
     assert captured, f"{engine}: nothing was spawned"
     return captured, access
 
@@ -343,7 +340,7 @@ async def test_the_walk_fails_when_any_forbidden_name_is_laid_over_the_session(
         ChildEnvironment.model_session_forbidden(),
         overlay_grants=(*ChildEnvironment.model_session_forbidden().overlay_grants, name),
     )
-    monkeypatch.setattr(ChildEnvironment, "model_session_forbidden", Mock(return_value=widened))
+    monkeypatch.setattr(ChildEnvironment, "model_session_forbidden", lambda *_, **__: widened)
     real = SessionWebOverlay.session_web_overlay().environment
 
     def leaking(web: RunWebAccess | None) -> dict[str, str]:

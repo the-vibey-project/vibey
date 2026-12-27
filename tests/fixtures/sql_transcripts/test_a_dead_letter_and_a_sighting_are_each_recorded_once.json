@@ -1,0 +1,1020 @@
+{
+  "schema_digest": "9ade03d462267a8860aa7dd077c7f69291424c7811e7fd9db467ec87d5482d95",
+  "exchanges": [
+    {
+      "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",
+      "params": {
+        "name": "demo",
+        "repo_path": "/tmp/demo",
+        "config": {}
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.016548+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "bus.dead_letter:b824aa9f0adf7e5566e10d86dff0cb8babe4f754ac92f43a4ba1b53f888fb24d",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id FROM job WHERE job.kind = %(kind_1)s AND job.idempotency_key = %(idempotency_key_1)s LIMIT %(param_1)s",
+      "params": {
+        "kind_1": "bus.dead_letter",
+        "idempotency_key_1": "bus.dead_letter:b824aa9f0adf7e5566e10d86dff0cb8babe4f754ac92f43a4ba1b53f888fb24d",
+        "param_1": 1
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO job (project_id, cycle, phase, kind, state, payload, idempotency_key) VALUES (%(project_id)s::UUID, %(cycle)s, %(phase)s, %(kind)s, %(state)s, %(payload)s::JSONB, %(idempotency_key)s) ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING job.id",
+      "params": {
+        "project_id": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "cycle": 1,
+        "phase": "intake",
+        "kind": "bus.dead_letter",
+        "state": "awaiting_human",
+        "payload": {
+          "origin_owned": true,
+          "queue": "vibey.work.dlq",
+          "origin_queue": "vibey.work",
+          "reason": "rejected",
+          "identity": "id:1",
+          "first_death_at": null,
+          "truncated": false,
+          "payload": null,
+          "body": "not json"
+        },
+        "idempotency_key": "bus.dead_letter:b824aa9f0adf7e5566e10d86dff0cb8babe4f754ac92f43a4ba1b53f888fb24d"
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "c073e3bc-2f69-43e6-8ec0-14b6f6ff510e"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO human_gate (project_id, job_id, kind, prompt, options, default_answer, timeout_at) VALUES (%(project_id)s::UUID, %(job_id)s::UUID, %(kind)s, %(prompt)s, %(options)s::JSONB, %(default_answer)s, %(timeout_at)s) RETURNING human_gate.gate_id",
+      "params": {
+        "project_id": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "job_id": {
+          "$uuid": "c073e3bc-2f69-43e6-8ec0-14b6f6ff510e"
+        },
+        "kind": "bus_dead_lettered",
+        "prompt": "A message dead-lettered from 'vibey.work' (reason: 'rejected') waits on 'vibey.work.dlq' as 'id:1'. Nothing retries it on its own. It cannot be replayed: its body is not a whole JSON object, or the queue its headers name is not one vibey owns. `--choice dismiss` settles it with nothing sent. The broker's copy stays on the dead-letter queue either way.",
+        "options": [
+          "dismiss"
+        ],
+        "default_answer": null,
+        "timeout_at": null
+      },
+      "keys": [
+        "gate_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "d553daa6-cd9e-4a61-a582-9a8fa5c1b03c"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_gate_raised",
+        "pg_notify_3": "d553daa6-cd9e-4a61-a582-9a8fa5c1b03c"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "param_2": 1,
+        "param_3": "intake",
+        "param_4": "QueueReaped",
+        "param_5": null,
+        "param_6": {
+          "$uuid": "c073e3bc-2f69-43e6-8ec0-14b6f6ff510e"
+        },
+        "param_7": null,
+        "param_8": {
+          "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+        },
+        "param_9": "untrusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:35.016548+00:00"
+        },
+        "param_11": {
+          "object": "id:1",
+          "queue": "vibey.work.dlq",
+          "condition": "dead_lettered",
+          "measured": 1.0,
+          "threshold": 1.0,
+          "unit": "messages",
+          "action": "park",
+          "source": "broker",
+          "episode": ""
+        },
+        "param_12": "3deddd1aad08cbcd78ec4f3944860687bb5cce064cd18d8fd3b387688829a3d0"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "seq_1": 1
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "daf2ba0b-206c-4baa-b1a5-e4538e1b5130"
+          },
+          {
+            "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+          },
+          1,
+          1,
+          "intake",
+          "QueueReaped",
+          null,
+          {
+            "$uuid": "c073e3bc-2f69-43e6-8ec0-14b6f6ff510e"
+          },
+          null,
+          {
+            "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+          },
+          "untrusted",
+          {
+            "$datetime": "2026-12-27T14:14:35.016548+00:00"
+          },
+          {
+            "unit": "messages",
+            "queue": "vibey.work.dlq",
+            "action": "park",
+            "object": "id:1",
+            "source": "broker",
+            "episode": "",
+            "measured": 1.0,
+            "condition": "dead_lettered",
+            "threshold": 1.0
+          },
+          "3deddd1aad08cbcd78ec4f3944860687bb5cce064cd18d8fd3b387688829a3d0"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.033802+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "bus.dead_letter:b824aa9f0adf7e5566e10d86dff0cb8babe4f754ac92f43a4ba1b53f888fb24d",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT job.id FROM job WHERE job.kind = %(kind_1)s AND job.idempotency_key = %(idempotency_key_1)s LIMIT %(param_1)s",
+      "params": {
+        "kind_1": "bus.dead_letter",
+        "idempotency_key_1": "bus.dead_letter:b824aa9f0adf7e5566e10d86dff0cb8babe4f754ac92f43a4ba1b53f888fb24d",
+        "param_1": 1
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "c073e3bc-2f69-43e6-8ec0-14b6f6ff510e"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT count(*) AS count_1 FROM job WHERE job.kind = %(kind_1)s AND (job.payload ->> %(payload_1)s) = %(param_1)s",
+      "params": {
+        "kind_1": "bus.dead_letter",
+        "payload_1": "queue",
+        "param_1": "vibey.work.dlq"
+      },
+      "keys": [
+        "count_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.036759+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.queue_reap:broker\u001fvibey.work\u001fstale_ready\u001fvibey.work\u001f",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.payload ->> %(payload_1)s AS anon_1 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_2)s) IN (__[POSTCOMPILE_param_1]) AND (coalesce((event.payload ->> %(payload_3)s), %(coalesce_1)s), (event.payload ->> %(payload_4)s), (event.payload ->> %(payload_5)s), (event.payload ->> %(payload_6)s), coalesce((event.payload ->> %(payload_7)s), %(coalesce_2)s)) = (%(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s) ORDER BY event.produced_at DESC, event.seq DESC LIMIT %(param_7)s",
+      "params": {
+        "payload_1": "action",
+        "kind_1": "QueueReaped",
+        "payload_2": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "payload_3": "source",
+        "coalesce_1": "broker",
+        "payload_4": "queue",
+        "payload_5": "condition",
+        "payload_6": "object",
+        "payload_7": "episode",
+        "coalesce_2": "",
+        "param_2": "broker",
+        "param_3": "vibey.work",
+        "param_4": "stale_ready",
+        "param_5": "vibey.work",
+        "param_6": "",
+        "param_7": 1
+      },
+      "keys": [
+        "anon_1"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.039308+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.queue_reap:broker\u001fvibey.work\u001fstale_ready\u001fvibey.work\u001f",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.payload ->> %(payload_1)s AS anon_1 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_2)s) IN (__[POSTCOMPILE_param_1]) AND (coalesce((event.payload ->> %(payload_3)s), %(coalesce_1)s), (event.payload ->> %(payload_4)s), (event.payload ->> %(payload_5)s), (event.payload ->> %(payload_6)s), coalesce((event.payload ->> %(payload_7)s), %(coalesce_2)s)) = (%(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s) ORDER BY event.produced_at DESC, event.seq DESC LIMIT %(param_7)s",
+      "params": {
+        "payload_1": "action",
+        "kind_1": "QueueReaped",
+        "payload_2": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "payload_3": "source",
+        "coalesce_1": "broker",
+        "payload_4": "queue",
+        "payload_5": "condition",
+        "payload_6": "object",
+        "payload_7": "episode",
+        "coalesce_2": "",
+        "param_2": "broker",
+        "param_3": "vibey.work",
+        "param_4": "stale_ready",
+        "param_5": "vibey.work",
+        "param_6": "",
+        "param_7": 1
+      },
+      "keys": [
+        "anon_1"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "param_2": 1,
+        "param_3": "intake",
+        "param_4": "QueueReaped",
+        "param_5": null,
+        "param_6": null,
+        "param_7": null,
+        "param_8": {
+          "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+        },
+        "param_9": "untrusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:35.039308+00:00"
+        },
+        "param_11": {
+          "object": "vibey.work",
+          "queue": "vibey.work",
+          "condition": "stale_ready",
+          "measured": 1000.0,
+          "threshold": 900.0,
+          "unit": "seconds ready",
+          "action": "surface",
+          "source": "broker",
+          "episode": ""
+        },
+        "param_12": "af59d7b6acf24784a9981e53e32ff566bde610de738d29257be65e797c5ac5e5"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          2
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "seq_1": 2
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "b535e224-8ce1-4a46-b9e6-64ef67837209"
+          },
+          {
+            "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+          },
+          2,
+          1,
+          "intake",
+          "QueueReaped",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+          },
+          "untrusted",
+          {
+            "$datetime": "2026-12-27T14:14:35.039308+00:00"
+          },
+          {
+            "unit": "seconds ready",
+            "queue": "vibey.work",
+            "action": "surface",
+            "object": "vibey.work",
+            "source": "broker",
+            "episode": "",
+            "measured": 1000.0,
+            "condition": "stale_ready",
+            "threshold": 900.0
+          },
+          "af59d7b6acf24784a9981e53e32ff566bde610de738d29257be65e797c5ac5e5"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.042900+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.queue_reap:broker\u001fvibey.work\u001fstale_ready\u001fvibey.work\u001f",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.payload ->> %(payload_1)s AS anon_1 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_2)s) IN (__[POSTCOMPILE_param_1]) AND (coalesce((event.payload ->> %(payload_3)s), %(coalesce_1)s), (event.payload ->> %(payload_4)s), (event.payload ->> %(payload_5)s), (event.payload ->> %(payload_6)s), coalesce((event.payload ->> %(payload_7)s), %(coalesce_2)s)) = (%(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s) ORDER BY event.produced_at DESC, event.seq DESC LIMIT %(param_7)s",
+      "params": {
+        "payload_1": "action",
+        "kind_1": "QueueReaped",
+        "payload_2": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "payload_3": "source",
+        "coalesce_1": "broker",
+        "payload_4": "queue",
+        "payload_5": "condition",
+        "payload_6": "object",
+        "payload_7": "episode",
+        "coalesce_2": "",
+        "param_2": "broker",
+        "param_3": "vibey.work",
+        "param_4": "stale_ready",
+        "param_5": "vibey.work",
+        "param_6": "",
+        "param_7": 1
+      },
+      "keys": [
+        "anon_1"
+      ],
+      "rows": [
+        [
+          "surface"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT latest.project_id, latest.payload FROM (SELECT event.project_id AS project_id, event.payload AS payload, row_number() OVER (PARTITION BY coalesce(event.payload ->> %(payload_1)s, %(coalesce_1)s), event.payload ->> %(payload_2)s, event.payload ->> %(payload_3)s, event.payload ->> %(payload_4)s, coalesce(event.payload ->> %(payload_5)s, %(coalesce_2)s) ORDER BY event.produced_at DESC, event.seq DESC) AS rank, coalesce(event.payload ->> %(payload_1)s, %(coalesce_1)s) AS key_0, event.payload ->> %(payload_2)s AS key_1, event.payload ->> %(payload_3)s AS key_2, event.payload ->> %(payload_4)s AS key_3, coalesce(event.payload ->> %(payload_5)s, %(coalesce_2)s) AS key_4 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_6)s) IN (__[POSTCOMPILE_param_1])) AS latest WHERE latest.rank = %(rank_1)s AND (latest.payload ->> %(payload_7)s) = %(param_2)s ORDER BY latest.key_0, latest.key_1, latest.key_2, latest.key_3, latest.key_4",
+      "params": {
+        "payload_1": "source",
+        "coalesce_1": "broker",
+        "payload_2": "queue",
+        "payload_3": "condition",
+        "payload_4": "object",
+        "payload_5": "episode",
+        "coalesce_2": "",
+        "kind_1": "QueueReaped",
+        "payload_6": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "rank_1": 1,
+        "payload_7": "action",
+        "param_2": "surface"
+      },
+      "keys": [
+        "project_id",
+        "payload"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+          },
+          {
+            "unit": "seconds ready",
+            "queue": "vibey.work",
+            "action": "surface",
+            "object": "vibey.work",
+            "source": "broker",
+            "episode": "",
+            "measured": 1000.0,
+            "condition": "stale_ready",
+            "threshold": 900.0
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T14:14:35.047164+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.queue_reap:broker\u001fvibey.work\u001fstale_ready\u001fvibey.work\u001f",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.payload ->> %(payload_1)s AS anon_1 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_2)s) IN (__[POSTCOMPILE_param_1]) AND (coalesce((event.payload ->> %(payload_3)s), %(coalesce_1)s), (event.payload ->> %(payload_4)s), (event.payload ->> %(payload_5)s), (event.payload ->> %(payload_6)s), coalesce((event.payload ->> %(payload_7)s), %(coalesce_2)s)) = (%(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s) ORDER BY event.produced_at DESC, event.seq DESC LIMIT %(param_7)s",
+      "params": {
+        "payload_1": "action",
+        "kind_1": "QueueReaped",
+        "payload_2": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "payload_3": "source",
+        "coalesce_1": "broker",
+        "payload_4": "queue",
+        "payload_5": "condition",
+        "payload_6": "object",
+        "payload_7": "episode",
+        "coalesce_2": "",
+        "param_2": "broker",
+        "param_3": "vibey.work",
+        "param_4": "stale_ready",
+        "param_5": "vibey.work",
+        "param_6": "",
+        "param_7": 1
+      },
+      "keys": [
+        "anon_1"
+      ],
+      "rows": [
+        [
+          "surface"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "param_2": 1,
+        "param_3": "intake",
+        "param_4": "QueueReaped",
+        "param_5": null,
+        "param_6": null,
+        "param_7": null,
+        "param_8": {
+          "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+        },
+        "param_9": "untrusted",
+        "param_10": {
+          "$datetime": "2026-12-27T14:14:35.047164+00:00"
+        },
+        "param_11": {
+          "object": "vibey.work",
+          "queue": "vibey.work",
+          "condition": "stale_ready",
+          "measured": 0.0,
+          "threshold": 900.0,
+          "unit": "seconds ready",
+          "action": "cleared",
+          "source": "broker",
+          "episode": ""
+        },
+        "param_12": "78c2b84055dbbab4052f5256bcfdc0954dd0d7f4fe9ff43030c0f62cb133347d"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          3
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+        },
+        "seq_1": 3
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3c4c9b59-9439-4865-977b-f399cbffe856"
+          },
+          {
+            "$uuid": "aad9741a-8a2d-453f-b14d-bfb0466f2cf0"
+          },
+          3,
+          1,
+          "intake",
+          "QueueReaped",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "706c6068-b770-50e7-80da-8ed78402c664"
+          },
+          "untrusted",
+          {
+            "$datetime": "2026-12-27T14:14:35.047164+00:00"
+          },
+          {
+            "unit": "seconds ready",
+            "queue": "vibey.work",
+            "action": "cleared",
+            "object": "vibey.work",
+            "source": "broker",
+            "episode": "",
+            "measured": 0.0,
+            "condition": "stale_ready",
+            "threshold": 900.0
+          },
+          "78c2b84055dbbab4052f5256bcfdc0954dd0d7f4fe9ff43030c0f62cb133347d"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT latest.project_id, latest.payload FROM (SELECT event.project_id AS project_id, event.payload AS payload, row_number() OVER (PARTITION BY coalesce(event.payload ->> %(payload_1)s, %(coalesce_1)s), event.payload ->> %(payload_2)s, event.payload ->> %(payload_3)s, event.payload ->> %(payload_4)s, coalesce(event.payload ->> %(payload_5)s, %(coalesce_2)s) ORDER BY event.produced_at DESC, event.seq DESC) AS rank, coalesce(event.payload ->> %(payload_1)s, %(coalesce_1)s) AS key_0, event.payload ->> %(payload_2)s AS key_1, event.payload ->> %(payload_3)s AS key_2, event.payload ->> %(payload_4)s AS key_3, coalesce(event.payload ->> %(payload_5)s, %(coalesce_2)s) AS key_4 FROM event WHERE event.kind = %(kind_1)s AND (event.payload ->> %(payload_6)s) IN (__[POSTCOMPILE_param_1])) AS latest WHERE latest.rank = %(rank_1)s AND (latest.payload ->> %(payload_7)s) = %(param_2)s ORDER BY latest.key_0, latest.key_1, latest.key_2, latest.key_3, latest.key_4",
+      "params": {
+        "payload_1": "source",
+        "coalesce_1": "broker",
+        "payload_2": "queue",
+        "payload_3": "condition",
+        "payload_4": "object",
+        "payload_5": "episode",
+        "coalesce_2": "",
+        "kind_1": "QueueReaped",
+        "payload_6": "action",
+        "param_1": [
+          "surface",
+          "cleared"
+        ],
+        "rank_1": 1,
+        "payload_7": "action",
+        "param_2": "surface"
+      },
+      "keys": [
+        "project_id",
+        "payload"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    }
+  ]
+}

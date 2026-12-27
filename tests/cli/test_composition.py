@@ -5,6 +5,7 @@ import asyncio
 import urllib.request
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import pytest
 import typer
@@ -106,6 +107,23 @@ def test_the_real_app_opens_the_composition_it_was_given(argv: list[str]) -> Non
     assert spy.opened == 1, result.output
 
 
+_OWN_BY_DEFAULT = (
+    "engine_adapter",
+    "conformance",
+    "database_doctor",
+    "database_security",
+    "supervisor",
+    "host_health",
+    "ollama_residency",
+    "claude_processes",
+    "sabbath",
+    "gate_auto_answer_sweep",
+    "design_auto_accept",
+    "worker_stopper",
+    "log_plan",
+)
+
+
 def test_every_collaborator_defaults_to_production() -> None:
     composition = CliComposition()
 
@@ -118,6 +136,7 @@ def test_every_collaborator_defaults_to_production() -> None:
     assert composition.sleep is asyncio.sleep
     assert composition.sigterm is SigtermLatch.sigterm_latch()
     assert composition.on_a_terminal is None
+    assert [getattr(composition, name) for name in _OWN_BY_DEFAULT] == [None] * len(_OWN_BY_DEFAULT)
 
 
 def test_a_given_collaborator_is_the_one_handed_back() -> None:
@@ -152,3 +171,10 @@ def test_a_given_collaborator_is_the_one_handed_back() -> None:
 
 def test_local_http_defaults_to_urlopen() -> None:
     assert CliComposition().local_http is urllib.request.urlopen
+
+
+@pytest.mark.parametrize("name", _OWN_BY_DEFAULT)
+def test_a_given_seam_is_the_one_handed_back(name: str) -> None:
+    collaborator: Any = object()
+
+    assert getattr(CliComposition(**{name: collaborator}), name) is collaborator

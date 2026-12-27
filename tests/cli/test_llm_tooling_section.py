@@ -10,13 +10,13 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from typer.testing import CliRunner
 
-from vibey.application.engine.contracts.preflight_result import PreflightResult
+from tests.fakes.cli import ScriptedPreflights
 from vibey.cli.engine.controllers.main import Main
+from vibey.cli.engine.services.cli_composition import CliComposition
 from vibey.cli.engine.services.doctor_line_parser import DoctorLineParser
 from vibey.cli.engine.services.interfaces.llm_tooling_section_interface import (
     LlmToolingSectionInterface,
@@ -26,7 +26,6 @@ from vibey.domain.engine.models.tooling_finding import ToolingFinding
 from vibey.infrastructure.engine.services.llm_tooling_probe import LlmToolingProbe
 
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
-PREFLIGHT = "vibey.infrastructure.engine.services.loop_process_adapter.LoopProcessAdapter.preflight"
 
 
 class _Probe:
@@ -112,14 +111,8 @@ def _doctor(args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             environ={},
         )
     )
-    with (
-        patch(PREFLIGHT, new=AsyncMock(return_value=PreflightResult(True, "1", True))),
-        patch(
-            "vibey.cli.engine.services.llm_tooling_section.LlmToolingSection.llm_tooling_section",
-            Mock(return_value=section),
-        ),
-    ):
-        return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args])
+    composition = CliComposition(llm_tooling=section, engine_adapter=ScriptedPreflights().wrap)
+    return runner.invoke(Main.app, ["doctor", "--engine", "claudeloop", *args], obj=composition)
 
 
 def test_doctor_prints_the_llm_tooling_section_last_without_failing(

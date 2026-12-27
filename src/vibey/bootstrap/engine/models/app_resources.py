@@ -92,6 +92,9 @@ from vibey.application.engine.services.interfaces.project_budget_service_interfa
 from vibey.application.engine.services.interfaces.project_repository_interface import (
     ProjectRepositoryInterface,
 )
+from vibey.application.engine.services.interfaces.queue_consumer_control_interface import (
+    QueueConsumerControlInterface,
+)
 from vibey.application.engine.services.interfaces.queue_priority_service_interface import (
     QueuePriorityServiceInterface,
 )
@@ -126,6 +129,7 @@ from vibey.domain.engine.services.interfaces.queue_reap_config_interface import 
     QueueReapConfigInterface,
 )
 from vibey.domain.engine.services.measure_config import MeasureConfig
+from vibey.infrastructure.engine.models.engine_invocation_settings import EngineInvocationSettings
 from vibey.infrastructure.engine.repositories.interfaces.ledger_guard_status_interface import (
     LedgerGuardStatusInterface,
 )
@@ -140,6 +144,9 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_l
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
     PostgresSurfaceOperationRepositoryInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.loop_client_interface import (
+    LoopClientInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.pairing_ledger_interface import (
     PairingLedgerInterface,
@@ -240,7 +247,12 @@ class AppResources:
     # The surface lanes' records (ADR-0047): what each operation came to, and what was parked.
     surface_operations: PostgresSurfaceOperationRepositoryInterface
     surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface
+    queue_consumer: QueueConsumerControlInterface
     integration_lock: IntegrationLockInterface | None = None
+    # Service mode's one caller of the loop bus (ADR-0046), and `[engines] invocation` as
+    # resolved. No client in subprocess mode, or in service mode with no broker URL.
+    loop_client: LoopClientInterface | None = None
+    engine_invocation: EngineInvocationSettings = field(default_factory=EngineInvocationSettings)
     # Whether the role this process connects as could rewrite the ledger (ADR-0055).
     # `vibey worker` logs it at every start when it could; `vibey doctor` fails on it.
     ledger_guard: LedgerGuardStatusInterface | None = None

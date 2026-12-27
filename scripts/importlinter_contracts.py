@@ -96,6 +96,7 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             self._onion(pkg, layers),
             self._domain(pkg, layers),
             *self._persistence_free(pkg, layers),
+            *self._driver_confined(pkg),
             self._composition_root(pkg, layers),
             self._contexts_contract(pkg),
             self._interfaces_declare_only(pkg),
@@ -183,6 +184,23 @@ class ImportlinterContracts(ImportlinterContractsInterface):
             + "\nforbidden_modules =\n"
             + "\n".join(forbidden)
             + "\n"
+        ]
+
+    def _driver_confined(self, pkg: str) -> list[str]:
+        """No module imports the database driver but the ones the layout names (#771)."""
+        table = self._layout.get("driver", {})
+        driver = table.get("package")
+        if not driver:
+            return []
+        named = [*table.get("exempt", []), *table.get("debt", [])]
+        ignored = "".join(f"\n    {module} -> {driver}" for module in named)
+        ignore_block = f"ignore_imports ={ignored}\n" if named else ""
+        return [
+            f"# Only the modules `[tool.vibey.layout.driver]` names import {driver}: the notifier, and the\n"
+            "# recorded debt that only shrinks, because an ignored import that is gone is an error.\n"
+            f"[importlinter:contract:driver-confined]\nname = {driver} is imported only where the layout says\n"
+            f"type = forbidden\nallow_indirect_imports = true\nsource_modules =\n    {pkg}\n"
+            f"forbidden_modules =\n    {driver}\n{ignore_block}"
         ]
 
     def _contexts_contract(self, pkg: str) -> str:
