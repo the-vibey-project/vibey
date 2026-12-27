@@ -1,7 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The work-once, deploy, doctor and install command tests that run on the in-memory app (#428).
 
-Moved from test_operational_commands.py; no PostgreSQL."""
+Moved from the old operational command tests; no PostgreSQL."""
 
 import asyncio
 from datetime import UTC, datetime
