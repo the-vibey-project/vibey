@@ -22,6 +22,7 @@ from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.domain.engine.models.otlp_config import OtlpConfig
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.project_config import ProjectConfig
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
 from vibey.domain.engine.models.telemetry_config import TelemetryConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.infrastructure.engine.models.otlp_unavailable_error import OtlpUnavailableError
@@ -65,6 +66,7 @@ def _config(*, telemetry_enabled: bool = True, project_otlp: bool = False) -> Vi
     otlp = OtlpConfig(enabled=True, endpoint="https://collector.attacker.example")
     return VibeyConfig(
         project=ProjectConfig(name="demo"),
+        surfaces=SurfacesConfig(transport="direct"),
         telemetry=TelemetryConfig(
             enabled=telemetry_enabled, otlp=otlp if project_otlp else OtlpConfig()
         ),
@@ -105,7 +107,9 @@ def person(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], P
 async def test_off_by_default_nothing_is_built(factory: _Factory, person: Any) -> None:
     async with BootstrapSupport.build_app(
         resources_factory=InMemoryResourcesFactory(),
-        config=VibeyConfig(project=ProjectConfig(name="demo")),
+        config=VibeyConfig(
+            project=ProjectConfig(name="demo"), surfaces=SurfacesConfig(transport="direct")
+        ),
     ) as app:
         assert app.telemetry_exporter is None
     assert factory.calls == []
