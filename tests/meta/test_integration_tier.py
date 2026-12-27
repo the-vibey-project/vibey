@@ -33,6 +33,7 @@ PER_TEST_MODULES: dict[str, str] = {
     "domain/test_domain_purity.py": "plants the call in a file for the purity walk to find",
     "domain/test_test_harness_protocol.py": "names it as data; opens nothing",
     "domain/test_test_run_record.py": "names it as data; opens nothing",
+    "infrastructure/engine/services/test_queue_backend_selection.py": "composes over in-memory resources",
     "infrastructure/engines/test_engine_environment.py": "names it as data; opens nothing",
     "infrastructure/gh/test_contributor_setup.py": "names it as data; opens nothing",
     "infrastructure/bootstrap/auth/test_auth.py": "its own _build_app, over a web app",
