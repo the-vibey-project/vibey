@@ -80,6 +80,7 @@ from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
     FakeLocalRun,
     FakeLocalRunExecutor,
+    FakeSeatHost,
     InMemoryLoopCursorStore,
     InMemoryLoopMeasurementLog,
     InMemoryRouteStore,
@@ -613,6 +614,7 @@ from vibey.infrastructure.engine.services.interfaces.queued_tracker_interface im
 from vibey.infrastructure.engine.services.interfaces.reuse_fast_path_interface import (
     ReuseFastPathInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.seat_host_interface import SeatHostInterface
 from vibey.infrastructure.engine.services.interfaces.socket_connector_interface import (
     SocketConnectorInterface,
 )
@@ -783,6 +785,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=SeatHostInterface, build=FakeSeatHost),
     FakeRegistration(port=LocalRunInterface, build=_local_run),
     FakeRegistration(port=LocalRunExecutorInterface, build=FakeLocalRunExecutor),
     FakeRegistration(port=RouteStoreInterface, build=InMemoryRouteStore),
@@ -1393,6 +1396,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    SeatHostInterface,
     LocalRunInterface,
     LocalRunExecutorInterface,
     RouteStoreInterface,

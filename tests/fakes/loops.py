@@ -8,6 +8,8 @@ from pathlib import Path
 from uuid import UUID
 
 from vibey.domain.engine.contracts.run_request import RunRequest
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
@@ -202,3 +204,56 @@ class FakeLocalRunExecutor:
         )
         self.runs.append(run)
         return run
+
+
+class FakeSeatHost:
+    """SeatHostInterface in memory: records its calls; `refuse=True` makes consume raise
+    LoopInstanceRefused, as the broker does for a second instance of a model."""
+
+    def __init__(
+        self,
+        *,
+        loop_id: Loop = Loop.SOVEREIGNLOOP,
+        seat: str = "gpt-oss-20b",
+        model: str | None = "gpt-oss:20b",
+        refuse: bool = False,
+    ) -> None:
+        self._loop_id = loop_id
+        self._seat = seat
+        self._model = model
+        self.refuse = refuse
+        self._consuming = False
+        self.calls: list[str] = []
+
+    @property
+    def loop_id(self) -> Loop:
+        return self._loop_id
+
+    @property
+    def seat(self) -> str:
+        return self._seat
+
+    @property
+    def model(self) -> str | None:
+        return self._model
+
+    @property
+    def consuming(self) -> bool:
+        return self._consuming
+
+    async def declare(self) -> None:
+        self.calls.append("declare")
+
+    async def consume(self) -> None:
+        self.calls.append("consume")
+        if self.refuse:
+            raise LoopInstanceRefused(f"vibey.runs.{self._loop_id.value}.{self._seat}")
+        self._consuming = True
+
+    async def cancel(self) -> None:
+        self.calls.append("cancel")
+        self._consuming = False
+
+    async def start(self) -> None:
+        await self.declare()
+        await self.consume()
