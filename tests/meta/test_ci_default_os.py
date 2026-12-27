@@ -14,6 +14,7 @@ runner is rarely ready, so what it proves is that both commands run on that OS a
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -139,6 +140,21 @@ def test_the_os_gates_set_up_what_the_typescript_gate_needs(os_id: str) -> None:
         assert checkout["with"]["fetch-depth"] == 0, name
         assert any(n.startswith("actions/setup-node@") for n in names), name
         assert "Install the TypeScript compiler" in names, name
+
+
+def test_both_rulesets_require_the_default_os_gates() -> None:
+    rulesets = tomllib.loads((REPO / ".vibey-gh.toml").read_text(encoding="utf-8"))["rulesets"]
+    jobs = _jobs()
+
+    for ruleset in ("integration", "release"):
+        required = rulesets[ruleset]["required_checks"]
+        # In addition to what was required, never instead of it.
+        assert {"gates", "Lint and static gates", "No skip markers"} <= set(required), ruleset
+        for os_id, label in OS_SWEEPS.items():
+            name = f"gates ({label})"
+            assert name in required, f"{ruleset} does not require {name!r}"
+            # The job publishes exactly this name on every run a ruleset judges.
+            assert jobs[f"gates-{os_id}"]["name"].endswith(f"|| '{name}' }}}}"), os_id
 
 
 def test_the_installer_is_smoked_on_both_default_oses() -> None:

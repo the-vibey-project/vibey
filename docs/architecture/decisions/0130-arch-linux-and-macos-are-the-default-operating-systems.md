@@ -60,3 +60,9 @@ what the Arch pair holds, on `macos-latest`. A hosted macOS runner has no servic
 the suite's server is Homebrew's `postgresql@17`, started in the job with scram-sha-256 sign-in.
 Hosted macOS runners run at most five jobs at once on the current plan, so these queue behind each
 other and behind the other macOS jobs.
+
+**The required checks** ([#503](https://github.com/the-vibey-project/vibey/issues/503)).
+`gates (Arch Linux)` and `gates (macOS)` are declared required on develop and main, beside what
+was already required (`.vibey-gh.toml`). The ruleset is applied only once both jobs are on develop
+and have run green there.
+
