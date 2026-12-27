@@ -75,6 +75,7 @@ from tests.fakes.ledger_publication import (
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
+from tests.fakes.loops import InMemoryLoopMeasurementLog, InMemoryRunResultStore
 from tests.fakes.measurement import (
     InMemoryFleetLedgerProject,
     InMemoryMeasurements,
@@ -443,6 +444,9 @@ from vibey.infrastructure.engine.repositories.in_memory_config_store import InMe
 from vibey.infrastructure.engine.repositories.interfaces.fleet_ledger_project_interface import (
     FleetLedgerProjectInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.loop_measurement_log_interface import (
+    LoopMeasurementLogInterface,
+)
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
 )
@@ -454,6 +458,9 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_dead_l
 )
 from vibey.infrastructure.engine.repositories.interfaces.postgres_surface_operation_repository_interface import (
     PostgresSurfaceOperationRepositoryInterface,
+)
+from vibey.infrastructure.engine.repositories.interfaces.run_result_store_interface import (
+    RunResultStoreInterface,
 )
 from vibey.infrastructure.engine.services.cache_lane_handler import CacheLaneHandler
 from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
@@ -731,6 +738,8 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(port=RunResultStoreInterface, build=InMemoryRunResultStore),
+    FakeRegistration(port=LoopMeasurementLogInterface, build=InMemoryLoopMeasurementLog),
     FakeRegistration(
         port=LoopRoutingPortInterface,
         build=partial(InMemoryLoopRouting, {}),
@@ -1335,6 +1344,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    RunResultStoreInterface,
+    LoopMeasurementLogInterface,
     AppsApiInterface,
     FleetLedgerProjectInterface,
     AmqpClientInterface,
