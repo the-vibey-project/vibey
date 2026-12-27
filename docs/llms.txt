@@ -218,6 +218,7 @@ This index is generated from the documentation's navigation by `scripts/llms_txt
 - [0131 — The ledger is searchable by anyone](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0131-the-ledger-is-searchable-by-anyone/)
 - [0132 — Stored vocabularies are read forward-compatibly](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0132-stored-vocabularies-are-read-forward-compatibly/)
 - [0133 — Every sovereign surface runs in one lane](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0133-every-sovereign-surface-runs-in-one-lane/)
+- [0134 — Lane storms become a family command](https://the-vibey-project.github.io/vibey/main/architecture/decisions/0134-lane-storms-are-a-family-command/)
 
 ## Governance
 
