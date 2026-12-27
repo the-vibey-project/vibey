@@ -41,7 +41,9 @@ WITHOUT_POSTGRESQL = frozenset(
         "DeploymentSpecStoreInterface",
         "DesignSpecRepositoryInterface",  # spec files in the project's checkout
         "LedgerShardStoreInterface",
+        "LoopCursorStoreInterface",  # cursor files in the loop's state directory
         "QueuedConfigStoreInterface",  # carried by the configuration lane
+        "RouteStoreInterface",  # route files in the loop's state directory
         "RunResultStoreInterface",  # result files beside the run's diagnostics
         "RunStateStoreInterface",  # run-state files in the runner's directory
         "SkipStoreInterface",  # skips are lines in an append-only JSONL file
