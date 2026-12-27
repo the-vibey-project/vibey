@@ -1,0 +1,658 @@
+{
+  "schema_digest": "0ce3d06cf32dae7bbbd20c7a34f4bf01b4f74822440a9851dd84b5aeffa78583",
+  "exchanges": [
+    {
+      "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",
+      "params": {
+        "name": "demo",
+        "repo_path": "/tmp/demo",
+        "config": {}
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T07:33:51.004460+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.gate_notice:00000000-0000-4000-8000-000000000001:0",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.seq FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1]) AND (event.payload ->> %(payload_1)s) = %(param_1)s AND (event.payload ->> %(payload_2)s) = %(param_2)s LIMIT %(param_3)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "kind_1": [
+          "GateNotified",
+          "GateNoticeUndeliverable"
+        ],
+        "payload_1": "gate_id",
+        "param_1": "00000000-0000-4000-8000-000000000001",
+        "payload_2": "notice",
+        "param_2": "0",
+        "param_3": 1
+      },
+      "keys": [
+        "seq"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "param_2": 1,
+        "param_3": "intake",
+        "param_4": "GateNotified",
+        "param_5": null,
+        "param_6": null,
+        "param_7": null,
+        "param_8": {
+          "$uuid": "3b729f13-80cd-5da0-8077-5949be38ca22"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T07:33:51.004460+00:00"
+        },
+        "param_11": {
+          "gate_id": "00000000-0000-4000-8000-000000000001",
+          "gate_kind": "approval",
+          "job_id": null,
+          "notice": 0,
+          "channels": {}
+        },
+        "param_12": "555f87a795bd94c292dc40e6c9893bc9f26742bb336efac0ac98e9ef5100d8f7"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "seq_1": 1
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "54746dae-12c2-43ef-aeed-7becb761d256"
+          },
+          {
+            "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+          },
+          1,
+          1,
+          "intake",
+          "GateNotified",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "3b729f13-80cd-5da0-8077-5949be38ca22"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T07:33:51.004460+00:00"
+          },
+          {
+            "job_id": null,
+            "notice": 0,
+            "gate_id": "00000000-0000-4000-8000-000000000001",
+            "channels": {},
+            "gate_kind": "approval"
+          },
+          "555f87a795bd94c292dc40e6c9893bc9f26742bb336efac0ac98e9ef5100d8f7"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.cycle, project.phase FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        }
+      },
+      "keys": [
+        "cycle",
+        "phase"
+      ],
+      "rows": [
+        [
+          1,
+          "intake"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT now() AS now_1",
+      "params": {},
+      "keys": [
+        "now_1"
+      ],
+      "rows": [
+        [
+          {
+            "$datetime": "2026-12-27T07:33:51.023392+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_advisory_xact_lock(hashtextextended(%(hashtextextended_1)s, %(hashtextextended_2)s)) AS pg_advisory_xact_lock_1",
+      "params": {
+        "hashtextextended_1": "vibey.gate_notice:00000000-0000-4000-8000-000000000001:0",
+        "hashtextextended_2": 0
+      },
+      "keys": [
+        "pg_advisory_xact_lock_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.seq FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1]) AND (event.payload ->> %(payload_1)s) = %(param_1)s AND (event.payload ->> %(payload_2)s) = %(param_2)s LIMIT %(param_3)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "kind_1": [
+          "GateNotified",
+          "GateNoticeUndeliverable"
+        ],
+        "payload_1": "gate_id",
+        "param_1": "00000000-0000-4000-8000-000000000001",
+        "payload_2": "notice",
+        "param_2": "0",
+        "param_3": 1
+      },
+      "keys": [
+        "seq"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.payload ->> %(payload_1)s AS gate_id, event.payload ->> %(payload_2)s AS notice FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind IN (__[POSTCOMPILE_kind_1])",
+      "params": {
+        "payload_1": "gate_id",
+        "payload_2": "notice",
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "kind_1": [
+          "GateNotified",
+          "GateNoticeUndeliverable"
+        ]
+      },
+      "keys": [
+        "gate_id",
+        "notice"
+      ],
+      "rows": [
+        [
+          "00000000-0000-4000-8000-000000000001",
+          "0"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "param_2": 1,
+        "param_3": "build",
+        "param_4": "ArtifactProduced",
+        "param_5": null,
+        "param_6": null,
+        "param_7": null,
+        "param_8": {
+          "$uuid": "3b729f13-80cd-5da0-8077-5949be38ca22"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-09-24T12:00:00+00:00"
+        },
+        "param_11": {
+          "artifact_type": "vibey_run_input",
+          "name": "spec"
+        },
+        "param_12": "9f9348fe67519c32b6e847ad09e60beaa413b9a4af9d25982eb8d1d6ed0219a4"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          2
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "seq_1": 2
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "485b49a5-f2e9-43e1-a1e8-5960df2bfe86"
+          },
+          {
+            "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+          },
+          2,
+          1,
+          "build",
+          "ArtifactProduced",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "3b729f13-80cd-5da0-8077-5949be38ca22"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-09-24T12:00:00+00:00"
+          },
+          {
+            "name": "spec",
+            "artifact_type": "vibey_run_input"
+          },
+          "9f9348fe67519c32b6e847ad09e60beaa413b9a4af9d25982eb8d1d6ed0219a4"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.kind = %(kind_1)s AND (event.payload ->> %(payload_1)s) IN (__[POSTCOMPILE_param_1]) ORDER BY event.seq",
+      "params": {
+        "project_id_1": {
+          "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+        },
+        "kind_1": "ArtifactProduced",
+        "payload_1": "artifact_type",
+        "param_1": [
+          "vibey_run_input",
+          "vibey_run_input_failed"
+        ]
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "485b49a5-f2e9-43e1-a1e8-5960df2bfe86"
+          },
+          {
+            "$uuid": "6f354557-69ae-4254-becf-c62fba9075e2"
+          },
+          2,
+          1,
+          "build",
+          "ArtifactProduced",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "3b729f13-80cd-5da0-8077-5949be38ca22"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-09-24T12:00:00+00:00"
+          },
+          {
+            "name": "spec",
+            "artifact_type": "vibey_run_input"
+          },
+          "9f9348fe67519c32b6e847ad09e60beaa413b9a4af9d25982eb8d1d6ed0219a4"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO forge_record (sha256, forge, repository, forge_class, position, native_class, native_id, captured_at, payload_sha256, prev, record) VALUES (%(sha256)s, %(forge)s, %(repository)s, %(forge_class)s, %(position)s, %(native_class)s, %(native_id)s, %(captured_at)s, %(payload_sha256)s, %(prev)s, %(record)s) ON CONFLICT (sha256) DO NOTHING RETURNING forge_record.sha256",
+      "params": {
+        "sha256": null,
+        "forge": null,
+        "repository": null,
+        "forge_class": null,
+        "position": null,
+        "native_class": null,
+        "native_id": null,
+        "captured_at": null,
+        "payload_sha256": null,
+        "prev": null,
+        "record": null,
+        "$parameters": [
+          {
+            "forge": "forgejo",
+            "repository": "vibey",
+            "forge_class": "issue",
+            "position": 1,
+            "native_class": "issue",
+            "native_id": "1",
+            "captured_at": {
+              "$datetime": "2026-09-24T12:00:00+00:00"
+            },
+            "payload_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "prev": null,
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "record": "{}"
+          }
+        ]
+      },
+      "keys": [
+        "sha256"
+      ],
+      "rows": [
+        [
+          "1111111111111111111111111111111111111111111111111111111111111111"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO forge_record (sha256, forge, repository, forge_class, position, native_class, native_id, captured_at, payload_sha256, prev, record) VALUES (%(sha256)s, %(forge)s, %(repository)s, %(forge_class)s, %(position)s, %(native_class)s, %(native_id)s, %(captured_at)s, %(payload_sha256)s, %(prev)s, %(record)s) ON CONFLICT (sha256) DO NOTHING RETURNING forge_record.sha256",
+      "params": {
+        "sha256": null,
+        "forge": null,
+        "repository": null,
+        "forge_class": null,
+        "position": null,
+        "native_class": null,
+        "native_id": null,
+        "captured_at": null,
+        "payload_sha256": null,
+        "prev": null,
+        "record": null,
+        "$parameters": [
+          {
+            "forge": "forgejo",
+            "repository": "vibey",
+            "forge_class": "issue",
+            "position": 1,
+            "native_class": "issue",
+            "native_id": "1",
+            "captured_at": {
+              "$datetime": "2026-09-24T12:00:00+00:00"
+            },
+            "payload_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "prev": null,
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "record": "{}"
+          }
+        ]
+      },
+      "keys": [
+        "sha256"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT forge_record.record FROM forge_record WHERE forge_record.forge = %(forge_1)s AND forge_record.repository = %(repository_1)s AND forge_record.forge_class = %(forge_class_1)s ORDER BY forge_record.position",
+      "params": {
+        "forge_1": "forgejo",
+        "repository_1": "vibey",
+        "forge_class_1": "issue"
+      },
+      "keys": [
+        "record"
+      ],
+      "rows": [
+        [
+          "{}"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT forge_capture.manifest FROM forge_capture WHERE forge_capture.forge = %(forge_1)s AND forge_capture.repository = %(repository_1)s ORDER BY forge_capture.position DESC LIMIT %(param_1)s",
+      "params": {
+        "forge_1": "forgejo",
+        "repository_1": "vibey",
+        "param_1": 1
+      },
+      "keys": [
+        "manifest"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT coalesce(max(forge_capture.position), %(coalesce_2)s) AS coalesce_1 FROM forge_capture WHERE forge_capture.forge = %(forge_1)s AND forge_capture.repository = %(repository_1)s",
+      "params": {
+        "coalesce_2": 0,
+        "forge_1": "forgejo",
+        "repository_1": "vibey"
+      },
+      "keys": [
+        "coalesce_1"
+      ],
+      "rows": [
+        [
+          0
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO forge_capture (forge, repository, position, captured_at, manifest) VALUES (%(forge)s, %(repository)s, %(position)s, %(captured_at)s, %(manifest)s)",
+      "params": {
+        "forge": "forgejo",
+        "repository": "vibey",
+        "position": 1,
+        "captured_at": {
+          "$datetime": "2026-09-24T12:00:00+00:00"
+        },
+        "manifest": "m1"
+      },
+      "keys": [],
+      "rows": [],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT coalesce(max(forge_capture.position), %(coalesce_2)s) AS coalesce_1 FROM forge_capture WHERE forge_capture.forge = %(forge_1)s AND forge_capture.repository = %(repository_1)s",
+      "params": {
+        "coalesce_2": 0,
+        "forge_1": "forgejo",
+        "repository_1": "vibey"
+      },
+      "keys": [
+        "coalesce_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO forge_capture (forge, repository, position, captured_at, manifest) VALUES (%(forge)s, %(repository)s, %(position)s, %(captured_at)s, %(manifest)s)",
+      "params": {
+        "forge": "forgejo",
+        "repository": "vibey",
+        "position": 2,
+        "captured_at": {
+          "$datetime": "2026-09-24T12:00:00+00:00"
+        },
+        "manifest": "m2"
+      },
+      "keys": [],
+      "rows": [],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT forge_capture.manifest FROM forge_capture WHERE forge_capture.forge = %(forge_1)s AND forge_capture.repository = %(repository_1)s ORDER BY forge_capture.position DESC LIMIT %(param_1)s",
+      "params": {
+        "forge_1": "forgejo",
+        "repository_1": "vibey",
+        "param_1": 1
+      },
+      "keys": [
+        "manifest"
+      ],
+      "rows": [
+        [
+          "m2"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    }
+  ]
+}

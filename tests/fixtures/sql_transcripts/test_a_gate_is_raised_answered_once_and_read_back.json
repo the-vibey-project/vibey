@@ -1,0 +1,1103 @@
+{
+  "schema_digest": "0ce3d06cf32dae7bbbd20c7a34f4bf01b4f74822440a9851dd84b5aeffa78583",
+  "exchanges": [
+    {
+      "sql": "INSERT INTO project (name, repo_path, config) VALUES (%(name)s, %(repo_path)s, %(config)s::JSONB) RETURNING project.id",
+      "params": {
+        "name": "demo",
+        "repo_path": "/tmp/demo",
+        "config": {}
+      },
+      "keys": [
+        "id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO job (project_id, cycle, phase, kind, work_item_id, payload, requirement, idempotency_key, max_attempts, run_after) VALUES (%(project_id)s::UUID, %(cycle)s, %(phase)s, %(kind)s, %(work_item_id)s, %(payload)s::JSONB, %(requirement)s::JSONB, %(idempotency_key)s, %(max_attempts)s, coalesce(%(param_1)s, now())) ON CONFLICT (project_id, idempotency_key) DO NOTHING RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "project_id": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "cycle": 1,
+        "phase": "build",
+        "kind": "build.implement",
+        "work_item_id": null,
+        "payload": {},
+        "requirement": {},
+        "idempotency_key": "key-gated",
+        "max_attempts": 7,
+        "param_1": null
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          1,
+          "build",
+          "build.implement",
+          "ready",
+          0,
+          null,
+          {},
+          {},
+          "key-gated",
+          0,
+          7,
+          {
+            "$datetime": "2026-12-27T07:33:49.323146+00:00"
+          },
+          null,
+          null,
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.323146+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.323146+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_job_ready",
+        "pg_notify_3": "3f565486-3440-4f98-91f7-6510f59a6216"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, attempts=(job.attempts + %(attempts_1)s), lease_owner=%(lease_owner)s, lease_expires_at=(now() + %(param_1)s), updated_at=now() WHERE job.id = (SELECT j.id FROM job AS j WHERE j.project_id = %(project_id_1)s::UUID AND j.state = %(state_1)s AND j.run_after <= now() AND CAST(j.phase AS TEXT) IN (__[POSTCOMPILE_param_2]) AND NOT (EXISTS (SELECT * FROM project WHERE project.id = j.project_id AND CAST(project.phase AS TEXT) = %(param_3)s)) AND NOT (EXISTS (SELECT * FROM job_dependency, job AS p WHERE job_dependency.job_id = j.id AND job_dependency.depends_on_job_id = p.id AND p.state != %(state_2)s)) ORDER BY j.bump_seq ASC NULLS LAST, j.priority DESC, j.run_after ASC, j.id ASC LIMIT %(param_4)s FOR UPDATE SKIP LOCKED) RETURNING job.id, job.project_id, job.cycle, job.phase, job.kind, job.state, job.priority, job.work_item_id, job.payload, job.requirement, job.idempotency_key, job.attempts, job.max_attempts, job.run_after, job.lease_owner, job.lease_expires_at, job.assigned_engine, job.last_error, job.created_at, job.updated_at, job.bump_seq, job.bump_named, job.dispatch_seq, job.dispatched_at",
+      "params": {
+        "state": "leased",
+        "attempts_1": 1,
+        "lease_owner": "w1",
+        "param_1": {
+          "$timedelta": "600.0"
+        },
+        "project_id_1": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "state_1": "ready",
+        "param_2": [
+          "intake",
+          "design",
+          "visual_design",
+          "build",
+          "review",
+          "deploy_design",
+          "deploy_execute",
+          "deploy_review",
+          "deploy",
+          "done",
+          "abandoned"
+        ],
+        "param_3": "abandoned",
+        "state_2": "succeeded",
+        "param_4": 1
+      },
+      "keys": [
+        "id",
+        "project_id",
+        "cycle",
+        "phase",
+        "kind",
+        "state",
+        "priority",
+        "work_item_id",
+        "payload",
+        "requirement",
+        "idempotency_key",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "lease_owner",
+        "lease_expires_at",
+        "assigned_engine",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "bump_seq",
+        "bump_named",
+        "dispatch_seq",
+        "dispatched_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          1,
+          "build",
+          "build.implement",
+          "leased",
+          0,
+          null,
+          {},
+          {},
+          "key-gated",
+          1,
+          7,
+          {
+            "$datetime": "2026-12-27T07:33:49.323146+00:00"
+          },
+          "w1",
+          {
+            "$datetime": "2026-12-27T07:43:49.338548+00:00"
+          },
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.323146+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.338548+00:00"
+          },
+          null,
+          false,
+          0,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, attempts=greatest(job.attempts - %(attempts_1)s, %(greatest_1)s), lease_owner=%(lease_owner)s, lease_expires_at=%(lease_expires_at)s, updated_at=now() WHERE job.id = %(id_1)s::UUID AND job.lease_owner = %(lease_owner_1)s RETURNING job.project_id",
+      "params": {
+        "state": "awaiting_human",
+        "attempts_1": 1,
+        "greatest_1": 0,
+        "lease_owner": null,
+        "lease_expires_at": null,
+        "id_1": {
+          "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+        },
+        "lease_owner_1": "w1"
+      },
+      "keys": [
+        "project_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO human_gate (project_id, job_id, kind, prompt, options, default_answer, timeout_at) VALUES (%(project_id)s::UUID, %(job_id)s::UUID, %(kind)s, %(prompt)s, %(options)s::JSONB, %(default_answer)s, %(timeout_at)s) RETURNING human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id",
+      "params": {
+        "project_id": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "job_id": {
+          "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+        },
+        "kind": "approval",
+        "prompt": "proceed?",
+        "options": [],
+        "default_answer": null,
+        "timeout_at": null
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_gate_raised",
+        "pg_notify_3": "6708b3d3-66bb-4117-99d2-4105398608a7"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "INSERT INTO human_gate (project_id, job_id, kind, prompt, options, default_answer, timeout_at) VALUES (%(project_id)s::UUID, %(job_id)s::UUID, %(kind)s, %(prompt)s, %(options)s::JSONB, %(default_answer)s, %(timeout_at)s) RETURNING human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id",
+      "params": {
+        "project_id": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "job_id": null,
+        "kind": "approval",
+        "prompt": "proceed?",
+        "options": [],
+        "default_answer": null,
+        "timeout_at": null
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "868fb1cb-1fc3-4268-b9b6-604fb999cfb2"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          null,
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.349513+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_gate_raised",
+        "pg_notify_3": "868fb1cb-1fc3-4268-b9b6-604fb999cfb2"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.answered_at IS NULL AND human_gate.project_id = %(project_id_1)s::UUID ORDER BY human_gate.raised_at ASC, human_gate.gate_id ASC",
+      "params": {
+        "project_id_1": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "$uuid": "868fb1cb-1fc3-4268-b9b6-604fb999cfb2"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          null,
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.349513+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "rowcount": 2,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.answered_at IS NULL ORDER BY human_gate.raised_at ASC, human_gate.gate_id ASC",
+      "params": {},
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "$uuid": "868fb1cb-1fc3-4268-b9b6-604fb999cfb2"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          null,
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.349513+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "rowcount": 2,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.job_id = %(job_id_1)s::UUID AND (human_gate.kind NOT IN (__[POSTCOMPILE_kind_1])) ORDER BY human_gate.raised_at DESC, human_gate.gate_id DESC LIMIT %(param_1)s",
+      "params": {
+        "job_id_1": {
+          "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+        },
+        "kind_1": [
+          "attempts_exhausted",
+          "defect",
+          "delivery_exhausted"
+        ],
+        "param_1": 1
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.job_id = %(job_id_1)s::UUID ORDER BY human_gate.raised_at DESC, human_gate.gate_id DESC LIMIT %(param_1)s",
+      "params": {
+        "job_id_1": {
+          "$uuid": "00000000-0000-4000-8000-000000000001"
+        },
+        "param_1": 1
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE human_gate SET answer=%(answer)s::JSONB, answered_at=now(), answered_by=%(answered_by)s, answer_request_id=%(answer_request_id)s WHERE human_gate.gate_id = %(gate_id_1)s::UUID AND human_gate.answered_at IS NULL RETURNING human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id",
+      "params": {
+        "answer": {
+          "verdict": "accept"
+        },
+        "answered_by": "adam",
+        "answer_request_id": "r1",
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          {
+            "verdict": "accept"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.359998+00:00"
+          },
+          "adam",
+          "r1"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT project.id, project.name, project.repo_path, project.phase, project.cycle, project.max_cycles, project.config, project.created_at, project.updated_at FROM project WHERE project.id = %(id_1)s::UUID",
+      "params": {
+        "id_1": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        }
+      },
+      "keys": [
+        "id",
+        "name",
+        "repo_path",
+        "phase",
+        "cycle",
+        "max_cycles",
+        "config",
+        "created_at",
+        "updated_at"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          "demo",
+          "/tmp/demo",
+          "intake",
+          1,
+          10,
+          {},
+          {
+            "$datetime": "2026-12-27T07:33:49.317615+00:00"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.317615+00:00"
+          }
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT append_event(%(param_1)s::UUID, %(param_2)s, %(param_3)s, %(param_4)s, %(param_5)s, %(param_6)s::UUID, %(param_7)s::UUID, %(param_8)s::UUID, %(param_9)s, %(param_10)s, %(param_11)s::JSONB, %(param_12)s) AS append_event_1",
+      "params": {
+        "param_1": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "param_2": 1,
+        "param_3": "intake",
+        "param_4": "GateAnswered",
+        "param_5": null,
+        "param_6": null,
+        "param_7": null,
+        "param_8": {
+          "$uuid": "3f70d466-5bfa-5356-94c2-d39c7474ba7e"
+        },
+        "param_9": "trusted",
+        "param_10": {
+          "$datetime": "2026-12-27T07:33:49.359998+00:00"
+        },
+        "param_11": {
+          "gate_id": "6708b3d3-66bb-4117-99d2-4105398608a7",
+          "gate_kind": "approval",
+          "job_id": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872",
+          "request_id": "r1",
+          "by": "adam",
+          "account": null,
+          "answer": {
+            "verdict": "accept"
+          }
+        },
+        "param_12": "9afa26eaf8c74b69f5b31f78ff6e693370e8f3470d774a710d3d43602640aec3"
+      },
+      "keys": [
+        "append_event_1"
+      ],
+      "rows": [
+        [
+          1
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT event.event_id, event.project_id, event.seq, event.cycle, event.phase, event.kind, event.engine_id, event.job_id, event.causation_id, event.correlation_id, event.provenance, event.produced_at, event.payload, event.digest FROM event WHERE event.project_id = %(project_id_1)s::UUID AND event.seq = %(seq_1)s",
+      "params": {
+        "project_id_1": {
+          "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+        },
+        "seq_1": 1
+      },
+      "keys": [
+        "event_id",
+        "project_id",
+        "seq",
+        "cycle",
+        "phase",
+        "kind",
+        "engine_id",
+        "job_id",
+        "causation_id",
+        "correlation_id",
+        "provenance",
+        "produced_at",
+        "payload",
+        "digest"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "0f82a786-520a-4a3b-9a4a-b6f21321f37b"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          1,
+          1,
+          "intake",
+          "GateAnswered",
+          null,
+          null,
+          null,
+          {
+            "$uuid": "3f70d466-5bfa-5356-94c2-d39c7474ba7e"
+          },
+          "trusted",
+          {
+            "$datetime": "2026-12-27T07:33:49.359998+00:00"
+          },
+          {
+            "by": "adam",
+            "answer": {
+              "verdict": "accept"
+            },
+            "job_id": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872",
+            "account": null,
+            "gate_id": "6708b3d3-66bb-4117-99d2-4105398608a7",
+            "gate_kind": "approval",
+            "request_id": "r1"
+          },
+          "9afa26eaf8c74b69f5b31f78ff6e693370e8f3470d774a710d3d43602640aec3"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE job SET state=%(state)s, run_after=greatest(job.run_after, now()), updated_at=now() WHERE job.id = %(id_1)s::UUID AND job.state = %(state_1)s",
+      "params": {
+        "state": "ready",
+        "id_1": {
+          "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+        },
+        "state_1": "awaiting_human"
+      },
+      "keys": [],
+      "rows": [],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT pg_notify(%(pg_notify_2)s, %(pg_notify_3)s) AS pg_notify_1",
+      "params": {
+        "pg_notify_2": "vibey_job_ready",
+        "pg_notify_3": "3f565486-3440-4f98-91f7-6510f59a6216"
+      },
+      "keys": [
+        "pg_notify_1"
+      ],
+      "rows": [
+        [
+          null
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE human_gate SET answer=%(answer)s::JSONB, answered_at=now(), answered_by=%(answered_by)s, answer_request_id=%(answer_request_id)s WHERE human_gate.gate_id = %(gate_id_1)s::UUID AND human_gate.answered_at IS NULL RETURNING human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id",
+      "params": {
+        "answer": {
+          "verdict": "accept"
+        },
+        "answered_by": "adam",
+        "answer_request_id": "r1",
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.gate_id = %(gate_id_1)s::UUID",
+      "params": {
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          {
+            "verdict": "accept"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.359998+00:00"
+          },
+          "adam",
+          "r1"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "UPDATE human_gate SET answer=%(answer)s::JSONB, answered_at=now(), answered_by=%(answered_by)s, answer_request_id=%(answer_request_id)s WHERE human_gate.gate_id = %(gate_id_1)s::UUID AND human_gate.answered_at IS NULL RETURNING human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id",
+      "params": {
+        "answer": {
+          "verdict": "accept"
+        },
+        "answered_by": "eve",
+        "answer_request_id": "r2",
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.gate_id = %(gate_id_1)s::UUID",
+      "params": {
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          {
+            "verdict": "accept"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.359998+00:00"
+          },
+          "adam",
+          "r1"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.gate_id = %(gate_id_1)s::UUID",
+      "params": {
+        "gate_id_1": {
+          "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [
+        [
+          {
+            "$uuid": "6708b3d3-66bb-4117-99d2-4105398608a7"
+          },
+          {
+            "$uuid": "3f565486-3440-4f98-91f7-6510f59a6216"
+          },
+          {
+            "$uuid": "6cb8375c-20b6-4fc6-8f5a-15666d7bf872"
+          },
+          "approval",
+          "proceed?",
+          [],
+          null,
+          {
+            "verdict": "accept"
+          },
+          {
+            "$datetime": "2026-12-27T07:33:49.346202+00:00"
+          },
+          null,
+          {
+            "$datetime": "2026-12-27T07:33:49.359998+00:00"
+          },
+          "adam",
+          "r1"
+        ]
+      ],
+      "rowcount": 1,
+      "sqlstate": null
+    },
+    {
+      "sql": "SELECT human_gate.gate_id, human_gate.project_id, human_gate.job_id, human_gate.kind, human_gate.prompt, human_gate.options, human_gate.default_answer, human_gate.answer, human_gate.raised_at, human_gate.timeout_at, human_gate.answered_at, human_gate.answered_by, human_gate.answer_request_id FROM human_gate WHERE human_gate.gate_id = %(gate_id_1)s::UUID",
+      "params": {
+        "gate_id_1": {
+          "$uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "keys": [
+        "gate_id",
+        "project_id",
+        "job_id",
+        "kind",
+        "prompt",
+        "options",
+        "default_answer",
+        "answer",
+        "raised_at",
+        "timeout_at",
+        "answered_at",
+        "answered_by",
+        "answer_request_id"
+      ],
+      "rows": [],
+      "rowcount": 0,
+      "sqlstate": null
+    }
+  ]
+}

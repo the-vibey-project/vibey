@@ -14,6 +14,9 @@ from vibey.domain.engine.services.gate_notice import GateNotice
 from vibey.infrastructure.engine.repositories.gate_notice_store_support import (
     GateNoticeStoreSupport,
 )
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_gate_notice_store import (
     PostgresGateNoticeStore,
 )
@@ -48,9 +51,9 @@ async def _events(pool: asyncpg.Pool, project_id: UUID) -> list[asyncpg.Record]:
 
 
 def test_the_store_and_its_drafts_satisfy_their_declared_seams(
-    migrated_pool: asyncpg.Pool,
+    orm: PostgresOrmInterface,
 ) -> None:
-    assert isinstance(PostgresGateNoticeStore(migrated_pool), PostgresGateNoticeStoreInterface)
+    assert isinstance(PostgresGateNoticeStore(orm), PostgresGateNoticeStoreInterface)
     assert isinstance(GateNoticeStoreSupport.gate_notice_drafts(), GateNoticeDraftBuilderInterface)
 
 
@@ -77,10 +80,10 @@ async def test_each_notice_is_recorded_once(migrated_pool: asyncpg.Pool, project
 
 
 async def test_two_sweeps_racing_on_one_notice_record_it_once(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    store = PostgresGateNoticeStore(migrated_pool)
-    notice = _notice(project_id, uuid4(), 3)
+    store = PostgresGateNoticeStore(orm)
+    notice = _notice(orm_project_id, uuid4(), 3)
     results = await asyncio.gather(*(store.record(notice) for _ in range(4)))
     assert sorted(results) == [False, False, False, True]
 
@@ -112,7 +115,7 @@ async def test_the_notices_on_record_are_read_by_gate(
 
 
 async def test_a_notice_for_a_project_that_is_gone_is_refused(
-    migrated_pool: asyncpg.Pool,
+    orm: PostgresOrmInterface,
 ) -> None:
     with pytest.raises(LookupError, match="no project"):
-        await PostgresGateNoticeStore(migrated_pool).record(_notice(uuid4(), uuid4(), 0))
+        await PostgresGateNoticeStore(orm).record(_notice(uuid4(), uuid4(), 0))

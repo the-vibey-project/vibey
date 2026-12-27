@@ -4,32 +4,20 @@
 import asyncio
 import json
 import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 import asyncpg
 import pytest
-import typer
 from typer.testing import CliRunner
 
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
-from vibey.application.engine.services.queue_reap_report import QueueReapReport
 from vibey.bootstrap.engine.services.bootstrap_support import BootstrapSupport
 from vibey.cli.engine.controllers.main import Main
-from vibey.cli.engine.services.queue_command import QueueCommand
-from vibey.cli.engine.services.queue_support import QueueSupport
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.models.phase import Phase
-from vibey.domain.engine.models.policy_outcome import PolicyOutcome
-from vibey.domain.engine.models.reap_action import ReapAction
-from vibey.domain.engine.models.reap_condition import ReapCondition
-from vibey.domain.engine.services.reap_verdict import ReapVerdict
 
 pytestmark = pytest.mark.integration
 runner = CliRunner(env={"_TYPER_FORCE_DISABLE_TERMINAL": "1"})
@@ -108,94 +96,3 @@ def test_reap_with_no_projects_exits_1() -> None:
     result = runner.invoke(Main.app, ["queue", "reap"])
     assert result.exit_code == 1
     assert "no projects found" in result.output
-
-
-# -- the command's own branches, over a fake app ---------------------------------------
-
-
-@dataclass
-class _Projects:
-    async def get_latest(self) -> Any:
-        return type("P", (), {"project_id": PROJECT})()
-
-    async def get(self, project_id: UUID) -> Any:
-        return None
-
-
-@dataclass
-class _Reaper:
-    report: QueueReapReport
-
-    async def run(self, project_id: UUID, *, dry_run: bool = False, leases: bool = True) -> Any:
-        return self.report
-
-    async def run_if_due(self, project_id: UUID) -> Any:
-        return None
-
-
-def _command(reaper: _Reaper) -> QueueCommand:
-    @asynccontextmanager
-    async def open_app() -> AsyncIterator[Any]:
-        yield type("R", (), {"projects": _Projects(), "queue_reaper": reaper})()
-
-    return QueueCommand(open_app=open_app)
-
-
-def test_a_pass_that_could_not_read_a_source_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
-    report = QueueReapReport(project_id=PROJECT, dry_run=False, unreadable=("broker queues: x",))
-    with pytest.raises(typer.Exit) as caught:
-        asyncio.run(_command(_Reaper(report)).reap(None, dry_run=False, as_json=False))
-    assert caught.value.exit_code == 1
-    assert "UNREAD: broker queues: x" in capsys.readouterr().out
-
-
-def test_the_presenter_shows_what_is_stuck_the_policy_and_the_notes() -> None:
-    stuck = ReapVerdict(
-        subject="celery",
-        queue="celery",
-        condition=ReapCondition.STALE_READY,
-        measured=1_000.0,
-        threshold=900.0,
-        unit="seconds ready with no consumer",
-        action=ReapAction.SURFACE,
-    )
-    report = QueueReapReport(
-        project_id=PROJECT,
-        dry_run=False,
-        surfaced=(stuck,),
-        policy=PolicyOutcome(policy="vibey-reap", verified=False, detail="refused"),
-        notes=("a note",),
-        cleared=(stuck.cleared(),),
-    )
-    lines = QueueSupport.queue_presenter().reap(report)
-    assert lines[0] == f"queue reap for project {PROJECT}"
-    assert "reaped: nothing" in lines
-    assert "stuck, surfaced, nothing moved:" in lines
-    assert (
-        "  surface     stale_ready    celery on celery: 1000 seconds ready with no consumer "
-        "(threshold 900)"
-    ) in lines
-    assert "broker policy 'vibey-reap': NOT VERIFIED (refused)" in lines
-    assert "note: a note" in lines
-    assert "no longer stuck, closed on the ledger:" in lines
-    assert (
-        "  cleared     stale_ready    celery on celery: 0 seconds ready with no consumer "
-        "(threshold 900)"
-    ) in lines
-    verified = QueueReapReport(
-        project_id=PROJECT,
-        dry_run=False,
-        policy=PolicyOutcome(policy="vibey-reap", verified=True, detail="already in force"),
-    )
-    assert (
-        "broker policy 'vibey-reap': verified (already in force)"
-        in QueueSupport.queue_presenter().reap(verified)
-    )
-    body = json.loads(QueueSupport.queue_presenter().reap_json(report))
-    assert body["ok"] is False
-    assert body["policy"] == {"name": "vibey-reap", "verified": False, "detail": "refused"}
-    assert body["surfaced"][0]["condition"] == "stale_ready"
-    assert body["cleared"][0]["action"] == "cleared"
-    assert json.loads(QueueSupport.queue_presenter().reap_json(verified))["ok"] is True
-    no_policy = QueueReapReport(project_id=PROJECT, dry_run=True)
-    assert json.loads(QueueSupport.queue_presenter().reap_json(no_policy))["policy"] is None

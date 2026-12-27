@@ -5,8 +5,10 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from tests.infrastructure.db.migrated_database import MigratedDatabase
 from vibey.infrastructure.engine.models.surface_dead_letter_entry import SurfaceDeadLetterEntry
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_surface_dead_letter_repository import (
     PostgresSurfaceDeadLetterRepository,
 )
@@ -32,8 +34,8 @@ def _entry(dedupe_key: str, *, at: datetime = _AT) -> SurfaceDeadLetterEntry:
     )
 
 
-async def test_a_dead_letter_is_written_once(migrated_pool: MigratedDatabase) -> None:
-    store = PostgresSurfaceDeadLetterRepository(migrated_pool)
+async def test_a_dead_letter_is_written_once(orm: PostgresOrmInterface) -> None:
+    store = PostgresSurfaceDeadLetterRepository(orm)
 
     assert await store.record(_entry("once")) is True
     assert await store.record(_entry("once")) is False
@@ -47,9 +49,9 @@ async def test_a_dead_letter_is_written_once(migrated_pool: MigratedDatabase) ->
 
 
 async def test_answering_is_once_and_never_rewrites_the_evidence(
-    migrated_pool: MigratedDatabase,
+    orm: PostgresOrmInterface,
 ) -> None:
-    store = PostgresSurfaceDeadLetterRepository(migrated_pool)
+    store = PostgresSurfaceDeadLetterRepository(orm)
     await store.record(_entry("answer"))
     (before,) = await store.recent()
 
@@ -72,8 +74,8 @@ async def test_answering_is_once_and_never_rewrites_the_evidence(
     assert after.recorded_at == before.recorded_at
 
 
-async def test_recent_hides_answered_rows_by_default(migrated_pool: MigratedDatabase) -> None:
-    store = PostgresSurfaceDeadLetterRepository(migrated_pool)
+async def test_recent_hides_answered_rows_by_default(orm: PostgresOrmInterface) -> None:
+    store = PostgresSurfaceDeadLetterRepository(orm)
     await store.record(_entry("older", at=_AT - timedelta(hours=1)))
     await store.record(_entry("newer"))
     newest, oldest = await store.recent()

@@ -13,33 +13,36 @@ from sqlalchemy.exc import IntegrityError
 
 from vibey.application.engine.contracts.rotation_cursor import RotationCursor
 from vibey.domain.engine.models.engine_id import EngineId
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_rotation_cursor_repository import (
     PostgresRotationCursorRepository,
 )
 
 
 async def test_get_returns_none_when_not_initialized(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
-    result = await repo.get(project_id, EngineId.CLAUDELOOP)
+    repo = PostgresRotationCursorRepository(orm)
+    result = await repo.get(orm_project_id, EngineId.CLAUDELOOP)
     assert result is None
 
 
-async def test_upsert_then_get_round_trips(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
+async def test_upsert_then_get_round_trips(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    repo = PostgresRotationCursorRepository(orm)
     cursor = RotationCursor(
-        project_id=project_id,
+        project_id=orm_project_id,
         engine_id=EngineId.CLAUDELOOP,
         current=5,
         order=0,
     )
 
     written = await repo.upsert(cursor)
-    fetched = await repo.get(project_id, EngineId.CLAUDELOOP)
+    fetched = await repo.get(orm_project_id, EngineId.CLAUDELOOP)
 
     assert fetched is not None
-    assert fetched.project_id == project_id
+    assert fetched.project_id == orm_project_id
     assert fetched.engine_id == EngineId.CLAUDELOOP
     assert fetched.current == 5
     assert fetched.order == 0
@@ -69,20 +72,20 @@ async def test_upsert_overwrites_existing(migrated_pool: asyncpg.Pool, project_i
 
 
 async def test_list_for_project_returns_ordered(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
+    repo = PostgresRotationCursorRepository(orm)
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CODEXLOOP, current=0, order=2)
+        RotationCursor(project_id=orm_project_id, engine_id=EngineId.CODEXLOOP, current=0, order=2)
     )
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CLAUDELOOP, current=0, order=0)
+        RotationCursor(project_id=orm_project_id, engine_id=EngineId.CLAUDELOOP, current=0, order=0)
     )
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.GPTOSSLOOP, current=0, order=1)
+        RotationCursor(project_id=orm_project_id, engine_id=EngineId.GPTOSSLOOP, current=0, order=1)
     )
 
-    cursors = await repo.list_for_project(project_id)
+    cursors = await repo.list_for_project(orm_project_id)
 
     assert len(cursors) == 3
     assert [c.order for c in cursors] == [0, 1, 2]
@@ -92,69 +95,71 @@ async def test_list_for_project_returns_ordered(
 
 
 async def test_list_for_project_returns_empty_when_no_cursors(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
-    cursors = await repo.list_for_project(project_id)
+    repo = PostgresRotationCursorRepository(orm)
+    cursors = await repo.list_for_project(orm_project_id)
     assert cursors == ()
 
 
 async def test_update_many_updates_all_atomically(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
+    repo = PostgresRotationCursorRepository(orm)
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CLAUDELOOP, current=0, order=0)
+        RotationCursor(project_id=orm_project_id, engine_id=EngineId.CLAUDELOOP, current=0, order=0)
     )
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CODEXLOOP, current=0, order=1)
+        RotationCursor(project_id=orm_project_id, engine_id=EngineId.CODEXLOOP, current=0, order=1)
     )
 
     updated = await repo.update_many(
-        project_id,
+        orm_project_id,
         (
             RotationCursor(
-                project_id=project_id, engine_id=EngineId.CLAUDELOOP, current=3, order=0
+                project_id=orm_project_id, engine_id=EngineId.CLAUDELOOP, current=3, order=0
             ),
             RotationCursor(
-                project_id=project_id, engine_id=EngineId.CODEXLOOP, current=-2, order=1
+                project_id=orm_project_id, engine_id=EngineId.CODEXLOOP, current=-2, order=1
             ),
         ),
     )
 
     assert len(updated) == 2
-    fetched = await repo.list_for_project(project_id)
+    fetched = await repo.list_for_project(orm_project_id)
     by_id = {c.engine_id: c for c in fetched}
     assert by_id[EngineId.CLAUDELOOP].current == 3
     assert by_id[EngineId.CODEXLOOP].current == -2
 
 
 async def test_initialize_for_project_creates_cursors(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
+    repo = PostgresRotationCursorRepository(orm)
     engines = (EngineId.CLAUDELOOP, EngineId.CODEXLOOP, EngineId.GPTOSSLOOP)
 
-    cursors = await repo.initialize_for_project(project_id, engines)
+    cursors = await repo.initialize_for_project(orm_project_id, engines)
 
     assert len(cursors) == 3
     for i, cursor in enumerate(cursors):
-        assert cursor.project_id == project_id
+        assert cursor.project_id == orm_project_id
         assert cursor.current == 0
         assert cursor.order == i
 
 
 async def test_initialize_for_project_is_idempotent(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
+    repo = PostgresRotationCursorRepository(orm)
     engines = (EngineId.CLAUDELOOP, EngineId.CODEXLOOP)
 
-    await repo.initialize_for_project(project_id, engines)
+    await repo.initialize_for_project(orm_project_id, engines)
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CLAUDELOOP, current=99, order=0)
+        RotationCursor(
+            project_id=orm_project_id, engine_id=EngineId.CLAUDELOOP, current=99, order=0
+        )
     )
-    second = await repo.initialize_for_project(project_id, engines)
+    second = await repo.initialize_for_project(orm_project_id, engines)
 
     assert len(second) == 2
     by_id = {c.engine_id: c for c in second}
@@ -162,16 +167,18 @@ async def test_initialize_for_project_is_idempotent(
 
 
 async def test_initialize_adds_new_engines_without_resetting_existing(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresRotationCursorRepository(migrated_pool)
-    await repo.initialize_for_project(project_id, (EngineId.CLAUDELOOP,))
+    repo = PostgresRotationCursorRepository(orm)
+    await repo.initialize_for_project(orm_project_id, (EngineId.CLAUDELOOP,))
     await repo.upsert(
-        RotationCursor(project_id=project_id, engine_id=EngineId.CLAUDELOOP, current=42, order=0)
+        RotationCursor(
+            project_id=orm_project_id, engine_id=EngineId.CLAUDELOOP, current=42, order=0
+        )
     )
 
     cursors = await repo.initialize_for_project(
-        project_id, (EngineId.CLAUDELOOP, EngineId.CODEXLOOP)
+        orm_project_id, (EngineId.CLAUDELOOP, EngineId.CODEXLOOP)
     )
 
     by_id = {c.engine_id: c for c in cursors}
@@ -195,16 +202,16 @@ async def test_fk_constraint_with_cascade_exists(
 
 
 async def test_a_failing_second_write_leaves_the_first_cursor_unchanged(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """One transaction: the second cursor names a project that does not exist."""
-    repo = PostgresRotationCursorRepository(migrated_pool)
-    (first,) = await repo.initialize_for_project(project_id, (EngineId.CLAUDELOOP,))
+    repo = PostgresRotationCursorRepository(orm)
+    (first,) = await repo.initialize_for_project(orm_project_id, (EngineId.CLAUDELOOP,))
 
     with pytest.raises(IntegrityError):
         await repo.update_many(
-            project_id,
+            orm_project_id,
             (replace(first, current=9), replace(first, project_id=uuid4())),
         )
 
-    assert await repo.list_for_project(project_id) == (first,)
+    assert await repo.list_for_project(orm_project_id) == (first,)

@@ -14,6 +14,9 @@ from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.models.unrecognized_event_kind import UnrecognizedEventKind
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
+from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
+    PostgresOrmInterface,
+)
 from vibey.infrastructure.engine.repositories.postgres_ledger_repository import (
     PostgresLedgerRepository,
 )
@@ -42,25 +45,25 @@ def _draft(project_id: UUID, **overrides: object) -> LedgerEventDraft:
 
 
 async def test_append_assigns_seq_starting_at_one(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    event = await repo.append(_draft(project_id))
+    event = await repo.append(_draft(orm_project_id))
 
     assert event.seq == 1
-    assert event.project_id == project_id
+    assert event.project_id == orm_project_id
     assert event.produced_at == NOW
 
 
 async def test_append_seq_increments_sequentially(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    e1 = await repo.append(_draft(project_id))
-    e2 = await repo.append(_draft(project_id))
-    e3 = await repo.append(_draft(project_id))
+    e1 = await repo.append(_draft(orm_project_id))
+    e2 = await repo.append(_draft(orm_project_id))
+    e3 = await repo.append(_draft(orm_project_id))
 
     assert [e1.seq, e2.seq, e3.seq] == [1, 2, 3]
 
@@ -85,26 +88,26 @@ async def test_seq_is_scoped_per_project(migrated_pool: asyncpg.Pool) -> None:
 
 
 async def test_range_returns_events_in_seq_order(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
     for _ in range(5):
-        await repo.append(_draft(project_id))
+        await repo.append(_draft(orm_project_id))
 
-    events = await repo.range(project_id, from_seq=2, to_seq=4)
+    events = await repo.range(orm_project_id, from_seq=2, to_seq=4)
 
     assert [e.seq for e in events] == [2, 3, 4]
 
 
 async def test_artifacts_of_type_reads_only_those_artifacts_in_order(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
     def artifact(kind: str, digest: str) -> LedgerEventDraft:
         payload = {"artifact_type": kind, "digest": digest}
         return _draft(
-            project_id,
+            orm_project_id,
             kind=EventKind.ARTIFACT_PRODUCED,
             provenance=Provenance.TRUSTED,
             payload=payload,
@@ -112,12 +115,12 @@ async def test_artifacts_of_type_reads_only_those_artifacts_in_order(
         )
 
     await repo.append(artifact("vibey_run_input", "a" * 64))
-    await repo.append(_draft(project_id))  # another kind of event
+    await repo.append(_draft(orm_project_id))  # another kind of event
     await repo.append(artifact("vibey_run_inputs_given", "c" * 64))
     await repo.append(artifact("vibey_run_input_repaired", "b" * 64))
 
     events = await repo.artifacts_of_type(
-        project_id, ("vibey_run_input", "vibey_run_input_repaired")
+        orm_project_id, ("vibey_run_input", "vibey_run_input_repaired")
     )
 
     assert [e.payload["digest"] for e in events] == ["a" * 64, "b" * 64]
@@ -125,14 +128,14 @@ async def test_artifacts_of_type_reads_only_those_artifacts_in_order(
     assert await repo.artifacts_of_type(uuid4(), ("vibey_run_input",)) == ()
 
 
-async def test_latest_seq_reflects_appends(migrated_pool: asyncpg.Pool, project_id: UUID) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
-    assert await repo.latest_seq(project_id) == 0
+async def test_latest_seq_reflects_appends(orm: PostgresOrmInterface, orm_project_id: UUID) -> None:
+    repo = PostgresLedgerRepository(orm)
+    assert await repo.latest_seq(orm_project_id) == 0
 
-    await repo.append(_draft(project_id))
-    await repo.append(_draft(project_id))
+    await repo.append(_draft(orm_project_id))
+    await repo.append(_draft(orm_project_id))
 
-    assert await repo.latest_seq(project_id) == 2
+    assert await repo.latest_seq(orm_project_id) == 2
 
 
 async def test_planted_secret_never_reaches_the_column(
@@ -202,13 +205,13 @@ async def test_append_raises_lookup_error_when_fetchrow_returns_none() -> None:
 
 @pytest.mark.slow
 async def test_concurrent_appends_are_gapless_and_have_no_duplicates(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """4.1's concurrency test: 100 parallel appends produce exactly the
     sequence 1..100 with no gaps and no duplicates."""
-    repo = PostgresLedgerRepository(migrated_pool)
+    repo = PostgresLedgerRepository(orm)
 
-    results = await asyncio.gather(*(repo.append(_draft(project_id)) for _ in range(100)))
+    results = await asyncio.gather(*(repo.append(_draft(orm_project_id)) for _ in range(100)))
 
     seqs = sorted(e.seq for e in results)
     assert seqs == list(range(1, 101))
@@ -290,7 +293,7 @@ async def test_to_drafts_refuses_to_re_append_a_kind_this_vibey_does_not_know(
 
 
 async def test_the_orm_append_keeps_the_pinned_digest(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
     """The digest the raw asyncpg append stored for this payload, computed 2026-09-22."""
     payload: dict[str, object] = {
@@ -298,11 +301,11 @@ async def test_the_orm_append_keeps_the_pinned_digest(
         "n": 3,
         "nested": {"b": [1, 2.5, None], "a": True},
     }
-    repo = PostgresLedgerRepository(migrated_pool)
-    draft = replace(_draft(project_id), payload=payload, digest=Ledger.digest_event(payload))
+    repo = PostgresLedgerRepository(orm)
+    draft = replace(_draft(orm_project_id), payload=payload, digest=Ledger.digest_event(payload))
 
     stored = await repo.append(draft)
-    (read,) = await repo.range(project_id, from_seq=stored.seq, to_seq=stored.seq)
+    (read,) = await repo.range(orm_project_id, from_seq=stored.seq, to_seq=stored.seq)
 
     pinned = "fbf86dc2c85ebc7755319ebe4d308be9148a8a0f9cae0e54f8b5bf540bab3ed4"
     assert (stored.digest, read.digest, Ledger.digest_event(read.payload)) == (pinned,) * 3
@@ -310,16 +313,16 @@ async def test_the_orm_append_keeps_the_pinned_digest(
 
 
 async def test_range_and_all_for_project_read_through_the_seam(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    repo = PostgresLedgerRepository(migrated_pool)
-    appended = tuple([await repo.append(_draft(project_id)) for _ in range(3)])
+    repo = PostgresLedgerRepository(orm)
+    appended = tuple([await repo.append(_draft(orm_project_id)) for _ in range(3)])
 
-    assert await repo.all_for_project(project_id) == appended
-    assert await repo.range(project_id, from_seq=2, to_seq=3) == appended[1:]
+    assert await repo.all_for_project(orm_project_id) == appended
+    assert await repo.range(orm_project_id, from_seq=2, to_seq=3) == appended[1:]
 
 
 async def test_latest_seq_is_zero_for_an_empty_ledger(
-    migrated_pool: asyncpg.Pool, project_id: UUID
+    orm: PostgresOrmInterface, orm_project_id: UUID
 ) -> None:
-    assert await PostgresLedgerRepository(migrated_pool).latest_seq(project_id) == 0
+    assert await PostgresLedgerRepository(orm).latest_seq(orm_project_id) == 0
