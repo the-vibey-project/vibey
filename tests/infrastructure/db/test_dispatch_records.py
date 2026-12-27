@@ -25,6 +25,9 @@ from vibey.infrastructure.engine.repositories.dispatch_outbox_writer import (
 from vibey.infrastructure.engine.repositories.dispatching_job_records import (
     DispatchingJobRecords,
 )
+from vibey.infrastructure.engine.repositories.ledgered_dispatch_outbox_writer import (
+    LedgeredDispatchOutboxWriter,
+)
 from vibey.infrastructure.engine.repositories.postgres_job_repository import (
     PostgresJobRepository,
 )
@@ -487,4 +490,65 @@ async def test_the_dispatching_transitions_are_ledgered_like_the_queues_own(
         "JobDeferred",
         "JobClaimed",
         "JobSucceeded",
+    ]
+
+
+def _ledgered(pool: asyncpg.Pool) -> DispatchingJobRecords:
+    return DispatchingJobRecords(pool, writer=LedgeredDispatchOutboxWriter(DispatchOutboxWriter()))
+
+
+async def _job_events(pool: asyncpg.Pool) -> list[tuple[str, UUID]]:
+    rows = await pool.fetch("SELECT kind, job_id FROM event WHERE kind LIKE 'Job%' ORDER BY seq")
+    return [(row["kind"], row["job_id"]) for row in rows]
+
+
+async def test_a_claimable_enqueue_ledgers_its_dispatch_after_the_enqueue(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    job = await _ledgered(migrated_pool).enqueue(_request(project_id, "a"))
+
+    assert await _job_events(migrated_pool) == [("JobEnqueued", job.id), ("JobDispatched", job.id)]
+
+
+async def test_an_ack_ledgers_the_released_dependents_dispatch(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    first = await _claimed(records, project_id, "a")
+    second = await records.enqueue(_request(project_id, "b", depends_on=(first.id,)))
+
+    assert await records.ack(first.id, owner="w1")
+
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobSucceeded", first.id),
+        ("JobDispatched", second.id),
+    ]
+
+
+async def test_each_redispatch_is_ledgered_after_the_transition_that_caused_it(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id)
+
+    assert await records.nack(job.id, owner="w1", error={"reason": "x"})
+
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobAttemptFailed", job.id),
+        ("JobDispatched", job.id),
+    ]
+
+
+async def test_a_reaps_redispatch_is_ledgered_after_the_expiry(
+    migrated_pool: asyncpg.Pool, project_id: UUID
+) -> None:
+    records = _ledgered(migrated_pool)
+    job = await _claimed(records, project_id)
+    await _expire(migrated_pool, job.id)
+
+    assert await records.reap() == 1
+
+    assert (await _job_events(migrated_pool))[-2:] == [
+        ("JobLeaseExpired", job.id),
+        ("JobDispatched", job.id),
     ]

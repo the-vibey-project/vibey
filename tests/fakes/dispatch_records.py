@@ -23,7 +23,8 @@ from vibey.infrastructure.engine.services.interfaces.dispatch_publisher_interfac
 class FakeDispatchOutboxWriter:
     """One row per job and generation, as the outbox's unique key allows."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, store: InMemoryQueueStore | None = None) -> None:
+        self._store = store
         self.written: list[JobDispatch] = []
         self.keys: list[str] = []
 
@@ -31,6 +32,15 @@ class FakeDispatchOutboxWriter:
         key = f"dispatch:{dispatch.job_id}:{dispatch.dispatch_seq}{key_suffix}"
         if key in self.keys:
             return False
+        if self._store is not None:
+            await self._store.ledger.append(
+                self._store.drafts.dispatched(
+                    self._store.jobs[dispatch.job_id],
+                    dispatch_seq=dispatch.dispatch_seq,
+                    not_before=dispatch.not_before,
+                    key=key,
+                )
+            )
         self.keys.append(key)
         self.written.append(dispatch)
         return True
@@ -40,11 +50,11 @@ class FakeDispatchingJobRecords(FakeJobRepository):
     def __init__(
         self,
         *,
-        writer: FakeDispatchOutboxWriter,
+        writer: FakeDispatchOutboxWriter | None = None,
         store: InMemoryQueueStore | None = None,
     ) -> None:
         super().__init__(store=store)
-        self.writer = writer
+        self.writer = FakeDispatchOutboxWriter(store=self.store) if writer is None else writer
         self.dispatch_seq: dict[UUID, int] = {}
         self.dispatched_at: dict[UUID, datetime | None] = {}
 

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from tests.fakes.dispatch_records import FakeDispatchingJobRecords, FakeDispatchOutboxWriter
+from tests.fakes.queue import InMemoryQueueStore
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.application.engine.services.interfaces.job_repository_interface import (
@@ -353,3 +354,53 @@ async def test_stale_owner_ack_after_reap_is_refused() -> None:
 
     assert await records.ack(job.id, owner="w1") is False
     assert await records.ack(job.id, owner="w2") is True
+
+
+def _ledgered() -> tuple[FakeDispatchingJobRecords, InMemoryQueueStore]:
+    store = InMemoryQueueStore()
+    return FakeDispatchingJobRecords(store=store), store
+
+
+def _job_events(store: InMemoryQueueStore) -> list[tuple[str, UUID | None]]:
+    return [(e.kind.value, e.job_id) for e in store.ledger.events]
+
+
+async def test_a_claimable_enqueue_ledgers_its_dispatch_after_the_enqueue() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert _job_events(store) == [("JobEnqueued", job.id), ("JobDispatched", job.id)]
+
+
+async def test_a_replayed_enqueue_ledgers_no_second_dispatch() -> None:
+    records, store = _ledgered()
+    await records.enqueue(_request(PROJECT, "a"))
+    before = _job_events(store)
+
+    await records.enqueue(_request(PROJECT, "a"))
+
+    assert _job_events(store) == before
+
+
+async def test_an_ack_ledgers_the_released_dependents_dispatch() -> None:
+    records, store = _ledgered()
+    first = await records.enqueue(_request(PROJECT, "a"))
+    second = await records.enqueue(_request(PROJECT, "b", depends_on=(first.id,)))
+    records.lease(first.id, owner="w1", lease=timedelta(seconds=30))
+
+    assert await records.ack(first.id, owner="w1")
+
+    assert _job_events(store)[-2:] == [
+        ("JobSucceeded", first.id),
+        ("JobDispatched", second.id),
+    ]
+
+
+async def test_a_duplicate_dispatch_key_ledgers_nothing() -> None:
+    records, store = _ledgered()
+    job = await records.enqueue(_request(PROJECT, "a"))
+    before = _job_events(store)
+    again = JobDispatch(job.id, job.project_id, 1, job.kind, job.run_after)
+
+    assert await records.writer.write(None, again) is False
+    assert _job_events(store) == before

@@ -80,10 +80,11 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
             statement = self._dispatches.release_dependents(job_id)
             rows = (await conn.execute(statement)).mappings().all()
             released = tuple(self._dispatch_from(row) for row in rows)
+            # After every job statement: the append takes the project's `event_seq` row.
+            # The ack goes first, so the ledger reads cause before the dispatches it caused.
+            await self._events.append(conn, self._drafts.succeeded(record, owner=owner))
             for dispatch in released:
                 await self._writer.write(conn, dispatch)
-            # After every job statement: the append takes the project's `event_seq` row.
-            await self._events.append(conn, self._drafts.succeeded(record, owner=owner))
         self._moved(record.project_id, "acked")
         return True, released
 
@@ -128,9 +129,9 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
             if row is None:
                 return False
             record = self._record(row)
+            await self._events.append(conn, draft(record))
             if record.state is JobState.READY:
                 await self._writer.write(conn, self._dispatch_from(row))
-            await self._events.append(conn, draft(record))
         self._transition(row["project_id"], transition)
         return True
 
