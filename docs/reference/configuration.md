@@ -68,6 +68,7 @@ project.
 | [`[engines]`](#engines) dispatch keys and [`[engines.slots]`](#enginesslots) | The project's | The repository | `vibey new` copies; the worker reads (`EngineDispatchConfigLoader`) | Copied. `VIBEY_ENGINES_*` overrides three of them. |
 | [`[engines]`](#engines) `max_run_minutes` | The project's record | — | The worker (`bootstrap._engine_run_deadline`) | Read from the record, which `vibey new` never writes it to: set `VIBEY_ENGINE_MAX_RUN_MINUTES`. |
 | [`[engines.claudeloop_local]`](#enginesclaudeloop_local) | This folder's | Anyone | `vibey doctor`, `vibey loops` (`LocalEngineSettings`) | Live for those two. The worker reads the record, which nothing writes it to. |
+| [`[test_harness]`](#test_harness) | The tested directory's (or `--config`) | Anyone | `vibey test`, `vibey test-harness`, the pytest plugin in `queue` mode, engine composition | Live. |
 | [`[phases.*]`](#phasesdesign-phasesbuild-phasesreview) | This folder's | Anyone | `parse_config` | Parsed only. |
 | [`[provision]`](#provision) | This folder's | Anyone | `parse_config` | Parsed only. |
 | [`[deploy]`](#deploy) | This folder's | Anyone | `parse_config` | Parsed only. The deployment opt-in is REVIEW's `choice` gate. |
@@ -896,6 +897,58 @@ operator stores `engines` as a flat list, which is read as "not configured"), so
 worker runs `claudeloop-local` on these defaults unless `VIBEY_CLAUDELOOP_LOCAL_PROFILE`
 names another profile. The [local models guide](../guides/local-models-ollama.md) shows
 a working profile.
+
+## `[test_harness]` { #test_harness }
+
+The machine's one test run at a time (sub-doctrine 8.e,
+[ADR-0140](../architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record.md)).
+The commands are under [`vibey test run`](cli.md#vibey-test-run). Where a variable is named it
+beats the file, and the file beats the default. Every key has a default, so no `vibey.toml` is
+needed.
+
+`vibey test` and `vibey test-harness` read `./vibey.toml`, or `--config`; the pytest plugin in
+`queue` mode reads the `vibey.toml` at pytest's root directory. In `locked` mode the plugin reads
+the environment and the defaults only. A file read here is parsed whole, so it needs
+`[project] name`.
+
+| Key | Type | Default | Environment | Meaning and limits |
+|---|---|---|---|---|
+| `backend` | string | `auto` | `VIBEY_HARNESS_BACKEND` | `auto`, `local` or `rabbitmq`. `auto` uses the queue when a [`[bus]`](#bus-sovereign-default-rabbitmq) URL is configured and a harness service consumes the queue, and otherwise says why it runs locally. `rabbitmq` with no URL fails ([E0120](errors.md#e0120)). |
+| `state_dir` | path | `$XDG_STATE_HOME/vibey/test-harness`, else `~/.local/state/vibey/test-harness` | `VIBEY_HARNESS_STATE_DIR` | Holds the machine's lock, records, logs and dead letters. Starts with `/` or `~`. One directory is one "machine": share it between users that share a host. |
+| `root` | path | `/` | `VIBEY_HARNESS_ROOT` | A requested directory outside it is refused. Narrow it where others can publish to the broker. |
+| `instance` | string | the host name, sanitized | `VIBEY_HARNESS_INSTANCE` | Names the machine's queue. `[a-z0-9][a-z0-9-]{0,62}`. |
+| `command` | array of strings | `["uv", "run", "--no-sync", "pytest"]` | -- | The test command. A request naming another one is refused. |
+| `coverage_command` | array of strings | `["uv", "run", "--no-sync", "coverage"]` | -- | Checks the `--gate` floors. |
+| `base_env` | array of names or `PREFIX*` | `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_*`, `TMPDIR`, `TZ`, `SHELL`, `TERM`, `XDG_*`, `UV_*` | -- | Variables a run takes from the instance. |
+| `pass_env` | array of names or `PREFIX*` | `VIBEY_TEST_*`, `VIBEY_QUEUE_BACKEND`, `VIBEY_ENGINE_INVOCATION`, `PYTEST_ADDOPTS`, `VIBEY_SHARD`, `CI` | -- | Variables a run takes from the requester; their digests are part of its key. No `VIBEY_HARNESS_*` name. |
+| `database_env` | string | `VIBEY_TEST_DATABASE_URL` | -- | The variable holding the test database's DSN; its server version is part of the key. `""` turns the probe off. |
+| `tree_exclude` | array of relative paths | `[".hypothesis/"]` | -- | Paths left out of the working-tree digest. |
+| `pass_ttl_seconds` | integer ≥ 0 | `86400` | -- | How long a pass answers a repeat. |
+| `fail_ttl_seconds` | integer ≥ 0 | `900` | -- | How long a failure answers a repeat. |
+| `run_bound_seconds` | integer ≥ 60 | `3600` | -- | A longer run is killed and dead-lettered. |
+| `queue_wait_seconds` | integer ≥ 1 | `3600` | -- | A run that has not started by then is answered `saturated` (exit 75). |
+| `wait_seconds` | integer ≥ 1 | `7200` | `VIBEY_HARNESS_WAIT_SECONDS` | How long the requester waits; the run goes on (exit 75). Also the lock wait in `locked` mode. |
+| `output_tail_bytes` | integer 1024–10485760 | `65536` | -- | How much output an answer carries. |
+| `retention_days` | integer ≥ 1 | `14` | -- | Age at which records are pruned. Unanswered dead letters are kept. |
+| `delivery_limit` | integer 1–100 | `3` | -- | Deliveries before the broker dead-letters a request. |
+| `reconcile_interval_seconds` | integer ≥ 1 | `30` | -- | How often the service drains its dead-letter queue. |
+| `route_engines` | string | `queue` | -- | `off`, `locked` or `queue`: how an engine session's `pytest` is routed. In [service mode](#engine-invocation) the loop service's own value applies. |
+| `engine_wait_seconds` | integer ≥ 1 | `110` | -- | The wait an engine session is given, kept below its shell's time limit. |
+
+```toml
+[test_harness]
+backend = "local"
+root = "~/git"
+fail_ttl_seconds = 300
+```
+
+Set per invocation, not in the file:
+
+- `VIBEY_HARNESS_ROUTE` (`off`, `locked`, `queue`) overrides pytest's `vibey_harness_route` ini
+  key, which defaults to `off`. The ini key is pytest configuration, not `vibey.toml`.
+- `VIBEY_HARNESS_FRESH=1` runs again even if a result is on record.
+- `VIBEY_HARNESS_RUN` is set by the harness inside a run so that nested pytest runs directly. Do
+  not set it yourself.
 
 ## `[phases.design]`, `[phases.build]`, `[phases.review]` { #phases }
 

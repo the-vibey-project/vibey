@@ -497,6 +497,31 @@ full suite and the floors too.
   (`PostToolUse`, `scripts/cover_hook.py`); Cursor, Codex and Antigravity have no such hook, so run it as a
   step. Skipping it is not a bypass: the push and the pull request run the same command.
 
+### The hooks and the test harness
+
+One test run at a time on a machine (sub-doctrine 8.e,
+[ADR-0140](docs/architecture/decisions/0140-the-test-harness-runs-once-per-machine-and-answers-a-repeat-from-its-record.md)).
+`git commit` runs no tests. What the other routes do:
+
+| You run | Harness route |
+|---|---|
+| `git push` (the affected tests, through `vibey-gh cover-changed`) | `locked`: waits for the machine's lock, runs, records nothing |
+| `VIBEY_PREPUSH_FULL=1 git push`, or a plain `uv run pytest` at the root | `queue` (`vibey_harness_route` in `pyproject.toml`): a harness request, answered from the record while it is valid |
+| `uv run vibey test run -- ...` | a harness request; `--fresh` runs it again |
+
+So a push can wait behind another run, and a repeated `uv run pytest` of an unchanged tree prints
+`reused` and does not run. The first line of an answer says which happened.
+
+- `uv run vibey test status` shows who holds the lock and how to stop it.
+- A run that crashed or overran is set aside: `uv run vibey test dead-letters` shows the evidence,
+  and `uv run vibey test requeue RUN_ID` allows it to run again.
+- A queued run sees only the variables `[test_harness] base_env` and `pass_env` name. For any
+  other variable, use `VIBEY_HARNESS_ROUTE=locked`.
+- `VIBEY_HARNESS_ROUTE=off uv run pytest ...` bypasses the harness. Use it when the harness itself
+  is what is broken.
+
+The keys are in the [configuration reference](docs/reference/configuration.md#test_harness).
+
 ## Pushing in this repository
 
 Every push goes through the push gate. Parallel lanes, agents and people share one

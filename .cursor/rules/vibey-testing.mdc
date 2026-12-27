@@ -112,10 +112,10 @@ for the suite, and the `postgres-compatibility` matrix exercises PostgreSQL 14,
 ## The test harness runs once per machine (8.e)
 
 One test run at a time on a machine. A root `pytest` run in this repository is
-`vibey_harness_route = "locked"` (`pyproject.toml`): it waits for the machine
-lock and runs, without recording an answer. `vibey test run` is a **test-harness
-request** (ADR-0045): it is answered from a run of the same tree already on
-record, or runs the tests.
+`vibey_harness_route = "queue"` (`pyproject.toml`): a **test-harness request**
+(ADR-0140), answered from a run of the same tree already on record while it is
+valid, or else run. `vibey test run` is the same request. The push gate's
+affected-tests run is `locked`: it waits for the machine lock and records nothing.
 
 ```bash
 uv run vibey test run -- -q tests/domain     # one request; --fresh runs it again
