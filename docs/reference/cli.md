@@ -2857,9 +2857,9 @@ vibey deploy status
 |---|---|
 | `deploy status` | Prints the project name, its current phase, cycle, deploy target (marked as the default when the project stored no `[deploy]` table; a `"paid"` declaration is named beside the cloud it reached), and the endpoint recorded by the most recent `deployment_verification` artifact (`(none)` if there is none). |
 | `deploy inspect` | Prints spec id, scope digest, and monthly budget from the most recent `deployment_spec_accepted` decision. When no spec has been accepted it prints the placeholders `default` / `none` / `$100.00`. |
-| `deploy plan` | Placeholder, not yet implemented: prints `Status: NOT EVALUATED` with every check marked "not checked". Reads no IaC changeset and evaluates no budget. |
-| `deploy cancel` | Placeholder, not yet implemented: prints a notice and cancels nothing. No cloud resource, ledger event, or job or phase state is touched. |
-| `deploy rollback` | Placeholder, not yet implemented: prints a notice and performs no rollback. |
+| `deploy plan` | Queues one `deploy.plan` job per spec content and cycle, and prints the newest evaluation a worker recorded for it: `PENDING`, `UNKNOWN`, `SAFE` or `BLOCKED`, with the change counts. Cost is not estimated. Exits 3 outside a deployment phase or before a spec is synthesized. |
+| `deploy cancel` | Queues the cycle's `deploy.cancel` job. A worker abandons the deployment, releases what vibey applied under the recorded consent, and parks a gate when it cannot. Exits 3 outside a deployment phase. |
+| `deploy rollback` | In `DEPLOY_REVIEW`, queues a `deploy.rollback` job from the last verified spec. A worker re-applies the last earlier verified state, or parks a gate when there is none or consent does not cover it. Exits 3 otherwise. |
 
 Only `deploy status` and `deploy inspect` read real state today; the other
 three reserve the command surface. Deployments themselves run through

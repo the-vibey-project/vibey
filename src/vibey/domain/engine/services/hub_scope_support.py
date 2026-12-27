@@ -160,7 +160,10 @@ each action too, and a command not named here needs every scope the hub defines 
             "budget_exhausted",
             "deploy_interview",
             "deploy_acceptance",
+            "deploy_cancel_unreleased",
             "deploy_demo_review",
+            "deploy_rollback_needs_consent",
+            "deploy_rollback_no_target",
             "deploy_failure_triage",
         }
     )

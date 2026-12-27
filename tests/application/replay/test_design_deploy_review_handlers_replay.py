@@ -52,7 +52,7 @@ from tests.application.test_review_demo_handler import (
 )
 from tests.application.test_review_publish_handler import _Publisher, _spec, _Specs
 from tests.application.test_visual_handler import inventory
-from tests.fakes.deploy import FaultyCloudClient
+from tests.fakes.deploy import FaultyCloudClient, InMemoryDeploymentStateStore
 from tests.fakes.design import (
     InMemoryDesignSpecRepository,
     ScriptedResearchProvider,
@@ -68,6 +68,7 @@ from vibey.application.engine.models.deploy_step import DeployStep
 from vibey.application.engine.models.design_event import DesignEvent
 from vibey.application.engine.models.park import Park
 from vibey.application.engine.services.deploy_acceptance_handler import DeployAcceptanceHandler
+from vibey.application.engine.services.deploy_cancel_handler import DeployCancelHandler
 from vibey.application.engine.services.deploy_design_bridge_handler import DeployDesignBridgeHandler
 from vibey.application.engine.services.deploy_execute_handler import DeployExecuteHandler
 from vibey.application.engine.services.deploy_interview_handler import DeployInterviewHandler
@@ -77,6 +78,7 @@ from vibey.application.engine.services.deploy_review_routing_handler import (
     DeployReviewRoutingHandler,
 )
 from vibey.application.engine.services.deploy_review_triage_handler import DeployReviewTriageHandler
+from vibey.application.engine.services.deploy_rollback_handler import DeployRollbackHandler
 from vibey.application.engine.services.deploy_synthesize_handler import DeploySynthesizeHandler
 from vibey.application.engine.services.design_research_handler import DesignResearchHandler
 from vibey.application.engine.services.design_spec_handler import DesignSpecHandler
@@ -102,6 +104,8 @@ from vibey.domain.engine.models.sovereign_research_unavailable import (
     SovereignResearchUnavailable,
 )
 from vibey.domain.engine.services.deployment_consent import DeploymentConsent
+from vibey.domain.engine.services.deployment_spec import DeploymentSpec
+from vibey.domain.engine.services.deployment_spec_codec import DeploymentSpecCodec
 from vibey.domain.engine.services.ledger import Ledger
 from vibey.domain.engine.services.research_gap import ResearchGap
 
@@ -149,9 +153,9 @@ class PhaseEntries(EntryBatches):
             },
             identified=self.restatements.identified(kind, payload),
         )
-        self._events.append(
-            self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
-        )
+        event = self.event(self._phase, kind, payload, project_id, cycle, seq=len(self._events) + 1)
+        # The stored row keeps the appending job, as the real ledger does.
+        self._events.append(dataclasses.replace(event, job_id=job_id))
 
     @staticmethod
     def event(
@@ -462,6 +466,117 @@ def _deploy_execute(*, fails: bool) -> Callable[[Path], ReplayRig]:
         )
 
     return build
+
+
+# ----------------------------------------------------------------------- deploy_cancel
+
+
+def _deploy_cancel(*, consented: bool) -> Callable[[Path], ReplayRig]:
+    def build(scratch: Path) -> ReplayRig:
+        project_id = uuid4()
+        job = _job("deploy.cancel", Phase.DEPLOY_EXECUTE, project_id)
+        jobs = FakeJobRepository([job])
+        gates = FakeHumanGateRepository(store=jobs.store)
+        ledger = PhaseEntries(Phase.DEPLOY_EXECUTE)
+        projects = CasProjects(project_id, Phase.DEPLOY_EXECUTE)
+        cloud = FaultyCloudClient()
+        spec = _execute_spec()
+        consent = DeploymentConsent("c-1", spec.scope_digest(), "user", NOW, True)
+
+        def handler() -> DeployCancelHandler:
+            return DeployCancelHandler(
+                ledgers={Phase.DEPLOY_EXECUTE: ledger},
+                jobs=jobs,
+                gates=gates,
+                projects=projects,
+                cloud_client=cloud,
+                clock=_Clock(),
+                spec_provider=lambda _pid: spec if consented else None,
+                consent_provider=lambda _pid: consent,
+            )
+
+        return ReplayRig(
+            handler=handler(),
+            job=job,
+            jobs=jobs,
+            redeliver=handler,
+            snapshot=lambda: {
+                "ledger": ledger.after_delivery(),
+                "jobs": jobs_content(jobs, job.id),
+                "project": projects.standing(),
+                "gates": _gates_content(gates),
+            },
+        )
+
+    return build
+
+
+# --------------------------------------------------------------------- deploy_rollback
+
+
+def _deploy_rollback(*, earlier: bool) -> Callable[[Path], ReplayRig]:
+    def build(scratch: Path) -> ReplayRig:
+        project_id = uuid4()
+        current = _execute_spec()
+        codec = DeploymentSpecCodec()
+        job = _job(
+            "deploy.rollback",
+            Phase.DEPLOY_REVIEW,
+            project_id,
+            payload={"from_spec_digest": codec.digest(current)},
+        )
+        jobs = FakeJobRepository([job])
+        gates = FakeHumanGateRepository(store=jobs.store)
+        specs = [dataclasses.replace(current, spec_id="spec-0")] if earlier else []
+        ledger = PhaseEntries(
+            Phase.DEPLOY_REVIEW,
+            [
+                _verification(project_id, seq, spec)
+                for seq, spec in enumerate([*specs, current], start=1)
+            ],
+        )
+        cloud = FaultyCloudClient()
+        store = InMemoryDeploymentStateStore()
+        consent = DeploymentConsent("c-1", current.scope_digest(), "user", NOW, True)
+
+        def handler() -> DeployRollbackHandler:
+            return DeployRollbackHandler(
+                ledger=ledger,
+                jobs=jobs,
+                gates=gates,
+                cloud_client=cloud,
+                spec_store=store,
+                consent_provider=lambda _pid: consent,
+            )
+
+        return ReplayRig(
+            handler=handler(),
+            job=job,
+            jobs=jobs,
+            redeliver=handler,
+            snapshot=lambda: {
+                "ledger": ledger.after_delivery(),
+                "jobs": jobs_content(jobs, job.id),
+                "gates": _gates_content(gates),
+            },
+        )
+
+    return build
+
+
+def _verification(project_id: UUID, seq: int, spec: DeploymentSpec) -> LedgerEvent:
+    codec = DeploymentSpecCodec()
+    return PhaseEntries.event(
+        Phase.DEPLOY_EXECUTE,
+        EventKind.ARTIFACT_PRODUCED,
+        {
+            "artifact_type": "deployment_verification",
+            "spec": codec.to_payload(spec),
+            "spec_digest": codec.digest(spec),
+        },
+        project_id,
+        seq=seq,
+    )
 
 
 # ---------------------------------------------------------------- deploy_design_bridge
@@ -1064,6 +1179,26 @@ CASES = (
         name="the synthesis saves the spec and enqueues it",
         kind="deploy_synthesize",
         build=_deploy_synthesize,
+    ),
+    ReplayCase(
+        name="a cancel with nothing deployed abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=True),
+    ),
+    ReplayCase(
+        name="a cancel without a spec abandons the project",
+        kind="deploy_cancel",
+        build=_deploy_cancel(consented=False),
+    ),
+    ReplayCase(
+        name="a rollback re-applies the earlier state once",
+        kind="deploy_rollback",
+        build=_deploy_rollback(earlier=True),
+    ),
+    ReplayCase(
+        name="a rollback with no earlier state waits for a person",
+        kind="deploy_rollback",
+        build=_deploy_rollback(earlier=False),
     ),
     ReplayCase(
         name="a verified deployment hands over to review",

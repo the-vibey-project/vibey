@@ -106,6 +106,12 @@ class GateAnswers(GateAnswersInterface):
                 "choice": GateAnswers.choice(),
                 "deploy_interview": GateAnswers.choice(),
                 "deploy_failure_triage": GateAnswers.choice(),
+                # A cancel that found resources and no matching consent (deploy_cancel_handler).
+                "deploy_cancel_unreleased": GateAnswers.choice(),
+                # A rollback with nothing to return to, or without consent for it
+                # (deploy_rollback_handler).
+                "deploy_rollback_no_target": GateAnswers.choice(),
+                "deploy_rollback_needs_consent": GateAnswers.choice(),
                 # The last step of a delivered project (review_publish_handler): `accept_defaults`
                 # publishes what the prompt shows, `skip` finishes locally, `custom` changes fields
                 # (--raw). Its declared default is `skip`, so that is what is suggested.

@@ -67,6 +67,9 @@ class HubChat(HubChatInterface):
             "deploy_failure_triage",
             "bus_dead_lettered",
             "deploy_acceptance",
+            "deploy_cancel_unreleased",
+            "deploy_rollback_needs_consent",
+            "deploy_rollback_no_target",
         }
     )
 
