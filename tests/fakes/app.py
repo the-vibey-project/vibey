@@ -17,6 +17,7 @@ from tests.fakes.hub_stores import (
 from tests.fakes.ledger import InMemoryHandoffStore, LedgerViews
 from tests.fakes.ledger_publication import InMemoryLedgerSearch
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.observability import RecordingNotificationSink
 from tests.fakes.operations import (
     InMemoryFailoverStore,
@@ -137,6 +138,7 @@ class InMemoryResourcesFactory:
             acp_session_repository=InMemoryAcpSessionRepository(),
             web_audit=InMemoryWebAudit(events),
             ledger_guard=LedgerGuardStatus(role="memory"),
+            ledger_segments=FaultableLedgerSegmentStore(),
             orm=FakeOrm(),
             surface_operations=InMemorySurfaceOperationRepository(clock),
             surface_dead_letters=InMemorySurfaceDeadLetterRepository(clock),

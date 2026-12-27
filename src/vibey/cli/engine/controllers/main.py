@@ -106,6 +106,7 @@ from vibey.cli.engine.services.json_doctor_output import JsonDoctorOutput
 from vibey.cli.engine.services.ledger_forge_capture_support import LedgerForgeCaptureSupport
 from vibey.cli.engine.services.ledger_publication_support import LedgerPublicationSupport
 from vibey.cli.engine.services.ledger_search_support import LedgerSearchSupport
+from vibey.cli.engine.services.ledger_storage_support import LedgerStorageSupport
 from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
@@ -287,6 +288,14 @@ class Main(MainInterface):
     ledger_app.command("export")(LedgerPublicationSupport.ledger_export)
 
     ledger_app.command("site")(LedgerPublicationSupport.ledger_site)
+
+    ledger_app.command("tiers")(LedgerStorageSupport.ledger_tiers)
+
+    ledger_app.command("archive")(LedgerStorageSupport.ledger_archive)
+
+    ledger_app.command("verify")(LedgerStorageSupport.ledger_verify)
+
+    ledger_app.command("restore")(LedgerStorageSupport.ledger_restore)
 
     measure_app = typer.Typer(name="measure", invoke_without_command=True)
 

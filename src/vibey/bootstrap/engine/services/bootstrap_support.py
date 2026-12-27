@@ -253,6 +253,7 @@ from vibey.domain.engine.models.queue_defect_config import (
 )
 from vibey.domain.engine.models.run_inputs_settings import RunInputsSettings
 from vibey.domain.engine.models.supervisor import Supervisor
+from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.telemetry_config import TelemetryConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
 from vibey.domain.engine.models.vibey_version import VibeyVersion
@@ -344,6 +345,7 @@ from vibey.infrastructure.engine.services.container_isolation import ContainerIs
 from vibey.infrastructure.engine.services.container_runtime import ContainerRuntime
 from vibey.infrastructure.engine.services.corpus_location import CorpusLocation
 from vibey.infrastructure.engine.services.correlation_log_context import CorrelationLogContext
+from vibey.infrastructure.engine.services.direct_surface_factory import DirectSurfaceFactory
 from vibey.infrastructure.engine.services.engine_environment_policy import EngineEnvironmentPolicy
 from vibey.infrastructure.engine.services.eternity_ledger_recorder import (
     EternityLedgerRecorder,
@@ -1847,6 +1849,8 @@ limit, not a policy limit -- about 1.4 million years."""
                     cache=surfaces.wrap("cache", selected.cache, CachePortInterface),
                     bus=surfaces.wrap("bus", bus_port, BusPortInterface),
                     blob=surfaces.wrap("blob", selected.blob, BlobPortInterface),
+                    blob_durable=DirectSurfaceFactory(resolved_config).is_real(SurfaceName.BLOB),
+                    ledger_segments=store.ledger_segments,
                     siem=surfaces.wrap("siem", selected.siem, SiemPortInterface),
                     queue_priority=QueuePriorityService(
                         projects=projects,

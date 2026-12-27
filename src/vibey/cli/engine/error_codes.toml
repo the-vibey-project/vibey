@@ -1026,3 +1026,15 @@ class = "vibey.application.engine.models.deployment_control_refused.DeploymentCo
 title = "A deploy request has nothing to act on"
 cause = "No deployment spec was synthesized, or no verified deployment with a recorded spec exists."
 fix = "Finish DEPLOY_DESIGN before `vibey deploy plan`; roll back only after a verified deployment."
+
+[[error]]
+code = "E0130"
+class = "vibey.domain.engine.models.ledger_archive_error.LedgerArchiveError"
+title = "The ledger archive refused an object"
+cause = "An object in the ledger archive holds other bytes than would be written, did not read back as written, or cannot be read. An archived object is never replaced."
+fix = '''
+Run `vibey ledger verify` to see which range is affected. The ledger rows and
+the sealed segments in the database are untouched. Archive to a new bucket
+(`[ledger] archive_bucket`), or restore the damaged object from the blob
+store's own copies; do not overwrite it by hand.
+'''

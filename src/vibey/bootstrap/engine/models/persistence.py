@@ -42,6 +42,9 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
+)
 from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
 from vibey.application.engine.services.interfaces.project_abandonment_store_interface import (
     ProjectAbandonmentStoreInterface,
@@ -120,5 +123,6 @@ class Persistence:
     acp_session_repository: AcpSessionRepositoryInterface
     web_audit: WebAuditPortInterface
     ledger_guard: LedgerGuardStatusInterface
+    ledger_segments: LedgerSegmentStoreInterface
     surface_operations: PostgresSurfaceOperationRepositoryInterface
     surface_dead_letters: PostgresSurfaceDeadLetterRepositoryInterface

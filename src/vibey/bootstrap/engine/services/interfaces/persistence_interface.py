@@ -42,6 +42,9 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
 )
+from vibey.application.engine.services.interfaces.ledger_segment_store_interface import (
+    LedgerSegmentStoreInterface,
+)
 from vibey.application.engine.services.interfaces.phase_ledger_interface import PhaseLedgerInterface
 from vibey.application.engine.services.interfaces.project_abandonment_store_interface import (
     ProjectAbandonmentStoreInterface,
@@ -173,6 +176,9 @@ class PersistenceInterface(Protocol):
 
     @property
     def ledger_guard(self) -> LedgerGuardStatusInterface: ...
+
+    @property
+    def ledger_segments(self) -> LedgerSegmentStoreInterface: ...
 
     @property
     def surface_operations(self) -> PostgresSurfaceOperationRepositoryInterface: ...

@@ -1099,12 +1099,19 @@ standard_n = 100000
 | `standard_n` | whole number >= 1 | unset (rotation off) | The newest records that are not sealed yet. No default is chosen for you. |
 | `segment_records` | whole number >= 64 | `1024` | Records in one segment. |
 | `codec` | string | `"jsonl+zlib"` | The segment format. Only this one exists. |
+| `archive_bucket` | string | `"vibey-ledger"` | The bucket `vibey ledger archive` writes on the blob surface. |
 
 An unknown key is refused. While a worker is idle it queues a `ledger.rotate` job for the
 next whole segment older than the newest `standard_n` records, one per project per sweep
 (the sweep interval is the gate reminders'). The job seals the segment, reads it back to
 verify it, and appends a `LedgerSegmentSealed` event with the bytes in and out, the ratio,
 the duration and the record count. A replayed job stores and records nothing twice.
+
+`vibey ledger archive` copies the sealed segments to the blob surface
+([CLI reference](cli.md#vibey-ledger)). Per project the bucket holds `<project>/data/<sha256>`
+(a segment's stored bytes), `<project>/segments/<first seq>.json` (its range, codec, digest and
+manifest) and `<project>/head.json` (how far the entries reach, so a lost entry is not taken
+for the end). Data and entries are written once, read back, and never replaced.
 
 ## `[notifications]` { #notifications }
 
