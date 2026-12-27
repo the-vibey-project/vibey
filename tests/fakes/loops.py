@@ -7,11 +7,13 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
+from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
 from vibey.domain.engine.models.loop_instance_refused import LoopInstanceRefused
 from vibey.domain.engine.models.loop_measurement import LoopMeasurement
 from vibey.domain.engine.models.residency_bounds import ResidencyBounds
+from vibey.domain.engine.models.route_status import RouteStatus
 from vibey.domain.engine.models.run_control_command import RunControlCommand
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -450,3 +452,48 @@ class FakeMeasuredResidencyBounds:
     async def bounds(self, model: str, defaults: ResidencyBounds) -> ResidencyBounds:
         self.asked.append(model)
         return self.tuned or defaults
+
+
+class FakeLoopRouter:
+    """LoopRouterInterface in memory: routes every request to the scripted engine and
+    seat, or answers UNROUTABLE when none is scripted."""
+
+    def __init__(
+        self,
+        *,
+        engine_id: str | None = None,
+        seat: str | None = None,
+        model: str | None = None,
+        reason: str = "",
+    ) -> None:
+        self.engine_id = engine_id
+        self.seat = seat
+        self.model = model
+        self.reason = reason
+        self.requests: list[RouteRequest] = []
+        self.started = False
+        self.stopped = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.stopped = True
+
+    async def route(self, request: RouteRequest) -> RunRouted:
+        self.requests.append(request)
+        routed = self.engine_id is not None and self.seat is not None
+        return RunRouted(
+            route_id=request.route_id,
+            loop_id=request.loop_id,
+            status=RouteStatus.ROUTED if routed else RouteStatus.UNROUTABLE,
+            engine_id=self.engine_id if routed else None,
+            seat=self.seat if routed else None,
+            model=self.model if routed else None,
+            switched=False,
+            reason=self.reason or ("" if routed else "FakeLoopRouter has no scripted route"),
+            routed_at=request.requested_at,
+            route_ms=0.0,
+            seat_depth=None,
+            seat_oldest_wait_seconds=None,
+        )
