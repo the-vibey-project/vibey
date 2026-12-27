@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import urllib.request
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from contextvars import ContextVar
@@ -42,6 +43,9 @@ from vibey.infrastructure.engine.services.interfaces.postgres_local_service_inte
 )
 from vibey.infrastructure.engine.services.interfaces.sync_command_runner_interface import (
     SyncCommandRunnerInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.url_opener_interface import (
+    UrlOpenerInterface,
 )
 from vibey.infrastructure.engine.services.postgres_local_service import PostgresLocalService
 from vibey.infrastructure.engine.services.startup_config_resolver import StartupConfigResolver
@@ -148,7 +152,9 @@ class CliComposition(CliCompositionInterface):
         cluster_preflight: Callable[..., ClusterPreflightInterface] | None = None,
         cpu_count: Callable[[], int | None] = os.cpu_count,
         wire_follow: Callable[..., Iterator[Any]] | None = None,
+        local_http: UrlOpenerInterface = urllib.request.urlopen,
     ) -> None:
+        self._local_http = local_http
         self._wire_follow = wire_follow
         self._llm_tooling = llm_tooling
         self._web_search = web_search
@@ -181,6 +187,10 @@ class CliComposition(CliCompositionInterface):
         self._surface_composition = surface_composition
         self._open_app = open_app
         self._cloud_clients = cloud_clients if cloud_clients is not None else CloudClientSelector()
+
+    @property
+    def local_http(self) -> UrlOpenerInterface:
+        return self._local_http
 
     @property
     def cloud_clients(self) -> CloudClientSelectorInterface:

@@ -104,11 +104,6 @@
     "patch": 0,
     "mock": 0
   },
-  "tests/cli/test_main_integration.py": {
-    "setattr": 1,
-    "patch": 0,
-    "mock": 0
-  },
   "tests/cli/test_retry.py": {
     "setattr": 1,
     "patch": 0,
@@ -128,11 +123,6 @@
     "setattr": 3,
     "patch": 0,
     "mock": 0
-  },
-  "tests/cli/test_sovereign_provider_options.py": {
-    "setattr": 0,
-    "patch": 8,
-    "mock": 2
   },
   "tests/cli/test_state_cli.py": {
     "setattr": 1,
