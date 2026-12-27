@@ -92,6 +92,27 @@ package but not the `vibey-gh` script on its `PATH`.
 for every accepted delivery ID in a mode-0700 directory, so rejection survives restarts
 and concurrent invocations. Put it on durable storage when the CLI receives webhooks.
 
+## `forge`
+
+`vibey-gh forge` runs one forge operation through the adapter `[platform]` names, so a workflow
+step does not have to call a forge client itself. `view --field NAME` prints a bare value,
+`find` prints nothing when no open change request matches, and `--once MARKER` skips a comment
+the thread already carries. It exits 1, with the reason on stderr, when the forge could not
+answer or refused. Every verb except `change-request changed-paths` takes `--repo owner/name`.
+
+| Command | Arguments and options |
+|---|---|
+| `forge change-request view NUMBER` | `[--field NAME]` |
+| `forge change-request find` | `--head BRANCH`, `[--base BRANCH]`, `[--limit N]` |
+| `forge change-request create` | `--base`, `--head`, `--title`, `--body` or `--body-file` |
+| `forge change-request changed-paths NUMBER` | |
+| `forge change-request comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge change-request label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge issue view NUMBER` | `[--field NAME]` |
+| `forge issue comment NUMBER` | `--body` or `--body-file`, `[--once MARKER]` |
+| `forge issue label NUMBER` | `[--add LABEL …]`, `[--remove LABEL …]` |
+| `forge label create NAME` | `--colour HEX`, `[--description TEXT]`, `[--update]` |
+
 ## Library and server adapters
 
 SDK, API, MCP, and webhook implementations are dependency-free application callables, not
@@ -118,3 +139,32 @@ status, response = webhooks.dispatch(delivery_id, signature_header, raw_body)
 
 Never put the secret in arguments or logs. The convenience CLI computes its signature for
 integration and smoke testing; an HTTP adapter must forward and verify the sender's HMAC.
+
+### Checks, runs, refs, files and settings
+
+| Verb | Arguments | What it does |
+|---|---|---|
+| `workflow dispatch` | `WORKFLOW`; `--ref`, `--field name=value`... | Starts the workflow. Never retried. |
+| `check-run create` | `--name`, `--sha`, `--conclusion`, `--title`, `--summary` | Records a completed check run. Never retried. |
+| `check-run list` | `--sha` | Every check run on the commit, all pages, as JSON. |
+| `commit change-request` | `SHA`; `--open` | The first change request holding the commit. |
+| `ref sha` / `ref protected` / `ref delete` | `BRANCH` | The commit it points at, whether it is protected, or delete it. |
+| `compare status` / `compare diff` | `BASE HEAD` | `identical`, `ahead`, `behind` or `diverged`; or the diff. |
+| `change-request diff` / `change-request present-paths` | `N` | Its diff; or the paths its head still has. |
+| `change-request view` | `--field baseRefOid` or `headRepository` (`owner/name`) | Two more fields. |
+| `change-request create` | `--draft` | Opens a draft. |
+| `file show` | `PATH`, `--ref`, `--output FILE` | Writes the file's bytes. Exit 3 when there is no such file. |
+| `run view` / `run list` | `ID`, `--field`; or `--workflow`, `--branch`, `--commit`, `--status`, `--limit` | A run's facts; or the matching ids. |
+| `run log-failed` / `run download` | `ID`; `--name`, `--dir` | The failed steps' log; or one artifact. |
+| `release view` / `release upload` | `TAG`; `FILE`... | The tag if a release exists; or attach files, replacing same names. |
+| `repository view` / `update` / `topics` | `--field`; `--input FILE`; `--set FILE` | Read or change settings and topics. |
+| `repository has` | `releases` or `deployments` | Whether there is at least one. |
+| `repository security` | `vulnerability-alerts` or `automated-security-fixes`; `--enable`, `--disable` | Read or set it. |
+| `permission view` | `USER` | The collaborator's permission. |
+| `auth setup-git` | | Lets `git` use the forge client's token. |
+
+Each takes `--repo owner/name`. A read prints nothing when the forge says there is no such
+object, and exits 1 when it could not answer. `release view`, `ref delete` and
+`change-request create --draft` work on every forge. The rest answer only on GitHub; a
+repository that declares another forge is refused by name.
+

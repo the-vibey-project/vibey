@@ -37,6 +37,7 @@ from vibey.infrastructure.gh.services.cover_changed_command import CoverChangedC
 from vibey.infrastructure.gh.services.documentation_report import DocumentationReport
 from vibey.infrastructure.gh.services.fallback_pin_resolver import FallbackPinResolver
 from vibey.infrastructure.gh.services.flattener import Flattener
+from vibey.infrastructure.gh.services.forge_command import ForgeCommand
 from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.gates_command import GatesCommand
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
@@ -3558,6 +3559,12 @@ class Cli(CliInterface):
             help="the graduated gate ladder: the level an event earns, and what each level runs",
         )
         GatesCommand.declare(gt).set_defaults(func=GatesCommand.dispatch)
+
+        fg = sub.add_parser(
+            "forge",
+            help="single forge operations for pipeline steps: change requests, issues, labels",
+        )
+        ForgeCommand.declare(fg).set_defaults(func=ForgeCommand.dispatch)
 
         cn = sub.add_parser(
             "ci-nightly",
