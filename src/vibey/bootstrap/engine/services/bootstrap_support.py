@@ -158,6 +158,8 @@ from vibey.application.engine.services.interfaces.work_plan_producer_interface i
 )
 from vibey.application.engine.services.job_dispatcher import JobDispatcher
 from vibey.application.engine.services.ledger_budget_source import LedgerBudgetSource
+from vibey.application.engine.services.ledger_rotate_handler import LedgerRotateHandler
+from vibey.application.engine.services.ledger_rotation_sweep import LedgerRotationSweep
 from vibey.application.engine.services.loop_capabilities_service import LoopCapabilitiesService
 from vibey.application.engine.services.loop_selector import LoopSelector
 from vibey.application.engine.services.loops_bundle_settings import LoopsBundleSettings
@@ -309,6 +311,12 @@ from vibey.infrastructure.engine.repositories.job_queue_sampler import JobQueueS
 from vibey.infrastructure.engine.repositories.lazy_input_store import LazyInputStore
 from vibey.infrastructure.engine.repositories.marketplace_store import MarketplaceStore
 from vibey.infrastructure.engine.repositories.migration_catalog import MigrationCatalog
+from vibey.infrastructure.engine.repositories.postgres_ledger_rotation_record import (
+    PostgresLedgerRotationRecord,
+)
+from vibey.infrastructure.engine.repositories.postgres_ledger_segment_store import (
+    PostgresLedgerSegmentStore,
+)
 from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
 from vibey.infrastructure.engine.repositories.postgres_run_input_ledger import (
     PostgresRunInputLedger,
@@ -381,6 +389,7 @@ from vibey.infrastructure.engine.services.ledger_measurement_sink import LedgerM
 from vibey.infrastructure.engine.services.ledger_media_spend_recorder import (
     LedgerMediaSpendRecorder,
 )
+from vibey.infrastructure.engine.services.ledger_window_sealer import LedgerWindowSealer
 from vibey.infrastructure.engine.services.local_endpoint_environment import LocalEndpointEnvironment
 from vibey.infrastructure.engine.services.local_engine_settings import LocalEngineSettings
 from vibey.infrastructure.engine.services.local_marketplace_copier import LocalMarketplaceCopier
@@ -668,6 +677,8 @@ class BootstrapSupport(BootstrapSupportInterface):
         "build.integrate": timedelta(minutes=15),
         # A push and a pull request are a handful of network calls, each bounded at three minutes.
         "review.publish": timedelta(minutes=15),
+        # One window: read, compress, store, read back.
+        "ledger.rotate": timedelta(minutes=15),
     }
 
     @staticmethod
@@ -1328,6 +1339,13 @@ limit, not a policy limit -- about 1.4 million years."""
                 consent_provider=deploy_state.load_consent,
                 evaluator=DeploymentPlanEvaluator(),
             ),
+            "ledger.rotate": LedgerRotateHandler(
+                sealer=LedgerWindowSealer(
+                    resources.ledger, PostgresLedgerSegmentStore(resources.orm)
+                ),
+                record=PostgresLedgerRotationRecord(resources.orm, resources.ledger),
+                clock=clock,
+            ),
             "deploy.cancel": DeployCancelHandler(
                 ledgers={
                     Phase.DEPLOY: deploy_execute_ledger,
@@ -1851,6 +1869,14 @@ limit, not a policy limit -- about 1.4 million years."""
                         answers=GateAnswerService(gates=gates, caller=ProcessCaller()),
                         clock=clock,
                         logger=StructlogAppLogger(owner="gate-timeout"),
+                        interval_seconds=notice_settings.sweep_interval_seconds,
+                    ),
+                    ledger_rotation=LedgerRotationSweep(
+                        projects=projects,
+                        record=PostgresLedgerRotationRecord(store.orm, ledger),
+                        jobs=jobs,
+                        clock=clock,
+                        logger=StructlogAppLogger(owner="ledger-rotation"),
                         interval_seconds=notice_settings.sweep_interval_seconds,
                     ),
                     queue_defect=defect_settings,
