@@ -7,7 +7,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+    from uuid import UUID
+
     from vibey.domain.engine.models.loop import Loop
+    from vibey.domain.engine.models.run_control_command import RunControlCommand
 
 
 @runtime_checkable
@@ -48,4 +52,29 @@ class SeatHostInterface(Protocol):
 
     async def start(self) -> None:
         """Declare, then consume."""
+        ...
+
+    @property
+    def busy(self) -> bool:
+        """Whether any run is registered."""
+        ...
+
+    def active_run_ids(self) -> tuple[UUID, ...]:
+        """The registered run ids, in start order."""
+        ...
+
+    def control(self, run_id: UUID, command: RunControlCommand, text: str | None) -> bool:
+        """Deliver a command to a run; False when this host is not running it."""
+        ...
+
+    def stop_lower_attempts(self, key: str, attempt: int) -> tuple[UUID, ...]:
+        """Stop every run of `key` below `attempt`; return their ids."""
+        ...
+
+    def set_on_run_finished(self, callback: Callable[[str], Awaitable[None]] | None) -> None:
+        """Await `callback(seat)` after every run this host started has ended."""
+        ...
+
+    async def stop(self, grace_seconds: float) -> None:
+        """Drain: stop consuming, wait, then abandon what is still running."""
         ...

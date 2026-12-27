@@ -19,3 +19,4 @@ class ActiveRun:
     delivery: AmqpDeliveryInterface
     started_at: datetime
     run: LocalRunInterface | None = None
+    abandoned: bool = False

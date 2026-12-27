@@ -32,7 +32,12 @@ class UrllibOllamaTransport(UrllibOllamaTransportInterface):
         # A slow local generation must not stall the conductor's other work.
         return await asyncio.to_thread(self._send, url, payload, timeout)
 
-    def _send(self, url: str, payload: Mapping[str, object], timeout: int) -> dict[str, object]:
+    async def get_json(self, url: str, *, timeout: int) -> dict[str, object]:
+        return await asyncio.to_thread(self._send, url, None, timeout)
+
+    def _send(
+        self, url: str, payload: Mapping[str, object] | None, timeout: int
+    ) -> dict[str, object]:
         # `urlopen` also speaks file:, ftp: and data:. The client already refuses such a
         # base URL at construction; this is the same check at the point of use, so the
         # transport is safe on its own and not only behind that client.
@@ -40,8 +45,8 @@ class UrllibOllamaTransport(UrllibOllamaTransportInterface):
             raise ValueError(f"refusing a non-HTTP model endpoint: {url!r}")
         request = urllib.request.Request(  # nosec B310 - scheme checked above
             url,
-            data=json.dumps(dict(payload)).encode(),
-            headers={"Content-Type": "application/json"},
+            data=None if payload is None else json.dumps(dict(payload)).encode(),
+            headers={} if payload is None else {"Content-Type": "application/json"},
         )
         with self._opener(request, timeout=timeout) as response:
             result = json.loads(response.read())
