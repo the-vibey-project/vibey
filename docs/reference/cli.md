@@ -957,7 +957,7 @@ What each package manager installs:
 | Package manager | Installs | Starts it with | Needs |
 |---|---|---|---|
 | Homebrew | `postgresql@17` (`brew install`, skipped when a supported server is already there) | `brew services start postgresql@17` | your user |
-| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role and a `vibey` database for you | `systemctl enable --now postgresql` | root or `sudo` |
+| pacman | `postgresql` (`pacman -S --needed --noconfirm`), then `initdb` on a data directory with no cluster, then a login role for you (none for an account called `root`, `postgres`, `vibey` or `vibey_app`); the database is made by `--database` | `systemctl enable --now postgresql` | root or `sudo` |
 | apt-get | the distribution's default `postgresql` (`apt-get update`, then `apt-get install -y postgresql`) | the host's service manager | root or `sudo` (a password prompt may appear) |
 | dnf | the distribution's default `postgresql-server`, then `postgresql-setup --initdb` on a first install | the host's service manager | root or `sudo` |
 
