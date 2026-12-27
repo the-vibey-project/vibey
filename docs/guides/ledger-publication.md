@@ -172,6 +172,7 @@ policy cannot yet be narrowed by configuration (see [Widening or narrowing](#wid
     the account that set them);
   - the ULTRA controls `UltraStarted`, `UltraStopped`, `UltraPassCompleted` and
     `UltraNoCapChanged` (they name the account and device);
+  - `EternityBackedOff` (the host and what it was doing when ETERNITY held back);
   - the failover kinds `EngineFailedOver`, `EngineProbed` and `EngineHandedBack` (which engines
     and accounts ran out, and when they were probed; ADR-0070);
   - the hybrid dispatch kinds `EngineSlotWaitStarted`, `EngineOverflowSelected` and

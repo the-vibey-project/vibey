@@ -44,6 +44,7 @@ from tests.fakes.engines import (
     StaticEngineProvider,
 )
 from tests.fakes.eternity_gate import InMemoryEternityGate
+from tests.fakes.eternity_recorder import InMemoryEternityRecorder
 from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_amqp import InMemoryHarnessTopology
@@ -212,6 +213,9 @@ from vibey.application.engine.services.interfaces.engine_provider_interface impo
 )
 from vibey.application.engine.services.interfaces.eternity_gate_interface import (
     EternityGateInterface,
+)
+from vibey.application.engine.services.interfaces.eternity_recorder_interface import (
+    EternityRecorderInterface,
 )
 from vibey.application.engine.services.interfaces.evidence_weights_deriver_interface import (
     EvidenceWeightsDeriverInterface,
@@ -727,6 +731,7 @@ def _scripted_engine() -> ScriptedEngine:
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
     FakeRegistration(port=EternityGateInterface, build=InMemoryEternityGate),
+    FakeRegistration(port=EternityRecorderInterface, build=InMemoryEternityRecorder),
     FakeRegistration(
         port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
     ),
