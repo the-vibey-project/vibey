@@ -288,3 +288,35 @@ def test_acp_services_refuses_a_throttle_that_would_let_a_unit_hot_loop(
 ) -> None:
     with pytest.raises(ValueError, match="at least 1"):
         SupervisorPlanner().acp_services(settings, PATHS, names=("hub",), restart="always")
+
+
+def test_loop_services_are_supervised_ahead_of_the_worker_when_the_install_needs_them() -> None:
+    planner = SupervisorPlanner()
+    settings = SupervisorSettings(loops=("sovereignloop", "paidloop"), delivery=False)
+
+    planned = planner.services(settings, PATHS)
+
+    assert [service.name for service in planned] == ["sovereignloop", "paidloop", "worker"]
+    assert planned[0].argv == (
+        *LAUNCH,
+        "/opt/vibey/bin/vibey",
+        "loop-service",
+        "--loop",
+        "sovereignloop",
+    )
+    assert planned[0].log_path.endswith("/sovereignloop.log")
+    assert [name for name, _ in planner.names(settings)] == ["sovereignloop", "paidloop", "worker"]
+
+
+def test_a_loop_nothing_serves_is_refused() -> None:
+    with pytest.raises(ValueError, match="no loop service"):
+        SupervisorPlanner().services(SupervisorSettings(loops=("loop9",)), PATHS)
+
+
+def test_acp_services_plans_a_loop_service() -> None:
+    (loop,) = SupervisorPlanner().acp_services(
+        SupervisorSettings(), PATHS, names=("paidloop",), restart="always"
+    )
+
+    assert loop.argv[-3:] == ("loop-service", "--loop", "paidloop")
+    assert loop.restart == "always"

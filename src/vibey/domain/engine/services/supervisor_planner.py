@@ -24,6 +24,7 @@ class SupervisorPlanner(SupervisorPlannerInterface):
         )
         if settings.state_sync:
             names = (*names, Supervisor.STATE_SYNC)
+        names = (*settings.loops, *names)
         return tuple((name, f"{settings.label_prefix}.{name}") for name in names)
 
     def services(
@@ -43,7 +44,11 @@ class SupervisorPlanner(SupervisorPlannerInterface):
             working_directory=paths.repo,
             log_path=f"{paths.log_dir}/{Supervisor.WORKER}.log",
         )
-        planned = (worker, *self._delivery(settings, paths, launcher))
+        planned = (
+            *(self._loop(settings, paths, launcher, name) for name in settings.loops),
+            worker,
+            *self._delivery(settings, paths, launcher),
+        )
         if not settings.state_sync:
             return planned
         # Its own environment file: the sync's DSN may write every table (ADR-0086), so it
@@ -94,12 +99,13 @@ class SupervisorPlanner(SupervisorPlannerInterface):
         commands = {
             Supervisor.HUB: (paths.vibey, "serve"),
             Supervisor.WORKER: (paths.vibey, "worker", "--all-projects", *settings.worker_args),
+            **{loop: (paths.vibey, "loop-service", "--loop", loop) for loop in Supervisor.LOOPS},
         }
         planned: list[SupervisedService] = []
         for name in names:
             if name not in Supervisor._ACP_NAMES:
                 raise ValueError(
-                    f"vibey acp keeps hub or worker (and its SearXNG) running, not {name!r}"
+                    f"vibey acp keeps hub or worker (and its loop services and SearXNG) running, not {name!r}"
                 )
             label = f"{settings.label_prefix}.{name}"
             # The SearXNG unit names its own label to serve, so a unit left loaded from an
@@ -120,6 +126,23 @@ class SupervisorPlanner(SupervisorPlannerInterface):
                 )
             )
         return tuple(planned)
+
+    @staticmethod
+    def _loop(
+        settings: SupervisorSettings,
+        paths: SupervisorPaths,
+        launcher: tuple[str, ...],
+        name: str,
+    ) -> SupervisedService:
+        if name not in Supervisor.LOOPS:
+            raise ValueError(f"there is no loop service called {name!r}")
+        return SupervisedService(
+            name=name,
+            label=f"{settings.label_prefix}.{name}",
+            argv=(*launcher, paths.vibey, "loop-service", "--loop", name),
+            working_directory=paths.repo,
+            log_path=f"{paths.log_dir}/{name}.log",
+        )
 
     @staticmethod
     def _delivery(

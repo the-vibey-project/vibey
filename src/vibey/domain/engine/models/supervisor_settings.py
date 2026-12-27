@@ -18,6 +18,9 @@ class SupervisorSettings:
     delivery_interval_seconds: int = 300
     restart_seconds: int = 30
     label_prefix: str = "dev.vibey"
+    loops: tuple[str, ...] = ()
+    """The loop services to supervise. Derived from the engine settings (service mode), never
+    read from `[supervisor]`."""
     worker_args: tuple[str, ...] = ()
     delivery_args: tuple[str, ...] = ()
     required: bool = False

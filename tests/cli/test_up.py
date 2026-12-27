@@ -70,8 +70,18 @@ class FakeLauncher:
         return 777
 
 
+class FakeLoopStep:
+    def __init__(self, hub: FakeHub) -> None:
+        self.calls: list[tuple[float, bool, bool, int]] = []
+        self._hub = hub
+
+    def run(self, *, timeout: float, enabled: bool, dry_run: bool) -> None:
+        self.calls.append((timeout, enabled, dry_run, len(self._hub.started)))
+
+
 def _up(
     *,
+    loop_steps: list[FakeLoopStep] | None = None,
     probe: FakeProbe | None = None,
     postgres: FakePostgres | None = None,
     stopper: FakeStopper | None = None,
@@ -80,6 +90,10 @@ def _up(
     probe = probe or FakeProbe()
     postgres = postgres or FakePostgres()
     hub, launcher = FakeHub(), FakeLauncher()
+
+    loop_step = FakeLoopStep(hub)
+    if loop_steps is not None:
+        loop_steps.append(loop_step)
 
     def database_url() -> str:
         if dsn is None:
@@ -94,6 +108,7 @@ def _up(
         stopper=stopper or FakeStopper(),
         launcher=launcher,
         default_log=lambda: LOG,
+        loop_step=loop_step,
     )
     return command, probe, postgres, hub, launcher
 
@@ -108,6 +123,7 @@ def test_everything_down_starts_the_hub_and_one_shared_worker(
         install_postgres=False,
         hub=True,
         worker=True,
+        loops=True,
         worker_args=("--x",),
         log=None,
         dry_run=False,
@@ -132,6 +148,7 @@ def test_a_running_shared_worker_is_left_alone(capsys: pytest.CaptureFixture[str
         install_postgres=False,
         hub=True,
         worker=True,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=False,
@@ -150,6 +167,7 @@ def test_a_project_scoped_worker_does_not_count_as_the_shared_one() -> None:
         install_postgres=False,
         hub=True,
         worker=True,
+        loops=True,
         worker_args=(),
         log=Path("/mine.log"),
         dry_run=False,
@@ -166,6 +184,7 @@ def test_no_hub_and_no_worker_start_neither(capsys: pytest.CaptureFixture[str]) 
         install_postgres=False,
         hub=False,
         worker=False,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=False,
@@ -185,6 +204,7 @@ def test_an_unset_dsn_is_a_refusal_never_a_guess() -> None:
             install_postgres=False,
             hub=True,
             worker=True,
+            loops=True,
             worker_args=(),
             log=None,
             dry_run=False,
@@ -204,6 +224,7 @@ def test_an_unreachable_database_stops_before_anything_starts(
             install_postgres=False,
             hub=True,
             worker=True,
+            loops=True,
             worker_args=(),
             log=None,
             dry_run=False,
@@ -223,6 +244,7 @@ def test_install_postgres_installs_then_rechecks(capsys: pytest.CaptureFixture[s
         install_postgres=True,
         hub=True,
         worker=False,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=False,
@@ -241,6 +263,7 @@ def test_a_failed_install_is_reported(capsys: pytest.CaptureFixture[str]) -> Non
             install_postgres=True,
             hub=True,
             worker=True,
+            loops=True,
             worker_args=(),
             log=None,
             dry_run=False,
@@ -261,6 +284,7 @@ def test_install_succeeding_but_the_database_still_down_is_a_failure(
             install_postgres=True,
             hub=True,
             worker=True,
+            loops=True,
             worker_args=(),
             log=None,
             dry_run=False,
@@ -278,6 +302,7 @@ def test_dry_run_changes_nothing_and_says_so(capsys: pytest.CaptureFixture[str])
         install_postgres=True,
         hub=True,
         worker=True,
+        loops=True,
         worker_args=("--y",),
         log=None,
         dry_run=True,
@@ -300,6 +325,7 @@ def test_dry_run_with_an_unreachable_database_is_not_a_failure(
         install_postgres=True,
         hub=False,
         worker=False,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=True,
@@ -319,6 +345,7 @@ def test_dry_run_with_an_unreachable_database_and_no_install_says_what_to_do(
         install_postgres=False,
         hub=False,
         worker=False,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=True,
@@ -335,6 +362,7 @@ def test_dry_run_with_a_running_worker_starts_nothing(capsys: pytest.CaptureFixt
         install_postgres=False,
         hub=False,
         worker=True,
+        loops=True,
         worker_args=(),
         log=None,
         dry_run=True,
@@ -362,6 +390,7 @@ def test_the_cli_wires_up_to_the_command(monkeypatch: pytest.MonkeyPatch) -> Non
             "--install-postgres",
             "--no-hub",
             "--no-worker",
+            "--no-loops",
             "--dry-run",
             "--log",
             "/l.log",
@@ -378,6 +407,7 @@ def test_the_cli_wires_up_to_the_command(monkeypatch: pytest.MonkeyPatch) -> Non
             "install_postgres": True,
             "hub": False,
             "worker": False,
+            "loops": False,
             "worker_args": ("--engines", "claudeloop"),
             "log": Path("/l.log"),
             "dry_run": True,
@@ -396,3 +426,23 @@ def test_the_cli_renders_an_unset_dsn_as_a_message(monkeypatch: pytest.MonkeyPat
 
     assert result.exit_code != 0
     assert "VIBEY_PG_URL" in result.output
+
+
+def test_the_loop_step_runs_before_the_hub_and_hears_the_flag() -> None:
+    steps: list[FakeLoopStep] = []
+    command, _, _, hub, _ = _up(loop_steps=steps)
+
+    command.run(
+        timeout=7.0,
+        install_postgres=False,
+        hub=True,
+        worker=True,
+        loops=False,
+        worker_args=(),
+        log=None,
+        dry_run=False,
+    )
+
+    # (timeout, enabled, dry_run, hubs started when it ran)
+    assert steps[0].calls == [(7.0, False, False, 0)]
+    assert hub.started == [7.0]

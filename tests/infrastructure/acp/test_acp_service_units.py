@@ -362,3 +362,30 @@ def test_the_searxng_unit_runs_serve_with_no_env_file_and_is_recorded(tmp_path: 
     assert units.waiting("searxng") == ""
     assert units.recorded() == ("dev.vibey.searxng",)
     assert units.remove("dev.vibey.searxng").action == "removed"
+
+
+def test_a_loop_service_waits_for_the_broker_url(tmp_path: Path) -> None:
+    units = _units(tmp_path)
+    assert "VIBEY_BUS_AMQP_URL" in units.waiting("paidloop")  # no env file yet
+    _env(tmp_path).parent.mkdir(parents=True)
+    _env(tmp_path).write_text("VIBEY_BUS_AMQP_URL=amqp://u:p@broker/\n")
+    assert units.waiting("paidloop") == ""
+
+
+def test_a_loop_service_takes_the_broker_url_from_the_users_config(tmp_path: Path) -> None:
+    units = _units(
+        tmp_path, config='[project]\nname = "p"\n[bus]\namqp_url = "amqp://u:p@broker/"\n'
+    )
+    assert units.waiting("sovereignloop") == ""
+
+
+def test_a_loop_service_waits_for_a_config_that_can_be_read(tmp_path: Path) -> None:
+    units = _units(tmp_path, config="[project]\n")
+    assert units.waiting("paidloop").startswith("fix ")
+
+
+def test_write_plans_a_loop_unit(tmp_path: Path) -> None:
+    (loop,) = _units(tmp_path).write(("paidloop",), "always")
+
+    plist = plistlib.loads(Path(loop.path).read_bytes())
+    assert plist["ProgramArguments"][-3:] == ["loop-service", "--loop", "paidloop"]

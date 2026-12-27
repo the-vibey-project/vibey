@@ -111,6 +111,7 @@ from vibey.cli.engine.services.local_install_command import LocalInstallCommand
 from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
 from vibey.cli.engine.services.loop_bus_doctor import LoopBusDoctor
 from vibey.cli.engine.services.loop_support import LoopSupport
+from vibey.cli.engine.services.loop_up_step import LoopUpStep
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
@@ -1580,6 +1581,10 @@ kept under this name for the same reason as `_database_security_section`."""
         stopper=WorkerStopper(),
         launcher=WorkerLauncher(executable=WorkerLauncher.default_executable()),
         default_log=WorkerLauncher.default_shared_log,
+        loop_step=LoopUpStep(
+            launcher=WorkerLauncher(executable=WorkerLauncher.default_executable()),
+            log_dir=lambda: WorkerLauncher.default_shared_log().parent,
+        ),
     )
 
     """The command `vibey up` runs."""
@@ -1589,7 +1594,7 @@ kept under this name for the same reason as `_database_security_section`."""
     def up(
         ctx: typer.Context,
         timeout: Annotated[
-            float, typer.Option("--timeout", help="Seconds to wait for the hub to come up.")
+            float, typer.Option("--timeout", help="Seconds to wait for each service to come up.")
         ] = 20.0,
         install_postgres: Annotated[
             bool,
@@ -1604,6 +1609,13 @@ kept under this name for the same reason as `_database_security_section`."""
             bool,
             typer.Option(
                 "--worker/--no-worker", help="Start one worker that serves every project."
+            ),
+        ] = True,
+        loops: Annotated[
+            bool,
+            typer.Option(
+                "--loops/--no-loops",
+                help="In service mode, start the loop services the install needs.",
             ),
         ] = True,
         log: Annotated[
@@ -1631,6 +1643,7 @@ kept under this name for the same reason as `_database_security_section`."""
                 install_postgres=install_postgres,
                 hub=hub,
                 worker=worker,
+                loops=loops,
                 worker_args=tuple(ctx.args),
                 log=log,
                 dry_run=dry_run,

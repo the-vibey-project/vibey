@@ -21,15 +21,19 @@ import shutil
 import subprocess  # nosec B404 -- fixed argv, never shell=True
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Final
 
 import typer
 
+from vibey.bootstrap.engine.services.interfaces.served_loops_interface import ServedLoopsInterface
+from vibey.bootstrap.engine.services.served_loops import ServedLoops
 from vibey.cli.engine.services.errors import Errors
 from vibey.cli.engine.services.interfaces.supervisor_command_interface import (
     SupervisorCommandInterface,
 )
+from vibey.domain.engine.models.config_error import ConfigError
 from vibey.domain.engine.models.supervisor_settings import SupervisorSettings
 from vibey.domain.engine.services.env_file_parser import EnvFileParser
 from vibey.domain.engine.services.interfaces.env_file_parser_interface import EnvFileParserInterface
@@ -84,6 +88,7 @@ class SupervisorCommand(SupervisorCommandInterface):
         environ: Mapping[str, str] | None = None,
         execute: SupervisorCommand.Execute | None = None,
         root: Path | None = None,
+        served: ServedLoopsInterface | None = None,
     ) -> None:
         self._host_factory = host_factory or self._real_host
         self._loader = loader or SupervisorSettingsLoader()
@@ -95,6 +100,7 @@ class SupervisorCommand(SupervisorCommandInterface):
         self._environ = environ
         self._execute = execute or os.execvpe
         self._root = root
+        self._served = served or ServedLoops()
 
     # --- install ----------------------------------------------------------------------
 
@@ -109,8 +115,11 @@ class SupervisorCommand(SupervisorCommandInterface):
         try:
             settings = self._loader.load(config or repo / "vibey.toml")
             paths = installer.paths(settings, repo)
+            settings, unready = self._with_loops(
+                settings, config or repo / "vibey.toml", Path(paths.env_file)
+            )
             services = self._planner.services(settings, paths)
-        except ValueError as exc:
+        except (ValueError, ConfigError) as exc:
             typer.echo(f"vibey supervisor install: {exc}", err=True)
             return SupervisorCommand.EXIT_CONFIG
 
@@ -145,6 +154,8 @@ class SupervisorCommand(SupervisorCommandInterface):
         state = "created from the template: fill it in" if created else "kept as it was"
         typer.echo(f"environment: {env_file} ({state})")
         typer.echo(f"logs: {paths.log_dir}")
+        if unready:
+            typer.echo(unready)
         if target != host.unit_dir():
             typer.echo(f"note: the service manager reads {host.unit_dir()}, not {target}")
         typer.echo("load them with:")
@@ -153,6 +164,21 @@ class SupervisorCommand(SupervisorCommandInterface):
         ):
             typer.echo(f"  {line}")
         return 0
+
+    def _with_loops(
+        self, settings: SupervisorSettings, config: Path, env_file: Path
+    ) -> tuple[SupervisorSettings, str]:
+        """The settings with the loop services this install needs (none outside service mode),
+        and what those still lack before they can run."""
+        plan = self._served.declared_plan(config, env_file)
+        names = tuple(check.loop_id.value for check in plan.loops)
+        unready = ""
+        if names and not plan.settings.amqp_url:
+            unready = (
+                f"note: the loop services need VIBEY_BUS_AMQP_URL in {env_file} "
+                "(engines are invoked as a service)"
+            )
+        return replace(settings, loops=names), unready
 
     def _installer(self, host: SupervisorHostInterface) -> SupervisorInstallerInterface:
         return SupervisorInstaller(
@@ -164,8 +190,9 @@ class SupervisorCommand(SupervisorCommandInterface):
     def status(self, *, platform: str, config: Path | None) -> int:
         try:
             host = self._host_factory(platform)
-            settings = self._loader.load(config or self._cwd() / "vibey.toml")
-        except ValueError as exc:
+            path = config or self._cwd() / "vibey.toml"
+            settings = self._supervised(host, self._loader.load(path), path)
+        except (ValueError, ConfigError) as exc:
             typer.echo(str(exc), err=True)
             return SupervisorCommand.EXIT_CONFIG
         running = True
@@ -180,8 +207,9 @@ class SupervisorCommand(SupervisorCommandInterface):
         `[supervisor]` cannot be read. Never silent about a service nothing restarts."""
         try:
             host = self._host_factory(SupervisorCommand.DEFAULT_PLATFORM)
-            settings = self._loader.load(self._cwd() / "vibey.toml")
-        except ValueError as exc:
+            path = self._cwd() / "vibey.toml"
+            settings = self._supervised(host, self._loader.load(path), path)
+        except (ValueError, ConfigError) as exc:
             return [f"FAIL {'supervisor':<20} {exc}"], False
         mark = "FAIL" if settings.required else "WARN"
         lines: list[str] = []
@@ -203,6 +231,12 @@ class SupervisorCommand(SupervisorCommandInterface):
                     " under [supervisor] log_dir"
                 )
         return lines, ok
+
+    def _supervised(
+        self, host: SupervisorHostInterface, settings: SupervisorSettings, config: Path
+    ) -> SupervisorSettings:
+        env_file = Path(settings.env_file or str(host.default_env_file())).expanduser()
+        return self._with_loops(settings, config, env_file)[0]
 
     def _states(
         self, host: SupervisorHostInterface, settings: SupervisorSettings
