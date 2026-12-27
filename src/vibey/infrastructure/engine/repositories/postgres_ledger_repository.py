@@ -100,7 +100,11 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
             .where(
                 self._events.c["project_id"] == draft.project_id,
                 self._events.c["kind"].in_(sorted(kind.value for kind in identity.kinds)),
-                self._events.c["payload"][identity.field].astext == identity.value,
+                *(
+                    ()
+                    if identity.field is None
+                    else (self._events.c["payload"][identity.field].astext == identity.value,)
+                ),
             )
             .order_by(self._events.c["seq"].desc())
             .limit(1)

@@ -39,7 +39,6 @@ from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.phase import Phase
 from vibey.domain.engine.models.provenance import Provenance
 from vibey.domain.engine.services.ledger import Ledger
-from vibey.domain.engine.services.ledger_restatement import LedgerRestatement
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 
 Snapshot = Mapping[str, object]
@@ -129,23 +128,12 @@ def jobs_content(jobs: FakeJobRepository, delivered: UUID) -> list[Mapping[str, 
 
 
 class Restatements:
-    """What the real ledger would do with a handler fake's append (vibey#1887): the fake
+    """What the real ledger would do with a handler fake's append (vibey#1887, #2712): the fake
     keeps its own content, and asks a contract-held ``InMemoryLedgerRepository`` whether
     the append adds a row or only restates one."""
 
     def __init__(self) -> None:
         self._repository = InMemoryLedgerRepository(None)
-
-    @staticmethod
-    def identified(kind: object, payload: Mapping[str, object]) -> bool:
-        """True for an entry that names what it is about, which a redelivery may not repeat."""
-        return (
-            kind in set(EventKind)
-            and LedgerRestatement().identity(
-                EventKind(kind), payload, job_id=UUID(int=0), causation_id=None
-            )
-            is not None
-        )
 
     async def admits(
         self,
@@ -157,7 +145,7 @@ class Restatements:
         job_id: UUID | None,
         causation_id: UUID | None = None,
     ) -> bool:
-        if not self.identified(kind, payload):
+        if kind not in set(EventKind):
             return True
         before = len(self._repository.events)
         await self._repository.append(
@@ -185,21 +173,19 @@ class ContentLedger:
     ``after_delivery()`` closes one delivery's batch and returns what a redelivery is held
     to. The first delivery's batch is the reference:
 
-    An entry that names what it is about (``LedgerRestatement``: an artifact, a finding, a
-    decision, an assumption, a question) is recorded once per job, as the real ledger does,
-    so a later batch that adds one at all is a difference.
+    A job's claim is recorded once per job, as the real ledger does (``LedgerRestatement``),
+    so a later batch that adds an entry of its own at all is a difference.
 
     - ``own`` (no ``causation_id``: what the handler records on its own account) is the
       MULTISET of its entries, so a handler writing one entry twice in a single delivery shows.
     - ``runs`` is the engine-run events in order, with the run id and the time removed (the
       run id also appears in payload text, and a redelivery really does run the engine again,
       so a new id and new times are legitimate) and everything else kept.
-    - ``unmatched`` is what a LATER batch adds that the first does not account for: an own
-      entry that is new, different, or more frequent than in the first batch, or a run whose
-      content differs from the first's. It is empty in the first snapshot.
+    - ``unmatched`` is what a LATER batch adds: any own entry, or a run whose content differs
+      from the first's. It is empty in the first snapshot.
 
-    What a later batch is still allowed: the same own entries that name nothing, and the same
-    run events again (the engine runs again, and both runs really happened; vibey#1887).
+    The one thing a later batch is still allowed is the same run events again (the engine runs
+    again, and both runs really happened; vibey#1887).
     """
 
     def __init__(self) -> None:
@@ -250,17 +236,13 @@ class ContentLedger:
         def runs(batch: list[dict[str, object]]) -> list[str]:
             return [self._run_content(e) for e in batch if e["causation_id"] is not None]
 
-        reference = own(first)
-        anonymous = own(
-            [e for e in first if not Restatements.identified(e["kind"], e["payload"])]  # type: ignore[arg-type]
-        )
         unmatched: list[str] = []
         for batch in later:
-            unmatched += sorted((own(batch) - anonymous).elements())
+            unmatched += sorted(own(batch).elements())
             if runs(batch) != runs(first):
                 unmatched += runs(batch)
         return {
-            "own": sorted(reference.items()),
+            "own": sorted(own(first).items()),
             "runs": runs(first),
             "unmatched": unmatched,
         }
@@ -270,12 +252,10 @@ class EntryBatches:
     """The append-only record of a handler that is not a ``BuildLedger``, split by delivery.
 
     ``add`` takes one entry as content; ``after_delivery()`` closes the delivery's batch and
-    returns what a redelivery is held to, by the same rule as ``ContentLedger`` (see #1887):
-    the first batch is the reference (``own``: its entries as a MULTISET, so one written twice
-    in a single delivery shows), and a later batch may only restate those entries that name
-    nothing, no more often than the first wrote them. An entry that names what it is about is
-    recorded once per job, so anything else a later batch adds (``unmatched``) is a
-    difference. A subclass records one by asking ``self.restatements`` first.
+    returns what a redelivery is held to, by the same rule as ``ContentLedger``: the first
+    batch is the reference (``own``: its entries as a MULTISET, so one written twice in a
+    single delivery shows), and anything a later batch adds (``unmatched``) is a difference.
+    A subclass records an entry by asking ``self.restatements`` first.
     """
 
     def __init__(self) -> None:
@@ -283,21 +263,17 @@ class EntryBatches:
         self._batches: list[list[dict[str, object]]] = []
         self._closed = 0
         self.restatements = Restatements()
-        self._identified: set[str] = set()
 
-    def add(self, entry: Mapping[str, object], *, identified: bool = False) -> None:
-        if identified:
-            self._identified.add(repr(dict(entry)))
+    def add(self, entry: Mapping[str, object]) -> None:
         self.entries.append(dict(entry))
 
     def after_delivery(self) -> dict[str, object]:
         self._batches.append(self.entries[self._closed :])
         self._closed = len(self.entries)
         first = Counter(repr(entry) for entry in self._batches[0])
-        anonymous = Counter({k: n for k, n in first.items() if k not in self._identified})
         unmatched: list[str] = []
         for batch in self._batches[1:]:
-            unmatched += sorted((Counter(repr(entry) for entry in batch) - anonymous).elements())
+            unmatched += sorted(repr(entry) for entry in batch)
         return {"own": sorted(first.items()), "unmatched": unmatched}
 
 
