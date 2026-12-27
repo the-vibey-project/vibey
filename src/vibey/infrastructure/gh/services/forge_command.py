@@ -1,6 +1,9 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """`vibey-gh forge`: the single forge operations a pipeline step needs (#2641, ADR-0017).
 
+The verbs for change requests, issues and labels are here; those for checks, runs, refs,
+files, releases and settings are `ForgeStepCommand`'s.
+
 A workflow template calls these instead of the forge's own client, so the step asks the
 configured forge (`[platform]`) through its adapter. `view --field` prints a bare value and
 `find` prints nothing when there is no match, which is what the `--jq` expressions they
@@ -20,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from vibey.infrastructure.gh.models.forge import Forge
+from vibey.infrastructure.gh.services.forge_step_command import ForgeStepCommand
 from vibey.infrastructure.gh.services.gh_retry import GhRetry
 from vibey.infrastructure.gh.services.infrastructure_gh_config import InfrastructureGhConfig
 from vibey.infrastructure.gh.services.interfaces.forge_adapter_interface import (
@@ -40,6 +44,8 @@ class ForgeCommand(ForgeCommandInterface):
         repository = getattr(args, "repo", "")
         if repository:
             forge = forge.for_repository(repository)
+        if args.noun in ("release", "ref"):
+            return ForgeStepCommand().run_neutral(args, forge)
         if args.noun == "label":
             done, problem = forge.create_label(
                 args.name,
@@ -60,7 +66,11 @@ class ForgeCommand(ForgeCommandInterface):
             return self._find(args, forge)
         if verb == "create":
             number, problem = forge.create_change_request(
-                base=args.base, head=args.head, title=args.title, body=self._body(args)
+                base=args.base,
+                head=args.head,
+                title=args.title,
+                body=self._body(args),
+                draft=args.draft,
             )
             if problem:
                 return self._refused(problem)
@@ -181,7 +191,10 @@ class ForgeCommand(ForgeCommandInterface):
         ).add_subparsers(dest="verb", required=True)
         view = requests.add_parser("view", parents=[number, repo], help="print its facts")
         view.add_argument(
-            "--field", default="", choices=("", *Forge.CHANGE_REQUEST_FACT_KEYS), metavar="NAME"
+            "--field",
+            default="",
+            choices=("", *Forge.CHANGE_REQUEST_FACT_KEYS, *ForgeStepCommand.ORIGIN_FIELDS),
+            metavar="NAME",
         )
         find = requests.add_parser(
             "find", parents=[repo], help="print the open one from a branch of this repository"
@@ -193,6 +206,7 @@ class ForgeCommand(ForgeCommandInterface):
         create.add_argument("--base", required=True)
         create.add_argument("--head", required=True)
         create.add_argument("--title", required=True)
+        create.add_argument("--draft", action="store_true", help="open it as a draft")
         # No `--repo`: the GitHub adapter reads this listing from the clone's own repository.
         requests.add_parser("changed-paths", parents=[number], help="print every path it touches")
         comment = requests.add_parser("comment", parents=[number, body, repo], help="comment")
@@ -220,15 +234,27 @@ class ForgeCommand(ForgeCommandInterface):
         made.add_argument("--colour", required=True, help="six hex digits")
         made.add_argument("--description", default="")
         made.add_argument("--update", action="store_true", help="update it if it exists")
+        ForgeStepCommand.declare(nouns, requests, repo)
         return parser
 
     @classmethod
     def dispatch(cls, args: argparse.Namespace) -> int:
         try:
             cfg = InfrastructureGhConfig.load_config()
-            retry = GhRetry(cfg.forge_retry) if args.verb in cls.SAFE_TO_REPEAT else None
-            forge = args.services.forge_selector().automation(cfg, retry=retry)
-            return cls().run(args, forge)
+            step = getattr(args, "step", "")
+            origin = args.noun == "change-request" and args.verb == "view"
+            if origin and args.field in ForgeStepCommand.ORIGIN_FIELDS:
+                step = args.step = "origin"
+                args.repeat = True
+            repeat = args.repeat if step else args.verb in cls.SAFE_TO_REPEAT
+            retry = GhRetry(cfg.forge_retry) if repeat else None
+            selector = args.services.forge_selector()
+            if step:
+                steps = selector.pipeline_steps(
+                    cfg, repository=getattr(args, "repo", ""), retry=retry
+                )
+                return ForgeStepCommand().run_steps(args, steps)
+            return cls().run(args, selector.automation(cfg, retry=retry))
         except (OSError, RuntimeError, ValueError) as exc:
             print(f"vibey-gh: forge: {exc}", file=sys.stderr)
             return 1

@@ -31,6 +31,7 @@ from vibey.infrastructure.gh.services.forgejo_transport import ForgejoTransport
 from vibey.infrastructure.gh.services.gh_transport import GhTransport
 from vibey.infrastructure.gh.services.git_hub_discussions import GitHubDiscussions
 from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
+from vibey.infrastructure.gh.services.git_hub_pipeline_steps import GitHubPipelineSteps
 from vibey.infrastructure.gh.services.git_hub_pipelines import GitHubPipelines
 from vibey.infrastructure.gh.services.git_lab_forge import GitLabForge
 from vibey.infrastructure.gh.services.git_lab_transport import GitLabTransport
@@ -46,6 +47,9 @@ from vibey.infrastructure.gh.services.interfaces.forge_selector_interface import
 from vibey.infrastructure.gh.services.interfaces.gh_retry_interface import GhRetryInterface
 from vibey.infrastructure.gh.services.interfaces.git_hub_discussions_interface import (
     GitHubDiscussionsInterface,
+)
+from vibey.infrastructure.gh.services.interfaces.git_hub_pipeline_steps_interface import (
+    GitHubPipelineStepsInterface,
 )
 from vibey.infrastructure.gh.services.interfaces.git_hub_pipelines_interface import (
     GitHubPipelinesInterface,
@@ -127,6 +131,26 @@ class ForgeSelector(ForgeSelectorInterface):
             if problem:
                 raise RuntimeError(problem)
         return GitHubPipelines(adapter.transport, repository, adapter.root)
+
+    def pipeline_steps(
+        self,
+        cfg: GhConfig | None = None,
+        *,
+        repository: str = "",
+        retry: GhRetryInterface | None = None,
+    ) -> GitHubPipelineStepsInterface:
+        cfg = cfg if cfg is not None else InfrastructureGhConfig.load_config()
+        adapter = self.automation(cfg, retry=retry)
+        if not isinstance(adapter, GitHubForge):
+            kind = ForgeKind(self._automation_platform(cfg).kind)
+            raise ValueError(  # noqa: TRY004 - a configuration this command cannot serve
+                NotSupported(kind, "this pipeline verb", "only GitHub answers it yet").problem
+            )
+        if not repository:
+            repository, problem = adapter.repository_name()
+            if problem:
+                raise RuntimeError(problem)
+        return GitHubPipelineSteps(adapter.transport, repository, adapter.root)
 
     @staticmethod
     def _automation_platform(cfg: GhConfig) -> PlatformConfig:
