@@ -8,8 +8,11 @@ consume. `UUID` is imported under TYPE_CHECKING only.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from vibey.domain.engine.models.segment_manifest import SegmentManifest
 
 
 @runtime_checkable
@@ -27,6 +30,9 @@ class LedgerSegmentInterface(Protocol):
     digest: str
 
     data: bytes
+
+    manifest: SegmentManifest | None
+    """What the walk reads instead of `data`; None on a segment that cannot be walked."""
 
     @property
     def record_count(self) -> int: ...
