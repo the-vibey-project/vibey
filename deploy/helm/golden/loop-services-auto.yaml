@@ -1,0 +1,295 @@
+---
+# Source: vibey/templates/loop-services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-sovereignloop-router
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: sovereignloop-router
+spec:
+  # A literal, not a value: 8.c fixes the number. Recreate, so a rollout never runs two.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: sovereignloop-router
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: sovereignloop-router
+        vibey.dev/worktrees: vibey
+    spec:
+      serviceAccountName: vibey-vibey
+      terminationGracePeriodSeconds: 7200
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        # A loop cannot run without the broker.
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: loop
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - loop-service
+            - --loop
+            - sovereignloop
+            - --role
+            - router
+            - --seat
+            - gpt-oss:20b
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_LOOP_SERVICES_ROOT
+              value: /work
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: "queue"
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: "110"
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: "cluster"
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
+            - name: VIBEY_OLLAMA_URL
+              value: "http://vibey-vibey-ollama.vibey.svc.cluster.local:11434"
+            - name: VIBEY_OLLAMA_MODEL
+              value: "gpt-oss:20b"
+            - name: GPTOSSLOOP_BASE_URL
+              value: "http://vibey-vibey-ollama.vibey.svc.cluster.local:11434/v1"
+            - name: GPTOSSLOOP_MODEL
+              value: "gpt-oss:20b"
+          volumeMounts:
+            - name: worktrees
+              mountPath: /work
+          workingDir: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+      volumes:
+        - name: worktrees
+          persistentVolumeClaim:
+            claimName: vibey-vibey-worktrees
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                vibey.dev/worktrees: vibey
+            topologyKey: kubernetes.io/hostname
+
+
+---
+# Source: vibey/templates/loop-services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibey-vibey-sovereignloop-seat-gpt-oss-20b
+  labels:
+    app.kubernetes.io/name: vibey
+    app.kubernetes.io/instance: vibey
+    app.kubernetes.io/version: "0.1.2"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: vibey-0.4.0
+    app.kubernetes.io/component: sovereignloop-seat
+spec:
+  # A literal, not a value: 8.c fixes the number. Recreate, so a rollout never runs two.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibey
+      app.kubernetes.io/instance: vibey
+      app.kubernetes.io/component: sovereignloop-seat
+      vibey.dev/seat: "gpt-oss-20b"
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibey
+        app.kubernetes.io/instance: vibey
+        app.kubernetes.io/version: "0.1.2"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: vibey-0.4.0
+        app.kubernetes.io/component: sovereignloop-seat
+        vibey.dev/seat: "gpt-oss-20b"
+        vibey.dev/worktrees: vibey
+    spec:
+      serviceAccountName: vibey-vibey
+      terminationGracePeriodSeconds: 7200
+      securityContext:
+        fsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        # A loop cannot run without the broker.
+        - name: wait-for-rabbitmq
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+      containers:
+        - name: loop
+          image: "vibey:dev"
+          imagePullPolicy: Never
+          args:
+            - loop-service
+            - --loop
+            - sovereignloop
+            - --role
+            - seat
+            - --seat
+            - gpt-oss:20b
+            - --capacity
+            - "1"
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vibey-vibey-rabbitmq
+                  key: amqp-url
+            - name: VIBEY_BUS_VHOST
+              value: "/"
+            - name: VIBEY_BUS_PREFIX
+              value: "vibey"
+            - name: VIBEY_LOOP_SERVICES_ROOT
+              value: /work
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: "queue"
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: "110"
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: "cluster"
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
+            - name: VIBEY_OLLAMA_URL
+              value: "http://vibey-vibey-ollama.vibey.svc.cluster.local:11434"
+            - name: VIBEY_OLLAMA_MODEL
+              value: "gpt-oss:20b"
+            - name: GPTOSSLOOP_BASE_URL
+              value: "http://vibey-vibey-ollama.vibey.svc.cluster.local:11434/v1"
+            - name: GPTOSSLOOP_MODEL
+              value: "gpt-oss:20b"
+          volumeMounts:
+            - name: worktrees
+              mountPath: /work
+          workingDir: /work
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: false
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+      volumes:
+        - name: worktrees
+          persistentVolumeClaim:
+            claimName: vibey-vibey-worktrees
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                vibey.dev/worktrees: vibey
+            topologyKey: kubernetes.io/hostname
+
+
+---
+# Source: vibey/templates/loop-services.yaml
+# sovereignloop (sub-doctrine 8.c): one router, and one seat host per model.
+
+
