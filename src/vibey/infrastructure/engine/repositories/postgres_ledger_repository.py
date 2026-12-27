@@ -27,8 +27,15 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_reposit
 from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface import (
     PostgresOrmInterface,
 )
+from vibey.infrastructure.engine.repositories.interfaces.tiered_event_table_interface import (
+    TieredEventTableInterface,
+)
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.repositories.postgres_ledger_segment_store import (
+    PostgresLedgerSegmentStore,
+)
+from vibey.infrastructure.engine.repositories.tiered_event_table import TieredEventTable
 from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
@@ -43,14 +50,14 @@ from vibey.infrastructure.engine.services.tiered_event_merger import TieredEvent
 class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
     """The append-only event ledger.
 
-    With a segment store, `range` and `all_for_project` also read sealed segments (vibey#114):
-    raw rows win, and a segment is opened only for a seq they lack. `latest_seq` reads the raw
-    table alone, which stays correct because the newest record always stays raw.
+    Every read also sees sealed segments (vibey#114, ADR-0138 condition 2.4): raw rows win,
+    and a segment is opened only for a seq they lack. `range` and `all_for_project` merge the
+    two here; the narrow reads select from `TieredEventTable`.
 
     `append` adds nothing when a job would only restate its own latest entry
-    (`LedgerRestatement`, vibey#1887) and returns the stored event instead. The check reads
-    raw rows only and takes no lock: a sealed or concurrently written twin is appended again,
-    and readers still de-duplicate by identity.
+    (`LedgerRestatement`, vibey#1887) and returns the stored event instead. The check takes
+    no lock: a concurrently written twin is appended again, and readers still de-duplicate by
+    identity.
     """
 
     def __init__(
@@ -62,6 +69,7 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         segments: LedgerSegmentStoreInterface | None = None,
         tiers: TieredEventMergerInterface | None = None,
         restatements: LedgerRestatementInterface | None = None,
+        tiered: TieredEventTableInterface | None = None,
     ) -> None:
         if appender is None:
             appender = LedgerRepository.default_event_appender()
@@ -70,7 +78,8 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         self._appender = appender
         # Reports each committed append (`[telemetry.otlp]`); None reports nothing.
         self._telemetry = telemetry
-        self._segments = segments
+        self._segments = segments or PostgresLedgerSegmentStore(orm)
+        self._tiered = tiered or TieredEventTable()
         self._tiers = tiers or TieredEventMerger(LedgerRepository.event_rows())
         self._restatements = restatements or LedgerRestatement()
 
@@ -95,21 +104,22 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         )
         if identity is None:
             return None
-        statement = (
-            select(self._events)
-            .where(
-                self._events.c["project_id"] == draft.project_id,
-                self._events.c["kind"].in_(sorted(kind.value for kind in identity.kinds)),
-                *(
-                    ()
-                    if identity.field is None
-                    else (self._events.c["payload"][identity.field].astext == identity.value,)
-                ),
-            )
-            .order_by(self._events.c["seq"].desc())
-            .limit(1)
-        )
         async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, draft.project_id)
+            statement = (
+                select(events)
+                .where(
+                    events.c["project_id"] == draft.project_id,
+                    events.c["kind"].in_(sorted(kind.value for kind in identity.kinds)),
+                    *(
+                        ()
+                        if identity.field is None
+                        else (events.c["payload"][identity.field].astext == identity.value,)
+                    ),
+                )
+                .order_by(events.c["seq"].desc())
+                .limit(1)
+            )
             row = (await conn.execute(statement)).mappings().first()
         if row is None:
             return None
@@ -129,16 +139,13 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
     async def range(
         self, project_id: UUID, *, from_seq: int, to_seq: int
     ) -> tuple[LedgerEvent, ...]:
-        raw = await self._read(project_id, self._events.c["seq"].between(from_seq, to_seq))
-        if self._segments is None:
-            return raw
+        # Raw first, segments second: a row that leaves between the two is in a segment.
+        raw = await self._raw(project_id, self._events.c["seq"].between(from_seq, to_seq))
         held = await self._segments.segments(project_id, from_seq=from_seq, to_seq=to_seq)
         return self._tiers.merge(project_id, raw, held, from_seq=from_seq, to_seq=to_seq)
 
     async def all_for_project(self, project_id: UUID) -> tuple[LedgerEvent, ...]:
-        raw = await self._read(project_id)
-        if self._segments is None:
-            return raw
+        raw = await self._raw(project_id)
         held = await self._segments.segments_for_project(project_id)
         return self._tiers.merge(
             project_id, raw, held, from_seq=1, to_seq=TieredEventMerger.LAST_SEQ
@@ -150,21 +157,29 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         """The project's `ArtifactProduced` events whose payload's `artifact_type` is one of
         `artifact_types`, in ledger order: a narrow read, so a caller that needs one kind of
         record does not load the whole log."""
-        return await self._read(
-            project_id,
-            self._events.c["kind"] == EventKind.ARTIFACT_PRODUCED.value,
-            self._events.c["payload"]["artifact_type"].astext.in_(list(artifact_types)),
-        )
+        async with self._orm.connect() as conn:
+            events = await self._tiered.events(conn, project_id)
+            statement = (
+                select(events)
+                .where(
+                    events.c["project_id"] == project_id,
+                    events.c["kind"] == EventKind.ARTIFACT_PRODUCED.value,
+                    events.c["payload"]["artifact_type"].astext.in_(list(artifact_types)),
+                )
+                .order_by(events.c["seq"])
+            )
+            rows = (await conn.execute(statement)).mappings().all()
+        return tuple(LedgerRepository.event_rows().to_event(dict(row)) for row in rows)
 
     async def latest_seq(self, project_id: UUID) -> int:
-        statement = select(func.max(self._events.c["seq"])).where(
-            self._events.c["project_id"] == project_id
-        )
         async with self._orm.connect() as conn:
-            value = await conn.scalar(statement)
+            events = await self._tiered.events(conn, project_id)
+            value = await conn.scalar(
+                select(func.max(events.c["seq"])).where(events.c["project_id"] == project_id)
+            )
         return int(value) if value is not None else 0
 
-    async def _read(
+    async def _raw(
         self, project_id: UUID, *clauses: ColumnElement[bool]
     ) -> tuple[LedgerEvent, ...]:
         statement = (

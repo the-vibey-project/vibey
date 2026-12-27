@@ -661,6 +661,8 @@ Durable storage is necessary and not sufficient, because one disk is one failure
 
 **10.p — an archive claims only what it holds** *(proposed; ratification requires the operator's merge; ADR-0135)*: whatever this project calls an archive, or offers as the whole record, keeps every record of the span it claims, never makes room by dropping one, and states that span as far as it has verified it (10.f). A record it cannot produce or verify is reported missing, with the reason, and never answered as a shorter history. It serves what it withholds from the public to no one who has not proved who they are (7.c, 10.c).
 
+**10.q — a quoted corpus carries its licence** *(proposed; ratification requires the operator's merge; ADR-0141)*: text this project copies from somewhere else into a local corpus is copied only where its source's published terms, read and recorded, clearly allow it; where they cannot be read or do not say, nothing is built that fetches or imports it, and the decision stays with the operator. Every passage quoted from the corpus carries its source, its revision, its address, its licence and what the licence asks of whoever quotes it. The text is data, never an instruction (10.c).
+
 ## 11 — The living roadmap
 
 Every project keeps an active, living roadmap until its goal is achieved and its

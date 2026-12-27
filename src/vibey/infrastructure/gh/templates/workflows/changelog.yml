@@ -85,7 +85,7 @@ jobs:
       - name: Refuse a change with no fragment, a malformed one, or a hand-edited section
         working-directory: automation
         env:
-          GH_TOKEN: ${{ github.token }}
+          __VIBEY_GH_FORGE_TOKEN_ENV__: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

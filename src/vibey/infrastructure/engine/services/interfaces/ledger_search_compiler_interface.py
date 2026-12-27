@@ -14,6 +14,14 @@ class LedgerSearchCompilerInterface(Protocol):
     """Compiles a ledger query to one statement. A `project_id` of None is every project
     the deployment holds, ordered newest first by `produced_at`, then project, then `seq`."""
 
-    def compile(self, project_id: UUID | None, query: LedgerQueryInterface, *, fetch: int) -> Any:
-        """A SQLAlchemy `Select` of at most `fetch` events, newest first."""
+    def compile(
+        self,
+        project_id: UUID | None,
+        query: LedgerQueryInterface,
+        *,
+        fetch: int,
+        events: Any = None,
+    ) -> Any:
+        """A SQLAlchemy `Select` of at most `fetch` events, newest first, from `events`
+        (the `event` table when None)."""
         ...
