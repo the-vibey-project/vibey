@@ -285,6 +285,9 @@ from vibey.application.engine.services.interfaces.log_correlation_scope_interfac
 from vibey.application.engine.services.interfaces.logger_interface import (
     LoggerInterface,
 )
+from vibey.application.engine.services.interfaces.loop_routing_port_interface import (
+    LoopRoutingPortInterface,
+)
 from vibey.application.engine.services.interfaces.measurement_port_interface import (
     MeasurementPortInterface,
 )
@@ -329,6 +332,9 @@ from vibey.application.engine.services.interfaces.review_artifact_writer_interfa
 )
 from vibey.application.engine.services.interfaces.rotation_cursor_repository_interface import (
     RotationCursorRepositoryInterface,
+)
+from vibey.application.engine.services.interfaces.routed_adapter_binder_interface import (
+    RoutedAdapterBinderInterface,
 )
 from vibey.application.engine.services.interfaces.routed_chat_recorder_interface import (
     RoutedChatRecorderInterface,
@@ -460,7 +466,11 @@ from vibey.infrastructure.engine.services.in_memory_bus import InMemoryBus
 from vibey.infrastructure.engine.services.in_memory_docs import InMemoryDocs
 from vibey.infrastructure.engine.services.in_memory_email import InMemoryEmail
 from vibey.infrastructure.engine.services.in_memory_files import InMemoryFiles
+from vibey.infrastructure.engine.services.in_memory_loop_routing import InMemoryLoopRouting
 from vibey.infrastructure.engine.services.in_memory_messaging import InMemoryMessaging
+from vibey.infrastructure.engine.services.in_memory_routed_adapter_binder import (
+    InMemoryRoutedAdapterBinder,
+)
 from vibey.infrastructure.engine.services.in_memory_secrets import InMemorySecrets
 from vibey.infrastructure.engine.services.in_memory_siem import InMemorySiem
 from vibey.infrastructure.engine.services.in_memory_sms import InMemorySms
@@ -721,6 +731,16 @@ def _scripted_engine() -> ScriptedEngine:
 
 
 REGISTRY: tuple[FakeRegistration, ...] = (
+    FakeRegistration(
+        port=LoopRoutingPortInterface,
+        build=partial(InMemoryLoopRouting, {}),
+        note="scripted RunRouted per loop",
+    ),
+    FakeRegistration(
+        port=RoutedAdapterBinderInterface,
+        build=partial(InMemoryRoutedAdapterBinder, {}),
+        note="scripted adapter per routed engine",
+    ),
     FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
     FakeRegistration(
         port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
