@@ -30,6 +30,7 @@ from vibey.domain.engine.models.tracker_config import TrackerConfig
 from vibey.domain.engine.models.visual_config import VisualConfig
 from vibey.domain.engine.services.engine_dispatch_config import EngineDispatchConfig
 from vibey.domain.engine.services.features_config import FeaturesConfig
+from vibey.domain.engine.services.ledger_rotation_policy import LedgerRotationPolicy
 from vibey.domain.engine.services.loop_services_config import LoopServicesConfig
 from vibey.domain.engine.services.measure_config import MeasureConfig
 from vibey.domain.engine.services.media_config import MediaConfig
@@ -74,3 +75,4 @@ class VibeyConfig:
     loop_services: LoopServicesConfig = field(default_factory=LoopServicesConfig)
     test_harness: TestHarnessConfig = field(default_factory=TestHarnessConfig)
     measure: MeasureConfig = field(default_factory=MeasureConfig)
+    ledger: LedgerRotationPolicy = field(default_factory=LedgerRotationPolicy)

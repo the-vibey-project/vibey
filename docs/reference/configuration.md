@@ -86,6 +86,7 @@ project.
 | [`[publish]`](#publish) | The project's | The repository | `vibey new` copies; the REVIEW handler reads | Copied. |
 | [`[verify]`](#verify) | The project's record | — | The worker (`bootstrap._independent_review_required`) | Parsed only from a file: `vibey new` never copies `[verify]`, so declaring it in `vibey.toml` does nothing. |
 | [`[gates]`](#gates), [`[engine_environment]`](#engine_environment), [`[human_gates]`](#human_gates) | The project's | The repository | `vibey new` copies and validates; the worker reads | Copied. |
+| [`[ledger]`](#ledger) | The project's | The repository | `vibey new` copies and validates; the worker reads | Copied. |
 | [`[hub]`](#hub) | `vibey serve`: this folder's. Every other command: your own | You; a folder may only narrow `agent_scopes` | `infrastructure/hub/settings.py` | Live. |
 | [`[web]`](#web) | Your own | You; a folder may only tighten | `infrastructure/web/web_settings_loader.py` | Live. |
 | [`[loops]`](#loops) | Your own | You; a project may only `disable` | `application/loops_bundle_settings.py` | Live. |
@@ -113,7 +114,7 @@ The project record is written once, at creation, by one of two paths:
   `--repo` names contains a `vibey.toml`, these tables are copied into that same JSON record
   (`RUNTIME_CONFIG_KEYS` in `infrastructure/config_loader.py`): `[notifications]`,
   `[telemetry]`, `[gates]`, `[engine_environment]`, `[design]`, `[build]`, `[human_gates]`,
-  `[publish]`, `[media]` and `[visual]`, plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
+  `[publish]`, `[media]`, `[visual]` and [`[ledger]`](#ledger), plus `[engines]`'s [dispatch keys](#engine-dispatch) and nothing else of
   `[engines]`. `--design-default-scope` then overrides `design.interview.default_scope`.
   `[verify]`, `[features]`, `[engines.claudeloop_local]` and `[engines] max_run_minutes` are
   **not** copied.
@@ -979,6 +980,30 @@ enabled = true
 target = "openstack"
 iac = "heat"
 ```
+
+## `[ledger]` { #ledger }
+
+Whether a project's ledger is copied into sealed, compressed segments as it ages
+([ADR-0123](../architecture/decisions/0123-the-ledger-rotates-through-its-tiers-by-copy-first-and-a-guarded-retire-after-a-ruling.md),
+stage one). **Nothing is removed:** every row stays in the `event` table, so rotation uses
+more disk, not less. It is off until `standard_n` is declared.
+
+```toml
+[ledger]
+standard_n = 100000
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `standard_n` | whole number >= 1 | unset (rotation off) | The newest records that are not sealed yet. No default is chosen for you. |
+| `segment_records` | whole number >= 64 | `1024` | Records in one segment. |
+| `codec` | string | `"jsonl+zlib"` | The segment format. Only this one exists. |
+
+An unknown key is refused. While a worker is idle it queues a `ledger.rotate` job for the
+next whole segment older than the newest `standard_n` records, one per project per sweep
+(the sweep interval is the gate reminders'). The job seals the segment, reads it back to
+verify it, and appends a `LedgerSegmentSealed` event with the bytes in and out, the ratio,
+the duration and the record count. A replayed job stores and records nothing twice.
 
 ## `[notifications]` { #notifications }
 

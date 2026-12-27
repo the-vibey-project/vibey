@@ -3762,6 +3762,12 @@ name, which `doctor` reads each time it runs, so what stands here is what doctor
                             await resources.gate_timeouts.run_if_due(remind_scope)
                         except Exception as exc:
                             typer.echo(f"drive[{idx}] gate timeouts failed: {exc}", err=True)
+                        # A project that declared `[ledger] standard_n` has its next old
+                        # window queued to be sealed (vibey#114). Nothing is removed.
+                        try:
+                            await resources.ledger_rotation.run_if_due(remind_scope)
+                        except Exception as exc:
+                            typer.echo(f"drive[{idx}] ledger rotation failed: {exc}", err=True)
                         # Only when the operator said `--auto-answer`: the retry and interview
                         # gates this project's worker may answer, up to its limit.
                         if auto_answers is not None:

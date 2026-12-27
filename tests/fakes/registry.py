@@ -83,6 +83,7 @@ from tests.fakes.ledger_publication import (
     InMemorySiteWriter,
 )
 from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from tests.fakes.ledger_rotation import RotationWorld
 from tests.fakes.ledger_segments import FaultableLedgerSegmentStore
 from tests.fakes.local_stack import FakeLocalStackFactory
 from tests.fakes.loops import (
@@ -310,6 +311,12 @@ from vibey.application.engine.services.interfaces.job_repository_interface impor
 )
 from vibey.application.engine.services.interfaces.ledger_reader_interface import (
     LedgerReaderInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_rotation_record_interface import (
+    LedgerRotationRecordInterface,
+)
+from vibey.application.engine.services.interfaces.ledger_sealer_interface import (
+    LedgerSealerInterface,
 )
 from vibey.application.engine.services.interfaces.ledger_search_interface import (
     LedgerSearchInterface,
@@ -967,6 +974,14 @@ REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=MeasurementPortInterface, build=InMemoryMeasurements),
     FakeRegistration(port=FleetLedgerProjectInterface, build=InMemoryFleetLedgerProject),
     FakeRegistration(port=LedgerSegmentStoreInterface, build=FaultableLedgerSegmentStore),
+    FakeRegistration(
+        port=LedgerRotationRecordInterface, build=lambda: RotationWorld({}, rows=0).record
+    ),
+    FakeRegistration(
+        port=LedgerSealerInterface,
+        build=lambda: RotationWorld({}, rows=0).sealer(),
+        note="the real sealer over the in-memory ledger and segment store",
+    ),
     FakeRegistration(
         port=MeasurementSourceInterface, build=partial(ScriptedMeasurementSource, "scripted")
     ),
@@ -1677,6 +1692,8 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.DeferringHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeliveryExhaustedGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DependencyWaitInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.LedgerRotateHandlerInterface": ExemptReason.CLASS_CONTRACT,
+    "engine.LedgerRotationSweepInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployAcceptanceHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployCancelHandlerInterface": ExemptReason.CLASS_CONTRACT,
     "engine.DeployDesignBridgeHandlerInterface": ExemptReason.CLASS_CONTRACT,

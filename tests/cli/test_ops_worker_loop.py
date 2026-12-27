@@ -124,6 +124,7 @@ class _FailingHousekeeping(_ComposedWithFakeWakeup):
                 queue_reaper=FailingHousekeeping("the broker went away"),  # type: ignore[arg-type]
                 gate_reminder=FailingHousekeeping("the ledger went away"),  # type: ignore[arg-type]
                 gate_timeouts=FailingHousekeeping("the gates went away"),  # type: ignore[arg-type]
+                ledger_rotation=FailingHousekeeping("the window went away"),  # type: ignore[arg-type]
             )
 
 
@@ -458,6 +459,7 @@ def test_a_failing_reap_is_reported_and_the_worker_keeps_going(
     assert "queue reap failed: the broker went away" in res.output
     assert "gate reminders failed: the ledger went away" in res.output
     assert "gate timeouts failed: the gates went away" in res.output
+    assert "ledger rotation failed: the window went away" in res.output
     assert wired.notifier.waited
 
 
