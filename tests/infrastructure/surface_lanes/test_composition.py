@@ -15,11 +15,15 @@ from vibey.bootstrap.engine.services.interfaces.surface_lane_resources_interface
     SurfaceLaneResourcesInterface,
 )
 from vibey.bootstrap.engine.services.surface_composition import SurfaceComposition
+from vibey.domain.engine.models.project_config import ProjectConfig
 from vibey.domain.engine.models.surface_name import SurfaceName
 from vibey.domain.engine.models.surface_transport_not_configured import (
     SurfaceTransportNotConfigured,
 )
+from vibey.domain.engine.models.surfaces_config import SurfacesConfig
+from vibey.domain.engine.models.tracker_config import TrackerConfig
 from vibey.domain.engine.models.vibey_config import VibeyConfig
+from vibey.domain.engine.services.config import Config
 from vibey.infrastructure.bootstrap.models.amqp_settings import AmqpSettings
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_client import InMemoryAmqpClient
 from vibey.infrastructure.bootstrap.services.in_memory_amqp_leases import InMemoryAmqpLeases
@@ -66,21 +70,23 @@ def _composition(
     )
 
 
-async def test_direct_by_default_builds_no_amqp_client() -> None:
+async def test_direct_builds_no_amqp_client() -> None:
     factories = Factories()
-    composition = SurfaceComposition(
-        config=None,
-        environ={},
-        clock=FakeClock(),
-        logger=RecordingLogger(),
-        amqp_factory=factories.client,
-    )
+    composition = _composition({"VIBEY_SURFACES_TRANSPORT": "direct"}, factories)
     selected = composition.select(InMemoryBus())
     assert selected.transport == "direct"
     assert type(selected.tracker).__name__ == "InMemoryTracker"
     assert selected.lane_client is None
     await composition.aclose()
     assert factories.clients == []
+
+
+def test_no_config_means_the_queue_default_which_needs_a_url() -> None:
+    composition = SurfaceComposition(
+        config=None, environ={}, clock=FakeClock(), logger=RecordingLogger()
+    )
+    with pytest.raises(SurfaceTransportNotConfigured):
+        composition.select(InMemoryBus())
 
 
 def test_queue_selects_queued_ports_over_one_client() -> None:
@@ -121,10 +127,29 @@ async def test_build_app_hands_out_the_queued_client_and_closes_it() -> None:
         assert isinstance(resources, SurfaceLaneResourcesInterface)
 
 
-async def test_build_app_is_direct_by_default() -> None:
-    async with InMemoryApp(config=_config({})).open_app() as resources:
+def test_queue_is_the_default_transport() -> None:
+    assert Config.parse_config({"project": {"name": "x"}}).surfaces.transport == "queue"
+
+
+async def test_build_app_keeps_direct_surfaces_in_process() -> None:
+    config = _config({"VIBEY_SURFACES_TRANSPORT": "direct"})
+    async with InMemoryApp(config=config).open_app() as resources:
         assert resources.surface_client is None
         assert resources.surface_caller is not None
+
+
+async def test_direct_after_the_flip_warns_that_8f_is_not_held(
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    config = VibeyConfig(
+        project=ProjectConfig(name="demo"),
+        tracker=TrackerConfig(url="http://plane", token="t", workspace_slug="w", project_id="p"),
+        surfaces=SurfacesConfig(transport="direct"),
+    )
+    async with InMemoryApp(config=config).open_app() as resources:
+        assert type(resources.tracker.inner).__name__ == "PlaneTrackerAdapter"
+    said = capsys.readouterr()
+    assert "surface.transport.direct" in said.out + said.err + caplog.text
 
 
 @pytest.mark.parametrize("surface", [SurfaceName.TRACKER, SurfaceName.DOCS])
