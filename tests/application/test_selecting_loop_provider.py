@@ -1,0 +1,397 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
+"""The service-mode BUILD provider (vibey#596, ADR-0046 §2-§3): the outer decision, the route
+over the bus, and what it writes to the ledger -- over in-memory seams only."""
+
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+
+from tests.application.fakes import FakeJobRepository, make_job
+from tests.application.test_engine_selection import NOW, FixedClock
+from tests.application.test_engine_selector import (
+    FakeEngineHealthRepository,
+    FakeRotationCursorRepository,
+    _healthy_record,
+)
+from tests.fakes.ledger_repository import InMemoryLedgerRepository
+from vibey.application.engine.models.capacity_deferred import CapacityDeferred
+from vibey.application.engine.models.engine_queue_saturated import EngineQueueSaturated
+from vibey.application.engine.services.engine_health_service import EngineHealthService
+from vibey.application.engine.services.engine_selector import EngineSelector
+from vibey.application.engine.services.interfaces.engine_provider_interface import (
+    EngineProviderInterface,
+)
+from vibey.application.engine.services.loop_selector import LoopSelector
+from vibey.application.engine.services.selecting_loop_provider import SelectingLoopProvider
+from vibey.domain.engine.contracts.route_request import RouteRequest
+from vibey.domain.engine.models.engine_id import EngineId
+from vibey.domain.engine.models.event_kind import EventKind
+from vibey.domain.engine.models.job_state import JobState
+from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.phase import Phase
+from vibey.domain.engine.models.route_candidate import RouteCandidate
+from vibey.domain.engine.models.route_status import RouteStatus
+from vibey.domain.engine.models.run_routed import RunRouted
+from vibey.infrastructure.engine.repositories.postgres_review_ledger import PostgresReviewLedger
+from vibey.infrastructure.engine.services.claudeloop_local_descriptors import (
+    ClaudeloopLocalDescriptors,
+)
+from vibey.infrastructure.engine.services.in_memory_loop_routing import InMemoryLoopRouting
+from vibey.infrastructure.engine.services.in_memory_routed_adapter_binder import (
+    InMemoryRoutedAdapterBinder,
+)
+from vibey.infrastructure.engine.services.scripted_engine import ScriptedEngine
+from vibey.infrastructure.engine.services.telemetry_metrics import TelemetryMetrics
+
+DESCRIPTORS = ClaudeloopLocalDescriptors.by_engine_id()
+SOVEREIGN = EngineId.GPTOSSLOOP
+BOTH = (SOVEREIGN, EngineId.CLAUDELOOP)
+ROUTE_ID = UUID("11111111-1111-4111-8111-111111111111")
+
+
+def reply(
+    loop: Loop,
+    status: RouteStatus = RouteStatus.ROUTED,
+    *,
+    engine: str | None = None,
+    reason: str = "resident",
+) -> RunRouted:
+    routed = status is RouteStatus.ROUTED
+    return RunRouted(
+        route_id=uuid4(),
+        loop_id=loop,
+        status=status,
+        engine_id=engine if routed else None,
+        seat=engine if routed else None,
+        model="gpt-oss:20b" if routed else None,
+        switched=False,
+        reason=reason,
+        routed_at=NOW,
+        route_ms=2.5,
+        seat_depth=0,
+        seat_oldest_wait_seconds=None,
+    )
+
+
+SOVEREIGN_ROUTED = reply(Loop.SOVEREIGNLOOP, engine="gptossloop")
+PAID_ROUTED = reply(Loop.PAIDLOOP, engine="claudeloop")
+
+
+class Worker:
+    """The provider over in-memory stores, and what a test reads back."""
+
+    def __init__(
+        self,
+        tmp_path: Path,
+        replies: dict[Loop, RunRouted | None],
+        *,
+        pool: tuple[EngineId, ...] = BOTH,
+        allow_list: frozenset[EngineId] | None = None,
+        local_engines: tuple[EngineId, ...] = (),
+        metrics: TelemetryMetrics | None = None,
+        attempts: int = 1,
+        assigned: str | None = None,
+        stored: dict[str, object] | None = None,
+    ) -> None:
+        self.project_id = uuid4()
+        # `stored` is a claudeloop row read as stored, for values no writer would accept.
+        self.health_rows = FakeEngineHealthRepository(
+            []
+            if stored is None
+            else [_healthy_record(self.project_id, EngineId.CLAUDELOOP, **stored)]
+        )
+        self.ledger = InMemoryLedgerRepository(projects=(self.project_id,))
+        self.job = replace(
+            make_job(self.project_id, attempts=attempts),
+            project_id=self.project_id,
+            state=JobState.LEASED,
+            lease_owner="w1",
+            assigned_engine=assigned,
+        )
+        self.jobs = FakeJobRepository([self.job])
+        self.health = EngineHealthService(self.health_rows)
+        self.adapters = {
+            engine: ScriptedEngine(descriptor=DESCRIPTORS[engine], base_dir=tmp_path / engine.value)
+            for engine in pool
+        }
+        self.routing = InMemoryLoopRouting(replies)
+        self.binder = InMemoryRoutedAdapterBinder(
+            {engine.value: adapter for engine, adapter in self.adapters.items()}
+        )
+        self.provider = SelectingLoopProvider(
+            selector=EngineSelector(
+                health_service=self.health,
+                cursor_repository=FakeRotationCursorRepository(),
+                descriptors=DESCRIPTORS,
+            ),
+            loop_selector=LoopSelector(descriptors=DESCRIPTORS),
+            routing=self.routing,
+            binder=self.binder,
+            health=self.health,
+            adapters=self.adapters,
+            jobs=self.jobs,
+            decisions=PostgresReviewLedger(self.ledger, phase=Phase.BUILD),
+            clock=FixedClock(),
+            owner="w1",
+            allow_list=allow_list,
+            local_engines=local_engines,
+            metrics=metrics,
+            route_ids=lambda: ROUTE_ID,
+        )
+
+    async def row(self, engine: EngineId, **overrides: object) -> None:
+        await self.health_rows.upsert(_healthy_record(self.project_id, engine, **overrides))
+
+    async def assigned_engine(self) -> str | None:
+        stored = await self.jobs.get(self.job.id)
+        assert stored is not None
+        return stored.assigned_engine
+
+    def kinds(self) -> list[EventKind]:
+        return [event.kind for event in self.ledger.events]
+
+
+async def healthy(tmp_path: Path, replies: dict[Loop, RunRouted | None]) -> Worker:
+    worker = Worker(tmp_path, replies)
+    await worker.row(SOVEREIGN)
+    await worker.row(EngineId.CLAUDELOOP)
+    return worker
+
+
+async def test_a_healthy_sovereign_pool_routes_to_sovereignloop_and_records_the_route(
+    tmp_path: Path,
+) -> None:
+    worker = await healthy(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED})
+
+    adapter = await worker.provider.select_for(worker.job)
+
+    assert adapter is worker.adapters[SOVEREIGN]
+    assert worker.routing.requests == [
+        RouteRequest(
+            route_id=ROUTE_ID,
+            loop_id=Loop.SOVEREIGNLOOP,
+            project_id=worker.project_id,
+            candidates=(RouteCandidate("gptossloop", 1),),
+            pin=None,
+            model_pin=None,
+            min_context=None,
+            requested_at=NOW,
+            caller="w1",
+        )
+    ]
+    assert worker.routing.waits == [timedelta(seconds=30)]
+    assert await worker.assigned_engine() == "gptossloop"
+    record = await worker.health.get_or_create(worker.project_id, SOVEREIGN)
+    assert record.selected_count == 1
+    (event,) = worker.ledger.events
+    assert event.kind is EventKind.LOOP_ROUTED
+    assert event.phase is Phase.BUILD
+    assert event.job_id == worker.job.id
+    assert event.payload == {
+        "route_id": str(ROUTE_ID),
+        "loop_id": "sovereignloop",
+        "engine_id": "gptossloop",
+        "seat": "gptossloop",
+        "model": "gpt-oss:20b",
+        "switched": False,
+        "reason": "resident",
+        "route_ms": 2.5,
+        "seat_depth": 0,
+        "seat_oldest_wait_seconds": None,
+    }
+
+
+async def test_an_unroutable_sovereign_loop_falls_to_a_declared_paid_adapter(
+    tmp_path: Path,
+) -> None:
+    worker = await healthy(
+        tmp_path,
+        {
+            Loop.SOVEREIGNLOOP: reply(
+                Loop.SOVEREIGNLOOP,
+                RouteStatus.UNROUTABLE,
+                reason="no local model can carry this job",
+            ),
+            Loop.PAIDLOOP: PAID_ROUTED,
+        },
+    )
+
+    adapter = await worker.provider.select_for(worker.job)
+
+    assert adapter is worker.adapters[EngineId.CLAUDELOOP]
+    assert [request.loop_id for request in worker.routing.requests] == [
+        Loop.SOVEREIGNLOOP,
+        Loop.PAIDLOOP,
+    ]
+    assert worker.routing.requests[1].candidates == (RouteCandidate("claudeloop", 3),)
+    assert worker.kinds() == [EventKind.LOOP_ROUTED, EventKind.PAID_FALLBACK_DECLARED]
+    assert worker.ledger.events[1].payload == {
+        "loop_id": "paidloop",
+        "engine_id": "claudeloop",
+        "invocation": "service",
+        "sovereign_adapters": [
+            {
+                "engine_id": "gptossloop",
+                "reason": "unroutable",
+                "capacity_state": None,
+                "detail": "no local model can carry this job",
+            }
+        ],
+        "rule": "sub-doctrine 8.a",
+    }
+
+
+async def test_an_unhealthy_sovereign_pool_goes_straight_to_paidloop(tmp_path: Path) -> None:
+    worker = Worker(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED})
+    await worker.row(SOVEREIGN, circuit="open", capacity_state="WindowExhausted")
+    await worker.row(EngineId.CLAUDELOOP)
+
+    await worker.provider.select_for(worker.job)
+
+    assert [request.loop_id for request in worker.routing.requests] == [Loop.PAIDLOOP]
+    declared = worker.ledger.events[1].payload["sovereign_adapters"]
+    assert declared[0]["reason"] == "circuit_open"  # type: ignore[index]
+    assert declared[0]["capacity_state"] == "WindowExhausted"  # type: ignore[index]
+
+
+async def test_a_paid_only_pool_is_routed_but_passes_nothing_over(tmp_path: Path) -> None:
+    worker = Worker(tmp_path, {Loop.PAIDLOOP: PAID_ROUTED}, pool=(EngineId.CLAUDELOOP,))
+    await worker.row(EngineId.CLAUDELOOP)
+
+    await worker.provider.select_for(worker.job)
+
+    assert worker.kinds() == [EventKind.LOOP_ROUTED]
+
+
+async def test_no_router_answer_is_saturation_never_a_fallback(tmp_path: Path) -> None:
+    worker = await healthy(tmp_path, {})
+
+    with pytest.raises(EngineQueueSaturated) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert raised.value.retry_at == NOW + timedelta(seconds=30)
+    assert raised.value.detail == "no sovereignloop router answered within 30s"
+    assert len(worker.routing.requests) == 1
+    assert worker.ledger.events == ()
+    assert await worker.assigned_engine() is None
+
+
+async def test_a_dead_lettered_route_is_saturation(tmp_path: Path) -> None:
+    worker = await healthy(
+        tmp_path,
+        {
+            Loop.SOVEREIGNLOOP: reply(
+                Loop.SOVEREIGNLOOP,
+                RouteStatus.DEAD_LETTERED,
+                reason="route request dead-lettered after 3 deliveries",
+            )
+        },
+    )
+
+    with pytest.raises(EngineQueueSaturated) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert raised.value.detail == (
+        "the sovereignloop router dead-lettered the route: "
+        "route request dead-lettered after 3 deliveries"
+    )
+    assert len(worker.routing.requests) == 1
+
+
+async def test_both_loops_unroutable_defers_with_every_reason(tmp_path: Path) -> None:
+    worker = await healthy(
+        tmp_path,
+        {
+            Loop.SOVEREIGNLOOP: reply(Loop.SOVEREIGNLOOP, RouteStatus.UNROUTABLE, reason="a"),
+            Loop.PAIDLOOP: reply(Loop.PAIDLOOP, RouteStatus.UNROUTABLE, reason="b"),
+        },
+    )
+
+    with pytest.raises(CapacityDeferred) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert raised.value.retry_at == NOW + timedelta(minutes=5)
+    assert str(raised.value).endswith(
+        "no loop can take this job: sovereignloop: unroutable (a); paidloop: unroutable (b)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        (None, "claudeloop: no_health_row"),
+        ({"circuit": "tripped"}, "claudeloop: circuit_open (unrecognized circuit state tripped)"),
+        ({"ewma_failure": 1.0}, "no adapter in the pool has positive weight"),
+    ],
+)
+async def test_nothing_that_could_take_the_job_defers_without_routing(
+    tmp_path: Path, stored: dict[str, object] | None, expected: str
+) -> None:
+    worker = Worker(tmp_path, {}, pool=(EngineId.CLAUDELOOP,), stored=stored)
+
+    with pytest.raises(CapacityDeferred) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert str(raised.value).endswith(f"no loop can take this job: {expected}")
+    assert worker.routing.requests == []
+
+
+async def test_a_routed_engine_outside_the_pool_defers(tmp_path: Path) -> None:
+    worker = Worker(
+        tmp_path,
+        {Loop.PAIDLOOP: reply(Loop.PAIDLOOP, engine="codexloop")},
+        pool=(EngineId.CLAUDELOOP,),
+    )
+    await worker.row(EngineId.CLAUDELOOP)
+
+    with pytest.raises(CapacityDeferred) as raised:
+        await worker.provider.select_for(worker.job)
+
+    assert str(raised.value).endswith("routed engine codexloop has no configured adapter")
+    assert worker.ledger.events == ()
+
+
+async def test_local_engines_are_preflighted_before_selection(tmp_path: Path) -> None:
+    worker = Worker(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, local_engines=(SOVEREIGN,))
+
+    await worker.provider.select_for(worker.job)
+
+    assert [request.loop_id for request in worker.routing.requests] == [Loop.SOVEREIGNLOOP]
+
+
+async def test_a_warm_paid_session_never_beats_a_healthy_sovereign_adapter(
+    tmp_path: Path,
+) -> None:
+    worker = Worker(
+        tmp_path,
+        {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED},
+        attempts=2,
+        assigned="claudeloop",
+    )
+    await worker.row(SOVEREIGN)
+    await worker.row(EngineId.CLAUDELOOP)
+
+    await worker.provider.select_for(worker.job)
+
+    assert [request.loop_id for request in worker.routing.requests] == [Loop.SOVEREIGNLOOP]
+
+
+async def test_metrics_record_the_routed_selection(tmp_path: Path) -> None:
+    metrics = TelemetryMetrics()
+    worker = Worker(tmp_path, {Loop.SOVEREIGNLOOP: SOVEREIGN_ROUTED}, metrics=metrics)
+    await worker.row(SOVEREIGN)
+
+    await worker.provider.select_for(worker.job)
+
+    assert metrics.export_metrics(worker.project_id)["engine_selections"] == {"gptossloop": 1}
+
+
+def test_the_pool_is_the_adapters_narrowed_by_the_allow_list(tmp_path: Path) -> None:
+    worker = Worker(tmp_path, {}, allow_list=frozenset({SOVEREIGN}))
+
+    assert worker.provider.pool == {SOVEREIGN}
+    assert isinstance(worker.provider, EngineProviderInterface)
