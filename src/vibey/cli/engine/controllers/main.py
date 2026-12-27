@@ -89,6 +89,7 @@ from vibey.cli.engine.services.llm import Llm
 from vibey.cli.engine.services.llm_tooling_section import LlmToolingSection
 from vibey.cli.engine.services.local_install_command import LocalInstallCommand
 from vibey.cli.engine.services.local_stack_doctor import LocalStackDoctor
+from vibey.cli.engine.services.loop_support import LoopSupport
 from vibey.cli.engine.services.loops import Loops
 from vibey.cli.engine.services.loops_bundle import LoopsBundle
 from vibey.cli.engine.services.mcp import Mcp
@@ -264,6 +265,8 @@ class Main(MainInterface):
     app.add_typer(QueueSupport.queue_app, name="queue")
 
     app.add_typer(SurfaceSupport.surface_app, name="surface")
+
+    app.add_typer(LoopSupport.loop_app, name="loop")
 
     app.add_typer(BudgetSupport.budget_app, name="budget")
 

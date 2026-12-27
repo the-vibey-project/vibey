@@ -13,6 +13,8 @@ from vibey.application.engine.services.interfaces.clock_interface import ClockIn
 from vibey.domain.engine.contracts.route_request import RouteRequest
 from vibey.domain.engine.contracts.run_request import RunRequest
 from vibey.domain.engine.models.loop import Loop
+from vibey.domain.engine.models.run_accepted import RunAccepted
+from vibey.domain.engine.models.run_control import RunControl
 from vibey.domain.engine.models.run_progress import RunProgress
 from vibey.domain.engine.models.run_result import RunResult
 from vibey.domain.engine.models.run_routed import RunRouted
@@ -31,13 +33,16 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
         clock: ClockInterface,
         routes: Mapping[Loop, RunRouted | None] | None = None,
         results: Mapping[UUID, RunResult] | None = None,
+        accepted: Mapping[UUID, RunAccepted] | None = None,
     ) -> None:
         self._clock = clock
         self._routes = dict(routes or {})
         self._results = dict(results or {})
+        self._accepted = dict(accepted or {})
         self.started = False
         self.requests: list[RouteRequest] = []
         self.submitted: list[RunRequest] = []
+        self.controls: list[tuple[Loop, RunControl]] = []
 
     async def start(self) -> None:
         self.started = True
@@ -57,8 +62,12 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
         accept_wait: timedelta,
         run_wait: timedelta,
         on_progress: Callable[[RunProgress], None] | None = None,
+        on_accepted: Callable[[RunAccepted], None] | None = None,
     ) -> RunResult:
         self.submitted.append(request)
+        acceptance = self._accepted.get(request.run_id)
+        if acceptance is not None and on_accepted is not None:
+            on_accepted(acceptance)
         result = self._results.get(request.run_id)
         if result is None:
             raise EngineQueueSaturated(
@@ -69,3 +78,6 @@ class InMemoryLoopClient(InMemoryLoopClientInterface):
     async def submit(self, request: RunRequest) -> str:
         self.submitted.append(request)
         return str(request.run_id)
+
+    async def publish_control(self, loop_id: Loop, control: RunControl) -> None:
+        self.controls.append((loop_id, control))
