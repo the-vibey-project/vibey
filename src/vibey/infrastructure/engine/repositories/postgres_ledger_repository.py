@@ -15,6 +15,11 @@ from vibey.application.engine.services.interfaces.repository_telemetry_interface
 )
 from vibey.domain.engine.models.event_kind import EventKind
 from vibey.domain.engine.models.ledger_event import LedgerEvent
+from vibey.domain.engine.services.interfaces.ledger_restatement_interface import (
+    LedgerRestatementInterface,
+)
+from vibey.domain.engine.services.ledger import Ledger
+from vibey.domain.engine.services.ledger_restatement import LedgerRestatement
 from vibey.infrastructure.engine.models.ledger_event_draft import LedgerEventDraft
 from vibey.infrastructure.engine.repositories.interfaces.postgres_ledger_repository_interface import (
     PostgresLedgerRepositoryInterface,
@@ -24,12 +29,14 @@ from vibey.infrastructure.engine.repositories.interfaces.postgres_orm_interface 
 )
 from vibey.infrastructure.engine.repositories.ledger_repository import LedgerRepository
 from vibey.infrastructure.engine.repositories.orm_tables import OrmTables
+from vibey.infrastructure.engine.services.credential_redactor import CredentialRedactor
 from vibey.infrastructure.engine.services.interfaces.event_appender_interface import (
     EventAppenderInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.tiered_event_merger_interface import (
     TieredEventMergerInterface,
 )
+from vibey.infrastructure.engine.services.jsonb_payload import JsonbPayload
 from vibey.infrastructure.engine.services.tiered_event_merger import TieredEventMerger
 
 
@@ -39,6 +46,11 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
     With a segment store, `range` and `all_for_project` also read sealed segments (vibey#114):
     raw rows win, and a segment is opened only for a seq they lack. `latest_seq` reads the raw
     table alone, which stays correct because the newest record always stays raw.
+
+    `append` adds nothing when a job would only restate its own latest entry
+    (`LedgerRestatement`, vibey#1887) and returns the stored event instead. The check reads
+    raw rows only and takes no lock: a sealed or concurrently written twin is appended again,
+    and readers still de-duplicate by identity.
     """
 
     def __init__(
@@ -49,6 +61,7 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         telemetry: RepositoryTelemetryInterface | None = None,
         segments: LedgerSegmentStoreInterface | None = None,
         tiers: TieredEventMergerInterface | None = None,
+        restatements: LedgerRestatementInterface | None = None,
     ) -> None:
         if appender is None:
             appender = LedgerRepository.default_event_appender()
@@ -59,8 +72,12 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
         self._telemetry = telemetry
         self._segments = segments
         self._tiers = tiers or TieredEventMerger(LedgerRepository.event_rows())
+        self._restatements = restatements or LedgerRestatement()
 
     async def append(self, draft: LedgerEventDraft) -> LedgerEvent:
+        restated = await self._restated(draft)
+        if restated is not None:
+            return restated
         started = time.perf_counter()
         async with self._orm.transaction() as conn:
             event = await self._appender.append(conn, draft)
@@ -70,6 +87,40 @@ class PostgresLedgerRepository(PostgresLedgerRepositoryInterface):
                 draft.project_id, draft.kind.value, time.perf_counter() - started
             )
         return event
+
+    async def _restated(self, draft: LedgerEventDraft) -> LedgerEvent | None:
+        """The stored event `draft` would only repeat, or None when it must be appended."""
+        identity = self._restatements.identity(
+            draft.kind, draft.payload, job_id=draft.job_id, causation_id=draft.causation_id
+        )
+        if identity is None:
+            return None
+        statement = (
+            select(self._events)
+            .where(
+                self._events.c["project_id"] == draft.project_id,
+                self._events.c["kind"].in_(sorted(kind.value for kind in identity.kinds)),
+                self._events.c["payload"][identity.field].astext == identity.value,
+            )
+            .order_by(self._events.c["seq"].desc())
+            .limit(1)
+        )
+        async with self._orm.connect() as conn:
+            row = (await conn.execute(statement)).mappings().first()
+        if row is None:
+            return None
+        latest = LedgerRepository.event_rows().to_event(dict(row))
+        # The digest of what an append would store, as `ConnectionEventAppender` takes it.
+        stored = JsonbPayload.stored_form(CredentialRedactor.redact_payload(draft.payload))
+        restates = self._restatements.restates(
+            latest,
+            job_id=draft.job_id,
+            cycle=draft.cycle,
+            phase=draft.phase,
+            kind=draft.kind,
+            digest=Ledger.digest_event(stored),
+        )
+        return latest if restates else None
 
     async def range(
         self, project_id: UUID, *, from_seq: int, to_seq: int
