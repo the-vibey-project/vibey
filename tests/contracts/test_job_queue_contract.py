@@ -100,7 +100,7 @@ class QueueHarness:
             job = await self.repo.claim(project_id, owner=owner, lease=lease)
             if job is not None:
                 return job
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.05)
         raise AssertionError(f"nothing claimable for {owner}")
 
     async def abandon_every_delivery(self, project_id: UUID) -> None:
@@ -157,7 +157,7 @@ def _rabbit(
             for _ in range(patience):
                 if await consumer.get(queue) is not None:
                     break
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.05)
             await consumer.close()  # the consumer dies holding it
         await another()  # the survivor reconciles (the in-memory broker is one client)
         for _ in range(patience):
@@ -166,7 +166,7 @@ def _rabbit(
                 line.fields["dead_parked"] for line in logger.lines if "dead_parked" in line.fields
             ):
                 return
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.05)
 
     return QueueHarness(repo, gates, new_project, settle=settle, abandon=abandon, patience=patience)
 
@@ -291,9 +291,8 @@ async def queue(request: pytest.FixtureRequest, queue_database: Any) -> AsyncIte
 
     async def settle() -> None:
         await relay.drain()
-        if broker is None:
-            await asyncio.sleep(1.2)  # the one wait tier's time to live
-        else:
+        # A real broker expires its one wait tier by itself, and `claim` waits it out.
+        if broker is not None:
             await _expire(broker, names, settings.wait_tiers_seconds)
 
     projects: list[UUID] = []
@@ -314,7 +313,7 @@ async def queue(request: pytest.FixtureRequest, queue_database: Any) -> AsyncIte
         tracked_project,
         settle=settle,
         another=another,
-        patience=20 if real else 1,
+        patience=40 if real else 1,
     )
     try:
         yield harness
