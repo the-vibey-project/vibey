@@ -19,7 +19,6 @@ published as a book — [PDF](https://the-vibey-project.github.io/vibey/main/boo
 
 ## [Unreleased]
 
-- feat(db): the RabbitMQ backend claims a job by dispatch generation and stamps what was published (#358).
 - **engine:** residency bounds follow measured model load and run times, and each change is ledgered (ADR-0046, #705).
 - **engine:** the resident seat scheduler keeps one model loaded and switches only between runs (ADR-0046, #579).
 - **engine:** a model runtime seam over Ollama that lists loaded models and unloads one (ADR-0046, #578).
