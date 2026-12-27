@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """The in-memory dispatch records behave as the PostgreSQL ones do."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -212,3 +213,46 @@ async def test_mark_dispatched_ignores_a_stale_generation() -> None:
 
     assert await records.mark_dispatched(job.id, 2) is False
     assert await records.mark_dispatched(job.id, 1) is True
+
+
+async def test_sweep_dispatches_the_seq_zero_race_and_takes_at_most_limit() -> None:
+    records, written = _records()
+    first = await records.enqueue(_request(PROJECT, "a"))
+    later = await records.enqueue(_request(PROJECT, "b", depends_on=(first.id,)))
+    also = await records.enqueue(_request(PROJECT, "c", depends_on=(first.id,)))
+    records.store.jobs[first.id] = replace(records.store.jobs[first.id], state=JobState.SUCCEEDED)
+
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=1) == 1
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 1
+    assert {job for job, _ in await written()} == {first.id, later.id, also.id}
+
+
+async def test_sweep_duplicates_an_old_dispatch_once() -> None:
+    records, written = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 0
+    await records.mark_dispatched(job.id, 1)
+    assert await records.sweep_lost(redispatch_after=-LEASE, limit=10) == 1
+    assert await records.sweep_lost(redispatch_after=LEASE, limit=10) == 0
+
+    assert await written() == [(job.id, 1), (job.id, 1)]
+    assert records.writer.keys[-1].startswith(f"dispatch:{job.id}:1:sweep:")
+
+
+async def test_park_dead_letter_parks_only_a_claimable_row() -> None:
+    records, _ = _records()
+    job = await records.enqueue(_request(PROJECT, "a"))
+
+    assert await records.park_dead_letter(_named(job, 2), delivery_limit=20) is False
+    await records.claim_dispatched(_named(job, 1), owner="w1", lease=LEASE)
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is False
+    records.store.jobs[job.id] = replace(
+        records.store.jobs[job.id], lease_expires_at=datetime.now(UTC) - LEASE
+    )
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is True
+    assert await records.park_dead_letter(_named(job, 1), delivery_limit=20) is False
+
+    parked = records.store.jobs[job.id]
+    assert (parked.state, parked.attempts) == (JobState.AWAITING_HUMAN, 0)
+    assert [g.kind for g in records.store.gates.values()] == ["delivery_exhausted"]

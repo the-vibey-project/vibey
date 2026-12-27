@@ -111,6 +111,42 @@ class DispatchingJobRecords(PostgresJobRepository, DispatchingJobRecordsInterfac
     async def mark_dispatched(self, job_id: UUID, dispatch_seq: int) -> bool:
         return await self._matched(self._dispatches.mark_dispatched(job_id, dispatch_seq))
 
+    async def sweep_lost(self, *, redispatch_after: timedelta, limit: int) -> int:
+        """Dispatch again every claimable row whose message looks lost, in one transaction.
+        An older generation is re-sent as itself, so it keeps its place in the queue."""
+        dispatches = self._dispatches
+        written = 0
+        async with self._orm.transaction() as conn:
+            candidates = dispatches.sweep_candidates(redispatch_after=redispatch_after, limit=limit)
+            rows = (await conn.execute(candidates)).mappings().all()
+            if not rows:
+                return 0
+            epoch = int(await conn.scalar(dispatches.sweep_epoch()) or 0)
+            for row in rows:
+                seq = int(row["dispatch_seq"])
+                if seq == 0:
+                    await conn.execute(dispatches.sweep_first_dispatch(row["id"]))
+                    dispatch, suffix = self._dispatch_from({**row, "dispatch_seq": 1}), ""
+                else:
+                    await conn.execute(dispatches.mark_dispatched(row["id"], seq))
+                    dispatch, suffix = self._dispatch_from(row), f":sweep:{epoch}"
+                written += await self._writer.write(conn, dispatch, key_suffix=suffix)
+        return written
+
+    async def park_dead_letter(self, dispatch: JobDispatch, *, delivery_limit: int) -> bool:
+        """A pointer the broker gave up on becomes a gate, if its row is still claimable."""
+        dispatches = self._dispatches
+        async with self._orm.transaction() as conn:
+            row = (await conn.execute(dispatches.park_dead_letter(dispatch))).mappings().first()
+            if row is None:
+                return False
+            prompt = dispatches.dead_letter_prompt(str(row["kind"]), delivery_limit)
+            gate = dispatches.dead_letter_gate(row["project_id"], dispatch.job_id, prompt)
+            gate_id = (await conn.execute(gate)).scalar_one()
+            await conn.execute(dispatches.gate_raised(gate_id))
+        self._transition(row["project_id"], "parked")
+        return True
+
     @staticmethod
     def _dispatch_from(row: Any) -> JobDispatch:
         return JobDispatch(

@@ -2,16 +2,19 @@
 """In-memory twins of the RabbitMQ backend's job rows and outbox writer (ADR-0044 §4)."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from tests.fakes.queue import FakeJobRepository, InMemoryQueueStore
 from vibey.application.engine.contracts.enqueue_request import EnqueueRequest
+from vibey.application.engine.contracts.human_gate_record import HumanGateRecord
 from vibey.application.engine.contracts.job_record import JobRecord
 from vibey.domain.engine.models.dispatch_snapshot import DispatchSnapshot
 from vibey.domain.engine.models.job_state import JobState
 from vibey.domain.engine.services.job_dispatch import JobDispatch
 from vibey.infrastructure.bootstrap.models.amqp_publish_error import AmqpPublishError
+from vibey.infrastructure.engine.repositories.dispatch_statements import DispatchStatements
 from vibey.infrastructure.engine.services.interfaces.dispatch_publisher_interface import (
     DispatchPublisherInterface,
 )
@@ -22,13 +25,13 @@ class FakeDispatchOutboxWriter:
 
     def __init__(self) -> None:
         self.written: list[JobDispatch] = []
-        self._keys: set[str] = set()
+        self.keys: list[str] = []
 
     async def write(self, conn: object, dispatch: JobDispatch, *, key_suffix: str = "") -> bool:
         key = f"dispatch:{dispatch.job_id}:{dispatch.dispatch_seq}{key_suffix}"
-        if key in self._keys:
+        if key in self.keys:
             return False
-        self._keys.add(key)
+        self.keys.append(key)
         self.written.append(dispatch)
         return True
 
@@ -130,6 +133,73 @@ class FakeDispatchingJobRecords(FakeJobRepository):
         if self.dispatch_seq.get(job_id) != dispatch_seq:
             return False
         self.dispatched_at[job_id] = self.store.clock.now()
+        return True
+
+    async def sweep_lost(self, *, redispatch_after: timedelta, limit: int) -> int:
+        now = self.store.clock.now()
+
+        def lost(job: JobRecord) -> bool:
+            stamped = self.dispatched_at.get(job.id)
+            return self.dispatch_seq.get(job.id, 0) == 0 or (
+                stamped is not None and stamped < now - redispatch_after
+            )
+
+        candidates = sorted(
+            (
+                job
+                for job in self._jobs.values()
+                if job.state is JobState.READY
+                and job.run_after <= now
+                and self._deps_met(job.id)
+                and lost(job)
+            ),
+            key=lambda job: (job.run_after, str(job.id)),
+        )[:limit]
+        written = 0
+        for job in candidates:
+            seq = self.dispatch_seq.get(job.id, 0)
+            suffix = f":sweep:{int(now.timestamp())}" if seq else ""
+            self.dispatch_seq[job.id] = seq or 1
+            self.dispatched_at[job.id] = now
+            dispatch = JobDispatch(job.id, job.project_id, seq or 1, job.kind, job.run_after)
+            written += await self.writer.write(None, dispatch, key_suffix=suffix)
+        return written
+
+    async def park_dead_letter(self, dispatch: JobDispatch, *, delivery_limit: int) -> bool:
+        job = self._jobs.get(dispatch.job_id)
+        now = self.store.clock.now()
+        if (
+            job is None
+            or self.dispatch_seq.get(job.id, 0) != dispatch.dispatch_seq
+            or not (
+                job.state is JobState.READY
+                or (job.state is JobState.LEASED and (job.lease_expires_at or now) < now)
+            )
+        ):
+            return False
+        self.store.jobs[job.id] = replace(
+            job,
+            state=JobState.AWAITING_HUMAN,
+            lease_owner=None,
+            lease_expires_at=None,
+            attempts=max(job.attempts - 1, 0),
+            updated_at=now,
+        )
+        gate = HumanGateRecord(
+            gate_id=uuid4(),
+            project_id=job.project_id,
+            job_id=job.id,
+            kind="delivery_exhausted",
+            prompt=DispatchStatements().dead_letter_prompt(job.kind, delivery_limit),
+            options=(),
+            default_answer=None,
+            answer=None,
+            raised_at=now,
+            timeout_at=None,
+            answered_at=None,
+            answered_by=None,
+        )
+        self.store.gates[gate.gate_id] = gate
         return True
 
 
