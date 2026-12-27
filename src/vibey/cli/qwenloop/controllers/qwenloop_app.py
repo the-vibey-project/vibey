@@ -982,7 +982,10 @@ class QwenloopApp(QwenloopAppInterface):
         config = QwenloopApp._load_config(backend=backend, base_url=base_url, model=model)
         choice = QwenloopApp._select(config)
         if choice.backend is Backend.OPENAI_COMPAT:
-            QwenloopApp._doctor_endpoint(QwenloopApp._attach(config), choice)
+            server = QwenloopApp._attach(config)
+            selection = QwenloopApp._model_selection(config, server.profile)
+            typer.echo(f"selected: {selection['model']} ({selection['reason']})")
+            QwenloopApp._doctor_endpoint(server, choice)
             return
         for line in QwenloopApp._doctor_model_lines(choice):
             typer.echo(line)
