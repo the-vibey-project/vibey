@@ -1,0 +1,199 @@
+{{- $known := list "sovereignloop" "paidloop" }}
+{{- range $key, $loop := .Values.loopServices }}
+{{- if not (has $key $known) }}
+{{- fail "loopServices has exactly two loops (8.c): sovereignloop and paidloop" }}
+{{- end }}
+{{- if hasKey $loop "replicas" }}
+{{- fail (printf "loopServices.%s.replicas is not a value: sub-doctrine 8.c runs a single instance per model; raise `capacity` instead" $key) }}
+{{- end }}
+{{- end }}
+{{- $fullName := include "vibey.fullname" . }}
+{{- $amqpRef := include "vibey.brokerAmqpSecretRef" . }}
+{{- range $name := $known }}
+{{- $loop := index $.Values.loopServices $name }}
+{{- if $loop.enabled }}
+# {{ $name }} (sub-doctrine 8.c): one router, and one seat host per model.
+{{- if not $amqpRef }}
+{{- fail "loopServices needs a broker: set broker.enabled=true or broker.existingSecret" }}
+{{- end }}
+{{- $seats := $loop.models }}
+{{- if and (not $seats) (eq $name "sovereignloop") }}
+{{- $seats = list $.Values.ollama.model }}
+{{- end }}
+{{- if not $seats }}
+{{- fail (printf "loopServices.%s.models names no seat" $name) }}
+{{- end }}
+{{- $slugs := list }}
+{{- range $seat := $seats }}
+{{- $slug := regexReplaceAll "[^a-z0-9-]" (lower $seat) "-" }}
+{{- if has $slug (list "probe" "dead") }}
+{{- fail (printf "loopServices.%s: seat %q takes the reserved name %q" $name $seat $slug) }}
+{{- end }}
+{{- if has $slug $slugs }}
+{{- fail (printf "loopServices.%s: two seats share the name %q" $name $slug) }}
+{{- end }}
+{{- $slugs = append $slugs $slug }}
+{{- end }}
+{{- $args := list "loop-service" "--loop" $name "--role" "router" }}
+{{- range $seat := $seats }}
+{{- $args = concat $args (list "--seat" $seat) }}
+{{- end }}
+{{- include "vibey.loopDeployment" (dict "root" $ "loop" $loop "name" $name "role" "router" "suffix" "router" "component" (printf "%s-router" $name) "args" $args "model" $.Values.ollama.model "amqpRef" $amqpRef) }}
+{{- range $index, $seat := $seats }}
+{{- $slug := index $slugs $index }}
+{{- $seatArgs := list "loop-service" "--loop" $name "--role" "seat" "--seat" $seat "--capacity" (toString $loop.capacity) }}
+{{- include "vibey.loopDeployment" (dict "root" $ "loop" $loop "name" $name "role" "seat" "suffix" (printf "seat-%s" $slug) "component" (printf "%s-seat" $name) "seat" $seat "slug" $slug "args" $seatArgs "model" $seat "amqpRef" $amqpRef) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- define "vibey.loopDeployment" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vibey.fullname" .root }}-{{ .name }}-{{ .suffix }}
+  labels:
+    {{- include "vibey.labels" .root | nindent 4 }}
+    app.kubernetes.io/component: {{ .component }}
+spec:
+  # A literal, not a value: 8.c fixes the number. Recreate, so a rollout never runs two.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "vibey.name" .root }}
+      app.kubernetes.io/instance: {{ .root.Release.Name }}
+      app.kubernetes.io/component: {{ .component }}
+      {{- with .slug }}
+      vibey.dev/seat: {{ . | quote }}
+      {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "vibey.labels" .root | nindent 8 }}
+        app.kubernetes.io/component: {{ .component }}
+        {{- with .slug }}
+        vibey.dev/seat: {{ . | quote }}
+        {{- end }}
+        {{- if eq .root.Values.worker.worktrees.accessMode "ReadWriteOnce" }}
+        {{- include "vibey.worktreesLabel" .root | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "vibey.serviceAccountName" .root }}
+      terminationGracePeriodSeconds: {{ .loop.terminationGracePeriodSeconds }}
+      securityContext: {{- toYaml .root.Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # A loop cannot run without the broker.
+        - name: wait-for-rabbitmq
+          image: "{{ .root.Values.image.repository }}:{{ .root.Values.image.tag }}"
+          imagePullPolicy: {{ .root.Values.image.pullPolicy }}
+          command:
+            - python
+            - -c
+            - |
+              import os, socket, time, urllib.parse
+              url = urllib.parse.urlparse(os.environ["VIBEY_BUS_AMQP_URL"])
+              while True:
+                  try:
+                      socket.create_connection((url.hostname, url.port or 5672), timeout=2).close()
+                      break
+                  except OSError:
+                      print("waiting for rabbitmq...", flush=True)
+                      time.sleep(2)
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- .amqpRef | nindent 18 }}
+          securityContext: {{- toYaml .root.Values.securityContext | nindent 12 }}
+      containers:
+        - name: loop
+          image: "{{ .root.Values.image.repository }}:{{ .root.Values.image.tag }}"
+          imagePullPolicy: {{ .root.Values.image.pullPolicy }}
+          args: {{- toYaml .args | nindent 12 }}
+          env:
+            - name: VIBEY_BUS_AMQP_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- .amqpRef | nindent 18 }}
+            - name: VIBEY_BUS_VHOST
+              value: {{ .root.Values.broker.vhost | quote }}
+            - name: VIBEY_BUS_PREFIX
+              value: {{ .root.Values.broker.prefix | quote }}
+            - name: VIBEY_LOOP_SERVICES_ROOT
+              value: /work
+            {{- if .root.Values.testHarness.enabled }}
+            # A model's pytest is queued to the cluster's one harness (8.e); a loop's runners
+            # inherit this environment.
+            - name: VIBEY_HARNESS_ROUTE
+              value: {{ .root.Values.testHarness.routeEngines | quote }}
+            - name: VIBEY_HARNESS_WAIT_SECONDS
+              value: {{ .root.Values.testHarness.engineWaitSeconds | quote }}
+            - name: VIBEY_HARNESS_BACKEND
+              value: rabbitmq
+            - name: VIBEY_HARNESS_INSTANCE
+              value: {{ .root.Values.testHarness.instance | quote }}
+            - name: VIBEY_HARNESS_STATE_DIR
+              value: /work/.vibey-test-harness
+            {{- end }}
+            {{- if and (eq .name "sovereignloop") .root.Values.ollama.enabled }}
+            {{- $ollamaURL := include "vibey.ollamaURL" .root }}
+            - name: VIBEY_OLLAMA_URL
+              value: {{ $ollamaURL | quote }}
+            - name: VIBEY_OLLAMA_MODEL
+              value: {{ .model | quote }}
+            - name: GPTOSSLOOP_BASE_URL
+              value: {{ printf "%s/v1" $ollamaURL | quote }}
+            - name: GPTOSSLOOP_MODEL
+              value: {{ .model | quote }}
+            {{- if .root.Values.ollama.qwenloopFeature }}
+            - name: QWENLOOP_BASE_URL
+              value: {{ printf "%s/v1" $ollamaURL | quote }}
+            - name: QWENLOOP_MODEL
+              value: {{ .root.Values.ollama.qwenModel | quote }}
+            - name: VIBEY_FEATURE_QWENLOOP
+              value: "1"
+            {{- end }}
+            {{- end }}
+            {{- if and (eq .name "paidloop") .loop.engineAuth }}
+            {{- range .root.Values.engineAuth.keys }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.root.Values.engineAuth.existingSecret }}
+                  key: {{ .key }}
+            {{- end }}
+            {{- end }}
+            {{- with .loop.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if and (eq .name "paidloop") (eq .role "seat") }}
+            {{- with index (.loop.seatEnv | default dict) .seat }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- end }}
+          volumeMounts:
+            - name: worktrees
+              mountPath: /work
+          workingDir: /work
+          securityContext: {{- toYaml .root.Values.securityContext | nindent 12 }}
+          resources: {{- toYaml .loop.resources | nindent 12 }}
+      volumes:
+        - name: worktrees
+          persistentVolumeClaim:
+            claimName: {{ include "vibey.fullname" .root }}-worktrees
+      {{- with .root.Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .root.Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq .root.Values.worker.worktrees.accessMode "ReadWriteOnce" }}
+      affinity: {{- include "vibey.worktreesAffinity" .root | nindent 8 }}
+      {{- else }}
+      {{- with .root.Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+{{- end }}

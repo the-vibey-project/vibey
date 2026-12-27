@@ -47,6 +47,10 @@ class TestHarnessConfig(TestHarnessConfigInterface):
         "VIBEY_QUEUE_BACKEND",
         "VIBEY_ENGINE_INVOCATION",
         "PYTEST_ADDOPTS",
+        # What a CI run depends on (#736): which shard of the suite to keep, and whether a gate
+        # that cannot run fails or skips.
+        "VIBEY_SHARD",
+        "CI",
     )
     database_env: str = "VIBEY_TEST_DATABASE_URL"
     tree_exclude: tuple[str, ...] = (".hypothesis/",)
