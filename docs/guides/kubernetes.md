@@ -491,7 +491,10 @@ is `off`, `shadow`, or `inject`; `budget` is 1,000-32,000, default 6,000). `gate
 see of the worker's environment, the same objects as `vibey.toml`'s
 [`[gates]`](../reference/configuration.md#gates) and
 [`[engine_environment]`](../reference/configuration.md#engine_environment); a forbidden entry
-(`VIBEY_*`, `PG*`, a DSN) is refused before the project is created. `spec.engines` is restricted
+(`VIBEY_*`, `PG*`, a DSN) is refused before the project is created. `loopProfile: {name}` is
+`vibey.toml`'s [`[loop_profile]`](../reference/configuration.md#loop-profiles): the loop service
+profile a project needs in service mode when it declares isolation or `engineEnvironment`. The
+chart does not yet give its loop service pods a `vibey.toml` to declare profiles in. `spec.engines` is restricted
 by the CRD schema to the known engine ids (`claudeloop`, `codexloop`, `gptossloop`, `qwenloop`,
 `claudeloop-local`).
 

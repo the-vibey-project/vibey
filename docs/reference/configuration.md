@@ -123,8 +123,9 @@ The project record is written once, at creation, by one of two paths:
 - **The Kubernetes operator** ([ADR-0025](../architecture/decisions/0025-kubernetes-operator-crd-keda.md)):
   a `VibeyProject` spec's `maxCycles` sets the column (default `10`);
   `repo`, `maxCycleDollars`, `maxCycleTurns` and `skillsContext` are stored in
-  the `config` JSON, and `gates` and `engineEnvironment` as its `gates` and
-  `engine_environment` objects (validated the same way). `spec.engines` is stored as
+  the `config` JSON, and `gates`, `engineEnvironment` and `loopProfile` as its `gates`,
+  `engine_environment` and [`loop_profile`](#loop-profiles) objects (validated the same way).
+  `spec.engines` is stored as
   a flat `engines` list that nothing reads back yet.
 
 `vibey new` validates what it copies before the project exists: `parse_config` checks the
@@ -821,7 +822,12 @@ to start. A BUILD session holding a web grant passes the path of its token file,
 service supplies the hub's address. `[test_harness] route_engines` is read by the **loop service**,
 from its own `vibey.toml` and environment. Set it there.
 
-Service mode is not the default: nothing on an ordinary install starts the loop services.
+Service mode is not the default. In it, the loop services an install needs are `paidloop`, with one
+seat for each paid engine in `[engines] enabled`, when there is one, and `sovereignloop` when a
+local engine is switched on or there is no paid seat. [`vibey up`](cli.md#vibey-up) starts them,
+[`vibey supervisor install`](cli.md#vibey-supervisor) and `vibey acp` keep them running, and all
+three need `VIBEY_BUS_AMQP_URL`. A paid engine that `[loop_services.paidloop] models` does not
+declare has no seat, and `vibey up` says so.
 
 #### Loop service profiles { #loop-profiles }
 
