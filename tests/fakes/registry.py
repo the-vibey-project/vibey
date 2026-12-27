@@ -43,6 +43,7 @@ from tests.fakes.engines import (
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
 )
+from tests.fakes.eternity_gate import InMemoryEternityGate
 from tests.fakes.forge_records import InMemoryForgeRecordSink
 from tests.fakes.gpu import FixedGpuProbe
 from tests.fakes.harness_amqp import InMemoryHarnessTopology
@@ -208,6 +209,9 @@ from vibey.application.engine.services.interfaces.engine_health_repository_inter
 )
 from vibey.application.engine.services.interfaces.engine_provider_interface import (
     EngineProviderInterface,
+)
+from vibey.application.engine.services.interfaces.eternity_gate_interface import (
+    EternityGateInterface,
 )
 from vibey.application.engine.services.interfaces.evidence_weights_deriver_interface import (
     EvidenceWeightsDeriverInterface,
@@ -722,6 +726,7 @@ def _scripted_engine() -> ScriptedEngine:
 
 REGISTRY: tuple[FakeRegistration, ...] = (
     FakeRegistration(port=SkipStoreInterface, build=InMemorySkipStore),
+    FakeRegistration(port=EternityGateInterface, build=InMemoryEternityGate),
     FakeRegistration(
         port=SovereignChatPortInterface, build=partial(InMemorySovereignChat, [{"ok": True}])
     ),
@@ -1471,7 +1476,6 @@ EXEMPT: Mapping[str, ExemptReason] = {
     "engine.EngineFailoverServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineHealthServiceInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineSelectionInterface": ExemptReason.CLASS_CONTRACT,
-    "engine.EternityGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.EngineSelectorInterface": ExemptReason.CLASS_CONTRACT,
     "engine.FailoverHandoffGateInterface": ExemptReason.CLASS_CONTRACT,
     "engine.GateAnswerServiceInterface": ExemptReason.CLASS_CONTRACT,
