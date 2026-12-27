@@ -19,6 +19,7 @@ from vibey.infrastructure.gh.services.conversation import Conversation
 from vibey.infrastructure.gh.services.conversation_thread import ConversationThread
 from vibey.infrastructure.gh.services.forge_selector import ForgeSelector
 from vibey.infrastructure.gh.services.git_hub_discussions import GitHubDiscussions
+from vibey.infrastructure.gh.services.git_hub_forge import GitHubForge
 from vibey.infrastructure.gh.services.platform_config import PlatformConfig
 
 
@@ -202,3 +203,20 @@ def test_the_selector_refuses_a_forge_with_no_discussions(tmp_path: Path) -> Non
     )
     with pytest.raises(ValueError, match="GitHub Discussions only"):
         ForgeSelector().discussions(cfg)
+
+
+class Unnamed(GitHubForge):
+    """A forge that cannot say which repository it serves."""
+
+    def repository_name(self) -> tuple[str, str]:
+        return "", "no repository here"
+
+
+class UnnamedSelector(ForgeSelector):
+    def automation(self, cfg: GhConfig | None = None, **kwargs: Any) -> GitHubForge:
+        return Unnamed(root=str(cfg.root) if cfg else ".")
+
+
+def test_the_selector_raises_when_the_repository_cannot_be_named(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="no repository here"):
+        UnnamedSelector().discussions(GhConfig(root=tmp_path))
