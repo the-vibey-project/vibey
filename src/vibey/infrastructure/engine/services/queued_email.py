@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 class QueuedEmail(QueuedEmailInterface):
     """A send that returns means the broker holds it, not that it was delivered.
 
-    A later failure is a dead letter; `vibey surface dead-letters` (#1011, not yet built) lists it.
+    A later failure is a dead letter; `vibey surface dead-letters` lists it.
     """
 
     def __init__(self, client: SurfaceLaneClientInterface) -> None:
