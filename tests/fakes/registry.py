@@ -41,6 +41,7 @@ from tests.fakes.engines import (
     FixedEvidenceWeights,
     RecordingModelTurns,
     RecordingPreflightHealthService,
+    ScriptedBoundedLoop,
     ScriptedFeasibilityEvaluator,
     ScriptedFeasibilityProbe,
     StaticEngineProvider,
@@ -520,6 +521,9 @@ from vibey.infrastructure.engine.services.interfaces.asyncio_process_spawner_int
 from vibey.infrastructure.engine.services.interfaces.atomic_file_interface import (
     AtomicFileInterface,
 )
+from vibey.infrastructure.engine.services.interfaces.bounded_claude_loop_interface import (
+    BoundedClaudeLoopInterface,
+)
 from vibey.infrastructure.engine.services.interfaces.cache_lane_handler_interface import (
     CacheLaneHandlerInterface,
 )
@@ -528,6 +532,9 @@ from vibey.infrastructure.engine.services.interfaces.cloud_client_selector_inter
 )
 from vibey.infrastructure.engine.services.interfaces.command_executor_interface import (
     CommandExecutorInterface,
+)
+from vibey.infrastructure.engine.services.interfaces.contained_command_executor_interface import (
+    ContainedCommandExecutorInterface,
 )
 from vibey.infrastructure.engine.services.interfaces.coverage_data_keeper_interface import (
     CoverageDataKeeperInterface,
@@ -966,6 +973,8 @@ REGISTRY: tuple[FakeRegistration, ...] = (
         port=PhaseLedgerInterface, build=lambda: LedgerViews.review(InMemoryLedgerRepository())
     ),
     FakeRegistration(port=CommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=ContainedCommandExecutorInterface, build=ScriptedCommandExecutor),
+    FakeRegistration(port=BoundedClaudeLoopInterface, build=partial(ScriptedBoundedLoop, ())),
     FakeRegistration(port=AsyncioProcessSpawnerInterface, build=lambda: ScriptedProcessSpawner({})),
     FakeRegistration(port=SpawnedProcessInterface, build=ScriptedProcess),
     FakeRegistration(port=ExecutableLocatorInterface, build=lambda: FakeExecutableLocator({})),
@@ -1435,6 +1444,7 @@ REGISTRY: tuple[FakeRegistration, ...] = (
 )
 
 DRIVER_SEAMS: tuple[type, ...] = (
+    BoundedClaudeLoopInterface,
     LoopRouterInterface,
     MeasuredResidencyBoundsInterface,
     SeatBacklogInterface,
